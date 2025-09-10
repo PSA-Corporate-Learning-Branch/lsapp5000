@@ -1,0 +1,258 @@
+<?php
+/**
+ * CSV and JSON to SQLite Import Script
+ * Imports CSV and JSON data into the course management database
+ * NOTE: For problematic CSV files with encoding issues, use clean_and_import.php instead
+ */
+
+// Database configuration
+$dbFile = 'course_management.db';
+
+// Data directory
+$dataDir = 'data/';
+
+// CSV files to import (in order to respect foreign key constraints)
+$csvFiles = [
+    'people.csv' => 'people',
+    'venues.csv' => 'venues',
+    'courses.csv' => 'courses',
+    'classes.csv' => 'classes',
+    'changes-class.csv' => 'classes_changes',
+    'notes.csv' => 'classes_notes',
+    'course-people.csv' => 'courses_people'
+];
+
+// Column name mappings for CSV files that have different column names
+$columnMappings = [
+    'courses_people' => [
+        'course-people' => 'courses_people'
+    ]
+];
+
+// JSON files to import (before courses to satisfy foreign key)
+$jsonFiles = [
+    'partners.json' => 'partners',
+    'platforms.json' => 'platforms'
+];
+
+try {
+    // Connect to SQLite database
+    $db = new PDO("sqlite:$dbFile");
+    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    
+    // Temporarily disable foreign keys for import
+    $db->exec("PRAGMA foreign_keys = OFF");
+    
+    echo "Connected to database: $dbFile\n\n";
+    
+    // Import JSON files first (partners and platforms)
+    echo "=== Importing JSON files ===\n\n";
+    
+    foreach ($jsonFiles as $jsonFile => $tableName) {
+        $filePath = $dataDir . $jsonFile;
+        echo "Importing $jsonFile into $tableName table...\n";
+        
+        if (!file_exists($filePath)) {
+            echo "Warning: File $filePath not found, skipping...\n\n";
+            continue;
+        }
+        
+        // Read and decode JSON file
+        $jsonContent = file_get_contents($filePath);
+        $data = json_decode($jsonContent, true);
+        
+        if ($data === null) {
+            throw new Exception("Failed to decode JSON from: $filePath");
+        }
+        
+        // Clear existing data in table
+        $db->exec("DELETE FROM $tableName");
+        
+        if ($tableName === 'partners') {
+            // Import partners data
+            $stmt = $db->prepare("INSERT INTO partners (id, name, slug, description, link, employee_facing_contact) 
+                                 VALUES (:id, :name, :slug, :description, :link, :employee_facing_contact)");
+            
+            $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, email, name, title, role, added_at) 
+                                        VALUES (:partner_id, :idir, :email, :name, :title, :role, :added_at)");
+            
+            $rowCount = 0;
+            foreach ($data as $partner) {
+                // Insert partner
+                $stmt->execute([
+                    ':id' => $partner['id'],
+                    ':name' => $partner['name'],
+                    ':slug' => $partner['slug'],
+                    ':description' => $partner['description'] ?? null,
+                    ':link' => $partner['link'] ?? null,
+                    ':employee_facing_contact' => $partner['employee_facing_contact'] ?? null
+                ]);
+                $rowCount++;
+                
+                // Insert current contacts
+                if (isset($partner['contacts']) && is_array($partner['contacts'])) {
+                    foreach ($partner['contacts'] as $contact) {
+                        $contactStmt->execute([
+                            ':partner_id' => $partner['id'],
+                            ':idir' => $contact['idir'] ?? null,
+                            ':email' => $contact['email'] ?? null,
+                            ':name' => $contact['name'] ?? null,
+                            ':title' => $contact['title'] ?? null,
+                            ':role' => $contact['role'] ?? null,
+                            ':added_at' => $contact['added_at'] ?? null
+                        ]);
+                    }
+                }
+            }
+            echo "✓ Imported $rowCount partners\n";
+            
+        } elseif ($tableName === 'platforms') {
+            // Import platforms data
+            $stmt = $db->prepare("INSERT INTO platforms (id, name, description, link) 
+                                 VALUES (:id, :name, :description, :link)");
+            
+            $rowCount = 0;
+            foreach ($data as $platform) {
+                $stmt->execute([
+                    ':id' => $platform['id'],
+                    ':name' => $platform['name'],
+                    ':description' => $platform['description'] ?? null,
+                    ':link' => $platform['link'] ?? null
+                ]);
+                $rowCount++;
+            }
+            echo "✓ Imported $rowCount platforms\n";
+        }
+        
+        echo "\n";
+    }
+    
+    // Import CSV files
+    echo "=== Importing CSV files ===\n\n";
+    
+    foreach ($csvFiles as $csvFile => $tableName) {
+        $filePath = $dataDir . $csvFile;
+        echo "Importing $csvFile into $tableName table...\n";
+        
+        if (!file_exists($filePath)) {
+            echo "Warning: File $filePath not found, skipping...\n\n";
+            continue;
+        }
+        
+        // Open CSV file
+        $handle = fopen($filePath, 'r');
+        if (!$handle) {
+            throw new Exception("Cannot open file: $filePath");
+        }
+        
+        // Read header row
+        $headers = fgetcsv($handle, 0, ',', '"', '\\');
+        if (!$headers) {
+            throw new Exception("Cannot read headers from: $filePath");
+        }
+        
+        // Clean headers (remove BOM if present)
+        $headers[0] = str_replace("\xEF\xBB\xBF", '', $headers[0]);
+        $headers = array_map('trim', $headers);
+        
+        // Get table columns from database
+        $result = $db->query("PRAGMA table_info($tableName)");
+        $tableColumns = [];
+        while ($row = $result->fetch()) {
+            $tableColumns[] = $row['name'];
+        }
+        
+        // Map CSV headers to table columns
+        $columnMap = [];
+        foreach ($headers as $index => $header) {
+            // Try exact match first
+            if (in_array($header, $tableColumns)) {
+                $columnMap[$index] = $header;
+            } else {
+                // Try case-insensitive match
+                foreach ($tableColumns as $col) {
+                    if (strcasecmp($header, $col) === 0) {
+                        $columnMap[$index] = $col;
+                        break;
+                    }
+                }
+            }
+        }
+        
+        if (empty($columnMap)) {
+            echo "Warning: No matching columns found for $csvFile, skipping...\n\n";
+            fclose($handle);
+            continue;
+        }
+        
+        // Build insert query
+        $columns = array_values($columnMap);
+        $placeholders = array_map(function($col) { return ":$col"; }, $columns);
+        $sql = "INSERT OR REPLACE INTO $tableName (" . implode(', ', $columns) . ") VALUES (" . implode(', ', $placeholders) . ")";
+        $stmt = $db->prepare($sql);
+        
+        // Clear existing data in table
+        $db->exec("DELETE FROM $tableName");
+        
+        // Import rows
+        $rowCount = 0;
+        $errorCount = 0;
+        while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== FALSE) {
+            try {
+                $params = [];
+                foreach ($columnMap as $csvIndex => $dbColumn) {
+                    $value = isset($row[$csvIndex]) ? $row[$csvIndex] : null;
+                    
+                    // Handle empty strings as NULL for numeric columns
+                    if ($value === '' && in_array($dbColumn, ['CourseID', 'ClassID', 'VenueID', 'MinEnroll', 'MaxEnroll', 'Enrolled', 'ReservedSeats', 'PendingApproval', 'Waitlisted', 'Dropped', 'Boxes', 'Weight', 'Votes', 'LearningHubPartner'])) {
+                        $value = null;
+                    }
+                    
+                    // Convert LearningHubPartner to integer if it's numeric
+                    if ($dbColumn === 'LearningHubPartner' && $value !== null && $value !== '') {
+                        $value = is_numeric($value) ? intval($value) : null;
+                    }
+                    
+                    $params[":$dbColumn"] = $value;
+                }
+                
+                $stmt->execute($params);
+                $rowCount++;
+                
+                if ($rowCount % 100 === 0) {
+                    echo "  Processed $rowCount rows...\n";
+                }
+            } catch (PDOException $e) {
+                $errorCount++;
+                if ($errorCount <= 5) {
+                    echo "  Error on row " . ($rowCount + $errorCount) . ": " . $e->getMessage() . "\n";
+                }
+            }
+        }
+        
+        fclose($handle);
+        
+        echo "✓ Imported $rowCount rows into $tableName";
+        if ($errorCount > 0) {
+            echo " ($errorCount errors)";
+        }
+        echo "\n\n";
+    }
+    
+    // Re-enable foreign keys
+    $db->exec("PRAGMA foreign_keys = ON");
+    
+    // Display summary
+    echo "=== Import Summary ===\n";
+    $tables = array_merge(array_values($jsonFiles), array_values($csvFiles));
+    foreach ($tables as $table) {
+        $count = $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+        echo sprintf("%-20s: %d records\n", $table, $count);
+    }
+    
+    echo "\n✓ Import completed successfully!\n";
+    
+} catch (Exception $e) {
+    echo "Error: " . $e->getMessage() . "\n";
+    exit(1);
+}

@@ -1,0 +1,466 @@
+<?php
+/**
+ * Enhanced CSV and JSON to SQLite Import Script
+ * Handles encoding issues, BOMs, and special characters from Word
+ */
+
+// Database configuration
+$dbFile = 'course_management.db';
+
+// Data directory
+$dataDir = 'data/';
+
+// CSV files to import (in order to respect foreign key constraints)
+$csvFiles = [
+    'people.csv' => 'people',
+    'venues.csv' => 'venues',
+    'courses.csv' => 'courses',
+    'classes.csv' => 'classes',
+    'changes-class.csv' => 'classes_changes',
+    'notes.csv' => 'classes_notes',
+    'course-people.csv' => 'courses_people'
+];
+
+// JSON files to import (before courses to satisfy foreign key)
+$jsonFiles = [
+    'partners.json' => 'partners',
+    'platforms.json' => 'platforms'
+];
+
+/**
+ * Clean string from Word/Excel artifacts
+ */
+function cleanString($str) {
+    if ($str === null || $str === '') {
+        return $str;
+    }
+    
+    // Remove BOM if present
+    $str = str_replace("\xEF\xBB\xBF", '', $str);
+    
+    // Replace various quotes and dashes with standard versions
+    $replacements = [
+        "\xe2\x80\x98" => "'",  // left single quote
+        "\xe2\x80\x99" => "'",  // right single quote
+        "\xe2\x80\x9c" => '"',  // left double quote
+        "\xe2\x80\x9d" => '"',  // right double quote
+        "\xe2\x80\x93" => '-',  // en dash
+        "\xe2\x80\x94" => '--', // em dash
+        "\xe2\x80\xa6" => '...', // ellipsis
+        "\xe2\x80\xa2" => '*',  // bullet
+        "\xc2\xa0" => ' ',      // non-breaking space
+        "\r\n" => "\n",         // Windows line endings
+        "\r" => "\n"            // Mac line endings
+    ];
+    
+    $str = str_replace(array_keys($replacements), array_values($replacements), $str);
+    
+    // Remove any remaining non-printable characters except newlines and tabs
+    $str = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $str);
+    
+    return trim($str);
+}
+
+/**
+ * Normalize datetime formats to ISO 8601
+ */
+function normalizeDatetime($dateStr) {
+    if (empty($dateStr) || $dateStr === null) {
+        return null;
+    }
+    
+    $dateStr = trim($dateStr);
+    
+    // Already in ISO 8601 format (with or without time)
+    if (preg_match('/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$/', $dateStr)) {
+        return $dateStr;
+    }
+    
+    // YYYYMMDDHHMMSS format (14 digits)
+    if (preg_match('/^\d{14}$/', $dateStr)) {
+        $year = substr($dateStr, 0, 4);
+        $month = substr($dateStr, 4, 2);
+        $day = substr($dateStr, 6, 2);
+        $hour = substr($dateStr, 8, 2);
+        $minute = substr($dateStr, 10, 2);
+        $second = substr($dateStr, 12, 2);
+        
+        // Validate the date components
+        if (checkdate($month, $day, $year)) {
+            return "$year-$month-{$day}T$hour:$minute:$second";
+        }
+    }
+    
+    // YYYY-MM-DD-HH:MM format (classes.csv Requested format)
+    if (preg_match('/^\d{4}-\d{2}-\d{2}-\d{2}:\d{2}$/', $dateStr)) {
+        $parts = explode('-', $dateStr);
+        if (count($parts) === 4) {
+            $year = $parts[0];
+            $month = $parts[1];
+            $day = $parts[2];
+            $timePart = $parts[3]; // HH:MM
+            
+            if (checkdate($month, $day, $year)) {
+                return "$year-$month-{$day}T$timePart:00";
+            }
+        }
+    }
+    
+    // YYYYMMDDHHMMSS without separators but potentially malformed (like 2021-08-2313:54:27)
+    if (preg_match('/^(\d{4})-?(\d{2})-?(\d{2})(\d{2}):?(\d{2}):?(\d{2})$/', $dateStr, $matches)) {
+        $year = $matches[1];
+        $month = $matches[2];
+        $day = $matches[3];
+        $hour = $matches[4];
+        $minute = $matches[5];
+        $second = $matches[6];
+        
+        if (checkdate($month, $day, $year)) {
+            return "$year-$month-{$day}T$hour:$minute:$second";
+        }
+    }
+    
+    // YYYYMMDD format (8 digits)
+    if (preg_match('/^\d{8}$/', $dateStr)) {
+        $year = substr($dateStr, 0, 4);
+        $month = substr($dateStr, 4, 2);
+        $day = substr($dateStr, 6, 2);
+        
+        // Validate the date components
+        if (checkdate($month, $day, $year)) {
+            return "$year-$month-$day";
+        }
+    }
+    
+    // Try to parse other common formats using DateTime
+    try {
+        $dateFormats = [
+            'Y-m-d H:i:s',
+            'Y/m/d H:i:s',
+            'Y/m/d',
+            'm/d/Y H:i:s',
+            'm/d/Y',
+            'd/m/Y H:i:s',
+            'd/m/Y',
+            'Y-m-d H:i',
+            'Y/m/d H:i',
+            'm/d/Y H:i',
+            'd/m/Y H:i'
+        ];
+        
+        foreach ($dateFormats as $format) {
+            $date = DateTime::createFromFormat($format, $dateStr);
+            if ($date !== false) {
+                // Return in ISO 8601 format
+                if (strpos($format, 'H:i') !== false) {
+                    return $date->format('Y-m-d\TH:i:s');
+                } else {
+                    return $date->format('Y-m-d');
+                }
+            }
+        }
+    } catch (Exception $e) {
+        // If all parsing fails, log and return original
+        error_log("Failed to parse datetime: $dateStr");
+    }
+    
+    // Return original if we can't parse it
+    return $dateStr;
+}
+
+/**
+ * Read CSV file with better encoding handling
+ */
+function readCSVFile($filePath) {
+    // Read file content and handle encoding
+    $content = file_get_contents($filePath);
+    
+    // Detect and convert encoding if needed
+    $encoding = mb_detect_encoding($content, ['UTF-8', 'ISO-8859-1', 'Windows-1252'], true);
+    if ($encoding && $encoding !== 'UTF-8') {
+        $content = mb_convert_encoding($content, 'UTF-8', $encoding);
+    }
+    
+    // Remove BOM if present
+    $content = str_replace("\xEF\xBB\xBF", '', $content);
+    
+    // Create temp file with cleaned content
+    $tempFile = tempnam(sys_get_temp_dir(), 'csv_');
+    file_put_contents($tempFile, $content);
+    
+    // Open and read CSV with larger buffer for long lines
+    $handle = fopen($tempFile, 'r');
+    $data = [];
+    
+    // Read header with larger length parameter
+    $headers = fgetcsv($handle, 8192, ',', '"', '\\');
+    if ($headers) {
+        $headers = array_map('cleanString', $headers);
+        
+        // Read rows with larger length parameter
+        while (($row = fgetcsv($handle, 8192, ',', '"', '\\')) !== FALSE) {
+            // Pad row if it's shorter than headers (happens with empty trailing columns)
+            if (count($row) < count($headers)) {
+                $row = array_pad($row, count($headers), '');
+            } elseif (count($row) > count($headers)) {
+                // Truncate if longer (shouldn't happen but just in case)
+                $row = array_slice($row, 0, count($headers));
+            }
+            
+            $cleanRow = array_map('cleanString', $row);
+            $data[] = array_combine($headers, $cleanRow);
+        }
+    }
+    
+    fclose($handle);
+    unlink($tempFile);
+    
+    return $data;
+}
+
+try {
+    // Connect to SQLite database
+    $db = new PDO("sqlite:$dbFile");
+    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    
+    // Temporarily disable foreign keys for import
+    $db->exec("PRAGMA foreign_keys = OFF");
+    
+    echo "Connected to database: $dbFile\n\n";
+    
+    // Import JSON files first (partners and platforms)
+    echo "=== Importing JSON files ===\n\n";
+    
+    foreach ($jsonFiles as $jsonFile => $tableName) {
+        $filePath = $dataDir . $jsonFile;
+        echo "Importing $jsonFile into $tableName table...\n";
+        
+        if (!file_exists($filePath)) {
+            echo "Warning: File $filePath not found, skipping...\n\n";
+            continue;
+        }
+        
+        // Read and decode JSON file
+        $jsonContent = file_get_contents($filePath);
+        $data = json_decode($jsonContent, true);
+        
+        if ($data === null) {
+            throw new Exception("Failed to decode JSON from: $filePath");
+        }
+        
+        // Clear existing data in table
+        $db->exec("DELETE FROM $tableName");
+        
+        if ($tableName === 'partners') {
+            // Import partners data
+            $stmt = $db->prepare("INSERT INTO partners (id, name, slug, description, link, employee_facing_contact) 
+                                 VALUES (:id, :name, :slug, :description, :link, :employee_facing_contact)");
+            
+            $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, email, name, title, role, added_at) 
+                                        VALUES (:partner_id, :idir, :email, :name, :title, :role, :added_at)");
+            
+            // Clear contacts table too
+            $db->exec("DELETE FROM partner_contacts");
+            
+            $rowCount = 0;
+            foreach ($data as $partner) {
+                // Insert partner
+                $stmt->execute([
+                    ':id' => $partner['id'],
+                    ':name' => cleanString($partner['name']),
+                    ':slug' => cleanString($partner['slug']),
+                    ':description' => cleanString($partner['description'] ?? null),
+                    ':link' => cleanString($partner['link'] ?? null),
+                    ':employee_facing_contact' => cleanString($partner['employee_facing_contact'] ?? null)
+                ]);
+                $rowCount++;
+                
+                // Insert current contacts
+                if (isset($partner['contacts']) && is_array($partner['contacts'])) {
+                    foreach ($partner['contacts'] as $contact) {
+                        $contactStmt->execute([
+                            ':partner_id' => $partner['id'],
+                            ':idir' => cleanString($contact['idir'] ?? null),
+                            ':email' => cleanString($contact['email'] ?? null),
+                            ':name' => cleanString($contact['name'] ?? null),
+                            ':title' => cleanString($contact['title'] ?? null),
+                            ':role' => cleanString($contact['role'] ?? null),
+                            ':added_at' => $contact['added_at'] ?? null
+                        ]);
+                    }
+                }
+            }
+            echo "✓ Imported $rowCount partners\n";
+            
+        } elseif ($tableName === 'platforms') {
+            // Import platforms data
+            $stmt = $db->prepare("INSERT INTO platforms (id, name, description, link) 
+                                 VALUES (:id, :name, :description, :link)");
+            
+            $rowCount = 0;
+            foreach ($data as $platform) {
+                $stmt->execute([
+                    ':id' => $platform['id'],
+                    ':name' => cleanString($platform['name']),
+                    ':description' => cleanString($platform['description'] ?? null),
+                    ':link' => cleanString($platform['link'] ?? null)
+                ]);
+                $rowCount++;
+            }
+            echo "✓ Imported $rowCount platforms\n";
+        }
+        
+        echo "\n";
+    }
+    
+    // Import CSV files
+    echo "=== Importing CSV files ===\n\n";
+    
+    foreach ($csvFiles as $csvFile => $tableName) {
+        $filePath = $dataDir . $csvFile;
+        echo "Importing $csvFile into $tableName table...\n";
+        
+        if (!file_exists($filePath)) {
+            echo "Warning: File $filePath not found, skipping...\n\n";
+            continue;
+        }
+        
+        // Read CSV data with enhanced handling
+        echo "  Reading and cleaning CSV data...\n";
+        $csvData = readCSVFile($filePath);
+        
+        if (empty($csvData)) {
+            echo "Warning: No data found in $csvFile, skipping...\n\n";
+            continue;
+        }
+        
+        // Get table columns from database
+        $result = $db->query("PRAGMA table_info($tableName)");
+        $tableColumns = [];
+        while ($row = $result->fetch()) {
+            $tableColumns[$row['name']] = $row['type'];
+        }
+        
+        // Clear existing data in table
+        $db->exec("DELETE FROM $tableName");
+        
+        // Process each row
+        $rowCount = 0;
+        $errorCount = 0;
+        $skippedCount = 0;
+        
+        foreach ($csvData as $rowIndex => $row) {
+            try {
+                // Build column list and values for this row
+                $columns = [];
+                $values = [];
+                $params = [];
+                
+                foreach ($row as $csvColumn => $value) {
+                    // Try exact match first
+                    $dbColumn = null;
+                    if (isset($tableColumns[$csvColumn])) {
+                        $dbColumn = $csvColumn;
+                    } else {
+                        // Try case-insensitive match
+                        foreach (array_keys($tableColumns) as $col) {
+                            if (strcasecmp($csvColumn, $col) === 0) {
+                                $dbColumn = $col;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    if ($dbColumn) {
+                        $columns[] = $dbColumn;
+                        $placeholder = ":$dbColumn";
+                        $values[] = $placeholder;
+                        
+                        // Handle data types
+                        $dbType = $tableColumns[$dbColumn];
+                        
+                        if ($value === '' || $value === null) {
+                            $params[$placeholder] = null;
+                        } elseif (stripos($dbType, 'INTEGER') !== false) {
+                            // Special handling for specific columns
+                            if ($dbColumn === 'LearningHubPartner') {
+                                $params[$placeholder] = is_numeric($value) ? intval($value) : null;
+                            } elseif (in_array($dbColumn, ['CourseID', 'ClassID'])) {
+                                // CourseID and ClassID can contain non-numeric characters (timestamps with hyphens)
+                                $params[$placeholder] = $value;
+                            } else {
+                                $params[$placeholder] = is_numeric($value) ? intval($value) : null;
+                            }
+                        } elseif (stripos($dbType, 'REAL') !== false) {
+                            $params[$placeholder] = is_numeric($value) ? floatval($value) : null;
+                        } else {
+                            // Special handling for datetime columns
+                            if (in_array($dbColumn, ['Requested', 'Modified', 'DateRequested', 'CompletedDate', 'Date', 'EffectiveDate', 'HubExpirationDate', 'StartDate', 'EndDate', 'ShipDate', 'WebinarDate', 'VenueNotified', 'AttendanceReturned', 'EvaluationsReturned'])) {
+                                $params[$placeholder] = normalizeDatetime($value);
+                            } else {
+                                $params[$placeholder] = $value;
+                            }
+                        }
+                    }
+                }
+                
+                if (!empty($columns)) {
+                    $sql = "INSERT INTO $tableName (" . implode(', ', $columns) . ") VALUES (" . implode(', ', $values) . ")";
+                    $stmt = $db->prepare($sql);
+                    $stmt->execute($params);
+                    $rowCount++;
+                    
+                    if ($rowCount % 100 === 0) {
+                        echo "  Processed $rowCount rows...\n";
+                    }
+                } else {
+                    $skippedCount++;
+                }
+                
+            } catch (PDOException $e) {
+                $errorCount++;
+                if ($errorCount <= 5) {
+                    echo "  Error on row " . ($rowIndex + 2) . ": " . $e->getMessage() . "\n";
+                    if ($errorCount == 5) {
+                        echo "  (Further errors will be suppressed)\n";
+                    }
+                }
+            }
+        }
+        
+        echo "✓ Imported $rowCount rows into $tableName";
+        if ($errorCount > 0) {
+            echo " ($errorCount errors)";
+        }
+        if ($skippedCount > 0) {
+            echo " ($skippedCount skipped)";
+        }
+        echo "\n\n";
+    }
+    
+    // Re-enable foreign keys
+    $db->exec("PRAGMA foreign_keys = ON");
+    
+    // Display summary
+    echo "=== Import Summary ===\n";
+    $tables = array_merge(array_values($jsonFiles), array_values($csvFiles));
+    foreach ($tables as $table) {
+        $count = $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+        echo sprintf("%-20s: %d records\n", $table, $count);
+    }
+    
+    // Special report for courses
+    echo "\n=== Course Statistics ===\n";
+    $activeCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active'")->fetchColumn();
+    $hubCount = $db->query("SELECT COUNT(*) FROM courses WHERE HUBInclude = 'Yes'")->fetchColumn();
+    $totalCount = $db->query("SELECT COUNT(*) FROM courses")->fetchColumn();
+    echo "Total courses: $totalCount\n";
+    echo "Active courses: $activeCount\n";
+    echo "Learning Hub courses: $hubCount\n";
+    
+    echo "\n✓ Import completed successfully!\n";
+    
+} catch (Exception $e) {
+    echo "Error: " . $e->getMessage() . "\n";
+    exit(1);
+}
