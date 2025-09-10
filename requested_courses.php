@@ -1,0 +1,205 @@
+<?php
+require_once 'db_connection.php';
+
+// Get filter parameters
+$status = $_GET['status'] ?? 'Requested';
+$sortBy = $_GET['sort'] ?? 'newest';
+$search = $_GET['search'] ?? '';
+
+// Build WHERE clause
+$whereConditions = [];
+$params = [];
+
+// Status filter
+$whereConditions[] = "Status = :status";
+$params[':status'] = $status;
+
+// Search functionality
+if (!empty($search)) {
+    $whereConditions[] = "(CourseName LIKE :search OR CourseShort LIKE :search2 OR RequestedBy LIKE :search3)";
+    $params[':search'] = "%{$search}%";
+    $params[':search2'] = "%{$search}%";
+    $params[':search3'] = "%{$search}%";
+}
+
+$whereClause = implode(' AND ', $whereConditions);
+
+// Build ORDER BY clause
+$orderBy = match($sortBy) {
+    'name' => 'CourseName ASC',
+    'requester' => 'RequestedBy ASC, CourseName ASC',
+    'oldest' => 'Requested ASC',
+    default => 'Requested DESC' // newest
+};
+
+// Get requested courses
+$sql = "
+    SELECT c.*, 
+           t.name as topic_name,
+           a.name as audience_name,
+           dm.name as delivery_method_name
+    FROM courses c
+    LEFT JOIN topics t ON c.topic_id = t.id
+    LEFT JOIN audiences a ON c.audience_id = a.id  
+    LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
+    WHERE {$whereClause}
+    ORDER BY {$orderBy}
+";
+
+$stmt = $db->prepare($sql);
+$stmt->execute($params);
+$courses = $stmt->fetchAll();
+
+// Get all unique requesters for filter
+$requestersStmt = $db->query("SELECT DISTINCT RequestedBy FROM courses WHERE Status = 'Requested' AND RequestedBy IS NOT NULL ORDER BY RequestedBy");
+$requesters = $requestersStmt->fetchAll(PDO::FETCH_COLUMN);
+
+$page_title = 'Requested Courses';
+include 'includes/header.php'; 
+?>
+    
+    <div class="container-fluid">
+        <!-- Header -->
+        <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="mb-2">Requested Courses</h1>
+                    <p class="text-body-secondary mb-0">Review and manage course requests from users</p>
+                </div>
+                <a href="course_request.php" class="btn btn-primary">Request New Course</a>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card-body">
+                <form method="get" class="row g-3">
+                    <div class="col-md-3">
+                        <label for="search" class="form-label">Search</label>
+                        <input type="text" class="form-control" id="search" name="search" 
+                               value="<?= htmlspecialchars($search) ?>" 
+                               placeholder="Course name, requester...">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="status" class="form-label">Status</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="Requested" <?= $status === 'Requested' ? 'selected' : '' ?>>Requested</option>
+                            <option value="In Development" <?= $status === 'In Development' ? 'selected' : '' ?>>In Development</option>
+                            <option value="Active" <?= $status === 'Active' ? 'selected' : '' ?>>Approved/Active</option>
+                            <option value="Rejected" <?= $status === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="sort" class="form-label">Sort By</label>
+                        <select class="form-select" id="sort" name="sort">
+                            <option value="newest" <?= $sortBy === 'newest' ? 'selected' : '' ?>>Newest First</option>
+                            <option value="oldest" <?= $sortBy === 'oldest' ? 'selected' : '' ?>>Oldest First</option>
+                            <option value="name" <?= $sortBy === 'name' ? 'selected' : '' ?>>Course Name</option>
+                            <option value="requester" <?= $sortBy === 'requester' ? 'selected' : '' ?>>Requester</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">&nbsp;</label>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">Apply Filters</button>
+                            <a href="requested_courses.php" class="btn btn-outline-secondary">Clear</a>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">&nbsp;</label>
+                        <div class="text-body-emphasis">
+                            <strong><?= count($courses) ?></strong> course<?= count($courses) !== 1 ? 's' : '' ?>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Course Requests -->
+        <?php if (count($courses) > 0): ?>
+            <div class="row">
+                <?php foreach ($courses as $course): ?>
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card bg-body-tertiary-subtle h-100">
+                        <div class="card-header d-flex justify-content-between align-items-start">
+                            <div>
+                                <h6 class="mb-1"><?= htmlspecialchars($course['CourseName']) ?></h6>
+                                <small class="text-body-secondary"><?= htmlspecialchars($course['CourseShort']) ?></small>
+                            </div>
+                            <span class="badge bg-<?= $course['Status'] === 'Requested' ? 'warning' : ($course['Status'] === 'Active' ? 'success' : 'secondary') ?>">
+                                <?= htmlspecialchars($course['Status']) ?>
+                            </span>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <?php if ($course['CourseDescription']): ?>
+                                    <p class="text-body-emphasis small mb-2"><?= nl2br(htmlspecialchars(substr($course['CourseDescription'], 0, 150))) ?><?= strlen($course['CourseDescription']) > 150 ? '...' : '' ?></p>
+                                <?php endif; ?>
+                                
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    <?php if ($course['topic_name']): ?>
+                                        <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($course['topic_name']) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($course['audience_name']): ?>
+                                        <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($course['audience_name']) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($course['delivery_method_name']): ?>
+                                        <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($course['delivery_method_name']) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            
+                            <div class="row text-center border-top pt-2">
+                                <div class="col-4">
+                                    <div class="text-body-emphasis fw-semibold"><?= $course['MinEnroll'] ?? 'N/A' ?></div>
+                                    <small class="text-body-secondary">Min</small>
+                                </div>
+                                <div class="col-4">
+                                    <div class="text-body-emphasis fw-semibold"><?= $course['MaxEnroll'] ?? 'N/A' ?></div>
+                                    <small class="text-body-secondary">Max</small>
+                                </div>
+                                <div class="col-4">
+                                    <div class="text-body-emphasis fw-semibold"><?= $course['ClassDays'] ?? '1' ?></div>
+                                    <small class="text-body-secondary">Days</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer bg-body-secondary-subtle">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <small class="text-body-secondary">
+                                        Requested by: <span class="text-body-emphasis"><?= htmlspecialchars($course['RequestedBy']) ?></span>
+                                    </small>
+                                    <?php if ($course['Requested']): ?>
+                                        <br><small class="text-body-secondary">
+                                            <?= date('M j, Y', strtotime($course['Requested'])) ?>
+                                        </small>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <a href="course_view.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-info btn-sm">View</a>
+                                    <a href="course_edit.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-warning btn-sm">Edit</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div class="card bg-body-tertiary-subtle">
+                <div class="card-body text-center py-5">
+                    <h5 class="text-body-secondary mb-3">No course requests found</h5>
+                    <p class="text-body-secondary mb-4">
+                        <?php if (!empty($search) || $status !== 'Requested'): ?>
+                            Try adjusting your filters or <a href="requested_courses.php">view all requested courses</a>.
+                        <?php else: ?>
+                            No courses have been requested yet.
+                        <?php endif; ?>
+                    </p>
+                    <a href="course_request.php" class="btn btn-primary">Request New Course</a>
+                </div>
+            </div>
+        <?php endif; ?>
+    </div>
+<?php include 'includes/footer.php'; ?>

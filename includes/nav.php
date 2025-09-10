@@ -17,6 +17,14 @@
                     <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'upcoming_classes.php' ? 'active' : '' ?>" 
                        href="upcoming_classes.php">Upcoming Classes</a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'course_request.php' ? 'active' : '' ?>" 
+                       href="course_request.php">Request Course</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'requested_courses.php' ? 'active' : '' ?>" 
+                       href="requested_courses.php">Course Requests</a>
+                </li>
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" 
                        aria-expanded="false">

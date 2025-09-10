@@ -1,5 +1,6 @@
 <?php
 require_once 'db_connection.php';
+require_once 'Parsedown.php';
 
 // Get filter parameters
 $search = $_GET['search'] ?? '';
@@ -48,7 +49,7 @@ if ($search) {
     // Use FTS5 with BM25 ranking for search, with fallback for exact matches
     $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience, 
                            c.Platform, c.LearningHubPartner, c.Status, c.Featured,
-                           c.CourseDescription, c.RegistrationLink, c.Requested,
+                           c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
                            p.name as PartnerName, bm25(courses_fts) as rank
                     FROM courses_fts fts
                     JOIN courses c ON c.CourseID = fts.CourseID
@@ -57,7 +58,7 @@ if ($search) {
                     UNION
                     SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience, 
                            c.Platform, c.LearningHubPartner, c.Status, c.Featured,
-                           c.CourseDescription, c.RegistrationLink, c.Requested,
+                           c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
                            p.name as PartnerName, -100 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.LearningHubPartner = p.id
@@ -76,7 +77,7 @@ if ($search) {
     // Regular query when no search term
     $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience, 
                            c.Platform, c.LearningHubPartner, c.Status, c.Featured,
-                           c.CourseDescription, c.RegistrationLink, c.Requested,
+                           c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
                            p.name as PartnerName, 0 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.LearningHubPartner = p.id
@@ -142,20 +143,14 @@ if ($search && ($sortOrder === 'relevance' || $sortOrder === 'recent')) {
 $stmt = $db->prepare($query);
 $stmt->execute($params);
 $courses = $stmt->fetchAll();
+
+// Initialize Parsedown for markdown conversion
+$parsedown = new Parsedown();
+
+$page_title = 'Courses';
+include 'includes/header.php'; 
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Courses</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <style>
-        /* Enable dark mode */
-        [data-bs-theme="dark"] {
-            color-scheme: dark;
-        }
         .course-summary {
             cursor: pointer;
             list-style: none;
@@ -180,20 +175,19 @@ $courses = $stmt->fetchAll();
         }
     </style>
 </head>
-<body data-bs-theme="dark">
-    <?php include 'includes/nav.php'; ?>
-    
+<body>
+
     <div class="container-fluid">
         <div class="row">
             <!-- Sidebar Filters -->
-            <div class="col-md-3 bg-dark-subtle border-end p-4" style="min-height: 100vh;">
+            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
                 <h5 class="mb-4">Filters</h5>
                 
                 <form method="get" action="">
                     <!-- Search -->
                     <div class="mb-4">
                         <h6 class="text-body-emphasis fw-semibold mb-3">Search Courses</h6>
-                        <input type="text" class="form-control form-control-sm mb-3" 
+                        <input type="text" class="form-control form-control-lg mb-3" 
                                name="search" value="<?= htmlspecialchars($search) ?>" 
                                placeholder="Search for courses...">
                     </div>
@@ -295,13 +289,14 @@ $courses = $stmt->fetchAll();
                                     }
                                 }
                                 ?>
-                                <select name="sort" class="form-select form-select-sm ms-3" style="width: auto;" onchange="this.form.submit()">
+                                <select name="sort" class="form-select form-select-sm ms-3" style="width: auto;">
                                     <option value="recent" <?= $sortOrder === 'recent' ? 'selected' : '' ?>>Sort: Recent First</option>
                                     <option value="alphabetical" <?= $sortOrder === 'alphabetical' ? 'selected' : '' ?>>Sort: Alphabetical</option>
                                     <?php if ($search): ?>
                                     <option value="relevance" <?= $sortOrder === 'relevance' ? 'selected' : '' ?>>Sort: Relevance</option>
                                     <?php endif; ?>
                                 </select>
+                                <button type="submit" class="btn btn-outline-primary btn-sm ms-2">Sort</button>
                             </form>
                         </div>
                     </div>
@@ -317,23 +312,23 @@ $courses = $stmt->fetchAll();
                                     <div class="card-body">
                                         <div class="d-flex justify-content-between align-items-start w-100">
                                             <div class="flex-grow-1">
-                                                <h5 class="course-title mb-3">
-                                                    <?= htmlspecialchars($course['CourseName']) ?>
-                                                </h5>
                                                 <div class="d-flex flex-wrap gap-2">
                                                     <?php if ($course['Method']): ?>
-                                                        <span class="badge bg-primary"><?= htmlspecialchars($course['Method']) ?></span>
+                                                        <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Method']) ?></span>
                                                     <?php endif; ?>
                                                     <?php if ($course['Audience']): ?>
-                                                        <span class="badge bg-success"><?= htmlspecialchars($course['Audience']) ?></span>
+                                                        <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Audience']) ?></span>
                                                     <?php endif; ?>
                                                     <?php if ($course['Topics']): ?>
-                                                        <span class="badge bg-info text-dark"><?= htmlspecialchars($course['Topics']) ?></span>
+                                                        <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Topics']) ?></span>
                                                     <?php endif; ?>
                                                     <?php if ($course['Status']): ?>
-                                                        <span class="badge bg-secondary"><?= htmlspecialchars($course['Status']) ?></span>
+                                                        <!-- <span class="badge bg-secondary"><?= htmlspecialchars($course['Status']) ?></span> -->
                                                     <?php endif; ?>
                                                 </div>
+                                                <h5 class="course-title mt-3">
+                                                    <?= htmlspecialchars($course['CourseName']) ?>
+                                                </h5>
                                             </div>
                                             <div class="expand-icon text-body-secondary">▼</div>
                                         </div>
@@ -344,7 +339,7 @@ $courses = $stmt->fetchAll();
                                     <?php if ($course['CourseDescription']): ?>
                                         <div class="mb-3">
                                             <h6 class="text-body-emphasis">Description</h6>
-                                            <p class="text-body-secondary"><?= nl2br(htmlspecialchars($course['CourseDescription'])) ?></p>
+                                            <div class="text-body-secondary"><?= $parsedown->text($course['CourseDescription']) ?></div>
                                         </div>
                                     <?php endif; ?>
                                     
@@ -363,16 +358,26 @@ $courses = $stmt->fetchAll();
                                                 </div>
                                             <?php endif; ?>
                                         
-                                            <div class="d-flex gap-2">
-                                                <a href="course_view.php?id=<?= $course['CourseID'] ?>" 
-                                                   class="btn btn-outline-info btn-sm">View Details</a>
-                                                <?php if ($course['RegistrationLink']): ?>
-                                                    <a href="<?= htmlspecialchars($course['RegistrationLink']) ?>" 
-                                                       target="_blank" class="btn btn-primary btn-sm">Launch Course</a>
-                                                <?php else: ?>
-                                                    <a href="course_view.php?id=<?= $course['CourseID'] ?>" 
-                                                       class="btn btn-primary btn-sm">View Course</a>
+                                            <div class="d-flex gap-2 align-items-center">
+                                                <?php 
+                                                $launchUrl = null;
+                                                if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
+                                                    // For PSA Learning System courses, always use the constructed URL
+                                                    $launchUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['ELMCourseID'];
+                                                } elseif ($course['RegistrationLink']) {
+                                                    $launchUrl = $course['RegistrationLink'];
+                                                } elseif ($course['eLearning']) {
+                                                    $launchUrl = $course['eLearning'];
+                                                } elseif ($course['PathLive']) {
+                                                    $launchUrl = $course['PathLive'];
+                                                }
+                                                ?>
+                                                <?php if ($launchUrl): ?>
+                                                    <a href="<?= htmlspecialchars($launchUrl) ?>" 
+                                                       target="_blank" class="btn btn-primary btn-lg mr-4 d-block">Launch</a>
                                                 <?php endif; ?>
+                                                <a href="course_view.php?id=<?= $course['CourseID'] ?>" 
+                                                   class="text-decoration-none">Direct link to course</a>
                                             </div>
                                         </div>
                                     </div>
@@ -392,6 +397,4 @@ $courses = $stmt->fetchAll();
             </div>
         </div>
     </div>
-
-</body>
-</html>
+<?php include 'includes/footer.php'; ?>

@@ -2,467 +2,648 @@
 require_once 'db_connection.php';
 
 $courseId = $_GET['id'] ?? 0;
-$message = '';
-$messageType = '';
-
-if (!$courseId) {
-    header('Location: courses.php');
-    exit;
-}
+$success = false;
+$errors = [];
 
 // Handle form submission
-if ($_POST) {
-    try {
-        $db->beginTransaction();
-        
-        $updateQuery = "
-            UPDATE courses SET
-                CourseName = :courseName,
-                CourseShort = :courseShort,
-                ItemCode = :itemCode,
-                Status = :status,
-                ClassTimes = :classTimes,
-                ClassDays = :classDays,
-                ELM = :elm,
-                PreWork = :preWork,
-                PostWork = :postWork,
-                CourseOwner = :courseOwner,
-                MinMax = :minMax,
-                CourseNotes = :courseNotes,
-                Requested = :requested,
-                RequestedBy = :requestedBy,
-                EffectiveDate = :effectiveDate,
-                CourseDescription = :courseDescription,
-                CourseAbstract = :courseAbstract,
-                Prerequisites = :prerequisites,
-                Keywords = :keywords,
-                Category = :category,
-                Method = :method,
-                elearning = :elearning,
-                WeShip = :weShip,
-                ProjectNumber = :projectNumber,
-                Responsibility = :responsibility,
-                ServiceLine = :serviceLine,
-                STOB = :stob,
-                MinEnroll = :minEnroll,
-                MaxEnroll = :maxEnroll,
-                StartTime = :startTime,
-                EndTime = :endTime,
-                Color = :color,
-                Featured = :featured,
-                Developer = :developer,
-                EvaluationsLink = :evaluationsLink,
-                LearningHubPartner = :learningHubPartner,
-                Alchemer = :alchemer,
-                Topics = :topics,
-                Audience = :audience,
-                Levels = :levels,
-                Reporting = :reporting,
-                PathLAN = :pathLAN,
-                PathStaging = :pathStaging,
-                PathLive = :pathLive,
-                PathNIK = :pathNIK,
-                PathTeams = :pathTeams,
-                isMoodle = :isMoodle,
-                TaxProcessed = :taxProcessed,
-                TaxProcessedBy = :taxProcessedBy,
-                ELMCourseID = :elmCourseID,
-                Modified = datetime('now'),
-                Platform = :platform,
-                HUBInclude = :hubInclude,
-                RegistrationLink = :registrationLink,
-                CourseNameSlug = :courseNameSlug,
-                HubExpirationDate = :hubExpirationDate,
-                OpenAccessOptin = :openAccessOptin,
-                HubIncludeSync = :hubIncludeSync,
-                HubIncludePersist = :hubIncludePersist,
-                HubPersistMessage = :hubPersistMessage,
-                HubIncludePersistState = :hubIncludePersistState
-            WHERE CourseID = :courseId
-        ";
-        
-        $stmt = $db->prepare($updateQuery);
-        $stmt->execute([
-            ':courseName' => $_POST['courseName'],
-            ':courseShort' => $_POST['courseShort'],
-            ':itemCode' => $_POST['itemCode'],
-            ':status' => $_POST['status'],
-            ':classTimes' => $_POST['classTimes'],
-            ':classDays' => $_POST['classDays'],
-            ':elm' => $_POST['elm'],
-            ':preWork' => $_POST['preWork'],
-            ':postWork' => $_POST['postWork'],
-            ':courseOwner' => $_POST['courseOwner'],
-            ':minMax' => $_POST['minMax'],
-            ':courseNotes' => $_POST['courseNotes'],
-            ':requested' => $_POST['requested'],
-            ':requestedBy' => $_POST['requestedBy'],
-            ':effectiveDate' => $_POST['effectiveDate'],
-            ':courseDescription' => $_POST['courseDescription'],
-            ':courseAbstract' => $_POST['courseAbstract'],
-            ':prerequisites' => $_POST['prerequisites'],
-            ':keywords' => $_POST['keywords'],
-            ':category' => $_POST['category'],
-            ':method' => $_POST['method'],
-            ':elearning' => $_POST['elearning'],
-            ':weShip' => $_POST['weShip'],
-            ':projectNumber' => $_POST['projectNumber'],
-            ':responsibility' => $_POST['responsibility'],
-            ':serviceLine' => $_POST['serviceLine'],
-            ':stob' => $_POST['stob'],
-            ':minEnroll' => $_POST['minEnroll'] ?: null,
-            ':maxEnroll' => $_POST['maxEnroll'] ?: null,
-            ':startTime' => $_POST['startTime'],
-            ':endTime' => $_POST['endTime'],
-            ':color' => $_POST['color'],
-            ':featured' => $_POST['featured'],
-            ':developer' => $_POST['developer'],
-            ':evaluationsLink' => $_POST['evaluationsLink'],
-            ':learningHubPartner' => $_POST['learningHubPartner'],
-            ':alchemer' => $_POST['alchemer'],
-            ':topics' => $_POST['topics'],
-            ':audience' => $_POST['audience'],
-            ':levels' => $_POST['levels'],
-            ':reporting' => $_POST['reporting'],
-            ':pathLAN' => $_POST['pathLAN'],
-            ':pathStaging' => $_POST['pathStaging'],
-            ':pathLive' => $_POST['pathLive'],
-            ':pathNIK' => $_POST['pathNIK'],
-            ':pathTeams' => $_POST['pathTeams'],
-            ':isMoodle' => $_POST['isMoodle'],
-            ':taxProcessed' => $_POST['taxProcessed'],
-            ':taxProcessedBy' => $_POST['taxProcessedBy'],
-            ':elmCourseID' => $_POST['elmCourseID'],
-            ':platform' => $_POST['platform'],
-            ':hubInclude' => $_POST['hubInclude'],
-            ':registrationLink' => $_POST['registrationLink'],
-            ':courseNameSlug' => $_POST['courseNameSlug'],
-            ':hubExpirationDate' => $_POST['hubExpirationDate'],
-            ':openAccessOptin' => $_POST['openAccessOptin'],
-            ':hubIncludeSync' => $_POST['hubIncludeSync'],
-            ':hubIncludePersist' => $_POST['hubIncludePersist'],
-            ':hubPersistMessage' => $_POST['hubPersistMessage'],
-            ':hubIncludePersistState' => $_POST['hubIncludePersistState'],
-            ':courseId' => $courseId
-        ]);
-        
-        $db->commit();
-        $message = 'Course updated successfully!';
-        $messageType = 'success';
-        
-    } catch (Exception $e) {
-        $db->rollBack();
-        $message = 'Error updating course: ' . $e->getMessage();
-        $messageType = 'error';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Get form data
+    $courseName = trim($_POST['course_name'] ?? '');
+    $courseShort = trim($_POST['course_short'] ?? '');
+    $itemCode = trim($_POST['item_code'] ?? '');
+    $status = $_POST['status'] ?? '';
+    $courseDescription = trim($_POST['course_description'] ?? '');
+    $courseAbstract = trim($_POST['course_abstract'] ?? '');
+    $topicId = $_POST['topic_id'] ?? '';
+    $audienceId = $_POST['audience_id'] ?? '';
+    $deliveryMethodId = $_POST['delivery_method_id'] ?? '';
+    $prerequisites = trim($_POST['prerequisites'] ?? '');
+    $keywords = trim($_POST['keywords'] ?? '');
+    $category = trim($_POST['category'] ?? '');
+    $platform = trim($_POST['platform'] ?? '');
+    $courseStewardId = $_POST['course_steward_id'] ?? '';
+    $developerId = $_POST['developer_id'] ?? '';
+    $minEnroll = (int)($_POST['min_enroll'] ?? 0);
+    $maxEnroll = (int)($_POST['max_enroll'] ?? 0);
+    $classDays = trim($_POST['class_days'] ?? '');
+    $startTime = trim($_POST['start_time'] ?? '');
+    $endTime = trim($_POST['end_time'] ?? '');
+    $featured = $_POST['featured'] ?? '';
+    $hubInclude = $_POST['hub_include'] ?? '';
+    $registrationLink = trim($_POST['registration_link'] ?? '');
+    $courseNotes = trim($_POST['course_notes'] ?? '');
+    $evaluationsLink = trim($_POST['evaluations_link'] ?? '');
+    $color = trim($_POST['color'] ?? '');
+    
+    // Validation
+    if (empty($courseName)) {
+        $errors[] = 'Course name is required';
+    }
+    if (empty($courseShort)) {
+        $errors[] = 'Course short name is required';
+    }
+    if (empty($status)) {
+        $errors[] = 'Status is required';
+    }
+    if ($minEnroll < 0) {
+        $errors[] = 'Minimum enrollment cannot be negative';
+    }
+    if ($maxEnroll < 0) {
+        $errors[] = 'Maximum enrollment cannot be negative';
+    }
+    if ($maxEnroll > 0 && $minEnroll > 0 && $maxEnroll < $minEnroll) {
+        $errors[] = 'Maximum enrollment must be greater than or equal to minimum enrollment';
+    }
+    
+    // If no errors, update or create the course
+    if (empty($errors)) {
+        try {
+            $db->beginTransaction();
+            
+            if ($courseId) {
+                // Update existing course
+                $stmt = $db->prepare("
+                    UPDATE courses SET
+                        CourseName = :course_name,
+                        CourseShort = :course_short,
+                        ItemCode = :item_code,
+                        Status = :status,
+                        CourseDescription = :course_description,
+                        CourseAbstract = :course_abstract,
+                        topic_id = :topic_id,
+                        audience_id = :audience_id,
+                        delivery_method_id = :delivery_method_id,
+                        Prerequisites = :prerequisites,
+                        Keywords = :keywords,
+                        Category = :category,
+                        Platform = :platform,
+                        MinEnroll = :min_enroll,
+                        MaxEnroll = :max_enroll,
+                        ClassDays = :class_days,
+                        StartTime = :start_time,
+                        EndTime = :end_time,
+                        Featured = :featured,
+                        HUBInclude = :hub_include,
+                        RegistrationLink = :registration_link,
+                        CourseNotes = :course_notes,
+                        EvaluationsLink = :evaluations_link,
+                        Color = :color,
+                        Modified = datetime('now')
+                    WHERE CourseID = :course_id
+                ");
+                
+                $stmt->execute([
+                    ':course_name' => $courseName,
+                    ':course_short' => $courseShort,
+                    ':item_code' => $itemCode ?: null,
+                    ':status' => $status,
+                    ':course_description' => $courseDescription ?: null,
+                    ':course_abstract' => $courseAbstract ?: null,
+                    ':topic_id' => $topicId ?: null,
+                    ':audience_id' => $audienceId ?: null,
+                    ':delivery_method_id' => $deliveryMethodId ?: null,
+                    ':prerequisites' => $prerequisites ?: null,
+                    ':keywords' => $keywords ?: null,
+                    ':category' => $category ?: null,
+                    ':platform' => $platform ?: null,
+                    ':min_enroll' => $minEnroll ?: null,
+                    ':max_enroll' => $maxEnroll ?: null,
+                    ':class_days' => $classDays ?: null,
+                    ':start_time' => $startTime ?: null,
+                    ':end_time' => $endTime ?: null,
+                    ':featured' => $featured ?: null,
+                    ':hub_include' => $hubInclude ?: null,
+                    ':registration_link' => $registrationLink ?: null,
+                    ':course_notes' => $courseNotes ?: null,
+                    ':evaluations_link' => $evaluationsLink ?: null,
+                    ':color' => $color ?: null,
+                    ':course_id' => $courseId
+                ]);
+            } else {
+                // Create new course
+                $newCourseId = date('YmdHis') . rand(100, 999);
+                
+                $stmt = $db->prepare("
+                    INSERT INTO courses (
+                        CourseID, Status, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract,
+                        topic_id, audience_id, delivery_method_id, Prerequisites, Keywords,
+                        Category, Platform, MinEnroll, MaxEnroll, ClassDays,
+                        StartTime, EndTime, Featured, HUBInclude, RegistrationLink, CourseNotes,
+                        EvaluationsLink, Color, Requested, Modified
+                    ) VALUES (
+                        :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
+                        :topic_id, :audience_id, :delivery_method_id, :prerequisites, :keywords,
+                        :category, :platform, :min_enroll, :max_enroll, :class_days,
+                        :start_time, :end_time, :featured, :hub_include, :registration_link, :course_notes,
+                        :evaluations_link, :color, datetime('now'), datetime('now')
+                    )
+                ");
+                
+                $stmt->execute([
+                    ':course_id' => $newCourseId,
+                    ':status' => $status,
+                    ':course_name' => $courseName,
+                    ':course_short' => $courseShort,
+                    ':item_code' => $itemCode ?: null,
+                    ':course_description' => $courseDescription ?: null,
+                    ':course_abstract' => $courseAbstract ?: null,
+                    ':topic_id' => $topicId ?: null,
+                    ':audience_id' => $audienceId ?: null,
+                    ':delivery_method_id' => $deliveryMethodId ?: null,
+                    ':prerequisites' => $prerequisites ?: null,
+                    ':keywords' => $keywords ?: null,
+                    ':category' => $category ?: null,
+                    ':platform' => $platform ?: null,
+                    ':min_enroll' => $minEnroll ?: null,
+                    ':max_enroll' => $maxEnroll ?: null,
+                    ':class_days' => $classDays ?: null,
+                    ':start_time' => $startTime ?: null,
+                    ':end_time' => $endTime ?: null,
+                    ':featured' => $featured ?: null,
+                    ':hub_include' => $hubInclude ?: null,
+                    ':registration_link' => $registrationLink ?: null,
+                    ':course_notes' => $courseNotes ?: null,
+                    ':evaluations_link' => $evaluationsLink ?: null,
+                    ':color' => $color ?: null
+                ]);
+                
+                $courseId = $newCourseId; // Set for success message link
+            }
+            
+            // Update course team relationships
+            // Remove existing steward and developer for this course
+            $deleteStmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = :course_id AND Role IN ('steward', 'dev')");
+            $deleteStmt->execute([':course_id' => $courseId]);
+            
+            // Add new steward if selected
+            if (!empty($courseStewardId)) {
+                $stewardStmt = $db->prepare("
+                    INSERT INTO courses_people (CourseID, Role, IDIR, Date) 
+                    VALUES (:course_id, 'steward', :idir, date('now'))
+                ");
+                $stewardStmt->execute([
+                    ':course_id' => $courseId,
+                    ':idir' => $courseStewardId
+                ]);
+            }
+            
+            // Add new developer if selected
+            if (!empty($developerId)) {
+                $devStmt = $db->prepare("
+                    INSERT INTO courses_people (CourseID, Role, IDIR, Date) 
+                    VALUES (:course_id, 'dev', :idir, date('now'))
+                ");
+                $devStmt->execute([
+                    ':course_id' => $courseId,
+                    ':idir' => $developerId
+                ]);
+            }
+            
+            $db->commit();
+            $success = true;
+            
+        } catch (PDOException $e) {
+            $db->rollBack();
+            $errors[] = 'Error updating course: ' . $e->getMessage();
+        }
     }
 }
 
 // Get course details
-$courseStmt = $db->prepare("SELECT * FROM courses WHERE CourseID = :id");
-$courseStmt->execute([':id' => $courseId]);
-$course = $courseStmt->fetch();
-
-if (!$course) {
-    header('Location: courses.php');
-    exit;
+if ($courseId) {
+    $courseStmt = $db->prepare("
+        SELECT c.*, 
+               t.name as topic_name,
+               a.name as audience_name,
+               dm.name as delivery_method_name
+        FROM courses c
+        LEFT JOIN topics t ON c.topic_id = t.id
+        LEFT JOIN audiences a ON c.audience_id = a.id
+        LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
+        WHERE c.CourseID = :id
+    ");
+    $courseStmt->execute([':id' => $courseId]);
+    $course = $courseStmt->fetch();
+    
+    if (!$course) {
+        header('Location: courses.php');
+        exit;
+    }
+} else {
+    // New course - initialize empty course array
+    $course = [
+        'CourseID' => '',
+        'CourseName' => '',
+        'CourseShort' => '',
+        'ItemCode' => '',
+        'Status' => 'Draft',
+        'CourseDescription' => '',
+        'CourseAbstract' => '',
+        'topic_id' => '',
+        'audience_id' => '',
+        'delivery_method_id' => '',
+        'Prerequisites' => '',
+        'Keywords' => '',
+        'Category' => '',
+        'Platform' => '',
+        'CourseOwner' => '',
+        'Developer' => '',
+        'MinEnroll' => '',
+        'MaxEnroll' => '',
+        'ClassDays' => '',
+        'StartTime' => '',
+        'EndTime' => '',
+        'Featured' => '',
+        'HUBInclude' => '',
+        'RegistrationLink' => '',
+        'CourseNotes' => '',
+        'EvaluationsLink' => '',
+        'Color' => ''
+    ];
 }
+
+// Get current course team if editing
+$currentSteward = '';
+$currentDeveloper = '';
+if ($courseId) {
+    $teamStmt = $db->prepare("
+        SELECT cp.Role, cp.IDIR, p.Name 
+        FROM courses_people cp 
+        JOIN people p ON cp.IDIR = p.IDIR 
+        WHERE cp.CourseID = :course_id AND cp.Role IN ('steward', 'dev')
+        ORDER BY cp.Date DESC
+    ");
+    $teamStmt->execute([':course_id' => $courseId]);
+    $teamMembers = $teamStmt->fetchAll();
+    
+    foreach ($teamMembers as $member) {
+        if ($member['Role'] === 'steward') {
+            $currentSteward = $member['IDIR'];
+        } elseif ($member['Role'] === 'dev') {
+            $currentDeveloper = $member['IDIR'];
+        }
+    }
+}
+
+// Get lookup data for dropdowns
+$topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetchAll();
+$audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll();
+$deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll();
+$people = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll();
+
+$page_title = $courseId ? 'Edit Course' : 'Add Course';
+include 'includes/header.php'; 
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Course - <?= htmlspecialchars($course['CourseName']) ?></title>
-    <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-    <div class="container">
-        <div class="breadcrumb">
-            <a href="courses.php">← Back to Course List</a> | 
-            <a href="course_view.php?id=<?= $courseId ?>">View Course Details</a>
+    
+    <div class="container-fluid">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <!-- Header -->
+                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-3">
+                            <li class="breadcrumb-item"><a href="courses.php">Courses</a></li>
+                            <?php if ($courseId): ?>
+                                <li class="breadcrumb-item"><a href="course_view.php?id=<?= $courseId ?>"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></a></li>
+                                <li class="breadcrumb-item active" aria-current="page">Edit</li>
+                            <?php else: ?>
+                                <li class="breadcrumb-item active" aria-current="page">Add Course</li>
+                            <?php endif; ?>
+                        </ol>
+                    </nav>
+                    
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h1 class="mb-3"><?= $courseId ? 'Edit Course' : 'Add New Course' ?></h1>
+                            <p class="text-body-secondary mb-0"><?= $courseId ? 'Update course information and settings' : 'Create a new course in the catalog' ?></p>
+                        </div>
+                        <?php if ($courseId): ?>
+                            <a href="course_view.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">View Course</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                
+                <?php if ($success): ?>
+                <div class="alert alert-success d-flex align-items-center mb-4" role="alert">
+                    <div>
+                        <strong>Success!</strong> Course has been <?= $courseId ? 'updated' : 'created' ?> successfully.
+                        <?php if ($courseId): ?>
+                            <br><a href="course_view.php?id=<?= $courseId ?>" class="alert-link">View updated course</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+                
+                <?php if (!empty($errors)): ?>
+                <div class="alert alert-danger mb-4" role="alert">
+                    <strong>Please correct the following errors:</strong>
+                    <ul class="mb-0 mt-2">
+                        <?php foreach ($errors as $error): ?>
+                            <li><?= htmlspecialchars($error) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+                <?php endif; ?>
+                
+                <form method="post">
+                    <div class="row">
+                        <!-- Left Column -->
+                        <div class="col-md-8">
+                            <!-- Basic Information Card -->
+                            <div class="card bg-body-tertiary-subtle mb-4">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Basic Information</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="course_name" class="form-label">Course Name <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" id="course_name" name="course_name" 
+                                                       value="<?= htmlspecialchars($course['CourseName'] ?? '') ?>" required>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="course_short" class="form-label">Short Name <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" id="course_short" name="course_short" 
+                                                       value="<?= htmlspecialchars($course['CourseShort'] ?? '') ?>" required>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="item_code" class="form-label">Item Code</label>
+                                                <input type="text" class="form-control" id="item_code" name="item_code" 
+                                                       value="<?= htmlspecialchars($course['ItemCode'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="status" class="form-label">Status <span class="text-danger">*</span></label>
+                                                <select class="form-select" id="status" name="status" required>
+                                                    <option value="">Select status...</option>
+                                                    <option value="Active" <?= ($course['Status'] ?? '') === 'Active' ? 'selected' : '' ?>>Active</option>
+                                                    <option value="Inactive" <?= ($course['Status'] ?? '') === 'Inactive' ? 'selected' : '' ?>>Inactive</option>
+                                                    <option value="Draft" <?= ($course['Status'] ?? '') === 'Draft' ? 'selected' : '' ?>>Draft</option>
+                                                    <option value="Requested" <?= ($course['Status'] ?? '') === 'Requested' ? 'selected' : '' ?>>Requested</option>
+                                                    <option value="In Development" <?= ($course['Status'] ?? '') === 'In Development' ? 'selected' : '' ?>>In Development</option>
+                                                    <option value="Retired" <?= ($course['Status'] ?? '') === 'Retired' ? 'selected' : '' ?>>Retired</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <div class="mb-3">
+                                                <label for="topic_id" class="form-label">Topic</label>
+                                                <select class="form-select" id="topic_id" name="topic_id">
+                                                    <option value="">Select topic...</option>
+                                                    <?php foreach ($topics as $topic): ?>
+                                                        <option value="<?= $topic['id'] ?>" 
+                                                                <?= ($course['topic_id'] ?? '') == $topic['id'] ? 'selected' : '' ?>>
+                                                            <?= htmlspecialchars($topic['name']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="mb-3">
+                                                <label for="audience_id" class="form-label">Target Audience</label>
+                                                <select class="form-select" id="audience_id" name="audience_id">
+                                                    <option value="">Select audience...</option>
+                                                    <?php foreach ($audiences as $audience): ?>
+                                                        <option value="<?= $audience['id'] ?>" 
+                                                                <?= ($course['audience_id'] ?? '') == $audience['id'] ? 'selected' : '' ?>>
+                                                            <?= htmlspecialchars($audience['name']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="mb-3">
+                                                <label for="delivery_method_id" class="form-label">Delivery Method</label>
+                                                <select class="form-select" id="delivery_method_id" name="delivery_method_id">
+                                                    <option value="">Select method...</option>
+                                                    <?php foreach ($deliveryMethods as $method): ?>
+                                                        <option value="<?= $method['id'] ?>" 
+                                                                <?= ($course['delivery_method_id'] ?? '') == $method['id'] ? 'selected' : '' ?>>
+                                                            <?= htmlspecialchars($method['name']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="course_description" class="form-label">Course Description</label>
+                                        <textarea class="form-control" id="course_description" name="course_description" 
+                                                  rows="4"><?= htmlspecialchars($course['CourseDescription'] ?? '') ?></textarea>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="course_abstract" class="form-label">Course Abstract</label>
+                                        <textarea class="form-control" id="course_abstract" name="course_abstract" 
+                                                  rows="3"><?= htmlspecialchars($course['CourseAbstract'] ?? '') ?></textarea>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="prerequisites" class="form-label">Prerequisites</label>
+                                        <textarea class="form-control" id="prerequisites" name="prerequisites" 
+                                                  rows="2"><?= htmlspecialchars($course['Prerequisites'] ?? '') ?></textarea>
+                                    </div>
+                                    
+                                    <div class="mb-0">
+                                        <label for="keywords" class="form-label">Keywords</label>
+                                        <input type="text" class="form-control" id="keywords" name="keywords" 
+                                               value="<?= htmlspecialchars($course['Keywords'] ?? '') ?>">
+                                        <div class="form-text">Comma-separated keywords for search</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Course Details Card -->
+                            <div class="card bg-body-tertiary-subtle mb-4">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Course Details</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="category" class="form-label">Category</label>
+                                                <input type="text" class="form-control" id="category" name="category" 
+                                                       value="<?= htmlspecialchars($course['Category'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="platform" class="form-label">Platform</label>
+                                                <input type="text" class="form-control" id="platform" name="platform" 
+                                                       value="<?= htmlspecialchars($course['Platform'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="course_steward_id" class="form-label">Course Steward</label>
+                                                <select class="form-select" id="course_steward_id" name="course_steward_id">
+                                                    <option value="">Select steward...</option>
+                                                    <?php foreach ($people as $person): ?>
+                                                        <option value="<?= $person['IDIR'] ?>" 
+                                                                <?= $currentSteward === $person['IDIR'] ? 'selected' : '' ?>>
+                                                            <?= htmlspecialchars($person['Name']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="developer_id" class="form-label">Developer</label>
+                                                <select class="form-select" id="developer_id" name="developer_id">
+                                                    <option value="">Select developer...</option>
+                                                    <?php foreach ($people as $person): ?>
+                                                        <option value="<?= $person['IDIR'] ?>" 
+                                                                <?= $currentDeveloper === $person['IDIR'] ? 'selected' : '' ?>>
+                                                            <?= htmlspecialchars($person['Name']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <div class="mb-3">
+                                                <label for="min_enroll" class="form-label">Min Enrollment</label>
+                                                <input type="number" class="form-control" id="min_enroll" name="min_enroll" 
+                                                       value="<?= htmlspecialchars($course['MinEnroll'] ?? '') ?>" min="0">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="mb-3">
+                                                <label for="max_enroll" class="form-label">Max Enrollment</label>
+                                                <input type="number" class="form-control" id="max_enroll" name="max_enroll" 
+                                                       value="<?= htmlspecialchars($course['MaxEnroll'] ?? '') ?>" min="0">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="mb-3">
+                                                <label for="class_days" class="form-label">Duration (Days)</label>
+                                                <input type="text" class="form-control" id="class_days" name="class_days" 
+                                                       value="<?= htmlspecialchars($course['ClassDays'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="start_time" class="form-label">Start Time</label>
+                                                <input type="time" class="form-control" id="start_time" name="start_time" 
+                                                       value="<?= htmlspecialchars($course['StartTime'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-0">
+                                                <label for="end_time" class="form-label">End Time</label>
+                                                <input type="time" class="form-control" id="end_time" name="end_time" 
+                                                       value="<?= htmlspecialchars($course['EndTime'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Right Column -->
+                        <div class="col-md-4">
+                            <!-- Settings Card -->
+                            <div class="card bg-body-tertiary-subtle mb-4">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Course Settings</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label for="featured" class="form-label">Featured Course</label>
+                                        <select class="form-select" id="featured" name="featured">
+                                            <option value="">Not Set</option>
+                                            <option value="Yes" <?= ($course['Featured'] ?? '') === 'Yes' ? 'selected' : '' ?>>Yes</option>
+                                            <option value="No" <?= ($course['Featured'] ?? '') === 'No' ? 'selected' : '' ?>>No</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="hub_include" class="form-label">Include in Learning Hub</label>
+                                        <select class="form-select" id="hub_include" name="hub_include">
+                                            <option value="">Not Set</option>
+                                            <option value="Yes" <?= ($course['HUBInclude'] ?? '') === 'Yes' ? 'selected' : '' ?>>Yes</option>
+                                            <option value="No" <?= ($course['HUBInclude'] ?? '') === 'No' ? 'selected' : '' ?>>No</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="registration_link" class="form-label">Registration Link</label>
+                                        <input type="url" class="form-control" id="registration_link" name="registration_link" 
+                                               value="<?= htmlspecialchars($course['RegistrationLink'] ?? '') ?>">
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="evaluations_link" class="form-label">Evaluations Link</label>
+                                        <input type="url" class="form-control" id="evaluations_link" name="evaluations_link" 
+                                               value="<?= htmlspecialchars($course['EvaluationsLink'] ?? '') ?>">
+                                    </div>
+                                    
+                                    <div class="mb-0">
+                                        <label for="color" class="form-label">Course Color</label>
+                                        <input type="color" class="form-control form-control-color" id="color" name="color" 
+                                               value="<?= htmlspecialchars($course['Color'] ?? '#ffffff') ?>">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Notes Card -->
+                            <div class="card bg-body-tertiary-subtle mb-4">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Course Notes</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-0">
+                                        <label for="course_notes" class="form-label">Internal Notes</label>
+                                        <textarea class="form-control" id="course_notes" name="course_notes" 
+                                                  rows="4"><?= htmlspecialchars($course['CourseNotes'] ?? '') ?></textarea>
+                                        <div class="form-text">Internal notes not visible to learners</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Submit Section -->
+                    <div class="card bg-body-tertiary-subtle">
+                        <div class="card-body text-center">
+                            <button type="submit" class="btn btn-primary btn-lg me-3">
+                                <?= $courseId ? 'Update Course' : 'Create Course' ?>
+                            </button>
+                            <?php if ($courseId): ?>
+                                <a href="course_view.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">Cancel</a>
+                            <?php else: ?>
+                                <a href="courses.php" class="btn btn-outline-secondary">Cancel</a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </form>
+            </div>
         </div>
-        
-        <h1>Edit Course</h1>
-        
-        <?php if ($message): ?>
-            <div class="message <?= $messageType ?>">
-                <?= htmlspecialchars($message) ?>
-            </div>
-        <?php endif; ?>
-        
-        <form method="post" class="course-edit-form">
-            <div class="form-section">
-                <h2>Basic Information</h2>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="courseName">Course Name *</label>
-                        <input type="text" id="courseName" name="courseName" 
-                               value="<?= htmlspecialchars($course['CourseName'] ?? '') ?>" required>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="courseShort">Short Name</label>
-                        <input type="text" id="courseShort" name="courseShort" 
-                               value="<?= htmlspecialchars($course['CourseShort'] ?? '') ?>">
-                    </div>
-                </div>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="itemCode">Item Code</label>
-                        <input type="text" id="itemCode" name="itemCode" 
-                               value="<?= htmlspecialchars($course['ItemCode'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="status">Status</label>
-                        <select id="status" name="status">
-                            <option value="Active" <?= $course['Status'] === 'Active' ? 'selected' : '' ?>>Active</option>
-                            <option value="Inactive" <?= $course['Status'] === 'Inactive' ? 'selected' : '' ?>>Inactive</option>
-                            <option value="Draft" <?= $course['Status'] === 'Draft' ? 'selected' : '' ?>>Draft</option>
-                            <option value="Retired" <?= $course['Status'] === 'Retired' ? 'selected' : '' ?>>Retired</option>
-                        </select>
-                    </div>
-                </div>
-                
-                <div class="form-group">
-                    <label for="courseDescription">Course Description</label>
-                    <textarea id="courseDescription" name="courseDescription" rows="4"><?= htmlspecialchars($course['CourseDescription'] ?? '') ?></textarea>
-                </div>
-                
-                <div class="form-group">
-                    <label for="courseAbstract">Course Abstract</label>
-                    <textarea id="courseAbstract" name="courseAbstract" rows="3"><?= htmlspecialchars($course['CourseAbstract'] ?? '') ?></textarea>
-                </div>
-            </div>
-            
-            <div class="form-section">
-                <h2>Course Details</h2>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="category">Category</label>
-                        <input type="text" id="category" name="category" 
-                               value="<?= htmlspecialchars($course['Category'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="method">Method</label>
-                        <input type="text" id="method" name="method" 
-                               value="<?= htmlspecialchars($course['Method'] ?? '') ?>">
-                    </div>
-                </div>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="topics">Topics</label>
-                        <input type="text" id="topics" name="topics" 
-                               value="<?= htmlspecialchars($course['Topics'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="audience">Audience</label>
-                        <input type="text" id="audience" name="audience" 
-                               value="<?= htmlspecialchars($course['Audience'] ?? '') ?>">
-                    </div>
-                </div>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="platform">Platform</label>
-                        <input type="text" id="platform" name="platform" 
-                               value="<?= htmlspecialchars($course['Platform'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="learningHubPartner">Learning Hub Partner</label>
-                        <input type="text" id="learningHubPartner" name="learningHubPartner" 
-                               value="<?= htmlspecialchars($course['LearningHubPartner'] ?? '') ?>">
-                    </div>
-                </div>
-                
-                <div class="form-group">
-                    <label for="prerequisites">Prerequisites</label>
-                    <textarea id="prerequisites" name="prerequisites" rows="2"><?= htmlspecialchars($course['Prerequisites'] ?? '') ?></textarea>
-                </div>
-                
-                <div class="form-group">
-                    <label for="keywords">Keywords</label>
-                    <input type="text" id="keywords" name="keywords" 
-                           value="<?= htmlspecialchars($course['Keywords'] ?? '') ?>">
-                </div>
-            </div>
-            
-            <div class="form-section">
-                <h2>Scheduling & Enrollment</h2>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="classDays">Class Days</label>
-                        <input type="number" id="classDays" name="classDays" min="0" step="0.5"
-                               value="<?= htmlspecialchars($course['ClassDays'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="classTimes">Class Times</label>
-                        <input type="text" id="classTimes" name="classTimes" 
-                               value="<?= htmlspecialchars($course['ClassTimes'] ?? '') ?>">
-                    </div>
-                </div>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="startTime">Start Time</label>
-                        <input type="time" id="startTime" name="startTime" 
-                               value="<?= htmlspecialchars($course['StartTime'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="endTime">End Time</label>
-                        <input type="time" id="endTime" name="endTime" 
-                               value="<?= htmlspecialchars($course['EndTime'] ?? '') ?>">
-                    </div>
-                </div>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="minEnroll">Minimum Enrollment</label>
-                        <input type="number" id="minEnroll" name="minEnroll" min="0"
-                               value="<?= htmlspecialchars($course['MinEnroll'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="maxEnroll">Maximum Enrollment</label>
-                        <input type="number" id="maxEnroll" name="maxEnroll" min="0"
-                               value="<?= htmlspecialchars($course['MaxEnroll'] ?? '') ?>">
-                    </div>
-                </div>
-            </div>
-            
-            <div class="form-section">
-                <h2>Learning Hub Settings</h2>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="hubInclude">Include in Learning Hub</label>
-                        <select id="hubInclude" name="hubInclude">
-                            <option value="">Not Set</option>
-                            <option value="Yes" <?= $course['HUBInclude'] === 'Yes' ? 'selected' : '' ?>>Yes</option>
-                            <option value="No" <?= $course['HUBInclude'] === 'No' ? 'selected' : '' ?>>No</option>
-                        </select>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="featured">Featured Course</label>
-                        <select id="featured" name="featured">
-                            <option value="">Not Set</option>
-                            <option value="Yes" <?= $course['Featured'] === 'Yes' ? 'selected' : '' ?>>Yes</option>
-                            <option value="No" <?= $course['Featured'] === 'No' ? 'selected' : '' ?>>No</option>
-                        </select>
-                    </div>
-                </div>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="registrationLink">Registration Link</label>
-                        <input type="url" id="registrationLink" name="registrationLink" 
-                               value="<?= htmlspecialchars($course['RegistrationLink'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="courseNameSlug">Course Name Slug</label>
-                        <input type="text" id="courseNameSlug" name="courseNameSlug" 
-                               value="<?= htmlspecialchars($course['CourseNameSlug'] ?? '') ?>">
-                    </div>
-                </div>
-                
-                <div class="form-group">
-                    <label for="hubExpirationDate">Hub Expiration Date</label>
-                    <input type="date" id="hubExpirationDate" name="hubExpirationDate" 
-                           value="<?= htmlspecialchars($course['HubExpirationDate'] ?? '') ?>">
-                </div>
-            </div>
-            
-            <div class="form-section">
-                <h2>Additional Information</h2>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="courseOwner">Course Owner</label>
-                        <input type="text" id="courseOwner" name="courseOwner" 
-                               value="<?= htmlspecialchars($course['CourseOwner'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="developer">Developer</label>
-                        <input type="text" id="developer" name="developer" 
-                               value="<?= htmlspecialchars($course['Developer'] ?? '') ?>">
-                    </div>
-                </div>
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="projectNumber">Project Number</label>
-                        <input type="text" id="projectNumber" name="projectNumber" 
-                               value="<?= htmlspecialchars($course['ProjectNumber'] ?? '') ?>">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="color">Course Color</label>
-                        <input type="color" id="color" name="color" 
-                               value="<?= htmlspecialchars($course['Color'] ?? '#ffffff') ?>">
-                    </div>
-                </div>
-                
-                <div class="form-group">
-                    <label for="courseNotes">Course Notes</label>
-                    <textarea id="courseNotes" name="courseNotes" rows="3"><?= htmlspecialchars($course['CourseNotes'] ?? '') ?></textarea>
-                </div>
-                
-                <div class="form-group">
-                    <label for="evaluationsLink">Evaluations Link</label>
-                    <input type="url" id="evaluationsLink" name="evaluationsLink" 
-                           value="<?= htmlspecialchars($course['EvaluationsLink'] ?? '') ?>">
-                </div>
-            </div>
-            
-            <!-- Hidden fields for less commonly edited fields -->
-            <input type="hidden" name="elm" value="<?= htmlspecialchars($course['ELM'] ?? '') ?>">
-            <input type="hidden" name="preWork" value="<?= htmlspecialchars($course['PreWork'] ?? '') ?>">
-            <input type="hidden" name="postWork" value="<?= htmlspecialchars($course['PostWork'] ?? '') ?>">
-            <input type="hidden" name="minMax" value="<?= htmlspecialchars($course['MinMax'] ?? '') ?>">
-            <input type="hidden" name="requested" value="<?= htmlspecialchars($course['Requested'] ?? '') ?>">
-            <input type="hidden" name="requestedBy" value="<?= htmlspecialchars($course['RequestedBy'] ?? '') ?>">
-            <input type="hidden" name="effectiveDate" value="<?= htmlspecialchars($course['EffectiveDate'] ?? '') ?>">
-            <input type="hidden" name="elearning" value="<?= htmlspecialchars($course['elearning'] ?? '') ?>">
-            <input type="hidden" name="weShip" value="<?= htmlspecialchars($course['WeShip'] ?? '') ?>">
-            <input type="hidden" name="responsibility" value="<?= htmlspecialchars($course['Responsibility'] ?? '') ?>">
-            <input type="hidden" name="serviceLine" value="<?= htmlspecialchars($course['ServiceLine'] ?? '') ?>">
-            <input type="hidden" name="stob" value="<?= htmlspecialchars($course['STOB'] ?? '') ?>">
-            <input type="hidden" name="alchemer" value="<?= htmlspecialchars($course['Alchemer'] ?? '') ?>">
-            <input type="hidden" name="levels" value="<?= htmlspecialchars($course['Levels'] ?? '') ?>">
-            <input type="hidden" name="reporting" value="<?= htmlspecialchars($course['Reporting'] ?? '') ?>">
-            <input type="hidden" name="pathLAN" value="<?= htmlspecialchars($course['PathLAN'] ?? '') ?>">
-            <input type="hidden" name="pathStaging" value="<?= htmlspecialchars($course['PathStaging'] ?? '') ?>">
-            <input type="hidden" name="pathLive" value="<?= htmlspecialchars($course['PathLive'] ?? '') ?>">
-            <input type="hidden" name="pathNIK" value="<?= htmlspecialchars($course['PathNIK'] ?? '') ?>">
-            <input type="hidden" name="pathTeams" value="<?= htmlspecialchars($course['PathTeams'] ?? '') ?>">
-            <input type="hidden" name="isMoodle" value="<?= htmlspecialchars($course['isMoodle'] ?? '') ?>">
-            <input type="hidden" name="taxProcessed" value="<?= htmlspecialchars($course['TaxProcessed'] ?? '') ?>">
-            <input type="hidden" name="taxProcessedBy" value="<?= htmlspecialchars($course['TaxProcessedBy'] ?? '') ?>">
-            <input type="hidden" name="elmCourseID" value="<?= htmlspecialchars($course['ELMCourseID'] ?? '') ?>">
-            <input type="hidden" name="openAccessOptin" value="<?= htmlspecialchars($course['OpenAccessOptin'] ?? '') ?>">
-            <input type="hidden" name="hubIncludeSync" value="<?= htmlspecialchars($course['HubIncludeSync'] ?? '') ?>">
-            <input type="hidden" name="hubIncludePersist" value="<?= htmlspecialchars($course['HubIncludePersist'] ?? '') ?>">
-            <input type="hidden" name="hubPersistMessage" value="<?= htmlspecialchars($course['HubPersistMessage'] ?? '') ?>">
-            <input type="hidden" name="hubIncludePersistState" value="<?= htmlspecialchars($course['HubIncludePersistState'] ?? '') ?>">
-            
-            <div class="form-actions">
-                <button type="submit" class="btn-primary">Update Course</button>
-                <a href="course_view.php?id=<?= $courseId ?>" class="btn-secondary">Cancel</a>
-            </div>
-        </form>
     </div>
-</body>
-</html>
+<?php include 'includes/footer.php'; ?>

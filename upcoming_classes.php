@@ -60,148 +60,136 @@ if (!empty($classes)) {
         $facilitators[$facil['ClassID']][] = $facil;
     }
 }
+
+$page_title = 'Upcoming Classes';
+include 'includes/header.php'; 
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Upcoming Classes Dashboard</title>
-    <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-    <script>
-    function sortTable(columnIndex) {
-        const table = document.querySelector('.upcoming-classes-table');
-        const tbody = table.querySelector('tbody');
-        const rows = Array.from(tbody.querySelectorAll('tr')).filter(row => !row.querySelector('.no-results'));
-        
-        // Get current sort direction
-        const th = table.querySelectorAll('th')[columnIndex];
-        const currentSort = th.dataset.sort || 'none';
-        
-        // Reset all other headers
-        table.querySelectorAll('th').forEach(header => {
-            if (header !== th) {
-                header.dataset.sort = 'none';
-                header.classList.remove('sort-asc', 'sort-desc');
-            }
-        });
-        
-        // Determine new sort direction
-        let newSort = currentSort === 'asc' ? 'desc' : 'asc';
-        th.dataset.sort = newSort;
-        th.classList.remove('sort-asc', 'sort-desc');
-        th.classList.add('sort-' + newSort);
-        
-        // Sort rows
-        rows.sort((a, b) => {
-            let aValue = a.cells[columnIndex].textContent.trim();
-            let bValue = b.cells[columnIndex].textContent.trim();
-            
-            // Special handling for date columns
-            if (columnIndex === 1) { // Start Date
-                aValue = new Date(aValue).getTime() || 0;
-                bValue = new Date(bValue).getTime() || 0;
-            }
-            // Special handling for numeric columns
-            else if (columnIndex === 6 || columnIndex === 7) { // Enrolled, Waitlisted
-                aValue = parseInt(aValue) || 0;
-                bValue = parseInt(bValue) || 0;
-            }
-            
-            // Compare values
-            if (aValue < bValue) return newSort === 'asc' ? -1 : 1;
-            if (aValue > bValue) return newSort === 'asc' ? 1 : -1;
-            return 0;
-        });
-        
-        // Reattach sorted rows
-        rows.forEach(row => tbody.appendChild(row));
-    }
-    </script>
     
-    <div class="container">
-        <div class="breadcrumb">
-            <a href="courses.php">← Back to Course List</a>
+    <div class="container-fluid">
+        <!-- Header -->
+        <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="mb-2">Upcoming Classes</h1>
+                    <p class="text-body-secondary mb-0">Current and upcoming scheduled classes</p>
+                </div>
+                <div class="text-body-emphasis">
+                    <strong><?= count($classes) ?></strong> class<?= count($classes) !== 1 ? 'es' : '' ?> scheduled
+                </div>
+            </div>
         </div>
-        
-        <h1>Current & Upcoming Classes Dashboard</h1>
-        
-        <div class="course-count">
-            <strong><?= count($classes) ?></strong> current and upcoming classes scheduled
-        </div>
-        
+
         <?php if (count($classes) > 0): ?>
-            <table class="upcoming-classes-table course-table">
-                <thead>
-                    <tr>
-                        <th onclick="sortTable(0)" class="sortable">Item Code</th>
-                        <th onclick="sortTable(1)" class="sortable">Start Date</th>
-                        <th onclick="sortTable(2)" class="sortable">Course Name</th>
-                        <th onclick="sortTable(3)" class="sortable">Venue</th>
-                        <th onclick="sortTable(4)" class="sortable">City</th>
-                        <th onclick="sortTable(5)" class="sortable">Facilitators</th>
-                        <th onclick="sortTable(6)" class="sortable">Enrolled</th>
-                        <th onclick="sortTable(7)" class="sortable">Waitlisted</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($classes as $class): ?>
-                        <tr class="<?= $class['Status'] !== 'Active' ? 'inactive-class' : '' ?>">
-                            <td><?= htmlspecialchars($class['ItemCode'] ?? 'N/A') ?></td>
-                            <td>
-                                <?php 
-                                if ($class['StartDate']) {
-                                    echo '<a href="class_detail.php?id=' . $class['ClassID'] . '">' . date('D M j', strtotime($class['StartDate'])) . '</a>';
-                                } else {
-                                    echo '<a href="class_detail.php?id=' . $class['ClassID'] . '">TBD</a>';
-                                }
-                                ?>
-                            </td>
-                            <td>
-                                <a href="course_view.php?id=<?= $class['CourseID'] ?>">
-                                    <?= htmlspecialchars($class['CourseName']) ?>
-                                </a>
-                            </td>
-                            <td><?= htmlspecialchars($class['VenueName'] ?? 'TBD') ?></td>
-                            <td><?= htmlspecialchars($class['City'] ?? 'TBD') ?></td>
-                            <td>
-                                <?php 
-                                $classId = $class['ClassID'];
-                                if (isset($facilitators[$classId]) && count($facilitators[$classId]) > 0) {
-                                    $facilNames = [];
-                                    foreach ($facilitators[$classId] as $facil) {
-                                        $facilNames[] = htmlspecialchars($facil['Name']);
-                                    }
-                                    echo implode(', ', $facilNames);
-                                } else {
-                                    echo 'TBD';
-                                }
-                                ?>
-                            </td>
-                            <td>
-                                <span class="enrollment-number">
-                                    <?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?>
-                                </span>
-                            </td>
-                            <td>
-                                <?php if ($class['Waitlisted'] > 0): ?>
-                                    <span class="waitlist-number"><?= $class['Waitlisted'] ?></span>
-                                <?php else: ?>
-                                    <span class="no-waitlist">0</span>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+            <div class="card bg-body-tertiary-subtle">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-dark-subtle">
+                                <tr>
+                                    <th scope="col">Item Code</th>
+                                    <th scope="col">Start Date</th>
+                                    <th scope="col">Course Name</th>
+                                    <th scope="col">Location</th>
+                                    <th scope="col">Facilitators</th>
+                                    <th scope="col">Enrollment</th>
+                                    <th scope="col">Waitlisted</th>
+                                    <th scope="col">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($classes as $class): ?>
+                                    <tr>
+                                        <td>
+                                            <code class="text-body-emphasis"><?= htmlspecialchars($class['ItemCode'] ?? 'N/A') ?></code>
+                                        </td>
+                                        <td>
+                                            <?php 
+                                            if ($class['StartDate']) {
+                                                echo '<a href="class_detail.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
+                                                echo '<strong>' . date('M j, Y', strtotime($class['StartDate'])) . '</strong>';
+                                                echo '<br><small class="text-body-secondary">' . date('D', strtotime($class['StartDate'])) . '</small>';
+                                                echo '</a>';
+                                            } else {
+                                                echo '<a href="class_detail.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
+                                                echo '<span class="text-warning">TBD</span>';
+                                                echo '</a>';
+                                            }
+                                            ?>
+                                        </td>
+                                        <td>
+                                            <a href="course_view.php?id=<?= $class['CourseID'] ?>" class="text-decoration-none">
+                                                <strong><?= htmlspecialchars($class['CourseName']) ?></strong>
+                                            </a>
+                                            <?php if ($class['DeliveryMethod']): ?>
+                                                <br><small class="text-body-secondary"><?= htmlspecialchars($class['DeliveryMethod']) ?></small>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($class['VenueName']): ?>
+                                                <strong><?= htmlspecialchars($class['VenueName']) ?></strong>
+                                                <?php if ($class['City']): ?>
+                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($class['City']) ?></small>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <span class="text-body-secondary">TBD</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php 
+                                            $classId = $class['ClassID'];
+                                            if (isset($facilitators[$classId]) && count($facilitators[$classId]) > 0) {
+                                                $facilNames = [];
+                                                foreach ($facilitators[$classId] as $facil) {
+                                                    $facilNames[] = '<small>' . htmlspecialchars($facil['Name']) . '</small>';
+                                                }
+                                                echo implode('<br>', $facilNames);
+                                            } else {
+                                                echo '<span class="text-body-secondary">TBD</span>';
+                                            }
+                                            ?>
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <div class="me-2">
+                                                    <strong><?= $class['Enrolled'] ?? 0 ?></strong> / <?= $class['MaxEnroll'] ?? 'N/A' ?>
+                                                </div>
+                                                <?php if ($class['MaxEnroll'] && $class['Enrolled']): ?>
+                                                    <?php 
+                                                    $percentage = ($class['Enrolled'] / $class['MaxEnroll']) * 100;
+                                                    $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
+                                                    ?>
+                                                    <div class="progress" style="width: 60px; height: 8px;">
+                                                        <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
+                                                    </div>
+                                                <?php endif; ?>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <?php if ($class['Waitlisted'] > 0): ?>
+                                                <span class="badge bg-warning text-dark"><?= $class['Waitlisted'] ?></span>
+                                            <?php else: ?>
+                                                <span class="text-body-secondary">0</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-<?= $class['Status'] === 'Active' ? 'success' : ($class['Status'] === 'Cancelled' ? 'danger' : 'secondary') ?>">
+                                                <?= htmlspecialchars($class['Status']) ?>
+                                            </span>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         <?php else: ?>
-            <div class="no-results">
-                <h3>No current or upcoming classes scheduled</h3>
-                <p>There are currently no classes in progress or scheduled for future dates.</p>
+            <div class="card bg-body-tertiary-subtle">
+                <div class="card-body text-center py-5">
+                    <h5 class="text-body-secondary mb-3">No upcoming classes scheduled</h5>
+                    <p class="text-body-secondary mb-0">There are currently no classes scheduled for future dates.</p>
+                </div>
             </div>
         <?php endif; ?>
     </div>
-</body>
-</html>
+<?php include 'includes/footer.php'; ?>

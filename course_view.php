@@ -1,5 +1,6 @@
 <?php
 require_once 'db_connection.php';
+require_once 'Parsedown.php';
 
 $courseId = $_GET['id'] ?? 0;
 
@@ -73,18 +74,13 @@ foreach ($peopleByRole as $role => $rolePeople) {
         }
     }
 }
+
+// Initialize Parsedown for markdown conversion
+$parsedown = new Parsedown();
+
+$page_title = htmlspecialchars($course['CourseName']) . ' - Course Details';
+include 'includes/header.php'; 
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($course['CourseName']) ?> - Course Details</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</head>
-<body data-bs-theme="dark">
-    <?php include 'includes/nav.php'; ?>
     
     <div class="container-fluid">
         <div class="row">
@@ -102,10 +98,25 @@ foreach ($peopleByRole as $role => $rolePeople) {
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
                             <h1 class="mb-3"><?= htmlspecialchars($course['CourseName']) ?></h1>
+                            <?php 
+                            $launchUrl = null;
+                            if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
+                                // For PSA Learning System courses, always use the constructed URL
+                                $launchUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['ELMCourseID'];
+                            } elseif ($course['RegistrationLink']) {
+                                $launchUrl = $course['RegistrationLink'];
+                            } elseif ($course['eLearning']) {
+                                $launchUrl = $course['eLearning'];
+                            } elseif ($course['PathLive']) {
+                                $launchUrl = $course['PathLive'];
+                            }
+                            ?>
+                            <?php if ($launchUrl): ?>
+                                <div class="mb-3">
+                                    <a href="<?= htmlspecialchars($launchUrl) ?>" target="_blank" class="btn btn-primary btn-lg">Launch Course</a>
+                                </div>
+                            <?php endif; ?>
                             <div class="d-flex flex-wrap gap-2">
-                                <?php if ($course['Featured'] === 'Yes'): ?>
-                                    <span class="badge bg-warning text-dark">⭐ Featured Course</span>
-                                <?php endif; ?>
                                 <span class="badge bg-<?= $course['Status'] === 'Active' ? 'success' : ($course['Status'] === 'Inactive' ? 'secondary' : 'warning') ?>">
                                     <?= htmlspecialchars($course['Status'] ?? 'N/A') ?>
                                 </span>
@@ -122,9 +133,6 @@ foreach ($peopleByRole as $role => $rolePeople) {
                         </div>
                         <div class="d-flex gap-2">
                             <a href="course_edit.php?id=<?= $courseId ?>" class="btn btn-outline-warning">Edit Course</a>
-                            <?php if ($course['RegistrationLink']): ?>
-                                <a href="<?= htmlspecialchars($course['RegistrationLink']) ?>" target="_blank" class="btn btn-primary">Launch Course</a>
-                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -166,7 +174,7 @@ foreach ($peopleByRole as $role => $rolePeople) {
                                                 <dt class="col-sm-5">Max Enrollment:</dt>
                                                 <dd class="col-sm-7"><?= $course['MaxEnroll'] ?? 'N/A' ?></dd>
                                                 
-                                                <dt class="col-sm-5">Course Owner:</dt>
+                                                <dt class="col-sm-5">Course Steward:</dt>
                                                 <dd class="col-sm-7"><?= htmlspecialchars($course['CourseOwner'] ?? 'N/A') ?></dd>
                                             </dl>
                                         </div>
@@ -186,7 +194,7 @@ foreach ($peopleByRole as $role => $rolePeople) {
                                     <h5 class="mb-0">Description</h5>
                                 </div>
                                 <div class="card-body">
-                                    <p class="mb-0"><?= nl2br(htmlspecialchars($course['CourseDescription'])) ?></p>
+                                    <div><?= $parsedown->text($course['CourseDescription']) ?></div>
                                 </div>
                             </div>
                             <?php endif; ?>
@@ -197,7 +205,7 @@ foreach ($peopleByRole as $role => $rolePeople) {
                                     <h5 class="mb-0">Abstract</h5>
                                 </div>
                                 <div class="card-body">
-                                    <p class="mb-0"><?= nl2br(htmlspecialchars($course['CourseAbstract'])) ?></p>
+                                    <div><?= $parsedown->text($course['CourseAbstract']) ?></div>
                                 </div>
                             </div>
                             <?php endif; ?>
@@ -358,5 +366,4 @@ foreach ($peopleByRole as $role => $rolePeople) {
             </div>
         </div>
     </div>
-</body>
-</html>
+<?php include 'includes/footer.php'; ?>
