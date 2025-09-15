@@ -1,0 +1,423 @@
+<?php
+$page_title = 'Person Profile';
+require_once 'db_connection.php';
+
+// Get person IDIR from URL
+$idir = $_GET['id'] ?? '';
+
+if (empty($idir)) {
+    header('Location: people.php');
+    exit();
+}
+
+// Get person details
+$stmt = $db->prepare("SELECT * FROM people WHERE IDIR = ?");
+$stmt->execute([$idir]);
+$person = $stmt->fetch();
+
+if (!$person) {
+    header('Location: people.php');
+    exit();
+}
+
+$page_title = htmlspecialchars($person['Name']) . ' - Profile';
+
+// Get courses this person is associated with
+$coursesStmt = $db->prepare("
+    SELECT c.*, cp.Role, cp.Date
+    FROM courses_people cp
+    JOIN courses c ON c.CourseID = cp.CourseID
+    WHERE cp.IDIR = ?
+    ORDER BY c.CourseName
+");
+$coursesStmt->execute([$idir]);
+$courses = $coursesStmt->fetchAll();
+
+// Get classes this person is teaching/facilitating
+$classesStmt = $db->prepare("
+    SELECT cl.*, c.CourseName, v.VenueName
+    FROM classes cl
+    LEFT JOIN courses c ON cl.CourseID = c.CourseID
+    LEFT JOIN venues v ON cl.VenueID = v.VenueID
+    WHERE cl.Facilitating LIKE ? OR cl.Facilitating LIKE ?
+    ORDER BY cl.StartDate DESC
+");
+$searchPattern = '%' . $person['Name'] . '%';
+$classesStmt->execute([$searchPattern, $searchPattern]);
+$classes = $classesStmt->fetchAll();
+
+// Get classes requested by this person
+$requestedClassesStmt = $db->prepare("
+    SELECT cl.*, c.CourseName, v.VenueName
+    FROM classes cl
+    LEFT JOIN courses c ON cl.CourseID = c.CourseID
+    LEFT JOIN venues v ON cl.VenueID = v.VenueID
+    WHERE cl.RequestedBy = ?
+    ORDER BY cl.StartDate DESC
+");
+$requestedClassesStmt->execute([$person['Name']]);
+$requestedClasses = $requestedClassesStmt->fetchAll();
+
+// Get courses requested by this person
+$requestedCoursesStmt = $db->prepare("
+    SELECT *
+    FROM courses
+    WHERE RequestedBy = ?
+    ORDER BY CourseName
+");
+$requestedCoursesStmt->execute([$person['Name']]);
+$requestedCourses = $requestedCoursesStmt->fetchAll();
+
+// Count statistics
+$courseCount = count($courses);
+$classCount = count($classes);
+$requestedClassCount = count($requestedClasses);
+$requestedCourseCount = count($requestedCourses);
+
+require_once 'includes/header.php';
+?>
+
+<div class="container-fluid mt-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="index.php">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="people.php">People</a></li>
+            <li class="breadcrumb-item active"><?php echo htmlspecialchars($person['Name']); ?></li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <div class="col-md-4">
+            <!-- Person Details Card -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="text-center mb-3">
+                        <i class="bi bi-person-circle fs-1"></i>
+                    </div>
+                    <h2 class="card-title text-center"><?php echo htmlspecialchars($person['Name']); ?></h2>
+                    <?php if (!empty($person['Pronouns'])): ?>
+                        <p class="text-center text-muted"><?php echo htmlspecialchars($person['Pronouns']); ?></p>
+                    <?php endif; ?>
+
+                    <hr>
+
+                    <dl class="row">
+                        <?php if (!empty($person['Title'])): ?>
+                        <dt class="col-sm-4">Title</dt>
+                        <dd class="col-sm-8"><?php echo htmlspecialchars($person['Title']); ?></dd>
+                        <?php endif; ?>
+
+                        <?php if (!empty($person['Role'])): ?>
+                        <dt class="col-sm-4">Role</dt>
+                        <dd class="col-sm-8"><?php echo htmlspecialchars($person['Role']); ?></dd>
+                        <?php endif; ?>
+
+                        <dt class="col-sm-4">IDIR</dt>
+                        <dd class="col-sm-8"><code><?php echo htmlspecialchars($person['IDIR']); ?></code></dd>
+
+                        <?php if (!empty($person['Email'])): ?>
+                        <dt class="col-sm-4">Email</dt>
+                        <dd class="col-sm-8">
+                            <a href="mailto:<?php echo htmlspecialchars($person['Email']); ?>">
+                                <?php echo htmlspecialchars($person['Email']); ?>
+                            </a>
+                        </dd>
+                        <?php endif; ?>
+
+                        <?php if (!empty($person['Phone'])): ?>
+                        <dt class="col-sm-4">Phone</dt>
+                        <dd class="col-sm-8">
+                            <a href="tel:<?php echo htmlspecialchars($person['Phone']); ?>">
+                                <?php echo htmlspecialchars($person['Phone']); ?>
+                            </a>
+                        </dd>
+                        <?php endif; ?>
+
+                        <?php if (!empty($person['Status'])): ?>
+                        <dt class="col-sm-4">Status</dt>
+                        <dd class="col-sm-8">
+                            <?php if ($person['Status'] === 'Active'): ?>
+                                <span class="badge bg-success">Active</span>
+                            <?php else: ?>
+                                <span class="badge bg-secondary"><?php echo htmlspecialchars($person['Status']); ?></span>
+                            <?php endif; ?>
+                        </dd>
+                        <?php endif; ?>
+
+                        <?php if (!empty($person['Director'])): ?>
+                        <dt class="col-sm-4">Director</dt>
+                        <dd class="col-sm-8"><?php echo htmlspecialchars($person['Director']); ?></dd>
+                        <?php endif; ?>
+
+                        <?php if ($person['Super'] === 'Yes'): ?>
+                        <dt class="col-sm-4">Admin</dt>
+                        <dd class="col-sm-8"><span class="badge bg-warning">Super User</span></dd>
+                        <?php endif; ?>
+                    </dl>
+                </div>
+            </div>
+
+            <!-- Statistics Card -->
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Statistics</h5>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            Courses Associated
+                            <span class="badge bg-primary rounded-pill"><?php echo $courseCount; ?></span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            Classes Facilitating
+                            <span class="badge bg-success rounded-pill"><?php echo $classCount; ?></span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            Classes Requested
+                            <span class="badge bg-info rounded-pill"><?php echo $requestedClassCount; ?></span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            Courses Requested
+                            <span class="badge bg-warning rounded-pill"><?php echo $requestedCourseCount; ?></span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <!-- Associated Courses -->
+            <?php if (!empty($courses)): ?>
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-book"></i> Associated Courses (<?php echo $courseCount; ?>)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Course Name</th>
+                                    <th>Course ID</th>
+                                    <th>Role</th>
+                                    <th>Date</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($courses as $course): ?>
+                                <tr>
+                                    <td>
+                                        <a href="course_view.php?id=<?php echo urlencode($course['CourseID']); ?>">
+                                            <?php echo htmlspecialchars($course['CourseName']); ?>
+                                        </a>
+                                        <?php if ($course['Featured'] === 'Yes' || $course['Featured'] === '1'): ?>
+                                            <i class="bi bi-star-fill text-warning ms-1"></i>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><code><?php echo htmlspecialchars($course['CourseID']); ?></code></td>
+                                    <td>
+                                        <?php if ($course['Role']): ?>
+                                            <span class="badge bg-secondary"><?php echo htmlspecialchars($course['Role']); ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if (!empty($course['Date'])): ?>
+                                            <?php echo date('M j, Y', strtotime($course['Date'])); ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <a href="course_view.php?id=<?php echo urlencode($course['CourseID']); ?>"
+                                           class="btn btn-sm btn-outline-primary">View</a>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Classes Facilitating -->
+            <?php if (!empty($classes)): ?>
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-calendar-event"></i> Classes Facilitating (<?php echo $classCount; ?>)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Class ID</th>
+                                    <th>Course</th>
+                                    <th>Start Date</th>
+                                    <th>Venue</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($classes as $class): ?>
+                                <tr>
+                                    <td><code><?php echo htmlspecialchars($class['ClassID']); ?></code></td>
+                                    <td><?php echo htmlspecialchars($class['CourseName'] ?? $class['CourseName'] ?? 'Unknown'); ?></td>
+                                    <td>
+                                        <?php if (!empty($class['StartDate'])): ?>
+                                            <?php
+                                            $startDate = strtotime($class['StartDate']);
+                                            $isPast = $startDate < time();
+                                            ?>
+                                            <span class="<?php echo $isPast ? 'text-muted' : ''; ?>">
+                                                <?php echo date('M j, Y', $startDate); ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="text-muted">TBD</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?php echo htmlspecialchars($class['VenueName'] ?? 'TBD'); ?></td>
+                                    <td>
+                                        <?php if ($class['Status'] === 'Confirmed'): ?>
+                                            <span class="badge bg-success">Confirmed</span>
+                                        <?php elseif ($class['Status'] === 'Tentative'): ?>
+                                            <span class="badge bg-warning">Tentative</span>
+                                        <?php elseif ($class['Status'] === 'Cancelled'): ?>
+                                            <span class="badge bg-danger">Cancelled</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-secondary"><?php echo htmlspecialchars($class['Status'] ?? 'Unknown'); ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <a href="class_detail.php?id=<?php echo urlencode($class['ClassID']); ?>"
+                                           class="btn btn-sm btn-outline-primary">View</a>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Classes Requested -->
+            <?php if (!empty($requestedClasses)): ?>
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-calendar-plus"></i> Classes Requested (<?php echo $requestedClassCount; ?>)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Class ID</th>
+                                    <th>Course</th>
+                                    <th>Requested Date</th>
+                                    <th>Start Date</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($requestedClasses as $class): ?>
+                                <tr>
+                                    <td><code><?php echo htmlspecialchars($class['ClassID']); ?></code></td>
+                                    <td><?php echo htmlspecialchars($class['CourseName'] ?? 'Unknown'); ?></td>
+                                    <td>
+                                        <?php if (!empty($class['Requested'])): ?>
+                                            <?php echo date('M j, Y', strtotime($class['Requested'])); ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if (!empty($class['StartDate'])): ?>
+                                            <?php echo date('M j, Y', strtotime($class['StartDate'])); ?>
+                                        <?php else: ?>
+                                            <span class="text-muted">TBD</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($class['Status'] === 'Confirmed'): ?>
+                                            <span class="badge bg-success">Confirmed</span>
+                                        <?php elseif ($class['Status'] === 'Tentative'): ?>
+                                            <span class="badge bg-warning">Tentative</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-secondary"><?php echo htmlspecialchars($class['Status'] ?? 'Unknown'); ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <a href="class_detail.php?id=<?php echo urlencode($class['ClassID']); ?>"
+                                           class="btn btn-sm btn-outline-primary">View</a>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Courses Requested -->
+            <?php if (!empty($requestedCourses)): ?>
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-book-half"></i> Courses Requested (<?php echo $requestedCourseCount; ?>)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Course Name</th>
+                                    <th>Course ID</th>
+                                    <th>Requested Date</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($requestedCourses as $course): ?>
+                                <tr>
+                                    <td>
+                                        <?php echo htmlspecialchars($course['CourseName']); ?>
+                                        <?php if ($course['Featured'] === 'Yes' || $course['Featured'] === '1'): ?>
+                                            <i class="bi bi-star-fill text-warning ms-1"></i>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><code><?php echo htmlspecialchars($course['CourseID']); ?></code></td>
+                                    <td>
+                                        <?php if (!empty($course['Requested'])): ?>
+                                            <?php echo date('M j, Y', strtotime($course['Requested'])); ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($course['Status'] === 'Active'): ?>
+                                            <span class="badge bg-success">Active</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-secondary"><?php echo htmlspecialchars($course['Status'] ?? 'Unknown'); ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <a href="course_view.php?id=<?php echo urlencode($course['CourseID']); ?>"
+                                           class="btn btn-sm btn-outline-primary">View</a>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- No associations message -->
+            <?php if (empty($courses) && empty($classes) && empty($requestedClasses) && empty($requestedCourses)): ?>
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle"></i> This person has no course or class associations yet.
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<?php require_once 'includes/footer.php'; ?>

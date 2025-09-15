@@ -129,13 +129,16 @@ include 'includes/header.php';
                                             <th scope="col">Role</th>
                                             <th scope="col">Phone</th>
                                             <th scope="col">Status</th>
+                                            <th scope="col">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <?php foreach ($people as $person): ?>
                                             <tr>
                                                 <td>
-                                                    <strong><?= htmlspecialchars($person['Name']) ?></strong>
+                                                    <a href="person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
+                                                        <strong><?= htmlspecialchars($person['Name']) ?></strong>
+                                                    </a>
                                                 </td>
                                                 <td>
                                                     <?php if ($person['Email']): ?>
@@ -178,6 +181,11 @@ include 'includes/header.php';
                                                     <span class="badge bg-<?= $person['Status'] === 'Active' ? 'success' : 'secondary' ?>">
                                                         <?= htmlspecialchars($person['Status']) ?>
                                                     </span>
+                                                </td>
+                                                <td>
+                                                    <a href="person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary">
+                                                        <i class="bi bi-person-badge"></i> View Profile
+                                                    </a>
                                                 </td>
                                             </tr>
                                         <?php endforeach; ?>

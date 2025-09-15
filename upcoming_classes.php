@@ -87,7 +87,7 @@ include 'includes/header.php';
                             <thead class="table-dark-subtle">
                                 <tr>
                                     <th scope="col">Item Code</th>
-                                    <th scope="col">Start Date</th>
+                                    <th scope="col" width="150">Start Date</th>
                                     <th scope="col">Course Name</th>
                                     <th scope="col">Location</th>
                                     <th scope="col">Facilitators</th>

@@ -312,6 +312,9 @@ include 'includes/header.php';
                                     <div class="card-body">
                                         <div class="d-flex justify-content-between align-items-start w-100">
                                             <div class="flex-grow-1">
+                                                <h5 class="course-title">
+                                                    <?= htmlspecialchars($course['CourseName']) ?>
+                                                </h5>
                                                 <div class="d-flex flex-wrap gap-2">
                                                     <?php if ($course['Method']): ?>
                                                         <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Method']) ?></span>
@@ -326,9 +329,7 @@ include 'includes/header.php';
                                                         <!-- <span class="badge bg-secondary"><?= htmlspecialchars($course['Status']) ?></span> -->
                                                     <?php endif; ?>
                                                 </div>
-                                                <h5 class="course-title mt-3">
-                                                    <?= htmlspecialchars($course['CourseName']) ?>
-                                                </h5>
+                                                
                                             </div>
                                             <div class="expand-icon text-body-secondary">▼</div>
                                         </div>
