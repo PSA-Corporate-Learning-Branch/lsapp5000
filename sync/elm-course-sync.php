@@ -61,9 +61,9 @@ $log = fopen($logFile, 'w');
 fwrite($log, "Course Synchronization Log - " . date('Y-m-d H:i:s') . "\n");
 fwrite($log, "=====================================\n\n");
 
-// Get all existing courses from database
+// Get all existing courses from database that are managed by sync
 $existingCourses = [];
-$stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, HUBInclude, HubIncludePersist FROM courses");
+$stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, HUBInclude, HubIncludePersist FROM courses WHERE HubIncludeSync = 'Yes'");
 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $existingCourses[$row['ELMCourseID']] = $row;
 }
@@ -189,7 +189,7 @@ foreach ($courses as $course) {
     }
 }
 
-// Handle courses that are no longer in the feed
+// Handle courses that were previously managed by sync but are no longer in the feed
 foreach ($existingCourses as $elmId => $existing) {
     if (!in_array($elmId, $processedELMIds) && !empty($elmId)) {
         // Check persistence flag

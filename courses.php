@@ -159,19 +159,25 @@ include 'includes/header.php';
     <style>
         .course-summary {
             cursor: pointer;
-            list-style: none;
-            padding: 0;
-            margin: 0;
+            list-style: none !important;
+            position: static !important;
         }
+
+        /* Override the global summary styles */
+        .course-summary::before {
+            display: none !important;
+        }
+
+        /* Show native marker */
         .course-summary::-webkit-details-marker {
-            display: none;
+            display: block !important;
+            color: #ffc107;
         }
-        .expand-icon {
-            transition: transform 0.2s ease;
+
+        .course-summary::marker {
+            color: #ffc107;
         }
-        details[open] .expand-icon {
-            transform: rotate(180deg);
-        }
+
         .course-title {
             color: var(--bs-link-color);
             text-decoration: none;
@@ -298,9 +304,12 @@ include 'includes/header.php';
             <!-- Main Content -->
             <div class="col-md-9 p-4">
                 <!-- Header -->
-                <div class="bg-body-secondary p-4 rounded-top mb-0">
+                <div class="p-4 rounded-top mb-0">
                     <div class="d-flex align-items-center justify-content-between">
-                        <h1 class="mb-0">Courses</h1>
+                        <div>
+                            <h1 class="mb-0">Courses</h1>
+                            <p class="text-body-secondary mb-0">The full course catalog for Corporate Learning courses.</p>
+                        </div>
                         <div class="d-flex align-items-center">
                             <span class="badge bg-primary fs-6 px-3 py-2"><?= count($courses) ?></span>
                             <span class="ms-2">courses found</span>
@@ -338,30 +347,21 @@ include 'includes/header.php';
                         <?php foreach ($courses as $course): ?>
                         <div class="card bg-body-tertiary border-0 mb-3">
                             <details>
-                                <summary class="course-summary">
-                                    <div class="card-body">
-                                        <div class="d-flex justify-content-between align-items-start w-100">
-                                            <div class="flex-grow-1">
-                                                <h5 class="course-title">
-                                                    <?= htmlspecialchars($course['CourseName']) ?>
-                                                </h5>
-                                                <div class="d-flex flex-wrap gap-2">
-                                                    <?php if ($course['Method']): ?>
-                                                        <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Method']) ?></span>
-                                                    <?php endif; ?>
-                                                    <?php if ($course['Audience']): ?>
-                                                        <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Audience']) ?></span>
-                                                    <?php endif; ?>
-                                                    <?php if ($course['Topics']): ?>
-                                                        <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Topics']) ?></span>
-                                                    <?php endif; ?>
-                                                    <?php if ($course['Status']): ?>
-                                                        <!-- <span class="badge bg-secondary"><?= htmlspecialchars($course['Status']) ?></span> -->
-                                                    <?php endif; ?>
-                                                </div>
-                                                
-                                            </div>
-                                            <div class="expand-icon text-body-secondary">▼</div>
+                                <summary class="course-summary p-3">
+                                    <div>
+                                        <h5 class="course-title mb-2">
+                                            <?= htmlspecialchars($course['CourseName']) ?>
+                                        </h5>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <?php if ($course['Method']): ?>
+                                                <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Method']) ?></span>
+                                            <?php endif; ?>
+                                            <?php if ($course['Audience']): ?>
+                                                <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Audience']) ?></span>
+                                            <?php endif; ?>
+                                            <?php if ($course['Topics']): ?>
+                                                <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Topics']) ?></span>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </summary>
