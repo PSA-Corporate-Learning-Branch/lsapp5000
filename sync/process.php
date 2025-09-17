@@ -5,6 +5,9 @@
  * Creates ONE ROW per unique course code with all keywords merged
  */
 
+// Set Pacific timezone for all date/time operations
+date_default_timezone_set('America/Vancouver');
+
 // File paths
 $keywordsFile = __DIR__ . '/GBC_ATWORK_CATALOG_KEYWORDS.csv';
 $catalogFile = __DIR__ . '/GBC_LEARNINGHUB_SYNC2.csv';

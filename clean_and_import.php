@@ -4,6 +4,9 @@
  * Handles encoding issues, BOMs, and special characters from Word
  */
 
+// Set Pacific timezone for all date/time operations
+date_default_timezone_set('America/Vancouver');
+
 // Database configuration
 $dbFile = 'course_management.db';
 

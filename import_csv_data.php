@@ -5,6 +5,9 @@
  * NOTE: For problematic CSV files with encoding issues, use clean_and_import.php instead
  */
 
+// Set Pacific timezone for all date/time operations
+date_default_timezone_set('America/Vancouver');
+
 // Database configuration
 $dbFile = 'course_management.db';
 

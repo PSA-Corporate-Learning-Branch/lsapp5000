@@ -4,6 +4,9 @@
  * Synchronizes courses from intermediate CSV with course_management.db
  */
 
+// Set Pacific timezone for all date/time operations
+date_default_timezone_set('America/Vancouver');
+
 // Database connection
 $dbPath = __DIR__ . '/../course_management.db';
 if (!file_exists($dbPath)) {
@@ -61,9 +64,9 @@ $log = fopen($logFile, 'w');
 fwrite($log, "Course Synchronization Log - " . date('Y-m-d H:i:s') . "\n");
 fwrite($log, "=====================================\n\n");
 
-// Get all existing courses from database that are from PSA Learning System
+// Get existing ACTIVE courses from database that are from PSA Learning System
 $existingCourses = [];
-$stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, HUBInclude, HubIncludePersist FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> ''");
+$stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, CourseAbstract, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $existingCourses[$row['ELMCourseID']] = $row;
 }
@@ -72,6 +75,7 @@ while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
 $stats = [
     'new' => 0,
     'updated' => 0,
+    'reactivated' => 0,
     'unchanged' => 0,
     'deactivated' => 0
 ];
@@ -85,7 +89,7 @@ foreach ($courses as $course) {
     $processedELMIds[] = $elmCourseId;
 
     // Convert partner name to ID
-    $partnerName = $course['Learning Partner'] ?? '';
+    $partnerName = $course['Course Owner Org'] ?? '';
     $partnerId = null;
     if (!empty($partnerName)) {
         // First check if it's a code that needs mapping
@@ -104,10 +108,62 @@ foreach ($courses as $course) {
     // Normalize delivery method
     $deliveryMethod = normalizeDeliveryMethod($course['Delivery Method'] ?? '');
 
-    if (isset($existingCourses[$elmCourseId])) {
-        // Update existing course
-        $existing = $existingCourses[$elmCourseId];
+    // Check if course exists (active or inactive) to determine if it's new or update
+    $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, CourseAbstract, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
+    $existingCourseStmt->execute([$elmCourseId]);
+    $existingCourse = $existingCourseStmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($existingCourse) {
+        // Update existing course (whether active or inactive)
+        $existing = $existingCourse;
         $courseId = $existing['CourseID'];
+
+        // Prepare new values
+        $newCourseName = $course['Course Name'] ?? '';
+        $newCourseDescription = html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5);
+        // Preserve existing CourseAbstract unless it's empty
+        $newCourseAbstract = !empty($existing['CourseAbstract']) ? $existing['CourseAbstract'] : substr($newCourseDescription, 0, 200);
+        $newMethod = $deliveryMethod;
+        // Preserve existing Category unless CSV has a non-empty value
+        $csvCategory = trim($course['Category'] ?? '');
+        $newCategory = !empty($csvCategory) ? $csvCategory : $existing['Category'];
+        $newKeywords = $course['Keywords'] ?? '';
+        $newTopics = $course['Topic'] ?? '';
+        $newAudience = $course['Audience'] ?? '';
+        // Only update partner if we found a valid mapping, otherwise preserve existing
+        $newPartner = $partnerId !== null ? $partnerId : $existing['LearningHubPartner'];
+        $newStatus = 'Active';
+        $newHubInclude = 'Yes';
+        $newHubIncludeSync = 'Yes';
+
+        // Check for changes and log them
+        $hasChanges = false;
+        $wasInactive = $existing['Status'] === 'Inactive';
+
+        if ($wasInactive) {
+            fwrite($log, "REACTIVATED: $courseId - {$course['Course Name']}\n");
+            fwrite($log, "  → Status: \"Inactive\" → \"Active\"\n");
+            fwrite($log, "  → Reason: Course returned to PSA Learning System feed\n");
+            $hasChanges = true;
+        } else {
+            fwrite($log, "UPDATED: $courseId - {$course['Course Name']}\n");
+        }
+
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'CourseAbstract', $existing['CourseAbstract'], $newCourseAbstract);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
+        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
+
+        if (!$hasChanges) {
+            fwrite($log, "  → No changes detected\n");
+        }
 
         $updateStmt = $db->prepare("
             UPDATE courses SET
@@ -130,23 +186,27 @@ foreach ($courses as $course) {
 
         $params = [
             ':courseId' => $courseId,
-            ':courseName' => $course['Course Name'] ?? '',
-            ':courseDescription' => html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5),
-            ':courseAbstract' => substr(html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5), 0, 200),
-            ':method' => $deliveryMethod,
-            ':category' => $course['Category'] ?? '',
-            ':keywords' => $course['Keywords'] ?? '',
-            ':topics' => $course['Topic'] ?? '',
-            ':audience' => $course['Audience'] ?? '',
-            ':partner' => $partnerId,
+            ':courseName' => $newCourseName,
+            ':courseDescription' => $newCourseDescription,
+            ':courseAbstract' => $newCourseAbstract,
+            ':method' => $newMethod,
+            ':category' => $newCategory,
+            ':keywords' => $newKeywords,
+            ':topics' => $newTopics,
+            ':audience' => $newAudience,
+            ':partner' => $newPartner,
             ':modified' => date('Y-m-d H:i:s'),
-            ':hubInclude' => 'Yes',
+            ':hubInclude' => $newHubInclude,
             ':slug' => $slug
         ];
 
         $updateStmt->execute($params);
-        $stats['updated']++;
-        fwrite($log, "UPDATED: $courseId - {$course['Course Name']}\n");
+        if ($wasInactive) {
+            $stats['reactivated']++;
+        } else {
+            $stats['updated']++;
+        }
+        fwrite($log, "\n");
 
     } else {
         // Insert new course
@@ -186,6 +246,15 @@ foreach ($courses as $course) {
         $insertStmt->execute($params);
         $stats['new']++;
         fwrite($log, "NEW: $courseId - {$course['Course Name']}\n");
+        fwrite($log, "  → ELMCourseID: {$elmCourseId}\n");
+        fwrite($log, "  → CourseName: \"{$params[':courseName']}\"\n");
+        fwrite($log, "  → Method: \"{$params[':method']}\"\n");
+        fwrite($log, "  → Category: \"{$params[':category']}\"\n");
+        fwrite($log, "  → Topics: \"{$params[':topics']}\"\n");
+        fwrite($log, "  → Audience: \"{$params[':audience']}\"\n");
+        fwrite($log, "  → Partner: " . ($partnerId ? $partnerId : 'null') . "\n");
+        fwrite($log, "  → Platform: PSA Learning System\n");
+        fwrite($log, "\n");
     }
 }
 
@@ -195,6 +264,12 @@ foreach ($existingCourses as $elmId => $existing) {
         // Check persistence flag
         if ($existing['HubIncludePersist'] === 'Yes') {
             // Keep visible but mark as inactive
+            fwrite($log, "PERSISTED (Inactive): {$existing['CourseID']} - {$existing['CourseName']}\n");
+            fwrite($log, "  → ELMCourseID: {$elmId}\n");
+            fwrite($log, "  → HubIncludePersistState: \"Active\" → \"Inactive\"\n");
+            fwrite($log, "  → Reason: Course no longer in feed but marked for persistence\n");
+            fwrite($log, "\n");
+
             $updateStmt = $db->prepare("
                 UPDATE courses SET
                     HubIncludePersistState = 'Inactive',
@@ -205,9 +280,16 @@ foreach ($existingCourses as $elmId => $existing) {
                 ':courseId' => $existing['CourseID'],
                 ':modified' => date('Y-m-d H:i:s')
             ]);
-            fwrite($log, "PERSISTED (Inactive): {$existing['CourseID']} - {$existing['CourseName']}\n");
         } else {
             // Deactivate the course
+            fwrite($log, "DEACTIVATED: {$existing['CourseID']} - {$existing['CourseName']}\n");
+            fwrite($log, "  → ELMCourseID: {$elmId}\n");
+            fwrite($log, "  → Status: \"{$existing['Status']}\" → \"Inactive\"\n");
+            fwrite($log, "  → HUBInclude: \"{$existing['HUBInclude']}\" → \"No\"\n");
+            fwrite($log, "  → HubIncludeSync: \"Yes\" → \"No\"\n");
+            fwrite($log, "  → Reason: Course no longer in PSA Learning System feed\n");
+            fwrite($log, "\n");
+
             $updateStmt = $db->prepare("
                 UPDATE courses SET
                     Status = 'Inactive',
@@ -221,18 +303,24 @@ foreach ($existingCourses as $elmId => $existing) {
                 ':modified' => date('Y-m-d H:i:s')
             ]);
             $stats['deactivated']++;
-            fwrite($log, "DEACTIVATED: {$existing['CourseID']} - {$existing['CourseName']}\n");
         }
     }
 }
 
 // Write summary
 fwrite($log, "\n=====================================\n");
-fwrite($log, "Summary:\n");
-fwrite($log, "New courses: {$stats['new']}\n");
-fwrite($log, "Updated courses: {$stats['updated']}\n");
-fwrite($log, "Deactivated courses: {$stats['deactivated']}\n");
-fwrite($log, "Total processed: " . count($courses) . "\n");
+fwrite($log, "SYNCHRONIZATION SUMMARY\n");
+fwrite($log, "=====================================\n");
+fwrite($log, "Date: " . date('Y-m-d H:i:s') . "\n");
+fwrite($log, "Feed courses processed: " . count($courses) . "\n");
+fwrite($log, "Database courses checked: " . count($existingCourses) . "\n");
+fwrite($log, "\nResults:\n");
+fwrite($log, "  • New courses created: {$stats['new']}\n");
+fwrite($log, "  • Existing courses updated: {$stats['updated']}\n");
+fwrite($log, "  • Previously inactive courses reactivated: {$stats['reactivated']}\n");
+fwrite($log, "  • Courses deactivated: {$stats['deactivated']}\n");
+fwrite($log, "\nScope: Only PSA Learning System platform courses with ELM Course IDs\n");
+fwrite($log, "=====================================\n");
 fclose($log);
 
 // Rebuild FTS index to ensure search functionality works
@@ -244,10 +332,20 @@ try {
 }
 
 echo "Synchronization complete!\n";
-echo "New: {$stats['new']}, Updated: {$stats['updated']}, Deactivated: {$stats['deactivated']}\n";
+echo "New: {$stats['new']}, Updated: {$stats['updated']}, Reactivated: {$stats['reactivated']}, Deactivated: {$stats['deactivated']}\n";
 echo "Log written to: $logFile\n";
 
 // Helper functions
+
+function logFieldChanges($log, $courseId, $courseName, $fieldName, $oldValue, $newValue) {
+    if ($oldValue !== $newValue) {
+        $oldDisplay = $oldValue === null ? '(null)' : (strlen($oldValue) > 100 ? substr($oldValue, 0, 97) . '...' : $oldValue);
+        $newDisplay = $newValue === null ? '(null)' : (strlen($newValue) > 100 ? substr($newValue, 0, 97) . '...' : $newValue);
+        fwrite($log, "  → $fieldName: \"$oldDisplay\" → \"$newDisplay\"\n");
+        return true;
+    }
+    return false;
+}
 
 function generateSlug($text) {
     $text = strtolower($text);

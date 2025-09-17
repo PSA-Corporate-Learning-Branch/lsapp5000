@@ -3,6 +3,9 @@
  * Setup Full-Text Search (FTS5) for course search with BM25 ranking
  */
 
+// Set Pacific timezone for all date/time operations
+date_default_timezone_set('America/Vancouver');
+
 require_once 'db_connection.php';
 
 echo "Setting up Full-Text Search for courses...\n";
