@@ -64,6 +64,7 @@
                             <li><a class="dropdown-item" href="sync/index.php">Sync Dashboard</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="import_csv_data.php">Import Data (danger)</a></li>
+                            <li><a class="dropdown-item text-danger" href="admin_wipe_database.php">🗑️ Wipe Database (DANGER)</a></li>
                             <!-- <li><a class="dropdown-item" href="setup_fts.php">Rebuild Search Index</a></li> -->
                         </ul>
                     </li>

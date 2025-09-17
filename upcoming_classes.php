@@ -162,10 +162,56 @@ $page_title = 'Upcoming Classes';
 include 'includes/header.php';
 ?>
 
+<style>
+/* Remove all transitions for instant hide/show */
+.collapse-horizontal {
+    transition: none !important;
+}
+
+/* Table responsiveness when sidebar is collapsed */
+.table-responsive {
+    width: 100%;
+}
+
+/* Ensure proper spacing for hamburger button */
+.btn-outline-secondary i {
+    font-size: 1.1rem;
+}
+
+/* No transitions for main content */
+#mainContent {
+    transition: none !important;
+}
+
+/* Make table more compact when needed */
+.table-sm th, .table-sm td {
+    padding: 0.5rem;
+    font-size: 0.875rem;
+}
+
+@media (max-width: 768px) {
+    /* On mobile, hide sidebar by default */
+    #filterSidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        z-index: 1050;
+        width: 300px !important;
+    }
+
+    /* Adjust main content on mobile */
+    #mainContent {
+        margin-left: 0 !important;
+        width: 100% !important;
+    }
+}
+</style>
+
     <div class="container-fluid">
         <div class="row">
-            <!-- Sidebar Filters -->
-            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+            <!-- Collapsible Sidebar Filters -->
+            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
                 <h5 class="mb-4">Filters</h5>
 
                 <form method="get" action="">
@@ -263,13 +309,21 @@ include 'includes/header.php';
             </div>
 
             <!-- Main Content -->
-            <div class="col-md-9 p-4">
+            <div class="col p-4" id="mainContent">
                 <!-- Header -->
                 <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
                     <div class="d-flex align-items-center justify-content-between">
-                        <div>
-                            <h1 class="mb-2">Upcoming Classes</h1>
-                            <p class="text-body-secondary mb-0">Current and upcoming scheduled classes</p>
+                        <div class="d-flex align-items-center">
+                            <!-- Hamburger Menu Button -->
+                            <button class="btn btn-outline-secondary me-3" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                                    aria-expanded="true" aria-controls="filterSidebar">
+                                <i class="bi bi-list"></i>
+                            </button>
+                            <div>
+                                <h1 class="mb-2">Upcoming Classes</h1>
+                                <p class="text-body-secondary mb-0">Current and upcoming scheduled classes</p>
+                            </div>
                         </div>
                         <div class="d-flex align-items-center">
                             <div class="text-body-emphasis me-3">
@@ -406,4 +460,96 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
+
+<script>
+// Enhanced sidebar behavior with localStorage
+document.addEventListener('DOMContentLoaded', function() {
+    const sidebar = document.getElementById('filterSidebar');
+    const mainContent = document.getElementById('mainContent');
+    const toggleButton = document.querySelector('[data-bs-target="#filterSidebar"]');
+
+    // Storage key for sidebar preference
+    const SIDEBAR_STORAGE_KEY = 'upcomingClasses_sidebarVisible';
+
+    // Function to save sidebar state
+    function saveSidebarState(isVisible) {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, isVisible ? 'true' : 'false');
+    }
+
+    // Function to get saved sidebar state (defaults to true/visible)
+    function getSavedSidebarState() {
+        const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+        return saved !== null ? saved === 'true' : true; // Default to visible
+    }
+
+    // Function to update main content layout
+    function updateMainContentLayout(sidebarVisible) {
+        if (window.innerWidth >= 768) {
+            if (sidebarVisible) {
+                mainContent.classList.remove('col-12');
+                mainContent.classList.add('col');
+            } else {
+                mainContent.classList.remove('col');
+                mainContent.classList.add('col-12');
+            }
+        }
+    }
+
+    // Restore saved sidebar state on page load
+    const savedState = getSavedSidebarState();
+    if (!savedState) {
+        // Hide sidebar if preference was to hide it
+        sidebar.classList.remove('show');
+        updateMainContentLayout(false);
+        toggleButton.setAttribute('aria-expanded', 'false');
+    } else {
+        // Ensure sidebar is visible if preference was to show it
+        sidebar.classList.add('show');
+        updateMainContentLayout(true);
+        toggleButton.setAttribute('aria-expanded', 'true');
+    }
+
+    // Handle sidebar state changes
+    sidebar.addEventListener('shown.bs.collapse', function () {
+        // Sidebar is shown
+        updateMainContentLayout(true);
+        toggleButton.setAttribute('aria-expanded', 'true');
+        saveSidebarState(true);
+    });
+
+    sidebar.addEventListener('hidden.bs.collapse', function () {
+        // Sidebar is hidden
+        updateMainContentLayout(false);
+        toggleButton.setAttribute('aria-expanded', 'false');
+        saveSidebarState(false);
+    });
+
+    // Handle window resize
+    window.addEventListener('resize', function() {
+        if (window.innerWidth < 768) {
+            // Mobile: ensure sidebar is properly positioned
+            if (sidebar.classList.contains('show')) {
+                document.body.style.overflow = 'hidden';
+            }
+        } else {
+            // Desktop: restore normal behavior
+            document.body.style.overflow = '';
+            // Update layout for current sidebar state
+            updateMainContentLayout(sidebar.classList.contains('show'));
+        }
+    });
+
+    // Handle mobile sidebar backdrop
+    if (window.innerWidth < 768) {
+        sidebar.addEventListener('shown.bs.collapse', function () {
+            document.body.style.overflow = 'hidden';
+        });
+
+        sidebar.addEventListener('hidden.bs.collapse', function () {
+            document.body.style.overflow = '';
+        });
+    }
+});
+</script>
+
 <?php include 'includes/footer.php'; ?>

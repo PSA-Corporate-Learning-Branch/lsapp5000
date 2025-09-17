@@ -229,16 +229,11 @@ include 'includes/header.php';
                                    id="status_requested" <?= in_array('Requested', $status) ? 'checked' : '' ?>>
                             <label class="form-check-label" for="status_requested">Requested</label>
                         </div>
-                    </div>
-
-                    <!-- Learning Hub -->
-                    <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Learning Hub</h6>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="hub_include" value="yes"
                                    id="hub_include" <?= $hubInclude === 'yes' ? 'checked' : '' ?>>
                             <label class="form-check-label" for="hub_include">
-                                Only show Learning Hub courses
+                                LearningHUB
                             </label>
                         </div>
                     </div>
