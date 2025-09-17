@@ -61,9 +61,9 @@ $log = fopen($logFile, 'w');
 fwrite($log, "Course Synchronization Log - " . date('Y-m-d H:i:s') . "\n");
 fwrite($log, "=====================================\n\n");
 
-// Get all existing courses from database that are managed by sync
+// Get all existing courses from database that are from PSA Learning System
 $existingCourses = [];
-$stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, HUBInclude, HubIncludePersist FROM courses WHERE HubIncludeSync = 'Yes'");
+$stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, HUBInclude, HubIncludePersist FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> ''");
 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $existingCourses[$row['ELMCourseID']] = $row;
 }
@@ -157,12 +157,12 @@ foreach ($courses as $course) {
                 CourseID, ELMCourseID, Status, CourseName, CourseDescription,
                 CourseAbstract, Method, Category, Keywords, Topics,
                 Audience, LearningHubPartner, Modified, HUBInclude,
-                CourseNameSlug, HubIncludeSync, RegistrationLink
+                CourseNameSlug, HubIncludeSync, RegistrationLink, Platform
             ) VALUES (
                 :courseId, :elmCourseId, 'Active', :courseName, :courseDescription,
                 :courseAbstract, :method, :category, :keywords, :topics,
                 :audience, :partner, :modified, 'Yes',
-                :slug, 'Yes', :registrationLink
+                :slug, 'Yes', :registrationLink, 'PSA Learning System'
             )
         ");
 
@@ -189,7 +189,7 @@ foreach ($courses as $course) {
     }
 }
 
-// Handle courses that were previously managed by sync but are no longer in the feed
+// Handle PSA Learning System courses that are no longer in the feed
 foreach ($existingCourses as $elmId => $existing) {
     if (!in_array($elmId, $processedELMIds) && !empty($elmId)) {
         // Check persistence flag
