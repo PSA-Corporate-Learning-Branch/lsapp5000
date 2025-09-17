@@ -70,16 +70,23 @@ try {
         
         // Clear existing data in table
         $db->exec("DELETE FROM $tableName");
-        
+
+        // Also clear related tables for partners
+        if ($tableName === 'partners') {
+            $db->exec("DELETE FROM partner_contacts");
+        }
+
         if ($tableName === 'partners') {
             // Import partners data
-            $stmt = $db->prepare("INSERT INTO partners (id, name, slug, description, link, employee_facing_contact) 
+            $stmt = $db->prepare("INSERT INTO partners (id, name, slug, description, link, employee_facing_contact)
                                  VALUES (:id, :name, :slug, :description, :link, :employee_facing_contact)");
-            
-            $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, email, name, title, role, added_at) 
+
+            $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, email, name, title, role, added_at)
                                         VALUES (:partner_id, :idir, :email, :name, :title, :role, :added_at)");
-            
+
             $rowCount = 0;
+            $contactsAdded = 0;
+
             foreach ($data as $partner) {
                 // Insert partner
                 $stmt->execute([
@@ -91,7 +98,7 @@ try {
                     ':employee_facing_contact' => $partner['employee_facing_contact'] ?? null
                 ]);
                 $rowCount++;
-                
+
                 // Insert current contacts
                 if (isset($partner['contacts']) && is_array($partner['contacts'])) {
                     foreach ($partner['contacts'] as $contact) {
@@ -104,10 +111,11 @@ try {
                             ':role' => $contact['role'] ?? null,
                             ':added_at' => $contact['added_at'] ?? null
                         ]);
+                        $contactsAdded++;
                     }
                 }
             }
-            echo "✓ Imported $rowCount partners\n";
+            echo "✓ Imported $rowCount partners with $contactsAdded contacts\n";
             
         } elseif ($tableName === 'platforms') {
             // Import platforms data
@@ -188,14 +196,13 @@ try {
             continue;
         }
         
-        // Build insert query
+        // Build insert query (using INSERT OR REPLACE for idempotency)
         $columns = array_values($columnMap);
         $placeholders = array_map(function($col) { return ":$col"; }, $columns);
         $sql = "INSERT OR REPLACE INTO $tableName (" . implode(', ', $columns) . ") VALUES (" . implode(', ', $placeholders) . ")";
         $stmt = $db->prepare($sql);
-        
-        // Clear existing data in table
-        $db->exec("DELETE FROM $tableName");
+
+        echo "  Using INSERT OR REPLACE for idempotent import...\n";
         
         // Import rows
         $rowCount = 0;
