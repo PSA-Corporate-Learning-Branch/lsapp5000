@@ -2,6 +2,7 @@
 /**
  * Stage 1: Initial Processing (process.php)
  * Merges keywords and catalog CSV files, filters courses, and creates intermediate CSV
+ * Creates ONE ROW per unique course code with all keywords merged
  */
 
 // File paths
@@ -9,26 +10,9 @@ $keywordsFile = __DIR__ . '/GBC_ATWORK_CATALOG_KEYWORDS.csv';
 $catalogFile = __DIR__ . '/GBC_LEARNINGHUB_SYNC2.csv';
 $outputFile = __DIR__ . '/intermediate_courses.csv';
 
-// Partner code to full name mapping
-$partnerMapping = [
-    'EMCR' => 'Emergency Management and Climate Readiness',
-    'PSA' => 'PSA Corporate Learning Branch',
-    'WHS' => 'Workplace Health and Safety',
-    'DIGITAL' => 'Digital Academy',
-    'DA' => 'Digital Academy',
-    'HOIL' => 'House of Indigenous Learning',
-    'HoIL' => 'House of Indigenous Learning',
-    'BIG' => 'Behavioural Insights',
-    'CIRMO' => 'Corporate Information and Records Management Office',
-    'DIV' => 'Diversity and Inclusion',
-    'D&I' => 'Diversity and Inclusion',
-    'OCG' => 'Office of the Compt General',
-    'LR' => 'Labour Relations',
-    'SBC' => 'Service BC - Web Services Branch',
-    'CLB' => 'PSA Corporate Learning Branch',
-    'WHS' => 'Workplace Health and Safety',
-    'WHSB' => 'Workplace Health and Safety'
-];
+$finalCols = ['Course Code', 'Course Name', 'Course Description', 'Delivery Method', 'Category', 'Learner Group',
+              'Duration', 'Available Classes', 'Link to ELM Search', 'Course Last Modified',
+              'Course Owner Org', 'Course ID', 'Keywords', 'Group', 'Audience', 'Topic'];
 
 // Check source files exist
 if (!file_exists($keywordsFile)) {
@@ -41,198 +25,33 @@ if (!file_exists($catalogFile)) {
 echo "Stage 1: Processing ELM data...\n";
 echo "Reading keywords file...\n";
 
-// Step 1: Parse keywords CSV
-$keywords = [];
-$partnersFound = [];
-if (($handle = fopen($keywordsFile, 'r')) !== FALSE) {
-    $headers = fgetcsv($handle, 0, ',', '"', '\\');
+// Process keywords CSV
+$keywords = processCsvFile($keywordsFile);
+$keywordsByCode = mergeKeywords($keywords);
 
-    while (($data = fgetcsv($handle, 0, ',', '"', '\\')) !== FALSE) {
-        $courseCode = trim($data[0] ?? '');
-        $keyword = trim($data[2] ?? '');
-        $typeId = trim($data[3] ?? '');
+echo "Found " . count($keywordsByCode) . " courses with keywords\n";
 
-        if (empty($courseCode)) continue;
+// Process catalog CSV
+echo "Reading catalog file...\n";
+$courses = processCsvFile($catalogFile);
+$newCourses = mergeCourses($courses, $keywordsByCode);
 
-        if (!isset($keywords[$courseCode])) {
-            $keywords[$courseCode] = [
-                'keywords' => [],
-                'partner' => '',
-                'audience' => [],
-                'topic' => [],
-                'group' => []
-            ];
-        }
+echo "Processed " . count($newCourses) . " unique courses\n";
 
-        // Type ID 1039 identifies Learning Partner
-        if ($typeId == '1039') {
-            $keywords[$courseCode]['partner'] = $keyword;
-            $partnersFound[$keyword] = true;
-        } else {
-            // Categorize keywords by type
-            $keywordLower = strtolower($keyword);
-
-            if (strpos($keywordLower, 'audience:') === 0) {
-                $keywords[$courseCode]['audience'][] = substr($keyword, 9);
-            } elseif (strpos($keywordLower, 'topic:') === 0) {
-                $keywords[$courseCode]['topic'][] = substr($keyword, 6);
-            } elseif (strpos($keywordLower, 'group:') === 0) {
-                $keywords[$courseCode]['group'][] = substr($keyword, 6);
-            } else {
-                $keywords[$courseCode]['keywords'][] = $keyword;
-            }
-        }
-    }
-    fclose($handle);
-}
-
-echo "Found " . count($keywords) . " courses with keywords\n";
-echo "Partners found: " . implode(', ', array_keys($partnersFound)) . "\n\n";
-
-// Step 2: Parse catalog CSV and filter courses
-echo "Reading catalog file and filtering courses...\n";
-
-$courses = [];
-$skippedCount = 0;
-$includedCount = 0;
-
-if (($handle = fopen($catalogFile, 'r')) !== FALSE) {
-    $headers = fgetcsv($handle, 0, ',', '"', '\\');
-
-    // Find column indices
-    $colMap = array_flip($headers);
-
-    while (($data = fgetcsv($handle, 0, ',', '"', '\\')) !== FALSE) {
-        // Extract fields using column map
-        $courseCode = trim($data[$colMap['Course Code']] ?? '');
-        $learnerGroup = trim($data[$colMap['Learner Group']] ?? '');
-
-        // Filter by Learner Group
-        $allowedGroups = [
-            'All Government of British Columbia Learners',
-            'Excluded Managers',
-            'Ministries - All'
-        ];
-
-        if (!in_array($learnerGroup, $allowedGroups)) {
-            $skippedCount++;
-            continue;
-        }
-
-        $includedCount++;
-
-        // Get course keywords data
-        $courseKeywords = $keywords[$courseCode] ?? [
-            'keywords' => [],
-            'partner' => '',
-            'audience' => [],
-            'topic' => [],
-            'group' => []
-        ];
-
-        // Process Short Name field for categorization
-        $shortName = trim($data[$colMap['Short Name']] ?? '');
-        $shortNameLower = strtolower($shortName);
-
-        $audience = '';
-        $group = '';
-        $topic = '';
-        $categories = [];
-
-        // Categorize based on Short Name content
-        if (strpos($shortNameLower, 'audience') !== false) {
-            $audience = $shortName;
-        } elseif (strpos($shortNameLower, 'group') !== false) {
-            $group = $shortName;
-        } elseif (strpos($shortNameLower, 'topic') !== false) {
-            $topic = $shortName;
-        } else {
-            $categories[] = $shortName;
-        }
-
-        // Merge with keyword-based categorization
-        if (empty($audience) && !empty($courseKeywords['audience'])) {
-            $audience = implode(', ', $courseKeywords['audience']);
-        }
-        if (empty($group) && !empty($courseKeywords['group'])) {
-            $group = implode(', ', $courseKeywords['group']);
-        }
-        if (empty($topic) && !empty($courseKeywords['topic'])) {
-            $topic = implode(', ', $courseKeywords['topic']);
-        }
-
-        // Map partner code to full name
-        $partner = $courseKeywords['partner'];
-        if (!empty($partner) && isset($partnerMapping[$partner])) {
-            $partner = $partnerMapping[$partner];
-        }
-
-        // Extract duration from course name or description
-        $duration = extractDuration(
-            $data[$colMap['Course Name']] ?? '',
-            $data[$colMap['Course Description']] ?? ''
-        );
-
-        // Combine categories
-        $allCategories = array_merge(
-            $categories,
-            explode(',', $data[$colMap['Category']] ?? '')
-        );
-        $allCategories = array_unique(array_filter(array_map('trim', $allCategories)));
-
-        // Build course record
-        $courses[] = [
-            'Course Code' => $courseCode,
-            'Course Name' => trim($data[$colMap['Course Name']] ?? ''),
-            'Course Description' => trim($data[$colMap['Course Description']] ?? ''),
-            'Delivery Method' => normalizeDeliveryMethod($data[$colMap['Delivery Method']] ?? ''),
-            'Category' => implode(', ', $allCategories),
-            'Learner Group' => $learnerGroup,
-            'Duration' => $duration,
-            'Available Classes' => trim($data[$colMap['Available Classes']] ?? ''),
-            'Link to ELM Search' => trim($data[$colMap['Link to ELM Search']] ?? ''),
-            'Course Last Modified' => trim($data[$colMap['Course Last Modified']] ?? ''),
-            'Course Owner Org' => trim($data[$colMap['Course Owner Org']] ?? ''),
-            'Course ID' => trim($data[$colMap['Course ID']] ?? ''),
-            'Keywords' => implode(', ', $courseKeywords['keywords']),
-            'Learning Partner' => $partner,
-            'Group' => $group,
-            'Audience' => $audience,
-            'Topic' => $topic
-        ];
-    }
-    fclose($handle);
-}
-
-echo "Included $includedCount courses (skipped $skippedCount)\n";
-
-// Step 3: Write intermediate CSV
+// Write final course data to CSV
 echo "Writing intermediate CSV...\n";
-
-$output = fopen($outputFile, 'w');
-
-// Write headers
-$headers = array_keys($courses[0] ?? [
-    'Course Code', 'Course Name', 'Course Description', 'Delivery Method',
-    'Category', 'Learner Group', 'Duration', 'Available Classes',
-    'Link to ELM Search', 'Course Last Modified', 'Course Owner Org',
-    'Course ID', 'Keywords', 'Learning Partner', 'Group', 'Audience', 'Topic'
-]);
-fputcsv($output, $headers, ',', '"', '\\');
-
-// Write data
-foreach ($courses as $course) {
-    fputcsv($output, $course, ',', '"', '\\');
-}
-
-fclose($output);
+writeCsv($outputFile, $finalCols, $newCourses);
 
 echo "Stage 1 complete!\n";
 echo "Output written to: $outputFile\n";
-echo "Total courses processed: " . count($courses) . "\n\n";
+echo "Total unique courses processed: " . count($newCourses) . "\n\n";
 
 // Summary statistics
-$partnersUsed = array_count_values(array_column($courses, 'Learning Partner'));
+$partnersUsed = [];
+foreach ($newCourses as $course) {
+    $partner = $course[10]; // Course Owner Org column (Learning Partner)
+    $partnersUsed[$partner] = ($partnersUsed[$partner] ?? 0) + 1;
+}
 arsort($partnersUsed);
 
 echo "Courses by Learning Partner:\n";
@@ -242,57 +61,195 @@ foreach ($partnersUsed as $partner => $count) {
     }
 }
 
-$emptyPartnerCount = $partnersUsed[''] ?? 0;
-echo "  - No partner assigned: $emptyPartnerCount courses\n";
+// Functions
+function processCsvFile($filename) {
+    if (($handle = fopen($filename, "r")) === false) return [];
 
-// Helper functions
-
-function normalizeDeliveryMethod($method) {
-    $method = strtolower(trim($method));
-
-    if (strpos($method, 'virtual') !== false || strpos($method, 'webinar') !== false) {
-        return 'Virtual';
+    $csvData = [];
+    $columnNames = fgetcsv($handle, 0, ',', '"', '\\');
+    while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+        $csvData[] = array_combine($columnNames, $row);
     }
-    if (strpos($method, 'moodle') !== false || strpos($method, 'elearn') !== false ||
-        strpos($method, 'online') !== false || strpos($method, 'self-paced') !== false) {
-        return 'eLearning';
-    }
-    if (strpos($method, 'classroom') !== false || strpos($method, 'in-person') !== false ||
-        strpos($method, 'face-to-face') !== false) {
-        return 'Classroom';
-    }
-    if (strpos($method, 'blend') !== false || strpos($method, 'hybrid') !== false) {
-        return 'Blended';
-    }
-
-    // Keep original if no match
-    return ucfirst($method);
+    fclose($handle);
+    return $csvData;
 }
 
-function extractDuration($courseName, $courseDescription) {
-    // Look for patterns like "2 days", "3 hours", "90 minutes" etc.
-    $text = $courseName . ' ' . $courseDescription;
-
-    // Common duration patterns
-    $patterns = [
-        '/(\d+)\s*days?/i' => 'days',
-        '/(\d+)\s*hours?/i' => 'hours',
-        '/(\d+)\s*minutes?/i' => 'minutes',
-        '/(\d+)\s*mins?/i' => 'minutes',
-        '/(\d+\.?\d*)\s*hrs?/i' => 'hours',
-        '/half[\s-]?day/i' => '0.5 days',
-        '/full[\s-]?day/i' => '1 day'
-    ];
-
-    foreach ($patterns as $pattern => $unit) {
-        if (preg_match($pattern, $text, $matches)) {
-            if (is_numeric($matches[0])) {
-                return $matches[1] . ' ' . $unit;
-            } else {
-                return $matches[0];
-            }
+function mergeKeywords($keywords) {
+    $keywordsByCode = [];
+    foreach ($keywords as $keyword) {
+        $code = $keyword['Course Code'];
+        if (!isset($keywordsByCode[$code])) {
+            $keywordsByCode[$code] = ['keywords' => [], 'partnerKey' => ''];
         }
+        $key = $keyword['Keyword'];
+        if ($keyword['Keyword Type ID'] == 1039) {
+            $keywordsByCode[$code]['partnerKey'] = $key;
+        }
+        $keywordsByCode[$code]['keywords'][] = $key;
+    }
+    return $keywordsByCode;
+}
+
+function mergeCourses($courses, $keywordsByCode) {
+    $coursesByCode = [];
+
+    // Group courses by Course Code
+    foreach ($courses as $course) {
+        if (!in_array($course['Learner Group'], ['All Government of British Columbia Learners', 'Excluded Managers', 'Ministries - All'])) {
+            continue;
+        }
+        $code = $course['Course Code'];
+        if (!isset($coursesByCode[$code])) {
+            $coursesByCode[$code] = [];
+        }
+        $coursesByCode[$code][] = $course;
     }
 
-    return '';
+    $newCourses = [];
+
+    // Process each course code separately
+    foreach ($coursesByCode as $code => $courseEntries) {
+        // Initialize variables for each course
+        $categories = '';
+        $kwords = '';
+        $learningPartner = '';
+        $audience = '';
+        $group = '';
+        $topic = '';
+
+        // Get the first course entry (assuming details are the same across entries)
+        $course = $courseEntries[0];
+
+        // Get the keywords and learning partner
+        if (isset($keywordsByCode[$code])) {
+            $kwordsArray = $keywordsByCode[$code]['keywords'];
+            $partnerKey = $keywordsByCode[$code]['partnerKey'];
+            $learningPartner = mapPartnerCode($partnerKey);
+            $kwords = implode(', ', $kwordsArray);
+        } else {
+            // No keywords or partnerKey found, skip this course
+            continue;
+        }
+
+        // If no partnerKey (learningPartner), skip this course
+        if (empty($learningPartner)) {
+            continue;
+        }
+
+        // Collect categories, audience, group, topic
+        foreach ($courseEntries as $entry) {
+            $category = $entry['Category'];
+            $shortName = $entry['Short Name'];
+
+            if (strlen($category) > 0) {
+                switch ($shortName) {
+                    case 'Audience':
+                        $audience = $category; // Store only the last value
+                        break;
+                    case 'Group':
+                        $group = $category; // Store only the last value
+                        break;
+                    case 'Topic':
+                        $topic = $category; // Store only the last value
+                        break;
+                    default:
+                        $categories .= $category . ', ';
+                        break;
+                }
+            }
+        }
+
+        // Trim trailing commas and spaces
+        $categories = rtrim($categories, ', ');
+        $audience = trim($audience);
+        $group = trim($group);
+        $topic = trim($topic);
+
+        // Build the course array
+        $newCourses[] = buildCourseArray($course, $categories, $learningPartner, $kwords, $group, $audience, $topic);
+    }
+
+    return $newCourses;
+}
+
+function mapPartnerCode($code) {
+    $partners = [
+        'EMCR' => 'Emergency Management and Climate Readiness',
+        'PSA' => 'PSA Corporate Learning Branch',
+        'WHS' => 'Workplace Health and Safety',
+        'DIGITAL' => 'Digital Academy',
+        'DA' => 'Digital Academy',
+        'HOIL' => 'House of Indigenous Learning',
+        'HoIL' => 'House of Indigenous Learning',
+        'BIG' => 'Behavioural Insights',
+        'CIRMO' => 'Corporate Information and Records Management Office',
+        'DIV' => 'Diversity and Inclusion',
+        'D&I' => 'Diversity and Inclusion',
+        'OCG' => 'Office of the Compt General',
+        'LR' => 'Labour Relations',
+        'SBC' => 'Service BC - Web Services Branch',
+        'CLB' => 'PSA Corporate Learning Branch',
+        'WHSB' => 'Workplace Health and Safety',
+        'Priorities & Innovation' => 'Leadership, Engagement and Priority Initiatives',
+        'DWCS' => 'Digital Workplace and Collaboration Services Branch',
+        'Procurement Strategy Gov' => 'Procurement Strategy and Governance Branch',
+        'Service BC Web Services Branch' => 'Service BC - Web Services Branch',
+        'Benefits Design and Programs' => 'Benefits Design and Programs',
+        'Coaching Services' => 'Coaching Services',
+        'Conflict Management Office' => 'Conflict Management Office',
+        'Labour Relations' => 'Labour Relations',
+        'Corporate Ethics Program' => 'Corporate Ethics Program',
+        'Gender Equity Office' => 'Gender Equity Office',
+        'Executive Talent Programs' => 'Executive Talent Programs',
+        'Equity and Belonging' => 'Equity and Belonging'
+    ];
+    return $partners[$code] ?? $code;
+}
+
+function buildCourseArray($course, $categories, $learningPartner, $keywords, $group, $audience, $topic) {
+    return [
+        $course['Course Code'],
+        htmlspecialchars($course['Course Name'], ENT_QUOTES, 'UTF-8'),
+        trim_all($course['Course Description']),
+        convertDeliveryMethod($course['Delivery Method']),
+        $categories,
+        $course['Learner Group'],
+        'Not Listed', // Duration placeholder
+        $course['Available Classes'],
+        $course['Link to ELM Search'],
+        $course['Course Last Modified'],
+        $learningPartner,
+        $course['Course ID'],
+        $keywords,
+        $group,
+        $audience,
+        $topic
+    ];
+}
+
+function writeCsv($filename, $headers, $data) {
+    $fp = fopen($filename, 'w');
+    fputcsv($fp, $headers, ',', '"', '\\');
+    foreach ($data as $fields) {
+        fputcsv($fp, $fields, ',', '"', '\\');
+    }
+    fclose($fp);
+}
+
+function trim_all($str, $what = null, $with = ' ') {
+    $what = $what ?? "\\x00-\\x20";
+    return trim(preg_replace("/[" . $what . "]+/", $with, $str), $what);
+}
+
+function convertDeliveryMethod($method) {
+    $method = str_replace(
+        ['Moodle', 'Virtual', 'Self-Directed', 'Scheduled Learning Activities', 'Self-Paced Learning Activities'],
+        'eLearning',
+        $method
+    );
+    // Handle 'Webinar' specifically
+    if (stripos($method, 'Webinar') !== false) {
+        $method = 'Webinar';
+    }
+    return $method;
 }

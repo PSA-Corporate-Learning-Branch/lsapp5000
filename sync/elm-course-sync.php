@@ -235,6 +235,14 @@ fwrite($log, "Deactivated courses: {$stats['deactivated']}\n");
 fwrite($log, "Total processed: " . count($courses) . "\n");
 fclose($log);
 
+// Rebuild FTS index to ensure search functionality works
+try {
+    $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('rebuild')");
+    echo "FTS index rebuilt successfully\n";
+} catch (PDOException $e) {
+    echo "Warning: Failed to rebuild FTS index: " . $e->getMessage() . "\n";
+}
+
 echo "Synchronization complete!\n";
 echo "New: {$stats['new']}, Updated: {$stats['updated']}, Deactivated: {$stats['deactivated']}\n";
 echo "Log written to: $logFile\n";

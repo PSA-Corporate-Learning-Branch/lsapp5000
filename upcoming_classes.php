@@ -83,11 +83,11 @@ include 'includes/header.php';
             <div class="card bg-body-tertiary-subtle">
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-0 table-striped align-middle">
                             <thead class="table-dark-subtle">
                                 <tr>
                                     <th scope="col">Item Code</th>
-                                    <th scope="col" width="150">Start Date</th>
+                                    <th scope="col" width="185">Start Date</th>
                                     <th scope="col">Course Name</th>
                                     <th scope="col">Location</th>
                                     <th scope="col">Facilitators</th>
@@ -106,8 +106,7 @@ include 'includes/header.php';
                                             <?php 
                                             if ($class['StartDate']) {
                                                 echo '<a href="class_detail.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
-                                                echo '<strong>' . date('M j, Y', strtotime($class['StartDate'])) . '</strong>';
-                                                echo '<br><small class="text-body-secondary">' . date('D', strtotime($class['StartDate'])) . '</small>';
+                                                echo '<strong>' . date('D M j', strtotime($class['StartDate'])) . '</strong>';
                                                 echo '</a>';
                                             } else {
                                                 echo '<a href="class_detail.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
