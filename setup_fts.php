@@ -73,18 +73,17 @@ try {
     $db->exec($deleteTrigger);
     echo "✓ Created delete trigger\n";
     
-    // Populate FTS table with existing data
+    // Populate FTS table with existing data (all courses, not just active)
     $populateQuery = "
         INSERT INTO courses_fts(CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
         SELECT CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites
-        FROM courses
-        WHERE Status = 'Active'";
+        FROM courses";
     
     $stmt = $db->prepare($populateQuery);
     $stmt->execute();
     $rowCount = $stmt->rowCount();
     
-    echo "✓ Populated FTS table with $rowCount active courses\n";
+    echo "✓ Populated FTS table with $rowCount courses\n";
     
     // Optimize the FTS table
     $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('optimize')");
