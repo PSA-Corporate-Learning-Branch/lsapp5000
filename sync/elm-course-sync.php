@@ -66,7 +66,7 @@ fwrite($log, "=====================================\n\n");
 
 // Get existing ACTIVE courses from database that are from PSA Learning System
 $existingCourses = [];
-$stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, CourseAbstract, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
+$stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $existingCourses[$row['ELMCourseID']] = $row;
 }
@@ -109,7 +109,7 @@ foreach ($courses as $course) {
     $deliveryMethod = normalizeDeliveryMethod($course['Delivery Method'] ?? '');
 
     // Check if course exists (active or inactive) to determine if it's new or update
-    $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, CourseAbstract, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
+    $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
     $existingCourseStmt->execute([$elmCourseId]);
     $existingCourse = $existingCourseStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -121,8 +121,6 @@ foreach ($courses as $course) {
         // Prepare new values
         $newCourseName = $course['Course Name'] ?? '';
         $newCourseDescription = html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5);
-        // Preserve existing CourseAbstract unless it's empty
-        $newCourseAbstract = !empty($existing['CourseAbstract']) ? $existing['CourseAbstract'] : substr($newCourseDescription, 0, 200);
         $newMethod = $deliveryMethod;
         // Preserve existing Category unless CSV has a non-empty value
         $csvCategory = trim($course['Category'] ?? '');
@@ -140,36 +138,54 @@ foreach ($courses as $course) {
         $hasChanges = false;
         $wasInactive = $existing['Status'] === 'Inactive';
 
+        // First check for field changes (without logging header yet)
+        $fieldChanges = [];
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
+        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
+
+        $hasFieldChanges = in_array(true, $fieldChanges);
+
         if ($wasInactive) {
             fwrite($log, "REACTIVATED: $courseId - {$course['Course Name']}\n");
             fwrite($log, "  → Status: \"Inactive\" → \"Active\"\n");
             fwrite($log, "  → Reason: Course returned to PSA Learning System feed\n");
             $hasChanges = true;
-        } else {
+        } elseif ($hasFieldChanges) {
             fwrite($log, "UPDATED: $courseId - {$course['Course Name']}\n");
+            $hasChanges = true;
         }
 
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'CourseAbstract', $existing['CourseAbstract'], $newCourseAbstract);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
-        $hasChanges |= logFieldChanges($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
+        // Only log the field changes if we have an update header
+        if ($hasChanges) {
+            // Re-run field changes to actually log them (since previous calls were just for detection)
+            logFieldChanges($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
+            logFieldChanges($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
+            logFieldChanges($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
+            logFieldChanges($log, $courseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
+            logFieldChanges($log, $courseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
+            logFieldChanges($log, $courseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
+            logFieldChanges($log, $courseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
+            logFieldChanges($log, $courseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
+            logFieldChanges($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
+            logFieldChanges($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
 
-        if (!$hasChanges) {
-            fwrite($log, "  → No changes detected\n");
+            if ($wasInactive && !$hasFieldChanges) {
+                fwrite($log, "  → Only reactivation, no other changes\n");
+            }
         }
 
         $updateStmt = $db->prepare("
             UPDATE courses SET
                 CourseName = :courseName,
                 CourseDescription = :courseDescription,
-                CourseAbstract = :courseAbstract,
                 Method = :method,
                 Category = :category,
                 Keywords = :keywords,
@@ -188,7 +204,6 @@ foreach ($courses as $course) {
             ':courseId' => $courseId,
             ':courseName' => $newCourseName,
             ':courseDescription' => $newCourseDescription,
-            ':courseAbstract' => $newCourseAbstract,
             ':method' => $newMethod,
             ':category' => $newCategory,
             ':keywords' => $newKeywords,
@@ -215,12 +230,12 @@ foreach ($courses as $course) {
         $insertStmt = $db->prepare("
             INSERT INTO courses (
                 CourseID, ELMCourseID, Status, CourseName, CourseDescription,
-                CourseAbstract, Method, Category, Keywords, Topics,
+                Method, Category, Keywords, Topics,
                 Audience, LearningHubPartner, Modified, HUBInclude,
                 CourseNameSlug, HubIncludeSync, RegistrationLink, Platform
             ) VALUES (
                 :courseId, :elmCourseId, 'Active', :courseName, :courseDescription,
-                :courseAbstract, :method, :category, :keywords, :topics,
+                :method, :category, :keywords, :topics,
                 :audience, :partner, :modified, 'Yes',
                 :slug, 'Yes', :registrationLink, 'PSA Learning System'
             )
@@ -231,7 +246,6 @@ foreach ($courses as $course) {
             ':elmCourseId' => $elmCourseId,
             ':courseName' => $course['Course Name'] ?? '',
             ':courseDescription' => html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5),
-            ':courseAbstract' => substr(html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5), 0, 200),
             ':method' => $deliveryMethod,
             ':category' => $course['Category'] ?? '',
             ':keywords' => $course['Keywords'] ?? '',
