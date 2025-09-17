@@ -8,6 +8,7 @@ $topics = $_GET['topics'] ?? [];
 $audiences = $_GET['audiences'] ?? [];
 $delivery = $_GET['delivery'] ?? [];
 $status = $_GET['status'] ?? ['Active'];
+$hubInclude = $_GET['hub_include'] ?? '';
 $sortOrder = $_GET['sort'] ?? 'recent';
 
 // Ensure arrays for multi-select filters
@@ -47,19 +48,19 @@ $baseParams = [];
 
 if ($search) {
     // Use FTS5 with BM25 ranking for search, with fallback for exact matches
-    $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience, 
+    $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
                            c.Platform, c.LearningHubPartner, c.Status, c.Featured,
                            c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
-                           p.name as PartnerName, bm25(courses_fts) as rank
+                           c.HUBInclude, p.name as PartnerName, bm25(courses_fts) as rank
                     FROM courses_fts fts
                     JOIN courses c ON c.CourseID = fts.CourseID
                     LEFT JOIN partners p ON c.LearningHubPartner = p.id
                     WHERE courses_fts MATCH :search
                     UNION
-                    SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience, 
+                    SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
                            c.Platform, c.LearningHubPartner, c.Status, c.Featured,
                            c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
-                           p.name as PartnerName, -100 as rank
+                           c.HUBInclude, p.name as PartnerName, -100 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.LearningHubPartner = p.id
                     WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start)
@@ -75,10 +76,10 @@ if ($search) {
     ];
 } else {
     // Regular query when no search term
-    $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience, 
+    $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
                            c.Platform, c.LearningHubPartner, c.Status, c.Featured,
                            c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
-                           p.name as PartnerName, 0 as rank
+                           c.HUBInclude, p.name as PartnerName, 0 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.LearningHubPartner = p.id
                     WHERE 1=1";
@@ -130,6 +131,11 @@ if (!empty($delivery)) {
     $query .= " AND (" . implode(' OR ', $deliveryConditions) . ")";
 }
 
+// Add HubInclude filter
+if ($hubInclude === 'yes') {
+    $query .= " AND HUBInclude = 'Yes'";
+}
+
 // Add sort order
 if ($search && ($sortOrder === 'relevance' || $sortOrder === 'recent')) {
     // When searching, default to relevance (BM25 rank)
@@ -153,19 +159,25 @@ include 'includes/header.php';
     <style>
         .course-summary {
             cursor: pointer;
-            list-style: none;
-            padding: 0;
-            margin: 0;
+            list-style: none !important;
+            position: static !important;
         }
+
+        /* Override the global summary styles */
+        .course-summary::before {
+            display: none !important;
+        }
+
+        /* Show native marker */
         .course-summary::-webkit-details-marker {
-            display: none;
+            display: block !important;
+            color: #ffc107;
         }
-        .expand-icon {
-            transition: transform 0.2s ease;
+
+        .course-summary::marker {
+            color: #ffc107;
         }
-        details[open] .expand-icon {
-            transform: rotate(180deg);
-        }
+
         .course-title {
             color: var(--bs-link-color);
             text-decoration: none;
@@ -185,30 +197,49 @@ include 'includes/header.php';
                 
                 <form method="get" action="">
                     <!-- Search -->
-                    <div class="mb-4">
+                    <div class="mb-0">
                         <h6 class="text-body-emphasis fw-semibold mb-3">Search Courses</h6>
-                        <input type="text" class="form-control form-control-lg mb-3" 
+                        <input type="text" class="form-control form-control-lg mb-1" 
                                name="search" value="<?= htmlspecialchars($search) ?>" 
                                placeholder="Search for courses...">
                     </div>
-
+                    <div class="d-flex mb-2">
+                        <div class="me-1 flex-grow-1">
+                            <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
+                        </div>
+                        <div class="flex-grow-0">
+                            <a href="courses.php" class="btn btn-outline-secondary w-100">Clear All Filters</a>
+                        </div>
+                    </div>
                     <!-- Status -->
                     <div class="mb-4">
                         <h6 class="text-body-emphasis fw-semibold mb-3">Status</h6>
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="status[]" value="Active" 
+                            <input class="form-check-input" type="checkbox" name="status[]" value="Active"
                                    id="status_active" <?= in_array('Active', $status) ? 'checked' : '' ?>>
                             <label class="form-check-label" for="status_active">Active</label>
                         </div>
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="status[]" value="Inactive" 
+                            <input class="form-check-input" type="checkbox" name="status[]" value="Inactive"
                                    id="status_inactive" <?= in_array('Inactive', $status) ? 'checked' : '' ?>>
                             <label class="form-check-label" for="status_inactive">Inactive</label>
                         </div>
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="status[]" value="Requested" 
+                            <input class="form-check-input" type="checkbox" name="status[]" value="Requested"
                                    id="status_requested" <?= in_array('Requested', $status) ? 'checked' : '' ?>>
                             <label class="form-check-label" for="status_requested">Requested</label>
+                        </div>
+                    </div>
+
+                    <!-- Learning Hub -->
+                    <div class="mb-4">
+                        <h6 class="text-body-emphasis fw-semibold mb-3">Learning Hub</h6>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="hub_include" value="yes"
+                                   id="hub_include" <?= $hubInclude === 'yes' ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="hub_include">
+                                Only show Learning Hub courses
+                            </label>
                         </div>
                     </div>
 
@@ -259,18 +290,26 @@ include 'includes/header.php';
                         </div>
                         <?php endforeach; ?>
                     </div>
-                    
-                    <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                    <a href="courses.php" class="btn btn-outline-secondary w-100">Clear All Filters</a>
+                    <div class="d-flex">
+                        <div class="me-2 flex-grow-1">
+                            <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
+                        </div>
+                        <div class="me-2 flex-grow-1">
+                            <a href="courses.php" class="btn btn-outline-secondary w-100">Clear All Filters</a>
+                        </div>
+                    </div>
                 </form>
             </div>
 
             <!-- Main Content -->
             <div class="col-md-9 p-4">
                 <!-- Header -->
-                <div class="bg-body-secondary p-4 rounded-top mb-0">
+                <div class="p-4 rounded-top mb-0">
                     <div class="d-flex align-items-center justify-content-between">
-                        <h1 class="mb-0">Courses</h1>
+                        <div>
+                            <h1 class="mb-0">Courses</h1>
+                            <p class="text-body-secondary mb-0">The full course catalog for Corporate Learning courses.</p>
+                        </div>
                         <div class="d-flex align-items-center">
                             <span class="badge bg-primary fs-6 px-3 py-2"><?= count($courses) ?></span>
                             <span class="ms-2">courses found</span>
@@ -308,30 +347,21 @@ include 'includes/header.php';
                         <?php foreach ($courses as $course): ?>
                         <div class="card bg-body-tertiary border-0 mb-3">
                             <details>
-                                <summary class="course-summary">
-                                    <div class="card-body">
-                                        <div class="d-flex justify-content-between align-items-start w-100">
-                                            <div class="flex-grow-1">
-                                                <h5 class="course-title">
-                                                    <?= htmlspecialchars($course['CourseName']) ?>
-                                                </h5>
-                                                <div class="d-flex flex-wrap gap-2">
-                                                    <?php if ($course['Method']): ?>
-                                                        <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Method']) ?></span>
-                                                    <?php endif; ?>
-                                                    <?php if ($course['Audience']): ?>
-                                                        <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Audience']) ?></span>
-                                                    <?php endif; ?>
-                                                    <?php if ($course['Topics']): ?>
-                                                        <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Topics']) ?></span>
-                                                    <?php endif; ?>
-                                                    <?php if ($course['Status']): ?>
-                                                        <!-- <span class="badge bg-secondary"><?= htmlspecialchars($course['Status']) ?></span> -->
-                                                    <?php endif; ?>
-                                                </div>
-                                                
-                                            </div>
-                                            <div class="expand-icon text-body-secondary">▼</div>
+                                <summary class="course-summary p-3">
+                                    <div>
+                                        <h5 class="course-title mb-2">
+                                            <?= htmlspecialchars($course['CourseName']) ?>
+                                        </h5>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <?php if ($course['Method']): ?>
+                                                <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Method']) ?></span>
+                                            <?php endif; ?>
+                                            <?php if ($course['Audience']): ?>
+                                                <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Audience']) ?></span>
+                                            <?php endif; ?>
+                                            <?php if ($course['Topics']): ?>
+                                                <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Topics']) ?></span>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </summary>

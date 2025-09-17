@@ -123,11 +123,8 @@ include 'includes/header.php';
                                     <thead class="table-dark-subtle">
                                         <tr>
                                             <th scope="col">Name</th>
-                                            <th scope="col">Email</th>
-                                            <th scope="col">IDIR</th>
                                             <th scope="col">Title</th>
                                             <th scope="col">Role</th>
-                                            <th scope="col">Phone</th>
                                             <th scope="col">Status</th>
                                             <th scope="col">Actions</th>
                                         </tr>
@@ -141,22 +138,6 @@ include 'includes/header.php';
                                                     </a>
                                                 </td>
                                                 <td>
-                                                    <?php if ($person['Email']): ?>
-                                                        <a href="mailto:<?= htmlspecialchars($person['Email']) ?>" class="text-decoration-none">
-                                                            <?= htmlspecialchars($person['Email']) ?>
-                                                        </a>
-                                                    <?php else: ?>
-                                                        <span class="text-body-secondary">—</span>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td>
-                                                    <?php if ($person['IDIR']): ?>
-                                                        <code class="text-body-emphasis"><?= htmlspecialchars($person['IDIR']) ?></code>
-                                                    <?php else: ?>
-                                                        <span class="text-body-secondary">—</span>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td>
                                                     <?php if ($person['Title']): ?>
                                                         <?= htmlspecialchars($person['Title']) ?>
                                                     <?php else: ?>
@@ -166,13 +147,6 @@ include 'includes/header.php';
                                                 <td>
                                                     <?php if ($person['Role']): ?>
                                                         <?= htmlspecialchars($person['Role']) ?>
-                                                    <?php else: ?>
-                                                        <span class="text-body-secondary">—</span>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td>
-                                                    <?php if ($person['Phone']): ?>
-                                                        <?= htmlspecialchars($person['Phone']) ?>
                                                     <?php else: ?>
                                                         <span class="text-body-secondary">—</span>
                                                     <?php endif; ?>
