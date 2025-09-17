@@ -59,9 +59,9 @@
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="course_edit.php">Add Course</a></li>
                             <li><a class="dropdown-item" href="sync/index.php">Sync Dashboard</a></li>
-                            <li><a class="dropdown-item" href="import_csv_data.php">Import Data</a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="setup_fts.php">Rebuild Search Index</a></li>
+                            <li><a class="dropdown-item" href="import_csv_data.php">Import Data (danger)</a></li>
+                            <!-- <li><a class="dropdown-item" href="setup_fts.php">Rebuild Search Index</a></li> -->
                         </ul>
                     </li>
                 </ul>

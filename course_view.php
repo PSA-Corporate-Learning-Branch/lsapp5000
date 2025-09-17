@@ -87,7 +87,7 @@ include 'includes/header.php';
             <!-- Main Content -->
             <div class="col-12">
                 <!-- Header -->
-                <div class="bg-body-secondary p-4 mb-4">
+                <div class="p-4 mb-4">
                     <nav aria-label="breadcrumb">
                         <ol class="breadcrumb mb-3">
                             <li class="breadcrumb-item"><a href="courses.php">Courses</a></li>

@@ -312,7 +312,6 @@ include 'includes/header.php';
                                             <th scope="col">Facilitators</th>
                                             <th scope="col">Enrollment</th>
                                             <th scope="col">Waitlisted</th>
-                                            <th scope="col">Status</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -367,7 +366,7 @@ include 'includes/header.php';
                                             ?>
                                         </td>
                                         <td>
-                                            <div class="d-flex align-items-center">
+                                            <div class="">
                                                 <div class="me-2">
                                                     <strong><?= $class['Enrolled'] ?? 0 ?></strong> / <?= $class['MaxEnroll'] ?? 'N/A' ?>
                                                 </div>
@@ -388,11 +387,6 @@ include 'includes/header.php';
                                             <?php else: ?>
                                                 <span class="text-body-secondary">0</span>
                                             <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <span class="badge bg-<?= $class['Status'] === 'Active' ? 'success' : ($class['Status'] === 'Cancelled' ? 'danger' : 'secondary') ?>">
-                                                <?= htmlspecialchars($class['Status']) ?>
-                                            </span>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
