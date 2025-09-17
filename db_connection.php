@@ -3,6 +3,9 @@
  * Database connection configuration
  */
 
+// Set Pacific timezone for all date/time operations
+date_default_timezone_set('America/Vancouver');
+
 $dbFile = 'course_management.db';
 
 try {

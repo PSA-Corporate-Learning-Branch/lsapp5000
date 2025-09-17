@@ -43,13 +43,14 @@
                         <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'partners.php' ? 'active' : '' ?>" 
                            href="/partners.php">Partners</a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'course_request.php' ? 'active' : '' ?>" 
-                           href="/course_request.php">Request Course</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'requested_courses.php' ? 'active' : '' ?>" 
-                           href="/requested_courses.php">Course Requests</a>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" 
+                           aria-expanded="false">
+                            More
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/course_request.php">Request Course</a></li>
+                        </ul>
                     </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" 
@@ -57,6 +58,8 @@
                             Admin
                         </a>
                         <ul class="dropdown-menu">
+                            <li><a class="dropdown-item"href="/requested_courses.php">Course Requests</a></li>
+
                             <li><a class="dropdown-item" href="course_edit.php">Add Course</a></li>
                             <li><a class="dropdown-item" href="sync/index.php">Sync Dashboard</a></li>
                             <li><hr class="dropdown-divider"></li>
