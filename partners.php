@@ -128,116 +128,77 @@ include 'includes/header.php';
                 </div>
 
                 <?php if (count($partners) > 0): ?>
-                    <?php foreach ($partners as $partner): ?>
-                    <div class="card bg-body-tertiary-subtle border-0 mb-4">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div class="flex-grow-1">
-                                    <div class="d-flex align-items-center gap-3 mb-3">
-                                        <h4 class="mb-0"><?= htmlspecialchars($partner['name']) ?></h4>
-                                        
-                                        <?php if (isset($partnerCourses[$partner['id']])): ?>
-                                            <div class="d-flex gap-2">
-                                                <span class="badge bg-primary">
-                                                    <?= $partnerCourses[$partner['id']]['course_count'] ?> courses
-                                                </span>
-                                                <span class="badge bg-success">
-                                                    <?= $partnerCourses[$partner['id']]['active_count'] ?> active
-                                                </span>
-                                            </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Contact</th>
+                                    <th class="text-center">Courses</th>
+                                    <th class="text-center">Active</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($partners as $partner): ?>
+                                <tr>
+                                    <td>
+                                        <a href="partner_view.php?id=<?= $partner['id'] ?>" class="text-decoration-none">
+                                            <strong><?= htmlspecialchars($partner['name']) ?></strong>
+                                        </a>
+                                        <?php if (isset($partnerContacts[$partner['id']]) && count($partnerContacts[$partner['id']]) > 0): ?>
+                                            <br>
+                                            <small class="text-body-secondary">
+                                                <?= count($partnerContacts[$partner['id']]) ?> contact<?= count($partnerContacts[$partner['id']]) !== 1 ? 's' : '' ?>
+                                            </small>
                                         <?php endif; ?>
-                                    </div>
-                                    
-                                    <?php if ($partner['description']): ?>
-                                        <div class="mb-3">
-                                            <div class="text-body-secondary">
-                                                <?= $parsedown->text($partner['description']) ?>
-                                            </div>
-                                        </div>
-                                    <?php endif; ?>
-                                    
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <?php if ($partner['employee_facing_contact']): ?>
-                                                <div class="mb-2">
-                                                    <strong>Contact:</strong> 
-                                                    <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)): ?>
-                                                        <a href="mailto:<?= htmlspecialchars($partner['employee_facing_contact']) ?>" class="text-decoration-none">
-                                                            <?= htmlspecialchars($partner['employee_facing_contact']) ?>
-                                                        </a>
-                                                    <?php else: ?>
-                                                        <?= htmlspecialchars($partner['employee_facing_contact']) ?>
-                                                    <?php endif; ?>
-                                                </div>
+                                    </td>
+                                    <td>
+                                        <?php if ($partner['employee_facing_contact']): ?>
+                                            <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)): ?>
+                                                <a href="mailto:<?= htmlspecialchars($partner['employee_facing_contact']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($partner['employee_facing_contact']) ?>
+                                                </a>
+                                            <?php else: ?>
+                                                <?= htmlspecialchars($partner['employee_facing_contact']) ?>
                                             <?php endif; ?>
-                                            
-                                            <?php if ($partner['slug']): ?>
-                                                <div class="mb-2">
-                                                    <strong>Slug:</strong> <code class="text-body-emphasis"><?= htmlspecialchars($partner['slug']) ?></code>
-                                                </div>
-                                            <?php endif; ?>
-                                        </div>
-                                        
-                                        <div class="col-md-6">
-                                            <?php if ($partner['link']): ?>
-                                                <div class="mb-2">
-                                                    <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" class="btn btn-primary btn-sm">
-                                                        Visit Learning Hub
-                                                    </a>
-                                                </div>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                    
-                                    <!-- Associated Contacts -->
-                                    <?php if (isset($partnerContacts[$partner['id']]) && count($partnerContacts[$partner['id']]) > 0): ?>
-                                        <div class="mt-3 pt-3 border-top">
-                                            <h6 class="text-body-emphasis mb-3">Contacts</h6>
-                                            <div class="row">
-                                                <?php foreach ($partnerContacts[$partner['id']] as $contact): ?>
-                                                    <div class="col-md-6 mb-3">
-                                                        <div class="card border">
-                                                            <div class="card-body py-2 px-3">
-                                                                <div class="d-flex justify-content-between align-items-start">
-                                                                    <div>
-                                                                        <strong class="d-block"><?= htmlspecialchars($contact['name']) ?></strong>
-                                                                        <?php if ($contact['title'] && $contact['title'] !== 'Unknown'): ?>
-                                                                            <small class="text-body-secondary d-block"><?= htmlspecialchars($contact['title']) ?></small>
-                                                                        <?php endif; ?>
-                                                                        <?php if ($contact['role'] && $contact['role'] !== 'Unknown'): ?>
-                                                                            <span class="badge bg-secondary-subtle text-body-emphasis" style="font-size: 0.7em;">
-                                                                                <?= htmlspecialchars($contact['role']) ?>
-                                                                            </span>
-                                                                        <?php endif; ?>
-                                                                    </div>
-                                                                </div>
-                                                                <?php if ($contact['email'] && $contact['email'] !== 'unknown@gov.bc.ca'): ?>
-                                                                    <div class="mt-1">
-                                                                        <small>
-                                                                            <a href="mailto:<?= htmlspecialchars($contact['email']) ?>" class="text-decoration-none">
-                                                                                <?= htmlspecialchars($contact['email']) ?>
-                                                                            </a>
-                                                                        </small>
-                                                                    </div>
-                                                                <?php endif; ?>
-                                                                <?php if ($contact['idir'] && $contact['idir'] !== 'unknown'): ?>
-                                                                    <div class="mt-1">
-                                                                        <small class="text-body-secondary">IDIR: <?= htmlspecialchars($contact['idir']) ?></small>
-                                                                    </div>
-                                                                <?php endif; ?>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                <?php endforeach; ?>
-                                            </div>
-                                        </div>
-                                    <?php endif; ?>
-                                    
-                                </div>
-                            </div>
-                        </div>
+                                        <?php else: ?>
+                                            <span class="text-body-secondary">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <?php if (isset($partnerCourses[$partner['id']])): ?>
+                                            <span class="badge bg-primary">
+                                                <?= $partnerCourses[$partner['id']]['course_count'] ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="badge bg-secondary-subtle text-body-emphasis">0</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <?php if (isset($partnerCourses[$partner['id']])): ?>
+                                            <span class="badge bg-success">
+                                                <?= $partnerCourses[$partner['id']]['active_count'] ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="badge bg-secondary-subtle text-body-emphasis">0</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <a href="partner_view.php?id=<?= $partner['id'] ?>" class="btn btn-outline-primary btn-sm me-1">
+                                            View
+                                        </a>
+                                        <?php if ($partner['link']): ?>
+                                            <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" class="btn btn-primary btn-sm">
+                                                Hub
+                                            </a>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
                     </div>
-                    <?php endforeach; ?>
                 <?php else: ?>
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body text-center py-5">
