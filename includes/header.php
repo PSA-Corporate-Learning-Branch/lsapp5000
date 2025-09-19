@@ -1,3 +1,10 @@
+<?php
+// Include auth functions if not already included
+if (!function_exists('isAuthenticated')) {
+    require_once dirname(__DIR__) . '/auth.php';
+}
+$authUser = getCurrentUser();
+?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
 <head>
@@ -52,8 +59,9 @@
                             <li><a class="dropdown-item" href="/course_request.php">Request Course</a></li>
                         </ul>
                     </li>
+                    <?php if (isSuperUser()): ?>
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" 
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
                            aria-expanded="false">
                             Admin
                         </a>
@@ -68,7 +76,21 @@
                             <!-- <li><a class="dropdown-item" href="setup_fts.php">Rebuild Search Index</a></li> -->
                         </ul>
                     </li>
+                    <?php endif; ?>
                 </ul>
+
+                <!-- User info in navbar -->
+                <div class="navbar-text ms-auto">
+                    <?php if ($authUser): ?>
+                        <span class="text-body-secondary me-2">
+                            <i class="bi bi-person-circle"></i>
+                            <a href="person_view.php?id=<?= $authUser['IDIR'] ?>"><?= htmlspecialchars($authUser['Name'] ?? $authUser['IDIR']) ?></a>
+                            <?php if (isSuperUser()): ?>
+                                <span class="badge bg-warning text-dark ms-1">Admin</span>
+                            <?php endif; ?>
+                        </span>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </nav>

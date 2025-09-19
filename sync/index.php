@@ -4,7 +4,11 @@
  * Upload and process CSV files for course synchronization
  */
 
-require_once '../db_connection.php';
+require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../db_connection.php';
+
+// Require super user authentication for sync operations
+requireAuth(true);
 
 $page_title = 'Course Synchronization';
 $message = '';
@@ -67,7 +71,7 @@ $keywordsDate = $keywordsExists ? date('Y-m-d H:i:s', filemtime(__DIR__ . '/GBC_
 $catalogDate = $catalogExists ? date('Y-m-d H:i:s', filemtime(__DIR__ . '/GBC_LEARNINGHUB_SYNC2.csv')) : 'N/A';
 $intermediateDate = $intermediateExists ? date('Y-m-d H:i:s', filemtime(__DIR__ . '/intermediate_courses.csv')) : 'N/A';
 
-include '../includes/header.php';
+include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container-fluid">
@@ -323,7 +327,7 @@ function showProcessing(button) {
 }
 </script>
 
-<?php include '../includes/footer.php'; ?>
+<?php include __DIR__ . '/../includes/footer.php'; ?>
 
 <?php
 // Helper Functions

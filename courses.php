@@ -1,6 +1,10 @@
 <?php
+require_once 'auth.php';
 require_once 'db_connection.php';
 require_once 'Parsedown.php';
+
+// Require authentication to view courses
+requireAuth();
 
 // Get filter parameters
 $search = $_GET['search'] ?? '';

@@ -1,0 +1,263 @@
+<?php
+/**
+ * Authentication and Authorization System
+ *
+ * This system uses the REMOTE_USER environment variable provided by the web server
+ * Format expected: "IDIR\username" (e.g., "IDIR\ahaggett")
+ *
+ * RBAC levels:
+ * - Basic access: User exists in people table (required for all pages)
+ * - Super user: User has Super flag set to 1 in people table
+ */
+
+session_start();
+
+require_once 'db_connection.php';
+
+/**
+ * Get the current authenticated user from REMOTE_USER environment variable
+ *
+ * @return string|null The username without IDIR prefix, or null if not authenticated
+ */
+function getAuthenticatedUser() {
+    // Check for REMOTE_USER environment variable (set by web server basic auth)
+    $remoteUser = $_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? null;
+
+    // For development/testing, also check a session variable
+    if (!$remoteUser && isset($_SESSION['dev_remote_user'])) {
+        $remoteUser = $_SESSION['dev_remote_user'];
+    }
+
+    if (!$remoteUser) {
+        return null;
+    }
+
+    // Strip IDIR\ prefix if present
+    if (stripos($remoteUser, 'IDIR\\') === 0) {
+        return substr($remoteUser, 5);
+    }
+
+    // Return as-is if no IDIR prefix
+    return $remoteUser;
+}
+
+/**
+ * Check if a user exists in the people table
+ *
+ * @param string $idir The IDIR username
+ * @return array|false User data array or false if not found
+ */
+function getUserData($idir) {
+    global $db;
+
+    if (!$idir) {
+        return false;
+    }
+
+    try {
+        $stmt = $db->prepare("SELECT * FROM people WHERE IDIR = :idir LIMIT 1");
+        $stmt->execute([':idir' => $idir]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $user ?: false;
+    } catch (PDOException $e) {
+        error_log("Auth error: " . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Check if the current user is authenticated
+ *
+ * @return bool True if authenticated, false otherwise
+ */
+function isAuthenticated() {
+    $username = getAuthenticatedUser();
+
+    // Check if REMOTE_USER has changed (user switched)
+    if (isset($_SESSION['user_idir']) && $_SESSION['user_idir'] !== $username) {
+        // User has changed, clear the session
+        session_destroy();
+        session_start();
+        $_SESSION = [];
+    }
+
+    // Check session cache first
+    if (isset($_SESSION['authenticated']) && $_SESSION['authenticated'] === true &&
+        isset($_SESSION['user_idir']) && $_SESSION['user_idir'] === $username) {
+        return true;
+    }
+
+    if (!$username) {
+        return false;
+    }
+
+    $userData = getUserData($username);
+    if ($userData) {
+        // Cache authentication in session
+        $_SESSION['authenticated'] = true;
+        $_SESSION['user_idir'] = $username;
+        $_SESSION['user_data'] = $userData;
+        return true;
+    }
+
+    return false;
+}
+
+/**
+ * Check if the current user is a super user
+ *
+ * @return bool True if user is a super user, false otherwise
+ */
+function isSuperUser() {
+    if (!isAuthenticated()) {
+        return false;
+    }
+
+    // Check session cache
+    if (isset($_SESSION['user_data']['Super'])) {
+        return $_SESSION['user_data']['Super'] == 1;
+    }
+
+    return false;
+}
+
+/**
+ * Get current user data from session
+ *
+ * @return array|null User data or null if not authenticated
+ */
+function getCurrentUser() {
+    if (!isAuthenticated()) {
+        return null;
+    }
+
+    return $_SESSION['user_data'] ?? null;
+}
+
+/**
+ * Require authentication for a page
+ * Redirects to access denied page if not authenticated
+ *
+ * @param bool $requireSuper If true, requires super user access
+ * @return void
+ */
+function requireAuth($requireSuper = false) {
+    if (!isAuthenticated()) {
+        // Clear any stale session data
+        session_destroy();
+        session_start();
+
+        // Show access denied page
+        showAccessDenied("Authentication Required", "You must be authenticated to access this resource. Please ensure you are logged in with your IDIR credentials.");
+        exit;
+    }
+
+    if ($requireSuper && !isSuperUser()) {
+        showAccessDenied("Insufficient Privileges", "This action requires super user privileges. Your access level is insufficient for this operation.");
+        exit;
+    }
+}
+
+/**
+ * Display an access denied page
+ *
+ * @param string $title Error title
+ * @param string $message Error message
+ * @return void
+ */
+function showAccessDenied($title = "Access Denied", $message = "You do not have permission to access this resource.") {
+    http_response_code(403);
+    ?>
+    <!DOCTYPE html>
+    <html lang="en" data-bs-theme="auto">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title><?= htmlspecialchars($title) ?> - Course Management System</title>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+        <script>
+            // Auto-detect and apply color scheme
+            (function() {
+                const savedTheme = localStorage.getItem('theme');
+                if (savedTheme) {
+                    document.documentElement.setAttribute('data-bs-theme', savedTheme);
+                } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    document.documentElement.setAttribute('data-bs-theme', 'dark');
+                }
+            })();
+        </script>
+    </head>
+    <body>
+        <div class="container mt-5">
+            <div class="row justify-content-center">
+                <div class="col-md-6">
+                    <div class="card border-danger">
+                        <div class="card-header bg-danger text-white">
+                            <h4 class="mb-0"><?= htmlspecialchars($title) ?></h4>
+                        </div>
+                        <div class="card-body">
+                            <p class="mb-3"><?= htmlspecialchars($message) ?></p>
+
+                            <?php if (!isAuthenticated()): ?>
+                                <div class="alert alert-info">
+                                    <strong>Note:</strong> The system expects authentication via the REMOTE_USER environment variable in the format "IDIR\username".
+                                </div>
+                            <?php endif; ?>
+
+                            <div class="d-flex gap-2">
+                                <a href="index.php" class="btn btn-primary">Go to Home</a>
+                                <button onclick="window.history.back()" class="btn btn-outline-secondary">Go Back</button>
+                            </div>
+                        </div>
+                        <?php if (isAuthenticated()): ?>
+                            <div class="card-footer text-body-secondary">
+                                Logged in as: <?= htmlspecialchars($_SESSION['user_idir'] ?? 'Unknown') ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+    </html>
+    <?php
+}
+
+/**
+ * Development helper: Set a test REMOTE_USER
+ * Only works when no actual REMOTE_USER is present
+ *
+ * @param string $testUser Test user in format "IDIR\username"
+ * @return void
+ */
+function setTestUser($testUser) {
+    if (!isset($_SERVER['REMOTE_USER'])) {
+        $_SESSION['dev_remote_user'] = $testUser;
+    }
+}
+
+/**
+ * Clear test user
+ *
+ * @return void
+ */
+function clearTestUser() {
+    unset($_SESSION['dev_remote_user']);
+}
+
+/**
+ * Get authentication status information for display
+ *
+ * @return array Authentication status details
+ */
+function getAuthStatus() {
+    return [
+        'authenticated' => isAuthenticated(),
+        'username' => $_SESSION['user_idir'] ?? null,
+        'name' => $_SESSION['user_data']['Name'] ?? null,
+        'super_user' => isSuperUser(),
+        'remote_user' => $_SERVER['REMOTE_USER'] ?? null,
+        'dev_mode' => isset($_SESSION['dev_remote_user'])
+    ];
+}

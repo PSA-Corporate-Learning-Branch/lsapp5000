@@ -1,5 +1,9 @@
 <?php
+require_once 'auth.php';
 require_once 'db_connection.php';
+
+// Require authentication to view class details
+requireAuth();
 
 $classId = $_GET['id'] ?? 0;
 
