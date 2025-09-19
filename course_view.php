@@ -1,6 +1,10 @@
 <?php
+require_once 'auth.php';
 require_once 'db_connection.php';
 require_once 'Parsedown.php';
+
+// Require authentication to view courses
+requireAuth();
 
 $courseId = $_GET['id'] ?? 0;
 
@@ -140,79 +144,52 @@ include 'includes/header.php';
                 <div class="container-fluid">
                     <div class="row">
                         <!-- Left Column -->
-                        <div class="col-md-8">
-                            <!-- Course Information Card -->
+                        <div class="col-lg-4">
+                            <!-- Additional Details Card -->
                             <div class="card bg-body-tertiary mb-4">
                                 <div class="card-header">
-                                    <h5 class="mb-0">Course Information</h5>
+                                    <h5 class="mb-0">Additional Details</h5>
                                 </div>
                                 <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <dl class="row">
-                                                <dt class="col-sm-5">Short Name:</dt>
-                                                <dd class="col-sm-7"><?= htmlspecialchars($course['CourseShort'] ?? 'N/A') ?></dd>
-                                                
-                                                <dt class="col-sm-5">Category:</dt>
-                                                <dd class="col-sm-7"><?= htmlspecialchars($course['Category'] ?? 'N/A') ?></dd>
-                                                
-                                                <dt class="col-sm-5">Platform:</dt>
-                                                <dd class="col-sm-7"><?= htmlspecialchars($course['Platform'] ?? 'N/A') ?></dd>
-                                                
-                                                <dt class="col-sm-5">Duration:</dt>
-                                                <dd class="col-sm-7"><?= htmlspecialchars($course['ClassDays'] ?? 'N/A') ?> days</dd>
-                                            </dl>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <dl class="row">
-                                                <dt class="col-sm-5">Class Times:</dt>
-                                                <dd class="col-sm-7"><?= htmlspecialchars($course['StartTime'] ?? '') ?> - <?= htmlspecialchars($course['EndTime'] ?? '') ?></dd>
-                                                
-                                                <dt class="col-sm-5">Min Enrollment:</dt>
-                                                <dd class="col-sm-7"><?= $course['MinEnroll'] ?? 'N/A' ?></dd>
-                                                
-                                                <dt class="col-sm-5">Max Enrollment:</dt>
-                                                <dd class="col-sm-7"><?= $course['MaxEnroll'] ?? 'N/A' ?></dd>
-                                                
-                                                <dt class="col-sm-5">Course Steward:</dt>
-                                                <dd class="col-sm-7"><?= htmlspecialchars($course['CourseOwner'] ?? 'N/A') ?></dd>
-                                            </dl>
-                                        </div>
-                                    </div>
-                                    
-                                    <?php if ($course['Prerequisites']): ?>
-                                        <hr>
-                                        <h6 class="text-warning">Prerequisites</h6>
-                                        <p class="mb-0"><?= htmlspecialchars($course['Prerequisites']) ?></p>
-                                    <?php endif; ?>
+                                    <dl class="mb-0">
+                                        <?php if ($course['ItemCode']): ?>
+                                            <dt>Item Code</dt>
+                                            <dd class="mb-3"><?= htmlspecialchars($course['ItemCode']) ?></dd>
+                                        <?php endif; ?>
+
+                                        <?php if ($course['ServiceLine']): ?>
+                                            <dt>Service Line</dt>
+                                            <dd class="mb-3"><?= htmlspecialchars($course['ServiceLine']) ?></dd>
+                                        <?php endif; ?>
+
+                                        <?php if ($course['Keywords']): ?>
+                                            <dt>Keywords</dt>
+                                            <dd class="mb-3"><?= htmlspecialchars($course['Keywords']) ?></dd>
+                                        <?php endif; ?>
+
+                                        <?php if ($course['Developer']): ?>
+                                            <dt>Developer</dt>
+                                            <dd class="mb-3"><?= htmlspecialchars($course['Developer']) ?></dd>
+                                        <?php endif; ?>
+
+                                        <?php if ($course['Requested']): ?>
+                                            <dt>Date Created</dt>
+                                            <dd class="<?= $course['RequestedBy'] ? 'mb-2' : 'mb-3' ?>"><?= htmlspecialchars($course['Requested']) ?></dd>
+                                        <?php endif; ?>
+
+                                        <?php if ($course['RequestedBy']): ?>
+                                            <dt>Requested By</dt>
+                                            <dd class="mb-3"><?= htmlspecialchars($course['RequestedBy']) ?></dd>
+                                        <?php endif; ?>
+
+                                        <?php if ($course['Modified']): ?>
+                                            <dt>Last Modified</dt>
+                                            <dd class="mb-0"><?= htmlspecialchars($course['Modified']) ?></dd>
+                                        <?php endif; ?>
+                                    </dl>
                                 </div>
                             </div>
-                            
-                            <?php if ($course['CourseDescription']): ?>
-                            <div class="card bg-body-tertiary mb-4">
-                                <div class="card-header">
-                                    <h5 class="mb-0">Description</h5>
-                                </div>
-                                <div class="card-body">
-                                    <div><?= $parsedown->text($course['CourseDescription']) ?></div>
-                                </div>
-                            </div>
-                            <?php endif; ?>
-                            
-                            <?php if ($course['CourseAbstract']): ?>
-                            <div class="card bg-body-tertiary mb-4">
-                                <div class="card-header">
-                                    <h5 class="mb-0">Abstract</h5>
-                                </div>
-                                <div class="card-body">
-                                    <div><?= $parsedown->text($course['CourseAbstract']) ?></div>
-                                </div>
-                            </div>
-                            <?php endif; ?>
-                        </div>
-                        
-                        <!-- Right Column -->
-                        <div class="col-md-4">
+
                             <?php if (count($currentPeople) > 0): ?>
                             <div class="card bg-body-tertiary mb-4">
                                 <div class="card-header">
@@ -234,7 +211,7 @@ include 'includes/header.php';
                                             <?php endif; ?>
                                         </div>
                                     <?php endforeach; ?>
-                                    
+
                                     <?php if (count($previousPeople) > 0): ?>
                                         <details class="mt-4">
                                             <summary class="text-body-secondary small" style="cursor: pointer;">
@@ -261,104 +238,141 @@ include 'includes/header.php';
                                 </div>
                             </div>
                             <?php endif; ?>
-                            
-                            <!-- Additional Details Card -->
+                        </div>
+
+                        <!-- Right Column -->
+                        <div class="col-lg-8">
+                            <!-- Recent & Upcoming Classes - Moved to top right -->
                             <div class="card bg-body-tertiary mb-4">
-                                <div class="card-header">
-                                    <h5 class="mb-0">Additional Details</h5>
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0">Recent & Upcoming Classes</h5>
                                 </div>
                                 <div class="card-body">
-                                    <dl class="mb-0">
-                                        <?php if ($course['ItemCode']): ?>
-                                            <dt>Item Code</dt>
-                                            <dd class="mb-3"><?= htmlspecialchars($course['ItemCode']) ?></dd>
-                                        <?php endif; ?>
-                                        
-                                        <?php if ($course['ServiceLine']): ?>
-                                            <dt>Service Line</dt>
-                                            <dd class="mb-3"><?= htmlspecialchars($course['ServiceLine']) ?></dd>
-                                        <?php endif; ?>
-                                        
-                                        <?php if ($course['Keywords']): ?>
-                                            <dt>Keywords</dt>
-                                            <dd class="mb-3"><?= htmlspecialchars($course['Keywords']) ?></dd>
-                                        <?php endif; ?>
-                                        
-                                        <?php if ($course['Developer']): ?>
-                                            <dt>Developer</dt>
-                                            <dd class="mb-3"><?= htmlspecialchars($course['Developer']) ?></dd>
-                                        <?php endif; ?>
-                                        
-                                        <?php if ($course['Requested']): ?>
-                                            <dt>Date Created</dt>
-                                            <dd class="mb-0"><?= htmlspecialchars($course['Requested']) ?></dd>
-                                        <?php endif; ?>
-                                    </dl>
+                                    <?php if (count($classes) > 0): ?>
+                                        <div class="table-responsive">
+                                            <table class="table table-hover">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Start Date</th>
+                                                        <th>End Date</th>
+                                                        <th>Location</th>
+                                                        <th>Status</th>
+                                                        <th>Enrollment</th>
+                                                        <th>Delivery</th>
+                                                        <th>Actions</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <?php foreach ($classes as $class): ?>
+                                                    <tr>
+                                                        <td><?= $class['StartDate'] ? date('M j, Y', strtotime($class['StartDate'])) : 'TBD' ?></td>
+                                                        <td><?= $class['EndDate'] ? date('M j, Y', strtotime($class['EndDate'])) : 'TBD' ?></td>
+                                                        <td>
+                                                            <?php if ($class['VenueName']): ?>
+                                                                <strong><?= htmlspecialchars($class['VenueName']) ?></strong><br>
+                                                                <small class="text-body-secondary"><?= htmlspecialchars($class['City'] ?? '') ?></small>
+                                                            <?php else: ?>
+                                                                <span class="text-body-secondary">TBD</span>
+                                                            <?php endif; ?>
+                                                        </td>
+                                                        <td>
+                                                            <span class="badge bg-<?= $class['Status'] === 'Active' ? 'success' : ($class['Status'] === 'Cancelled' ? 'danger' : 'warning') ?>">
+                                                                <?= htmlspecialchars($class['Status'] ?? 'N/A') ?>
+                                                            </span>
+                                                        </td>
+                                                        <td>
+                                                            <?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?>
+                                                            <?php if ($class['Waitlisted'] > 0): ?>
+                                                                <br><small class="text-warning">(<?= $class['Waitlisted'] ?> waitlisted)</small>
+                                                            <?php endif; ?>
+                                                        </td>
+                                                        <td><?= htmlspecialchars($class['DeliveryMethod'] ?? 'N/A') ?></td>
+                                                        <td>
+                                                            <div class="btn-group btn-group-sm" role="group">
+                                                                <a href="class_detail.php?id=<?= $class['ClassID'] ?>" class="btn btn-outline-info">View</a>
+                                                                <?php if ($class['WebinarLink']): ?>
+                                                                    <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank" class="btn btn-outline-primary">Join</a>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                    <?php endforeach; ?>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    <?php else: ?>
+                                        <p class="text-center text-body-secondary mb-0">No upcoming classes scheduled for this course.</p>
+                                    <?php endif; ?>
                                 </div>
                             </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Recent & Upcoming Classes -->
-                    <div class="card bg-body-tertiary">
-                        <div class="card-header">
-                            <h5 class="mb-0">Recent & Upcoming Classes</h5>
-                        </div>
-                        <div class="card-body">
-                            <?php if (count($classes) > 0): ?>
-                                <div class="table-responsive">
-                                    <table class="table table-hover">
-                                        <thead>
-                                            <tr>
-                                                <th>Start Date</th>
-                                                <th>End Date</th>
-                                                <th>Location</th>
-                                                <th>Status</th>
-                                                <th>Enrollment</th>
-                                                <th>Delivery</th>
-                                                <th>Actions</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <?php foreach ($classes as $class): ?>
-                                            <tr>
-                                                <td><?= $class['StartDate'] ? date('M j, Y', strtotime($class['StartDate'])) : 'TBD' ?></td>
-                                                <td><?= $class['EndDate'] ? date('M j, Y', strtotime($class['EndDate'])) : 'TBD' ?></td>
-                                                <td>
-                                                    <?php if ($class['VenueName']): ?>
-                                                        <strong><?= htmlspecialchars($class['VenueName']) ?></strong><br>
-                                                        <small class="text-body-secondary"><?= htmlspecialchars($class['City'] ?? '') ?></small>
-                                                    <?php else: ?>
-                                                        <span class="text-body-secondary">TBD</span>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td>
-                                                    <span class="badge bg-<?= $class['Status'] === 'Active' ? 'success' : ($class['Status'] === 'Cancelled' ? 'danger' : 'warning') ?>">
-                                                        <?= htmlspecialchars($class['Status'] ?? 'N/A') ?>
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    <?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?>
-                                                    <?php if ($class['Waitlisted'] > 0): ?>
-                                                        <br><small class="text-warning">(<?= $class['Waitlisted'] ?> waitlisted)</small>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td><?= htmlspecialchars($class['DeliveryMethod'] ?? 'N/A') ?></td>
-                                                <td>
-                                                    <div class="btn-group btn-group-sm" role="group">
-                                                        <a href="class_detail.php?id=<?= $class['ClassID'] ?>" class="btn btn-outline-info">View</a>
-                                                        <?php if ($class['WebinarLink']): ?>
-                                                            <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank" class="btn btn-outline-primary">Join</a>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                            <?php endforeach; ?>
-                                        </tbody>
-                                    </table>
+
+                            <!-- Course Information Card -->
+                            <div class="card bg-body-tertiary mb-4">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Course Information</h5>
                                 </div>
-                            <?php else: ?>
-                                <p class="text-center text-body-secondary mb-0">No upcoming classes scheduled for this course.</p>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <dl class="row">
+                                                <dt class="col-sm-5">Short Name:</dt>
+                                                <dd class="col-sm-7"><?= htmlspecialchars($course['CourseShort'] ?? 'N/A') ?></dd>
+
+                                                <dt class="col-sm-5">Category:</dt>
+                                                <dd class="col-sm-7"><?= htmlspecialchars($course['Category'] ?? 'N/A') ?></dd>
+
+                                                <dt class="col-sm-5">Platform:</dt>
+                                                <dd class="col-sm-7"><?= htmlspecialchars($course['Platform'] ?? 'N/A') ?></dd>
+
+                                                <dt class="col-sm-5">Duration:</dt>
+                                                <dd class="col-sm-7"><?= htmlspecialchars($course['ClassDays'] ?? 'N/A') ?> days</dd>
+                                            </dl>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <dl class="row">
+                                                <dt class="col-sm-5">Class Times:</dt>
+                                                <dd class="col-sm-7"><?= htmlspecialchars($course['StartTime'] ?? '') ?> - <?= htmlspecialchars($course['EndTime'] ?? '') ?></dd>
+
+                                                <dt class="col-sm-5">Min Enrollment:</dt>
+                                                <dd class="col-sm-7"><?= $course['MinEnroll'] ?? 'N/A' ?></dd>
+
+                                                <dt class="col-sm-5">Max Enrollment:</dt>
+                                                <dd class="col-sm-7"><?= $course['MaxEnroll'] ?? 'N/A' ?></dd>
+
+                                                <dt class="col-sm-5">Course Steward:</dt>
+                                                <dd class="col-sm-7"><?= htmlspecialchars($course['CourseOwner'] ?? 'N/A') ?></dd>
+                                            </dl>
+                                        </div>
+                                    </div>
+
+                                    <?php if ($course['Prerequisites']): ?>
+                                        <hr>
+                                        <h6 class="text-warning">Prerequisites</h6>
+                                        <p class="mb-0"><?= htmlspecialchars($course['Prerequisites']) ?></p>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            <?php if ($course['CourseDescription']): ?>
+                            <div class="card bg-body-tertiary mb-4">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Description</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div><?= $parsedown->text($course['CourseDescription']) ?></div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+
+                            <?php if ($course['CourseAbstract']): ?>
+                            <div class="card bg-body-tertiary mb-4">
+                                <div class="card-header">
+                                    <h5 class="mb-0">Abstract</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div><?= $parsedown->text($course['CourseAbstract']) ?></div>
+                                </div>
+                            </div>
                             <?php endif; ?>
                         </div>
                     </div>

@@ -1,6 +1,10 @@
 <?php
+require_once 'auth.php';
 $page_title = 'Person Profile';
 require_once 'db_connection.php';
+
+// Require authentication to view person details
+requireAuth();
 
 // Get person IDIR from URL
 $idir = $_GET['id'] ?? '';

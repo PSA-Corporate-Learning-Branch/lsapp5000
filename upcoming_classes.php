@@ -1,5 +1,9 @@
 <?php
+require_once 'auth.php';
 require_once 'db_connection.php';
+
+// Require authentication to view upcoming classes
+requireAuth();
 
 // Get filter parameters
 $search = $_GET['search'] ?? '';
@@ -318,7 +322,7 @@ include 'includes/header.php';
                             <button class="btn btn-outline-secondary me-3" type="button"
                                     data-bs-toggle="collapse" data-bs-target="#filterSidebar"
                                     aria-expanded="true" aria-controls="filterSidebar">
-                                <i class="bi bi-list"></i>
+                                Filters
                             </button>
                             <div>
                                 <h1 class="mb-2">Upcoming Classes</h1>

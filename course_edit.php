@@ -1,5 +1,9 @@
 <?php
+require_once 'auth.php';
 require_once 'db_connection.php';
+
+// Require super user authentication to edit courses
+requireAuth(true);
 
 $courseId = $_GET['id'] ?? 0;
 $success = false;

@@ -1,6 +1,10 @@
 <?php
+require_once 'auth.php';
 $page_title = 'Dashboard';
 require_once 'db_connection.php';
+
+// Require authentication to view dashboard
+requireAuth();
 require_once 'includes/header.php';
 
 // Get counts for main entities
