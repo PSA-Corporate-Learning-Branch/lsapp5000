@@ -57,6 +57,7 @@ $authUser = getCurrentUser();
                         </a>
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="/course_request.php">Request Course</a></li>
+                            <li><a class="dropdown-item" href="/course-changes/">Course Change Requests</a></li>
                         </ul>
                     </li>
                     <?php if (isSuperUser()): ?>
@@ -66,14 +67,13 @@ $authUser = getCurrentUser();
                             Admin
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item"href="/requested_courses.php">Course Requests</a></li>
-
-                            <li><a class="dropdown-item" href="course_edit.php">Add Course</a></li>
-                            <li><a class="dropdown-item" href="sync/index.php">Sync Dashboard</a></li>
+                            <li><a class="dropdown-item" href="/requested_courses.php">Course Requests</a></li>
+                            <li><a class="dropdown-item" href="/course_edit.php">Add Course</a></li>
+                            <li><a class="dropdown-item" href="/sync/">Sync Dashboard</a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="import_csv_data.php">Import Data (danger)</a></li>
-                            <li><a class="dropdown-item text-danger" href="admin_wipe_database.php">🗑️ Wipe Database (DANGER)</a></li>
-                            <!-- <li><a class="dropdown-item" href="setup_fts.php">Rebuild Search Index</a></li> -->
+                            <li><a class="dropdown-item" href="/import_csv_data.php">Import Data (danger)</a></li>
+                            <li><a class="dropdown-item text-danger" href="/admin_wipe_database.php">🗑️ Wipe Database (DANGER)</a></li>
+                            <!-- <li><a class="dropdown-item" href="/setup_fts.php">Rebuild Search Index</a></li> -->
                         </ul>
                     </li>
                     <?php endif; ?>
@@ -84,7 +84,7 @@ $authUser = getCurrentUser();
                     <?php if ($authUser): ?>
                         <span class="text-body-secondary me-2">
                             <i class="bi bi-person-circle"></i>
-                            <a href="person_view.php?id=<?= $authUser['IDIR'] ?>"><?= htmlspecialchars($authUser['Name'] ?? $authUser['IDIR']) ?></a>
+                            <a href="/person_view.php?id=<?= $authUser['IDIR'] ?>"><?= htmlspecialchars($authUser['Name'] ?? $authUser['IDIR']) ?></a>
                             <?php if (isSuperUser()): ?>
                                 <span class="badge bg-warning text-dark ms-1">Admin</span>
                             <?php endif; ?>

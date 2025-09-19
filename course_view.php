@@ -79,6 +79,42 @@ foreach ($peopleByRole as $role => $rolePeople) {
     }
 }
 
+// Get active change requests for this course
+$activeChangesStmt = $db->prepare("
+    SELECT changeid, category, description, scope, urgent, progress,
+           date_created, created_by, assign_to
+    FROM courses_changes
+    WHERE courseid = :courseId
+    AND progress != 'Closed'
+    ORDER BY urgent DESC, date_created DESC
+");
+$activeChangesStmt->execute([':courseId' => $courseId]);
+$activeChanges = $activeChangesStmt->fetchAll();
+
+// Get completed change requests for this course
+$completedChangesStmt = $db->prepare("
+    SELECT changeid, category, description, scope, urgent, progress,
+           date_created, date_modified, created_by, assign_to
+    FROM courses_changes
+    WHERE courseid = :courseId
+    AND progress = 'Closed'
+    ORDER BY date_modified DESC
+    LIMIT 20
+");
+$completedChangesStmt->execute([':courseId' => $courseId]);
+$completedChanges = $completedChangesStmt->fetchAll();
+
+// Load change request categories from database
+$categoriesStmt = $db->prepare("
+    SELECT category, guidance
+    FROM courses_changes_categories
+    WHERE active = 1
+    ORDER BY sort_order, category
+");
+$categoriesStmt->execute();
+$categoriesData = $categoriesStmt->fetchAll();
+$categories = array_column($categoriesData, 'category');
+
 // Initialize Parsedown for markdown conversion
 $parsedown = new Parsedown();
 
@@ -136,6 +172,32 @@ include 'includes/header.php';
                             </div>
                         </div>
                         <div class="d-flex gap-2">
+                            <?php if (!empty($categories)): ?>
+                                <div class="dropdown">
+                                    <button class="btn btn-success dropdown-toggle" type="button" id="changeRequestDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Request Change
+                                    </button>
+                                    <ul class="dropdown-menu" aria-labelledby="changeRequestDropdown">
+                                        <?php foreach ($categories as $category): ?>
+                                            <li>
+                                                <a class="dropdown-item" href="course-changes/create.php?courseid=<?= urlencode($courseId) ?>&category=<?= urlencode($category) ?>">
+                                                    <?= htmlspecialchars($category) ?>
+                                                </a>
+                                            </li>
+                                        <?php endforeach; ?>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <a class="dropdown-item" href="course-changes/create.php?courseid=<?= urlencode($courseId) ?>">
+                                                <em>Other / General Request</em>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            <?php else: ?>
+                                <a href="course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">
+                                    Request Change
+                                </a>
+                            <?php endif; ?>
                             <a href="course_edit.php?id=<?= $courseId ?>" class="btn btn-outline-warning">Edit Course</a>
                         </div>
                     </div>
@@ -244,7 +306,7 @@ include 'includes/header.php';
                         <div class="col-lg-8">
                             <!-- Recent & Upcoming Classes - Moved to top right -->
                             <div class="card bg-body-tertiary mb-4">
-                                <div class="card-header bg-primary text-white">
+                                <div class="card-header text-white">
                                     <h5 class="mb-0">Recent & Upcoming Classes</h5>
                                 </div>
                                 <div class="card-body">
@@ -305,6 +367,148 @@ include 'includes/header.php';
                                     <?php endif; ?>
                                 </div>
                             </div>
+
+                            <!-- Active Change Requests -->
+                            <?php if (!empty($activeChanges)): ?>
+                            <div class="card bg-body-tertiary mb-4">
+                                <div class="card-header bg-body-secondary">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <h5 class="mb-0">Active Change Requests</h5>
+                                        <a href="course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-sm btn-outline-secondary">
+                                            New Request
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <?php foreach ($activeChanges as $change): ?>
+                                        <div class="border rounded p-3 mb-3 <?= $change['urgent'] ? 'border-danger' : 'border-secondary' ?>">
+                                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <a href="course-changes/view.php?id=<?= htmlspecialchars($change['changeid']) ?>" class="text-decoration-none">
+                                                        <strong><?= htmlspecialchars($change['category']) ?> Request</strong>
+                                                    </a>
+                                                    <?php if ($change['urgent']): ?>
+                                                        <span class="badge bg-danger">Urgent</span>
+                                                    <?php endif; ?>
+                                                    <?php
+                                                    $scopeClass = match($change['scope']) {
+                                                        'Minor' => 'bg-success',
+                                                        'Moderate' => 'bg-warning',
+                                                        'Major' => 'bg-danger',
+                                                        default => 'bg-secondary'
+                                                    };
+                                                    ?>
+                                                    <span class="badge <?= $scopeClass ?>"><?= htmlspecialchars($change['scope']) ?></span>
+                                                </div>
+                                                <div>
+                                                    <small class="text-body-secondary">
+                                                        ID: <code><?= htmlspecialchars($change['changeid']) ?></code>
+                                                    </small>
+                                                </div>
+                                            </div>
+
+                                            <div class="mb-2">
+                                                <?php
+                                                $shortDesc = strip_tags($parsedown->text($change['description']));
+                                                $maxLength = 200;
+                                                if (strlen($shortDesc) > $maxLength) {
+                                                    $shortDesc = substr($shortDesc, 0, $maxLength) . '...';
+                                                }
+                                                ?>
+                                                <p class="mb-0"><?= htmlspecialchars($shortDesc) ?></p>
+                                            </div>
+
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <div class="d-flex gap-2">
+                                                    <?php
+                                                    $statusClass = match($change['progress']) {
+                                                        'In Progress' => 'bg-warning',
+                                                        'In Review' => 'bg-info',
+                                                        'Ready to Publish' => 'bg-primary',
+                                                        default => 'bg-secondary'
+                                                    };
+                                                    ?>
+                                                    <span class="badge <?= $statusClass ?>">
+                                                        <?= htmlspecialchars($change['progress'] ?: 'Not Started') ?>
+                                                    </span>
+                                                    <?php if ($change['assign_to']): ?>
+                                                        <span class="badge bg-outline-primary">
+                                                            Assigned to: <?= htmlspecialchars($change['assign_to']) ?>
+                                                        </span>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <div class="text-end">
+                                                    <small class="text-body-secondary">
+                                                        Created <?= date('M j, Y', $change['date_created']) ?>
+                                                        <?php if ($change['created_by']): ?>
+                                                            by <?= htmlspecialchars($change['created_by']) ?>
+                                                        <?php endif; ?>
+                                                    </small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+
+                            <!-- Completed Change Requests -->
+                            <details class="mb-4">
+                                <summary class="btn btn-outline-secondary w-100 text-start">
+                                    Completed Changes History (<?= count($completedChanges) ?> recent)
+                                </summary>
+                                <div class="card bg-body-tertiary mt-2">
+                                    <div class="card-body">
+                                        <?php if (!empty($completedChanges)): ?>
+                                            <?php foreach ($completedChanges as $change): ?>
+                                                <div class="border rounded p-3 mb-2 border-success-subtle bg-success-subtle">
+                                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                                        <div class="d-flex align-items-center gap-2">
+                                                            <a href="course-changes/view.php?id=<?= htmlspecialchars($change['changeid']) ?>" class="text-decoration-none">
+                                                                <strong><?= htmlspecialchars($change['category']) ?> Request</strong>
+                                                            </a>
+                                                            <span class="badge bg-success">Completed</span>
+                                                            <?php if ($change['urgent']): ?>
+                                                                <span class="badge bg-danger">Was Urgent</span>
+                                                            <?php endif; ?>
+                                                        </div>
+                                                        <small class="text-body-secondary">
+                                                            ID: <code><?= htmlspecialchars($change['changeid']) ?></code>
+                                                        </small>
+                                                    </div>
+
+                                                    <div class="mb-2">
+                                                        <?php
+                                                        $shortDesc = strip_tags($parsedown->text($change['description']));
+                                                        $maxLength = 150;
+                                                        if (strlen($shortDesc) > $maxLength) {
+                                                            $shortDesc = substr($shortDesc, 0, $maxLength) . '...';
+                                                        }
+                                                        ?>
+                                                        <p class="mb-0 small"><?= htmlspecialchars($shortDesc) ?></p>
+                                                    </div>
+
+                                                    <div class="d-flex justify-content-between align-items-center">
+                                                        <div>
+                                                            <span class="badge bg-secondary"><?= htmlspecialchars($change['scope']) ?></span>
+                                                            <?php if ($change['assign_to']): ?>
+                                                                <span class="badge bg-outline-secondary">
+                                                                    By: <?= htmlspecialchars($change['assign_to']) ?>
+                                                                </span>
+                                                            <?php endif; ?>
+                                                        </div>
+                                                        <small class="text-body-secondary">
+                                                            Completed <?= date('M j, Y', $change['date_modified']) ?>
+                                                        </small>
+                                                    </div>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <p class="text-center text-body-secondary mb-0">No completed changes for this course.</p>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </details>
 
                             <!-- Course Information Card -->
                             <div class="card bg-body-tertiary mb-4">
