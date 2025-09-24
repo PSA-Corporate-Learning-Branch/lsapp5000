@@ -26,6 +26,9 @@ if (isset($_GET['processed']) && $_GET['processed'] == '1') {
 
 // Handle file uploads and processing
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Verify CSRF token
+    requireCSRFToken();
+
     if (isset($_POST['action'])) {
         $action = $_POST['action'];
 
@@ -101,6 +104,7 @@ include __DIR__ . '/../includes/header.php';
                         <div class="card-body">
                             <form method="post" enctype="multipart/form-data">
                                 <input type="hidden" name="action" value="upload">
+                                <?= csrfField() ?>
 
                                 <div class="mb-3">
                                     <label for="keywords_file" class="form-label">Keywords File</label>
@@ -207,6 +211,7 @@ include __DIR__ . '/../includes/header.php';
                                     </p>
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="action" value="process">
+                                        <?= csrfField() ?>
                                         <button type="submit" class="btn btn-outline-primary"
                                                 <?= !($keywordsExists && $catalogExists) ? 'disabled' : '' ?>>
                                             🔄 Run Stage 1
@@ -234,6 +239,7 @@ include __DIR__ . '/../includes/header.php';
                                     </p>
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="action" value="sync">
+                                        <?= csrfField() ?>
                                         <button type="submit" class="btn btn-outline-success"
                                                 <?= !$intermediateExists ? 'disabled' : '' ?>>
                                             🔄 Run Stage 2
@@ -261,6 +267,7 @@ include __DIR__ . '/../includes/header.php';
                                     </p>
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="action" value="complete">
+                                        <?= csrfField() ?>
                                         <button type="submit" class="btn btn-primary"
                                                 <?= !($keywordsExists && $catalogExists) ? 'disabled' : '' ?>>
                                             🚀 Run Complete Sync

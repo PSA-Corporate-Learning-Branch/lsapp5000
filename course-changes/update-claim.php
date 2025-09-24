@@ -9,6 +9,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// Verify CSRF token
+if (!verifyCSRFToken($_POST['csrf_token'] ?? '')) {
+    echo json_encode(['success' => false, 'message' => 'Invalid security token']);
+    exit;
+}
+
 $changeid = $_POST['changeid'] ?? '';
 
 if (empty($changeid)) {

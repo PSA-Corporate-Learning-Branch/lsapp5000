@@ -4,7 +4,11 @@
  * Provides a safe web interface to completely wipe the database
  */
 
+require_once 'auth.php';
 require_once 'db_connection.php';
+
+// Require super user authentication for database wipe
+requireAuth(true);
 
 $page_title = 'Wipe Database';
 $message = '';
@@ -12,6 +16,8 @@ $messageType = '';
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    // Verify CSRF token
+    requireCSRFToken();
     if ($_POST['action'] === 'wipe' && isset($_POST['confirmation']) && $_POST['confirmation'] === 'WIPE') {
         try {
             // Include the wipe function
@@ -144,6 +150,7 @@ include 'includes/header.php';
                 <div class="card-body">
                     <form method="post">
                         <input type="hidden" name="action" value="wipe">
+                        <?= csrfField() ?>
 
                         <div class="alert alert-danger">
                             <h6 class="alert-heading">⚠️ WARNING</h6>

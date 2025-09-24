@@ -80,6 +80,7 @@ include __DIR__ . '/../includes/header.php';
                     <form action="controller.php" method="post" enctype="multipart/form-data" id="edit-request-form">
                         <input type="hidden" name="action" value="update">
                         <input type="hidden" name="changeid" value="<?= htmlspecialchars($request['changeid']) ?>">
+                        <?= csrfField() ?>
                         <?php
                         // Get the authenticated user for the form
                         $authenticatedUser = getAuthenticatedUser();

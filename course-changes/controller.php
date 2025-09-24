@@ -97,6 +97,9 @@ function processFiles($changeid, $files, $changedBy) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Verify CSRF token
+    requireCSRFToken();
+
     $action = $_POST['action'] ?? '';
 
     // Get the authenticated user

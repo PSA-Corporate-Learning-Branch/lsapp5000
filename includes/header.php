@@ -15,12 +15,39 @@ $authUser = getCurrentUser();
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
     <link href="/styles/style.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // CSRF token helper for AJAX requests
+        window.csrfToken = '<?= generateCSRFToken() ?>';
+
+        // Helper function to include CSRF token in fetch requests
+        window.fetchWithCSRF = function(url, options = {}) {
+            options.method = options.method || 'POST';
+
+            if (options.method !== 'GET') {
+                // Add CSRF token to body
+                if (options.body instanceof FormData) {
+                    options.body.append('csrf_token', window.csrfToken);
+                } else if (typeof options.body === 'string') {
+                    // URL-encoded string
+                    options.body += '&csrf_token=' + encodeURIComponent(window.csrfToken);
+                } else if (options.body && typeof options.body === 'object') {
+                    // JSON object
+                    options.body.csrf_token = window.csrfToken;
+                    options.body = JSON.stringify(options.body);
+                    options.headers = options.headers || {};
+                    options.headers['Content-Type'] = 'application/json';
+                }
+            }
+
+            return fetch(url, options);
+        };
+    </script>
 </head>
 <body>
     <nav class="navbar navbar-expand-lg px-3 py-2 mb-0 bg-body-tertiary border-bottom">
         <div class="container-fluid px-0 px-lg-3">
             <a href="/" class="wordmark navbar-brand order-lg-first mx-1 me-lg-3">
-                <span class="fw-bold">CLApp</span>
+                <span class="fw-bold">Cunitz</span>
             </a>
             
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" 

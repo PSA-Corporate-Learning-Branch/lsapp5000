@@ -413,7 +413,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (!nextProgress) return;
 
-            fetch('update-progress.php', {
+            fetchWithCSRF('update-progress.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: `changeid=${encodeURIComponent(changeid)}&progress=${encodeURIComponent(nextProgress)}`
@@ -440,7 +440,7 @@ document.addEventListener('DOMContentLoaded', function() {
         claimButton.addEventListener('click', function() {
             const changeid = this.getAttribute('data-changeid');
 
-            fetch('update-claim.php', {
+            fetchWithCSRF('update-claim.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: `changeid=${encodeURIComponent(changeid)}`
