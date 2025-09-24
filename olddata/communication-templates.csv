@@ -1,0 +1,8 @@
+TemplateID,CourseID,TemplateName,Template,Created,CreatedBy,Modified,ModifiedBy
+20190820214344,8,Welcome,"<p>This is a new template!</p><p>%prework%</p><p>&lt;h3&gt;Oh yeah!&lt;/h3&gt;<br></p>","2019-08-20 21:43:44",ahaggett,"2019-08-20 21:43:44",ahaggett
+20190820221539,8,Welcome,"<p>Welcome to Coaching Approach to Conversations!</p><p>You're enrolled :)<br></p>","2019-08-20 22:15:39",ahaggett,"2019-08-20 22:15:39",ahaggett
+20190820223355,6,Welcome,"<p>BRW Rules!</p><ul><li>Allan</li><li>Made </li><li>This<br></li></ul>","2019-08-20 22:33:55",ahaggett,"2019-08-20 22:33:55",ahaggett
+20190913101323,20190722-160954,,<p><br></p>,"2019-09-13 10:13:23",cmaison,"2019-09-13 10:13:23",cmaison
+20191114170453,20190426224657,Welcome,"<p>This is a place where you'd put your standard welcome message.<br></p>","2019-11-14 17:04:53",ahaggett,"2019-11-14 17:04:53",ahaggett
+20191211175221,66,Welcome!,"<p>This is a nice introduction letter for newly enrolled folks :)<br></p>","2019-12-11 17:52:21",ahaggett,"2019-12-11 17:52:21",ahaggett
+20191211175313,66,"Getting Started","<p>Now that you're enrolled and we're going, here's what you need.<br></p>","2019-12-11 17:53:13",ahaggett,"2019-12-11 17:53:13",ahaggett

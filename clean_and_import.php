@@ -443,15 +443,42 @@ try {
     
     // Re-enable foreign keys
     $db->exec("PRAGMA foreign_keys = ON");
-    
+
+    // Import course change requests from JSON files
+    echo "\n=== Importing Course Change Requests ===\n";
+    require_once __DIR__ . '/import_change_requests.php';
+    $changeResults = importChangeRequests($db);
+    echo "✓ Imported {$changeResults['imported']} change requests from {$changeResults['total_files']} files\n";
+    if ($changeResults['timeline_entries'] > 0) {
+        echo "  - {$changeResults['timeline_entries']} timeline entries\n";
+    }
+    if ($changeResults['files_recorded'] > 0) {
+        echo "  - {$changeResults['files_recorded']} file references\n";
+    }
+    if (!empty($changeResults['errors'])) {
+        echo "  - ⚠️ {$changeResults['skipped']} files skipped due to errors\n";
+    }
+
     // Display summary
-    echo "=== Import Summary ===\n";
+    echo "\n=== Import Summary ===\n";
     $tables = array_merge(array_values($jsonFiles), array_values($csvFiles));
     foreach ($tables as $table) {
         $count = $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
         echo sprintf("%-20s: %d records\n", $table, $count);
     }
-    
+
+    // Add course change tables to summary
+    $changeTables = ['courses_changes', 'courses_changes_timeline', 'courses_changes_files', 'courses_changes_links'];
+    echo "\n=== Change Request Tables ===\n";
+    foreach ($changeTables as $table) {
+        try {
+            $count = $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+            echo sprintf("%-25s: %d records\n", $table, $count);
+        } catch (PDOException $e) {
+            // Table might not exist yet
+        }
+    }
+
     // Special report for courses
     echo "\n=== Course Statistics ===\n";
     $activeCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active'")->fetchColumn();
@@ -460,7 +487,7 @@ try {
     echo "Total courses: $totalCount\n";
     echo "Active courses: $activeCount\n";
     echo "Learning Hub courses: $hubCount\n";
-    
+
     echo "\n✓ Import completed successfully!\n";
     
 } catch (Exception $e) {

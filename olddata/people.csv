@@ -1,0 +1,125 @@
+IDIR,Role,Name,Email,Status,Phone,Title,Super,Director,Pronouns,Colors,iStore,kepler
+ahaggett,Operations,"Allan Haggett",allan.haggett@gov.bc.ca,Active,778-698-4318,"Learning Technologist",1,0,He/him/his,1|79|57|54|40,0,1
+abdavis,Operations,"Anne Davis",anne.davis@gov.bc.ca,Active,778-698-4324,"Director of Operations & Technology",1,Director,She/her/hers,1|57|27|58|74,0,0
+githomas,Governance,"Gillian Thomas-Martin",gillian.thomasmartin@gov.bc.ca,Active,250-952-2123,"Governance & Planning Lead",,,They/Them,1|86|59|10|57,,
+bnovak,Operations,"Ben Novak",ben.novak@gov.bc.ca,Active,"778 698-9441","Jr Full Stack Developer",1,0,Unspecified,1|95|79|33|23,0,
+gamoran,Employees,"Greg Moran",Gregory.Moran@gov.bc.ca,Active,"250 507-4271","Corporate Learning Specialist",1,,Unspecified,1|39|32|49|93,0,1
+agajdus,External,"Alex Gajdus",Alexandra.Gajdus@gov.bc.ca,Active,778-974-2008,LEAN,0,0,Unspecified,0|50|50|50|50,0,0
+rdzenkiw,Governance,"Randy Dzenkiw",randy.dzenkiw@gov.bc.ca,Active,"778 698-4319","Business Analyst",1,0,Unspecified,0|50|50|50|50,1,1
+nmcquinn,Operations,"Nancy McQuinn",Nancy.McQuinn@gov.bc.ca,Active,"778 698-4320","Training Coordinator",1,0,Unspecified,1|57|93|55|23,1,1
+dsandor,Employees,"David Sandor",david.sandor@gov.bc.ca,Active,"778 698-4475","Director Corporate Learning - All Employees",1,Director,Unspecified,1|70|91|32|29,0,1
+ndemarco,Operations,"Nico De Marco",nico.demarco@gov.bc.ca,Inactive,,,0,0,Unspecified,0|50|50|50|50,0,0
+clan,Governance,"Claire Lan",claire.lan@gov.bc.ca,Active,"250 704-3053","Corporate Learning Specialist",1,0,Unspecified,1|93|56|29|46,0,0
+aprovan,Leaders,"Amanda Provan",amanda.provan@gov.bc.ca,Inactive,,"Manager, Learning Delivery",0,0,Unspecified,0|50|50|50|50,0,0
+jeprice,Leaders,"Jeff Price",jeff.price@gov.bc.ca,Active,"778 698-4469","Key Streams Lead",0,0,Unspecified,1|27|59|79|62,,1
+dgamblew,External,"Dean Gamblewest",dean.gamblewest@gov.bc.ca,Active,"778 698-7945","Manager, Safety Learning and Engagement",,,Unspecified,0|50|50|50|50,0,0
+jpendray,Employees,"Juliet Pendray",juliet.pendray@gov.bc.ca,Active,none,"Corporate Learning Specialist",,,she/they,1|75|68|58|38,0,1
+cmaison,Employees,"Cheri Maisonneuve",cheri.maisonneuve@gov.bc.ca,Active,2505148119,"Corporate Learning Specialist - All employees",,,"she / her / they",31|43|31|97|66,0,0
+lbottoml,Leaders,"Linda Bottomley",linda.bottomley@gov.bc.ca,Active,"250 508-8560","Learning Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+dhubacko,External,"Dana Hubackova",dana.hubackova@gov.bc.ca,Active,"250 507-6028","Senior Project Manager",0,0,Unspecified,0|50|50|50|50,0,0
+mtjohnso,External,"Mark Johnson",mark.t.johnson@gov.bc.ca,Active,"250 514-0916","Learning Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+ckolaric,External,"Claudette Kolarich",claudette.kolarich@gov.bc.ca,Active,"250 952-0446","Program Coordinator",,,Unspecified,0|50|50|50|50,0,0
+mlancast,External,"Michael Lancaster",michael.lancaster@gov.bc.ca,Active,"778 698-7911","Director, Coaching and Conflict Management",0,0,Unspecified,0|50|50|50|50,0,0
+tlvail,"Executive Director","Tamara Leonard-Vail",tamara.leonardvail@gov.bc.ca,Active,"778 698-5072","Change and Transformation",0,0,Unspecified,1|70|70|32|52,0,0
+cilew,External,"Cindy Lew",cindy.lew@gov.bc.ca,Active,"778 698-7940","Senior Manager, Corporate Health Programs",0,0,Unspecified,0|50|50|50|50,0,0
+rmklein,External,"Robyn Maurice-Klein",robyn.maurice-klein@gov.bc.ca,Active,"250 886-3183","Business Administrator",0,0,Unspecified,0|50|50|50|50,0,0
+ammerrit,External,"Amanda Merrit",amanda.merritt@gov.bc.ca,Active,"778 698-7863","Director, Labour Relations",0,0,Unspecified,0|50|50|50|50,0,0
+chmiller,External,"Christopher Miller",christopher.miller@gov.bc.ca,Inactive,"250 217-7301","Lean Consultant",,,Unspecified,0|50|50|50|50,0,0
+jackmorr,External,"Jackie Morrison",jackie.morrison@gov.bc.ca,Active,"778 698-4074","Director, Strategic Projects",0,0,Unspecified,0|50|50|50|50,0,0
+mjofferh,Internal,"Mark Offerhaus",mark.offerhaus@gov.bc.ca,Active,"604 792-4736","Learning Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+chresch,External,"Chelsea Resch",chelsea.resch@gov.bc.ca,Inactive,"778 698-7939","Health Program Manager",0,0,Unspecified,0|50|50|50|50,0,0
+mrojas,Leaders,"Marcela Rojas",marcela.rojas@gov.bc.ca,Inactive,"250 507-1432","Learning Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+asosnosk,External,"Angela Sosnoski",angela.sosnoski@gov.bc.ca,Active,"778 698-7927","Director, Employee Relations",0,0,Unspecified,0|50|50|50|50,0,0
+drthomso,Operations,"Drew Thomson",drew.thomson@gov.bc.ca,Inactive,,,0,0,Unspecified,0|50|50|50|50,0,0
+sawilson,Internal,"Sarah Wilson",sarah.wilson@gov.bc.ca,Inactive,,,0,0,Unspecified,0|50|50|50|50,0,0
+raksandh,External,"Ray Sandhu",ray.sandhu@bcldb.com,Active,"604 252-8569","HR Advisor",0,0,Unspecified,0|50|50|50|50,0,0
+shgodwin,External,"Sheila Godwin",sheila.godwin@gov.bc.ca,Active,"778 974-2585","Assistant Director, Labour Relations",0,0,Unspecified,0|50|50|50|50,0,0
+kkersten,External,"Karina Kersten",karina.kersten@gov.bc.ca,Active,"250 514-6156","Senior Lean Advisor",0,0,Unspecified,0|50|50|50|50,0,0
+leanhill,ExecutiveDirector,"Leanna Hill",leanna.hill@gov.bc.ca,Active,"778 698-4471","Executive Director",0,"Executive Director",Unspecified,1|31|47|83|55,,
+jmorais,External,"Jaime Morais",jaime.morais@gov.bc.ca,Active,"778 698-5076","Aboriginal Recruitment and Cultural Safety Planner",0,0,Unspecified,0|50|50|50|50,0,0
+lgrindle,External,"Lauren Grindler",lauren.grindler@gov.bc.ca,Active,"778 698-4317","Internal Communications Coordinator",0,0,Unspecified,0|50|50|50|50,0,0
+teverstz,Operations,"Teka Everstz",teka.everstz@gov.bc.ca,Inactive,,Left,0,0,Unspecified,0|50|50|50|50,0,0
+srose,External,"Scott Rose",scott.rose@gov.bc.ca,Active,"250 514-2349","Learning Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+dadohert,External,"Dan Doherty",dan.doherty@gov.bc.ca,Inactive,778-698-4479,"Learning Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+calaird,External,"Corinna Laird",Corinna.Laird@gov.bc.ca,Active,"778 698-5431","Financial Accountant",0,0,Unspecified,0|50|50|50|50,0,0
+tmcintyr,External,"T'oila McIntyre",Toila.McIntyre@gov.bc.ca,Active,"250 514-4510","Indigenous Cultural Safety Training",0,0,Unspecified,0|50|50|50|50,0,0
+jdknowle,External,"Jessica Knowles",Jessica.D.Knowles@gov.bc.ca,Active,"778 698-7234","Administrative Coordinator",0,0,Unspecified,0|50|50|50|50,0,0
+jclaudio,Internal,"Joseph Claudio",joseph.claudio@gov.bc.ca,Inactive,"250 516-2763","Learning Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+marccook,External,"Marceline Cook",Marceline.Cook@gov.bc.ca,Active,,"Gender Equity Advisor",0,0,Unspecified,0|50|50|50|50,0,0
+sbachop,External,"Steve Bachop",Steve.Bachop@gov.bc.ca,Inactive,778-698-4336,"Executive Director, Learning Centre",0,0,Unspecified,0|50|50|50|50,0,0
+jbutterf,External,"Jennifer Butterfield",Jennifer.Butterfield@gov.bc.ca,Inactive,"778 698-4467","Training and Exercise Coordinator",0,0,Unspecified,0|50|50|50|50,0,0
+ktsui,External,"Korina Tsui",Korina.Tsui@gov.bc.ca,Active,"604 360-4169","Senior Labour Relations Specialist",0,0,Unspecified,0|50|50|50|50,0,0
+kenmclea,External,"Kenneth Mclean",Kenn.Mclean@gov.bc.ca,Active,"778 698-5856","Executive Director, Employee Relations",0,0,Unspecified,0|50|50|50|50,0,0
+slcarte,External,"Sherrie Carter",Sherrie.Carter@gov.bc.ca,Active,"250 897-7523","Manager, Procurement Excellence",0,0,Unspecified,0|50|50|50|50,0,0
+riclane,Employees,"Richard Lane",Richard.Lane@gov.bc.ca,Active,"250 415-3721","Corporate Learning Specialist",0,0,Unspecified,1|51|50|50|50,0,1
+rhmcginn,External,"Rhonda McGinnis",Rhonda.McGinnis@gov.bc.ca,Active,"778 698-7937","Director, Corporate Learning & Sector Research",0,0,Unspecified,0|50|50|50|50,0,0
+eyeo,External,"Eileen Yeo",Eileen.Yeo@gov.bc.ca,Active,"236 478-1367","Training Administrator",0,0,Unspecified,0|50|50|50|50,0,0
+ckapoor,External,"Christine Kapoor",Christine.Kapoor@gov.bc.ca,Active,"778 698-2881","Senior Project Manager",0,0,Unspecified,0|50|50|50|50,0,0
+dliverse,External,"David Liversedge",David.Liversedge@gov.bc.ca,Active,"778 698-5078","Senior Manager Learning Operations",0,0,Unspecified,0|50|50|50|50,0,0
+izguglie,External,"Irene Guglielmi",Irene.Guglielmi@gov.bc.ca,Active,,"Director, Corporate Priorities",0,0,Unspecified,0|50|50|50|50,0,0
+kimwalt,LeadershipDev,"Kim Walters",Kim.Walters@gov.bc.ca,Active,,"Corporate Learning Specialist",,Lead,Unspecified,1|97|27|5|59,,
+ktreier,External,"Kristen Treier",Kristen.Treier@gov.bc.ca,Active,"236 478-1192","Executive Administrative Assistant",0,0,Unspecified,0|50|50|50|50,0,0
+mcwashin,External,"Michelle Washington",Michelle.Washington@gov.bc.ca,Active,"250 508-5938","Indigenous Cultural Safety Training Coordinator",0,0,Unspecified,0|50|50|50|50,0,0
+bswovela,External,"Britt Swoveland",Britt.Swoveland@gov.bc.ca,Inactive,,"Governance and Planning Lead",0,0,Unspecified,0|50|50|50|50,0,0
+taandrew,External,"Tara Andrews",Tara.Andrews@gov.bc.ca,Active,"250-356-8676 ","Print Agent",0,0,Unspecified,0|50|50|50|50,0,0
+msutton,Internal,"Mason Sutton",Mason.Sutton@gov.bc.ca,Active,"778-974-3607 ","PECSF, Coordinator of Volunteers",0,0,Unspecified,0|50|50|50|50,0,0
+mburrows,External,"Meg Burrows",Meg.Burrows@gov.bc.ca,Active,250-208-8942,"A/Manager, Workforce Initiatives",0,0,Unspecified,0|50|50|50|50,0,0
+rmaurice,External,"Renay Maurice",Renay.Maurice@gov.bc.ca,Active,250-580-4390,"Senior Policy Analyst | Gender Equity Office",0,0,Unspecified,0|50|50|50|50,0,0
+helcook,Operations,"Helena Cook",helena.cook@gov.bc.ca,Inactive,236-478-1464,"Training Coordinator",0,0,Unspecified,0|50|50|50|50,0,0
+ahogan,PSA,"Ava Hogan",Ava.Hogan@gov.bc.ca,Inactive,236-478-1508,"Communications Coordinator",1,0,Unspecified,0|50|50|50|50,0,0
+corose,Leaders,"Colleen Rose",Colleen.Rose@gov.bc.ca,Active,"236 478-0615","Director Corporate Learning - People Leaders",0,Director,Unspecified,0|50|50|50|50,0,0
+shamitch,Governance,"Shannon McFerran",Shannon.Mitchell@gov.bc.ca,Active,236-478-1603,"Corporate Learning Specialist",1,Director,Unspecified,1|81|49|27|79,0,1
+karsiluk,Operations,"Karen Siluk",,Inactive,,"Training Coordinator",0,0,Unspecified,0|50|50|50|50,0,0
+kdsa,Leaders,"Ken D'Sa",ken.dsa@gov.bc.ca,Inactive,"(778) 977-7592","Training Coordinator",1,0,Unspecified,1|57|91|68|20,,
+sflynn,Employees,"Sandra Flynn",Sandra.Flynn@gov.bc.ca,Active,,"Training Coordinator",1,,Unspecified,1|85|81|29|27,0,0
+jpidding,Employees,"James Piddington",james.piddington@gov.bc.ca,Active,"250 516-8915","Training Coordinator",1,0,Unspecified,0|50|50|50|50,0,0
+evickery,External,"Elizabeth Vickery",Elizabeth.Vickery@gov.bc.ca,Active,250-217-5055,"Executive Director BC Stats",0,0,Unspecified,0|50|50|50|50,0,0
+jherring,External,"Jethro Herring",Jethro.Herring@gov.bc.ca,Active,250-896-7376,"Strategic HR Manager, Corporate Services Division",0,0,Unspecified,0|50|50|50|50,0,0
+ahawkes,Operations,"Adrian Hawkes",Adrian.Hawkes@gov.bc.ca,Active,,"Learning Analyst",1,0,Unspecified,1|91|59|28|51,0,0
+asparlin,External,"Anika Sparling",Anika.Sparling@gov.bc.ca,Active,778-698-3166,"Director, Gender Equity Office",0,0,Unspecified,0|50|50|50|50,0,0
+glanuza,Leaders,"Gods Lanuza",Godofredo.Lanuza@gov.bc.ca,Active,778-698-4478,"Corporate Learning Specialist",0,0,Unspecified,0|50|50|50|50,0,0
+srevel,External,Stephanie,stephanie.revel@gov.bc.ca,Inactive,778-9746189,"Pacific Leaders Program Lead",0,0,Unspecified,0|50|50|50|50,0,0
+srothwel,External,"Stephanie Rothwell",Stephanie.Rothwell@gov.bc.ca,Active,"778 698-5471","Program Coordinator",0,0,Unspecified,0|50|50|50|50,0,0
+abarthor,Employees,"Anna-leiza Barthorpe",AnnaLeiza.Barthorpe@gov.bc.ca,Inactive,"778 698-4465","Learning Developer",0,0,Unspecified,0|50|50|50|50,0,0
+krisniel,Leaders,"Kristine Nielsen",Kristine.Nielsen@gov.bc.ca,Active,"778 698-4481","Corporate Learning Specialist",,,She/Her,1|54|93|41|23,0,1
+jadubois,External,"Jennifer Dubois",Jennifer.Dubois@gov.bc.ca,Active,"778 988-7323",Facilitator,0,0,Unspecified,0|50|50|50|50,0,0
+bchiou,External,"Brighten Chiou",Brighten.chiou@gov.bc.ca,Inactive,250-6409621,"Intake Coordinator",0,0,Unspecified,0|50|50|50|50,0,0
+mgerensk,Operations,"Mariana Gerenska",Mariana.Gerenska@gov.bc.ca,Inactive,250-383-5419,"Corporate Learning Specialist",0,0,Unspecified,0|50|50|50|50,0,0
+ggaglian,Operations,"Giulia Gagliano",giulia.gagliano@gov.bc.ca,Inactive,N/A,"Coop Student",0,0,Unspecified,0|50|50|50|50,0,0
+edramire,Internal,"Eduardo Ramirez",Eddie.ramirez@gov.bc.ca,Active,250-2176332,"SBCPS Program lead",0,0,Unspecified,0|50|50|50|50,0,0
+kdonald,External,"Kelly Donald",Kelly.Donald@gov.bc.ca,Active,"(778) 974-4201","Employee Relations Specialist",0,0,Unspecified,0|50|50|50|50,0,0
+nmerrick,External,"Natasha Merrick",Natasha.Merrick@gov.bc.ca,Active,"(236) 468-1872","Employee Relations Specialist",0,0,Unspecified,0|50|50|50|50,0,0
+tadevine,External,"Taylor Devine",taylor.devine@gov.bc.ca,Active,TBD,"Coordinator HOIL",0,0,Unspecified,0|50|50|50|50,0,0
+cchao,External,"Catherine Chao",Catherine.Chao@gov.bc.ca,Active,"778 974-2920","Program Coordinator",0,0,Unspecified,0|50|50|50|50,0,0
+egillesp,External,"Emma Gillespie",emma.gillespie@gov.bc.ca,Active,778-679-3021,"HR Planning Analyst",0,0,Unspecified,0|50|50|50|50,0,0
+tltrevor,Coaching,"Terri Trevors",Terri.Trevors@gov.bc.ca,Active,"604 398-5026","Organizational Coaching Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+rbirbili,External,"Becky Birbilis",Rebecca.Birbilis@gov.bc.ca,Active,778-506-2016,"Lean Advisor",0,0,Unspecified,0|50|50|50|50,0,0
+wchoban,Operations,"Wesley Choban",Wesley.Choban@gov.bc.ca,Inactive,"250 508 4107","Training Coordinator",1,0,Unspecified,1|39|66|68|65,,
+nosincla,Employees,"Nori Sinclair",Nori.Sinclair@gov.bc.ca,Active,"(778) 974-5113","Corporate Learning Specialist",1,,she/her,1|49|69|67|31,0,1
+maramire,Employees,"Marcela Ramirez",Marcela.Ramirez@gov.bc.ca,Inactive,"250 507-1432","Corporate Learning Specialist",0,0,Unspecified,0|50|50|50|50,0,0
+asweet,Coaching,"Adonica Sweet",Adonica.Sweet@gov.bc.ca,Active,"778 572-5513","Organizational Coaching Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+aaeagles,Coaching,"Alexis Eagles",Alexis.Eagles@gov.bc.ca,Active,"604 398-5670","Organizational Coaching Consultant",0,0,Unspecified,0|50|50|50|50,0,0
+ostewart,Employees,"Ory Stewart",ory.stewart@gov.bc.ca,Active,250-952-6000,"Corporate Learning Specialist",,,He/Him,0|69|64|49|44,0,1
+kathsmit,Operations,"Kathleen Smith",kathleen.smith@gov.bc.ca,Active,250-952-6000,"Corporate Learning Specialist",1,0,She/her,1|51|57|59|48,0,1
+morso,Internal,"Monica Orso",Monica.Orso@gov.bc.ca,Active,250-952-6000,"Training Analyst – OHS",1,0,Unspecified,0|50|50|50|50,0,0
+kcornale,Governance,"Kayla Cornale",Kayla.Cornale@gov.bc.ca,Inactive,#,"Director of Planning, Evaluation and Governance",0,Director,Unspecified,0|50|50|50|50,0,0
+shonisch,Employees,"Stefan Honisch",stefan.honisch@gov.bc.ca,Inactive,#,"Corporate Learning Specialist",0,0,Unspecified,0|50|50|50|50,0,0
+nvandal,Employees,"Nicole Vandal",Nicole.Vandal@gov.bc.ca,Active,"250 649-2627","Team Lead",1,,Unspecified,0|50|50|50|50,0,0
+mehsan,Employees,"Mohammad Ehsan",mohammad.ehsan@gov.bc.ca,Active,7789665365,"EDI Corporate Learning Specialist",1,,He/Him/His,1|50|50|50|50,,
+kjagt,Employees,"Kevin Jagt",kevin.jagt@gov.bc.ca,Inactive,778-385-4364,"Corporate Learning Specialist",,,He/Him/His,0|50|50|50|50,0,0
+bquelch,Leaders,"Barbara Quelch",barbara.quelch@gov.bc.ca,Active,"778 698-1362","Corporate Learning Specialist",0,0,Unspecified,1|50|50|50|50,0,0
+lhassall,Leaders,"Leah Hassall",leah.hassall@gov.bc.ca,Active,778-230-7665,"Corporate Learning Specialist",1,0,Unspecified,0|50|50|50|50,0,1
+inavarro,Leaders,"Irene Navarro",irene.navarro@gov.bc.ca,Active,TBD,"Corporate Learning Specialist",0,0,Unspecified,0|50|50|50|50,0,0
+lmgood,Employees,"Leah Good",leah.good@gov.bc.ca,Active,778-704-0044,"Corporate Learning Specialist",,,Unspecified,0|50|50|50|50,0,0
+kcoelho,Governance,"Karen Coelho",karen.coelho@gov.bc.ca,Inactive,"250 318-1919","Corporate Learning Specialist",,,"Not specified",0|50|50|50|50,0,0
+aababio,Governance,"Adelaide Ababio",adelaide.ababio@gov.bc.ca,Active,5551212,"Training Coordinator",1,,Unspecified,1|77|90|53|22,0,0
+amharkne,Coaching,"Avril Harkness-Miller",Avril.Harkness-Miller@gov.bc.ca,Active,555-1212,"Manager, Coaching Services",,Manager,Unspecified,0|50|50|50|50,0,0
+Imported,External,AuditBot,allan.haggett@gov.bc.ca,Active,555-0122,"Automatic Robot",,,Unspecified,0|50|50|50|50,0,0
+verawu,Internal,"Vera Wu",vera.wu@gov.bc.ca,Active,250,"Corporate Learning Specialist",1,,She,0|50|50|50|50,0,0
+moprasad,Employees,"Monisha Prasad",monisha.prasad@gov.bc.ca,Active,236-558-7988,"Manager, Corporate Onboarding",1,,She/hers,0|50|50|50|50,0,0
+blballan,LeadershipDev,"Brooke Ballantyne",brooke.ballantyne@gov.bc.ca,Active,"250 732 0805","Program Specialist",,,She/Her,0|50|50|50|50,0,0
+ahouze,LeadershipDev,"Amanda Houze",amanda.houze@gov.bc.ca,Active,250-572-2969,"Manager, Culture Programs",,,"She/Her/Hers ",0|50|50|50|50,0,0
+rosthoma,LeadershipDev,"Roslin Thomas",Roslin.Thomas@gov.bc.ca,Active,"1 778-362-7160","Manager, Learning Design & Program Development",,,"She/her ",0|50|50|50|50,0,0
+mstayber,Employees,"Meghan Stayberg",meghan.stayberg@gov.bc.ca,Active,250-882-6914,"Training Coordinator",1,,Unspecified,1|41|39|93|38,0,0
+clafonta,External,"Caren La Fontaine","La Fontaine, Caren PSA:EX",Active,"604 828-1809","BC Public Service Agency",,,Unspecified,0|50|50|50|50,0,0
+mlomax,Internal,"Michael Lomax",Michael.Lomax@gov.bc.ca,Active,"778 698-7898","Conflict Management Lead",,,Unspecified,0|50|50|50|50,0,0

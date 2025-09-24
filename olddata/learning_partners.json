@@ -1,0 +1,242 @@
+[
+    {
+        "id": 45,
+        "description": "The BC Behavioural Insights Group (BC BIG) takes insights from research into how and why people make decisions and uses them to help public servants improve government programs and services. They rigorously evaluate the solutions \u2013 or behavioural interventions \u2013 they come up with to learn what works.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/behavioural-insights\/",
+        "name": "Behavioural Insights",
+        "slug": "behavioural-insights",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 377,
+        "description": "In support of our Branch\u2019s vision of creating a total compensation package that attracts and retains the best talent to the BC Public Service, the Benefits Design and Programs team is responsible for the development, implementation, and communications related to health and life insurance benefits programs available to employees.  ",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/benefits-design-programs\/",
+        "name": "Benefits Design and Programs",
+        "slug": "benefits-design-programs",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 376,
+        "description": "The Better Regulations team works with ministries to develop strong policy and regulations. The team trains and supports ministries with policy development and regulatory analysis, including the Policy Approaches Playbook, Regulatory Reform Initiative, and the Business and Economic Implications Framework.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/better-regulations\/",
+        "name": "Better Regulations",
+        "slug": "better-regulations",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 378,
+        "name": "Coaching Services",
+        "description": "Coaching Services leads the implementation of an Organizational Coaching Strategy, focused on embedding a coaching mindset and skillset within BC Public Service, to support leaders at all levels to drive organizational change. The team works closely with Ministry and PSA partners, providing expert advice, coaching and training.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/coaching-services\/",
+        "slug": "coaching-services",
+        "admin_idir": "unassigned",
+        "admin_email": "unassigned@gov.bc.ca",
+        "admin_name": "Unassigned"
+    },
+    {
+        "id": 385,
+        "description": "As a Centre of Excellence in the area of conflict resolution, the Conflict Management Office\u2019s (CMO) goal is to create a conflict competent culture in the BC Public Service.  It builds employees, supervisors, and executives\u2019 capacity to manage and resolve workplace conflict by focusing on problem solving, effective communication and preserving relationships.\u00a0The CMO team offers a range of confidential services including consultations, advice and coaching for leaders, facilitated conversations,\u00a0mediations\u00a0and workplace improvement processes.\u00a0",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/conflict-management-office\/",
+        "name": "Conflict Management Office",
+        "slug": "conflict-management-office",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 25,
+        "description": "The corporate ethics program works with ministries and employees to further enhance and strengthen ethics management in the BCPS and increase transparency and accountability across government. ",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/corporate-ethics-program\/",
+        "name": "Corporate Ethics Program",
+        "slug": "corporate-ethics-program",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 78,
+        "description": "The Corporate Information and Records Management Office (CIRMO) provides information management training to all ministry employees. Topics include records management, freedom of information, privacy, and digital identity. Courses are available in various formats such as live webinars and eLearning modules.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/cirmo\/",
+        "name": "Corporate Information and Records Management Office",
+        "slug": "cirmo",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 20,
+        "description": "The Digital Academy team supports employees on their digital learning journey.  Our team designs, curates, and delivers learning products that empower people to embrace and use digital ways of working in the BC Public Service.  We provide or support foundational, advanced, and specialized learning opportunities across a wide spectrum of topics in the digital world. Whether you are upskilling or reskilling, developing your digital literacy or a seasoned practitioner, our growing catalogue and services will help you achieve your goals.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/digital-academy\/",
+        "name": "Digital Academy",
+        "slug": "digital-academy",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 527,
+        "description": "Digital Workplace and Collaboration Services is responsible for implementing high-quality digital tools, and the information and resources that employees need to access and use them, in support of a modern digital workplace. We work hand-in-hand with ministries to evolve the digital employee experience, support flexible work, and empower employees to deliver services to the citizens of B.C. ",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/digital-workplace-collaboration-services-branch\/",
+        "name": "Digital Workplace and Collaboration Services Branch",
+        "slug": "digital-workplace-collaboration-services-branch",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 82,
+        "description": "The Diversity &amp; Inclusion branch leads the implementation of Where We All Belong, an equity, diversity and inclusion strategy for the BC Public Service. To advance the principles of reconciliation, the branch leads and supports Indigenous initiatives aimed at strengthening representation and inclusion of Indigenous employees. The team also works closely with the Accessibility Secretariat to remove barriers to accessibility in the public service. ",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/diversity-and-inclusion\/",
+        "name": "Diversity and Inclusion",
+        "slug": "diversity-and-inclusion",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 530,
+        "description": "The Ministry of Emergency Management and Climate Readiness (EMCR) is British Columbia\u2019s lead coordinating agency for all emergency management activities, including preparedness, response, recovery and mitigation.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/emergency-management-climate-readiness\/",
+        "name": "Emergency Management and Climate Readiness",
+        "slug": "emergency-management-climate-readiness",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 450,
+        "description": "Executive Talent Programs in the PSA deliver executive programs such as Executive Reviews, Executive Succession, Executive Orientation and Executive Development. Executive Development offerings include Essential Learning for all Executives, On-Demand offerings for Executives to access as per individual needs, and Corporate Executive networking and collaboration opportunities.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/executive-talent-programs\/",
+        "name": "Executive Talent Programs",
+        "slug": "executive-talent-programs",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 351,
+        "description": "The Gender Equity Office ensures government's commitment to gender equity is reflected in our budgets, policies and programs (GBA+). Through training and information sharing on promising practices, GEO supports Ministries to build out their respective capacity to support the broader public sector in the development and implementation of increasingly inclusive and equitable programs.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/gender-equity-office\/",
+        "name": "Gender Equity Office",
+        "slug": "gender-equity-office",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 65,
+        "description": "The Government Digital Experience (GDX) Division manages public engagement across government and leverages digital technology to improve services for citizens and make government easier to navigate.\r\nGDX also delivers technology services to Government Communication and Public Engagement (GCPE) to support its day-to-day operations.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/government-digital-experience\/",
+        "name": "Government Digital Experience",
+        "slug": "government-digital-experience",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 48,
+        "description": "The House of Indigenous Learning (HoIL) is a culturally safe space where public servants across the BCPS can find resources and supports at each step of their Reconciliation learning journey. The HoIL is committed to providing meaningful, relevant corporate learning to inspire, create awareness, develop competency, and build confidence of BCPSA employees across the province. ",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/house-of-indigenous-learning\/",
+        "name": "House of Indigenous Learning",
+        "slug": "house-of-indigenous-learning",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 144,
+        "description": "",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/labour-relations\/",
+        "name": "Labour Relations",
+        "slug": "labour-relations",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 516,
+        "description": "Leadership, Engagement and Priority Initiatives envisions a people-focused public service culture where employees at all levels feel inspired, supported, and empowered to do their best work. Through collaboration, engagement and learning opportunities, we aim to positively impact the workplace experience for all public service employees.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/leadership-engagement-priority-initiatives\/",
+        "name": "Leadership, Engagement and Priority Initiatives",
+        "slug": "leadership-engagement-priority-initiatives",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 192,
+        "description": "The LeanBC team offers support to employees as they implement Lean strategies and techniques to make their day-to-day work more efficient and effective. The team provides expert facilitation to empower teams, make meaningful process improvements, train staff, and foster a culture of continuous improvement. ",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/lean-bc\/",
+        "name": "Lean BC",
+        "slug": "lean-bc",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 59,
+        "description": "The Learning Centre works closely with partners across the BC public service to offer accessible, timely, and relevant learning resources for employees, supervisors, managers, and leaders. It serves the public servant\u2019s diverse and dynamic learning needs, and helps employees achieve their personal career goals.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/learning-centre\/",
+        "name": "Learning Centre",
+        "slug": "learning-centre",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 121,
+        "description": "",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/office-of-the-compt-general\/",
+        "name": "Office of the Compt General",
+        "slug": "office-of-the-compt-general",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 375,
+        "description": "The Service and Content Design team located in the Government Digital Experience Division is changing how citizens access government services by bringing innovation and a human-centred approach to areas such as health care, transportation, education, policy and finance.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/service-design\/",
+        "name": "Service and Content Design",
+        "slug": "service-design",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 398,
+        "description": "Service BC provides access to the Certified Service Professional (CSP) program which draws on over ten years of research by the Institute for Citizen Centred Service (ICCS) regarding what Canadians want from their government service providers.  The Certified Service Professional (CSP) program is for anyone delivering services in the Public Sector.  Whether assisting a citizen or colleague within our own organization - we all deliver services.  This program recognizes that providing great customer service in the public sector is different than the private sector.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/service-bc\/",
+        "name": "Service BC",
+        "slug": "service-bc",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 372,
+        "description": "If we don't know what Learning Partner a course belongs to, but it still needs to be listed, we assign it this partner.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/unknown\/",
+        "name": "Unknown",
+        "slug": "unknown",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    },
+    {
+        "id": 6,
+        "description": "The Workplace Health and Safety team envisions a safe, healthy, and flourishing public service. They deliver a range of services and programs including training to support employees, supervisors and leaders build safety-oriented cultures that support psychological health and employee well-being in the workplace.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/workplace-health-and-safety\/",
+        "name": "Workplace Health and Safety",
+        "slug": "workplace-health-and-safety",
+        "admin_idir": "ahaggett",
+        "admin_email": "allan.haggett@gov.bc.ca",
+        "admin_name": "Allan Haggett"
+    }
+]

@@ -77,7 +77,7 @@ $stats = [
     'updated' => 0,
     'reactivated' => 0,
     'unchanged' => 0,
-    'deactivated' => 0
+    'removed_from_hub' => 0
 ];
 
 // Process each course from the feed
@@ -274,8 +274,8 @@ foreach ($courses as $course) {
 // Handle PSA Learning System courses that are no longer in the feed
 foreach ($existingCourses as $elmId => $existing) {
     if (!in_array($elmId, $processedELMIds) && !empty($elmId)) {
-        // Check persistence flag
-        if ($existing['HubIncludePersist'] === 'Yes') {
+        // Check persistence flag (case insensitive)
+        if (strtolower($existing['HubIncludePersist']) === 'yes') {
             // Keep visible but mark as inactive
             fwrite($log, "PERSISTED (Inactive): {$existing['CourseID']} - {$existing['CourseName']}\n");
             fwrite($log, "  → ELMCourseID: {$elmId}\n");
@@ -294,18 +294,17 @@ foreach ($existingCourses as $elmId => $existing) {
                 ':modified' => date('Y-m-d H:i:s')
             ]);
         } else {
-            // Deactivate the course
-            fwrite($log, "DEACTIVATED: {$existing['CourseID']} - {$existing['CourseName']}\n");
+            // Keep course active but remove from Hub
+            fwrite($log, "REMOVED FROM HUB: {$existing['CourseID']} - {$existing['CourseName']}\n");
             fwrite($log, "  → ELMCourseID: {$elmId}\n");
-            fwrite($log, "  → Status: \"{$existing['Status']}\" → \"Inactive\"\n");
+            fwrite($log, "  → Status: \"{$existing['Status']}\" → \"Active\" (unchanged)\n");
             fwrite($log, "  → HUBInclude: \"{$existing['HUBInclude']}\" → \"No\"\n");
             fwrite($log, "  → HubIncludeSync: \"Yes\" → \"No\"\n");
-            fwrite($log, "  → Reason: Course no longer in PSA Learning System feed\n");
+            fwrite($log, "  → Reason: Course no longer in PSA Learning System feed but kept active\n");
             fwrite($log, "\n");
 
             $updateStmt = $db->prepare("
                 UPDATE courses SET
-                    Status = 'Inactive',
                     HUBInclude = 'No',
                     HubIncludeSync = 'No',
                     Modified = :modified
@@ -315,7 +314,7 @@ foreach ($existingCourses as $elmId => $existing) {
                 ':courseId' => $existing['CourseID'],
                 ':modified' => date('Y-m-d H:i:s')
             ]);
-            $stats['deactivated']++;
+            $stats['removed_from_hub']++;
         }
     }
 }
@@ -332,7 +331,7 @@ fwrite($log, "  • New courses created: {$stats['new']}\n");
 fwrite($log, "  • Existing courses updated: {$stats['updated']}\n");
 fwrite($log, "  • Previously inactive courses reactivated: {$stats['reactivated']}\n");
 fwrite($log, "  • Courses unchanged: {$stats['unchanged']}\n");
-fwrite($log, "  • Courses deactivated: {$stats['deactivated']}\n");
+fwrite($log, "  • Courses removed from Hub (but kept active): {$stats['removed_from_hub']}\n");
 fwrite($log, "\nScope: Only PSA Learning System platform courses with ELM Course IDs\n");
 fwrite($log, "=====================================\n");
 fclose($log);
@@ -346,7 +345,7 @@ try {
 }
 
 echo "Synchronization complete!\n";
-echo "New: {$stats['new']}, Updated: {$stats['updated']}, Reactivated: {$stats['reactivated']}, Unchanged: {$stats['unchanged']}, Deactivated: {$stats['deactivated']}\n";
+echo "New: {$stats['new']}, Updated: {$stats['updated']}, Reactivated: {$stats['reactivated']}, Unchanged: {$stats['unchanged']}, Removed from Hub: {$stats['removed_from_hub']}\n";
 echo "Log written to: $logFile\n";
 
 // Helper functions

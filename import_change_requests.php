@@ -1,0 +1,279 @@
+<?php
+/**
+ * Import Course Change Requests from JSON files
+ * Processes JSON files from data/course-change-requests/ directory
+ */
+
+require_once 'db_connection.php';
+
+function importChangeRequests($db) {
+    $jsonDir = __DIR__ . '/data/course-change-requests/';
+    $results = [
+        'total_files' => 0,
+        'imported' => 0,
+        'skipped' => 0,
+        'errors' => [],
+        'timeline_entries' => 0,
+        'files_recorded' => 0
+    ];
+
+    if (!is_dir($jsonDir)) {
+        echo "Warning: Course change requests directory not found: $jsonDir\n";
+        return $results;
+    }
+
+    // Get all JSON files
+    $jsonFiles = glob($jsonDir . '*.json');
+    $results['total_files'] = count($jsonFiles);
+
+    if ($results['total_files'] === 0) {
+        echo "No change request JSON files found in $jsonDir\n";
+        return $results;
+    }
+
+    echo "Found {$results['total_files']} change request files to import...\n";
+
+    // Begin transaction for better performance
+    $db->beginTransaction();
+
+    try {
+        foreach ($jsonFiles as $jsonFile) {
+            $filename = basename($jsonFile);
+
+            // Parse JSON file
+            $jsonContent = file_get_contents($jsonFile);
+            $data = json_decode($jsonContent, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $results['errors'][] = "Failed to parse $filename: " . json_last_error_msg();
+                $results['skipped']++;
+                continue;
+            }
+
+            // Prepare change ID with CHG prefix for consistency
+            $changeId = 'CHG' . $data['changeid'];
+
+            // Check if change request already exists
+            $checkStmt = $db->prepare("SELECT changeid FROM courses_changes WHERE changeid = ?");
+            $checkStmt->execute([$changeId]);
+
+            if ($checkStmt->fetch()) {
+                // Update existing record
+                $updateStmt = $db->prepare("
+                    UPDATE courses_changes SET
+                        courseid = ?,
+                        category = ?,
+                        description = ?,
+                        scope = ?,
+                        urgent = ?,
+                        progress = ?,
+                        approval_status = ?,
+                        assign_to = ?,
+                        crm_ticket_reference = ?,
+                        date_created = ?,
+                        date_modified = ?,
+                        created_by = ?,
+                        modified_by = ?
+                    WHERE changeid = ?
+                ");
+
+                $updateStmt->execute([
+                    $data['courseid'],
+                    $data['category'] ?? 'General Update',
+                    $data['description'] ?? '',
+                    $data['scope'] ?? null,
+                    isset($data['urgent']) ? ($data['urgent'] ? 1 : 0) : 0,
+                    $data['progress'] ?? 'Not Started',
+                    $data['approval_status'] ?? null,
+                    $data['assign_to'] ?? null,
+                    $data['crm_ticket_reference'] ?? null,
+                    $data['date_created'] ?? time(),
+                    $data['date_modified'] ?? $data['date_created'] ?? time(),
+                    $data['created_by'] ?? null,
+                    $data['assign_to'] ?? null, // Use assign_to as modified_by if not specified
+                    $changeId
+                ]);
+            } else {
+                // Insert new change request
+                $insertStmt = $db->prepare("
+                    INSERT INTO courses_changes (
+                        changeid, courseid, category, description, scope,
+                        urgent, progress, approval_status, assign_to,
+                        crm_ticket_reference, date_created, date_modified,
+                        created_by, modified_by
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ");
+
+                $insertStmt->execute([
+                    $changeId,
+                    $data['courseid'],
+                    $data['category'] ?? 'General Update',
+                    $data['description'] ?? '',
+                    $data['scope'] ?? null,
+                    isset($data['urgent']) ? ($data['urgent'] ? 1 : 0) : 0,
+                    $data['progress'] ?? 'Not Started',
+                    $data['approval_status'] ?? null,
+                    $data['assign_to'] ?? null,
+                    $data['crm_ticket_reference'] ?? null,
+                    $data['date_created'] ?? time(),
+                    $data['date_modified'] ?? $data['date_created'] ?? time(),
+                    $data['created_by'] ?? null,
+                    $data['assign_to'] ?? null // Use assign_to as modified_by if not specified
+                ]);
+            }
+
+            // Import timeline entries
+            if (!empty($data['timeline']) && is_array($data['timeline'])) {
+                // Clear existing timeline entries for this change
+                $deleteTimelineStmt = $db->prepare("DELETE FROM courses_changes_timeline WHERE changeid = ?");
+                $deleteTimelineStmt->execute([$changeId]);
+
+                $timelineStmt = $db->prepare("
+                    INSERT INTO courses_changes_timeline (
+                        changeid, field, previous_value, new_value, changed_by, changed_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                ");
+
+                foreach ($data['timeline'] as $entry) {
+                    // Convert array/object values to JSON strings
+                    $previousValue = $entry['previous_value'] ?? null;
+                    $newValue = $entry['new_value'] ?? null;
+
+                    if (is_array($previousValue) || is_object($previousValue)) {
+                        $previousValue = json_encode($previousValue);
+                    }
+                    if (is_array($newValue) || is_object($newValue)) {
+                        $newValue = json_encode($newValue);
+                    }
+
+                    $timelineStmt->execute([
+                        $changeId,
+                        $entry['field'] ?? 'unknown',
+                        $previousValue,
+                        $newValue,
+                        $entry['changed_by'] ?? null,
+                        $entry['changed_at'] ?? time()
+                    ]);
+                    $results['timeline_entries']++;
+                }
+            }
+
+            // Import links
+            if (!empty($data['links']) && is_array($data['links'])) {
+                // Clear existing links for this change
+                $deleteLinksStmt = $db->prepare("DELETE FROM courses_changes_links WHERE changeid = ?");
+                $deleteLinksStmt->execute([$changeId]);
+
+                $linksStmt = $db->prepare("
+                    INSERT INTO courses_changes_links (
+                        changeid, url, description, created_at
+                    ) VALUES (?, ?, ?, ?)
+                ");
+
+                foreach ($data['links'] as $link) {
+                    if (is_string($link)) {
+                        // Simple URL string
+                        $linksStmt->execute([
+                            $changeId,
+                            $link,
+                            null,
+                            time()
+                        ]);
+                    } elseif (is_array($link)) {
+                        // Link object with URL and description
+                        $linksStmt->execute([
+                            $changeId,
+                            $link['url'] ?? $link[0] ?? '',
+                            $link['description'] ?? $link[1] ?? null,
+                            $link['created_at'] ?? time()
+                        ]);
+                    }
+                }
+            }
+
+            // Import file references
+            if (!empty($data['files']) && is_array($data['files'])) {
+                // Clear existing file records for this change
+                $deleteFilesStmt = $db->prepare("DELETE FROM courses_changes_files WHERE changeid = ?");
+                $deleteFilesStmt->execute([$changeId]);
+
+                $filesStmt = $db->prepare("
+                    INSERT INTO courses_changes_files (
+                        changeid, filename, original_filename, uploaded_at, uploaded_by
+                    ) VALUES (?, ?, ?, ?, ?)
+                ");
+
+                foreach ($data['files'] as $file) {
+                    if (is_string($file)) {
+                        // Simple filename string
+                        $filesStmt->execute([
+                            $changeId,
+                            $file,
+                            $file,
+                            $data['date_created'] ?? time(),
+                            $data['created_by'] ?? null
+                        ]);
+                        $results['files_recorded']++;
+                    } elseif (is_array($file)) {
+                        // File object with metadata
+                        $filesStmt->execute([
+                            $changeId,
+                            $file['filename'] ?? $file['name'] ?? 'unknown',
+                            $file['original_filename'] ?? $file['filename'] ?? $file['name'] ?? 'unknown',
+                            $file['uploaded_at'] ?? $data['date_created'] ?? time(),
+                            $file['uploaded_by'] ?? $data['created_by'] ?? null
+                        ]);
+                        $results['files_recorded']++;
+                    }
+                }
+            }
+
+            $results['imported']++;
+
+            // Show progress
+            if ($results['imported'] % 10 === 0) {
+                echo "  Imported {$results['imported']} change requests...\n";
+            }
+        }
+
+        // Commit transaction
+        $db->commit();
+
+    } catch (Exception $e) {
+        $db->rollBack();
+        $results['errors'][] = "Database error: " . $e->getMessage();
+        throw $e;
+    }
+
+    return $results;
+}
+
+// Run import if executed directly
+if (php_sapi_name() === 'cli' && basename(__FILE__) === basename($_SERVER['PHP_SELF'] ?? '')) {
+    echo "Importing Course Change Requests from JSON files...\n";
+    echo "================================================\n\n";
+
+    try {
+        $results = importChangeRequests($db);
+
+        echo "\n✅ Import completed successfully!\n";
+        echo "  Files processed: {$results['total_files']}\n";
+        echo "  Changes imported: {$results['imported']}\n";
+        echo "  Timeline entries: {$results['timeline_entries']}\n";
+        echo "  Files recorded: {$results['files_recorded']}\n";
+
+        if ($results['skipped'] > 0) {
+            echo "  Skipped: {$results['skipped']}\n";
+        }
+
+        if (!empty($results['errors'])) {
+            echo "\n⚠️ Errors encountered:\n";
+            foreach ($results['errors'] as $error) {
+                echo "  - $error\n";
+            }
+        }
+    } catch (Exception $e) {
+        echo "\n❌ Import failed: " . $e->getMessage() . "\n";
+        exit(1);
+    }
+}

@@ -1,0 +1,814 @@
+[
+    {
+        "id": 45,
+        "name": "Behavioural Insights",
+        "slug": "behavioural-insights",
+        "description": "The BC Behavioural Insights Group (BC BIG) takes insights from research into how and why people make decisions and uses them to help public servants improve government programs and services. They rigorously evaluate the solutions \u2013 or behavioural interventions \u2013 they come up with to learn what works.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/behavioural-insights\/",
+        "employee_facing_contact": "BIG@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Carl Jensen",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Stephanie Wilkie",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [
+            {
+                "name": "Allan Haggett",
+                "email": "allan.haggett@gov.bc.ca",
+                "idir": "ahaggett",
+                "title": "Learning Technologist",
+                "role": "Admin",
+                "added_at": "2025-07-02 18:58:49",
+                "approved_by": "ahaggett",
+                "removed_at": "2025-07-02 19:01:17",
+                "removed_by": "ahaggett"
+            },
+            {
+                "name": "Allan Haggett",
+                "email": "allan.haggett@gov.bc.ca",
+                "idir": "ahaggett",
+                "title": "Learning Technologist",
+                "role": "Admin",
+                "added_at": "2025-07-03 10:41:35",
+                "approved_by": "ahaggett",
+                "removed_at": "2025-07-03 10:42:45",
+                "removed_by": "ahaggett"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 377,
+        "name": "Benefits Design and Programs",
+        "slug": "benefits-design-programs",
+        "description": "In support of our Branch\u2019s vision of creating a total compensation package that attracts and retains the best talent to the BC Public Service, the Benefits Design and Programs team is responsible for the development, implementation, and communications related to health and life insurance benefits programs available to employees.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/benefits-design-programs\/",
+        "employee_facing_contact": "CRM",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Maria Scholl",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 376,
+        "name": "Better Regulations",
+        "slug": "better-regulations",
+        "description": "The Better Regulations team works with ministries to develop strong policy and regulations. The team trains and supports ministries with policy development and regulatory analysis, including the Policy Approaches Playbook, Regulatory Reform Initiative, and the Business and Economic Implications Framework.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/better-regulations\/",
+        "employee_facing_contact": "BetterRegulations@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "John Whitworth",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Sonja Cunningham",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Nik White",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 378,
+        "name": "Coaching Services",
+        "slug": "coaching-services",
+        "description": "Coaching Services leads the implementation of an Organizational Coaching Strategy, focused on embedding a coaching mindset and skillset within BC Public Service, to support leaders at all levels to drive organizational change. The team works closely with Ministry and PSA partners, providing expert advice, coaching and training.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/coaching-services\/",
+        "employee_facing_contact": "leadershipcoaching@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "avril.harkness-miller@gov.bc.ca",
+                "name": "Avril Harkness Miller",
+                "title": "Manager, Coaching Services, LLC",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Avril Harkness Miller",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z",
+                "removed_at": "2025-07-30 16:20:56"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 385,
+        "name": "Conflict Management Office",
+        "slug": "conflict-management-office",
+        "description": "As a Centre of Excellence in the area of conflict resolution, the Conflict Management Office\u2019s (CMO) goal is to create a conflict competent culture in the BC Public Service. It builds employees, supervisors, and executives\u2019 capacity to manage and resolve workplace conflict by focusing on problem solving, effective communication and preserving relationships. The CMO team offers a range of confidential services including consultations, advice and coaching for leaders, facilitated conversations, mediations and workplace improvement processes.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/conflict-management-office\/",
+        "employee_facing_contact": "CRM",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Michael Lomax",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Brighten Chiou",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 78,
+        "name": "Corporate Information and Records Management Office",
+        "slug": "cirmo",
+        "description": "The Corporate Information and Records Management Office (CIRMO) provides information management training to all ministry employees. Topics include records management, freedom of information, privacy, and digital identity. Courses are available in various formats such as live webinars and eLearning modules.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/cirmo\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "",
+                "role": "",
+                "added_at": "2025-03-07T19:34:32Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 20,
+        "name": "Digital Academy",
+        "slug": "digital-academy",
+        "description": "The Digital Academy team supports employees on their digital learning journey. Our team designs, curates, and delivers learning products that empower people to embrace and use digital ways of working in the BC Public Service. We provide or support foundational, advanced, and specialized learning opportunities across a wide spectrum of topics in the digital world. Whether you are upskilling or reskilling, developing your digital literacy or a seasoned practitioner, our growing catalogue and services will help you achieve your goals.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/digital-academy\/",
+        "employee_facing_contact": "DigitalAcademy@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "jhouchin",
+                "email": "Justine.Houchin@gov.bc.ca",
+                "name": "Justine Houchin",
+                "title": "Product Owner",
+                "role": "Admin",
+                "added_at": "2025-07-15 11:45:42"
+            },
+            {
+                "idir": "kimzinke",
+                "email": "kim.zinke@gov.bc.ca",
+                "name": "Kim Zinke ",
+                "title": "Communications & Engagement Specialist",
+                "role": "Admin",
+                "added_at": "2025-07-15 11:45:42"
+            },
+            {
+                "idir": "danahuds",
+                "email": "Dana.Hudson@gov.bc.ca",
+                "name": "Dana Hudson",
+                "title": "Training Specialist",
+                "role": "Admin",
+                "added_at": "2025-07-15 11:45:42"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 527,
+        "name": "Digital Workplace and Collaboration Services Branch",
+        "slug": "digital-workplace-collaboration-services-branch",
+        "description": "Digital Workplace and Collaboration Services is responsible for implementing high-quality digital tools, and the information and resources that employees need to access and use them, in support of a modern digital workplace. We work hand-in-hand with ministries to evolve the digital employee experience, support flexible work, and empower employees to deliver services to the citizens of B.C.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/digital-workplace-collaboration-services-branch\/",
+        "employee_facing_contact": "CRM",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "Communications and Engagement Specialist",
+                "role": "Admin",
+                "added_at": "2025-03-07T19:34:32Z"
+            }
+        ],
+        "contact_history": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "",
+                "role": "",
+                "added_at": "2025-03-07T19:34:32Z",
+                "removed_at": "2025-07-14 21:44:57"
+            },
+            {
+                "idir": "kimzinke",
+                "email": "kim.zinke@gov.bc.ca",
+                "name": "Kim Zinke",
+                "title": "Communications and Engagement Specialist",
+                "role": "Admin",
+                "added_at": "2025-03-07T19:34:32Z",
+                "removed_at": "2025-07-15 11:40:06"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 82,
+        "name": "Diversity and Inclusion",
+        "slug": "diversity-and-inclusion",
+        "description": "The Diversity & Inclusion branch leads the implementation of Where We All Belong, an equity, diversity and inclusion strategy for the BC Public Service. To advance the principles of reconciliation, the branch leads and supports Indigenous initiatives aimed at strengthening representation and inclusion of Indigenous employees. The team also works closely with the Accessibility Secretariat to remove barriers to accessibility in the public service.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/diversity-and-inclusion\/",
+        "employee_facing_contact": "CRM",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Rishma Thomas",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 530,
+        "name": "Emergency Management and Climate Readiness",
+        "slug": "emergency-management-climate-readiness",
+        "description": "The Ministry of Emergency Management and Climate Readiness (EMCR) is British Columbia\u2019s lead coordinating agency for all emergency management activities, including preparedness, response, recovery and mitigation.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/emergency-management-climate-readiness\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "",
+                "role": "",
+                "added_at": "2025-03-07T19:34:32Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 450,
+        "name": "Executive Talent Programs",
+        "slug": "executive-talent-programs",
+        "description": "Executive Talent Programs in the PSA deliver executive programs such as Executive Reviews, Executive Succession, Executive Orientation and Executive Development. Executive Development offerings include Essential Learning for all Executives, On-Demand offerings for Executives to access as per individual needs, and Corporate Executive networking and collaboration opportunities.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/executive-talent-programs\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "",
+                "role": "",
+                "added_at": "2025-03-07T19:34:32Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 351,
+        "name": "Gender Equity Office",
+        "slug": "gender-equity-office",
+        "description": "The Gender Equity Office ensures government's commitment to gender equity is reflected in our budgets, policies and programs (GBA+). Through training and information sharing on promising practices, GEO supports Ministries to build out their respective capacity to support the broader public sector in the development and implementation of increasingly inclusive and equitable programs.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/gender-equity-office\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Sofie Grahn",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 65,
+        "name": "Service BC - Web Services Branch",
+        "slug": "service-bc-web-services-branch",
+        "description": "Service BC - Web Services Branch manages public engagement across government and leverages digital technology to improve services for citizens and make government easier to navigate. The Web Services Branch also delivers technology services to Government Communication and Public Engagement (GCPE) to support its day-to-day operations.",
+        "link": "https:\/\/corporatelearning.gww.gov.bc.ca\/learninghub\/learning_partner\/service-bc-web-services-branch\/",
+        "employee_facing_contact": "CMSLitetraining@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Sydney Brinkworth",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Rob Deutscher",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 48,
+        "name": "House of Indigenous Learning",
+        "slug": "house-of-indigenous-learning",
+        "description": "The House of Indigenous Learning (HoIL) is a culturally safe space where public servants across the BCPS can find resources and supports at each step of their Reconciliation learning journey. The HoIL is committed to providing meaningful, relevant corporate learning to inspire, create awareness, develop competency, and build confidence of BCPSA employees across the province.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/house-of-indigenous-learning\/",
+        "employee_facing_contact": "BCPSA.IndigenousLearning@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Caren LaFontaine",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 144,
+        "name": "Labour Relations",
+        "slug": "labour-relations",
+        "description": "",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/labour-relations\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "",
+                "role": "",
+                "added_at": "2025-03-07T19:34:32Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 516,
+        "name": "Leadership, Engagement and Priority Initiatives",
+        "slug": "leadership-engagement-priority-initiatives",
+        "description": "Leadership, Engagement and Priority Initiatives envisions a people-focused public service culture where employees at all levels feel inspired, supported, and empowered to do their best work.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/leadership-engagement-priority-initiatives\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "",
+                "role": "",
+                "added_at": "2025-03-07T19:34:32Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 192,
+        "name": "Lean BC",
+        "slug": "lean-bc",
+        "description": "The LeanBC team offers support to employees as they implement Lean strategies and techniques to make their day-to-day work more efficient and effective.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/lean-bc\/",
+        "employee_facing_contact": "Leanbc@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Karina Kersten",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Rebecca Birbilis",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 121,
+        "name": "Office of the Compt General",
+        "slug": "office-of-the-compt-general",
+        "description": "",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/office-of-the-compt-general\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "",
+                "role": "",
+                "added_at": "2025-03-07T19:34:32Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 59,
+        "name": "PSA Corporate Learning Branch",
+        "slug": "psa-corporate-learning-branch",
+        "description": "The PSA Corporate Learning Branch works closely with partners across the BC public service to offer accessible, timely, and relevant learning resources for employees, supervisors, managers, and leaders.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/psa-corporate-learning-branch\/\/",
+        "employee_facing_contact": "CRM",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Leanna Hill",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "David Sandor",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "name": "Allan Haggett",
+                "email": "allan.haggett@gov.bc.ca",
+                "idir": "ahaggett",
+                "title": "Learning Technologist",
+                "role": "Admin",
+                "added_at": "2025-06-26 11:21:55",
+                "approved_by": "ahaggett"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 375,
+        "name": "Service and Content Design",
+        "slug": "service-design",
+        "description": "The Service and Content Design team located in the Government Digital Experience Division is changing how citizens access government services by bringing innovation and a human-centred approach.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/service-design\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "",
+                "role": "",
+                "added_at": "2025-03-07T19:34:32Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 398,
+        "name": "Service BC",
+        "slug": "service-bc",
+        "description": "Service BC provides access to the Certified Service Professional (CSP) program, drawing on over ten years of research by the Institute for Citizen Centred Service (ICCS) regarding what Canadians want from government service providers.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/service-bc\/",
+        "employee_facing_contact": "ServiceBC.SPP@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Kerstin Behrenss-Bolt",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 372,
+        "name": "Unknown",
+        "slug": "unknown",
+        "description": "If we don't know what Learning Partner a course belongs to, but it still needs to be listed, we assign it this partner.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/unknown\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "",
+                "role": "",
+                "added_at": "2025-03-07T19:34:32Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 6,
+        "name": "Workplace Health and Safety",
+        "slug": "workplace-health-and-safety",
+        "description": "The Workplace Health and Safety team envisions a safe, healthy, and flourishing public service.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/workplace-health-and-safety\/",
+        "employee_facing_contact": "CRM",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Jennifer Garrett",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "status": "active"
+    },
+    {
+        "id": 532,
+        "name": "Innovation Hub",
+        "slug": "innovation-hub",
+        "description": "Innovation Hub",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/innovation-hub\/",
+        "employee_facing_contact": "InnovationHub@gov.bc.ca",
+        "contacts": [],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 533,
+        "name": "Privacy, Compliance and Training Branch",
+        "slug": "privacy-compliance-training-branch",
+        "description": "Privacy, Compliance and Training Branch",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/privacy-compliance-training-branch\/",
+        "employee_facing_contact": "privacy.helpline@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Keleigh Annau",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Danielle Naylor",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 534,
+        "name": "Corporate Priorities",
+        "slug": "corporate-priorities",
+        "description": "Corporate Priorities",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/corporate-priorities\/",
+        "employee_facing_contact": "onboarding.support@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Monisha Prasad",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Jaya Polden",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 535,
+        "name": "The Exchange Lab",
+        "slug": "exchange-lab",
+        "description": "The Exchange Lab (DevExchange)",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/exchange-lab\/",
+        "employee_facing_contact": "ExchangeLab@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Ari Hershberg",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 536,
+        "name": "Government Records Services",
+        "slug": "government-records-services",
+        "description": "Government Records Services",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/government-records-services\/",
+        "employee_facing_contact": "TRNRM@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Christine Silver",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Trevor Youdale",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 537,
+        "name": "Corporate Workforce Strategies",
+        "slug": "corporate-workforce-strategies",
+        "description": "Corporate Workforce Strategies",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/corporate-workforce-strategies\/",
+        "employee_facing_contact": "CRM",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Meg Burrows",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 538,
+        "name": "Corporate Ethics Program",
+        "slug": "corporate-ethics-program",
+        "description": "Corporate Ethics Program",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/corporate-ethics-program\/",
+        "employee_facing_contact": "ethics@gov.bc.ca",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Angela Weltz",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            },
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Nicole Bilodeau",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 539,
+        "name": "Talent Acquisition",
+        "slug": "talent-acquisition",
+        "description": "Talent Acquisition",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/talent-acquisition\/",
+        "employee_facing_contact": "CRM",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Barbara Quelch",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 822,
+        "name": "Toastmasters",
+        "slug": "toastmasters",
+        "description": "Toastmasters",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/toastmasters\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 887,
+        "name": "Equity and Belonging",
+        "slug": "equity-and-belonging",
+        "description": "The Equity and Belonging team develops learning for SDPR employees as well as continuous learning on equity for employees within the ministry and across the BC Public Service.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/equity-and-belonging\/",
+        "contacts": [
+            {
+                "idir": "unknown",
+                "email": "unknown@gov.bc.ca",
+                "name": "Unknown",
+                "title": "Unknown",
+                "role": "Unknown",
+                "added_at": "2025-06-16T00:00:00Z"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    },
+    {
+        "id": 889,
+        "name": "Procurement Strategy and Governance Branch",
+        "slug": "rocurement-trategy-and-overnance-ranch",
+        "description": "Owners of the Procurement and Contract Management Program (PCMP)\r\n\r\nThe Procurement Strategy and Governance Branch (PSG) leads initiatives to support procurement modernization and provides oversight for the province\u2019s portfolio of strategic contracts. PSG also leads the work to build procurement capacity across the BC Public Service through enhanced career planning, training, and support. By equipping the next generation of procurement professionals with modern resources and supports, we aim to accelerate the transition to impactful government purchasing that supports priorities and builds a competent, engaged, and modern workforce.",
+        "link": "https:\/\/learningcentre.gww.gov.bc.ca\/learninghub\/learning_partner\/psa-corporate-learning-branch\/\/",
+        "employee_facing_contact": "CRM",
+        "contacts": [
+            {
+                "idir": "gvanhees",
+                "email": "george.vanheest@gov.bc.ca",
+                "name": "George Van Heest",
+                "title": "Education & Training Lead",
+                "role": "Admin",
+                "added_at": "2025-06-26 17:02:30"
+            }
+        ],
+        "contact_history": [],
+        "status": "active"
+    }
+]

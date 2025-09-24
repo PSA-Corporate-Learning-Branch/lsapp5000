@@ -361,3 +361,99 @@ END;
 CREATE TRIGGER courses_fts_delete AFTER DELETE ON courses BEGIN
     DELETE FROM courses_fts WHERE CourseID = old.CourseID;
 END;
+
+-- =====================================================
+-- COURSE CHANGE REQUEST SYSTEM TABLES
+-- =====================================================
+
+-- Main change requests table
+CREATE TABLE IF NOT EXISTS courses_changes (
+    changeid TEXT PRIMARY KEY,
+    courseid TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT,
+    scope TEXT CHECK(scope IN ('Minor', 'Moderate', 'Major')),
+    urgent INTEGER DEFAULT 0,
+    progress TEXT DEFAULT 'Not Started',
+    approval_status TEXT,
+    assign_to TEXT,
+    crm_ticket_reference TEXT,
+    date_created INTEGER DEFAULT (strftime('%s', 'now')),
+    date_modified INTEGER DEFAULT (strftime('%s', 'now')),
+    created_by TEXT,
+    modified_by TEXT,
+    FOREIGN KEY (courseid) REFERENCES courses(CourseID)
+);
+
+-- Categories for change requests
+CREATE TABLE IF NOT EXISTS courses_changes_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL UNIQUE,
+    guidance TEXT,
+    active INTEGER DEFAULT 1,
+    sort_order INTEGER DEFAULT 0
+);
+
+-- Insert default categories
+INSERT OR IGNORE INTO courses_changes_categories (category, guidance, sort_order) VALUES
+    ('Content Update', 'Use for updates to course materials, presentations, or documentation.', 1),
+    ('Schedule Change', 'Use for modifications to class schedules, dates, or timings.', 2),
+    ('Instructor Change', 'Use for changes to course instructors or facilitators.', 3),
+    ('Platform Migration', 'Use for moving courses between learning platforms.', 4),
+    ('Course Retirement', 'Use when a course needs to be retired or archived.', 5),
+    ('New Course Request', 'Use to request creation of a new course.', 6),
+    ('Technical Issue', 'Use for reporting technical problems with course delivery.', 7),
+    ('Access Request', 'Use for requesting access permissions or enrollment issues.', 8),
+    ('General Update', 'Use for other types of updates not covered above.', 9);
+
+-- Comments/notes for change requests
+CREATE TABLE IF NOT EXISTS courses_changes_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    changeid TEXT NOT NULL,
+    comment TEXT NOT NULL,
+    created_by TEXT,
+    created_at INTEGER DEFAULT (strftime('%s', 'now')),
+    FOREIGN KEY (changeid) REFERENCES courses_changes(changeid) ON DELETE CASCADE
+);
+
+-- Timeline/history tracking
+CREATE TABLE IF NOT EXISTS courses_changes_timeline (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    changeid TEXT NOT NULL,
+    field TEXT NOT NULL,
+    previous_value TEXT,
+    new_value TEXT,
+    changed_by TEXT,
+    changed_at INTEGER DEFAULT (strftime('%s', 'now')),
+    FOREIGN KEY (changeid) REFERENCES courses_changes(changeid) ON DELETE CASCADE
+);
+
+-- Links associated with change requests
+CREATE TABLE IF NOT EXISTS courses_changes_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    changeid TEXT NOT NULL,
+    url TEXT NOT NULL,
+    description TEXT,
+    created_at INTEGER DEFAULT (strftime('%s', 'now')),
+    FOREIGN KEY (changeid) REFERENCES courses_changes(changeid) ON DELETE CASCADE
+);
+
+-- Files associated with change requests
+CREATE TABLE IF NOT EXISTS courses_changes_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    changeid TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    original_filename TEXT,
+    uploaded_at INTEGER DEFAULT (strftime('%s', 'now')),
+    uploaded_by TEXT,
+    FOREIGN KEY (changeid) REFERENCES courses_changes(changeid) ON DELETE CASCADE
+);
+
+-- Create indexes for better performance
+CREATE INDEX IF NOT EXISTS idx_changes_courseid ON courses_changes(courseid);
+CREATE INDEX IF NOT EXISTS idx_changes_progress ON courses_changes(progress);
+CREATE INDEX IF NOT EXISTS idx_changes_date ON courses_changes(date_created);
+CREATE INDEX IF NOT EXISTS idx_comments_changeid ON courses_changes_comments(changeid);
+CREATE INDEX IF NOT EXISTS idx_timeline_changeid ON courses_changes_timeline(changeid);
+CREATE INDEX IF NOT EXISTS idx_links_changeid ON courses_changes_links(changeid);
+CREATE INDEX IF NOT EXISTS idx_files_changeid ON courses_changes_files(changeid);

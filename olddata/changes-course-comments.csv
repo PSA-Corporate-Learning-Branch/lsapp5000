@@ -1,0 +1,32 @@
+commentID,creqID,CourseID,CourseName,created,Comment,Commenter
+ahaggett-20240121-164323,shamitch-20240108-161923,20231023144725-96,"Writing for the web: Plain Language training","2024-01-21 16:43:23","I've added two new options: 
+
+1. None 
+2. Partner Managed",ahaggett
+ahaggett-20240201-103623,nosincla-20230913-142317,20230814154025,"IM 117 Information Management: Managing government information, privacy, access to information and security","2024-02-01 10:36:23","Testing 789",ahaggett
+bnovak-20240527-141437,lhassall-20240516-140115,20240502153926,"Intro to Coaching","2024-05-27 14:14:37","- Added to Moodle Course Setup page in ELM
+- Added Course ID number (LC_ID) to Moodle
+- Added ELM Item Code to Moodle
+- Added ELM Course ID to Moodle
+- Toggled Completion Bridge Opt-in",bnovak
+nosincla-20240703-124311,nosincla-20240703-122514,20230814154025,"IM 117 Information Management: Managing government information, privacy, access to information and security","2024-07-03 12:43:11","Couldn't find updated link for this guide. There is information on the Digital Workplace SharePoint site that is related: https://bcgov.sharepoint.com/SitePages/Manage-PST-files.aspx?web=1
+
+Forwarding inquiry to David as I think we need direction from CIRMO if they want to update or simply remove.",nosincla
+nosincla-20240703-130831,nosincla-20240703-130011,20240216141257,"Finance Foundations","2024-07-03 13:08:31","Updated in personal files for github version control. Moodle updated.",nosincla
+nosincla-20240703-131927,nosincla-20240703-130011,20240216141257,"Finance Foundations","2024-07-03 13:19:27","Moodle links updated: https://learning.gww.gov.bc.ca/mod/lesson/view.php?id=4232&pageid=17
+https://learning.gww.gov.bc.ca/mod/lesson/view.php?id=4233&pageid=33",nosincla
+nosincla-20240710-155453,nosincla-20240703-122514,20230814154025,"IM 117 Information Management: Managing government information, privacy, access to information and security","2024-07-10 15:54:53","David checked in with Ray Schuttinga (CITZ). They have requested the sentence with the link be deleted.",nosincla
+nosincla-20240710-155832,nosincla-20240703-122514,20230814154025,"IM 117 Information Management: Managing government information, privacy, access to information and security","2024-07-10 15:58:32","Updated https://gww.bcpublicservice.gov.bc.ca/learning/info_mgmt/courses/IM117/IM_117_html5/access.html 
+on both Kepler and NIK versions to remove sentence.",nosincla
+ahaggett-20240731-133410,ahaggett-20240731-132957,20220620150133,"Building a Respectful and Inclusive Workplace (BRIW) 101: Self-Awareness","2024-07-31 13:34:10","Here's the email I sent and the lin kto the teams caht",ahaggett
+nosincla-20240823-162445,jeprice-20240822-111849,20230321115946,"Change Management Foundations","2024-08-23 16:24:45","Corrected in kepler HTML files for all 3 courses (regular/non-fac/fac). Culprit = unnecessary slash in the relative link. - NS",nosincla
+lhassall-20241028-100437,lhassall-20241028-100401,20241023144141,"Intro to Leading in the BCPS","2024-10-28 10:04:37","Course is scheduled to go-live November 18, 2024.",lhassall
+ahaggett-20241213-111417,lhassall-20241209-115107,20241023144141,"Intro to Leading in the BCPS","2024-12-13 11:14:17","Colleen reached out to me on Wednesday and asked me to do this via Teams. I did it then. Just noticed this here now, so marking as complete.",ahaggett
+cmaison-20241216-145317,cmaison-20240926-135807,20220620150133,"Building a Respectful and Inclusive Workplace (BRIW) 101: Self-Awareness","2024-12-16 14:53:17","Here are the two upcoming BRIW course links to confirm:
+
+BRIW 104	Wed	18-Dec	BRIW 104	PM	1:15 PM	4:15 PM	https://teams.microsoft.com/l/meetup-join/19%3ameeting_ODFkNjZiOTktN2RkZC00ZTY1LWE1YzItZjMwNWM0OGFhOWQ1%40thread.v2/0?context=%7b%22Tid%22%3a%226fdb5200-3d0d-4a8a-b036-d3685e359adc%22%2c%22Oid%22%3a%22a82778e0-8d0b-4490-ba5d-15647f55ff6b%22%7d
+
+BRIW 102	Fri	20-Dec	BRIW 102	AM	9:00 AM	12:00 PM	https://teams.microsoft.com/l/meetup-join/19%3ameeting_ODhmYjU5MmYtNDRmMi00ODI1LTk3ZTItMjE5MTE1YTllZWY1%40thread.v2/0?context=%7b%22Tid%22%3a%226fdb5200-3d0d-4a8a-b036-d3685e359adc%22%2c%22Oid%22%3a%22a82778e0-8d0b-4490-ba5d-15647f55ff6b%22%7d",cmaison
+jpidding-20241227-095920,kimwalt-20241218-125451,20210824145952,"Fierce Team Conversation (Restricted to Senior Leaders - Bands 4-6)","2024-12-27 09:59:20",ITEM-1798-3,jpidding
+lhassall-20250108-104642,shamitch-20241231-114627,20241023144141,"Intro to Leading in the BCPS","2025-01-08 10:46:42","Formatting corrected by Ory Stewart - 2025-01-08",lhassall
+nosincla-20250130-112104,nosincla-20230913-142317,20230814154025,"IM 117 Information Management: Managing government information, privacy, access to information and security","2025-01-30 11:21:04","Sending this over to Richard as I think he's working on the next version of the course and this may or may not be applicable.",nosincla

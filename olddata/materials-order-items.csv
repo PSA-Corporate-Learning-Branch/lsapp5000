@@ -1,0 +1,119 @@
+OrderID,MaterialID,MaterialName,MaterialQTY,MaterialDetails,PerCourse,CurrentQTY
+20190516132002,20190509083532,Agenda,210,"<p>Double-sided, B&W<br></p>",30,0
+20190516132002,20190509083653,"The Case of Albert",210,<p>B&W<br></p>,30,0
+20190516132002,20190509083802,"Accountability Framework for HR MGMT",49,"<p>Color, double-sided, stapled top left<br></p>",7,0
+20190516132002,20190509083856,"Standards of Conduct",21,"<p>B&W, double-sided, stapled top left<br></p>",7,0
+20190516132002,20190509083945,"Conflict of Interest Guideline/Disclosure",49,"<p>Color, double-sided, stapled top left<br></p>",7,0
+20190516132002,20190509084117,"Assessing and Addressing Conflicts",49,"<p>Color, double-sided, stapled top left<br></p>",7,0
+20190516132002,20190509084252,"OHS Policy",49,"<p>B&W, double-sided, stapled top left<br></p>",7,0
+20190516132002,20190509084355,"HR Policy 23 Termination for Just Cause",49,"<p>B&W, double-sided, stapled top left<br></p>",7,0
+20190516132002,20190509084505,"Investigation Best Practice Protocols Checklist",49,"<p>B&W, double-sided<br></p>",7,0
+20190529135406,13,Manuals,150,"<ul>
+<li>COVERS: cardstock 
+</li><li>OUTER COVERS: colour
+</li><li>INSIDE COVERS: blank
+</li><li>INTERIOR PAGES/TEXT: B&W
+</li><li>BINDING: coil
+</li></ul>",30,4
+20190529135406,20190529135141,"Standards of Conduct Changes 2018",150,"<ul>
+<li>Regular 20lb
+</li><li>Colour
+</li><li>Double-sided
+</li></ul>",30,0
+20190529103714,20190523121213,"Manual Appendix",690,"<p>- Color, double-sided, stapled top left<br></p>",27,28
+20190523111908,13,Manuals,35,"<ul>
+<li>COVERS: cardstock 
+</li><li>OUTER COVERS: colour
+</li><li>INSIDE COVERS: blank
+</li><li>INTERIOR PAGES/TEXT: B&W
+</li><li>BINDING: coil
+</li></ul>",30,9
+20190523111908,20190529135141,"Standards of Conduct Changes 2018",35,"<ul>
+<li>Regular 20lb
+</li><li>Colour
+</li><li>Double-sided
+</li></ul>",30,10
+20190507131205,118,Icebreaker,540,,27,580
+20190507131205,119,"Project Charter",540,,27,444
+20190507131205,120,"Project Selection",600,,27,492
+20190507131205,121,"Exercise 1",480,,27,567
+20190507131205,122,"Exercise 2",480,,27,635
+20190507131205,123,Manual,600,"<ul><li>-COVER-cardstock, colour 
+</li><li>-INTERIOR PAGES/TEXT – double-sided, B&W
+</li><li>-BACK COVER – cardstock
+</li><li>-BINDING – coil
+</li></ul>",27,501
+20190503132559,93,Manual,150,"1 class scheduled - enough materials jan15",26,163
+20190426133252,29,"Exercise #1 Text Answers YELLOW",90,"<p>only one class scheduled so far (enough materials for the one class)</p>",18,98
+20190426133252,30,"Exercise #2 Text Answers BLUE",90,"only one class scheduled so far (enough materials for the one class)",18,102
+20190426133252,31,"Exercise #3 Text Answers GREEN",90,"only one class scheduled so far (enough materials for the one class)",18,102
+20190426133252,32,"Mini -Scenarios 1-4  PINK",90,"<p>only one class scheduled to date (<i>enough materials for the one class</i>)</p>",18,103
+20190426133252,33,"Mini -Scenarios 5-10 WHITE",90,"only one class scheduled so far (enough materials for the one class) Jan15, 2019",18,101
+20190426133252,34,Manuals,42,"only one class scheduled so far (enough materials for the one class)",18,95
+20190403134829,126,Manual,150,,27,177
+20190403140150,50,"Manual Leading a Safe and Healthy",80,,26,21
+20190403141532,26,Manuals,156,,26,180
+20190403142032,146,Manual,20,,10,20
+20190402144410,11,Manuals,114,,6,85
+20190612095647,71,Quiz,130,"<ul><li>B&W</li><li>20lb, single-sided</li><li>Shrink-wrapped in sets of 26<br></li></ul>",26,46
+20190612095647,72,Manual,130,"<ul>
+<li>COVERS – 80lb cardstock, colour
+</li><li>Tabbed section separations, blank
+</li><li>Interior: 20lb, double-sided
+</li><li><strong>Pages 95 & 96 of the PDF in colour (these correspond to pages 79-80 of the manual’s page numbers)</strong>
+</li><li>Remaining interior in B&W
+</li><li>BINDING – coil
+</li></ul>",27,44
+20190612142948,20190509083802,"Accountability Framework for HR MGMT",0,"<ul><li>B&W, 20lb paper</li><li>Double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27<br></li></ul>",27,46
+20190612142948,20190509083856,"Standards of Conduct",0,"<ul><li>B&W, 20lb paper</li><li>Double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,18
+20190612142948,20190509083945,"Conflict of Interest Guideline/Disclosure",0,"<ul><li>B&W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27<br></li></ul>",27,42
+20190612142948,20190509084117,"Assessing and Addressing Conflicts",0,"<ul><li>B&amp;W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,46
+20190612142948,20190509084252,"OHS Policy",0,"<ul><li>B&amp;W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,48
+20190612142948,20190509084355,"HR Policy 23 Termination for Just Cause",0,"<ul><li>B&W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,47
+20190612142948,20190509084505,"Investigation Best Practice Protocols Checklist",0,"<ul><li>B&W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,43
+20190612143015,20190509083802,"Accountability Framework for HR MGMT",108,"<ul><li>B&W, 20lb paper</li><li>Double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27<br></li></ul>",27,46
+20190612143015,20190509083856,"Standards of Conduct",108,"<ul><li>B&W, 20lb paper</li><li>Double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,18
+20190612143015,20190509083945,"Conflict of Interest Guideline/Disclosure",108,"<ul><li>B&W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27<br></li></ul>",27,42
+20190612143015,20190509084117,"Assessing and Addressing Conflicts",108,"<ul><li>B&W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,46
+20190612143015,20190509084252,"OHS Policy",108,"<ul><li>B&W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,48
+20190612143015,20190509084355,"HR Policy 23 Termination for Just Cause",108,"<ul><li>B&W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,47
+20190612143015,20190509084505,"Investigation Best Practice Protocols Checklist",108,"<ul><li>B&W, 20lb paper, double-sided</li><li>Stapled top left</li><li>Shrink-wrapped in packages of 27</li></ul>",27,43
+20190806084057,20190806084000,"OHS Incident Investigations Handbook",1000,"<ul><li>-8.5 x 11  folded and saddle stapled</li><li>-colour, double-sided           </li><li>-COVERS -  Productolith 80lb matte</li><li>-INNER COVERS - blank  </li><li>-INTERIOR PAGES – matte paper</li></ul>",24,0
+20191003160616,54,"Feedback form A (Green)",450,"<ul><li>single page B&W</li><li>light green paper</li><li>paper-banded in sets of 30</li></ul>",30,16
+20191003160616,55,"Feedback form B (Blue)",450,"<ul><li>single page B&W</li><li>light blue paper</li><li>paper-banded in sets of 30</li></ul>",30,0
+20191003160616,56,"Feedback form E (Yellow)",420,"<ul><li>single page B&W</li><li>light yellow paper</li><li>paper-banded in sets of 30</li></ul>",30,30
+20191003160616,57,"Feedback form I (Pink)",450,"<ul><li>single page B&W</li><li>light pink paper</li><li>paper-banded in sets of 30</li></ul>",30,0
+20191003160616,59,"Summative feedback form B",100,"<ul><li>single page double-sided color</li><li>white paper</li><li>paper-banded sets of 6</li></ul>",6,0
+20191003160616,60,"Formative feedback",100,"<ul><li>single page color</li><li>white paper</li><li>paper-banded in sets of 6</li></ul>",6,6
+20191003160616,62,Postworkshop,100,"<ul><li>single page B&W</li><li>white paper</li><li>paper-banded in sets of 6</li></ul>",6,0
+20191003160616,63,"Mini lesson",235,"<ul><li>single page color</li><li>white paper</li><li>paper-banded in sets of 18</li></ul>",18,36
+20191003160616,64,"Blooms BOPPS 11x17 color poster",100,"<ul><li>single page 11x17 color</li><li>white paper</li><li>paper-banded in sets of 6</li></ul>",6,4
+20191003160616,66,"Watching your videotape without Screaming",65,"<ul><li>single page B&W</li><li>white paper </li><li>paper-banded in sets of 6</li></ul>",6,36
+20191003160616,67,"Things to think about while watching your video",40,"<ul><li>single page B&W</li><li>white paper </li><li>paper-banded in sets of 6</li></ul><div><br></div>",6,60
+20191003160616,185,"Video consent form",80,"<ul><li>single page B&W</li><li>white paper</li><li>paper-banded in sets of 6</li></ul>",6,20
+20191004095219,17,"Meeting Plan",60,"<ul><li>B&W</li><li>paper-banded in sets of 26<br></li></ul>",26,68
+20191004095219,18,Icebreaker,120,"<ul><li>B&W</li><li>paper-banded in sets of 26<br></li></ul>",26,14
+20191004110812,20190925121112,"Healthy Conversation Path Tool - Handout",60,"<ul><li>Cardstock, glossy</li><li>Colour</li><li>paper-banded in Sets of 30</li></ul>",30,12
+20191004111512,125,"Gift of feedback",60,"<ul><li>B&W, 20lb paper</li><li>Double-sided</li><li>paper-banded in packages of 30<br></li></ul>",30,36
+20191004112806,186,Manual,16,"<ul><li>COVERS - cardstock</li><li>OUTER COVER – colour</li><li>INSIDE COVER – B&W</li><li>INTERIOR PAGES/TEXT – B&W</li><li>BINDING – coil</li></ul>",4,5
+20191004112806,20190918104133,"Feedback form",200,"<ul><li>single page B&W</li><li>paper-banded sets of 50</li></ul>",50,30
+20191004141231,28,Manuals,52,"<ul><li><li>COVERS-cardstock 80 lbs</li><li>OUTER FRONT COVER – colour 80lbs</li><li>INNER FRONT COVER – B&W 80lbs</li><li>INTERIOR PAGES/TEXT – B&W, double-sided, 20lbs</li><li>BACK COVER – cardstock/blank</li><li>BINDING – coil</li></li></ul>",26,12
+20191204141411,17,"Meeting Plan",128,"<ul><li>B&W</li><li>paper-banded in sets of 32<br></li></ul>",32,27
+20191204141411,18,Icebreaker,96,"<ul><li>B&W</li><li>paper-banded in sets of 32<br></li></ul>",32,41
+20191218152504,98,Manual,55,"<ul><li>BOTH COVERS - 80lb cardstock </li><li>OUTER COVER – colour</li><li>INSIDE COVER – B&W</li><li>INTERIOR PAGES/TEXT – 20lb, B&W, double-sided</li><li>BINDING – coil</li></ul>",32,10
+20191218152504,101,"Release of Information",32,"<ul><li>B&W </li><li>20 lbs Double Sided </li><li>Stapled in left hand corner </li><li>paper-banded in sets of 30</li></ul><div><br></div>",32,37
+20191218152504,172,"Business Case handout",64,"<ul><li>colour</li><li>double-sided</li><li>stapled top left hand corner</li><li>paper-banded in packs of 32</li></ul>",32,2
+20200102113046,126,Manual,50,"<ul><li>BOTH COVERS - cardstock </li><li>OUTER COVER – colour</li><li>INSIDE COVER – B&W</li><li>BACK COVER - blank</li><li>INTERIOR PAGES/TEXT – B&W</li><li>Blank divider page before page 44 - Coloured cardstock</li><li>BINDING – coil</li></ul><div><br></div>",32,50
+20200114122520,120,"Project Selection",224,,32,12
+20200114122520,123,Manual,224,,32,28
+20200114125618,6,"CAC Newsletter",160,,32,72
+20200114125618,7,"Triad Practice",160,,32,130
+20200116080138,47,"Manual: Guiding Planning Process (binder)",96,"<div>COVER-cardstock ; colour</div><div>INTERIOR PAGES/TEXT – Colour; double sided </div><div>3 Tap/Dividers Inserted (Exercise Package, Tools and Appendices)</div><div>Binding-Coil</div><div><br></div><div>separate in 25 sets</div>",32,0
+20200117125142,70,"Workbook (manual)",90,"<p>Participant Manual</p><ul><li>COVER-cardstock </li><li>OUTER COVER – colour</li><li>INSIDE COVER – blank</li><li>INTERIOR PAGES/TEXT – B&W</li><li>BACK COVER – cardstock; blank</li><li>BINDING – coil </li></ul>",6,0
+20230724223532,2,Manuals,0,"<ul><li>COVERS - cardstock 
+</li><li>OUTER COVER – colour
+</li><li>INSIDE COVER – B&W
+</li><li>INTERIOR PAGES/TEXT – B&W
+</li><li>BINDING – coil
+ 
+</li></ul>",6,64

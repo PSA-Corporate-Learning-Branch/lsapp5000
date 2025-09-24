@@ -1,0 +1,3 @@
+CourierID,CourierName,CourierWebsite,CourierPhone,CourierUser,CourierPass,TrackingLink,Logo
+1,"Maximum Express",https://dwaybill.com/maximum,250-721-3278,1137,606,,"img/logo-maxexpress.jpg"
+2,"Purolator",https://purolator.com,1-888-744-7123,"BCPSA Learning Centre",2013Spring,https://www.purolator.com/en/ship-track/tracking-details.page?pin=,"img/logo-purolator.gif"

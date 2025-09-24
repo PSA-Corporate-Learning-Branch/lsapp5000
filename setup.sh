@@ -107,10 +107,29 @@ echo "======================="
 php "$IMPORT_SCRIPT"
 
 if [ $? -eq 0 ]; then
+    # Create uploads directory for course change requests
+    echo
+    echo "Setting up uploads directory..."
+    UPLOAD_DIR="uploads/course-changes"
+    if [ ! -d "$UPLOAD_DIR" ]; then
+        mkdir -p "$UPLOAD_DIR"
+        chmod 755 "$UPLOAD_DIR"
+        echo "✓ Created uploads directory: $UPLOAD_DIR"
+    else
+        echo "✓ Uploads directory already exists: $UPLOAD_DIR"
+    fi
+
     echo
     echo "✓ Setup completed successfully!"
     echo
     echo "Database: $DB_FILE"
+    echo "Uploads: $UPLOAD_DIR"
+    echo
+    echo "The database now includes:"
+    echo "  - Course management tables"
+    echo "  - Change request system tables"
+    echo "  - All data imported from CSV/JSON files"
+    echo
     echo "You can now query your database with: sqlite3 $DB_FILE"
 else
     echo
