@@ -1,11 +1,17 @@
 <?php
+require_once 'auth.php';
 require_once 'db_connection.php';
+
+// Require authentication to submit course requests
+requireAuth();
 
 $success = false;
 $errors = [];
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Verify CSRF token
+    requireCSRFToken();
     // Get form data
     $courseName = trim($_POST['course_name'] ?? '');
     $courseShort = trim($_POST['course_short'] ?? '');
@@ -184,6 +190,7 @@ include 'includes/header.php';
                 <?php endif; ?>
                 
                 <form method="post">
+                    <?= csrfField() ?>
                     <div class="row">
                         <!-- Left Column -->
                         <div class="col-md-6">

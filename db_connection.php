@@ -11,7 +11,7 @@ if (php_sapi_name() === 'cli-server') {
 // Set Pacific timezone for all date/time operations
 date_default_timezone_set('America/Vancouver');
 
-$dbFile = 'course_management.db';
+$dbFile = __DIR__ . '/course_management.db';
 
 try {
     $db = new PDO("sqlite:$dbFile");

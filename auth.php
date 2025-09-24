@@ -261,3 +261,60 @@ function getAuthStatus() {
         'dev_mode' => isset($_SESSION['dev_remote_user'])
     ];
 }
+
+/**
+ * Generate a CSRF token for the current session
+ *
+ * @return string The CSRF token
+ */
+function generateCSRFToken() {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * Verify a CSRF token
+ *
+ * @param string $token The token to verify
+ * @return bool True if valid, false otherwise
+ */
+function verifyCSRFToken($token) {
+    if (empty($token) || empty($_SESSION['csrf_token'])) {
+        return false;
+    }
+    return hash_equals($_SESSION['csrf_token'], $token);
+}
+
+/**
+ * Require valid CSRF token for POST requests
+ * Dies with 403 error if token is invalid
+ *
+ * @param string $token The token to verify (defaults to $_POST['csrf_token'])
+ * @return void
+ */
+function requireCSRFToken($token = null) {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        return;
+    }
+
+    if ($token === null) {
+        $token = $_POST['csrf_token'] ?? '';
+    }
+
+    if (!verifyCSRFToken($token)) {
+        http_response_code(403);
+        showAccessDenied('Security Token Invalid', 'Your security token has expired or is invalid. Please go back and try again.');
+        exit;
+    }
+}
+
+/**
+ * Get CSRF token field HTML for forms
+ *
+ * @return string HTML input field with CSRF token
+ */
+function csrfField() {
+    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(generateCSRFToken()) . '">';
+}

@@ -138,20 +138,18 @@ foreach ($courses as $course) {
         $hasChanges = false;
         $wasInactive = $existing['Status'] === 'Inactive';
 
-        // First check for field changes (without logging header yet)
-        $fieldChanges = [];
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
-        $fieldChanges[] = logFieldChanges($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
-
-        $hasFieldChanges = in_array(true, $fieldChanges);
+        // First check for field changes (detection only)
+        $hasFieldChanges = false;
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['CourseName'], $newCourseName);
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['CourseDescription'], $newCourseDescription);
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Method'], $newMethod);
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Category'], $newCategory);
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Keywords'], $newKeywords);
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Topics'], $newTopics);
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Audience'], $newAudience);
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['LearningHubPartner'], $newPartner);
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Status'], $newStatus);
+        $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['HUBInclude'], $newHubInclude);
 
         if ($wasInactive) {
             fwrite($log, "REACTIVATED: $courseId - {$course['Course Name']}\n");
@@ -163,9 +161,8 @@ foreach ($courses as $course) {
             $hasChanges = true;
         }
 
-        // Only log the field changes if we have an update header
+        // Log the field changes if we have updates
         if ($hasChanges) {
-            // Re-run field changes to actually log them (since previous calls were just for detection)
             logFieldChanges($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
             logFieldChanges($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
             logFieldChanges($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
@@ -218,8 +215,10 @@ foreach ($courses as $course) {
         $updateStmt->execute($params);
         if ($wasInactive) {
             $stats['reactivated']++;
-        } else {
+        } elseif ($hasFieldChanges) {
             $stats['updated']++;
+        } else {
+            $stats['unchanged']++;
         }
         fwrite($log, "\n");
 
@@ -332,6 +331,7 @@ fwrite($log, "\nResults:\n");
 fwrite($log, "  • New courses created: {$stats['new']}\n");
 fwrite($log, "  • Existing courses updated: {$stats['updated']}\n");
 fwrite($log, "  • Previously inactive courses reactivated: {$stats['reactivated']}\n");
+fwrite($log, "  • Courses unchanged: {$stats['unchanged']}\n");
 fwrite($log, "  • Courses deactivated: {$stats['deactivated']}\n");
 fwrite($log, "\nScope: Only PSA Learning System platform courses with ELM Course IDs\n");
 fwrite($log, "=====================================\n");
@@ -346,10 +346,14 @@ try {
 }
 
 echo "Synchronization complete!\n";
-echo "New: {$stats['new']}, Updated: {$stats['updated']}, Reactivated: {$stats['reactivated']}, Deactivated: {$stats['deactivated']}\n";
+echo "New: {$stats['new']}, Updated: {$stats['updated']}, Reactivated: {$stats['reactivated']}, Unchanged: {$stats['unchanged']}, Deactivated: {$stats['deactivated']}\n";
 echo "Log written to: $logFile\n";
 
 // Helper functions
+
+function hasFieldChanged($oldValue, $newValue) {
+    return $oldValue !== $newValue;
+}
 
 function logFieldChanges($log, $courseId, $courseName, $fieldName, $oldValue, $newValue) {
     if ($oldValue !== $newValue) {
