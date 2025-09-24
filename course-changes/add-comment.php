@@ -2,8 +2,16 @@
 require_once __DIR__ . '/../db_connection.php';
 require_once __DIR__ . '/../auth.php';
 
+header('Content-Type: application/json');
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php');
+    echo json_encode(['success' => false, 'message' => 'Invalid request method']);
+    exit;
+}
+
+// Verify CSRF token
+if (!verifyCSRFToken($_POST['csrf_token'] ?? '')) {
+    echo json_encode(['success' => false, 'message' => 'Invalid security token']);
     exit;
 }
 
@@ -11,8 +19,7 @@ $changeid = $_POST['changeid'] ?? '';
 $comment = $_POST['comment'] ?? '';
 
 if (empty($changeid) || empty($comment)) {
-    $_SESSION['error'] = 'Missing required fields.';
-    header('Location: view.php?id=' . urlencode($changeid));
+    echo json_encode(['success' => false, 'message' => 'Missing required parameters']);
     exit;
 }
 
@@ -45,12 +52,12 @@ try {
     ");
     $updateStmt->execute([time(), $changeid]);
 
-    $_SESSION['success'] = 'Comment added successfully.';
+    echo json_encode([
+        'success' => true,
+        'message' => 'Comment added successfully'
+    ]);
 
 } catch (Exception $e) {
-    $_SESSION['error'] = 'Error adding comment: ' . $e->getMessage();
+    echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
 }
-
-header('Location: view.php?id=' . urlencode($changeid));
-exit;
 ?>

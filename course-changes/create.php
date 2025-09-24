@@ -48,6 +48,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <form action="controller.php" method="post" enctype="multipart/form-data" id="change-request-form">
                         <input type="hidden" name="action" value="create">
+                        <?= csrfField() ?>
                         <?php
                         // Get the authenticated user for the form
                         $authenticatedUser = getAuthenticatedUser();

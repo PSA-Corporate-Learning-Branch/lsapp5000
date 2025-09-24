@@ -11,6 +11,9 @@ $errors = [];
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Verify CSRF token
+    requireCSRFToken();
+
     // Get form data
     $courseName = trim($_POST['course_name'] ?? '');
     $courseShort = trim($_POST['course_short'] ?? '');
@@ -350,6 +353,7 @@ include 'includes/header.php';
                 <?php endif; ?>
                 
                 <form method="post">
+                    <?= csrfField() ?>
                     <div class="row">
                         <!-- Left Column -->
                         <div class="col-md-8">
