@@ -1,0 +1,517 @@
+Course Synchronization Log - 2025-09-23 22:40:41
+=====================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+PERSISTED (Inactive): 12 - Fierce Conversations (Restricted to Supervisors)
+  → ELMCourseID: 17893
+  → HubIncludePersistState: "Active" → "Inactive"
+  → Reason: Course no longer in feed but marked for persistence
+
+REMOVED FROM HUB: 97 - Health and Well-Being: Creating Balance in Your Life
+  → ELMCourseID: 17957
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 96 - Health and Well-Being: Lighten Up Your Day
+  → ELMCourseID: 18318
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240916100648-3 - Health and Well-Being: Mental Health Awareness
+  → ELMCourseID: 19611
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240916100648-4 - Health and Well-Being: Resiliency at Work
+  → ELMCourseID: 19555
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 51 - Lean Daily Management - My Work
+  → ELMCourseID: 18104
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20190606123433 - Lean Daily Management - My Team
+  → ELMCourseID: 18105
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20190618141053 - PECSF 101 - Did You Know? Canvasser Training
+  → ELMCourseID: 17564
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20190618142051 - PECSF Lead Coordinator
+  → ELMCourseID: 18270
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20190801-225556 - Health and Well-Being: Making Time Work for You
+  → ELMCourseID: 18419
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20200619132713 - Health and Well-Being: Working Mobile
+  → ELMCourseID: 18570
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20200814170333 - Health and Well-Being: Overcoming Burnout
+  → ELMCourseID: 18589
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20201202155426 - Health and Well-Being: Happiness - Learning from Positive Psychology
+  → ELMCourseID: 18660
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210128160739 - Fierce Delegate Conversation (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 18702
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210204092130 - Fierce Foundations
+  → ELMCourseID: 18706
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210608133510 - Health and Well-Being: Silencing Your Inner Critic
+  → ELMCourseID: 18941
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210810095445 - Fierce Team Conversation
+  → ELMCourseID: 19016
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210810100535 - Fierce Delegate Conversations
+  → ELMCourseID: 19017
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210810101429 - Fierce Feedback Conversations
+  → ELMCourseID: 19019
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210810102415 - Fierce Confront Conversation
+  → ELMCourseID: 19018
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210825145817 - Fierce Confront Conversation (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19045
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20211029145851 - HoIL - Building Bridges Through Understanding the Village - Online Learning
+  → ELMCourseID: 19103
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20211118095233 - Building Bridges Through Understanding the Village - Online Learning (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19121
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20230728110902 - Critical Thinking and Problem-Solving (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19503
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20230803083317 - Fierce Resilience (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19507
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20231005112649 - Hiring Certification Part 2
+  → ELMCourseID: 19248
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20231023144725-1 - Agile Fundamentals
+  → ELMCourseID: 19024
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20231023144725-66 - Intro to Web Analytics Dashboards by Service BC Analytics Team
+  → ELMCourseID: 19177
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20231218161057 - Fierce Coach Conversation (Restricted To Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19602
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240111161409 - Fierce Resilience
+  → ELMCourseID: 19614
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240124113403 - ARTIC - The ART of Inclusive Communication Workshop - a Train-the-Trainer course
+  → ELMCourseID: 19619
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240620141615-3 - HoIL - Cultural Safety and Wise Practice
+  → ELMCourseID: 19689
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240620141615-4 - HoIL - Intellectual Virtues and Two-Eyed Seeing
+  → ELMCourseID: 19687
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240819142836 - L@WW 2024: Opening and Keynote
+  → ELMCourseID: 19728
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240910120832 - L@WW 2024: Beyond UPLIFT: Expanding Digital Accessibility in the BC Public Service
+  → ELMCourseID: ITEM-2508
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240916100648-6 - Health and Well-Being: Welcoming Change into Your Life
+  → ELMCourseID: 18113
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240919105950-1 - Annual Review
+  → ELMCourseID: 18239
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20241017151009 - Diversity, Inclusion and Belonging
+  → ELMCourseID: 19767
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250614195924-2 - Health and Well-Being: Introduction to a Respectful Workplace
+  → ELMCourseID: 19860
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250614200216192 - Lean 401: Lean Advanced Practitioner Certification
+  → ELMCourseID: 1074
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250614223927-1 - Health and Well-Being: Emotional Intelligence
+  → ELMCourseID: 17962
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250709095043-1 - Health and Well-Being: Employee &amp; Family Assistance Services
+  → ELMCourseID: 19858
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250710135452-1 - Health and Well-Being: Eat Well, Live Well
+  → ELMCourseID: 19886
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250712120730-1 - L@WW 2021: Using Behavioural Insights to Build Programs and Services People Can Trust
+  → ELMCourseID: 18974
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+
+=====================================
+SYNCHRONIZATION SUMMARY
+=====================================
+Date: 2025-09-23 22:40:42
+Feed courses processed: 191
+Database courses checked: 235
+
+Results:
+  • New courses created: 0
+  • Existing courses updated: 0
+  • Previously inactive courses reactivated: 0
+  • Courses unchanged: 191
+  • Courses removed from Hub (but kept active): 43
+
+Scope: Only PSA Learning System platform courses with ELM Course IDs
+=====================================
