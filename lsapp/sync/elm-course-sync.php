@@ -58,11 +58,15 @@ if (($handle = fopen($csvFile, 'r')) !== FALSE) {
     fclose($handle);
 }
 
-// Open log file
+// Start database logging
+$syncId = startSyncRun($db);
+
+// Open log file (keeping file logging as backup)
 $logFile = __DIR__ . '/sync_log_' . date('Y-m-d_His') . '.txt';
 $log = fopen($logFile, 'w');
 fwrite($log, "Course Synchronization Log - " . date('Y-m-d H:i:s') . "\n");
-fwrite($log, "=====================================\n\n");
+fwrite($log, "=====================================\n");
+fwrite($log, "Sync ID: $syncId\n\n");
 
 // Get existing ACTIVE courses from database that are from PSA Learning System
 $existingCourses = [];
@@ -155,14 +159,20 @@ foreach ($courses as $course) {
             fwrite($log, "REACTIVATED: $courseId - {$course['Course Name']}\n");
             fwrite($log, "  → Status: \"Inactive\" → \"Active\"\n");
             fwrite($log, "  → Reason: Course returned to PSA Learning System feed\n");
+            // Database logging for reactivation
+            logCourseChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'reactivated', 'Status', 'Inactive', 'Active', 'Course returned to PSA Learning System feed');
             $hasChanges = true;
         } elseif ($hasFieldChanges) {
             fwrite($log, "UPDATED: $courseId - {$course['Course Name']}\n");
             $hasChanges = true;
+        } else {
+            // Log unchanged courses for debugging
+            fwrite($log, "UNCHANGED: $courseId - {$course['Course Name']}\n");
         }
 
         // Log the field changes if we have updates
         if ($hasChanges) {
+            // File logging (keeping for now)
             logFieldChanges($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
             logFieldChanges($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
             logFieldChanges($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
@@ -174,9 +184,24 @@ foreach ($courses as $course) {
             logFieldChanges($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
             logFieldChanges($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
 
+            // Database logging for field changes (only if not reactivation)
+            if (!$wasInactive) {
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
+                logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
+            }
+
             if ($wasInactive && !$hasFieldChanges) {
                 fwrite($log, "  → Only reactivation, no other changes\n");
             }
+            fwrite($log, "\n");
         }
 
         $updateStmt = $db->prepare("
@@ -220,7 +245,6 @@ foreach ($courses as $course) {
         } else {
             $stats['unchanged']++;
         }
-        fwrite($log, "\n");
 
     } else {
         // Insert new course
@@ -258,6 +282,10 @@ foreach ($courses as $course) {
 
         $insertStmt->execute($params);
         $stats['new']++;
+
+        // Database logging for new course
+        logCourseChange($db, $syncId, $courseId, $elmCourseId, $params[':courseName'], 'new', null, null, null, 'New course from PSA Learning System feed');
+
         fwrite($log, "NEW: $courseId - {$course['Course Name']}\n");
         fwrite($log, "  → ELMCourseID: {$elmCourseId}\n");
         fwrite($log, "  → CourseName: \"{$params[':courseName']}\"\n");
@@ -283,6 +311,9 @@ foreach ($existingCourses as $elmId => $existing) {
             fwrite($log, "  → Reason: Course no longer in feed but marked for persistence\n");
             fwrite($log, "\n");
 
+            // Database logging for persisted inactive
+            logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'persisted_inactive', 'HubIncludePersistState', 'Active', 'Inactive', 'Course no longer in feed but marked for persistence');
+
             $updateStmt = $db->prepare("
                 UPDATE courses SET
                     HubIncludePersistState = 'Inactive',
@@ -302,6 +333,10 @@ foreach ($existingCourses as $elmId => $existing) {
             fwrite($log, "  → HubIncludeSync: \"Yes\" → \"No\"\n");
             fwrite($log, "  → Reason: Course no longer in PSA Learning System feed but kept active\n");
             fwrite($log, "\n");
+
+            // Database logging for removed from hub
+            logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'removed_from_hub', 'HUBInclude', $existing['HUBInclude'], 'No', 'Course no longer in PSA Learning System feed but kept active');
+            logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'removed_from_hub', 'HubIncludeSync', 'Yes', 'No', 'Course no longer in PSA Learning System feed but kept active');
 
             $updateStmt = $db->prepare("
                 UPDATE courses SET
@@ -336,6 +371,11 @@ fwrite($log, "\nScope: Only PSA Learning System platform courses with ELM Course
 fwrite($log, "=====================================\n");
 fclose($log);
 
+// Complete database logging
+$stats['feed_processed'] = count($courses);
+$stats['db_checked'] = count($existingCourses);
+completeSyncRun($db, $syncId, $stats, $logFile);
+
 // Rebuild FTS index to ensure search functionality works
 try {
     $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('rebuild')");
@@ -345,8 +385,80 @@ try {
 }
 
 echo "Synchronization complete!\n";
+echo "Sync ID: $syncId\n";
 echo "New: {$stats['new']}, Updated: {$stats['updated']}, Reactivated: {$stats['reactivated']}, Unchanged: {$stats['unchanged']}, Removed from Hub: {$stats['removed_from_hub']}\n";
 echo "Log written to: $logFile\n";
+echo "Database logging completed for sync run $syncId\n";
+
+// Database Logging Functions
+
+function startSyncRun($db) {
+    $stmt = $db->prepare("
+        INSERT INTO sync_runs (started_at, status)
+        VALUES (datetime('now'), 'running')
+    ");
+    $stmt->execute();
+    return $db->lastInsertId();
+}
+
+function completeSyncRun($db, $syncId, $stats, $logFile = null) {
+    $stmt = $db->prepare("
+        UPDATE sync_runs SET
+            completed_at = datetime('now'),
+            status = 'completed',
+            feed_courses_processed = :feed_processed,
+            database_courses_checked = :db_checked,
+            new_courses = :new,
+            updated_courses = :updated,
+            reactivated_courses = :reactivated,
+            unchanged_courses = :unchanged,
+            removed_from_hub = :removed,
+            log_file_path = :log_file
+        WHERE sync_id = :sync_id
+    ");
+    $stmt->execute([
+        ':sync_id' => $syncId,
+        ':feed_processed' => $stats['feed_processed'] ?? 0,
+        ':db_checked' => $stats['db_checked'] ?? 0,
+        ':new' => $stats['new'] ?? 0,
+        ':updated' => $stats['updated'] ?? 0,
+        ':reactivated' => $stats['reactivated'] ?? 0,
+        ':unchanged' => $stats['unchanged'] ?? 0,
+        ':removed' => $stats['removed_from_hub'] ?? 0,
+        ':log_file' => $logFile
+    ]);
+}
+
+function logCourseChange($db, $syncId, $courseId, $elmCourseId, $courseName, $changeType, $fieldName = null, $oldValue = null, $newValue = null, $reason = null) {
+    $stmt = $db->prepare("
+        INSERT INTO course_changes (
+            sync_id, course_id, elm_course_id, course_name,
+            change_type, field_name, old_value, new_value, change_reason
+        ) VALUES (
+            :sync_id, :course_id, :elm_course_id, :course_name,
+            :change_type, :field_name, :old_value, :new_value, :reason
+        )
+    ");
+    $stmt->execute([
+        ':sync_id' => $syncId,
+        ':course_id' => $courseId,
+        ':elm_course_id' => $elmCourseId,
+        ':course_name' => $courseName,
+        ':change_type' => $changeType,
+        ':field_name' => $fieldName,
+        ':old_value' => $oldValue,
+        ':new_value' => $newValue,
+        ':reason' => $reason
+    ]);
+}
+
+function logFieldChange($db, $syncId, $courseId, $elmCourseId, $courseName, $fieldName, $oldValue, $newValue) {
+    if ($oldValue !== $newValue) {
+        logCourseChange($db, $syncId, $courseId, $elmCourseId, $courseName, 'updated', $fieldName, $oldValue, $newValue);
+        return true;
+    }
+    return false;
+}
 
 // Helper functions
 

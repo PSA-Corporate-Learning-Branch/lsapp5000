@@ -1,0 +1,526 @@
+Course Synchronization Log - 2025-09-26 21:20:18
+=====================================
+Sync ID: 2
+
+UPDATED: 20210520142849 - Addressing Discrimination, Bullying and Harassment in the Workplace
+  → CourseDescription: "This 30-min online training focuses on workplace policies and regulations, as set in the Standard..." → "This 30-min online training focuses on workplace policies and regulations, as set in the Standard..."
+
+UNCHANGED: 20250912160603-1 - Agile Fundamentals eLearning
+UNCHANGED: 20250227143109 - Anti-Racism in the BC Public Service
+UNCHANGED: 20250415092736 - B.C. Provincial Government Essentials
+UNCHANGED: 20231023144725-3 - Bargaining Unit Benefits Program Overview
+UNCHANGED: 20231023144725-5 - Building Capacity in Indigenous Relations: We are all here to stay
+UNCHANGED: 20220620150133 - Building a Respectful and Inclusive Workplace (BRIW) 101: Self-Awareness
+UNCHANGED: 20220620150755 - Building a Respectful and Inclusive Workplace (BRIW) 102: Promoting Trust
+UNCHANGED: 20220620151124 - Building a Respectful and Inclusive Workplace (BRIW) 103: Inclusive Communication
+UNCHANGED: 20220620151433 - Building a Respectful and Inclusive Workplace (BRIW) 104: Creating our Culture
+UNCHANGED: 20220714141201 - Business Case Foundations
+UNCHANGED: 20231023144725-6 - CMS Lite Introductory Training
+UNCHANGED: 20200207152552 - Cabinet Submissions and Decision-Making (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20231023144725-7 - Certified Service Manager Being an Inclusive Leader
+UNCHANGED: 20231023144725-8 - Certified Service Manager Building A Service Culture
+UNCHANGED: 20231023144725-9 - Certified Service Manager Citizen-Centric Service Design
+UNCHANGED: 20231023144725-10 - Certified Service Manager Continuous Service Improvement
+UNCHANGED: 20231023144725-11 - Certified Service Manager Effective Service Delivery Management
+UNCHANGED: 20231023144725-12 - Certified Service Professional Becoming Citizen-Centric
+UNCHANGED: 20231023144725-13 - Certified Service Professional Listening to and Understanding Citizens
+UNCHANGED: 20231023144725-14 - Certified Service Professional Public Service Delivery Fundamentals
+UNCHANGED: 20250813101911 - Change Leadership: Navigating Organizational Transitions with Confidence and Strategic Impact - Delivered over 2 half days (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20250813101454 - Change Leadership: Navigating Organizational Transitions with Confidence and Strategic Impact - Full Day (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20230321115946 - Change Management Foundations
+UNCHANGED: 20241011084539 - Classification Basics for Excluded Managers (Restricted to Excluded Managers)
+UNCHANGED: 20250808152249 - Clearing &quot;Sludge&quot; to Better Serve BC (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20240620141615-2 - Climate Insights
+UNCHANGED: 20250619094204 - Climate Smart BC Public Service
+UNCHANGED: 20211126134743 - Coaching 101: Coaching Approach to Conversations Essentials
+UNCHANGED: 20221125161848 - Coaching: Goal Setting
+UNCHANGED: 20241011143716 - Coaching: Powerful Questions
+UNCHANGED: 20230817114957 - Coaching: Presence and Active Listening
+UNCHANGED: 20250614195924-1 - Completing the Offsiting Form
+UNCHANGED: 20231023144725-15 - Conflict Management for Leaders (Restricted to Managers and Supervisors)
+UNCHANGED: 20210128142423 - Conflict Management for Senior Leaders 1/2 Day (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20231023144725-17 - Conflicts of Interest for Employees
+UNCHANGED: 20250428143756 - Consultation and Cooperation in the BC Public Service
+UNCHANGED: 20231023144725-19 - Digital Recordkeeping: Developing Organizational Excellence
+UNCHANGED: 20200116150443 - Diversity and Inclusion Essentials
+UNCHANGED: 20231023144725-21 - EDRMS Content Manager End User
+UNCHANGED: 20231023144725-22 - EDRMS Content Manager Implementation
+UNCHANGED: 20231023144725-23 - EDRMS Content Manager Information Worker
+UNCHANGED: 20231023144725-24 - EDRMS Disposition Processes
+UNCHANGED: 20231023144725-25 - Early Intervention and Return to Work eSeries 1: Introduction
+UNCHANGED: 20231023144725-26 - Early Intervention and Return to Work eSeries 2: Assisting an Employee with a Health Issue at Work
+UNCHANGED: 20231023144725-27 - Early Intervention and Return to Work eSeries 3: My Employee is Absent, What Do I Do?
+UNCHANGED: 20231023144725-28 - Early Intervention and Return to Work eSeries 4: Doctor&#039;s Certificate Form
+UNCHANGED: 20231023144725-29 - Early Intervention and Return to Work eSeries 5: What&#039;s STIIP and the Supervisor&#039;s Role?
+UNCHANGED: 20231023144725-30 - Early Intervention and Return to Work eSeries 6: What&#039;s Long Term Disability and the Supervisor&#039;s Role?
+UNCHANGED: 20231023144725-31 - Early Intervention and Return to Work eSeries 7: How to Plan for an Employee Returning to Work After Illness/Injury
+UNCHANGED: 20231023144725-32 - Early Intervention and Return to Work eSeries 9: When Does an Employee Qualify for a New LTD Period (Successive Disabilities)?
+UNCHANGED: 20231023144725-33 - Early Intervention and Return to Work: Supporting Employees in the Workplace
+UNCHANGED: 20231023144725-34 - Emergency Wardens Training
+UNCHANGED: 20231219153559 - Employee Relations: Conducting Workplace Investigations, Part 1 - Foundations and Resources (Restricted to Band 1 to 6 Managers)
+UNCHANGED: 20240530095249 - Employee Relations: Conducting Workplace Investigations, Part 2 - Skills Workshop (Restricted to Band 1 to 6 Managers) (Virtual Classroom)
+UNCHANGED: 20210511112323 - Employee Relations: Employee and Labour Relations Foundations (For Managers and Supervisors ONLY - Previously LR 101)
+UNCHANGED: 20200717115918 - Equality, Equity and Inclusion
+UNCHANGED: 20210823145750 - Ethical Leadership for Senior Leaders (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20231023144725-35 - Ethics for Everyone
+UNCHANGED: 20241001100608-1 - Ethics for Executives
+UNCHANGED: 20231023144725-36 - FM 111: BC Government Expense Authority Fundamentals
+UNCHANGED: 20231023144725-37 - FM 120: BC Government Planning Fundamentals
+UNCHANGED: 20231023144725-38 - FM 121: BC Government Budgeting Fundamentals
+UNCHANGED: 20231023144725-39 - FM 130: BC Government Financial Control Fundamentals
+UNCHANGED: 20231023144725-40 - FM 131: BC Government Revenue, Expense and Asset Management Fundamentals
+UNCHANGED: 20231023144725-41 - FM 132: BC Government Financial Reporting and Analysis Fundamentals
+UNCHANGED: 20231023144725-42 - FM 201: Financial Management
+UNCHANGED: 20210112141503 - FM 210: Governance in Practice (Virtual)
+UNCHANGED: 20210514134837 - FM 220: Planning and Budgeting Applications (Virtual)
+UNCHANGED: 20210209121020 - FM 230: Applying Financial Controls, Control Frameworks and Systems (Virtual)
+UNCHANGED: 20220127091004 - FM 310: Enhancing Organizational Governance (Virtual)
+UNCHANGED: 20220105135935 - FM 320: Guiding the Planning and Budgeting Process (Virtual)
+UNCHANGED: 20231023144725-43 - FOIPPA: Access
+UNCHANGED: 20240828091438-1 - FOIPPA: Privacy
+UNCHANGED: 20210409101732 - Facilitating Results Online 101: Facilitation Skills, Roles and Planning
+UNCHANGED: 20210409145418 - Facilitating Results Online 102: Seven Essential Skills, Harvesting Ideas
+UNCHANGED: 20210409150108 - Facilitating Results Online 103: Divergent/Convergent Thinking and Reflection
+UNCHANGED: 20231023144725-44 - Fairness 101: An Introduction to Administrative Fairness
+UNCHANGED: 20240216141257 - Finance Foundations
+UNCHANGED: 20231023144725-45 - Flexible Benefits Program Overview
+UNCHANGED: 20231023144725-46 - Fraud Awareness and Prevention
+UNCHANGED: 20250508150315 - GBA+ and the Policy Process
+UNCHANGED: 20250505141011 - GBA+ in the BC Public Service
+UNCHANGED: 20221012165706 - HR Foundations for People Leaders
+UNCHANGED: 20231023144725-48 - HR Investigations and Discipline: Ministry and PSA Roles and Responsibilities
+UNCHANGED: 20241206150820 - Harnessing the Power of Goal Setting for Team Results (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20231005211509 - Hiring Certification Part 1 (Online Session)
+UNCHANGED: 20250915121958-1 - HoIL - : From Awareness to Action with Len Pierre Consulting Inc.
+UNCHANGED: 88 - HoIL - Building Bridges Through Understanding the Village
+UNCHANGED: 20250915121958-2 - HoIL - Cultural &amp; Relational Awareness
+UNCHANGED: 20250731124101-1 - HoIL - Indigenous Allyship and Anti-racism Training
+UNCHANGED: 20250731124101-2 - HoIL - Indigenous Trauma and Equity Informed Practice
+UNCHANGED: 20250614195924-3 - HoIL - Province of British Columbia&#039;s Foundational Commitments to Indigenous People
+UNCHANGED: 20250808113642 - HoIL - Province of British Columbia&#039;s Foundational Commitments to Indigenous People (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20250915121958-3 - HoIL - Truth as a Pathway to Reconciliation with LPC Inc.
+UNCHANGED: 20231023144725-57 - ICS Canada - Incident Command System 100 Level
+UNCHANGED: 20231023144725-58 - IDIR Access Management User Training
+UNCHANGED: 20231023144725-59 - IM 112: Records Management Foundations
+UNCHANGED: 20230814154025 - IM 117 Information Management: Managing government information, privacy, access to information and security
+UNCHANGED: 20231023144725-60 - IM 118 Information Security and Awareness: Supporting Employees in the Workplace
+UNCHANGED: 20200717123045 - Inclusion at Work: Keeping the Conversation Going
+UNCHANGED: 20250614195924-4 - Inclusive language
+UNCHANGED: 20231023144725-62 - Indigenous Leadership and Mentorship Program
+UNCHANGED: 20231023144725-63 - Information Destructions
+UNCHANGED: 20231023144725-64 - Information Incidents
+UNCHANGED: 20240502155419 - Intro to Change Leadership
+UNCHANGED: 20240502153926 - Intro to Coaching
+UNCHANGED: 20250407094651 - Intro to Conflict Competence
+UNCHANGED: 20241002131018 - Intro to Effective Communication
+UNCHANGED: 20241023144141 - Intro to Leading in the BCPS
+UNCHANGED: 20231023144725-47 - L@WW 2018: Guiding Principles and How We Live Our Work: Examples From the Field
+UNCHANGED: 20190808-161904 - L@WW 2019: Creating Healthy Habits - Panel Session with BC Public Service Employees
+UNCHANGED: 20190808-161335 - L@WW 2019: Leading Workplace Strategies for Building Cultural Safety and Humility Skills in the BC Public Service
+UNCHANGED: 20190809-140530 - L@WW 2019: Movement @Work: How to incorporate Activity in the Workplace
+UNCHANGED: 20190809-155653 - L@WW 2019: Rethinking Stress
+UNCHANGED: 20200720094158 - L@WW 2020: Exploring Workplace Loneliness
+UNCHANGED: 20210621152028 - L@WW 2021: A Leader&#039;s Response to Conflict: Intervening Effectively
+UNCHANGED: 20210621142526 - L@WW 2021: Building Trust Across Cultures
+UNCHANGED: 20210621150418 - L@WW 2021: Building Trust: A Cornerstone for High Performing Teams
+UNCHANGED: 20210819123248 - L@WW 2021: Closing session with Dr. Bonnie Henry
+UNCHANGED: 20210621144018 - L@WW 2021: Leading for Trust
+UNCHANGED: 20210623115907 - L@WW 2021: Opening Session with Lori Wanamaker and Keynote Speaker: Beverley Patwell
+UNCHANGED: 20210628151748 - L@WW 2021: Trust Starts With You
+UNCHANGED: 20210621152359 - L@WW 2021: Trust and Reconciliation
+UNCHANGED: 20210621142108 - L@WW 2021: Trust: A Foundation to Creating Workplace Connection
+UNCHANGED: 20250902104835 - L@WW 2025: From Peer to Leader: Making the Transition
+UNCHANGED: 20250902120741 - L@WW 2025: Future Ready Skills: What to Learn Now for What&#039;s Next
+UNCHANGED: 20250902122825 - L@WW 2025: How to Take Action on Feedback
+UNCHANGED: 20250902122418 - L@WW 2025: Journeys in Mentorship with the ILMP
+UNCHANGED: 20250902094845 - L@WW 2025: Opening Remarks and Panel: Many Paths, One BC Public Service
+UNCHANGED: 20250902121840 - L@WW 2025: Reframing Networking: Building a Connected Community
+UNCHANGED: 20250902110954 - L@WW 2025: Top 5 Digital Skills to Boost Your Productivity
+UNCHANGED: 20231023144725-68 - Labour Relations Investigation (Restricted to Managers and Supervisors)
+UNCHANGED: 20231023144725-69 - Leading a Reconciliation Dialogue
+UNCHANGED: 20201221134103 - Lean 201B
+UNCHANGED: 20201214144728 - Lean 301
+UNCHANGED: 20190606130653 - Lean Daily Management - My Leadership
+UNCHANGED: 20190606123941 - Lean Daily Management - My Organization
+UNCHANGED: 20250614195924-5 - Lean Foundations
+UNCHANGED: 20200318143346 - MBCPS Series (1): Mini-Bytes
+UNCHANGED: 20231023144725-72 - Managing Mental Health in the Workplace (Restricted to People Leaders)
+UNCHANGED: 20241016082854-1 - More than a checklist: Employee Onboarding for Supervisors
+UNCHANGED: 20250917113754 - Neurodiversity and Experiences of Neurodivergent People
+UNCHANGED: 20231023144725-73 - OCIO My Service Centre (My SC) - Authorized User Training - Module 1
+UNCHANGED: 20231023144725-74 - OCIO My Service Centre (My SC) - Authorized User Training - Module 2
+UNCHANGED: 20231023144725-75 - OCIO My Service Centre (My SC) - Financial User Training
+UNCHANGED: 20231023144725-76 - OCIO My Service Centre (My SC) - Report Training - Sector and Financial Dashboards
+UNCHANGED: 20230510114703 - OHS Co-Chair Training
+UNCHANGED: 53 - OHS Committee Training
+UNCHANGED: 20200507144515 - OHS De-escalation Techniques and Personal Safety Strategies
+UNCHANGED: 63 - OHS Incident Investigation
+UNCHANGED: 54 - OHS Office Ergonomics Risk Assessment
+UNCHANGED: 45 - OHS Risk Assessment for Violence Prevention
+UNCHANGED: 20200720161518 - OHS Workplace Hazardous Materials Information System (WHMIS)
+UNCHANGED: 20220916125623 - OHS for People Leaders
+UNCHANGED: 20231023144725-78 - Orientation to Psychological Health and Safety in the Workplace
+UNCHANGED: 20210813105038 - PCMP 100: Procurement Foundations
+UNCHANGED: 20231023144725-79 - PCMP 206: The Procurement Lifecycle
+UNCHANGED: 20210604111215 - PCMP 207: Practical Application of the Procurement Lifecycle (Enrollement Limited to Current Waitlisted Participants)
+UNCHANGED: 20230504130649 - PM 100: Project Foundations
+UNCHANGED: 20211013140627 - PM 200: Applied Project Management
+UNCHANGED: 20220511071655 - Paving the Way Forward: Leading With Personal Well-Being in Complex Environments (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20231023144725-80 - Plain language training
+UNCHANGED: 20231023144725-81 - Policy Essentials in the BC Public Service
+UNCHANGED: 20250811132044 - Presentation Skills for Leaders (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20231023144725-82 - Privacy Governance
+UNCHANGED: 20240828091438-3 - Privacy Tools: Privacy Impact Assessments (PIA)
+UNCHANGED: 20231023144725-83 - RM 100 Risk Management: Everyone is a Risk Manager
+UNCHANGED: 20231023144725-84 - Records Management: Email Organization
+UNCHANGED: 20231023144725-85 - Stress Management for Leaders (Restricted to People Leaders)
+UNCHANGED: 20230413112303 - Supervising in the BC Public Service
+UNCHANGED: 20210507084423 - The Impact of Bias and Assumption on Workplace Inclusion
+UNCHANGED: 20250709095043-2 - Through a Trauma Informed Lens - House of Indigenous Learning
+UNCHANGED: 20231023144725-86 - Time and Leave: Additional Roles and Functions
+UNCHANGED: 20231023144725-87 - Time and Leave: All Employees
+UNCHANGED: 20231023144725-88 - Time and Leave: Expense Authority
+UNCHANGED: 20231023144725-89 - Time and Leave: Leave Approver
+UNCHANGED: 20231023144725-90 - Time and Leave: Leave Keeper
+UNCHANGED: 20231023144725-91 - Time and Leave: Time Approver
+UNCHANGED: 20231023144725-92 - Time and Leave: Time Keeper
+UNCHANGED: 20200527155317 - Tips for Having Difficult Conversations about Returning to the Office
+UNCHANGED: 20230728101413 - Treasury Board Submissions and Financial Decision Making (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20250614195924-6 - TreeSize and Network Drive Management
+UNCHANGED: 20240620141615-6 - UPLIFT: Accessible Documents Training
+UNCHANGED: 20241206145928 - Unlocking Transformation with Powerful Questions (Restricted to Senior Leaders - Bands 4-6)
+UNCHANGED: 20241016082854-2 - Virtual Oath of Employment Ceremony
+UNCHANGED: 20241016082854-3 - Welcome to the BC Public Service Webinar &amp; Oath of Employment
+UNCHANGED: 20211014103613 - Writing Better Briefing Notes
+UNCHANGED: 20231023144725-95 - Writing for Indigenous Content Webinar
+UNCHANGED: 20231023144725-96 - Writing for the Web
+PERSISTED (Inactive): 12 - Fierce Conversations (Restricted to Supervisors)
+  → ELMCourseID: 17893
+  → HubIncludePersistState: "Active" → "Inactive"
+  → Reason: Course no longer in feed but marked for persistence
+
+REMOVED FROM HUB: 97 - Health and Well-Being: Creating Balance in Your Life
+  → ELMCourseID: 17957
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 96 - Health and Well-Being: Lighten Up Your Day
+  → ELMCourseID: 18318
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240916100648-3 - Health and Well-Being: Mental Health Awareness
+  → ELMCourseID: 19611
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240916100648-4 - Health and Well-Being: Resiliency at Work
+  → ELMCourseID: 19555
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 51 - Lean Daily Management - My Work
+  → ELMCourseID: 18104
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20190606123433 - Lean Daily Management - My Team
+  → ELMCourseID: 18105
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20190618141053 - PECSF 101 - Did You Know? Canvasser Training
+  → ELMCourseID: 17564
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20190618142051 - PECSF Lead Coordinator
+  → ELMCourseID: 18270
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20190801-225556 - Health and Well-Being: Making Time Work for You
+  → ELMCourseID: 18419
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20200619132713 - Health and Well-Being: Working Mobile
+  → ELMCourseID: 18570
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20200814170333 - Health and Well-Being: Overcoming Burnout
+  → ELMCourseID: 18589
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20201202155426 - Health and Well-Being: Happiness - Learning from Positive Psychology
+  → ELMCourseID: 18660
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210128160739 - Fierce Delegate Conversation (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 18702
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210204092130 - Fierce Foundations
+  → ELMCourseID: 18706
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210608133510 - Health and Well-Being: Silencing Your Inner Critic
+  → ELMCourseID: 18941
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210810095445 - Fierce Team Conversation
+  → ELMCourseID: 19016
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210810100535 - Fierce Delegate Conversations
+  → ELMCourseID: 19017
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210810101429 - Fierce Feedback Conversations
+  → ELMCourseID: 19019
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210810102415 - Fierce Confront Conversation
+  → ELMCourseID: 19018
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20210825145817 - Fierce Confront Conversation (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19045
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20211029145851 - HoIL - Building Bridges Through Understanding the Village - Online Learning
+  → ELMCourseID: 19103
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20211118095233 - Building Bridges Through Understanding the Village - Online Learning (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19121
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20220217104544 - Health and Well-Being: Collaboration at Work
+  → ELMCourseID: 19161
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20230728110902 - Critical Thinking and Problem-Solving (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19503
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20230803083317 - Fierce Resilience (Restricted to Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19507
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20231005112649 - Hiring Certification Part 2
+  → ELMCourseID: 19248
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20231023144725-1 - Agile Fundamentals
+  → ELMCourseID: 19024
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20231023144725-66 - Intro to Web Analytics Dashboards by Service BC Analytics Team
+  → ELMCourseID: 19177
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20231218161057 - Fierce Coach Conversation (Restricted To Senior Leaders - Bands 4-6)
+  → ELMCourseID: 19602
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240111161409 - Fierce Resilience
+  → ELMCourseID: 19614
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240124113403 - ARTIC - The ART of Inclusive Communication Workshop - a Train-the-Trainer course
+  → ELMCourseID: 19619
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240620141615-3 - HoIL - Cultural Safety and Wise Practice
+  → ELMCourseID: 19689
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240620141615-4 - HoIL - Intellectual Virtues and Two-Eyed Seeing
+  → ELMCourseID: 19687
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240819142836 - L@WW 2024: Opening and Keynote
+  → ELMCourseID: 19728
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240910120832 - L@WW 2024: Beyond UPLIFT: Expanding Digital Accessibility in the BC Public Service
+  → ELMCourseID: ITEM-2508
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240916100648-6 - Health and Well-Being: Welcoming Change into Your Life
+  → ELMCourseID: 18113
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20240919105950-1 - Annual Review
+  → ELMCourseID: 18239
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20241017151009 - Diversity, Inclusion and Belonging
+  → ELMCourseID: 19767
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250614195924-2 - Health and Well-Being: Introduction to a Respectful Workplace
+  → ELMCourseID: 19860
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250614200216192 - Lean 401: Lean Advanced Practitioner Certification
+  → ELMCourseID: 1074
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250614223927-1 - Health and Well-Being: Emotional Intelligence
+  → ELMCourseID: 17962
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250709095043-1 - Health and Well-Being: Employee &amp; Family Assistance Services
+  → ELMCourseID: 19858
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250710135452-1 - Health and Well-Being: Eat Well, Live Well
+  → ELMCourseID: 19886
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+REMOVED FROM HUB: 20250712120730-1 - L@WW 2021: Using Behavioural Insights to Build Programs and Services People Can Trust
+  → ELMCourseID: 18974
+  → Status: "Active" → "Active" (unchanged)
+  → HUBInclude: "No" → "No"
+  → HubIncludeSync: "Yes" → "No"
+  → Reason: Course no longer in PSA Learning System feed but kept active
+
+
+=====================================
+SYNCHRONIZATION SUMMARY
+=====================================
+Date: 2025-09-26 21:20:18
+Feed courses processed: 190
+Database courses checked: 235
+
+Results:
+  • New courses created: 0
+  • Existing courses updated: 1
+  • Previously inactive courses reactivated: 0
+  • Courses unchanged: 189
+  • Courses removed from Hub (but kept active): 44
+
+Scope: Only PSA Learning System platform courses with ELM Course IDs
+=====================================

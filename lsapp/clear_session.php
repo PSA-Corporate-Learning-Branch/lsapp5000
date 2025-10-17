@@ -39,8 +39,8 @@ if (ini_get("session.use_cookies")) {
                         <p>Your session has been completely cleared.</p>
                         <p>The next page you visit will authenticate with the current REMOTE_USER.</p>
                         <hr>
-                        <a href="/auth_test.php" class="btn btn-primary">Go to Auth Test</a>
-                        <a href="/" class="btn btn-outline-secondary">Go to Home</a>
+                        <a href="/lsapp/auth_test.php" class="btn btn-primary">Go to Auth Test</a>
+                        <a href="/lsapp/" class="btn btn-outline-secondary">Go to Home</a>
                     </div>
                 </div>
             </div>
