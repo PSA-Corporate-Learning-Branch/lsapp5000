@@ -47,7 +47,7 @@ $authUser = getCurrentUser();
     <nav class="navbar navbar-expand-lg px-3 py-2 mb-0 bg-body-tertiary border-bottom">
         <div class="container-fluid px-0 px-lg-3">
             <a href="/lsapp/" class="wordmark navbar-brand order-lg-first mx-1 me-lg-3">
-                <span class="fw-bold">Cunitz</span>
+                <span class="fw-bold">LSApp</span>
             </a>
             
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" 
