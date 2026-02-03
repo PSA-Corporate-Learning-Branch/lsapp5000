@@ -1,2 +1,0 @@
-Please do not open any of these CSV in Excel! Excel will attempt to "fix" 
-columns which ARE NOT BROKEN, and if "fixed," will break LSApp.
