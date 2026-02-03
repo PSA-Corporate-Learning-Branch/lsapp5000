@@ -1,0 +1,30 @@
+version: "3"
+
+services:
+  lsapp:
+    build:
+      context: .
+      dockerfile: Containerfile
+    container_name: lsapp
+    ports:
+      - "8080:80"
+    volumes:
+      # Persist storage data (database, sync files, uploads)
+      - lsapp-data:/var/www/data
+      # Optional: mount source for development (uncomment for live editing)
+      # - .:/var/www/html:Z
+    environment:
+      - TZ=America/Vancouver
+      # Set this to your IDIR for authentication (format: IDIR\username)
+      - DEV_REMOTE_USER=${DEV_REMOTE_USER:-IDIR\ahaggett}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  lsapp-data:
+    driver: local

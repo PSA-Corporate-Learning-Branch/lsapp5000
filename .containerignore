@@ -1,0 +1,29 @@
+# Git
+.git
+.gitignore
+
+# Storage (mounted as volume)
+storage
+
+# Source data (not needed in container unless doing initial import)
+data
+
+# Development files
+.env
+*.md
+olddata
+
+# Container build files (not needed inside container)
+Containerfile
+podman-compose.yml
+.containerignore
+
+# IDE/Editor
+.idea
+.vscode
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -11,6 +11,12 @@ if (php_sapi_name() === 'cli-server') {
     require_once __DIR__ . '/dev_auth.php';
 }
 
+// Include container authentication if present (for Podman/Docker deployments)
+$containerAuth = __DIR__ . '/container_auth.php';
+if (file_exists($containerAuth)) {
+    require_once $containerAuth;
+}
+
 // Set Pacific timezone for all date/time operations
 date_default_timezone_set('America/Vancouver');
 

@@ -7,6 +7,9 @@ storage
 # Local configuration overrides
 config.local.php
 
+# Container-generated auth file
+container_auth.php
+
 # Dependencies
 vendor
 
