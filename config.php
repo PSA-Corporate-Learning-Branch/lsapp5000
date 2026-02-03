@@ -73,7 +73,7 @@ if (!defined('UPLOADS_DIR')) {
  * This is typically within the project directory and contains the seed data.
  */
 if (!defined('IMPORT_DATA_DIR')) {
-    define('IMPORT_DATA_DIR', __DIR__ . '/data/');
+    define('IMPORT_DATA_DIR', __DIR__ . '/legacy-data/');
 }
 
 /**
