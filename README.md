@@ -248,13 +248,34 @@ composer security:audit     # Dependency vulnerabilities
 composer security:semgrep   # Full Semgrep OWASP scan
 ```
 
-Install Semgrep for comprehensive scanning:
+**What the scanner checks:**
+
+| Check | OWASP Category | Description |
+|-------|----------------|-------------|
+| Dependency Audit | A06 Vulnerable Components | Known CVEs in composer packages |
+| Hardcoded Secrets | A02 Cryptographic Failures | Passwords, API keys in source code |
+| Dangerous Functions | A03 Injection | `exec()`, `eval()`, `system()`, etc. |
+| SQL Injection | A03 Injection | String interpolation in queries |
+| XSS Vulnerabilities | A03 Injection | Unescaped user input in output |
+
+**Install Semgrep for comprehensive scanning:**
+
 ```bash
-brew install semgrep        # macOS
-pip install semgrep         # pip (any platform)
+# macOS
+brew install semgrep
+
+# Windows/Linux/macOS (via pip)
+pip install semgrep
 ```
 
-Security checks are also run automatically via GitHub Actions on every push and PR.
+**Semgrep rulesets used:**
+- `p/owasp-top-ten` - Full OWASP Top 10 coverage
+- `p/php` - PHP-specific security rules
+- `p/security-audit` - General security patterns
+- `p/sql-injection` - SQL injection detection
+- `p/xss` - Cross-site scripting detection
+
+Security checks run automatically via GitHub Actions on every push and PR, plus weekly scheduled scans.
 
 ## Project Structure
 
