@@ -10,7 +10,7 @@ This is a PHP-based course management system that uses SQLite as its database. T
 
 - **Backend**: PHP 8.4
 - **Database**: SQLite 3.43
-- **Frontend**: HTML, CSS, vanilla JavaScript
+- **Frontend**: HTML, CSS, **progressively enhanced** vanilla JavaScript that **gracefully degregates**.
 - **Server**: PHP built-in server or Apache/Nginx with PHP support
 
 ## Commands
