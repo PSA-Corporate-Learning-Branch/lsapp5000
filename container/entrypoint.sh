@@ -20,10 +20,22 @@ fi
 chown www-data:www-data /var/www/html/container_auth.php
 
 # Initialize database if it doesn't exist and source data is available
-if [ ! -f /var/www/data/course_management.db ] && [ -d /var/www/html/data ]; then
+if [ ! -s /var/www/data/course_management.db ] && [ -d /var/www/html/legacy-data ]; then
     echo "Initializing database..."
     cd /var/www/html
-    STORAGE_DIR=/var/www/data/ php clean_and_import.php || true
+
+    # Apply schema first to create tables
+    echo "Applying database schema..."
+    sqlite3 /var/www/data/course_management.db < schema.sql
+
+    # Import data from CSV/JSON files
+    echo "Importing data..."
+    STORAGE_DIR=/var/www/data/ php clean_and_import.php
+
+    # Set proper ownership
+    chown www-data:www-data /var/www/data/course_management.db
+
+    echo "Database initialization complete."
 fi
 
 # Start Apache in foreground
