@@ -148,11 +148,6 @@ The application supports deployment on Windows Server 2016+ with IIS.
 
 5. **Initialize the database**:
    ```cmd
-   cd C:\inetpub\wwwroot\lsapp
-   php setup_windows.php
-   ```
-   Or manually:
-   ```cmd
    sqlite3 D:\inetpub\data\lsapp\course_management.db < schema.sql
    php clean_and_import.php
    ```
