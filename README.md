@@ -10,7 +10,7 @@ A PHP-based course management system for administering courses, classes, venues,
 | Database | SQLite 3.43 |
 | Frontend | Bootstrap 5.3, vanilla HTML/CSS |
 | Container | Podman / Docker |
-| Server | Apache (container) or PHP built-in server (dev) |
+| Server | IIS (production), Apache (container), PHP built-in server (dev) |
 
 ## Quick Start
 
@@ -115,6 +115,89 @@ Override when starting:
 DEV_REMOTE_USER="IDIR\\username" podman-compose up -d
 ```
 
+## Windows Server / IIS Deployment
+
+The application supports deployment on Windows Server 2016+ with IIS.
+
+### Prerequisites
+
+- Windows Server 2016 or later
+- IIS with PHP 8.4+ (via PHP Manager or manual CGI/FastCGI setup)
+- SQLite3 PHP extension enabled
+- Write permissions for the storage directory
+
+### Installation
+
+1. **Copy application files** to your IIS web root (e.g., `C:\inetpub\wwwroot\lsapp\`)
+
+2. **Create storage directory** outside the web root for security:
+   ```
+   D:\inetpub\data\lsapp\
+   ```
+
+3. **Create `config.local.php`** in the application root:
+   ```php
+   <?php
+   // Windows production configuration
+   define('STORAGE_DIR', 'D:\\inetpub\\data\\lsapp\\');
+   ```
+
+4. **Set directory permissions** - Grant the IIS application pool identity (e.g., `IIS AppPool\DefaultAppPool`) full control over:
+   - The storage directory (`D:\inetpub\data\lsapp\`)
+   - The application directory (for session files if needed)
+
+5. **Initialize the database**:
+   ```cmd
+   cd C:\inetpub\wwwroot\lsapp
+   php setup_windows.php
+   ```
+   Or manually:
+   ```cmd
+   sqlite3 D:\inetpub\data\lsapp\course_management.db < schema.sql
+   php clean_and_import.php
+   ```
+
+### IIS Configuration
+
+Create or update `web.config` in the application root:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <system.webServer>
+    <defaultDocument>
+      <files>
+        <add value="index.php" />
+      </files>
+    </defaultDocument>
+    <directoryBrowse enabled="false" />
+  </system.webServer>
+</configuration>
+```
+
+### Authentication
+
+The application reads `REMOTE_USER` from IIS Windows Authentication. Ensure:
+- Windows Authentication is enabled on the IIS site
+- Anonymous Authentication is disabled (or configured appropriately)
+
+### Storage Paths on Windows
+
+| Setting | Example Path |
+|---------|--------------|
+| Storage | `D:\inetpub\data\lsapp\` |
+| Database | `D:\inetpub\data\lsapp\course_management.db` |
+| Sync files | `D:\inetpub\data\lsapp\sync\` |
+| Uploads | `D:\inetpub\data\lsapp\uploads\` |
+
+### Troubleshooting Windows
+
+**Database connection errors**: Verify the storage path in `config.local.php` uses double backslashes (`\\`) or forward slashes (`/`).
+
+**Permission denied**: Check that the IIS application pool identity has write access to the storage directory.
+
+**PHP not executing**: Ensure PHP is properly configured in IIS via PHP Manager or Handler Mappings.
+
 ## Local Development
 
 ### Development Server
@@ -206,12 +289,12 @@ lsapp5000/
 
 ### Default Paths
 
-| Setting | Development | Container |
-|---------|-------------|-----------|
-| Storage | `./storage/` | `/var/www/data/` |
-| Database | `./storage/course_management.db` | `/var/www/data/course_management.db` |
-| Sync files | `./storage/sync/` | `/var/www/data/sync/` |
-| Uploads | `./storage/uploads/` | `/var/www/data/uploads/` |
+| Setting | Development | Container | Windows/IIS |
+|---------|-------------|-----------|-------------|
+| Storage | `./storage/` | `/var/www/data/` | `D:\inetpub\data\lsapp\` |
+| Database | `./storage/course_management.db` | `/var/www/data/course_management.db` | `D:\inetpub\data\lsapp\course_management.db` |
+| Sync files | `./storage/sync/` | `/var/www/data/sync/` | `D:\inetpub\data\lsapp\sync\` |
+| Uploads | `./storage/uploads/` | `/var/www/data/uploads/` | `D:\inetpub\data\lsapp\uploads\` |
 
 ### Custom Configuration
 
@@ -219,11 +302,16 @@ Create `config.local.php` to override defaults:
 
 ```php
 <?php
-// Production example - store data outside web root
+// Linux/Container production
 define('STORAGE_DIR', '/var/www/data/lsapp/');
+
+// Windows/IIS production (use double backslashes or forward slashes)
+define('STORAGE_DIR', 'D:\\inetpub\\data\\lsapp\\');
+// or
+define('STORAGE_DIR', 'D:/inetpub/data/lsapp/');
 ```
 
-For the container, this is handled automatically via the entrypoint script.
+For containers, this is handled automatically via the entrypoint script.
 
 ## Database
 

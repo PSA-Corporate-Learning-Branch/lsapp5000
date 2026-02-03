@@ -67,7 +67,7 @@ function processFiles($changeid, $files, $changedBy) {
     $uploadedFiles = [];
 
     if (!empty($files['uploaded_files']['name'][0])) {
-        $uploadDir = '../uploads/course-changes/';
+        $uploadDir = UPLOADS_DIR . 'course-changes' . DIRECTORY_SEPARATOR;
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
         }

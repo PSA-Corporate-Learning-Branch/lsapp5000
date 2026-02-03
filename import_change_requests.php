@@ -7,7 +7,7 @@
 require_once 'db_connection.php';
 
 function importChangeRequests($db) {
-    $jsonDir = __DIR__ . '/legacy-data/course-change-requests/';
+    $jsonDir = __DIR__ . DIRECTORY_SEPARATOR . 'legacy-data' . DIRECTORY_SEPARATOR . 'course-change-requests' . DIRECTORY_SEPARATOR;
     $results = [
         'total_files' => 0,
         'imported' => 0,
