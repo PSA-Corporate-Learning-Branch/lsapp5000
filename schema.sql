@@ -457,3 +457,43 @@ CREATE INDEX IF NOT EXISTS idx_comments_changeid ON courses_changes_comments(cha
 CREATE INDEX IF NOT EXISTS idx_timeline_changeid ON courses_changes_timeline(changeid);
 CREATE INDEX IF NOT EXISTS idx_links_changeid ON courses_changes_links(changeid);
 CREATE INDEX IF NOT EXISTS idx_files_changeid ON courses_changes_files(changeid);
+
+-- Sync logging tables -----------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS sync_runs (
+    sync_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at DATETIME NOT NULL,
+    completed_at DATETIME,
+    status TEXT NOT NULL DEFAULT 'running',
+    feed_courses_processed INTEGER DEFAULT 0,
+    database_courses_checked INTEGER DEFAULT 0,
+    new_courses INTEGER DEFAULT 0,
+    updated_courses INTEGER DEFAULT 0,
+    reactivated_courses INTEGER DEFAULT 0,
+    unchanged_courses INTEGER DEFAULT 0,
+    removed_from_hub INTEGER DEFAULT 0,
+    error_message TEXT,
+    log_file_path TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS course_changes (
+    change_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sync_id INTEGER NOT NULL,
+    course_id TEXT NOT NULL,
+    elm_course_id TEXT,
+    course_name TEXT,
+    change_type TEXT NOT NULL,
+    field_name TEXT,
+    old_value TEXT,
+    new_value TEXT,
+    change_reason TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (sync_id) REFERENCES sync_runs(sync_id),
+    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+);
+
+CREATE INDEX IF NOT EXISTS idx_course_changes_course_id ON course_changes(course_id);
+CREATE INDEX IF NOT EXISTS idx_course_changes_sync_id ON course_changes(sync_id);
+CREATE INDEX IF NOT EXISTS idx_course_changes_created_at ON course_changes(created_at);
+CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at ON sync_runs(started_at);
