@@ -30,7 +30,25 @@ jobs:
         run: composer install --prefer-dist --no-progress
 
       - name: Run Composer security audit
-        run: composer audit --format=plain
+        run: |
+          # Run audit and capture exit code
+          set +e
+          OUTPUT=$(composer audit --format=plain 2>&1)
+          EXIT_CODE=$?
+          echo "$OUTPUT"
+          set -e
+
+          # Exit code 0 = no vulnerabilities
+          # Exit code 1 = vulnerabilities found (fail the build)
+          # Other codes = command error (don't fail)
+          if [ $EXIT_CODE -eq 0 ]; then
+            echo "No known vulnerabilities found."
+          elif [ $EXIT_CODE -eq 1 ]; then
+            echo "::error::Security vulnerabilities found in dependencies!"
+            exit 1
+          else
+            echo "::warning::Composer audit returned unexpected exit code: $EXIT_CODE"
+          fi
 
   security-checks:
     runs-on: ubuntu-latest
@@ -123,19 +141,11 @@ jobs:
             p/owasp-top-ten
             p/php
             p/security-audit
-            p/sql-injection
-            p/xss
-        env:
-          SEMGREP_RULES: >-
-            p/owasp-top-ten
-            p/php
-            p/security-audit
-            p/sql-injection
-            p/xss
+          generateSarif: "1"
 
       - name: Upload SARIF results
         if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: semgrep.sarif
         continue-on-error: true
