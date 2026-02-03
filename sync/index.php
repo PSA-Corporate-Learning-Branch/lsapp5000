@@ -17,10 +17,13 @@ $messageType = '';
 // Check for redirect parameters
 if (isset($_GET['processed']) && $_GET['processed'] == '1') {
     $messageType = $_GET['result'] ?? 'success';
+    // Validate messageType against allowed Bootstrap alert classes
+    $allowedTypes = ['success', 'danger', 'warning', 'info', 'primary', 'secondary'];
+    $messageType = in_array($messageType, $allowedTypes, true) ? $messageType : 'info';
     if ($messageType === 'success') {
-        $message = "✅ Files uploaded and synchronization completed successfully! Check the log files below for details.";
+        $message = "Files uploaded and synchronization completed successfully! Check the log files below for details.";
     } else {
-        $message = "❌ Synchronization completed with errors. Check the log files below for details.";
+        $message = "Synchronization completed with errors. Check the log files below for details.";
     }
 }
 

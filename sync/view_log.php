@@ -20,9 +20,18 @@ if (!preg_match('/^sync_log_\d{4}-\d{2}-\d{2}_\d{6}\.txt$/', $filename)) {
 
 $filepath = SYNC_LOGS_DIR . $filename;
 
-if (!file_exists($filepath)) {
+// Verify the file exists and is within the allowed directory (prevent path traversal)
+$realPath = realpath($filepath);
+$realLogsDir = realpath(SYNC_LOGS_DIR);
+
+if ($realPath === false || $realLogsDir === false) {
     http_response_code(404);
     die('Log file not found');
+}
+
+if (strpos($realPath, $realLogsDir) !== 0) {
+    http_response_code(403);
+    die('Access denied');
 }
 
 // Serve the file as plain text
