@@ -520,23 +520,23 @@ button:hover {
         flex-direction: column;
         align-items: stretch;
     }
-    
+
     .filter-group {
         width: 100%;
     }
-    
+
     .course-table,
     .classes-table {
         font-size: 14px;
     }
-    
+
     .course-table th,
     .classes-table th,
     .course-table td,
     .classes-table td {
         padding: 8px;
     }
-    
+
     .detail-table th {
         width: 120px;
     }

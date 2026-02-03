@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Development router for PHP built-in server
  * Simulates REMOTE_USER for local development

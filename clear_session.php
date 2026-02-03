@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Clear Session Utility
  * Use this to force clear your session during development
@@ -12,9 +13,14 @@ $_SESSION = [];
 // Clear session cookie as well
 if (ini_get("session.use_cookies")) {
     $params = session_get_cookie_params();
-    setcookie(session_name(), '', time() - 42000,
-        $params["path"], $params["domain"],
-        $params["secure"], $params["httponly"]
+    setcookie(
+        session_name(),
+        '',
+        time() - 42000,
+        $params["path"],
+        $params["domain"],
+        $params["secure"],
+        $params["httponly"]
     );
 }
 

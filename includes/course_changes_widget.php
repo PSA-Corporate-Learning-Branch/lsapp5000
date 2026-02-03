@@ -6,7 +6,8 @@
  * Usage: include this file and call renderCourseChangesWidget($db, $courseId)
  */
 
-function renderCourseChangesWidget($db, $courseId, $limit = 5) {
+function renderCourseChangesWidget($db, $courseId, $limit = 5)
+{
     $stmt = $db->prepare("
         SELECT
             cc.*,
@@ -41,12 +42,12 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5) {
         </div>
         <div class="card-body">
             <div class="timeline">
-                <?php foreach ($changes as $change): ?>
+                <?php foreach ($changes as $change) : ?>
                     <div class="timeline-item mb-3">
                         <div class="d-flex align-items-start">
                             <div class="flex-shrink-0">
                                 <?php
-                                $iconClass = match($change['change_type']) {
+                                $iconClass = match ($change['change_type']) {
                                     'new' => 'bi-plus-circle text-success',
                                     'updated' => 'bi-pencil-square text-primary',
                                     'reactivated' => 'bi-arrow-clockwise text-info',
@@ -54,7 +55,7 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5) {
                                     'persisted_inactive' => 'bi-pause-circle text-secondary',
                                     default => 'bi-circle text-muted'
                                 };
-                                ?>
+    ?>
                                 <i class="<?= $iconClass ?> fs-5"></i>
                             </div>
                             <div class="flex-grow-1 ms-3">
@@ -67,7 +68,7 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5) {
                                     </small>
                                 </div>
 
-                                <?php if ($change['field_name']): ?>
+                                <?php if ($change['field_name']) : ?>
                                     <div class="mb-2">
                                         <span class="badge bg-secondary-subtle text-secondary-emphasis">
                                             <?= htmlspecialchars($change['field_name']) ?>
@@ -75,7 +76,7 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5) {
                                     </div>
                                 <?php endif; ?>
 
-                                <?php if ($change['old_value'] && $change['new_value'] && $change['old_value'] !== $change['new_value']): ?>
+                                <?php if ($change['old_value'] && $change['new_value'] && $change['old_value'] !== $change['new_value']) : ?>
                                     <div class="change-details">
                                         <div class="row">
                                             <div class="col-6">
@@ -94,7 +95,7 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5) {
                                     </div>
                                 <?php endif; ?>
 
-                                <?php if ($change['change_reason']): ?>
+                                <?php if ($change['change_reason']) : ?>
                                     <div class="mt-2">
                                         <small class="text-muted">
                                             <i class="bi bi-info-circle me-1"></i>

@@ -34,7 +34,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
-            <?php if (!empty($changeRequests)): ?>
+            <?php if (!empty($changeRequests)) : ?>
                 <div class="card">
                     <div class="card-body">
                         <!-- Search input will be added here by JavaScript -->
@@ -53,20 +53,20 @@ include __DIR__ . '/../includes/header.php';
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($changeRequests as $request): ?>
+                                    <?php foreach ($changeRequests as $request) : ?>
                                     <tr>
                                         <td>
                                             <code><?= htmlspecialchars($request['changeid']) ?></code>
-                                            <?php if ($request['urgent']): ?>
+                                            <?php if ($request['urgent']) : ?>
                                                 <span class="badge bg-danger ms-1">Urgent</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if ($request['CourseName']): ?>
+                                            <?php if ($request['CourseName']) : ?>
                                                 <a href="../course_view.php?id=<?= htmlspecialchars($request['courseid']) ?>" class="text-decoration-none">
                                                     <?= htmlspecialchars($request['CourseName']) ?>
                                                 </a>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                                 <span class="text-body-secondary">Unknown Course</span>
                                             <?php endif; ?>
                                         </td>
@@ -77,27 +77,27 @@ include __DIR__ . '/../includes/header.php';
                                         </td>
                                         <td>
                                             <?php
-                                            $scopeClass = match($request['scope']) {
+                                            $scopeClass = match ($request['scope']) {
                                                 'Minor' => 'bg-success',
                                                 'Moderate' => 'bg-warning',
                                                 'Major' => 'bg-danger',
                                                 default => 'bg-secondary-subtle text-body-emphasis'
                                             };
-                                            ?>
+    ?>
                                             <span class="badge <?= $scopeClass ?>">
                                                 <?= htmlspecialchars($request['scope'] ?: 'Unknown') ?>
                                             </span>
                                         </td>
                                         <td>
                                             <?php
-                                            $statusClass = match($request['progress']) {
+                                            $statusClass = match ($request['progress']) {
                                                 'In Progress' => 'bg-warning',
                                                 'In Review' => 'bg-info',
                                                 'Ready to Publish' => 'bg-primary',
                                                 'Closed' => 'bg-success',
                                                 default => 'bg-secondary-subtle text-body-emphasis'
                                             };
-                                            ?>
+    ?>
                                             <span class="badge <?= $statusClass ?>">
                                                 <?= htmlspecialchars($request['progress'] ?: 'Not Started') ?>
                                             </span>
@@ -106,9 +106,9 @@ include __DIR__ . '/../includes/header.php';
                                             <?= htmlspecialchars($request['assign_to'] ?: '—') ?>
                                         </td>
                                         <td>
-                                            <?php if ($request['date_created']): ?>
+                                            <?php if ($request['date_created']) : ?>
                                                 <?= date('M j, Y', $request['date_created']) ?>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                                 <span class="text-body-secondary">—</span>
                                             <?php endif; ?>
                                         </td>
@@ -129,7 +129,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                 </div>
-            <?php else: ?>
+            <?php else : ?>
                 <div class="card">
                     <div class="card-body text-center py-5">
                         <h5 class="text-body-secondary mb-3">No change requests found</h5>

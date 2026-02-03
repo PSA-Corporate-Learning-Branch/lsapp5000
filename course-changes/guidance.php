@@ -116,7 +116,7 @@ include __DIR__ . '/../includes/header.php';
                     <h1>Guidance Management</h1>
                     <p class="text-body-secondary mb-0">Manage guidance content for change request categories</p>
                 </div>
-                <?php if (!$editCategory): ?>
+                <?php if (!$editCategory) : ?>
                     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createModal">
                         Add New Category
                     </button>
@@ -124,7 +124,7 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Messages -->
-            <?php if ($message): ?>
+            <?php if ($message) : ?>
             <div class="alert alert-<?= $messageType ?> alert-dismissible fade show" role="alert">
                 <?= htmlspecialchars($message) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -132,7 +132,7 @@ include __DIR__ . '/../includes/header.php';
             <?php endif; ?>
 
             <!-- Edit Form (shown when editing) -->
-            <?php if ($editCategory): ?>
+            <?php if ($editCategory) : ?>
             <div class="card mb-4">
                 <div class="card-header">
                     <h5 class="mb-0">Edit Category: <?= htmlspecialchars($editCategory['category']) ?></h5>
@@ -191,9 +191,9 @@ include __DIR__ . '/../includes/header.php';
                     <h5 class="mb-0">Guidance Categories</h5>
                 </div>
                 <div class="card-body">
-                    <?php if (empty($categories)): ?>
+                    <?php if (empty($categories)) : ?>
                         <p class="text-body-secondary text-center py-4">No guidance categories found.</p>
-                    <?php else: ?>
+                    <?php else : ?>
                         <div class="table-responsive">
                             <table class="table">
                                 <thead>
@@ -205,21 +205,21 @@ include __DIR__ . '/../includes/header.php';
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($categories as $category): ?>
+                                    <?php foreach ($categories as $category) : ?>
                                     <tr>
                                         <td>
                                             <strong><?= htmlspecialchars($category['category']) ?></strong>
-                                            <?php if ($category['guidance']): ?>
+                                            <?php if ($category['guidance']) : ?>
                                                 <br><small class="text-body-secondary">Has guidance content</small>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                                 <br><small class="text-warning">No guidance content</small>
                                             <?php endif; ?>
                                         </td>
                                         <td><?= $category['sort_order'] ?></td>
                                         <td>
-                                            <?php if ($category['active']): ?>
+                                            <?php if ($category['active']) : ?>
                                                 <span class="badge bg-success">Active</span>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                                 <span class="badge bg-secondary">Inactive</span>
                                             <?php endif; ?>
                                         </td>

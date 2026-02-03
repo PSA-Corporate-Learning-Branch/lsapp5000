@@ -21,7 +21,7 @@ if ($search) {
 $whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
 // Sorting
-$orderBy = match($sortOrder) {
+$orderBy = match ($sortOrder) {
     'recent' => 'id DESC',
     default => 'name ASC'
 };
@@ -38,7 +38,7 @@ $partnerContacts = [];
 if (!empty($partners)) {
     $partnerIds = array_column($partners, 'id');
     $placeholders = str_repeat('?,', count($partnerIds) - 1) . '?';
-    
+
     // Get course counts
     $courseCountQuery = "
         SELECT 
@@ -49,15 +49,15 @@ if (!empty($partners)) {
         WHERE LearningHubPartner IN ($placeholders)
         GROUP BY LearningHubPartner
     ";
-    
+
     $courseStmt = $db->prepare($courseCountQuery);
     $courseStmt->execute($partnerIds);
     $courseCounts = $courseStmt->fetchAll();
-    
+
     foreach ($courseCounts as $count) {
         $partnerCourses[$count['partner_id']] = $count;
     }
-    
+
     // Get partner contacts
     $contactQuery = "
         SELECT *
@@ -65,11 +65,11 @@ if (!empty($partners)) {
         WHERE partner_id IN ($placeholders)
         ORDER BY partner_id, name
     ";
-    
+
     $contactStmt = $db->prepare($contactQuery);
     $contactStmt->execute($partnerIds);
     $contacts = $contactStmt->fetchAll();
-    
+
     foreach ($contacts as $contact) {
         $partnerContacts[$contact['partner_id']][] = $contact;
     }
@@ -79,7 +79,7 @@ if (!empty($partners)) {
 $parsedown = new Parsedown();
 
 $page_title = 'Learning Partners';
-include 'includes/header.php'; 
+include 'includes/header.php';
 ?>
     <div class="container-fluid">
         <div class="row">
@@ -127,7 +127,7 @@ include 'includes/header.php';
                     </div>
                 </div>
 
-                <?php if (count($partners) > 0): ?>
+                <?php if (count($partners) > 0) : ?>
                     <div class="table-responsive">
                         <table class="table table-hover">
                             <thead>
@@ -140,13 +140,13 @@ include 'includes/header.php';
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($partners as $partner): ?>
+                                <?php foreach ($partners as $partner) : ?>
                                 <tr>
                                     <td>
                                         <a href="partner_view.php?id=<?= $partner['id'] ?>" class="text-decoration-none">
                                             <strong><?= htmlspecialchars($partner['name']) ?></strong>
                                         </a>
-                                        <?php if (isset($partnerContacts[$partner['id']]) && count($partnerContacts[$partner['id']]) > 0): ?>
+                                        <?php if (isset($partnerContacts[$partner['id']]) && count($partnerContacts[$partner['id']]) > 0) : ?>
                                             <br>
                                             <small class="text-body-secondary">
                                                 <?= count($partnerContacts[$partner['id']]) ?> contact<?= count($partnerContacts[$partner['id']]) !== 1 ? 's' : '' ?>
@@ -154,33 +154,33 @@ include 'includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <?php if ($partner['employee_facing_contact']): ?>
-                                            <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)): ?>
+                                        <?php if ($partner['employee_facing_contact']) : ?>
+                                            <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)) : ?>
                                                 <a href="mailto:<?= htmlspecialchars($partner['employee_facing_contact']) ?>" class="text-decoration-none">
                                                     <?= htmlspecialchars($partner['employee_facing_contact']) ?>
                                                 </a>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                                 <?= htmlspecialchars($partner['employee_facing_contact']) ?>
                                             <?php endif; ?>
-                                        <?php else: ?>
+                                        <?php else : ?>
                                             <span class="text-body-secondary">—</span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-center">
-                                        <?php if (isset($partnerCourses[$partner['id']])): ?>
+                                        <?php if (isset($partnerCourses[$partner['id']])) : ?>
                                             <span class="badge bg-primary">
                                                 <?= $partnerCourses[$partner['id']]['course_count'] ?>
                                             </span>
-                                        <?php else: ?>
+                                        <?php else : ?>
                                             <span class="badge bg-secondary-subtle text-body-emphasis">0</span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-center">
-                                        <?php if (isset($partnerCourses[$partner['id']])): ?>
+                                        <?php if (isset($partnerCourses[$partner['id']])) : ?>
                                             <span class="badge bg-success">
                                                 <?= $partnerCourses[$partner['id']]['active_count'] ?>
                                             </span>
-                                        <?php else: ?>
+                                        <?php else : ?>
                                             <span class="badge bg-secondary-subtle text-body-emphasis">0</span>
                                         <?php endif; ?>
                                     </td>
@@ -188,7 +188,7 @@ include 'includes/header.php';
                                         <a href="partner_view.php?id=<?= $partner['id'] ?>" class="btn btn-outline-primary btn-sm me-1">
                                             View
                                         </a>
-                                        <?php if ($partner['link']): ?>
+                                        <?php if ($partner['link']) : ?>
                                             <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" class="btn btn-primary btn-sm">
                                                 Hub
                                             </a>
@@ -199,7 +199,7 @@ include 'includes/header.php';
                             </tbody>
                         </table>
                     </div>
-                <?php else: ?>
+                <?php else : ?>
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body text-center py-5">
                             <h5 class="text-body-secondary mb-3">No partners found</h5>

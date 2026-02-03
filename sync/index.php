@@ -1,4 +1,5 @@
 <?php
+
 /**
  * ELM Course Synchronization Interface
  * Upload and process CSV files for course synchronization
@@ -90,7 +91,7 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Messages -->
-            <?php if ($message): ?>
+            <?php if ($message) : ?>
             <div class="alert alert-<?= $messageType ?> alert-dismissible fade show" role="alert">
                 <?= nl2br(htmlspecialchars($message)) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -152,9 +153,9 @@ include __DIR__ . '/../includes/header.php';
                                         <tr>
                                             <td><small>Keywords CSV</small></td>
                                             <td>
-                                                <?php if ($keywordsExists): ?>
+                                                <?php if ($keywordsExists) : ?>
                                                     <span class="badge bg-success">✓ Ready</span>
-                                                <?php else: ?>
+                                                <?php else : ?>
                                                     <span class="badge bg-danger">✗ Missing</span>
                                                 <?php endif; ?>
                                             </td>
@@ -164,9 +165,9 @@ include __DIR__ . '/../includes/header.php';
                                         <tr>
                                             <td><small>Catalog CSV</small></td>
                                             <td>
-                                                <?php if ($catalogExists): ?>
+                                                <?php if ($catalogExists) : ?>
                                                     <span class="badge bg-success">✓ Ready</span>
-                                                <?php else: ?>
+                                                <?php else : ?>
                                                     <span class="badge bg-danger">✗ Missing</span>
                                                 <?php endif; ?>
                                             </td>
@@ -176,9 +177,9 @@ include __DIR__ . '/../includes/header.php';
                                         <tr>
                                             <td><small>Intermediate CSV</small></td>
                                             <td>
-                                                <?php if ($intermediateExists): ?>
+                                                <?php if ($intermediateExists) : ?>
                                                     <span class="badge bg-info">📄 Generated</span>
-                                                <?php else: ?>
+                                                <?php else : ?>
                                                     <span class="badge bg-secondary">⏳ Pending</span>
                                                 <?php endif; ?>
                                             </td>
@@ -220,7 +221,7 @@ include __DIR__ . '/../includes/header.php';
                                             🔄 Run Stage 1
                                         </button>
                                     </form>
-                                    <?php if (!($keywordsExists && $catalogExists)): ?>
+                                    <?php if (!($keywordsExists && $catalogExists)) : ?>
                                         <div class="mt-2">
                                             <small class="text-muted">Upload CSV files first</small>
                                         </div>
@@ -248,7 +249,7 @@ include __DIR__ . '/../includes/header.php';
                                             🔄 Run Stage 2
                                         </button>
                                     </form>
-                                    <?php if (!$intermediateExists): ?>
+                                    <?php if (!$intermediateExists) : ?>
                                         <div class="mt-2">
                                             <small class="text-muted">Run Stage 1 first</small>
                                         </div>
@@ -276,7 +277,7 @@ include __DIR__ . '/../includes/header.php';
                                             🚀 Run Complete Sync
                                         </button>
                                     </form>
-                                    <?php if (!($keywordsExists && $catalogExists)): ?>
+                                    <?php if (!($keywordsExists && $catalogExists)) : ?>
                                         <div class="mt-2">
                                             <small class="text-muted">Upload CSV files first</small>
                                         </div>
@@ -300,11 +301,11 @@ include __DIR__ . '/../includes/header.php';
                         rsort($logFiles); // Most recent first
                         $logFiles = array_slice($logFiles, 0, 5); // Show only last 5
 
-                        if (empty($logFiles)): ?>
+                        if (empty($logFiles)) : ?>
                             <p class="text-muted">No log files found.</p>
-                        <?php else: ?>
+                        <?php else : ?>
                             <div class="list-group">
-                                <?php foreach ($logFiles as $logFile): ?>
+                                <?php foreach ($logFiles as $logFile) : ?>
                                     <?php
                                     $filename = basename($logFile);
                                     $filesize = formatBytes(filesize($logFile));
@@ -342,7 +343,8 @@ function showProcessing(button) {
 <?php
 // Helper Functions
 
-function handleFileUpload() {
+function handleFileUpload()
+{
     // Ensure sync directory exists
     ensureDirectoryExists(SYNC_DIR);
 
@@ -375,7 +377,8 @@ function handleFileUpload() {
     return implode("\n", $messages);
 }
 
-function runProcessing() {
+function runProcessing()
+{
     $output = [];
     $returnCode = 0;
 
@@ -390,7 +393,8 @@ function runProcessing() {
     }
 }
 
-function runSynchronization() {
+function runSynchronization()
+{
     $output = [];
     $returnCode = 0;
 
@@ -405,7 +409,8 @@ function runSynchronization() {
     }
 }
 
-function runCompleteWorkflow() {
+function runCompleteWorkflow()
+{
     $messages = [];
 
     // Stage 1: Processing
@@ -435,8 +440,11 @@ function runCompleteWorkflow() {
     return implode("\n", $messages);
 }
 
-function formatBytes($size) {
-    if ($size === 0) return '0 B';
+function formatBytes($size)
+{
+    if ($size === 0) {
+        return '0 B';
+    }
     $units = ['B', 'KB', 'MB', 'GB'];
     $i = (int)floor(log($size, 1024));
     return round($size / pow(1024, $i), 2) . ' ' . $units[$i];

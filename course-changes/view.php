@@ -90,11 +90,11 @@ include __DIR__ . '/../includes/header.php';
                     <div class="d-flex justify-content-between align-items-start mb-3">
                         <div>
                             <h1 class="mb-1">
-                                <?php if ($request['CourseName']): ?>
+                                <?php if ($request['CourseName']) : ?>
                                     <a href="../course_view.php?id=<?= htmlspecialchars($request['CourseID']) ?>" class="text-decoration-none">
                                         <?= htmlspecialchars($request['CourseName']) ?>
                                     </a>
-                                <?php else: ?>
+                                <?php else : ?>
                                     Change Request
                                 <?php endif; ?>
                             </h1>
@@ -102,10 +102,10 @@ include __DIR__ . '/../includes/header.php';
                             <p class="text-body-secondary mb-0">ID: <code><?= htmlspecialchars($request['changeid']) ?></code></p>
                         </div>
                         <div class="d-flex gap-2">
-                            <?php if ($request['urgent']): ?>
+                            <?php if ($request['urgent']) : ?>
                                 <span class="badge bg-danger">Urgent</span>
                             <?php endif; ?>
-                            <?php if ($request['approval_status']): ?>
+                            <?php if ($request['approval_status']) : ?>
                                 <span class="badge bg-primary"><?= htmlspecialchars($request['approval_status']) ?></span>
                             <?php endif; ?>
                         </div>
@@ -116,7 +116,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Scope:</strong><br>
                                 <?php
-                                $scopeClass = match($request['scope']) {
+                                $scopeClass = match ($request['scope']) {
                                     'Minor' => 'bg-success',
                                     'Moderate' => 'bg-warning',
                                     'Major' => 'bg-danger',
@@ -132,12 +132,12 @@ include __DIR__ . '/../includes/header.php';
                         <div class="col-md-4">
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Assigned To:</strong><br>
-                                <?php if ($request['assign_to']): ?>
+                                <?php if ($request['assign_to']) : ?>
                                     <span class="badge bg-primary"><?= htmlspecialchars($request['assign_to']) ?></span>
                                     <button class="btn btn-sm btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
                                         Claim
                                     </button>
-                                <?php else: ?>
+                                <?php else : ?>
                                     <span class="text-body-secondary">Unassigned</span>
                                     <button class="btn btn-sm btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
                                         Claim
@@ -150,7 +150,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Progress:</strong><br>
                                 <?php
-                                $statusClass = match($request['progress']) {
+                                $statusClass = match ($request['progress']) {
                                     'In Progress' => 'bg-warning',
                                     'In Review' => 'bg-info',
                                     'Ready to Publish' => 'bg-primary',
@@ -161,7 +161,7 @@ include __DIR__ . '/../includes/header.php';
                                 <span id="progress-badge" class="badge <?= $statusClass ?>">
                                     <?= htmlspecialchars($request['progress'] ?: 'Not Started') ?>
                                 </span>
-                                <?php if ($request['progress'] !== 'Closed'): ?>
+                                <?php if ($request['progress'] !== 'Closed') : ?>
                                     <button class="btn btn-sm btn-success ms-2" id="progress-button"
                                             data-changeid="<?= htmlspecialchars($request['changeid']) ?>"
                                             data-progress="<?= htmlspecialchars($request['progress'] ?: 'Not Started') ?>">
@@ -176,7 +176,7 @@ include __DIR__ . '/../includes/header.php';
                         <?= $parsedown->text(htmlspecialchars($request['description'])) ?>
                     </div>
 
-                    <?php if ($request['crm_ticket_reference']): ?>
+                    <?php if ($request['crm_ticket_reference']) : ?>
                         <div class="mb-3">
                             <strong class="text-body-secondary">CRM Ticket Reference:</strong><br>
                             <a href="https://rightnow.gov.bc.ca" target="_blank" rel="noopener">
@@ -187,11 +187,11 @@ include __DIR__ . '/../includes/header.php';
 
                     <div class="row mt-4">
                         <div class="col-md-6">
-                            <?php if ($request['date_created']): ?>
+                            <?php if ($request['date_created']) : ?>
                                 <div class="mb-2">
                                     <strong class="text-body-secondary">Created:</strong><br>
                                     <?= date('F j, Y g:i A', $request['date_created']) ?>
-                                    <?php if ($request['created_by']): ?>
+                                    <?php if ($request['created_by']) : ?>
                                         by <?= htmlspecialchars($request['created_by']) ?>
                                     <?php endif; ?>
                                 </div>
@@ -199,7 +199,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
 
                         <div class="col-md-6">
-                            <?php if ($request['date_modified']): ?>
+                            <?php if ($request['date_modified']) : ?>
                                 <div class="mb-2">
                                     <strong class="text-body-secondary">Last Modified:</strong><br>
                                     <?= date('F j, Y g:i A', $request['date_modified']) ?>
@@ -217,14 +217,14 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Links Section -->
-            <?php if (!empty($links)): ?>
+            <?php if (!empty($links)) : ?>
                 <div class="card mb-4">
                     <div class="card-header">
                         <h3 class="mb-0">Links</h3>
                     </div>
                     <div class="card-body">
                         <ul class="list-group list-group-flush">
-                            <?php foreach ($links as $link): ?>
+                            <?php foreach ($links as $link) : ?>
                                 <li class="list-group-item">
                                     <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener noreferrer">
                                         <?= htmlspecialchars($link['description'] ?: $link['url']) ?>
@@ -237,14 +237,14 @@ include __DIR__ . '/../includes/header.php';
             <?php endif; ?>
 
             <!-- Files Section -->
-            <?php if (!empty($files)): ?>
+            <?php if (!empty($files)) : ?>
                 <div class="card mb-4">
                     <div class="card-header">
                         <h3 class="mb-0">Uploaded Files</h3>
                     </div>
                     <div class="card-body">
                         <ul class="list-group list-group-flush">
-                            <?php foreach ($files as $file): ?>
+                            <?php foreach ($files as $file) : ?>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <div>
                                         <a href="../uploads/course-changes/<?= htmlspecialchars($file['filename']) ?>" target="_blank">
@@ -253,7 +253,7 @@ include __DIR__ . '/../includes/header.php';
                                         <br>
                                         <small class="text-body-secondary">
                                             Uploaded <?= date('M j, Y g:i A', $file['uploaded_at']) ?>
-                                            <?php if ($file['uploaded_by']): ?>
+                                            <?php if ($file['uploaded_by']) : ?>
                                                 by <?= htmlspecialchars($file['uploaded_by']) ?>
                                             <?php endif; ?>
                                         </small>
@@ -269,7 +269,7 @@ include __DIR__ . '/../includes/header.php';
         <!-- Sidebar -->
         <div class="col-lg-4">
             <!-- Guidance -->
-            <?php if (!empty($guidance)): ?>
+            <?php if (!empty($guidance)) : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h5 class="mb-0">Guidance</h5>
@@ -279,7 +279,7 @@ include __DIR__ . '/../includes/header.php';
                         <?= $parsedown->text($guidance) ?>
                     </div>
                 </div>
-            <?php else: ?>
+            <?php else : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h5 class="mb-0">Guidance</h5>
@@ -311,13 +311,13 @@ include __DIR__ . '/../includes/header.php';
 
                     <!-- Display comments from timeline -->
                     <?php
-                    $comments = array_filter($timeline, function($entry) {
+                    $comments = array_filter($timeline, function ($entry) {
                         return $entry['field'] === 'comment';
                     });
                     ?>
-                    <?php if (!empty($comments)): ?>
+                    <?php if (!empty($comments)) : ?>
                         <div class="mt-3">
-                            <?php foreach ($comments as $comment): ?>
+                            <?php foreach ($comments as $comment) : ?>
                                 <div class="border-bottom pb-2 mb-2">
                                     <strong><?= htmlspecialchars($comment['changed_by']) ?>:</strong>
                                     <div class="mt-1"><?= nl2br(htmlspecialchars($comment['new_value'])) ?></div>
@@ -332,27 +332,27 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Timeline -->
-            <?php if (!empty($timeline)): ?>
+            <?php if (!empty($timeline)) : ?>
                 <div class="card">
                     <div class="card-header">
                         <h5 class="mb-0">Timeline</h5>
                     </div>
                     <div class="card-body">
-                        <?php foreach ($timeline as $entry): ?>
-                            <?php if ($entry['field'] !== 'comment'): ?>
+                        <?php foreach ($timeline as $entry) : ?>
+                            <?php if ($entry['field'] !== 'comment') : ?>
                                 <div class="border-bottom pb-2 mb-2">
                                     <div class="fw-bold"><?= htmlspecialchars(ucwords(str_replace('_', ' ', $entry['field']))) ?></div>
-                                    <?php if ($entry['previous_value'] && $entry['new_value']): ?>
+                                    <?php if ($entry['previous_value'] && $entry['new_value']) : ?>
                                         <div class="small">
                                             <span class="text-body-secondary">From:</span> <?= htmlspecialchars($entry['previous_value']) ?><br>
                                             <span class="text-body-secondary">To:</span> <?= htmlspecialchars($entry['new_value']) ?>
                                         </div>
-                                    <?php else: ?>
+                                    <?php else : ?>
                                         <div class="small"><?= htmlspecialchars($entry['new_value']) ?></div>
                                     <?php endif; ?>
                                     <div class="text-body-secondary small">
                                         <?= date('M j, Y g:i A', $entry['changed_at']) ?>
-                                        <?php if ($entry['changed_by']): ?>
+                                        <?php if ($entry['changed_by']) : ?>
                                             by <?= htmlspecialchars($entry['changed_by']) ?>
                                         <?php endif; ?>
                                     </div>

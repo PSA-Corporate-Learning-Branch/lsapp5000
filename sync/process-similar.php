@@ -1,8 +1,9 @@
-<?php 
+<?php
+
 opcache_reset();
 
-$finalCols = ['Course Code', 'Course Name', 'Course Description', 'Delivery Method', 'Category', 'Learner Group', 
-              'Duration', 'Available Classes', 'Link to ELM Search', 'Course Last Modified', 
+$finalCols = ['Course Code', 'Course Name', 'Course Description', 'Delivery Method', 'Category', 'Learner Group',
+              'Duration', 'Available Classes', 'Link to ELM Search', 'Course Last Modified',
               'Course Owner Org', 'Course ID', 'Keywords', 'Group', 'Audience', 'Topic'];
 
 // Process keywords CSV
@@ -23,8 +24,11 @@ writeCsv('data/courses.csv', $finalCols, $newCourses);
 header('Location: elm-course-sync.php');
 
 // Functions
-function processCsvFile($filename) {
-    if (($handle = fopen($filename, "r")) === false) return [];
+function processCsvFile($filename)
+{
+    if (($handle = fopen($filename, "r")) === false) {
+        return [];
+    }
 
     $csvData = [];
     $columnNames = fgetcsv($handle);
@@ -35,7 +39,8 @@ function processCsvFile($filename) {
     return $csvData;
 }
 
-function mergeKeywords($keywords) {
+function mergeKeywords($keywords)
+{
     $keywordsByCode = [];
     foreach ($keywords as $keyword) {
         $code = $keyword['Course Code'];
@@ -51,7 +56,8 @@ function mergeKeywords($keywords) {
     return $keywordsByCode;
 }
 
-function mergeCourses($courses, $keywordsByCode) {
+function mergeCourses($courses, $keywordsByCode)
+{
     $coursesByCode = [];
 
     // Group courses by Course Code
@@ -133,7 +139,8 @@ function mergeCourses($courses, $keywordsByCode) {
     return $newCourses;
 }
 
-function mapPartnerCode($code) {
+function mapPartnerCode($code)
+{
     $partners = [
         'EMCR' => 'Emergency Management and Climate Readiness',
         'Priorities & Innovation' => 'Leadership, Engagement and Priority Initiatives',
@@ -146,7 +153,8 @@ function mapPartnerCode($code) {
     return $partners[$code] ?? $code;
 }
 
-function buildCourseArray($course, $categories, $learningPartner, $keywords, $group, $audience, $topic) {
+function buildCourseArray($course, $categories, $learningPartner, $keywords, $group, $audience, $topic)
+{
     return [
         $course['Course Code'],
         htmlspecialchars($course['Course Name'], ENT_QUOTES, 'UTF-8'),
@@ -167,7 +175,8 @@ function buildCourseArray($course, $categories, $learningPartner, $keywords, $gr
     ];
 }
 
-function writeCsv($filename, $headers, $data) {
+function writeCsv($filename, $headers, $data)
+{
     $fp = fopen($filename, 'w');
     fputcsv($fp, $headers);
     foreach ($data as $fields) {
@@ -176,12 +185,14 @@ function writeCsv($filename, $headers, $data) {
     fclose($fp);
 }
 
-function trim_all($str, $what = null, $with = ' ') {
+function trim_all($str, $what = null, $with = ' ')
+{
     $what = $what ?? "\\x00-\\x20";
     return trim(preg_replace("/[" . $what . "]+/", $with, $str), $what);
 }
 
-function convertDeliveryMethod($method) {
+function convertDeliveryMethod($method)
+{
     $method = str_replace(
         ['Moodle', 'Virtual', 'Self-Directed', 'Scheduled Learning Activities', 'Self-Paced Learning Activities'],
         'eLearning',
@@ -193,4 +204,3 @@ function convertDeliveryMethod($method) {
     }
     return $method;
 }
-

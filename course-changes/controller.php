@@ -1,12 +1,15 @@
 <?php
+
 require_once __DIR__ . '/../db_connection.php';
 require_once __DIR__ . '/../auth.php';
 
-function generateChangeId() {
+function generateChangeId()
+{
     return 'CHG' . date('Ymd') . '_' . strtoupper(substr(uniqid(), -6));
 }
 
-function addTimelineEntry($changeid, $field, $previousValue, $newValue, $changedBy) {
+function addTimelineEntry($changeid, $field, $previousValue, $newValue, $changedBy)
+{
     global $db;
     $stmt = $db->prepare("
         INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at)
@@ -15,7 +18,8 @@ function addTimelineEntry($changeid, $field, $previousValue, $newValue, $changed
     $stmt->execute([$changeid, $field, $previousValue, $newValue, $changedBy, time()]);
 }
 
-function logFieldChanges($changeid, $newData, $existingData, $changedBy) {
+function logFieldChanges($changeid, $newData, $existingData, $changedBy)
+{
     $trackedFields = ['assign_to', 'crm_ticket_reference', 'category', 'description', 'scope', 'approval_status', 'progress', 'urgent'];
 
     foreach ($trackedFields as $field) {
@@ -34,7 +38,8 @@ function logFieldChanges($changeid, $newData, $existingData, $changedBy) {
     }
 }
 
-function processLinks($changeid, $postData, $existingLinks, $changedBy) {
+function processLinks($changeid, $postData, $existingLinks, $changedBy)
+{
     global $db;
 
     // Clear existing links
@@ -62,7 +67,8 @@ function processLinks($changeid, $postData, $existingLinks, $changedBy) {
     }
 }
 
-function processFiles($changeid, $files, $changedBy) {
+function processFiles($changeid, $files, $changedBy)
+{
     global $db;
     $uploadedFiles = [];
 
@@ -167,7 +173,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['success'] = 'Change request created successfully!';
                 header('Location: view.php?id=' . urlencode($changeId));
                 exit;
-
             } catch (Exception $e) {
                 $db->rollBack();
                 $_SESSION['error'] = 'Error creating change request: ' . $e->getMessage();
@@ -248,7 +253,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['success'] = 'Change request updated successfully!';
                 header('Location: view.php?id=' . urlencode($changeId));
                 exit;
-
             } catch (Exception $e) {
                 $db->rollBack();
                 $_SESSION['error'] = 'Error updating change request: ' . $e->getMessage();
@@ -266,4 +270,3 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: index.php');
     exit;
 }
-?>

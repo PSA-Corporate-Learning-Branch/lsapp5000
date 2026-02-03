@@ -35,19 +35,22 @@ class CsvImportTest extends TestCase
 
     private function createTestCsvFiles(): void
     {
-        file_put_contents($this->testDataDir . 'people.csv',
+        file_put_contents(
+            $this->testDataDir . 'people.csv',
             "IDIR,Role,Name,Email,Status\n" .
             "CSV001,Instructor,CSV Test User 1,csv1@test.com,Active\n" .
             "CSV002,Admin,CSV Test User 2,csv2@test.com,Inactive\n"
         );
 
-        file_put_contents($this->testDataDir . 'venues.csv',
+        file_put_contents(
+            $this->testDataDir . 'venues.csv',
             "VenueID,VenueName,City,Active\n" .
             "101,CSV Venue 1,Victoria,Active\n" .
             "102,CSV Venue 2,Vancouver,Inactive\n"
         );
 
-        file_put_contents($this->testDataDir . 'courses.csv',
+        file_put_contents(
+            $this->testDataDir . 'courses.csv',
             "CourseID,CourseName,Status\n" .
             "CSV_COURSE_1,CSV Test Course 1,Active\n" .
             "CSV_COURSE_2,CSV Test Course 2,Draft\n"
@@ -108,7 +111,8 @@ class CsvImportTest extends TestCase
 
     public function testHandleSpecialCharactersInCsv(): void
     {
-        file_put_contents($this->testDataDir . 'special.csv',
+        file_put_contents(
+            $this->testDataDir . 'special.csv',
             "IDIR,Name\n" .
             'SPEC001,"User with, comma"' . "\n" .
             'SPEC002,"User with ""quotes"""' . "\n"

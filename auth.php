@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Authentication and Authorization System
  *
@@ -19,7 +20,8 @@ require_once 'db_connection.php';
  *
  * @return string|null The username without IDIR prefix, or null if not authenticated
  */
-function getAuthenticatedUser() {
+function getAuthenticatedUser()
+{
     // Check for REMOTE_USER environment variable (set by web server basic auth)
     $remoteUser = $_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? null;
 
@@ -47,7 +49,8 @@ function getAuthenticatedUser() {
  * @param string $idir The IDIR username
  * @return array|false User data array or false if not found
  */
-function getUserData($idir) {
+function getUserData($idir)
+{
     global $db;
 
     if (!$idir) {
@@ -71,7 +74,8 @@ function getUserData($idir) {
  *
  * @return bool True if authenticated, false otherwise
  */
-function isAuthenticated() {
+function isAuthenticated()
+{
     $username = getAuthenticatedUser();
 
     // Check if REMOTE_USER has changed (user switched)
@@ -109,7 +113,8 @@ function isAuthenticated() {
  *
  * @return bool True if user is a super user, false otherwise
  */
-function isSuperUser() {
+function isSuperUser()
+{
     if (!isAuthenticated()) {
         return false;
     }
@@ -127,7 +132,8 @@ function isSuperUser() {
  *
  * @return array|null User data or null if not authenticated
  */
-function getCurrentUser() {
+function getCurrentUser()
+{
     if (!isAuthenticated()) {
         return null;
     }
@@ -142,7 +148,8 @@ function getCurrentUser() {
  * @param bool $requireSuper If true, requires super user access
  * @return void
  */
-function requireAuth($requireSuper = false) {
+function requireAuth($requireSuper = false)
+{
     if (!isAuthenticated()) {
         // Clear any stale session data
         session_destroy();
@@ -166,7 +173,8 @@ function requireAuth($requireSuper = false) {
  * @param string $message Error message
  * @return void
  */
-function showAccessDenied($title = "Access Denied", $message = "You do not have permission to access this resource.") {
+function showAccessDenied($title = "Access Denied", $message = "You do not have permission to access this resource.")
+{
     http_response_code(403);
     ?>
     <!DOCTYPE html>
@@ -199,7 +207,7 @@ function showAccessDenied($title = "Access Denied", $message = "You do not have 
                         <div class="card-body">
                             <p class="mb-3"><?= htmlspecialchars($message) ?></p>
 
-                            <?php if (!isAuthenticated()): ?>
+                            <?php if (!isAuthenticated()) : ?>
                                 <div class="alert alert-info">
                                     <strong>Note:</strong> The system expects authentication via the REMOTE_USER environment variable in the format "IDIR\username".
                                 </div>
@@ -210,7 +218,7 @@ function showAccessDenied($title = "Access Denied", $message = "You do not have 
                                 <button onclick="window.history.back()" class="btn btn-outline-secondary">Go Back</button>
                             </div>
                         </div>
-                        <?php if (isAuthenticated()): ?>
+                        <?php if (isAuthenticated()) : ?>
                             <div class="card-footer text-body-secondary">
                                 Logged in as: <?= htmlspecialchars($_SESSION['user_idir'] ?? 'Unknown') ?>
                             </div>
@@ -231,7 +239,8 @@ function showAccessDenied($title = "Access Denied", $message = "You do not have 
  * @param string $testUser Test user in format "IDIR\username"
  * @return void
  */
-function setTestUser($testUser) {
+function setTestUser($testUser)
+{
     if (!isset($_SERVER['REMOTE_USER'])) {
         $_SESSION['dev_remote_user'] = $testUser;
     }
@@ -242,7 +251,8 @@ function setTestUser($testUser) {
  *
  * @return void
  */
-function clearTestUser() {
+function clearTestUser()
+{
     unset($_SESSION['dev_remote_user']);
 }
 
@@ -251,7 +261,8 @@ function clearTestUser() {
  *
  * @return array Authentication status details
  */
-function getAuthStatus() {
+function getAuthStatus()
+{
     return [
         'authenticated' => isAuthenticated(),
         'username' => $_SESSION['user_idir'] ?? null,
@@ -267,7 +278,8 @@ function getAuthStatus() {
  *
  * @return string The CSRF token
  */
-function generateCSRFToken() {
+function generateCSRFToken()
+{
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
@@ -280,7 +292,8 @@ function generateCSRFToken() {
  * @param string $token The token to verify
  * @return bool True if valid, false otherwise
  */
-function verifyCSRFToken($token) {
+function verifyCSRFToken($token)
+{
     if (empty($token) || empty($_SESSION['csrf_token'])) {
         return false;
     }
@@ -294,7 +307,8 @@ function verifyCSRFToken($token) {
  * @param string $token The token to verify (defaults to $_POST['csrf_token'])
  * @return void
  */
-function requireCSRFToken($token = null) {
+function requireCSRFToken($token = null)
+{
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         return;
     }
@@ -315,6 +329,7 @@ function requireCSRFToken($token = null) {
  *
  * @return string HTML input field with CSRF token
  */
-function csrfField() {
+function csrfField()
+{
     return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(generateCSRFToken()) . '">';
 }

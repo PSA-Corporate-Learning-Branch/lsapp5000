@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<ruleset name="CourseManagement">
+    <description>PHP CodeSniffer configuration for Course Management System</description>
+
+    <!-- Paths to check -->
+    <file>.</file>
+
+    <!-- Exclude vendor, storage, and third-party -->
+    <exclude-pattern>vendor/*</exclude-pattern>
+    <exclude-pattern>storage/*</exclude-pattern>
+    <exclude-pattern>node_modules/*</exclude-pattern>
+    <exclude-pattern>legacy-data/*</exclude-pattern>
+    <exclude-pattern>Parsedown.php</exclude-pattern>
+
+    <!-- Exclude pure HTML files (no PHP code) -->
+    <exclude-pattern>color-test.php</exclude-pattern>
+    <exclude-pattern>minimal-color-test.php</exclude-pattern>
+    <exclude-pattern>includes/footer.php</exclude-pattern>
+
+    <!-- Use PSR-12 as the base standard -->
+    <rule ref="PSR12">
+        <!-- Allow side effects in files (common in PHP apps that output HTML) -->
+        <exclude name="PSR1.Files.SideEffects"/>
+
+        <!-- Allow non-namespaced code (traditional PHP structure) -->
+        <exclude name="PSR1.Classes.ClassDeclaration.MissingNamespace"/>
+
+        <!-- Allow alternative control structures (if/endif) used in templates -->
+        <exclude name="PSR12.ControlStructures.ControlStructureSpacing"/>
+    </rule>
+
+    <!-- Line length - allow longer lines for HTML/templates -->
+    <rule ref="Generic.Files.LineLength">
+        <properties>
+            <property name="lineLimit" value="200"/>
+            <property name="absoluteLineLimit" value="0"/>
+        </properties>
+    </rule>
+
+    <!-- Require short array syntax [] instead of array() -->
+    <rule ref="Generic.Arrays.DisallowLongArraySyntax"/>
+
+    <!-- Show progress and sniff codes in output -->
+    <arg value="ps"/>
+
+    <!-- Don't fail on warnings (only errors) -->
+    <arg value="n"/>
+</ruleset>

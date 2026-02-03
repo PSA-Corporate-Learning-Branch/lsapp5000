@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Database Wipe Script
  * Completely wipes all database tables for a clean slate
@@ -90,7 +91,6 @@ try {
             echo "  ✓ Wiped table '$table': $rowsDeleted rows deleted\n";
             $deletedRows += $beforeCount;
             $deletedTables++;
-
         } catch (PDOException $e) {
             echo "  ❌ Error wiping table '$table': " . $e->getMessage() . "\n";
         }
@@ -152,7 +152,6 @@ try {
     echo "  → Database file has been vacuumed\n\n";
 
     echo "The database is now ready for fresh data import.\n";
-
 } catch (Exception $e) {
     if ($db->inTransaction()) {
         $db->rollBack();
@@ -164,7 +163,8 @@ try {
 /**
  * Function version for programmatic use
  */
-function wipeDatabaseTables($db, $confirmationCallback = null) {
+function wipeDatabaseTables($db, $confirmationCallback = null)
+{
     // Get all table names
     $tablesQuery = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'";
     $stmt = $db->query($tablesQuery);
@@ -221,7 +221,6 @@ function wipeDatabaseTables($db, $confirmationCallback = null) {
             'tables_wiped' => $deletedTables,
             'rows_deleted' => $deletedRows
         ];
-
     } catch (Exception $e) {
         if ($db->inTransaction()) {
             $db->rollBack();
@@ -229,4 +228,3 @@ function wipeDatabaseTables($db, $confirmationCallback = null) {
         throw $e;
     }
 }
-?>

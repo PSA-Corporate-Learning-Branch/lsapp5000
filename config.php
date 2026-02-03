@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Application Configuration
  *
@@ -23,7 +24,8 @@
  * @param string $path The path to normalize
  * @return string The normalized path with correct separators
  */
-function normalizePath(string $path): string {
+function normalizePath(string $path): string
+{
     // Replace both forward and back slashes with the OS-specific separator
     $normalized = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path);
     // Remove any duplicate separators (but preserve leading // for UNC paths on Windows)
@@ -38,7 +40,8 @@ function normalizePath(string $path): string {
  * @param string ...$parts Path segments to join
  * @return string The joined path
  */
-function joinPaths(string ...$parts): string {
+function joinPaths(string ...$parts): string
+{
     $parts = array_filter($parts, fn($p) => $p !== '');
     $path = implode(DIRECTORY_SEPARATOR, $parts);
     return normalizePath($path);
@@ -113,7 +116,8 @@ if (!defined('IMPORT_DATA_DIR')) {
  * @param string $dir Directory path
  * @return bool True if directory exists or was created
  */
-function ensureDirectoryExists(string $dir): bool {
+function ensureDirectoryExists(string $dir): bool
+{
     if (!is_dir($dir)) {
         return mkdir($dir, 0755, true);
     }
@@ -127,7 +131,8 @@ function ensureDirectoryExists(string $dir): bool {
  *
  * @return array List of directories and their creation status
  */
-function initializeStorageDirectories(): array {
+function initializeStorageDirectories(): array
+{
     $directories = [
         'storage' => STORAGE_DIR,
         'sync' => SYNC_DIR,

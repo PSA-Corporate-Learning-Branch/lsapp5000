@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../db_connection.php';
 require_once __DIR__ . '/../auth.php';
 
@@ -69,9 +70,7 @@ try {
         'message' => 'Request claimed successfully',
         'assigned_to' => $currentUser
     ]);
-
 } catch (Exception $e) {
     $db->rollBack();
     echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
 }
-?>

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Import Course Change Requests from JSON files
  * Processes JSON files from data/course-change-requests/ directory
@@ -6,7 +7,8 @@
 
 require_once 'db_connection.php';
 
-function importChangeRequests($db) {
+function importChangeRequests($db)
+{
     $jsonDir = __DIR__ . DIRECTORY_SEPARATOR . 'legacy-data' . DIRECTORY_SEPARATOR . 'course-change-requests' . DIRECTORY_SEPARATOR;
     $results = [
         'total_files' => 0,
@@ -238,7 +240,6 @@ function importChangeRequests($db) {
 
         // Commit transaction
         $db->commit();
-
     } catch (Exception $e) {
         $db->rollBack();
         $results['errors'][] = "Database error: " . $e->getMessage();

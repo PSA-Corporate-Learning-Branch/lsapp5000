@@ -36,9 +36,9 @@ include 'includes/header.php';
                     <dl class="row">
                         <dt class="col-sm-5">Authenticated:</dt>
                         <dd class="col-sm-7">
-                            <?php if ($authStatus['authenticated']): ?>
+                            <?php if ($authStatus['authenticated']) : ?>
                                 <span class="badge bg-success">Yes</span>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <span class="badge bg-danger">No</span>
                             <?php endif; ?>
                         </dd>
@@ -60,18 +60,18 @@ include 'includes/header.php';
 
                         <dt class="col-sm-5">Super User:</dt>
                         <dd class="col-sm-7">
-                            <?php if ($authStatus['super_user']): ?>
+                            <?php if ($authStatus['super_user']) : ?>
                                 <span class="badge bg-warning text-dark">Yes</span>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <span class="badge bg-secondary">No</span>
                             <?php endif; ?>
                         </dd>
 
                         <dt class="col-sm-5">Dev Mode:</dt>
                         <dd class="col-sm-7">
-                            <?php if ($authStatus['dev_mode']): ?>
+                            <?php if ($authStatus['dev_mode']) : ?>
                                 <span class="badge bg-info">Active</span>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <span class="badge bg-secondary">Inactive</span>
                             <?php endif; ?>
                         </dd>
@@ -79,7 +79,7 @@ include 'includes/header.php';
                 </div>
             </div>
 
-            <?php if ($currentUser): ?>
+            <?php if ($currentUser) : ?>
             <div class="card mt-3">
                 <div class="card-header">
                     <h5>User Details</h5>
@@ -112,7 +112,7 @@ include 'includes/header.php';
                     <h5>Test Functions</h5>
                 </div>
                 <div class="card-body">
-                    <?php if (!isset($_SERVER['REMOTE_USER'])): ?>
+                    <?php if (!isset($_SERVER['REMOTE_USER'])) : ?>
                     <h6>Set Test User</h6>
                     <p class="text-body-secondary">For development only - simulates REMOTE_USER</p>
                     <form method="get" class="mb-3">
@@ -123,10 +123,10 @@ include 'includes/header.php';
                         </div>
                     </form>
 
-                    <?php if ($authStatus['dev_mode']): ?>
+                        <?php if ($authStatus['dev_mode']) : ?>
                     <a href="?clear_test=1" class="btn btn-warning">Clear Test User</a>
-                    <?php endif; ?>
-                    <?php else: ?>
+                        <?php endif; ?>
+                    <?php else : ?>
                     <div class="alert alert-info">
                         REMOTE_USER is set by the web server. Test mode disabled.
                     </div>
@@ -167,14 +167,14 @@ include 'includes/header.php';
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($sampleUsers as $user): ?>
+                            <?php foreach ($sampleUsers as $user) : ?>
                             <tr>
                                 <td><code><?= htmlspecialchars($user['IDIR']) ?></code></td>
                                 <td><?= htmlspecialchars($user['Name']) ?></td>
                                 <td>
-                                    <?php if ($user['Super'] == 1): ?>
+                                    <?php if ($user['Super'] == 1) : ?>
                                         <span class="badge bg-warning text-dark">Yes</span>
-                                    <?php else: ?>
+                                    <?php else : ?>
                                         <span class="badge bg-secondary">No</span>
                                     <?php endif; ?>
                                 </td>

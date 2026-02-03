@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Development Authentication Helper
  *
@@ -13,13 +14,14 @@
 
 // Only run in development (CLI server)
 if (php_sapi_name() === 'cli-server') {
-
     // Load .env file if it exists
     $envFile = __DIR__ . '/.env';
     if (file_exists($envFile)) {
         $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
         foreach ($lines as $line) {
-            if (strpos($line, '#') === 0) continue;
+            if (strpos($line, '#') === 0) {
+                continue;
+            }
             if (strpos($line, '=') !== false) {
                 list($key, $value) = explode('=', $line, 2);
                 $key = trim($key);

@@ -11,7 +11,9 @@ $status = $_GET['status'] ?? ['Active'];
 $sortOrder = $_GET['sort'] ?? 'name';
 
 // Ensure arrays for multi-select filters
-if (!is_array($status)) $status = [];
+if (!is_array($status)) {
+    $status = [];
+}
 
 // Build search conditions
 $conditions = [];
@@ -38,7 +40,7 @@ if (!empty($status)) {
 $whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
 // Sorting
-$orderBy = match($sortOrder) {
+$orderBy = match ($sortOrder) {
     'role' => 'CASE WHEN Role IS NOT NULL THEN Role ELSE "ZZZ" END ASC, Name ASC',
     'title' => 'CASE WHEN Title IS NOT NULL THEN Title ELSE "ZZZ" END ASC, Name ASC',
     default => 'Name ASC'
@@ -52,7 +54,7 @@ $people = $stmt->fetchAll();
 
 
 $page_title = 'People';
-include 'includes/header.php'; 
+include 'includes/header.php';
 ?>
     <div class="container-fluid">
         <div class="row">
@@ -74,8 +76,8 @@ include 'includes/header.php';
                         <label class="form-label">Status</label>
                         <?php
                         $statusOptions = $db->query("SELECT DISTINCT Status FROM people WHERE Status IS NOT NULL ORDER BY Status")->fetchAll(PDO::FETCH_COLUMN);
-                        foreach ($statusOptions as $statusOption):
-                        ?>
+                        foreach ($statusOptions as $statusOption) :
+                            ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="status[]" 
                                    value="<?= htmlspecialchars($statusOption) ?>" id="status_<?= htmlspecialchars($statusOption) ?>"
@@ -119,7 +121,7 @@ include 'includes/header.php';
                     </div>
                 </div>
 
-                <?php if (count($people) > 0): ?>
+                <?php if (count($people) > 0) : ?>
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body p-0">
                             <div class="table-responsive">
@@ -134,7 +136,7 @@ include 'includes/header.php';
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php foreach ($people as $person): ?>
+                                        <?php foreach ($people as $person) : ?>
                                             <tr>
                                                 <td>
                                                     <a href="person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
@@ -142,16 +144,16 @@ include 'includes/header.php';
                                                     </a>
                                                 </td>
                                                 <td>
-                                                    <?php if ($person['Title']): ?>
+                                                    <?php if ($person['Title']) : ?>
                                                         <?= htmlspecialchars($person['Title']) ?>
-                                                    <?php else: ?>
+                                                    <?php else : ?>
                                                         <span class="text-body-secondary">—</span>
                                                     <?php endif; ?>
                                                 </td>
                                                 <td>
-                                                    <?php if ($person['Role']): ?>
+                                                    <?php if ($person['Role']) : ?>
                                                         <?= htmlspecialchars($person['Role']) ?>
-                                                    <?php else: ?>
+                                                    <?php else : ?>
                                                         <span class="text-body-secondary">—</span>
                                                     <?php endif; ?>
                                                 </td>
@@ -172,7 +174,7 @@ include 'includes/header.php';
                             </div>
                         </div>
                     </div>
-                <?php else: ?>
+                <?php else : ?>
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body text-center py-5">
                             <h5 class="text-body-secondary mb-3">No people found</h5>

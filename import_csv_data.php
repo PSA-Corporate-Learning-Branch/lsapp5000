@@ -1,4 +1,5 @@
 <?php
+
 /**
  * CSV and JSON to SQLite Import Script
  * Imports CSV and JSON data into the course management database
@@ -45,32 +46,32 @@ try {
     // Connect to SQLite database
     $db = new PDO("sqlite:$dbFile");
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    
+
     // Temporarily disable foreign keys for import
     $db->exec("PRAGMA foreign_keys = OFF");
-    
+
     echo "Connected to database: $dbFile\n\n";
-    
+
     // Import JSON files first (partners and platforms)
     echo "=== Importing JSON files ===\n\n";
-    
+
     foreach ($jsonFiles as $jsonFile => $tableName) {
         $filePath = $dataDir . $jsonFile;
         echo "Importing $jsonFile into $tableName table...\n";
-        
+
         if (!file_exists($filePath)) {
             echo "Warning: File $filePath not found, skipping...\n\n";
             continue;
         }
-        
+
         // Read and decode JSON file
         $jsonContent = file_get_contents($filePath);
         $data = json_decode($jsonContent, true);
-        
+
         if ($data === null) {
             throw new Exception("Failed to decode JSON from: $filePath");
         }
-        
+
         // Clear existing data in table
         $db->exec("DELETE FROM $tableName");
 
@@ -119,12 +120,11 @@ try {
                 }
             }
             echo "✓ Imported $rowCount partners with $contactsAdded contacts\n";
-            
         } elseif ($tableName === 'platforms') {
             // Import platforms data
             $stmt = $db->prepare("INSERT INTO platforms (id, name, description, link) 
                                  VALUES (:id, :name, :description, :link)");
-            
+
             $rowCount = 0;
             foreach ($data as $platform) {
                 $stmt->execute([
@@ -137,45 +137,45 @@ try {
             }
             echo "✓ Imported $rowCount platforms\n";
         }
-        
+
         echo "\n";
     }
-    
+
     // Import CSV files
     echo "=== Importing CSV files ===\n\n";
-    
+
     foreach ($csvFiles as $csvFile => $tableName) {
         $filePath = $dataDir . $csvFile;
         echo "Importing $csvFile into $tableName table...\n";
-        
+
         if (!file_exists($filePath)) {
             echo "Warning: File $filePath not found, skipping...\n\n";
             continue;
         }
-        
+
         // Open CSV file
         $handle = fopen($filePath, 'r');
         if (!$handle) {
             throw new Exception("Cannot open file: $filePath");
         }
-        
+
         // Read header row
         $headers = fgetcsv($handle, 0, ',', '"', '\\');
         if (!$headers) {
             throw new Exception("Cannot read headers from: $filePath");
         }
-        
+
         // Clean headers (remove BOM if present)
         $headers[0] = str_replace("\xEF\xBB\xBF", '', $headers[0]);
         $headers = array_map('trim', $headers);
-        
+
         // Get table columns from database
         $result = $db->query("PRAGMA table_info($tableName)");
         $tableColumns = [];
         while ($row = $result->fetch()) {
             $tableColumns[] = $row['name'];
         }
-        
+
         // Map CSV headers to table columns
         $columnMap = [];
         foreach ($headers as $index => $header) {
@@ -192,46 +192,48 @@ try {
                 }
             }
         }
-        
+
         if (empty($columnMap)) {
             echo "Warning: No matching columns found for $csvFile, skipping...\n\n";
             fclose($handle);
             continue;
         }
-        
+
         // Build insert query (using INSERT OR REPLACE for idempotency)
         $columns = array_values($columnMap);
-        $placeholders = array_map(function($col) { return ":$col"; }, $columns);
+        $placeholders = array_map(function ($col) {
+            return ":$col";
+        }, $columns);
         $sql = "INSERT OR REPLACE INTO $tableName (" . implode(', ', $columns) . ") VALUES (" . implode(', ', $placeholders) . ")";
         $stmt = $db->prepare($sql);
 
         echo "  Using INSERT OR REPLACE for idempotent import...\n";
-        
+
         // Import rows
         $rowCount = 0;
         $errorCount = 0;
-        while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== FALSE) {
+        while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
             try {
                 $params = [];
                 foreach ($columnMap as $csvIndex => $dbColumn) {
                     $value = isset($row[$csvIndex]) ? $row[$csvIndex] : null;
-                    
+
                     // Handle empty strings as NULL for numeric columns
                     if ($value === '' && in_array($dbColumn, ['CourseID', 'ClassID', 'VenueID', 'MinEnroll', 'MaxEnroll', 'Enrolled', 'ReservedSeats', 'PendingApproval', 'Waitlisted', 'Dropped', 'Boxes', 'Weight', 'Votes', 'LearningHubPartner'])) {
                         $value = null;
                     }
-                    
+
                     // Convert LearningHubPartner to integer if it's numeric
                     if ($dbColumn === 'LearningHubPartner' && $value !== null && $value !== '') {
                         $value = is_numeric($value) ? intval($value) : null;
                     }
-                    
+
                     $params[":$dbColumn"] = $value;
                 }
-                
+
                 $stmt->execute($params);
                 $rowCount++;
-                
+
                 if ($rowCount % 100 === 0) {
                     echo "  Processed $rowCount rows...\n";
                 }
@@ -242,19 +244,19 @@ try {
                 }
             }
         }
-        
+
         fclose($handle);
-        
+
         echo "✓ Imported $rowCount rows into $tableName";
         if ($errorCount > 0) {
             echo " ($errorCount errors)";
         }
         echo "\n\n";
     }
-    
+
     // Re-enable foreign keys
     $db->exec("PRAGMA foreign_keys = ON");
-    
+
     // Display summary
     echo "=== Import Summary ===\n";
     $tables = array_merge(array_values($jsonFiles), array_values($csvFiles));
@@ -262,9 +264,8 @@ try {
         $count = $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
         echo sprintf("%-20s: %d records\n", $table, $count);
     }
-    
+
     echo "\n✓ Import completed successfully!\n";
-    
 } catch (Exception $e) {
     echo "Error: " . $e->getMessage() . "\n";
     exit(1);

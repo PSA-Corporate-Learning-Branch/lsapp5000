@@ -46,7 +46,8 @@ const PAGES = [
     { path: '/course-changes/create.php?courseid=COURSE001', name: 'Create Change Request' },
 ];
 
-async function runLighthouse(url, chrome) {
+async function runLighthouse(url, chrome)
+{
     const options = {
         logLevel: 'error',
         output: 'json',
@@ -58,10 +59,11 @@ async function runLighthouse(url, chrome) {
     return result.lhr;
 }
 
-async function main() {
+async function main()
+{
     console.log('Starting Lighthouse accessibility audit...\n');
     console.log(`Base URL: ${BASE_URL}`);
-    console.log(`Accessibility threshold: ${ACCESSIBILITY_THRESHOLD}%\n`);
+    console.log(`Accessibility threshold: ${ACCESSIBILITY_THRESHOLD} % \n`);
 
     // Dynamic imports for ESM modules
     const lighthouseModule = await import('lighthouse');
@@ -96,7 +98,7 @@ async function main() {
                 passed: passed
             });
 
-            console.log(`  ${status}: ${accessibilityScore}% accessibility score`);
+            console.log(`  ${status}: ${accessibilityScore} % accessibility score`);
 
             if (!passed) {
                 hasFailures = true;
@@ -115,9 +117,8 @@ async function main() {
             }
 
             // Save individual report
-            const reportFilename = `lighthouse-${page.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
+            const reportFilename = `lighthouse - ${page.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
             fs.writeFileSync(reportFilename, JSON.stringify(report, null, 2));
-
         } catch (error) {
             console.log(`  ERROR: ${error.message}`);
             results.push({
@@ -146,7 +147,7 @@ async function main() {
 
     results.forEach(result => {
         const name = result.name.padEnd(40);
-        const score = result.error ? 'ERR'.padStart(5) : `${result.score}%`.padStart(5);
+        const score = result.error ? 'ERR'.padStart(5) : `${result.score} % `.padStart(5);
         const status = result.passed ? 'PASS' : 'FAIL';
         console.log(`${name}${score}    ${status}`);
     });
@@ -160,8 +161,8 @@ async function main() {
         ? Math.round(validResults.reduce((sum, r) => sum + r.score, 0) / validResults.length)
         : 0;
 
-    console.log(`Passed: ${passCount}/${totalCount} pages`);
-    console.log(`Average accessibility score: ${avgScore}%`);
+    console.log(`Passed: ${passCount} / ${totalCount} pages`);
+    console.log(`Average accessibility score: ${avgScore} % `);
     console.log('');
 
     // Save summary results

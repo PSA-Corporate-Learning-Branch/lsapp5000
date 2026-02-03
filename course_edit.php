@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $courseNotes = trim($_POST['course_notes'] ?? '');
     $evaluationsLink = trim($_POST['evaluations_link'] ?? '');
     $color = trim($_POST['color'] ?? '');
-    
+
     // Validation
     if (empty($courseName)) {
         $errors[] = 'Course name is required';
@@ -61,12 +61,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($maxEnroll > 0 && $minEnroll > 0 && $maxEnroll < $minEnroll) {
         $errors[] = 'Maximum enrollment must be greater than or equal to minimum enrollment';
     }
-    
+
     // If no errors, update or create the course
     if (empty($errors)) {
         try {
             $db->beginTransaction();
-            
+
             if ($courseId) {
                 // Update existing course
                 $stmt = $db->prepare("
@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         Modified = datetime('now')
                     WHERE CourseID = :course_id
                 ");
-                
+
                 $stmt->execute([
                     ':course_name' => $courseName,
                     ':course_short' => $courseShort,
@@ -129,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 // Create new course
                 $newCourseId = date('YmdHis') . rand(100, 999);
-                
+
                 $stmt = $db->prepare("
                     INSERT INTO courses (
                         CourseID, Status, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract,
@@ -145,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         :evaluations_link, :color, datetime('now'), datetime('now')
                     )
                 ");
-                
+
                 $stmt->execute([
                     ':course_id' => $newCourseId,
                     ':status' => $status,
@@ -173,15 +173,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':evaluations_link' => $evaluationsLink ?: null,
                     ':color' => $color ?: null
                 ]);
-                
+
                 $courseId = $newCourseId; // Set for success message link
             }
-            
+
             // Update course team relationships
             // Remove existing steward and developer for this course
             $deleteStmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = :course_id AND Role IN ('steward', 'dev')");
             $deleteStmt->execute([':course_id' => $courseId]);
-            
+
             // Add new steward if selected
             if (!empty($courseStewardId)) {
                 $stewardStmt = $db->prepare("
@@ -193,7 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':idir' => $courseStewardId
                 ]);
             }
-            
+
             // Add new developer if selected
             if (!empty($developerId)) {
                 $devStmt = $db->prepare("
@@ -205,10 +205,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':idir' => $developerId
                 ]);
             }
-            
+
             $db->commit();
             $success = true;
-            
         } catch (PDOException $e) {
             $db->rollBack();
             $errors[] = 'Error updating course: ' . $e->getMessage();
@@ -231,7 +230,7 @@ if ($courseId) {
     ");
     $courseStmt->execute([':id' => $courseId]);
     $course = $courseStmt->fetch();
-    
+
     if (!$course) {
         header('Location: courses.php');
         exit;
@@ -282,7 +281,7 @@ if ($courseId) {
     ");
     $teamStmt->execute([':course_id' => $courseId]);
     $teamMembers = $teamStmt->fetchAll();
-    
+
     foreach ($teamMembers as $member) {
         if ($member['Role'] === 'steward') {
             $currentSteward = $member['IDIR'];
@@ -299,7 +298,7 @@ $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_o
 $people = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll();
 
 $page_title = $courseId ? 'Edit Course' : 'Add Course';
-include 'includes/header.php'; 
+include 'includes/header.php';
 ?>
     
     <div class="container-fluid">
@@ -310,10 +309,10 @@ include 'includes/header.php';
                     <nav aria-label="breadcrumb">
                         <ol class="breadcrumb mb-3">
                             <li class="breadcrumb-item"><a href="courses.php">Courses</a></li>
-                            <?php if ($courseId): ?>
+                            <?php if ($courseId) : ?>
                                 <li class="breadcrumb-item"><a href="course_view.php?id=<?= $courseId ?>"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></a></li>
                                 <li class="breadcrumb-item active" aria-current="page">Edit</li>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <li class="breadcrumb-item active" aria-current="page">Add Course</li>
                             <?php endif; ?>
                         </ol>
@@ -324,28 +323,28 @@ include 'includes/header.php';
                             <h1 class="mb-3"><?= $courseId ? 'Edit Course' : 'Add New Course' ?></h1>
                             <p class="text-body-secondary mb-0"><?= $courseId ? 'Update course information and settings' : 'Create a new course in the catalog' ?></p>
                         </div>
-                        <?php if ($courseId): ?>
+                        <?php if ($courseId) : ?>
                             <a href="course_view.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">View Course</a>
                         <?php endif; ?>
                     </div>
                 </div>
                 
-                <?php if ($success): ?>
+                <?php if ($success) : ?>
                 <div class="alert alert-success d-flex align-items-center mb-4" role="alert">
                     <div>
                         <strong>Success!</strong> Course has been <?= $courseId ? 'updated' : 'created' ?> successfully.
-                        <?php if ($courseId): ?>
+                        <?php if ($courseId) : ?>
                             <br><a href="course_view.php?id=<?= $courseId ?>" class="alert-link">View updated course</a>
                         <?php endif; ?>
                     </div>
                 </div>
                 <?php endif; ?>
                 
-                <?php if (!empty($errors)): ?>
+                <?php if (!empty($errors)) : ?>
                 <div class="alert alert-danger mb-4" role="alert">
                     <strong>Please correct the following errors:</strong>
                     <ul class="mb-0 mt-2">
-                        <?php foreach ($errors as $error): ?>
+                        <?php foreach ($errors as $error) : ?>
                             <li><?= htmlspecialchars($error) ?></li>
                         <?php endforeach; ?>
                     </ul>
@@ -410,7 +409,7 @@ include 'includes/header.php';
                                                 <label for="topic_id" class="form-label">Topic</label>
                                                 <select class="form-select" id="topic_id" name="topic_id">
                                                     <option value="">Select topic...</option>
-                                                    <?php foreach ($topics as $topic): ?>
+                                                    <?php foreach ($topics as $topic) : ?>
                                                         <option value="<?= $topic['id'] ?>" 
                                                                 <?= ($course['topic_id'] ?? '') == $topic['id'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($topic['name']) ?>
@@ -424,7 +423,7 @@ include 'includes/header.php';
                                                 <label for="audience_id" class="form-label">Target Audience</label>
                                                 <select class="form-select" id="audience_id" name="audience_id">
                                                     <option value="">Select audience...</option>
-                                                    <?php foreach ($audiences as $audience): ?>
+                                                    <?php foreach ($audiences as $audience) : ?>
                                                         <option value="<?= $audience['id'] ?>" 
                                                                 <?= ($course['audience_id'] ?? '') == $audience['id'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($audience['name']) ?>
@@ -438,7 +437,7 @@ include 'includes/header.php';
                                                 <label for="delivery_method_id" class="form-label">Delivery Method</label>
                                                 <select class="form-select" id="delivery_method_id" name="delivery_method_id">
                                                     <option value="">Select method...</option>
-                                                    <?php foreach ($deliveryMethods as $method): ?>
+                                                    <?php foreach ($deliveryMethods as $method) : ?>
                                                         <option value="<?= $method['id'] ?>" 
                                                                 <?= ($course['delivery_method_id'] ?? '') == $method['id'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($method['name']) ?>
@@ -505,7 +504,7 @@ include 'includes/header.php';
                                                 <label for="course_steward_id" class="form-label">Course Steward</label>
                                                 <select class="form-select" id="course_steward_id" name="course_steward_id">
                                                     <option value="">Select steward...</option>
-                                                    <?php foreach ($people as $person): ?>
+                                                    <?php foreach ($people as $person) : ?>
                                                         <option value="<?= $person['IDIR'] ?>" 
                                                                 <?= $currentSteward === $person['IDIR'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($person['Name']) ?>
@@ -519,7 +518,7 @@ include 'includes/header.php';
                                                 <label for="developer_id" class="form-label">Developer</label>
                                                 <select class="form-select" id="developer_id" name="developer_id">
                                                     <option value="">Select developer...</option>
-                                                    <?php foreach ($people as $person): ?>
+                                                    <?php foreach ($people as $person) : ?>
                                                         <option value="<?= $person['IDIR'] ?>" 
                                                                 <?= $currentDeveloper === $person['IDIR'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($person['Name']) ?>
@@ -643,9 +642,9 @@ include 'includes/header.php';
                             <button type="submit" class="btn btn-primary btn-lg me-3">
                                 <?= $courseId ? 'Update Course' : 'Create Course' ?>
                             </button>
-                            <?php if ($courseId): ?>
+                            <?php if ($courseId) : ?>
                                 <a href="course_view.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">Cancel</a>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <a href="courses.php" class="btn btn-outline-secondary">Cancel</a>
                             <?php endif; ?>
                         </div>

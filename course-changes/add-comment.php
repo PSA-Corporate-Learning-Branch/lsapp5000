@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../db_connection.php';
 require_once __DIR__ . '/../auth.php';
 
@@ -56,8 +57,6 @@ try {
         'success' => true,
         'message' => 'Comment added successfully'
     ]);
-
 } catch (Exception $e) {
     echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
 }
-?>

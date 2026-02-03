@@ -1,8 +1,10 @@
 <?php
+
 /**
  * Markdown preview endpoint for guidance field
  * Used by AJAX from the guidance edit form
  */
+
 require_once __DIR__ . '/../db_connection.php';
 require_once __DIR__ . '/../auth.php';
 require_once __DIR__ . '/../Parsedown.php';
@@ -29,4 +31,3 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guidance'])) {
 } else {
     echo '<p class="text-body-secondary">No content to preview.</p>';
 }
-?>

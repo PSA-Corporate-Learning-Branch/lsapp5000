@@ -1,5 +1,6 @@
 #!/usr/bin/env php
 <?php
+
 /**
  * Security Scanner
  *
@@ -264,7 +265,8 @@ exit($exitCode);
 // Helper functions
 // -----------------------------------------------------------------------------
 
-function runCommand(string $command): array {
+function runCommand(string $command): array
+{
     $output = [];
     $code = 0;
     exec($command, $output, $code);
@@ -274,7 +276,8 @@ function runCommand(string $command): array {
     ];
 }
 
-function getPhpFiles(string $directory, array $excludeDirs = ['vendor', 'tests']): array {
+function getPhpFiles(string $directory, array $excludeDirs = ['vendor', 'tests']): array
+{
     $files = [];
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS)

@@ -94,7 +94,7 @@ include __DIR__ . '/../includes/header.php';
                             <label class="form-label">Course</label>
                             <div class="form-control-plaintext border rounded p-2 bg-body-secondary-subtle">
                                 <strong><?= htmlspecialchars($request['CourseName'] ?: 'Unknown Course') ?></strong>
-                                <?php if ($request['CourseID']): ?>
+                                <?php if ($request['CourseID']) : ?>
                                     <br><small class="text-body-secondary">ID: <?= htmlspecialchars($request['CourseID']) ?></small>
                                 <?php endif; ?>
                             </div>
@@ -105,7 +105,7 @@ include __DIR__ . '/../includes/header.php';
                             <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
                             <select class="form-select" id="category" name="category" required>
                                 <option value="">Select a category...</option>
-                                <?php foreach ($categories as $category): ?>
+                                <?php foreach ($categories as $category) : ?>
                                     <option value="<?= htmlspecialchars($category) ?>"
                                             <?= ($request['category'] ?? '') === $category ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($category) ?>
@@ -190,10 +190,10 @@ include __DIR__ . '/../includes/header.php';
                         </div>
 
                         <!-- Existing Links -->
-                        <?php if (!empty($existingLinks)): ?>
+                        <?php if (!empty($existingLinks)) : ?>
                             <div class="mb-3">
                                 <label class="form-label">Current Links</label>
-                                <?php foreach ($existingLinks as $index => $link): ?>
+                                <?php foreach ($existingLinks as $index => $link) : ?>
                                     <div class="input-group mb-2">
                                         <input type="url" class="form-control" name="hyperlinks[]"
                                                value="<?= htmlspecialchars($link['url']) ?>" placeholder="https://example.com">
@@ -227,11 +227,11 @@ include __DIR__ . '/../includes/header.php';
                         </div>
 
                         <!-- Current Files -->
-                        <?php if (!empty($existingFiles)): ?>
+                        <?php if (!empty($existingFiles)) : ?>
                             <div class="mb-3">
                                 <label class="form-label">Current Files</label>
                                 <div class="list-group">
-                                    <?php foreach ($existingFiles as $file): ?>
+                                    <?php foreach ($existingFiles as $file) : ?>
                                         <div class="list-group-item d-flex justify-content-between align-items-center">
                                             <div>
                                                 <a href="../uploads/course-changes/<?= htmlspecialchars($file['filename']) ?>" target="_blank">
@@ -240,7 +240,7 @@ include __DIR__ . '/../includes/header.php';
                                                 <br>
                                                 <small class="text-body-secondary">
                                                     Uploaded <?= date('M j, Y', $file['uploaded_at']) ?>
-                                                    <?php if ($file['uploaded_by']): ?>
+                                                    <?php if ($file['uploaded_by']) : ?>
                                                         by <?= htmlspecialchars($file['uploaded_by']) ?>
                                                     <?php endif; ?>
                                                 </small>

@@ -1,5 +1,6 @@
 #!/usr/bin/env php
 <?php
+
 /**
  * Seed Database for Lighthouse Accessibility Testing
  *

@@ -25,7 +25,7 @@ if (!empty($search)) {
 $whereClause = implode(' AND ', $whereConditions);
 
 // Build ORDER BY clause
-$orderBy = match($sortBy) {
+$orderBy = match ($sortBy) {
     'name' => 'CourseName ASC',
     'requester' => 'RequestedBy ASC, CourseName ASC',
     'oldest' => 'Requested ASC',
@@ -55,7 +55,7 @@ $requestersStmt = $db->query("SELECT DISTINCT RequestedBy FROM courses WHERE Sta
 $requesters = $requestersStmt->fetchAll(PDO::FETCH_COLUMN);
 
 $page_title = 'Requested Courses';
-include 'includes/header.php'; 
+include 'includes/header.php';
 ?>
     
     <div class="container-fluid">
@@ -116,9 +116,9 @@ include 'includes/header.php';
         </div>
 
         <!-- Course Requests -->
-        <?php if (count($courses) > 0): ?>
+        <?php if (count($courses) > 0) : ?>
             <div class="row">
-                <?php foreach ($courses as $course): ?>
+                <?php foreach ($courses as $course) : ?>
                 <div class="col-md-6 col-lg-4 mb-4">
                     <div class="card bg-body-tertiary-subtle h-100">
                         <div class="card-header d-flex justify-content-between align-items-start">
@@ -132,18 +132,18 @@ include 'includes/header.php';
                         </div>
                         <div class="card-body">
                             <div class="mb-3">
-                                <?php if ($course['CourseDescription']): ?>
+                                <?php if ($course['CourseDescription']) : ?>
                                     <p class="text-body-emphasis small mb-2"><?= nl2br(htmlspecialchars(substr($course['CourseDescription'], 0, 150))) ?><?= strlen($course['CourseDescription']) > 150 ? '...' : '' ?></p>
                                 <?php endif; ?>
                                 
                                 <div class="d-flex flex-wrap gap-1 mb-2">
-                                    <?php if ($course['topic_name']): ?>
+                                    <?php if ($course['topic_name']) : ?>
                                         <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($course['topic_name']) ?></span>
                                     <?php endif; ?>
-                                    <?php if ($course['audience_name']): ?>
+                                    <?php if ($course['audience_name']) : ?>
                                         <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($course['audience_name']) ?></span>
                                     <?php endif; ?>
-                                    <?php if ($course['delivery_method_name']): ?>
+                                    <?php if ($course['delivery_method_name']) : ?>
                                         <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($course['delivery_method_name']) ?></span>
                                     <?php endif; ?>
                                 </div>
@@ -170,7 +170,7 @@ include 'includes/header.php';
                                     <small class="text-body-secondary">
                                         Requested by: <span class="text-body-emphasis"><?= htmlspecialchars($course['RequestedBy']) ?></span>
                                     </small>
-                                    <?php if ($course['Requested']): ?>
+                                    <?php if ($course['Requested']) : ?>
                                         <br><small class="text-body-secondary">
                                             <?= date('M j, Y', strtotime($course['Requested'])) ?>
                                         </small>
@@ -186,14 +186,14 @@ include 'includes/header.php';
                 </div>
                 <?php endforeach; ?>
             </div>
-        <?php else: ?>
+        <?php else : ?>
             <div class="card bg-body-tertiary-subtle">
                 <div class="card-body text-center py-5">
                     <h5 class="text-body-secondary mb-3">No course requests found</h5>
                     <p class="text-body-secondary mb-4">
-                        <?php if (!empty($search) || $status !== 'Requested'): ?>
+                        <?php if (!empty($search) || $status !== 'Requested') : ?>
                             Try adjusting your filters or <a href="requested_courses.php">view all requested courses</a>.
-                        <?php else: ?>
+                        <?php else : ?>
                             No courses have been requested yet.
                         <?php endif; ?>
                     </p>

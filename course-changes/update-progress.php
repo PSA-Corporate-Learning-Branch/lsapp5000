@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../db_connection.php';
 require_once __DIR__ . '/../auth.php';
 
@@ -70,9 +71,7 @@ try {
         'message' => 'Progress updated successfully',
         'new_progress' => $progress
     ]);
-
 } catch (Exception $e) {
     $db->rollBack();
     echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
 }
-?>

@@ -81,7 +81,7 @@ $notesStmt->execute([':classId' => $classId]);
 $notes = $notesStmt->fetchAll();
 
 $page_title = 'Class Details - ' . htmlspecialchars($class['CourseName']);
-include 'includes/header.php'; 
+include 'includes/header.php';
 ?>
     <div class="container-fluid">
         <!-- Header -->
@@ -98,7 +98,7 @@ include 'includes/header.php';
                     <h1 class="mb-2"><?= htmlspecialchars($class['CourseName']) ?></h1>
                     <p class="text-body-secondary mb-0">
                         <?= $class['StartDate'] ? date('F j, Y', strtotime($class['StartDate'])) : 'TBD' ?>
-                        <?php if ($class['ItemCode']): ?>
+                        <?php if ($class['ItemCode']) : ?>
                             • Item Code: <code class="text-body-emphasis"><?= htmlspecialchars($class['ItemCode']) ?></code>
                         <?php endif; ?>
                     </p>
@@ -150,7 +150,7 @@ include 'includes/header.php';
                                 </div>
                             </div>
                         </div>
-                        <?php if ($class['WebinarLink']): ?>
+                        <?php if ($class['WebinarLink']) : ?>
                         <div class="mt-3 pt-3 border-top">
                             <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank" class="btn btn-primary">
                                 <i class="bi bi-camera-video"></i> Join Webinar
@@ -174,8 +174,8 @@ include 'includes/header.php';
                                 <strong>Enrolled:</strong>
                                 <span><strong><?= $class['Enrolled'] ?? 0 ?></strong> / <?= $class['MaxEnroll'] ?? 'N/A' ?></span>
                             </div>
-                            <?php if ($class['MaxEnroll'] && $class['Enrolled']): ?>
-                                <?php 
+                            <?php if ($class['MaxEnroll'] && $class['Enrolled']) : ?>
+                                <?php
                                 $percentage = ($class['Enrolled'] / $class['MaxEnroll']) * 100;
                                 $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
                                 ?>
@@ -219,7 +219,7 @@ include 'includes/header.php';
                     </div>
                 </div>
                 
-                <?php if ($class['VenueName']): ?>
+                <?php if ($class['VenueName']) : ?>
                 <!-- Venue Information -->
                 <div class="card bg-body-tertiary-subtle mb-4">
                     <div class="card-header">
@@ -229,7 +229,7 @@ include 'includes/header.php';
                         <div class="mb-3">
                             <strong><?= htmlspecialchars($class['VenueName']) ?></strong>
                         </div>
-                        <?php if ($class['Address']): ?>
+                        <?php if ($class['Address']) : ?>
                         <div class="mb-3">
                             <div class="text-body-secondary">
                                 <?= htmlspecialchars($class['Address']) ?><br>
@@ -237,14 +237,14 @@ include 'includes/header.php';
                             </div>
                         </div>
                         <?php endif; ?>
-                        <?php if ($class['ContactName']): ?>
+                        <?php if ($class['ContactName']) : ?>
                         <div class="border-top pt-3">
                             <strong>Contact:</strong><br>
                             <span class="text-body-secondary"><?= htmlspecialchars($class['ContactName']) ?></span>
-                            <?php if ($class['BusinessPhone']): ?>
+                            <?php if ($class['BusinessPhone']) : ?>
                                 <br><small>Phone: <?= htmlspecialchars($class['BusinessPhone']) ?></small>
                             <?php endif; ?>
-                            <?php if ($class['VenueEmail']): ?>
+                            <?php if ($class['VenueEmail']) : ?>
                                 <br><small>Email: <a href="mailto:<?= htmlspecialchars($class['VenueEmail']) ?>"><?= htmlspecialchars($class['VenueEmail']) ?></a></small>
                             <?php endif; ?>
                         </div>
@@ -253,29 +253,29 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
                 
-                <?php if (count($facilitators) > 0): ?>
+                <?php if (count($facilitators) > 0) : ?>
                 <!-- Facilitators -->
                 <div class="card bg-body-tertiary-subtle mb-4">
                     <div class="card-header">
                         <h5 class="mb-0">Facilitators</h5>
                     </div>
                     <div class="card-body">
-                        <?php foreach ($facilitators as $index => $facilitator): ?>
+                        <?php foreach ($facilitators as $index => $facilitator) : ?>
                         <div class="<?= $index > 0 ? 'border-top pt-3 mt-3' : '' ?>">
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
                                     <strong><?= htmlspecialchars($facilitator['Name']) ?></strong>
-                                    <?php if ($facilitator['Title']): ?>
+                                    <?php if ($facilitator['Title']) : ?>
                                         <br><small class="text-body-secondary"><?= htmlspecialchars($facilitator['Title']) ?></small>
                                     <?php endif; ?>
                                 </div>
                                 <span class="badge bg-primary"><?= htmlspecialchars($facilitator['Role']) ?></span>
                             </div>
                             <div class="mt-2">
-                                <?php if ($facilitator['Email']): ?>
+                                <?php if ($facilitator['Email']) : ?>
                                     <small><a href="mailto:<?= htmlspecialchars($facilitator['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($facilitator['Email']) ?></a></small><br>
                                 <?php endif; ?>
-                                <?php if ($facilitator['Phone']): ?>
+                                <?php if ($facilitator['Phone']) : ?>
                                     <small class="text-body-secondary">Phone: <?= htmlspecialchars($facilitator['Phone']) ?></small>
                                 <?php endif; ?>
                             </div>
@@ -287,10 +287,10 @@ include 'includes/header.php';
             </div>
         </div>
         
-        <?php if ($class['RequestNotes'] || count($changes) > 0 || count($notes) > 0): ?>
+        <?php if ($class['RequestNotes'] || count($changes) > 0 || count($notes) > 0) : ?>
         <!-- Bottom Section - Notes and Changes -->
         <div class="row mt-4">
-            <?php if ($class['RequestNotes']): ?>
+            <?php if ($class['RequestNotes']) : ?>
             <div class="col-md-<?= (count($changes) > 0 || count($notes) > 0) ? '6' : '12' ?> mb-4">
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-header">
@@ -303,14 +303,14 @@ include 'includes/header.php';
             </div>
             <?php endif; ?>
             
-            <?php if (count($changes) > 0): ?>
+            <?php if (count($changes) > 0) : ?>
             <div class="col-md-<?= $class['RequestNotes'] ? '6' : (count($notes) > 0 ? '6' : '12') ?> mb-4">
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-header">
                         <h5 class="mb-0">Recent Changes</h5>
                     </div>
                     <div class="card-body">
-                        <?php foreach (array_slice($changes, 0, 3) as $index => $change): ?>
+                        <?php foreach (array_slice($changes, 0, 3) as $index => $change) : ?>
                         <div class="<?= $index > 0 ? 'border-top pt-3 mt-3' : '' ?>">
                             <div class="d-flex justify-content-between align-items-start mb-2">
                                 <strong class="text-primary"><?= htmlspecialchars($change['RequestType'] ?? 'Change') ?></strong>
@@ -319,7 +319,7 @@ include 'includes/header.php';
                                 </small>
                             </div>
                             <p class="mb-2"><?= htmlspecialchars($change['Request'] ?? '') ?></p>
-                            <?php if ($change['Response']): ?>
+                            <?php if ($change['Response']) : ?>
                                 <div class="alert alert-info alert-sm mb-0 p-2">
                                     <small><strong>Response:</strong> <?= htmlspecialchars($change['Response']) ?></small>
                                 </div>
@@ -331,19 +331,19 @@ include 'includes/header.php';
             </div>
             <?php endif; ?>
             
-            <?php if (count($notes) > 0): ?>
+            <?php if (count($notes) > 0) : ?>
             <div class="col-md-<?= ($class['RequestNotes'] || count($changes) > 0) ? '6' : '12' ?> mb-4">
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-header">
                         <h5 class="mb-0">Notes</h5>
                     </div>
                     <div class="card-body">
-                        <?php foreach (array_slice($notes, 0, 3) as $index => $note): ?>
+                        <?php foreach (array_slice($notes, 0, 3) as $index => $note) : ?>
                         <div class="<?= $index > 0 ? 'border-top pt-3 mt-3' : '' ?>">
                             <div class="d-flex justify-content-between align-items-start mb-2">
-                                <?php if ($note['NotedBy']): ?>
+                                <?php if ($note['NotedBy']) : ?>
                                     <strong class="text-success"><?= htmlspecialchars($note['NotedBy']) ?></strong>
-                                <?php else: ?>
+                                <?php else : ?>
                                     <strong class="text-success">Note</strong>
                                 <?php endif; ?>
                                 <small class="text-body-secondary">

@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $notes = trim($_POST['notes'] ?? '');
     $platformId = $_POST['platform_id'] ?? '';
     $partnerId = $_POST['partner_id'] ?? '';
-    
+
     // Validation
     if (empty($courseName)) {
         $errors[] = 'Course name is required';
@@ -65,15 +65,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($maxEnroll < $minEnroll) {
         $errors[] = 'Maximum enrollment must be greater than or equal to minimum enrollment';
     }
-    
+
     // If no errors, create the course request
     if (empty($errors)) {
         try {
             $db->beginTransaction();
-            
+
             // Generate unique CourseID
             $courseId = date('YmdHis') . rand(100, 999);
-            
+
             // Insert new course with "Requested" status
             $stmt = $db->prepare("
                 INSERT INTO courses (
@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     :start_time, :end_time, datetime('now'), :course_notes, :platform_id, :partner_id
                 )
             ");
-            
+
             $stmt->execute([
                 ':course_id' => $courseId,
                 ':course_name' => $courseName,
@@ -110,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':platform_id' => $platformId ?: null,
                 ':partner_id' => $partnerId ?: null
             ]);
-            
+
             // Add course steward if selected
             if (!empty($courseStewardId)) {
                 $stewardStmt = $db->prepare("
@@ -122,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':idir' => $courseStewardId
                 ]);
             }
-            
+
             // Add developer if selected
             if (!empty($developerId)) {
                 $devStmt = $db->prepare("
@@ -134,13 +134,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':idir' => $developerId
                 ]);
             }
-            
+
             $db->commit();
             $success = true;
-            
+
             // Clear form data on success
             $_POST = [];
-            
         } catch (PDOException $e) {
             $db->rollBack();
             $errors[] = 'Error creating course request: ' . $e->getMessage();
@@ -169,7 +168,7 @@ include 'includes/header.php';
                     <p class="text-body-secondary mb-0">Submit a request for a new course to be developed and added to the catalog.</p>
                 </div>
                 
-                <?php if ($success): ?>
+                <?php if ($success) : ?>
                 <div class="alert alert-success d-flex align-items-center mb-4" role="alert">
                     <div>
                         <strong>Success!</strong> Your course request has been submitted and will be reviewed by the course development team.
@@ -178,11 +177,11 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
                 
-                <?php if (!empty($errors)): ?>
+                <?php if (!empty($errors)) : ?>
                 <div class="alert alert-danger mb-4" role="alert">
                     <strong>Please correct the following errors:</strong>
                     <ul class="mb-0 mt-2">
-                        <?php foreach ($errors as $error): ?>
+                        <?php foreach ($errors as $error) : ?>
                             <li><?= htmlspecialchars($error) ?></li>
                         <?php endforeach; ?>
                     </ul>
@@ -217,7 +216,7 @@ include 'includes/header.php';
                                         <label for="topic_id" class="form-label">Topic <span class="text-danger">*</span></label>
                                         <select class="form-select" id="topic_id" name="topic_id" required>
                                             <option value="">Select a topic...</option>
-                                            <?php foreach ($topics as $topic): ?>
+                                            <?php foreach ($topics as $topic) : ?>
                                                 <option value="<?= $topic['id'] ?>" 
                                                         <?= ($_POST['topic_id'] ?? '') == $topic['id'] ? 'selected' : '' ?>>
                                                     <?= htmlspecialchars($topic['name']) ?>
@@ -232,7 +231,7 @@ include 'includes/header.php';
                                                 <label for="audience_id" class="form-label">Audience <span class="text-danger">*</span></label>
                                                 <select class="form-select" id="audience_id" name="audience_id" required>
                                                     <option value="">Select target audience...</option>
-                                                    <?php foreach ($audiences as $audience): ?>
+                                                    <?php foreach ($audiences as $audience) : ?>
                                                         <option value="<?= $audience['id'] ?>" 
                                                                 <?= ($_POST['audience_id'] ?? '') == $audience['id'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($audience['name']) ?>
@@ -246,7 +245,7 @@ include 'includes/header.php';
                                                 <label for="delivery_method_id" class="form-label">Delivery Method <span class="text-danger">*</span></label>
                                                 <select class="form-select" id="delivery_method_id" name="delivery_method_id" required>
                                                     <option value="">Select delivery method...</option>
-                                                    <?php foreach ($deliveryMethods as $method): ?>
+                                                    <?php foreach ($deliveryMethods as $method) : ?>
                                                         <option value="<?= $method['id'] ?>" 
                                                                 <?= ($_POST['delivery_method_id'] ?? '') == $method['id'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($method['name']) ?>
@@ -263,7 +262,7 @@ include 'includes/header.php';
                                                 <label for="platform_id" class="form-label">Registration Platform</label>
                                                 <select class="form-select" id="platform_id" name="platform_id">
                                                     <option value="">Select platform...</option>
-                                                    <?php foreach ($platforms as $platform): ?>
+                                                    <?php foreach ($platforms as $platform) : ?>
                                                         <option value="<?= htmlspecialchars($platform['id']) ?>" 
                                                                 <?= ($_POST['platform_id'] ?? '') == $platform['id'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($platform['name']) ?>
@@ -278,7 +277,7 @@ include 'includes/header.php';
                                                 <label for="partner_id" class="form-label">Learning Partner</label>
                                                 <select class="form-select" id="partner_id" name="partner_id">
                                                     <option value="">Select learning partner...</option>
-                                                    <?php foreach ($partners as $partner): ?>
+                                                    <?php foreach ($partners as $partner) : ?>
                                                         <option value="<?= $partner['id'] ?>" 
                                                                 <?= ($_POST['partner_id'] ?? '') == $partner['id'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($partner['name']) ?>
@@ -400,7 +399,7 @@ include 'includes/header.php';
                                         <label for="course_steward_id" class="form-label">Course Steward</label>
                                         <select class="form-select" id="course_steward_id" name="course_steward_id">
                                             <option value="">Select steward...</option>
-                                            <?php foreach ($people as $person): ?>
+                                            <?php foreach ($people as $person) : ?>
                                                 <option value="<?= $person['IDIR'] ?>" 
                                                         <?= ($_POST['course_steward_id'] ?? '') == $person['IDIR'] ? 'selected' : '' ?>>
                                                     <?= htmlspecialchars($person['Name']) ?>
@@ -414,7 +413,7 @@ include 'includes/header.php';
                                         <label for="developer_id" class="form-label">Course Developer</label>
                                         <select class="form-select" id="developer_id" name="developer_id">
                                             <option value="">Select developer...</option>
-                                            <?php foreach ($people as $person): ?>
+                                            <?php foreach ($people as $person) : ?>
                                                 <option value="<?= $person['IDIR'] ?>" 
                                                         <?= ($_POST['developer_id'] ?? '') == $person['IDIR'] ? 'selected' : '' ?>>
                                                     <?= htmlspecialchars($person['Name']) ?>

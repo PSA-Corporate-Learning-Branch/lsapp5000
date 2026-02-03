@@ -55,11 +55,11 @@ $previousPeople = [];
 
 foreach ($allPeople as $person) {
     $role = $person['Role'];
-    
+
     if (!isset($peopleByRole[$role])) {
         $peopleByRole[$role] = [];
     }
-    
+
     $peopleByRole[$role][] = $person;
 }
 
@@ -67,7 +67,7 @@ foreach ($allPeople as $person) {
 foreach ($peopleByRole as $role => $rolePeople) {
     if (count($rolePeople) > 0) {
         $currentPeople[$role] = $rolePeople[0]; // Most recent
-        
+
         if (count($rolePeople) > 1) {
             for ($i = 1; $i < count($rolePeople); $i++) {
                 if (!isset($previousPeople[$role])) {
@@ -119,7 +119,7 @@ $categories = array_column($categoriesData, 'category');
 $parsedown = new Parsedown();
 
 $page_title = htmlspecialchars($course['CourseName']) . ' - Course Details';
-include 'includes/header.php'; 
+include 'includes/header.php';
 ?>
     
     <div class="container-fluid">
@@ -138,7 +138,7 @@ include 'includes/header.php';
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
                             <h1 class="mb-3"><?= htmlspecialchars($course['CourseName']) ?></h1>
-                            <?php 
+                            <?php
                             $launchUrl = null;
                             if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
                                 // For PSA Learning System courses, always use the constructed URL
@@ -151,7 +151,7 @@ include 'includes/header.php';
                                 $launchUrl = $course['PathLive'];
                             }
                             ?>
-                            <?php if ($launchUrl): ?>
+                            <?php if ($launchUrl) : ?>
                                 <div class="mb-3">
                                     <a href="<?= htmlspecialchars($launchUrl) ?>" target="_blank" class="btn btn-primary btn-lg">Launch Course</a>
                                 </div>
@@ -160,25 +160,25 @@ include 'includes/header.php';
                                 <span class="badge bg-<?= $course['Status'] === 'Active' ? 'success' : ($course['Status'] === 'Inactive' ? 'secondary' : 'warning') ?>">
                                     <?= htmlspecialchars($course['Status'] ?? 'N/A') ?>
                                 </span>
-                                <?php if ($course['Method']): ?>
+                                <?php if ($course['Method']) : ?>
                                     <span class="badge bg-primary"><?= htmlspecialchars($course['Method']) ?></span>
                                 <?php endif; ?>
-                                <?php if ($course['Topics']): ?>
+                                <?php if ($course['Topics']) : ?>
                                     <span class="badge bg-info text-dark"><?= htmlspecialchars($course['Topics']) ?></span>
                                 <?php endif; ?>
-                                <?php if ($course['Audience']): ?>
+                                <?php if ($course['Audience']) : ?>
                                     <span class="badge bg-success"><?= htmlspecialchars($course['Audience']) ?></span>
                                 <?php endif; ?>
                             </div>
                         </div>
                         <div class="d-flex gap-2">
-                            <?php if (!empty($categories)): ?>
+                            <?php if (!empty($categories)) : ?>
                                 <div class="dropdown">
                                     <button class="btn btn-success dropdown-toggle" type="button" id="changeRequestDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                                         Request Change
                                     </button>
                                     <ul class="dropdown-menu" aria-labelledby="changeRequestDropdown">
-                                        <?php foreach ($categories as $category): ?>
+                                        <?php foreach ($categories as $category) : ?>
                                             <li>
                                                 <a class="dropdown-item" href="course-changes/create.php?courseid=<?= urlencode($courseId) ?>&category=<?= urlencode($category) ?>">
                                                     <?= htmlspecialchars($category) ?>
@@ -193,7 +193,7 @@ include 'includes/header.php';
                                         </li>
                                     </ul>
                                 </div>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <a href="course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">
                                     Request Change
                                 </a>
@@ -214,37 +214,37 @@ include 'includes/header.php';
                                 </div>
                                 <div class="card-body">
                                     <dl class="mb-0">
-                                        <?php if ($course['ItemCode']): ?>
+                                        <?php if ($course['ItemCode']) : ?>
                                             <dt>Item Code</dt>
                                             <dd class="mb-3"><?= htmlspecialchars($course['ItemCode']) ?></dd>
                                         <?php endif; ?>
 
-                                        <?php if ($course['ServiceLine']): ?>
+                                        <?php if ($course['ServiceLine']) : ?>
                                             <dt>Service Line</dt>
                                             <dd class="mb-3"><?= htmlspecialchars($course['ServiceLine']) ?></dd>
                                         <?php endif; ?>
 
-                                        <?php if ($course['Keywords']): ?>
+                                        <?php if ($course['Keywords']) : ?>
                                             <dt>Keywords</dt>
                                             <dd class="mb-3"><?= htmlspecialchars($course['Keywords']) ?></dd>
                                         <?php endif; ?>
 
-                                        <?php if ($course['Developer']): ?>
+                                        <?php if ($course['Developer']) : ?>
                                             <dt>Developer</dt>
                                             <dd class="mb-3"><?= htmlspecialchars($course['Developer']) ?></dd>
                                         <?php endif; ?>
 
-                                        <?php if ($course['Requested']): ?>
+                                        <?php if ($course['Requested']) : ?>
                                             <dt>Date Created</dt>
                                             <dd class="<?= $course['RequestedBy'] ? 'mb-2' : 'mb-3' ?>"><?= htmlspecialchars($course['Requested']) ?></dd>
                                         <?php endif; ?>
 
-                                        <?php if ($course['RequestedBy']): ?>
+                                        <?php if ($course['RequestedBy']) : ?>
                                             <dt>Requested By</dt>
                                             <dd class="mb-3"><?= htmlspecialchars($course['RequestedBy']) ?></dd>
                                         <?php endif; ?>
 
-                                        <?php if ($course['Modified']): ?>
+                                        <?php if ($course['Modified']) : ?>
                                             <dt>Last Modified</dt>
                                             <dd class="mb-0"><?= htmlspecialchars($course['Modified']) ?></dd>
                                         <?php endif; ?>
@@ -252,43 +252,43 @@ include 'includes/header.php';
                                 </div>
                             </div>
 
-                            <?php if (count($currentPeople) > 0): ?>
+                            <?php if (count($currentPeople) > 0) : ?>
                             <div class="card bg-body-tertiary mb-4">
                                 <div class="card-header">
                                     <h5 class="mb-0">Course Team</h5>
                                 </div>
                                 <div class="card-body">
-                                    <?php foreach ($currentPeople as $role => $person): ?>
+                                    <?php foreach ($currentPeople as $role => $person) : ?>
                                         <h6 class="text-info <?= $role === array_key_first($currentPeople) ? '' : 'mt-3' ?>"><?= htmlspecialchars($role) ?></h6>
                                         <div class="mb-2">
                                             <strong><?= htmlspecialchars($person['Name']) ?></strong>
-                                            <?php if ($person['Date']): ?>
+                                            <?php if ($person['Date']) : ?>
                                                 <small class="text-success ms-2">(Since <?= htmlspecialchars($person['Date']) ?>)</small>
                                             <?php endif; ?>
-                                            <?php if ($person['Title']): ?>
+                                            <?php if ($person['Title']) : ?>
                                                 <br><small class="text-body-secondary"><?= htmlspecialchars($person['Title']) ?></small>
                                             <?php endif; ?>
-                                            <?php if ($person['Email']): ?>
+                                            <?php if ($person['Email']) : ?>
                                                 <br><a href="mailto:<?= htmlspecialchars($person['Email']) ?>" class="small"><?= htmlspecialchars($person['Email']) ?></a>
                                             <?php endif; ?>
                                         </div>
                                     <?php endforeach; ?>
 
-                                    <?php if (count($previousPeople) > 0): ?>
+                                    <?php if (count($previousPeople) > 0) : ?>
                                         <details class="mt-4">
                                             <summary class="text-body-secondary small" style="cursor: pointer;">
                                                 Previous Team Members
                                             </summary>
                                             <div class="mt-2">
-                                                <?php foreach ($previousPeople as $role => $rolePeople): ?>
+                                                <?php foreach ($previousPeople as $role => $rolePeople) : ?>
                                                     <h6 class="text-info mt-3 small"><?= htmlspecialchars($role) ?></h6>
-                                                    <?php foreach ($rolePeople as $person): ?>
+                                                    <?php foreach ($rolePeople as $person) : ?>
                                                         <div class="mb-2 small">
                                                             <strong><?= htmlspecialchars($person['Name']) ?></strong>
-                                                            <?php if ($person['Date']): ?>
+                                                            <?php if ($person['Date']) : ?>
                                                                 <span class="text-body-secondary ms-2">(<?= htmlspecialchars($person['Date']) ?>)</span>
                                                             <?php endif; ?>
-                                                            <?php if ($person['Title']): ?>
+                                                            <?php if ($person['Title']) : ?>
                                                                 <br><small class="text-body-secondary"><?= htmlspecialchars($person['Title']) ?></small>
                                                             <?php endif; ?>
                                                         </div>
@@ -310,7 +310,7 @@ include 'includes/header.php';
                                     <h5 class="mb-0">Recent & Upcoming Classes</h5>
                                 </div>
                                 <div class="card-body">
-                                    <?php if (count($classes) > 0): ?>
+                                    <?php if (count($classes) > 0) : ?>
                                         <div class="table-responsive">
                                             <table class="table table-hover">
                                                 <thead>
@@ -325,15 +325,15 @@ include 'includes/header.php';
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    <?php foreach ($classes as $class): ?>
+                                                    <?php foreach ($classes as $class) : ?>
                                                     <tr>
                                                         <td><?= $class['StartDate'] ? date('M j, Y', strtotime($class['StartDate'])) : 'TBD' ?></td>
                                                         <td><?= $class['EndDate'] ? date('M j, Y', strtotime($class['EndDate'])) : 'TBD' ?></td>
                                                         <td>
-                                                            <?php if ($class['VenueName']): ?>
+                                                            <?php if ($class['VenueName']) : ?>
                                                                 <strong><?= htmlspecialchars($class['VenueName']) ?></strong><br>
                                                                 <small class="text-body-secondary"><?= htmlspecialchars($class['City'] ?? '') ?></small>
-                                                            <?php else: ?>
+                                                            <?php else : ?>
                                                                 <span class="text-body-secondary">TBD</span>
                                                             <?php endif; ?>
                                                         </td>
@@ -344,7 +344,7 @@ include 'includes/header.php';
                                                         </td>
                                                         <td>
                                                             <?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?>
-                                                            <?php if ($class['Waitlisted'] > 0): ?>
+                                                            <?php if ($class['Waitlisted'] > 0) : ?>
                                                                 <br><small class="text-warning">(<?= $class['Waitlisted'] ?> waitlisted)</small>
                                                             <?php endif; ?>
                                                         </td>
@@ -352,7 +352,7 @@ include 'includes/header.php';
                                                         <td>
                                                             <div class="btn-group btn-group-sm" role="group">
                                                                 <a href="class_detail.php?id=<?= $class['ClassID'] ?>" class="btn btn-outline-info">View</a>
-                                                                <?php if ($class['WebinarLink']): ?>
+                                                                <?php if ($class['WebinarLink']) : ?>
                                                                     <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank" class="btn btn-outline-primary">Join</a>
                                                                 <?php endif; ?>
                                                             </div>
@@ -362,14 +362,14 @@ include 'includes/header.php';
                                                 </tbody>
                                             </table>
                                         </div>
-                                    <?php else: ?>
+                                    <?php else : ?>
                                         <p class="text-center text-body-secondary mb-0">No upcoming classes scheduled for this course.</p>
                                     <?php endif; ?>
                                 </div>
                             </div>
 
                             <!-- Active Change Requests -->
-                            <?php if (!empty($activeChanges)): ?>
+                            <?php if (!empty($activeChanges)) : ?>
                             <div class="card bg-body-tertiary mb-4">
                                 <div class="card-header bg-body-secondary">
                                     <div class="d-flex justify-content-between align-items-center">
@@ -380,24 +380,24 @@ include 'includes/header.php';
                                     </div>
                                 </div>
                                 <div class="card-body">
-                                    <?php foreach ($activeChanges as $change): ?>
+                                    <?php foreach ($activeChanges as $change) : ?>
                                         <div class="border rounded p-3 mb-3 <?= $change['urgent'] ? 'border-danger' : 'border-secondary' ?>">
                                             <div class="d-flex justify-content-between align-items-start mb-2">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <a href="course-changes/view.php?id=<?= htmlspecialchars($change['changeid']) ?>" class="text-decoration-none">
                                                         <strong><?= htmlspecialchars($change['category']) ?> Request</strong>
                                                     </a>
-                                                    <?php if ($change['urgent']): ?>
+                                                    <?php if ($change['urgent']) : ?>
                                                         <span class="badge bg-danger">Urgent</span>
                                                     <?php endif; ?>
                                                     <?php
-                                                    $scopeClass = match($change['scope']) {
+                                                    $scopeClass = match ($change['scope']) {
                                                         'Minor' => 'bg-success',
                                                         'Moderate' => 'bg-warning',
                                                         'Major' => 'bg-danger',
                                                         default => 'bg-secondary'
                                                     };
-                                                    ?>
+    ?>
                                                     <span class="badge <?= $scopeClass ?>"><?= htmlspecialchars($change['scope']) ?></span>
                                                 </div>
                                                 <div>
@@ -421,17 +421,17 @@ include 'includes/header.php';
                                             <div class="d-flex justify-content-between align-items-center">
                                                 <div class="d-flex gap-2">
                                                     <?php
-                                                    $statusClass = match($change['progress']) {
+                                                    $statusClass = match ($change['progress']) {
                                                         'In Progress' => 'bg-warning',
                                                         'In Review' => 'bg-info',
                                                         'Ready to Publish' => 'bg-primary',
                                                         default => 'bg-secondary'
                                                     };
-                                                    ?>
+    ?>
                                                     <span class="badge <?= $statusClass ?>">
                                                         <?= htmlspecialchars($change['progress'] ?: 'Not Started') ?>
                                                     </span>
-                                                    <?php if ($change['assign_to']): ?>
+                                                    <?php if ($change['assign_to']) : ?>
                                                         <span class="badge bg-outline-primary">
                                                             Assigned to: <?= htmlspecialchars($change['assign_to']) ?>
                                                         </span>
@@ -440,7 +440,7 @@ include 'includes/header.php';
                                                 <div class="text-end">
                                                     <small class="text-body-secondary">
                                                         Created <?= date('M j, Y', $change['date_created']) ?>
-                                                        <?php if ($change['created_by']): ?>
+                                                        <?php if ($change['created_by']) : ?>
                                                             by <?= htmlspecialchars($change['created_by']) ?>
                                                         <?php endif; ?>
                                                     </small>
@@ -459,8 +459,8 @@ include 'includes/header.php';
                                 </summary>
                                 <div class="card bg-body-tertiary mt-2">
                                     <div class="card-body">
-                                        <?php if (!empty($completedChanges)): ?>
-                                            <?php foreach ($completedChanges as $change): ?>
+                                        <?php if (!empty($completedChanges)) : ?>
+                                            <?php foreach ($completedChanges as $change) : ?>
                                                 <div class="border rounded p-3 mb-2 border-success-subtle bg-success-subtle">
                                                     <div class="d-flex justify-content-between align-items-start mb-2">
                                                         <div class="d-flex align-items-center gap-2">
@@ -468,7 +468,7 @@ include 'includes/header.php';
                                                                 <strong><?= htmlspecialchars($change['category']) ?> Request</strong>
                                                             </a>
                                                             <span class="badge bg-success">Completed</span>
-                                                            <?php if ($change['urgent']): ?>
+                                                            <?php if ($change['urgent']) : ?>
                                                                 <span class="badge bg-danger">Was Urgent</span>
                                                             <?php endif; ?>
                                                         </div>
@@ -491,7 +491,7 @@ include 'includes/header.php';
                                                     <div class="d-flex justify-content-between align-items-center">
                                                         <div>
                                                             <span class="badge bg-secondary"><?= htmlspecialchars($change['scope']) ?></span>
-                                                            <?php if ($change['assign_to']): ?>
+                                                            <?php if ($change['assign_to']) : ?>
                                                                 <span class="badge bg-outline-secondary">
                                                                     By: <?= htmlspecialchars($change['assign_to']) ?>
                                                                 </span>
@@ -503,7 +503,7 @@ include 'includes/header.php';
                                                     </div>
                                                 </div>
                                             <?php endforeach; ?>
-                                        <?php else: ?>
+                                        <?php else : ?>
                                             <p class="text-center text-body-secondary mb-0">No completed changes for this course.</p>
                                         <?php endif; ?>
                                     </div>
@@ -549,7 +549,7 @@ include 'includes/header.php';
                                         </div>
                                     </div>
 
-                                    <?php if ($course['Prerequisites']): ?>
+                                    <?php if ($course['Prerequisites']) : ?>
                                         <hr>
                                         <h6 class="text-warning">Prerequisites</h6>
                                         <p class="mb-0"><?= htmlspecialchars($course['Prerequisites']) ?></p>
@@ -557,7 +557,7 @@ include 'includes/header.php';
                                 </div>
                             </div>
 
-                            <?php if ($course['CourseDescription']): ?>
+                            <?php if ($course['CourseDescription']) : ?>
                             <div class="card bg-body-tertiary mb-4">
                                 <div class="card-header">
                                     <h5 class="mb-0">Description</h5>
@@ -568,7 +568,7 @@ include 'includes/header.php';
                             </div>
                             <?php endif; ?>
 
-                            <?php if ($course['CourseAbstract']): ?>
+                            <?php if ($course['CourseAbstract']) : ?>
                             <div class="card bg-body-tertiary mb-4">
                                 <div class="card-header">
                                     <h5 class="mb-0">Abstract</h5>

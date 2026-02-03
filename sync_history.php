@@ -26,7 +26,7 @@ $courseId = $_GET['course_id'] ?? null;
                     Synchronization History
                 </h1>
 
-                <?php if ($courseId): ?>
+                <?php if ($courseId) : ?>
                     <?php
                     // Get course details
                     $stmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
@@ -83,7 +83,7 @@ $courseId = $_GET['course_id'] ?? null;
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($syncRuns as $run): ?>
+                                    <?php foreach ($syncRuns as $run) : ?>
                                         <tr>
                                             <td><code><?= $run['sync_id'] ?></code></td>
                                             <td><?= date('M j, Y g:i A', strtotime($run['started_at'])) ?></td>
@@ -137,12 +137,12 @@ $courseId = $_GET['course_id'] ?? null;
                         $changes = $changesStmt->fetchAll();
                         ?>
 
-                        <?php if (empty($changes)): ?>
+                        <?php if (empty($changes)) : ?>
                             <div class="alert alert-info">
                                 <i class="bi bi-info-circle me-2"></i>
                                 No course changes found.
                             </div>
-                        <?php else: ?>
+                        <?php else : ?>
                             <div class="table-responsive">
                                 <table class="table table-sm">
                                     <thead>
@@ -159,7 +159,7 @@ $courseId = $_GET['course_id'] ?? null;
                                     <tbody>
                                         <?php
                                         $currentSyncId = null;
-                                        foreach ($changes as $change):
+                                        foreach ($changes as $change) :
                                             if ($currentSyncId !== $change['sync_id']) {
                                                 $currentSyncId = $change['sync_id'];
                                                 ?>
@@ -171,7 +171,7 @@ $courseId = $_GET['course_id'] ?? null;
                                                 </tr>
                                                 <?php
                                             }
-                                        ?>
+                                            ?>
                                         <tr>
                                             <td><?= date('M j g:i A', strtotime($change['created_at'])) ?></td>
                                             <td>
@@ -183,7 +183,7 @@ $courseId = $_GET['course_id'] ?? null;
                                             </td>
                                             <td>
                                                 <?php
-                                                $badgeClass = match($change['change_type']) {
+                                                $badgeClass = match ($change['change_type']) {
                                                     'new' => 'bg-success',
                                                     'updated' => 'bg-primary',
                                                     'reactivated' => 'bg-info',
@@ -191,32 +191,32 @@ $courseId = $_GET['course_id'] ?? null;
                                                     'persisted_inactive' => 'bg-secondary',
                                                     default => 'bg-light'
                                                 };
-                                                ?>
+                                            ?>
                                                 <span class="badge <?= $badgeClass ?>">
                                                     <?= ucfirst(str_replace('_', ' ', $change['change_type'])) ?>
                                                 </span>
                                             </td>
                                             <td>
-                                                <?php if ($change['field_name']): ?>
+                                                <?php if ($change['field_name']) : ?>
                                                     <code><?= htmlspecialchars($change['field_name']) ?></code>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
-                                                <?php if ($change['old_value']): ?>
+                                                <?php if ($change['old_value']) : ?>
                                                     <span class="text-muted" title="<?= htmlspecialchars($change['old_value']) ?>">
                                                         <?= htmlspecialchars(strlen($change['old_value']) > 50 ? substr($change['old_value'], 0, 47) . '...' : $change['old_value']) ?>
                                                     </span>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
-                                                <?php if ($change['new_value']): ?>
+                                                <?php if ($change['new_value']) : ?>
                                                     <span title="<?= htmlspecialchars($change['new_value']) ?>">
                                                         <?= htmlspecialchars(strlen($change['new_value']) > 50 ? substr($change['new_value'], 0, 47) . '...' : $change['new_value']) ?>
                                                     </span>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
-                                                <?php if ($change['change_reason']): ?>
+                                                <?php if ($change['change_reason']) : ?>
                                                     <small class="text-muted"><?= htmlspecialchars($change['change_reason']) ?></small>
                                                 <?php endif; ?>
                                             </td>

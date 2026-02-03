@@ -87,7 +87,7 @@ $authUser = getCurrentUser();
                             <li><a class="dropdown-item" href="/course-changes/">Course Change Requests</a></li>
                         </ul>
                     </li>
-                    <?php if (isSuperUser()): ?>
+                    <?php if (isSuperUser()) : ?>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
                            aria-expanded="false">
@@ -108,11 +108,11 @@ $authUser = getCurrentUser();
 
                 <!-- User info in navbar -->
                 <div class="navbar-text ms-auto">
-                    <?php if ($authUser): ?>
+                    <?php if ($authUser) : ?>
                         <span class="text-body-secondary me-2">
                             <i class="bi bi-person-circle"></i>
                             <a href="/person_view.php?id=<?= $authUser['IDIR'] ?>"><?= htmlspecialchars($authUser['Name'] ?? $authUser['IDIR']) ?></a>
-                            <?php if (isSuperUser()): ?>
+                            <?php if (isSuperUser()) : ?>
                                 <span class="badge bg-warning text-dark ms-1">Admin</span>
                             <?php endif; ?>
                         </span>

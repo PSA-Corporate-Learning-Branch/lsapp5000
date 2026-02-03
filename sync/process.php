@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Stage 1: Initial Processing (process.php)
  * Merges keywords and catalog CSV files, filters courses, and creates intermediate CSV
@@ -71,8 +72,11 @@ foreach ($partnersUsed as $partner => $count) {
 }
 
 // Functions
-function processCsvFile($filename) {
-    if (($handle = fopen($filename, "r")) === false) return [];
+function processCsvFile($filename)
+{
+    if (($handle = fopen($filename, "r")) === false) {
+        return [];
+    }
 
     $csvData = [];
     $columnNames = fgetcsv($handle, 0, ',', '"', '\\');
@@ -83,7 +87,8 @@ function processCsvFile($filename) {
     return $csvData;
 }
 
-function mergeKeywords($keywords) {
+function mergeKeywords($keywords)
+{
     $keywordsByCode = [];
     foreach ($keywords as $keyword) {
         $code = $keyword['Course Code'];
@@ -99,7 +104,8 @@ function mergeKeywords($keywords) {
     return $keywordsByCode;
 }
 
-function mergeCourses($courses, $keywordsByCode) {
+function mergeCourses($courses, $keywordsByCode)
+{
     $coursesByCode = [];
 
     // Group courses by Course Code
@@ -184,7 +190,8 @@ function mergeCourses($courses, $keywordsByCode) {
     return $newCourses;
 }
 
-function mapPartnerCode($code) {
+function mapPartnerCode($code)
+{
     $partners = [
         'EMCR' => 'Emergency Management and Climate Readiness',
         'PSA' => 'PSA Corporate Learning Branch',
@@ -218,7 +225,8 @@ function mapPartnerCode($code) {
     return $partners[$code] ?? $code;
 }
 
-function buildCourseArray($course, $categories, $learningPartner, $keywords, $group, $audience, $topic) {
+function buildCourseArray($course, $categories, $learningPartner, $keywords, $group, $audience, $topic)
+{
     return [
         $course['Course Code'],
         htmlspecialchars($course['Course Name'], ENT_QUOTES, 'UTF-8'),
@@ -239,7 +247,8 @@ function buildCourseArray($course, $categories, $learningPartner, $keywords, $gr
     ];
 }
 
-function writeCsv($filename, $headers, $data) {
+function writeCsv($filename, $headers, $data)
+{
     $fp = fopen($filename, 'w');
     fputcsv($fp, $headers, ',', '"', '\\');
     foreach ($data as $fields) {
@@ -248,12 +257,14 @@ function writeCsv($filename, $headers, $data) {
     fclose($fp);
 }
 
-function trim_all($str, $what = null, $with = ' ') {
+function trim_all($str, $what = null, $with = ' ')
+{
     $what = $what ?? "\\x00-\\x20";
     return trim(preg_replace("/[" . $what . "]+/", $with, $str), $what);
 }
 
-function convertDeliveryMethod($method) {
+function convertDeliveryMethod($method)
+{
     $value = trim($method ?? '');
     if ($value === '') {
         return '';

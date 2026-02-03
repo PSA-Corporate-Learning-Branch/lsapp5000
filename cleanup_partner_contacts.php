@@ -1,4 +1,5 @@
 <?php
+
 /**
  * One-time cleanup script to remove duplicate partner contacts
  * Keeps the most recent entry for each unique combination of partner_id, email, and name
@@ -121,7 +122,6 @@ try {
     } else {
         echo "  → ⚠️  There may still be some duplicates (different logic needed)\n";
     }
-
 } catch (Exception $e) {
     if ($db->inTransaction()) {
         $db->rollBack();
@@ -129,4 +129,3 @@ try {
     echo "❌ Error during cleanup: " . $e->getMessage() . "\n";
     exit(1);
 }
-?>

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Secure log file viewer
  * Serves log files from the storage directory

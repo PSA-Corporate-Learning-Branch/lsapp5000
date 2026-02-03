@@ -62,7 +62,7 @@ include __DIR__ . '/../includes/header.php';
                             <label for="courseid" class="form-label">Course <span class="text-danger">*</span></label>
                             <select class="form-select" id="courseid" name="courseid" required>
                                 <option value="">Select a course...</option>
-                                <?php foreach ($courses as $course): ?>
+                                <?php foreach ($courses as $course) : ?>
                                     <option value="<?= htmlspecialchars($course['CourseID']) ?>"
                                             <?= $preselectedCourse === $course['CourseID'] ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($course['CourseName']) ?>
@@ -76,7 +76,7 @@ include __DIR__ . '/../includes/header.php';
                             <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
                             <select class="form-select" id="category" name="category" required>
                                 <option value="">Select a category...</option>
-                                <?php foreach ($categories as $category): ?>
+                                <?php foreach ($categories as $category) : ?>
                                     <option value="<?= htmlspecialchars($category) ?>"
                                             <?= $preselectedCategory === $category ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($category) ?>

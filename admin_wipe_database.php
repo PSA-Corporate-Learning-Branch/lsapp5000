@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Web Interface for Database Wipe
  * Provides a safe web interface to completely wipe the database
@@ -82,7 +83,7 @@ include 'includes/header.php';
             </div>
 
             <!-- Messages -->
-            <?php if ($message): ?>
+            <?php if ($message) : ?>
             <div class="alert alert-<?= $messageType ?> alert-dismissible fade show" role="alert">
                 <pre class="mb-0" style="white-space: pre-wrap;"><?= htmlspecialchars($message) ?></pre>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -95,9 +96,9 @@ include 'includes/header.php';
                     <h5 class="mb-0">📊 Current Database Status</h5>
                 </div>
                 <div class="card-body">
-                    <?php if (empty($tableStats)): ?>
+                    <?php if (empty($tableStats)) : ?>
                         <p class="text-muted">No tables found in database.</p>
-                    <?php else: ?>
+                    <?php else : ?>
                         <div class="row mb-3">
                             <div class="col-md-6">
                                 <div class="text-center p-3 bg-primary bg-opacity-10 rounded">
@@ -122,13 +123,13 @@ include 'includes/header.php';
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($tableStats as $table => $count): ?>
+                                    <?php foreach ($tableStats as $table => $count) : ?>
                                     <tr>
                                         <td><code><?= htmlspecialchars($table) ?></code></td>
                                         <td class="text-end">
-                                            <?php if ($count === 'Error'): ?>
+                                            <?php if ($count === 'Error') : ?>
                                                 <span class="text-danger">Error</span>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                                 <?= number_format($count) ?>
                                             <?php endif; ?>
                                         </td>
@@ -142,7 +143,7 @@ include 'includes/header.php';
             </div>
 
             <!-- Wipe Database Form -->
-            <?php if ($totalRows > 0): ?>
+            <?php if ($totalRows > 0) : ?>
             <div class="card border-danger">
                 <div class="card-header bg-danger bg-opacity-10">
                     <h5 class="mb-0 text-danger">⚠️ Danger Zone</h5>
@@ -181,7 +182,7 @@ include 'includes/header.php';
                     </form>
                 </div>
             </div>
-            <?php else: ?>
+            <?php else : ?>
             <div class="card border-success">
                 <div class="card-header bg-success bg-opacity-10">
                     <h5 class="mb-0 text-success">✅ Database is Empty</h5>

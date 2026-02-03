@@ -16,10 +16,18 @@ $hubInclude = $_GET['hub_include'] ?? '';
 $sortOrder = $_GET['sort'] ?? 'recent';
 
 // Ensure arrays for multi-select filters
-if (!is_array($topics)) $topics = [];
-if (!is_array($audiences)) $audiences = [];
-if (!is_array($delivery)) $delivery = [];
-if (!is_array($status)) $status = [];
+if (!is_array($topics)) {
+    $topics = [];
+}
+if (!is_array($audiences)) {
+    $audiences = [];
+}
+if (!is_array($delivery)) {
+    $delivery = [];
+}
+if (!is_array($status)) {
+    $status = [];
+}
 
 // Get filter options from database
 $topicOptions = [];
@@ -147,7 +155,7 @@ if ($search && ($sortOrder === 'relevance' || $sortOrder === 'recent')) {
 } elseif ($sortOrder === 'alphabetical') {
     $query .= " ORDER BY CourseName ASC";
 } else {
-    $query .= " ORDER BY Requested DESC"; 
+    $query .= " ORDER BY Requested DESC";
 }
 
 $stmt = $db->prepare($query);
@@ -158,7 +166,7 @@ $courses = $stmt->fetchAll();
 $parsedown = new Parsedown();
 
 $page_title = 'Courses';
-include 'includes/header.php'; 
+include 'includes/header.php';
 ?>
     <style>
         .course-summary {
@@ -244,7 +252,7 @@ include 'includes/header.php';
                     <!-- Delivery Method -->
                     <div class="mb-4">
                         <h3 class="h6 text-body-emphasis fw-semibold mb-3">Delivery Method</h6>
-                        <?php foreach ($deliveryOptions as $method): ?>
+                        <?php foreach ($deliveryOptions as $method) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="delivery[]" 
                                    value="<?= htmlspecialchars($method) ?>" 
@@ -260,7 +268,7 @@ include 'includes/header.php';
                     <!-- Audience -->
                     <div class="mb-4">
                         <h3 class="h6 text-body-emphasis fw-semibold mb-3">Audience</h6>
-                        <?php foreach ($audienceOptions as $audience): ?>
+                        <?php foreach ($audienceOptions as $audience) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="audiences[]" 
                                    value="<?= htmlspecialchars($audience) ?>" 
@@ -276,7 +284,7 @@ include 'includes/header.php';
                     <!-- Topics -->
                     <div class="mb-4">
                         <h3 class="h6 text-body-emphasis fw-semibold mb-3">Topics</h6>
-                        <?php foreach ($topicOptions as $topic): ?>
+                        <?php foreach ($topicOptions as $topic) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="topics[]" 
                                    value="<?= htmlspecialchars($topic) ?>" 
@@ -312,7 +320,7 @@ include 'includes/header.php';
                             <span class="badge bg-primary fs-6 px-3 py-2"><?= count($courses) ?></span>
                             <span class="ms-2">courses found</span>
                             <form method="get" style="display: inline;">
-                                <?php 
+                                <?php
                                 // Preserve all existing parameters
                                 foreach ($_GET as $key => $value) {
                                     if ($key !== 'sort') {
@@ -330,7 +338,7 @@ include 'includes/header.php';
                                 <select name="sort" id="sort-select" class="form-select form-select-sm ms-3" style="width: auto;">
                                     <option value="recent" <?= $sortOrder === 'recent' ? 'selected' : '' ?>>Sort: Recent First</option>
                                     <option value="alphabetical" <?= $sortOrder === 'alphabetical' ? 'selected' : '' ?>>Sort: Alphabetical</option>
-                                    <?php if ($search): ?>
+                                    <?php if ($search) : ?>
                                     <option value="relevance" <?= $sortOrder === 'relevance' ? 'selected' : '' ?>>Sort: Relevance</option>
                                     <?php endif; ?>
                                 </select>
@@ -342,8 +350,8 @@ include 'includes/header.php';
 
                 <!-- Course List -->
                 <div class="mt-3">
-                    <?php if (count($courses) > 0): ?>
-                        <?php foreach ($courses as $course): ?>
+                    <?php if (count($courses) > 0) : ?>
+                        <?php foreach ($courses as $course) : ?>
                         <div class="card bg-body-tertiary border-0 mb-3">
                             <details>
                                 <summary class="course-summary p-3">
@@ -352,13 +360,13 @@ include 'includes/header.php';
                                             <?= htmlspecialchars($course['CourseName']) ?>
                                         </span>
                                         <div class="d-flex flex-wrap gap-2">
-                                            <?php if ($course['Method']): ?>
+                                            <?php if ($course['Method']) : ?>
                                                 <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Method']) ?></span>
                                             <?php endif; ?>
-                                            <?php if ($course['Audience']): ?>
+                                            <?php if ($course['Audience']) : ?>
                                                 <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Audience']) ?></span>
                                             <?php endif; ?>
-                                            <?php if ($course['Topics']): ?>
+                                            <?php if ($course['Topics']) : ?>
                                                 <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Topics']) ?></span>
                                             <?php endif; ?>
                                         </div>
@@ -366,7 +374,7 @@ include 'includes/header.php';
                                 </summary>
                                 
                                 <div class="card-body border-top border-secondary-subtle">
-                                    <?php if ($course['CourseDescription']): ?>
+                                    <?php if ($course['CourseDescription']) : ?>
                                         <div class="mb-3">
                                             <strong class="text-body-emphasis d-block mb-2">Description</strong>
                                             <div class="text-body-secondary"><?= $parsedown->text($course['CourseDescription']) ?></div>
@@ -375,13 +383,13 @@ include 'includes/header.php';
                                     
                                     <div class="row align-items-end">
                                         <div class="col-md-6">
-                                            <?php if ($course['Platform']): ?>
+                                            <?php if ($course['Platform']) : ?>
                                                 <div class="mb-2">
                                                     <strong class="text-body-emphasis">Platform:</strong> 
                                                     <span class="text-body-secondary"><?= htmlspecialchars($course['Platform']) ?></span>
                                                 </div>
                                             <?php endif; ?>
-                                            <?php if ($course['PartnerName']): ?>
+                                            <?php if ($course['PartnerName']) : ?>
                                                 <div class="mb-2">
                                                     <strong class="text-body-emphasis">Corp. Partner:</strong> 
                                                     <span class="text-body-secondary"><?= htmlspecialchars($course['PartnerName']) ?></span>
@@ -389,7 +397,7 @@ include 'includes/header.php';
                                             <?php endif; ?>
                                         
                                             <div class="d-flex gap-2 align-items-center">
-                                                <?php 
+                                                <?php
                                                 $launchUrl = null;
                                                 if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
                                                     // For PSA Learning System courses, always use the constructed URL
@@ -402,7 +410,7 @@ include 'includes/header.php';
                                                     $launchUrl = $course['PathLive'];
                                                 }
                                                 ?>
-                                                <?php if ($launchUrl): ?>
+                                                <?php if ($launchUrl) : ?>
                                                     <a href="<?= htmlspecialchars($launchUrl) ?>" 
                                                        target="_blank" class="btn btn-primary btn-lg mr-4 d-block">Launch</a>
                                                 <?php endif; ?>
@@ -415,7 +423,7 @@ include 'includes/header.php';
                             </details>
                         </div>
                         <?php endforeach; ?>
-                    <?php else: ?>
+                    <?php else : ?>
                         <div class="card bg-body-tertiary border-0 text-center">
                             <div class="card-body py-5">
                                 <h5 class="text-body-emphasis">No courses found</h5>

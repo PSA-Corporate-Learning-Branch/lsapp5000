@@ -16,9 +16,15 @@ $enrollmentStatus = $_GET['enrollment_status'] ?? '';
 $sortOrder = $_GET['sort'] ?? 'date';
 
 // Ensure arrays for multi-select filters
-if (!is_array($deliveryMethods)) $deliveryMethods = [];
-if (!is_array($cities)) $cities = [];
-if (!is_array($statuses)) $statuses = [];
+if (!is_array($deliveryMethods)) {
+    $deliveryMethods = [];
+}
+if (!is_array($cities)) {
+    $cities = [];
+}
+if (!is_array($statuses)) {
+    $statuses = [];
+}
 
 // Get filter options from database
 $deliveryOptions = [];
@@ -100,7 +106,7 @@ if ($enrollmentStatus === 'available') {
 $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 
 // Sorting
-$orderBy = match($sortOrder) {
+$orderBy = match ($sortOrder) {
     'course' => 'c.CourseName ASC, cl.StartDate ASC',
     'venue' => 'v.VenueName ASC, cl.StartDate ASC',
     'enrollment' => 'cl.Enrolled DESC, cl.StartDate ASC',
@@ -138,7 +144,7 @@ $facilitators = [];
 if (!empty($classes)) {
     $classIds = array_column($classes, 'ClassID');
     $placeholders = str_repeat('?,', count($classIds) - 1) . '?';
-    
+
     $facilQuery = "
         SELECT 
             cl.ClassID,
@@ -152,11 +158,11 @@ if (!empty($classes)) {
         AND cp.Role IN ('Facilitator', 'Instructor', 'Lead')
         ORDER BY cl.ClassID, cp.Role, p.Name
     ";
-    
+
     $facilStmt = $db->prepare($facilQuery);
     $facilStmt->execute($classIds);
     $facilResults = $facilStmt->fetchAll();
-    
+
     foreach ($facilResults as $facil) {
         $facilitators[$facil['ClassID']][] = $facil;
     }
@@ -274,10 +280,10 @@ include 'includes/header.php';
                     </div>
 
                     <!-- Delivery Methods -->
-                    <?php if (!empty($deliveryOptions)): ?>
+                    <?php if (!empty($deliveryOptions)) : ?>
                     <div class="mb-4">
                         <h6 class="text-body-emphasis fw-semibold mb-3">Delivery Method</h6>
-                        <?php foreach ($deliveryOptions as $method): ?>
+                        <?php foreach ($deliveryOptions as $method) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="delivery_methods[]"
                                    value="<?= htmlspecialchars($method) ?>"
@@ -292,11 +298,11 @@ include 'includes/header.php';
                     <?php endif; ?>
 
                     <!-- Cities -->
-                    <?php if (!empty($cityOptions)): ?>
+                    <?php if (!empty($cityOptions)) : ?>
                     <div class="mb-4">
                         <h6 class="text-body-emphasis fw-semibold mb-3">Location</h6>
                         <select class="form-select" name="cities[]" multiple size="6">
-                            <?php foreach ($cityOptions as $city): ?>
+                            <?php foreach ($cityOptions as $city) : ?>
                             <option value="<?= htmlspecialchars($city) ?>"
                                     <?= in_array($city, $cities) ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($city) ?>
@@ -334,13 +340,13 @@ include 'includes/header.php';
                                 <strong><?= count($classes) ?></strong> class<?= count($classes) !== 1 ? 'es' : '' ?>
                             </div>
                             <form method="get" class="d-flex">
-                                <?php foreach ($_GET as $key => $value): ?>
-                                    <?php if ($key !== 'sort'): ?>
-                                        <?php if (is_array($value)): ?>
-                                            <?php foreach ($value as $v): ?>
+                                <?php foreach ($_GET as $key => $value) : ?>
+                                    <?php if ($key !== 'sort') : ?>
+                                        <?php if (is_array($value)) : ?>
+                                            <?php foreach ($value as $v) : ?>
                                                 <input type="hidden" name="<?= htmlspecialchars($key) ?>[]" value="<?= htmlspecialchars($v) ?>">
                                             <?php endforeach; ?>
-                                        <?php else: ?>
+                                        <?php else : ?>
                                             <input type="hidden" name="<?= htmlspecialchars($key) ?>" value="<?= htmlspecialchars($value) ?>">
                                         <?php endif; ?>
                                     <?php endif; ?>
@@ -356,7 +362,7 @@ include 'includes/header.php';
                     </div>
                 </div>
 
-                <?php if (count($classes) > 0): ?>
+                <?php if (count($classes) > 0) : ?>
                     <div class="card bg-body-tertiary-subtle mt-3">
                         <div class="card-body p-0">
                             <div class="table-responsive">
@@ -373,13 +379,13 @@ include 'includes/header.php';
                                         </tr>
                                     </thead>
                                     <tbody>
-                                <?php foreach ($classes as $class): ?>
+                                <?php foreach ($classes as $class) : ?>
                                     <tr>
                                         <td>
                                             <code class="text-body-emphasis"><?= htmlspecialchars($class['ItemCode'] ?? 'N/A') ?></code>
                                         </td>
                                         <td>
-                                            <?php 
+                                            <?php
                                             if ($class['StartDate']) {
                                                 echo '<a href="class_detail.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
                                                 echo '' . date('D M j', strtotime($class['StartDate'])) . '';
@@ -395,22 +401,22 @@ include 'includes/header.php';
                                             <a href="course_view.php?id=<?= $class['CourseID'] ?>" class="text-decoration-none">
                                                 <?= htmlspecialchars($class['CourseName']) ?>
                                             </a>
-                                            <?php if ($class['DeliveryMethod']): ?>
+                                            <?php if ($class['DeliveryMethod']) : ?>
                                                 <br><small class="text-body-secondary"><?= htmlspecialchars($class['DeliveryMethod']) ?></small>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if ($class['VenueName']): ?>
+                                            <?php if ($class['VenueName']) : ?>
                                                 <strong><?= htmlspecialchars($class['VenueName']) ?></strong>
-                                                <?php if ($class['City']): ?>
+                                                <?php if ($class['City']) : ?>
                                                     <br><small class="text-body-secondary"><?= htmlspecialchars($class['City']) ?></small>
                                                 <?php endif; ?>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                                 <span class="text-body-secondary">TBD</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php 
+                                            <?php
                                             $classId = $class['ClassID'];
                                             if (isset($facilitators[$classId]) && count($facilitators[$classId]) > 0) {
                                                 $facilNames = [];
@@ -428,8 +434,8 @@ include 'includes/header.php';
                                                 <div class="me-2">
                                                     <strong><?= $class['Enrolled'] ?? 0 ?></strong> / <?= $class['MaxEnroll'] ?? 'N/A' ?>
                                                 </div>
-                                                <?php if ($class['MaxEnroll'] && $class['Enrolled']): ?>
-                                                    <?php 
+                                                <?php if ($class['MaxEnroll'] && $class['Enrolled']) : ?>
+                                                    <?php
                                                     $percentage = ($class['Enrolled'] / $class['MaxEnroll']) * 100;
                                                     $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
                                                     ?>
@@ -440,9 +446,9 @@ include 'includes/header.php';
                                             </div>
                                         </td>
                                         <td>
-                                            <?php if ($class['Waitlisted'] > 0): ?>
+                                            <?php if ($class['Waitlisted'] > 0) : ?>
                                                 <span class="badge bg-warning text-dark"><?= $class['Waitlisted'] ?></span>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                                 <span class="text-body-secondary">0</span>
                                             <?php endif; ?>
                                         </td>
@@ -453,7 +459,7 @@ include 'includes/header.php';
                             </div>
                         </div>
                     </div>
-                <?php else: ?>
+                <?php else : ?>
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body text-center py-5">
                             <h5 class="text-body-secondary mb-3">No upcoming classes scheduled</h5>
