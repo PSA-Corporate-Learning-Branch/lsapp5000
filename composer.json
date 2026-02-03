@@ -13,6 +13,9 @@
     },
     "scripts": {
         "test": "phpunit",
-        "test:coverage": "phpunit --coverage-html coverage"
+        "test:coverage": "phpunit --coverage-html coverage",
+        "security": "@php scripts/security-scan.php",
+        "security:audit": "composer audit --format=plain",
+        "security:semgrep": "semgrep --config p/owasp-top-ten --config p/php --config p/security-audit --exclude vendor ."
     }
 }

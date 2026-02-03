@@ -232,6 +232,30 @@ composer test
 ./vendor/bin/phpunit
 ```
 
+### Security Scanning
+
+Run OWASP Top 10 security checks locally:
+
+```bash
+# Run all security checks (works on Windows, macOS, Linux)
+composer security
+
+# Include full Semgrep scan (requires Semgrep installation)
+composer security -- --semgrep
+
+# Individual checks
+composer security:audit     # Dependency vulnerabilities
+composer security:semgrep   # Full Semgrep OWASP scan
+```
+
+Install Semgrep for comprehensive scanning:
+```bash
+brew install semgrep        # macOS
+pip install semgrep         # pip (any platform)
+```
+
+Security checks are also run automatically via GitHub Actions on every push and PR.
+
 ## Project Structure
 
 ```
