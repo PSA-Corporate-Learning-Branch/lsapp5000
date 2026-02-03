@@ -174,7 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: create.php?courseid=' . urlencode($courseid));
                 exit;
             }
-            break;
+            // Note: break not needed after exit
 
         case 'update':
             $changeId = $_POST['changeid'] ?? '';
@@ -255,7 +255,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: edit.php?id=' . urlencode($changeId));
                 exit;
             }
-            break;
+            // Note: break not needed after exit
 
         default:
             $_SESSION['error'] = 'Invalid action.';

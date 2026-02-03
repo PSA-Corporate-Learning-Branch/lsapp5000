@@ -438,7 +438,7 @@ function runCompleteWorkflow() {
 function formatBytes($size) {
     if ($size === 0) return '0 B';
     $units = ['B', 'KB', 'MB', 'GB'];
-    $i = floor(log($size, 1024));
+    $i = (int)floor(log($size, 1024));
     return round($size / pow(1024, $i), 2) . ' ' . $units[$i];
 }
 ?>

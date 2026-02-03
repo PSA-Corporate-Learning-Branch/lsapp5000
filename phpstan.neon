@@ -1,0 +1,47 @@
+parameters:
+    level: 5
+    paths:
+        - .
+    excludePaths:
+        - vendor
+        - storage (?)
+        - tests
+        - legacy-data (?)
+        # Third-party markdown library - not our code to maintain
+        # See: https://github.com/erusev/parsedown
+        - Parsedown.php
+    phpVersion: 80400
+    reportUnmatchedIgnoredErrors: false
+
+    # Memory limit for CI
+    parallel:
+        maximumNumberOfProcesses: 1
+
+    # Ignore common patterns in this codebase
+    ignoreErrors:
+        # $db is defined in db_connection.php which is included
+        - '#Variable \$db might not be defined#'
+
+        # Constants defined in config.php
+        - '#Constant DATABASE_PATH not found#'
+        - '#Constant STORAGE_DIR not found#'
+        - '#Constant SYNC_DIR not found#'
+        - '#Constant SYNC_LOGS_DIR not found#'
+        - '#Constant SYNC_ARCHIVE_DIR not found#'
+        - '#Constant UPLOADS_DIR not found#'
+        - '#Constant DATA_DIR not found#'
+
+        # Parsedown is excluded but still referenced
+        - '#class Parsedown#'
+
+        # Comparison always true/false patterns
+        - '#will always evaluate to (true|false)#'
+        - '#is always (true|false)#'
+
+        # checkdate expects int but string is auto-cast
+        - '#Parameter \#\d+ \$.* of function checkdate expects int, string given#'
+
+        # Duplicate function name in different files - PHPStan picks wrong signature
+        -
+            message: '#Function logFieldChanges invoked with 4 parameters, 6 required#'
+            path: course-changes/controller.php
