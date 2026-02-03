@@ -7,7 +7,7 @@ services:
       dockerfile: Containerfile
     container_name: lsapp
     ports:
-      - "8080:80"
+      - "8765:80"
     volumes:
       # Persist storage data (database, sync files, uploads)
       - lsapp-data:/var/www/data
