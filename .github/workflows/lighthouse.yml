@@ -1,0 +1,81 @@
+name: Lighthouse Accessibility Audit
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - '*.php'
+      - 'includes/**/*.php'
+      - 'course-changes/**/*.php'
+      - 'sync/**/*.php'
+      - 'scripts/lighthouse-audit.js'
+      - 'scripts/seed-lighthouse-data.php'
+      - '.github/workflows/lighthouse.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '*.php'
+      - 'includes/**/*.php'
+      - 'course-changes/**/*.php'
+      - 'sync/**/*.php'
+      - 'scripts/lighthouse-audit.js'
+      - 'scripts/seed-lighthouse-data.php'
+      - '.github/workflows/lighthouse.yml'
+  # Allow manual trigger
+  workflow_dispatch:
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    name: Accessibility Audit
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: sqlite3, pdo_sqlite
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cache Node modules
+        uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('**/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - name: Install Node dependencies
+        run: npm install
+
+      - name: Initialize test database
+        run: php scripts/seed-lighthouse-data.php
+
+      - name: Start PHP server
+        run: |
+          # Start PHP built-in server with dev auth
+          DEV_USER=lighthouse-user php -S localhost:8000 &
+          sleep 3
+          # Verify server is running
+          curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/ || echo "Server check returned non-200"
+
+      - name: Run Lighthouse accessibility audit
+        run: npm run lighthouse
+        env:
+          LIGHTHOUSE_BASE_URL: http://localhost:8000
+          LIGHTHOUSE_A11Y_THRESHOLD: 90
+
+      - name: Upload Lighthouse results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-results
+          path: lighthouse-*.json
+          retention-days: 30

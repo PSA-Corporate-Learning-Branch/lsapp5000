@@ -6,12 +6,18 @@ storage
 
 # Local configuration overrides
 config.local.php
+.env
 
 # Container-generated auth file
 container_auth.php
 
 # Dependencies
 vendor
+node_modules
+package-lock.json
+
+# Lighthouse results (generated during CI)
+lighthouse-*.json
 
 # OS files
 .DS_Store

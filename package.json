@@ -1,0 +1,14 @@
+{
+  "name": "lsapp5000",
+  "version": "1.0.0",
+  "description": "Accessibility testing tools for Course Management System",
+  "private": true,
+  "scripts": {
+    "lighthouse": "node scripts/lighthouse-audit.js",
+    "lighthouse:install": "npm install"
+  },
+  "devDependencies": {
+    "lighthouse": "^12.0.0",
+    "chrome-launcher": "^1.1.0"
+  }
+}

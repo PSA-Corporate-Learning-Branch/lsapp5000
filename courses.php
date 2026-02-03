@@ -196,12 +196,12 @@ include 'includes/header.php';
         <div class="row">
             <!-- Sidebar Filters -->
             <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
-                <h5 class="mb-4">Filters</h5>
-                
+                <h2 class="h5 mb-4">Filters</h2>
+
                 <form method="get" action="">
                     <!-- Search -->
                     <div class="mb-0">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Search Courses</h6>
+                        <h3 class="h6 text-body-emphasis fw-semibold mb-3">Search Courses</h3>
                         <input type="text" class="form-control form-control-lg mb-1" 
                                name="search" value="<?= htmlspecialchars($search) ?>" 
                                placeholder="Search for courses...">
@@ -216,7 +216,7 @@ include 'includes/header.php';
                     </div>
                     <!-- Status -->
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Status</h6>
+                        <h3 class="h6 text-body-emphasis fw-semibold mb-3">Status</h6>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="status[]" value="Active"
                                    id="status_active" <?= in_array('Active', $status) ? 'checked' : '' ?>>
@@ -243,7 +243,7 @@ include 'includes/header.php';
 
                     <!-- Delivery Method -->
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Delivery Method</h6>
+                        <h3 class="h6 text-body-emphasis fw-semibold mb-3">Delivery Method</h6>
                         <?php foreach ($deliveryOptions as $method): ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="delivery[]" 
@@ -259,7 +259,7 @@ include 'includes/header.php';
 
                     <!-- Audience -->
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Audience</h6>
+                        <h3 class="h6 text-body-emphasis fw-semibold mb-3">Audience</h6>
                         <?php foreach ($audienceOptions as $audience): ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="audiences[]" 
@@ -275,7 +275,7 @@ include 'includes/header.php';
 
                     <!-- Topics -->
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Topics</h6>
+                        <h3 class="h6 text-body-emphasis fw-semibold mb-3">Topics</h6>
                         <?php foreach ($topicOptions as $topic): ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="topics[]" 
@@ -326,7 +326,8 @@ include 'includes/header.php';
                                     }
                                 }
                                 ?>
-                                <select name="sort" class="form-select form-select-sm ms-3" style="width: auto;">
+                                <label for="sort-select" class="visually-hidden">Sort order</label>
+                                <select name="sort" id="sort-select" class="form-select form-select-sm ms-3" style="width: auto;">
                                     <option value="recent" <?= $sortOrder === 'recent' ? 'selected' : '' ?>>Sort: Recent First</option>
                                     <option value="alphabetical" <?= $sortOrder === 'alphabetical' ? 'selected' : '' ?>>Sort: Alphabetical</option>
                                     <?php if ($search): ?>
@@ -347,9 +348,9 @@ include 'includes/header.php';
                             <details>
                                 <summary class="course-summary p-3">
                                     <div>
-                                        <h5 class="course-title mb-2">
+                                        <span class="course-title h5 mb-2 d-block">
                                             <?= htmlspecialchars($course['CourseName']) ?>
-                                        </h5>
+                                        </span>
                                         <div class="d-flex flex-wrap gap-2">
                                             <?php if ($course['Method']): ?>
                                                 <span class="badge bg-secondary-subtle"><?= htmlspecialchars($course['Method']) ?></span>
@@ -367,7 +368,7 @@ include 'includes/header.php';
                                 <div class="card-body border-top border-secondary-subtle">
                                     <?php if ($course['CourseDescription']): ?>
                                         <div class="mb-3">
-                                            <h6 class="text-body-emphasis">Description</h6>
+                                            <strong class="text-body-emphasis d-block mb-2">Description</strong>
                                             <div class="text-body-secondary"><?= $parsedown->text($course['CourseDescription']) ?></div>
                                         </div>
                                     <?php endif; ?>

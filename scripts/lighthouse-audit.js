@@ -1,0 +1,190 @@
+/**
+ * Lighthouse Accessibility Audit Script
+ *
+ * Runs Lighthouse accessibility audits on Course Management System pages
+ * and fails if any page scores below the threshold.
+ */
+
+const fs = require('fs');
+
+// Both lighthouse and chrome-launcher are ESM modules in recent versions
+let lighthouse;
+let chromeLauncher;
+
+const BASE_URL = process.env.LIGHTHOUSE_BASE_URL || 'http://localhost:8000';
+const ACCESSIBILITY_THRESHOLD = parseInt(process.env.LIGHTHOUSE_A11Y_THRESHOLD || '90', 10);
+
+// Pages to audit
+// Organized by category for easier maintenance
+const PAGES = [
+    // Dashboard
+    { path: '/', name: 'Dashboard' },
+
+    // Course pages
+    { path: '/courses.php', name: 'Courses List' },
+    { path: '/course_view.php?id=COURSE001', name: 'Course View' },
+    { path: '/upcoming_classes.php', name: 'Upcoming Classes' },
+
+    // Class detail
+    { path: '/class_detail.php?id=CLASS001', name: 'Class Detail' },
+
+    // People pages
+    { path: '/people.php', name: 'People List' },
+    { path: '/person_view.php?idir=jsmith', name: 'Person View' },
+
+    // Partners
+    { path: '/partners.php', name: 'Partners List' },
+    { path: '/partner_view.php?id=1', name: 'Partner View' },
+
+    // Sync pages
+    { path: '/sync/index.php', name: 'Sync Dashboard' },
+    { path: '/sync_history.php', name: 'Sync History' },
+
+    // Course Changes system
+    { path: '/course-changes/', name: 'Change Requests List' },
+    { path: '/course-changes/guidance.php', name: 'Change Request Guidance' },
+    { path: '/course-changes/create.php?courseid=COURSE001', name: 'Create Change Request' },
+];
+
+async function runLighthouse(url, chrome) {
+    const options = {
+        logLevel: 'error',
+        output: 'json',
+        onlyCategories: ['accessibility'],
+        port: chrome.port,
+    };
+
+    const result = await lighthouse(url, options);
+    return result.lhr;
+}
+
+async function main() {
+    console.log('Starting Lighthouse accessibility audit...\n');
+    console.log(`Base URL: ${BASE_URL}`);
+    console.log(`Accessibility threshold: ${ACCESSIBILITY_THRESHOLD}%\n`);
+
+    // Dynamic imports for ESM modules
+    const lighthouseModule = await import('lighthouse');
+    lighthouse = lighthouseModule.default;
+
+    const chromeLauncherModule = await import('chrome-launcher');
+    chromeLauncher = chromeLauncherModule;
+
+    // Launch Chrome
+    const chrome = await chromeLauncher.launch({
+        chromeFlags: ['--headless', '--disable-gpu', '--no-sandbox']
+    });
+
+    const results = [];
+    let hasFailures = false;
+
+    for (const page of PAGES) {
+        const url = `${BASE_URL}${page.path}`;
+        console.log(`Auditing: ${page.name} (${url})`);
+
+        try {
+            const report = await runLighthouse(url, chrome);
+            const accessibilityScore = Math.round(report.categories.accessibility.score * 100);
+
+            const passed = accessibilityScore >= ACCESSIBILITY_THRESHOLD;
+            const status = passed ? 'PASS' : 'FAIL';
+
+            results.push({
+                name: page.name,
+                url: url,
+                score: accessibilityScore,
+                passed: passed
+            });
+
+            console.log(`  ${status}: ${accessibilityScore}% accessibility score`);
+
+            if (!passed) {
+                hasFailures = true;
+
+                // Log failing audits
+                const failingAudits = Object.values(report.audits)
+                    .filter(audit => audit.score !== null && audit.score < 1)
+                    .slice(0, 5); // Top 5 issues
+
+                if (failingAudits.length > 0) {
+                    console.log('  Top issues:');
+                    failingAudits.forEach(audit => {
+                        console.log(`    - ${audit.title}`);
+                    });
+                }
+            }
+
+            // Save individual report
+            const reportFilename = `lighthouse-${page.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
+            fs.writeFileSync(reportFilename, JSON.stringify(report, null, 2));
+
+        } catch (error) {
+            console.log(`  ERROR: ${error.message}`);
+            results.push({
+                name: page.name,
+                url: url,
+                score: 0,
+                passed: false,
+                error: error.message
+            });
+            hasFailures = true;
+        }
+
+        console.log('');
+    }
+
+    // Close Chrome
+    await chrome.kill();
+
+    // Summary
+    console.log('='.repeat(70));
+    console.log('SUMMARY');
+    console.log('='.repeat(70));
+    console.log('');
+    console.log('Page                                    Score    Status');
+    console.log('-'.repeat(60));
+
+    results.forEach(result => {
+        const name = result.name.padEnd(40);
+        const score = result.error ? 'ERR'.padStart(5) : `${result.score}%`.padStart(5);
+        const status = result.passed ? 'PASS' : 'FAIL';
+        console.log(`${name}${score}    ${status}`);
+    });
+
+    console.log('');
+
+    const passCount = results.filter(r => r.passed).length;
+    const totalCount = results.length;
+    const validResults = results.filter(r => !r.error);
+    const avgScore = validResults.length > 0
+        ? Math.round(validResults.reduce((sum, r) => sum + r.score, 0) / validResults.length)
+        : 0;
+
+    console.log(`Passed: ${passCount}/${totalCount} pages`);
+    console.log(`Average accessibility score: ${avgScore}%`);
+    console.log('');
+
+    // Save summary results
+    fs.writeFileSync('lighthouse-summary.json', JSON.stringify({
+        timestamp: new Date().toISOString(),
+        threshold: ACCESSIBILITY_THRESHOLD,
+        baseUrl: BASE_URL,
+        passed: passCount,
+        total: totalCount,
+        averageScore: avgScore,
+        results: results
+    }, null, 2));
+
+    if (hasFailures) {
+        console.log('AUDIT FAILED: One or more pages did not meet the accessibility threshold.');
+        process.exit(1);
+    } else {
+        console.log('AUDIT PASSED: All pages meet accessibility standards.');
+        process.exit(0);
+    }
+}
+
+main().catch(error => {
+    console.error('Fatal error:', error);
+    process.exit(1);
+});
