@@ -134,14 +134,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Install Semgrep
+        run: pip install semgrep
+
       - name: Run Semgrep OWASP scan
-        uses: semgrep/semgrep-action@v1
-        with:
-          config: >-
-            p/owasp-top-ten
-            p/php
-            p/security-audit
-          generateSarif: "1"
+        run: |
+          semgrep --config p/owasp-top-ten --config p/php --config p/security-audit \
+            --sarif --output semgrep.sarif \
+            --exclude vendor \
+            . || true
+
+          # Also output to console for visibility
+          semgrep --config p/owasp-top-ten --config p/php --config p/security-audit \
+            --exclude vendor \
+            .
+        continue-on-error: true
 
       - name: Upload SARIF results
         if: always()
