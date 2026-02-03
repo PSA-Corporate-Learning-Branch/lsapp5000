@@ -3,6 +3,9 @@
  * Database connection configuration
  */
 
+// Load application configuration
+require_once __DIR__ . '/config.php';
+
 // Include development authentication helper if running in dev server
 if (php_sapi_name() === 'cli-server') {
     require_once __DIR__ . '/dev_auth.php';
@@ -11,7 +14,7 @@ if (php_sapi_name() === 'cli-server') {
 // Set Pacific timezone for all date/time operations
 date_default_timezone_set('America/Vancouver');
 
-$dbFile = __DIR__ . '/course_management.db';
+$dbFile = DATABASE_PATH;
 
 try {
     $db = new PDO("sqlite:$dbFile");

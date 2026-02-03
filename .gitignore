@@ -1,3 +1,14 @@
+# Source data for initial import
 data
+
+# Application storage (database, sync files, uploads)
+storage
+
+# Local configuration overrides
+config.local.php
+
+# Dependencies
 vendor
+
+# OS files
 .DS_Store

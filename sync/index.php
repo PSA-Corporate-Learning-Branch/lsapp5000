@@ -61,18 +61,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Check file status
-$keywordsExists = file_exists(__DIR__ . '/GBC_ATWORK_CATALOG_KEYWORDS.csv');
-$catalogExists = file_exists(__DIR__ . '/GBC_LEARNINGHUB_SYNC2.csv');
-$intermediateExists = file_exists(__DIR__ . '/intermediate_courses.csv');
+// Check file status (files now stored in SYNC_DIR from config.php)
+$keywordsExists = file_exists(SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv');
+$catalogExists = file_exists(SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv');
+$intermediateExists = file_exists(SYNC_DIR . 'intermediate_courses.csv');
 
-$keywordsSize = $keywordsExists ? formatBytes(filesize(__DIR__ . '/GBC_ATWORK_CATALOG_KEYWORDS.csv')) : 'N/A';
-$catalogSize = $catalogExists ? formatBytes(filesize(__DIR__ . '/GBC_LEARNINGHUB_SYNC2.csv')) : 'N/A';
-$intermediateSize = $intermediateExists ? formatBytes(filesize(__DIR__ . '/intermediate_courses.csv')) : 'N/A';
+$keywordsSize = $keywordsExists ? formatBytes(filesize(SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv')) : 'N/A';
+$catalogSize = $catalogExists ? formatBytes(filesize(SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv')) : 'N/A';
+$intermediateSize = $intermediateExists ? formatBytes(filesize(SYNC_DIR . 'intermediate_courses.csv')) : 'N/A';
 
-$keywordsDate = $keywordsExists ? date('Y-m-d H:i:s', filemtime(__DIR__ . '/GBC_ATWORK_CATALOG_KEYWORDS.csv')) : 'N/A';
-$catalogDate = $catalogExists ? date('Y-m-d H:i:s', filemtime(__DIR__ . '/GBC_LEARNINGHUB_SYNC2.csv')) : 'N/A';
-$intermediateDate = $intermediateExists ? date('Y-m-d H:i:s', filemtime(__DIR__ . '/intermediate_courses.csv')) : 'N/A';
+$keywordsDate = $keywordsExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv')) : 'N/A';
+$catalogDate = $catalogExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv')) : 'N/A';
+$intermediateDate = $intermediateExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'intermediate_courses.csv')) : 'N/A';
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -293,7 +293,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="card-body">
                         <?php
-                        $logFiles = glob(__DIR__ . '/sync_log_*.txt');
+                        $logFiles = glob(SYNC_LOGS_DIR . 'sync_log_*.txt');
                         rsort($logFiles); // Most recent first
                         $logFiles = array_slice($logFiles, 0, 5); // Show only last 5
 
@@ -312,7 +312,7 @@ include __DIR__ . '/../includes/header.php';
                                             <strong><?= htmlspecialchars($filename) ?></strong>
                                             <br><small class="text-muted"><?= $filemtime ?> • <?= $filesize ?></small>
                                         </div>
-                                        <a href="<?= htmlspecialchars($filename) ?>" class="btn btn-sm btn-outline-secondary" target="_blank">
+                                        <a href="view_log.php?file=<?= urlencode($filename) ?>" class="btn btn-sm btn-outline-secondary" target="_blank">
                                             📄 View Log
                                         </a>
                                     </div>
@@ -340,12 +340,14 @@ function showProcessing(button) {
 // Helper Functions
 
 function handleFileUpload() {
-    $uploadDir = __DIR__ . '/';
+    // Ensure sync directory exists
+    ensureDirectoryExists(SYNC_DIR);
+
     $messages = [];
 
     // Handle keywords file
     if (isset($_FILES['keywords_file']) && $_FILES['keywords_file']['error'] === UPLOAD_ERR_OK) {
-        $keywordsFile = $uploadDir . 'GBC_ATWORK_CATALOG_KEYWORDS.csv';
+        $keywordsFile = SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv';
         if (move_uploaded_file($_FILES['keywords_file']['tmp_name'], $keywordsFile)) {
             $messages[] = "✓ Keywords file uploaded successfully";
         } else {
@@ -355,7 +357,7 @@ function handleFileUpload() {
 
     // Handle catalog file
     if (isset($_FILES['catalog_file']) && $_FILES['catalog_file']['error'] === UPLOAD_ERR_OK) {
-        $catalogFile = $uploadDir . 'GBC_LEARNINGHUB_SYNC2.csv';
+        $catalogFile = SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv';
         if (move_uploaded_file($_FILES['catalog_file']['tmp_name'], $catalogFile)) {
             $messages[] = "✓ Catalog file uploaded successfully";
         } else {

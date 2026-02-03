@@ -3,12 +3,24 @@
 # Setup script for course management database
 # Creates database if it doesn't exist and imports CSV data
 
-DB_FILE="course_management.db"
+# Storage directory (can be overridden by environment variable)
+STORAGE_DIR="${STORAGE_DIR:-./storage}"
+
+# Derived paths
+DB_FILE="$STORAGE_DIR/course_management.db"
+SYNC_DIR="$STORAGE_DIR/sync"
+SYNC_LOGS_DIR="$STORAGE_DIR/sync/logs"
+UPLOADS_DIR="$STORAGE_DIR/uploads"
+
+# Schema files (in project root)
 SCHEMA_FILE="schema.sql"
+LOG_SCHEMA_FILE="sync_logging_schema.sql"
 IMPORT_SCRIPT="clean_and_import.php"
 
 echo "Course Management Database Setup"
 echo "================================"
+echo
+echo "Storage directory: $STORAGE_DIR"
 echo
 
 # Check if required files exist
@@ -21,6 +33,16 @@ if [ ! -f "$IMPORT_SCRIPT" ]; then
     echo "Error: Import script '$IMPORT_SCRIPT' not found!"
     exit 1
 fi
+
+# Create storage directories
+echo "Creating storage directories..."
+mkdir -p "$STORAGE_DIR"
+mkdir -p "$SYNC_DIR"
+mkdir -p "$SYNC_LOGS_DIR"
+mkdir -p "$UPLOADS_DIR"
+mkdir -p "$UPLOADS_DIR/course-changes"
+echo "✓ Storage directories created"
+echo
 
 # Check if database already exists
 if [ -f "$DB_FILE" ]; then
@@ -55,13 +77,26 @@ else
     exit 1
 fi
 
+# Apply sync logging schema if available
+if [ -f "$LOG_SCHEMA_FILE" ]; then
+    echo "Applying sync logging schema..."
+    if sqlite3 "$DB_FILE" < "$LOG_SCHEMA_FILE"; then
+        echo "✓ Sync logging tables created"
+    else
+        echo "✗ Failed to apply sync logging schema"
+        exit 1
+    fi
+else
+    echo "Warning: Sync logging schema file '$LOG_SCHEMA_FILE' not found. Logging tables will be missing."
+fi
+
 # Verify database was created
 if [ ! -f "$DB_FILE" ]; then
     echo "Error: Database file was not created!"
     exit 1
 fi
 
-# Check for data files
+# Check for data files (source data in data/ directory)
 echo
 echo "Checking for data files..."
 DATA_DIR="data/"
@@ -107,23 +142,14 @@ echo "======================="
 php "$IMPORT_SCRIPT"
 
 if [ $? -eq 0 ]; then
-    # Create uploads directory for course change requests
-    echo
-    echo "Setting up uploads directory..."
-    UPLOAD_DIR="uploads/course-changes"
-    if [ ! -d "$UPLOAD_DIR" ]; then
-        mkdir -p "$UPLOAD_DIR"
-        chmod 755 "$UPLOAD_DIR"
-        echo "✓ Created uploads directory: $UPLOAD_DIR"
-    else
-        echo "✓ Uploads directory already exists: $UPLOAD_DIR"
-    fi
-
     echo
     echo "✓ Setup completed successfully!"
     echo
+    echo "Storage directory: $STORAGE_DIR"
     echo "Database: $DB_FILE"
-    echo "Uploads: $UPLOAD_DIR"
+    echo "Sync files: $SYNC_DIR"
+    echo "Sync logs: $SYNC_LOGS_DIR"
+    echo "Uploads: $UPLOADS_DIR"
     echo
     echo "The database now includes:"
     echo "  - Course management tables"

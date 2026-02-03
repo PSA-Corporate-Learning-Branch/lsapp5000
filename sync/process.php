@@ -5,13 +5,19 @@
  * Creates ONE ROW per unique course code with all keywords merged
  */
 
+// Load application configuration
+require_once __DIR__ . '/../config.php';
+
 // Set Pacific timezone for all date/time operations
 date_default_timezone_set('America/Vancouver');
 
-// File paths
-$keywordsFile = __DIR__ . '/GBC_ATWORK_CATALOG_KEYWORDS.csv';
-$catalogFile = __DIR__ . '/GBC_LEARNINGHUB_SYNC2.csv';
-$outputFile = __DIR__ . '/intermediate_courses.csv';
+// Ensure sync directory exists
+ensureDirectoryExists(SYNC_DIR);
+
+// File paths (from config.php - files stored in SYNC_DIR)
+$keywordsFile = SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv';
+$catalogFile = SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv';
+$outputFile = SYNC_DIR . 'intermediate_courses.csv';
 
 $finalCols = ['Course Code', 'Course Name', 'Course Description', 'Delivery Method', 'Category', 'Learner Group',
               'Duration', 'Available Classes', 'Link to ELM Search', 'Course Last Modified',
@@ -126,17 +132,20 @@ function mergeCourses($courses, $keywordsByCode) {
         // Get the keywords and learning partner
         if (isset($keywordsByCode[$code])) {
             $kwordsArray = $keywordsByCode[$code]['keywords'];
-            $partnerKey = $keywordsByCode[$code]['partnerKey'];
-            $learningPartner = mapPartnerCode($partnerKey);
+            $partnerKey = trim($keywordsByCode[$code]['partnerKey'] ?? '');
             $kwords = implode(', ', $kwordsArray);
+
+            if (!empty($partnerKey)) {
+                $learningPartner = mapPartnerCode($partnerKey);
+            }
         } else {
-            // No keywords or partnerKey found, skip this course
+            // No keywords found, skip this course
             continue;
         }
 
-        // If no partnerKey (learningPartner), skip this course
+        // Fallback to catalog-provided owner (or leave blank) when partner mapping is missing
         if (empty($learningPartner)) {
-            continue;
+            $learningPartner = trim($course['Course Owner Org'] ?? '');
         }
 
         // Collect categories, audience, group, topic
@@ -245,14 +254,38 @@ function trim_all($str, $what = null, $with = ' ') {
 }
 
 function convertDeliveryMethod($method) {
-    $method = str_replace(
-        ['Moodle', 'Virtual', 'Self-Directed', 'Scheduled Learning Activities', 'Self-Paced Learning Activities'],
-        'eLearning',
-        $method
-    );
-    // Handle 'Webinar' specifically
-    if (stripos($method, 'Webinar') !== false) {
-        $method = 'Webinar';
+    $value = trim($method ?? '');
+    if ($value === '') {
+        return '';
     }
-    return $method;
+
+    $normalized = strtolower($value);
+
+    if (strpos($normalized, 'curated pathway') !== false) {
+        return 'Curated Pathway';
+    }
+
+    if (strpos($normalized, 'webinar') !== false) {
+        return 'Webinar';
+    }
+
+    if (strpos($normalized, 'virtual') !== false) {
+        return 'Virtual';
+    }
+
+    if (
+        strpos($normalized, 'moodle') !== false ||
+        strpos($normalized, 'self-directed') !== false ||
+        strpos($normalized, 'self-paced') !== false ||
+        strpos($normalized, 'scheduled learning activities') !== false ||
+        strpos($normalized, 'elearn') !== false
+    ) {
+        return 'eLearning';
+    }
+
+    if (strpos($normalized, 'blended') !== false) {
+        return 'Blended';
+    }
+
+    return ucwords($normalized);
 }

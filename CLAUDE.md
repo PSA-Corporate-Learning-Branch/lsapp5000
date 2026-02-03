@@ -17,14 +17,17 @@ This is a PHP-based course management system that uses SQLite as its database. T
 
 ### Database Setup
 ```bash
-# Initial setup - creates database and imports CSV data
+# Initial setup - creates storage directory, database, and imports CSV data
 ./setup.sh
 
-# Manual database access
-sqlite3 course_management.db
+# Manual database access (database is in storage/ directory)
+sqlite3 storage/course_management.db
 
 # Import CSV data manually
 php import_csv_data.php
+
+# For production, set storage path via environment variable:
+STORAGE_DIR=/var/www/data/lsapp/ ./setup.sh
 ```
 
 ### Development Server
@@ -42,8 +45,9 @@ The application follows a traditional PHP architecture with direct database quer
 
 ### Core Components
 
-1. **Database Layer** (`db_connection.php`): PDO connection to SQLite database
-2. **Data Import** (`import_csv_data.php`): Imports CSV files from `og-data/` directory
+1. **Configuration** (`config.php`): Defines storage paths; override with `config.local.php`
+2. **Database Layer** (`db_connection.php`): PDO connection to SQLite database
+3. **Data Import** (`import_csv_data.php`): Imports CSV files from `data/` directory
 3. **UI Pages**: Individual PHP files for different views:
    - `courses.php`: Browse and search courses
    - `course_view.php`: View individual course details
@@ -69,13 +73,26 @@ Foreign key relationships are enforced between:
 - `classes_changes` and `classes_notes` → `classes`
 - `courses_people` → `courses` and `people`
 
-### Data Sources
+### Directory Structure
 
-Original data is stored in `og-data/` directory:
+**Source Data** (`data/` directory - gitignored):
 - CSV files: `people.csv`, `venues.csv`, `courses.csv`, `classes.csv`, etc.
 - JSON files: `partners.json`, `platforms.json`
+- Used for initial database seeding
 
-The setup script imports this data into the SQLite database for querying.
+**Storage** (`storage/` directory - gitignored):
+- `course_management.db`: SQLite database
+- `sync/`: Uploaded sync files and intermediate data
+- `sync/logs/`: Sync log files
+- `uploads/`: User file uploads
+
+In production, the storage directory should be placed below the web root for security. Override the path by creating `config.local.php`:
+```php
+<?php
+define('STORAGE_DIR', '/var/www/data/lsapp/');
+```
+
+The setup script imports source data into the SQLite database for querying.
 
 ## Key Features
 

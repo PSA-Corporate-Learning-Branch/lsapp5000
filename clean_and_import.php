@@ -4,14 +4,17 @@
  * Handles encoding issues, BOMs, and special characters from Word
  */
 
+// Load application configuration
+require_once __DIR__ . '/config.php';
+
 // Set Pacific timezone for all date/time operations
 date_default_timezone_set('America/Vancouver');
 
-// Database configuration
-$dbFile = 'course_management.db';
+// Database configuration (from config.php)
+$dbFile = DATABASE_PATH;
 
-// Data directory
-$dataDir = 'data/';
+// Data directory for source files (from config.php)
+$dataDir = IMPORT_DATA_DIR;
 
 // CSV files to import (in order to respect foreign key constraints)
 $csvFiles = [

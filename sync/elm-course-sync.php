@@ -4,11 +4,14 @@
  * Synchronizes courses from intermediate CSV with course_management.db
  */
 
+// Load application configuration
+require_once __DIR__ . '/../config.php';
+
 // Set Pacific timezone for all date/time operations
 date_default_timezone_set('America/Vancouver');
 
-// Database connection
-$dbPath = __DIR__ . '/../course_management.db';
+// Database connection (from config.php)
+$dbPath = DATABASE_PATH;
 if (!file_exists($dbPath)) {
     die("Database not found at: $dbPath\n");
 }
@@ -43,7 +46,7 @@ while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
 }
 
 // Read intermediate CSV (from Stage 1 process.php)
-$csvFile = __DIR__ . '/intermediate_courses.csv';
+$csvFile = SYNC_DIR . 'intermediate_courses.csv';
 if (!file_exists($csvFile)) {
     die("Intermediate CSV not found. Please run Stage 1 (process.php) first.\n");
 }
@@ -58,15 +61,28 @@ if (($handle = fopen($csvFile, 'r')) !== FALSE) {
     fclose($handle);
 }
 
-// Start database logging
-$syncId = startSyncRun($db);
+ensureSyncLoggingTables($db);
 
-// Open log file (keeping file logging as backup)
-$logFile = __DIR__ . '/sync_log_' . date('Y-m-d_His') . '.txt';
-$log = fopen($logFile, 'w');
-fwrite($log, "Course Synchronization Log - " . date('Y-m-d H:i:s') . "\n");
-fwrite($log, "=====================================\n");
-fwrite($log, "Sync ID: $syncId\n\n");
+$syncId = null;
+$logFile = null;
+$log = null;
+
+try {
+    // Start database logging
+    $syncId = startSyncRun($db);
+
+    // Ensure log directory exists
+    ensureDirectoryExists(SYNC_LOGS_DIR);
+
+    // Open log file (keeping file logging as backup)
+    $logFile = SYNC_LOGS_DIR . 'sync_log_' . date('Y-m-d_His') . '.txt';
+    $log = fopen($logFile, 'w');
+    if ($log === false) {
+        throw new RuntimeException("Unable to create sync log file at $logFile");
+    }
+    fwrite($log, "Course Synchronization Log - " . date('Y-m-d H:i:s') . "\n");
+    fwrite($log, "=====================================\n");
+    fwrite($log, "Sync ID: $syncId\n\n");
 
 // Get existing ACTIVE courses from database that are from PSA Learning System
 $existingCourses = [];
@@ -370,6 +386,7 @@ fwrite($log, "  • Courses removed from Hub (but kept active): {$stats['removed
 fwrite($log, "\nScope: Only PSA Learning System platform courses with ELM Course IDs\n");
 fwrite($log, "=====================================\n");
 fclose($log);
+$log = null;
 
 // Complete database logging
 $stats['feed_processed'] = count($courses);
@@ -389,6 +406,26 @@ echo "Sync ID: $syncId\n";
 echo "New: {$stats['new']}, Updated: {$stats['updated']}, Reactivated: {$stats['reactivated']}, Unchanged: {$stats['unchanged']}, Removed from Hub: {$stats['removed_from_hub']}\n";
 echo "Log written to: $logFile\n";
 echo "Database logging completed for sync run $syncId\n";
+
+} catch (Throwable $e) {
+    if (is_resource($log)) {
+        fwrite($log, "\nERROR: " . $e->getMessage() . "\n");
+        fclose($log);
+        $log = null;
+    }
+
+    if ($syncId !== null) {
+        failSyncRun($db, $syncId, $e->getMessage(), $logFile);
+    }
+
+    $errorMessage = $e->getMessage();
+    if (defined('STDERR')) {
+        fwrite(STDERR, "Synchronization failed: $errorMessage\n");
+    } else {
+        echo "Synchronization failed: $errorMessage\n";
+    }
+    exit(1);
+}
 
 // Database Logging Functions
 
@@ -425,6 +462,27 @@ function completeSyncRun($db, $syncId, $stats, $logFile = null) {
         ':reactivated' => $stats['reactivated'] ?? 0,
         ':unchanged' => $stats['unchanged'] ?? 0,
         ':removed' => $stats['removed_from_hub'] ?? 0,
+        ':log_file' => $logFile
+    ]);
+}
+
+function failSyncRun($db, $syncId, $errorMessage, $logFile = null) {
+    if ($syncId === null) {
+        return;
+    }
+
+    $message = substr($errorMessage ?? 'Unknown error', 0, 2000);
+    $stmt = $db->prepare("
+        UPDATE sync_runs SET
+            completed_at = datetime('now'),
+            status = 'error',
+            error_message = :error_message,
+            log_file_path = COALESCE(:log_file, log_file_path)
+        WHERE sync_id = :sync_id
+    ");
+    $stmt->execute([
+        ':sync_id' => $syncId,
+        ':error_message' => $message,
         ':log_file' => $logFile
     ]);
 }
@@ -485,19 +543,55 @@ function generateSlug($text) {
 }
 
 function normalizeDeliveryMethod($method) {
-    $method = strtolower(trim($method));
-    if (strpos($method, 'virtual') !== false || strpos($method, 'online') !== false) {
+    $value = trim((string) $method);
+    if ($value === '') {
+        return '';
+    }
+
+    $normalized = strtolower($value);
+
+    if (strpos($normalized, 'curated pathway') !== false) {
+        return 'Curated Pathway';
+    }
+
+    if (strpos($normalized, 'virtual') !== false || strpos($normalized, 'online') !== false) {
         return 'Virtual';
     }
-    if (strpos($method, 'moodle') !== false || strpos($method, 'elearn') !== false) {
+
+    if (
+        strpos($normalized, 'moodle') !== false ||
+        strpos($normalized, 'elearn') !== false ||
+        strpos($normalized, 'self-paced') !== false ||
+        strpos($normalized, 'self directed') !== false
+    ) {
         return 'eLearning';
     }
-    if (strpos($method, 'class') !== false || strpos($method, 'person') !== false) {
+
+    if (strpos($normalized, 'class') !== false || strpos($normalized, 'person') !== false) {
         return 'Classroom';
     }
-    if (strpos($method, 'blend') !== false) {
+
+    if (strpos($normalized, 'webinar') !== false) {
+        return 'Webinar';
+    }
+
+    if (strpos($normalized, 'blend') !== false) {
         return 'Blended';
     }
-    return ucfirst($method);
+
+    return ucwords($normalized);
 }
 
+function ensureSyncLoggingTables($db) {
+    $schemaFile = __DIR__ . '/../sync_logging_schema.sql';
+    if (!file_exists($schemaFile)) {
+        throw new RuntimeException("Sync logging schema file not found at $schemaFile");
+    }
+
+    $schemaSql = file_get_contents($schemaFile);
+    if ($schemaSql === false) {
+        throw new RuntimeException("Unable to read sync logging schema file at $schemaFile");
+    }
+
+    $db->exec($schemaSql);
+}
