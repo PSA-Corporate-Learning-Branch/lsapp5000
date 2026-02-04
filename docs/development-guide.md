@@ -34,7 +34,7 @@ npm install
 # Or manually:
 mkdir -p storage/sync/logs storage/uploads/course-changes
 sqlite3 storage/course_management.db < schema.sql
-php clean_and_import.php
+php tools/clean_and_import.php
 ```
 
 ### 3. Start Development Server

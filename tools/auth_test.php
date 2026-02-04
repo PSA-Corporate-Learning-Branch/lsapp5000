@@ -1,6 +1,6 @@
 <?php
-require_once 'auth.php';
-require_once 'db_connection.php';
+require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../db_connection.php';
 
 // For testing purposes, allow setting a test user via query parameter
 if (isset($_GET['test_user']) && !isset($_SERVER['REMOTE_USER'])) {
@@ -20,7 +20,7 @@ $authStatus = getAuthStatus();
 $currentUser = getCurrentUser();
 
 $page_title = 'Authentication Test';
-include 'includes/header.php';
+include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container mt-4">
@@ -136,13 +136,13 @@ include 'includes/header.php';
 
                     <h6>Test Pages</h6>
                     <div class="list-group">
-                        <a href="courses.php" class="list-group-item list-group-item-action">
+                        <a href="../courses.php" class="list-group-item list-group-item-action">
                             Courses (requires basic auth)
                         </a>
-                        <a href="course_edit.php?id=1" class="list-group-item list-group-item-action">
+                        <a href="../course_edit.php?id=1" class="list-group-item list-group-item-action">
                             Edit Course (requires super user)
                         </a>
-                        <a href="people.php" class="list-group-item list-group-item-action">
+                        <a href="../people.php" class="list-group-item list-group-item-action">
                             People (requires basic auth)
                         </a>
                     </div>
@@ -191,4 +191,4 @@ include 'includes/header.php';
     </div>
 </div>
 
-<?php include 'includes/footer.php'; ?>
+<?php include __DIR__ . '/../includes/footer.php'; ?>

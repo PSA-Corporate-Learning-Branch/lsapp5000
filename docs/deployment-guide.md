@@ -183,7 +183,7 @@ icacls "D:\inetpub\data\lsapp" /grant "IIS AppPool\DefaultAppPool:(OI)(CI)F"
 
 ```cmd
 sqlite3 D:\inetpub\data\lsapp\course_management.db < schema.sql
-php clean_and_import.php
+php tools/clean_and_import.php
 ```
 
 ### IIS Configuration

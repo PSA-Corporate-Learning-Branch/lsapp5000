@@ -30,7 +30,7 @@ if [ ! -s /var/www/data/course_management.db ] && [ -d /var/www/html/legacy-data
 
     # Import data from CSV/JSON files
     echo "Importing data..."
-    STORAGE_DIR=/var/www/data/ php clean_and_import.php
+    STORAGE_DIR=/var/www/data/ php tools/clean_and_import.php
 
     # Set proper ownership
     chown www-data:www-data /var/www/data/course_management.db

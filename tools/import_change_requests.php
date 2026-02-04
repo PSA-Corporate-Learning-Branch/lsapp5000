@@ -5,11 +5,11 @@
  * Processes JSON files from data/course-change-requests/ directory
  */
 
-require_once 'db_connection.php';
+require_once __DIR__ . '/../db_connection.php';
 
 function importChangeRequests($db)
 {
-    $jsonDir = __DIR__ . DIRECTORY_SEPARATOR . 'legacy-data' . DIRECTORY_SEPARATOR . 'course-change-requests' . DIRECTORY_SEPARATOR;
+    $jsonDir = __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'legacy-data' . DIRECTORY_SEPARATOR . 'course-change-requests' . DIRECTORY_SEPARATOR;
     $results = [
         'total_files' => 0,
         'imported' => 0,

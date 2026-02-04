@@ -9,7 +9,7 @@
 // Set Pacific timezone for all date/time operations
 date_default_timezone_set('America/Vancouver');
 
-require_once 'db_connection.php';
+require_once __DIR__ . '/../db_connection.php';
 
 echo "Database Wipe Script\n";
 echo "===================\n\n";

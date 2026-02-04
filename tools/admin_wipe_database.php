@@ -5,8 +5,8 @@
  * Provides a safe web interface to completely wipe the database
  */
 
-require_once 'auth.php';
-require_once 'db_connection.php';
+require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../db_connection.php';
 
 // Require super user authentication for database wipe
 requireAuth(true);
@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($_POST['action'] === 'wipe' && isset($_POST['confirmation']) && $_POST['confirmation'] === 'WIPE') {
         try {
             // Include the wipe function
-            require_once 'wipe_database.php';
+            require_once __DIR__ . '/wipe_database.php';
 
             $result = wipeDatabaseTables($db);
 
@@ -70,7 +70,7 @@ try {
     $messageType = 'danger';
 }
 
-include 'includes/header.php';
+include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container-fluid">
@@ -235,4 +235,4 @@ document.getElementById('confirmation').addEventListener('input', function(e) {
 document.querySelector('button[type="submit"]').disabled = true;
 </script>
 
-<?php include 'includes/footer.php'; ?>
+<?php include __DIR__ . '/../includes/footer.php'; ?>

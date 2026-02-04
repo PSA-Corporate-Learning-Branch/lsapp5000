@@ -1,6 +1,6 @@
 <?php
-require_once 'db_connection.php';
-require_once 'includes/course_changes_widget.php';
+require_once __DIR__ . '/../db_connection.php';
+require_once __DIR__ . '/../includes/course_changes_widget.php';
 
 // Test course ID from our logged changes
 $testCourseId = '20210520142849';

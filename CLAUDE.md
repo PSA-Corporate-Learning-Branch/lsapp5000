@@ -24,7 +24,7 @@ This is a PHP-based course management system that uses SQLite as its database. T
 sqlite3 storage/course_management.db
 
 # Import CSV data manually
-php import_csv_data.php
+php tools/import_csv_data.php
 
 # For production, set storage path via environment variable:
 STORAGE_DIR=/var/www/data/lsapp/ ./setup.sh
@@ -47,8 +47,8 @@ The application follows a traditional PHP architecture with direct database quer
 
 1. **Configuration** (`config.php`): Defines storage paths; override with `config.local.php`
 2. **Database Layer** (`db_connection.php`): PDO connection to SQLite database
-3. **Data Import** (`import_csv_data.php`): Imports CSV files from `data/` directory
-3. **UI Pages**: Individual PHP files for different views:
+3. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
+4. **UI Pages**: Individual PHP files for different views:
    - `courses.php`: Browse and search courses
    - `course_view.php`: View individual course details
    - `course_edit.php`: Edit course information

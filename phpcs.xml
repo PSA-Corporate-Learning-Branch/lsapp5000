@@ -16,8 +16,8 @@
     <exclude-pattern>*.js</exclude-pattern>
 
     <!-- Exclude pure HTML files (no PHP code) -->
-    <exclude-pattern>color-test.php</exclude-pattern>
-    <exclude-pattern>minimal-color-test.php</exclude-pattern>
+    <exclude-pattern>tools/color-test.php</exclude-pattern>
+    <exclude-pattern>tools/minimal-color-test.php</exclude-pattern>
     <exclude-pattern>includes/footer.php</exclude-pattern>
 
     <!-- Use PSR-12 as the base standard -->
