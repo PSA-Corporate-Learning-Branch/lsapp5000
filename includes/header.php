@@ -1,7 +1,7 @@
 <?php
 // Include auth functions if not already included
 if (!function_exists('isAuthenticated')) {
-    require_once dirname(__DIR__) . '/auth.php';
+    require_once __DIR__ . '/auth.php';
 }
 $authUser = getCurrentUser();
 ?>

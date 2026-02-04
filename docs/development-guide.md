@@ -193,11 +193,12 @@ lsapp5000/
 ├── includes/                 # Shared components
 │   ├── header.php            # HTML head and navigation
 │   ├── footer.php            # Footer and scripts
-│   └── nav.php               # Navigation menu
+│   ├── nav.php               # Navigation menu
+│   ├── auth.php              # Authentication handling
+│   └── Parsedown.php         # Markdown parser (third-party)
 │
 ├── config.php                # Application configuration
 ├── db_connection.php         # Database connection
-├── auth.php                  # Authentication handling
 ├── schema.sql                # Database schema
 │
 ├── tests/                    # PHPUnit test suites

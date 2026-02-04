@@ -9,7 +9,7 @@ parameters:
         - legacy-data (?)
         # Third-party markdown library - not our code to maintain
         # See: https://github.com/erusev/parsedown
-        - Parsedown.php
+        - includes/Parsedown.php
     phpVersion: 80400
     reportUnmatchedIgnoredErrors: false
 

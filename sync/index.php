@@ -5,7 +5,7 @@
  * Upload and process CSV files for course synchronization
  */
 
-require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../db_connection.php';
 
 // Require super user authentication for sync operations

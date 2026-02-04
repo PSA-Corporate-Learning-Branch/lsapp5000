@@ -1,6 +1,6 @@
 <?php
 require_once 'db_connection.php';
-require_once 'Parsedown.php';
+require_once __DIR__ . '/includes/Parsedown.php';
 
 // Get partner ID from URL
 $partner_id = $_GET['id'] ?? null;

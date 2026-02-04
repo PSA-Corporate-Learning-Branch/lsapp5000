@@ -10,7 +10,7 @@
     <exclude-pattern>storage/*</exclude-pattern>
     <exclude-pattern>node_modules/*</exclude-pattern>
     <exclude-pattern>legacy-data/*</exclude-pattern>
-    <exclude-pattern>Parsedown.php</exclude-pattern>
+    <exclude-pattern>includes/Parsedown.php</exclude-pattern>
 
     <!-- Exclude non-PHP files -->
     <exclude-pattern>*.js</exclude-pattern>

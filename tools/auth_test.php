@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../db_connection.php';
 
 // For testing purposes, allow setting a test user via query parameter

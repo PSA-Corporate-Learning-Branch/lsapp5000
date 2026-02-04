@@ -1,5 +1,5 @@
 <?php
-require_once 'auth.php';
+require_once __DIR__ . '/includes/auth.php';
 $page_title = 'Dashboard';
 require_once 'db_connection.php';
 

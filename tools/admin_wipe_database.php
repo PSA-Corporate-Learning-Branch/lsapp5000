@@ -5,7 +5,7 @@
  * Provides a safe web interface to completely wipe the database
  */
 
-require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../db_connection.php';
 
 // Require super user authentication for database wipe

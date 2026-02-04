@@ -6,8 +6,8 @@
  */
 
 require_once __DIR__ . '/../db_connection.php';
-require_once __DIR__ . '/../auth.php';
-require_once __DIR__ . '/../Parsedown.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/Parsedown.php';
 
 header('Content-Type: text/html; charset=utf-8');
 
