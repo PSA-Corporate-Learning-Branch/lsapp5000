@@ -47,8 +47,11 @@ function joinPaths(string ...$parts): string
     return normalizePath($path);
 }
 
-// Load local configuration overrides if they exist
-$localConfig = __DIR__ . DIRECTORY_SEPARATOR . 'config.local.php';
+// Project root directory (parent of includes/)
+define('PROJECT_ROOT', dirname(__DIR__) . DIRECTORY_SEPARATOR);
+
+// Load local configuration overrides if they exist (in project root)
+$localConfig = PROJECT_ROOT . 'config.local.php';
 if (file_exists($localConfig)) {
     require_once $localConfig;
 }
@@ -66,7 +69,7 @@ if (file_exists($localConfig)) {
  * The path must end with a trailing directory separator.
  */
 if (!defined('STORAGE_DIR')) {
-    define('STORAGE_DIR', __DIR__ . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR);
+    define('STORAGE_DIR', PROJECT_ROOT . 'storage' . DIRECTORY_SEPARATOR);
 }
 
 /**
@@ -107,7 +110,7 @@ if (!defined('UPLOADS_DIR')) {
  * This is typically within the project directory and contains the seed data.
  */
 if (!defined('IMPORT_DATA_DIR')) {
-    define('IMPORT_DATA_DIR', __DIR__ . DIRECTORY_SEPARATOR . 'legacy-data' . DIRECTORY_SEPARATOR);
+    define('IMPORT_DATA_DIR', PROJECT_ROOT . 'legacy-data' . DIRECTORY_SEPARATOR);
 }
 
 /**
