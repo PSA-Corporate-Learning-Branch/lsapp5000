@@ -13,7 +13,7 @@ $authUser = getCurrentUser();
     <title><?= isset($page_title) ? htmlspecialchars($page_title) . ' - PSA Corporate Learning Branch - Kepler' : 'PSA Corporate Learning Branch - Kepler' ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="/styles/style.css" rel="stylesheet">
+    <link href="/assets/css/style.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // CSRF token helper for AJAX requests
