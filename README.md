@@ -25,7 +25,7 @@ podman-compose up -d --build
 
 ```bash
 composer install
-./setup.sh
+./scripts/setup.sh
 php -S localhost:8383 dev_router.php
 ```
 
@@ -52,11 +52,13 @@ See [Development Guide](docs/development-guide.md) for detailed setup instructio
 
 ```
 lsapp5000/
-├── index.php               # Dashboard
-├── courses.php             # Course catalog
+├── *.php                   # App views (index, courses, people, etc.)
 ├── course-changes/         # Change request workflow
 ├── sync/                   # Data synchronization
-├── includes/               # Shared components
+├── includes/               # Shared components (auth, config, db)
+├── database/               # Database schema
+├── tools/                  # Utility/maintenance scripts
+├── scripts/                # Development/CI scripts
 ├── storage/                # Runtime data (gitignored)
 ├── docs/                   # Documentation
 └── tests/                  # PHPUnit tests

@@ -19,7 +19,7 @@ echo str_repeat('=', 60) . "\n\n";
 $projectRoot = dirname(__DIR__);
 $storageDir = $projectRoot . '/storage';
 $dbFile = $storageDir . '/course_management.db';
-$schemaFile = $projectRoot . '/schema.sql';
+$schemaFile = $projectRoot . '/database/schema.sql';
 
 // Create storage directory
 if (!is_dir($storageDir)) {

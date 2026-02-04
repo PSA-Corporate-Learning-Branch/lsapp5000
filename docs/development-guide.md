@@ -33,7 +33,7 @@ npm install
 
 # Or manually:
 mkdir -p storage/sync/logs storage/uploads/course-changes
-sqlite3 storage/course_management.db < schema.sql
+sqlite3 storage/course_management.db < database/schema.sql
 php tools/clean_and_import.php
 ```
 
@@ -195,20 +195,28 @@ lsapp5000/
 │   ├── footer.php            # Footer and scripts
 │   ├── nav.php               # Navigation menu
 │   ├── auth.php              # Authentication handling
+│   ├── config.php            # Application configuration
+│   ├── db_connection.php     # Database connection
+│   ├── dev_auth.php          # Development auth bypass
 │   └── Parsedown.php         # Markdown parser (third-party)
 │
-├── config.php                # Application configuration
-├── db_connection.php         # Database connection
-├── schema.sql                # Database schema
+├── database/                 # Database schema
+│   └── schema.sql            # Main database schema
+│
+├── tools/                    # Utility scripts
+│   ├── clean_and_import.php  # Data import
+│   ├── setup_fts.php         # Full-text search setup
+│   └── ...                   # Other maintenance tools
 │
 ├── tests/                    # PHPUnit test suites
 │   ├── Unit/                 # Unit tests
 │   └── Integration/          # Integration tests
 │
-├── scripts/                  # Development scripts
+├── scripts/                  # Development/CI scripts
+│   ├── setup.sh              # Database setup
 │   ├── lighthouse-audit.js   # Accessibility testing
-│   ├── seed-lighthouse-data.php
-│   └── security-scan.php
+│   ├── capture-screenshots.js
+│   └── seed-lighthouse-data.php
 │
 └── docs/                     # Documentation
 ```

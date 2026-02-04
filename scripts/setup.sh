@@ -3,6 +3,11 @@
 # Setup script for course management database
 # Creates database if it doesn't exist and imports CSV data
 
+# Get the project root (parent of scripts directory)
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+cd "$PROJECT_ROOT"
+
 # Storage directory (can be overridden by environment variable)
 STORAGE_DIR="${STORAGE_DIR:-./storage}"
 
@@ -12,8 +17,8 @@ SYNC_DIR="$STORAGE_DIR/sync"
 SYNC_LOGS_DIR="$STORAGE_DIR/sync/logs"
 UPLOADS_DIR="$STORAGE_DIR/uploads"
 
-# Schema files (in project root)
-SCHEMA_FILE="schema.sql"
+# Schema files
+SCHEMA_FILE="database/schema.sql"
 LOG_SCHEMA_FILE="sync/schema.sql"
 IMPORT_SCRIPT="tools/clean_and_import.php"
 

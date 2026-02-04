@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 $page_title = 'Dashboard';
-require_once 'db_connection.php';
+require_once __DIR__ . '/includes/db_connection.php';
 
 // Require authentication to view dashboard
 requireAuth();

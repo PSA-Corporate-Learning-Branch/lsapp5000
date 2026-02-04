@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../db_connection.php';
+require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/course_changes_widget.php';
 
 // Test course ID from our logged changes

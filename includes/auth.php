@@ -13,7 +13,7 @@
 
 session_start();
 
-require_once 'db_connection.php';
+require_once __DIR__ . '/db_connection.php';
 
 /**
  * Get the current authenticated user from REMOTE_USER environment variable

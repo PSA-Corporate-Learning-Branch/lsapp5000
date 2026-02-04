@@ -8,7 +8,7 @@
 // Set Pacific timezone for all date/time operations
 date_default_timezone_set('America/Vancouver');
 
-require_once __DIR__ . '/../db_connection.php';
+require_once __DIR__ . '/../includes/db_connection.php';
 
 echo "Partner Contacts Cleanup Script\n";
 echo "===============================\n\n";

@@ -26,7 +26,7 @@ if [ ! -s /var/www/data/course_management.db ] && [ -d /var/www/html/legacy-data
 
     # Apply schema first to create tables
     echo "Applying database schema..."
-    sqlite3 /var/www/data/course_management.db < schema.sql
+    sqlite3 /var/www/data/course_management.db < database/schema.sql
 
     # Import data from CSV/JSON files
     echo "Importing data..."
