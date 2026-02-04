@@ -19,5 +19,8 @@ package-lock.json
 # Lighthouse results (generated during CI)
 lighthouse-*.json
 
+# PHPUnit cache
+.phpunit.result.cache
+
 # OS files
 .DS_Store
