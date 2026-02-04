@@ -13,7 +13,7 @@ if (php_sapi_name() === 'cli-server') {
 }
 
 // Include container authentication if present (for Podman/Docker deployments)
-$containerAuth = __DIR__ . '/container_auth.php';
+$containerAuth = PROJECT_ROOT . 'container_auth.php';
 if (file_exists($containerAuth)) {
     require_once $containerAuth;
 }
