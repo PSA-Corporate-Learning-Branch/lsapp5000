@@ -11,8 +11,8 @@ config.local.php
 # Container-generated auth file
 container_auth.php
 
-# Dependencies
-vendor
+# Dependencies (composer)
+/vendor
 node_modules
 package-lock.json
 
