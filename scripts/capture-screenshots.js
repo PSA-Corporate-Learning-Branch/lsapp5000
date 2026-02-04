@@ -207,7 +207,7 @@ const pages = [
     },
     {
         name: 'sync-history',
-        path: '/sync_history.php',
+        path: '/sync/history.php',
         description: 'Sync History',
         section: 'Data Sync',
         waitFor: '.card'

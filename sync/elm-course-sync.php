@@ -594,7 +594,7 @@ function normalizeDeliveryMethod($method)
 
 function ensureSyncLoggingTables($db)
 {
-    $schemaFile = __DIR__ . '/../sync_logging_schema.sql';
+    $schemaFile = __DIR__ . '/schema.sql';
     if (!file_exists($schemaFile)) {
         throw new RuntimeException("Sync logging schema file not found at $schemaFile");
     }

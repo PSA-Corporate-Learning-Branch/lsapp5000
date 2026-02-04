@@ -36,7 +36,7 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5)
                 <i class="bi bi-clock-history me-2"></i>
                 Recent Changes
             </h6>
-            <a href="sync_history.php?course_id=<?= urlencode($courseId) ?>" class="btn btn-sm btn-outline-primary">
+            <a href="sync/history.php?course_id=<?= urlencode($courseId) ?>" class="btn btn-sm btn-outline-primary">
                 View All
             </a>
         </div>

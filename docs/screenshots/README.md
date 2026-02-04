@@ -188,7 +188,7 @@ npm run screenshots
 
 ### Sync History
 
-**Path:** `/sync_history.php`
+**Path:** `/sync/history.php`
 
 ![Sync History](sync-history.png)
 

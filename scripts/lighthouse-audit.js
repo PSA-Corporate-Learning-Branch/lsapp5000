@@ -38,7 +38,7 @@ const PAGES = [
 
     // Sync pages
     { path: '/sync/index.php', name: 'Sync Dashboard' },
-    { path: '/sync_history.php', name: 'Sync History' },
+    { path: '/sync/history.php', name: 'Sync History' },
 
     // Course Changes system
     { path: '/course-changes/', name: 'Change Requests List' },

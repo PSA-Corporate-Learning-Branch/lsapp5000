@@ -38,24 +38,24 @@ Tracks individual field changes for courses:
 - `sync/elm-course-sync.php` - Enhanced with database logging functions
 
 ### Database Schema
-- `sync_logging_schema.sql` - Table definitions
+- `sync/schema.sql` - Table definitions
 - Applied to main database: `course_management.db`
 
 ### UI Components
-- `sync_history.php` - Full sync history page
+- `sync/history.php` - Full sync history page
 - `includes/course_changes_widget.php` - Reusable widget for course pages
-- `test_course_changes.php` - Example integration
+- `tools/test_course_changes.php` - Example integration
 
 ## Usage Examples
 
 ### View All Sync History
 ```
-https://yoursite.com/sync_history.php
+https://yoursite.com/sync/history.php
 ```
 
 ### View Changes for Specific Course
 ```
-https://yoursite.com/sync_history.php?course_id=COURSE001
+https://yoursite.com/sync/history.php?course_id=COURSE001
 ```
 
 ### Integrate Widget into Course Page

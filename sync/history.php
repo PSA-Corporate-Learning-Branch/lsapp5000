@@ -1,5 +1,5 @@
 <?php
-require_once 'db_connection.php';
+require_once __DIR__ . '/../db_connection.php';
 
 $pageTitle = 'Sync History';
 $courseId = $_GET['course_id'] ?? null;
@@ -16,7 +16,7 @@ $courseId = $_GET['course_id'] ?? null;
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </head>
 <body>
-    <?php include 'includes/nav.php'; ?>
+    <?php include __DIR__ . '/../includes/nav.php'; ?>
 
     <div class="container-fluid mt-4">
         <div class="row">
@@ -36,7 +36,7 @@ $courseId = $_GET['course_id'] ?? null;
                     <div class="alert alert-info">
                         <i class="bi bi-info-circle me-2"></i>
                         Showing changes for course: <strong><?= htmlspecialchars($course['CourseName'] ?? $courseId) ?></strong>
-                        <a href="sync_history.php" class="btn btn-sm btn-outline-secondary ms-2">View All</a>
+                        <a href="history.php" class="btn btn-sm btn-outline-secondary ms-2">View All</a>
                     </div>
                 <?php endif; ?>
 
@@ -175,7 +175,7 @@ $courseId = $_GET['course_id'] ?? null;
                                         <tr>
                                             <td><?= date('M j g:i A', strtotime($change['created_at'])) ?></td>
                                             <td>
-                                                <a href="course_view.php?id=<?= urlencode($change['course_id']) ?>" class="text-decoration-none">
+                                                <a href="../course_view.php?id=<?= urlencode($change['course_id']) ?>" class="text-decoration-none">
                                                     <?= htmlspecialchars($change['course_name']) ?>
                                                 </a>
                                                 <br>
@@ -232,6 +232,6 @@ $courseId = $_GET['course_id'] ?? null;
         </div>
     </div>
 
-    <?php include 'includes/footer.php'; ?>
+    <?php include __DIR__ . '/../includes/footer.php'; ?>
 </body>
 </html>

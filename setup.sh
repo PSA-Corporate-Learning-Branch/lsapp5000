@@ -14,7 +14,7 @@ UPLOADS_DIR="$STORAGE_DIR/uploads"
 
 # Schema files (in project root)
 SCHEMA_FILE="schema.sql"
-LOG_SCHEMA_FILE="sync_logging_schema.sql"
+LOG_SCHEMA_FILE="sync/schema.sql"
 IMPORT_SCRIPT="tools/clean_and_import.php"
 
 echo "Course Management Database Setup"
