@@ -11,6 +11,15 @@ RUN apt-get update && apt-get install -y \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
+# Create non-root user for Claude Code (can't use --dangerously-skip-permissions as root)
+RUN useradd -m -s /bin/bash claude \
+    && usermod -aG www-data claude
+
+# Install Claude Code CLI for the claude user (native installer)
+USER claude
+RUN curl -fsSL https://claude.ai/install.sh | bash
+USER root
+
 # Enable Apache modules
 RUN a2enmod rewrite
 
@@ -32,9 +41,11 @@ RUN echo "<?php\ndefine('STORAGE_DIR', '/var/www/data/');" > /var/www/html/confi
 COPY container/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-# Set permissions for web server
+# Set permissions for web server (group-writable so claude user can edit)
 RUN chown -R www-data:www-data /var/www/html \
-    && chmod -R 755 /var/www/html
+    && chmod -R 775 /var/www/html \
+    && chown -R www-data:www-data /var/www/data \
+    && chmod -R 775 /var/www/data
 
 # Expose port 80
 EXPOSE 80

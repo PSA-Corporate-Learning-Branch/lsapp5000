@@ -11,6 +11,15 @@ define('STORAGE_DIR', '/var/www/data/');
 EOF
 chown www-data:www-data /var/www/html/config.local.php
 
+# Ensure claude user owns their home directory (for mounted volume)
+chown -R claude:claude /home/claude
+
+# Install Claude Code if not present (volume mount may shadow build-time install)
+if [ ! -f /home/claude/.claude/local/bin/claude ]; then
+    echo "Installing Claude Code for claude user..."
+    su - claude -c 'curl -fsSL https://claude.ai/install.sh | bash'
+fi
+
 # Generate container auth config if DEV_REMOTE_USER is set
 if [ -n "$DEV_REMOTE_USER" ]; then
     echo "Setting up authentication for: $DEV_REMOTE_USER"

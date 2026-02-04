@@ -13,6 +13,8 @@ services:
       - lsapp-data:/var/www/data
       # Mount source for development (includes .git for repo access)
       - .:/var/www/html:Z
+      # Persist Claude Code authentication (for non-root 'claude' user)
+      - claude-config:/home/claude/.claude
     environment:
       - TZ=America/Vancouver
       # Set this to your IDIR for authentication (format: IDIR\username)
@@ -27,4 +29,6 @@ services:
 
 volumes:
   lsapp-data:
+    driver: local
+  claude-config:
     driver: local
