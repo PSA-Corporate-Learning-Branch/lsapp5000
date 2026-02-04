@@ -1,0 +1,25 @@
+{
+  "name": "LSApp Development",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "lsapp-dev",
+  "workspaceFolder": "/var/www/html",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "bmewburn.vscode-intelephense-client",
+        "xdebug.php-debug",
+        "EditorConfig.EditorConfig"
+      ],
+      "settings": {
+        "php.validate.executablePath": "/usr/local/bin/php"
+      }
+    }
+  },
+
+  "forwardPorts": [80],
+
+  "postCreateCommand": "php scripts/seed-lighthouse-data.php || true",
+
+  "remoteUser": "www-data"
+}

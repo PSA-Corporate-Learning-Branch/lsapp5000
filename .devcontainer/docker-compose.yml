@@ -1,0 +1,22 @@
+version: "3"
+
+services:
+  lsapp-dev:
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
+    volumes:
+      # Mount the workspace (includes .git for full repo access)
+      - ..:/var/www/html:cached
+      # Persist storage data separately
+      - lsapp-dev-data:/var/www/data
+    ports:
+      - "8765:80"
+    environment:
+      - TZ=America/Vancouver
+      - DEV_REMOTE_USER=lighthouse-user
+    # Keep container running for VS Code
+    command: apache2-foreground
+
+volumes:
+  lsapp-dev-data:
