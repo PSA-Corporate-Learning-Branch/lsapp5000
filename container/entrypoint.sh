@@ -1,6 +1,16 @@
 #!/bin/bash
 set -e
 
+# Generate config.local.php for container storage paths
+# This is needed because the volume mount shadows the file created during build
+echo "Setting up container storage configuration..."
+cat > /var/www/html/config.local.php << 'EOF'
+<?php
+// Container configuration - storage is in /var/www/data/
+define('STORAGE_DIR', '/var/www/data/');
+EOF
+chown www-data:www-data /var/www/html/config.local.php
+
 # Generate container auth config if DEV_REMOTE_USER is set
 if [ -n "$DEV_REMOTE_USER" ]; then
     echo "Setting up authentication for: $DEV_REMOTE_USER"
