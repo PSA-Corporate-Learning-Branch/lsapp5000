@@ -32,6 +32,12 @@ fi
 # Ensure proper permissions
 chown www-data:www-data /var/www/html/container_auth.php
 
+# Ensure storage directories exist with proper permissions
+echo "Setting up storage directories..."
+mkdir -p /var/www/data/sync/logs
+mkdir -p /var/www/data/uploads
+chown -R www-data:www-data /var/www/data
+
 # Initialize database if it doesn't exist and source data is available
 if [ ! -s /var/www/data/course_management.db ] && [ -d /var/www/html/legacy-data ]; then
     echo "Initializing database..."

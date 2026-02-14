@@ -19,7 +19,18 @@ git clone <repository-url>
 cd lsapp5000
 ```
 
-### 2. Build and Start the Container
+### 2. Add Source Data Files
+
+Copy the required CSV and JSON seed files into the `legacy-data/` directory at the project root:
+
+```bash
+cp /path/to/your/data-files/*.csv legacy-data/
+cp /path/to/your/data-files/*.json legacy-data/
+```
+
+Expected files include `people.csv`, `venues.csv`, `courses.csv`, `classes.csv`, `partners.json`, `platforms.json`, and others. These are not included in the repository and must be obtained separately. Without them, the database will be created but will contain no data.
+
+### 3. Build and Start the Container
 
 ```bash
 podman compose -f .devcontainer/compose.yaml build lsapp-dev
@@ -34,7 +45,7 @@ On first startup, the entrypoint script will automatically:
 
 Access the application at **http://localhost:8765**.
 
-### 3. Verify the Container is Running
+### 4. Verify the Container is Running
 
 ```bash
 podman ps
