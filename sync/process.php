@@ -143,15 +143,13 @@ function mergeCourses($courses, $keywordsByCode)
 
             if (!empty($partnerKey)) {
                 $learningPartner = mapPartnerCode($partnerKey);
+            } else {
+                // No Keyword Type ID 1039 found, skip this course
+                continue;
             }
         } else {
             // No keywords found, skip this course
             continue;
-        }
-
-        // Fallback to catalog-provided owner (or leave blank) when partner mapping is missing
-        if (empty($learningPartner)) {
-            $learningPartner = trim($course['Course Owner Org'] ?? '');
         }
 
         // Collect categories, audience, group, topic
