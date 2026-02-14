@@ -26,15 +26,21 @@ RUN mkdir -p /var/www/data/sync/logs /var/www/data/uploads/course-changes \
     && chown -R www-data:www-data /var/www/data \
     && chmod -R 755 /var/www/data
 
-# Create config.local.php for container paths
-RUN echo "<?php\ndefine('STORAGE_DIR', '/var/www/data/');" > /var/www/html/config.local.php \
-    && chown www-data:www-data /var/www/html/config.local.php
-
-# Create .env for dev authentication
-RUN echo "DEV_REMOTE_USER=lighthouse-user" > /var/www/html/.env \
-    && chown www-data:www-data /var/www/html/.env
-
 # Allow www-data to own the workspace for development
 RUN usermod -u 1000 www-data && groupmod -g 1000 www-data
 
+# Create a non-root claude user for running Claude Code CLI
+RUN useradd -m -s /bin/bash -G www-data claude
+
+# Install Node.js and Claude Code CLI
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y nodejs \
+    && npm install -g @anthropic-ai/claude-code
+
+# Copy entrypoint script
+COPY container/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
 EXPOSE 80
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

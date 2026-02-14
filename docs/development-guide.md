@@ -1,71 +1,118 @@
 # Development Guide
 
-This guide covers setting up your local development environment, testing, and contributing to the Course Management System.
+This guide covers setting up a local development environment using Podman containers, code quality tools, and contributing to the Course Management System.
+
+For a native (non-container) setup, see [development-guide-native.md](development-guide-native.md).
 
 ## Prerequisites
 
-- PHP 8.4+
-- Composer
-- SQLite3
-- Node.js 20+ (for accessibility testing)
+- [Podman](https://podman.io/getting-started/installation) and [podman-compose](https://github.com/containers/podman-compose)
 - Git
+- Source data files in `legacy-data/` directory (CSV and JSON files for database seeding)
 
-## Local Development Setup
+## Container Development Setup
 
-### 1. Clone and Install Dependencies
+### 1. Clone the Repository
 
 ```bash
 git clone <repository-url>
 cd lsapp5000
-
-# Install PHP dependencies
-composer install
-
-# Install Node dependencies (for Lighthouse accessibility testing)
-npm install
 ```
 
-### 2. Database Setup
+### 2. Build and Start the Container
 
 ```bash
-# Interactive setup (creates storage/, database, imports seed data)
-./setup.sh
-
-# Or manually:
-mkdir -p storage/sync/logs storage/uploads/course-changes
-sqlite3 storage/course_management.db < database/schema.sql
-php tools/clean_and_import.php
+podman compose -f .devcontainer/compose.yaml build lsapp-dev
+podman compose -f .devcontainer/compose.yaml up -d lsapp-dev
 ```
 
-### 3. Start Development Server
+On first startup, the entrypoint script will automatically:
+- Generate `config.local.php` with container storage paths
+- Set up development authentication (`DEV_REMOTE_USER`)
+- Create the SQLite database from `database/schema.sql`
+- Import seed data from `legacy-data/` (CSV and JSON files)
+
+Access the application at **http://localhost:8765**.
+
+### 3. Verify the Container is Running
 
 ```bash
-# Using the dev router (handles auth simulation)
-php -S localhost:8383 dev_router.php
-
-# Or simple server (requires .env file for auth)
-echo "DEV_REMOTE_USER=IDIR\\yourusername" > .env
-php -S localhost:8000
+podman ps
 ```
 
-Access the application at `http://localhost:8383` (or `:8000`).
+You should see a container based on `lsapp5000_lsapp-dev` with port `8765->80`.
 
-### Simulating Different Users
+### Rebuilding the Container
 
-The development server simulates authentication via `REMOTE_USER`. Configure via:
+After changes to the Containerfile or entrypoint script:
 
-**Option 1: Environment variable**
 ```bash
-DEV_USER="IDIR\\username" php -S localhost:8383 dev_router.php
+podman compose -f .devcontainer/compose.yaml build --no-cache lsapp-dev
+podman compose -f .devcontainer/compose.yaml up -d lsapp-dev
 ```
 
-**Option 2: `.env` file**
+To clean up unused images:
+
 ```bash
-echo "DEV_REMOTE_USER=IDIR\\username" > .env
-php -S localhost:8000
+podman system prune -a
 ```
 
-The user must exist in the `people` table to access the application.
+### Resetting the Database
+
+The database lives in a named volume (`lsapp-dev-data`). To reset it:
+
+```bash
+podman compose -f .devcontainer/compose.yaml down -v
+podman compose -f .devcontainer/compose.yaml up -d lsapp-dev
+```
+
+This removes the data volume and re-runs the entrypoint, which will re-create and seed the database.
+
+### Container Shell Access
+
+```bash
+podman exec -it <container_name> bash
+```
+
+### Using Claude Code in the Container
+
+The container includes Claude Code CLI and a dedicated non-root `claude` user. To run it:
+
+```bash
+podman exec -it <container_name> su - claude -c "claude --dangerously-skip-permissions"
+```
+
+You will need to authenticate with your Anthropic API key on first run.
+
+## Container Architecture
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `.devcontainer/Containerfile` | Container image definition (PHP 8.4, Apache, Node.js, Claude Code) |
+| `.devcontainer/compose.yaml` | Service definition, volumes, ports, environment |
+| `container/entrypoint.sh` | Startup script: config generation, database init, Apache launch |
+
+### Volumes
+
+| Volume | Mount Point | Purpose |
+|--------|-------------|---------|
+| Project directory | `/var/www/html` | Source code (bind mount, live editing) |
+| `lsapp-dev-data` | `/var/www/data` | Database, sync files, uploads (named volume, persists across rebuilds) |
+
+### Environment Variables
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `DEV_REMOTE_USER` | `lighthouse-user` | Simulated authenticated user for development |
+| `TZ` | `America/Vancouver` | Container timezone |
+
+### Ports
+
+| Host | Container | Service |
+|------|-----------|---------|
+| 8765 | 80 | Apache (application) |
 
 ## Code Quality Tools
 
@@ -203,6 +250,13 @@ lsapp5000/
 ├── database/                 # Database schema
 │   └── schema.sql            # Main database schema
 │
+├── container/                # Container support
+│   └── entrypoint.sh         # Container startup script
+│
+├── .devcontainer/            # Container definitions
+│   ├── Containerfile         # Image definition
+│   └── compose.yaml          # Service composition
+│
 ├── tools/                    # Utility scripts
 │   ├── clean_and_import.php  # Data import
 │   ├── setup_fts.php         # Full-text search setup
@@ -222,18 +276,6 @@ lsapp5000/
 ```
 
 ## Database
-
-### Direct Access
-
-```bash
-# Local development
-sqlite3 storage/course_management.db
-
-# Common queries
-sqlite3 storage/course_management.db "SELECT COUNT(*) FROM courses;"
-sqlite3 storage/course_management.db ".tables"
-sqlite3 storage/course_management.db ".schema courses"
-```
 
 ### Schema Overview
 
@@ -257,6 +299,16 @@ The `courses_fts` virtual table provides full-text search across course content:
 
 Triggers automatically keep the FTS index in sync with the courses table.
 
+### Direct Access (in container)
+
+```bash
+podman exec -it <container_name> sqlite3 /var/www/data/course_management.db
+
+# Common queries
+podman exec -it <container_name> sqlite3 /var/www/data/course_management.db "SELECT COUNT(*) FROM courses;"
+podman exec -it <container_name> sqlite3 /var/www/data/course_management.db ".tables"
+```
+
 ## Coding Standards
 
 ### PHP Guidelines
@@ -271,7 +323,7 @@ Triggers automatically keep the FTS index in sync with the courses table.
 
 - One page per PHP file (traditional PHP structure)
 - Shared components in `includes/`
-- All runtime data in `storage/` (gitignored)
+- All runtime data in `storage/` (local) or `/var/www/data/` (container) — both gitignored
 
 ### Git Workflow
 
@@ -297,35 +349,3 @@ All checks run automatically on push and pull request:
 | Lint | `.github/workflows/lint.yml` | All pushes |
 | Security | `.github/workflows/security.yml` | All pushes, weekly |
 | Lighthouse | `.github/workflows/lighthouse.yml` | PHP/CSS changes |
-
-## Troubleshooting
-
-### Database not found
-
-```bash
-# Recreate database
-./setup.sh
-```
-
-### Permission denied on storage/
-
-```bash
-chmod -R 755 storage/
-```
-
-### PHP extensions missing
-
-Ensure these extensions are enabled in `php.ini`:
-- `pdo_sqlite`
-- `sqlite3`
-
-### Tests failing
-
-```bash
-# Create test database
-mkdir -p tests
-touch tests/test_database.db
-
-# Run tests
-composer test
-```
