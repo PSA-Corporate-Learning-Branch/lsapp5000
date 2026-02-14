@@ -31,19 +31,15 @@ if (!is_array($status)) {
 
 // Get filter options from database
 $topicOptions = [];
-$stmt = $db->query("SELECT DISTINCT Topics FROM courses WHERE Status = 'Active' AND Topics IS NOT NULL ORDER BY Topics");
+$stmt = $db->query("SELECT name FROM topics ORDER BY display_order");
 while ($row = $stmt->fetch()) {
-    if (!empty(trim($row['Topics']))) {
-        $topicOptions[] = trim($row['Topics']);
-    }
+    $topicOptions[] = $row['name'];
 }
 
 $audienceOptions = [];
-$stmt = $db->query("SELECT DISTINCT Audience FROM courses WHERE Status = 'Active' AND Audience IS NOT NULL ORDER BY Audience");
+$stmt = $db->query("SELECT name FROM audiences ORDER BY display_order");
 while ($row = $stmt->fetch()) {
-    if (!empty(trim($row['Audience']))) {
-        $audienceOptions[] = trim($row['Audience']);
-    }
+    $audienceOptions[] = $row['name'];
 }
 
 $deliveryOptions = [];

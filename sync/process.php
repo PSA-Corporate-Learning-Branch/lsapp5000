@@ -152,6 +152,9 @@ function mergeCourses($courses, $keywordsByCode)
             continue;
         }
 
+        // Valid audience values from the audiences lookup table
+        $validAudiences = ['All Employees', 'Executive', 'People Leaders', 'Senior Leaders'];
+
         // Collect categories, audience, group, topic
         foreach ($courseEntries as $entry) {
             $category = $entry['Category'];
@@ -160,7 +163,11 @@ function mergeCourses($courses, $keywordsByCode)
             if (strlen($category) > 0) {
                 switch ($shortName) {
                     case 'Audience':
-                        $audience = $category; // Store only the last value
+                        // Only accept known valid audience values;
+                        // the source data sometimes misclassifies topics as audiences
+                        if (in_array($category, $validAudiences)) {
+                            $audience = $category;
+                        }
                         break;
                     case 'Group':
                         $group = $category; // Store only the last value

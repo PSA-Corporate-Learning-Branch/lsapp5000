@@ -46,6 +46,20 @@ while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $partnerIds[$row['name']] = $row['id'];
 }
 
+// Get audience name-to-ID mapping from database
+$audienceIds = [];
+$stmt = $db->query("SELECT id, name FROM audiences");
+while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+    $audienceIds[$row['name']] = $row['id'];
+}
+
+// Get topic name-to-ID mapping from database
+$topicIds = [];
+$stmt = $db->query("SELECT id, name FROM topics");
+while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+    $topicIds[$row['name']] = $row['id'];
+}
+
 // Read intermediate CSV (from Stage 1 process.php)
 $csvFile = SYNC_DIR . 'intermediate_courses.csv';
 if (!file_exists($csvFile)) {
@@ -151,6 +165,8 @@ try {
             $newKeywords = $course['Keywords'] ?? '';
             $newTopics = $course['Topic'] ?? '';
             $newAudience = $course['Audience'] ?? '';
+            $newAudienceId = $audienceIds[$newAudience] ?? null;
+            $newTopicId = $topicIds[$newTopics] ?? null;
             // Only update partner if we found a valid mapping, otherwise preserve existing
             $newPartner = $partnerId !== null ? $partnerId : $existing['LearningHubPartner'];
             $newStatus = 'Active';
@@ -232,6 +248,8 @@ try {
                 Keywords = :keywords,
                 Topics = :topics,
                 Audience = :audience,
+                audience_id = :audienceId,
+                topic_id = :topicId,
                 LearningHubPartner = :partner,
                 Modified = :modified,
                 HUBInclude = :hubInclude,
@@ -250,6 +268,8 @@ try {
                 ':keywords' => $newKeywords,
                 ':topics' => $newTopics,
                 ':audience' => $newAudience,
+                ':audienceId' => $newAudienceId,
+                ':topicId' => $newTopicId,
                 ':partner' => $newPartner,
                 ':modified' => date('Y-m-d H:i:s'),
                 ':hubInclude' => $newHubInclude,
@@ -268,16 +288,21 @@ try {
             // Insert new course
             $courseId = 'ELM_' . date('YmdHis') . '_' . rand(1000, 9999);
 
+            $newAudience = $course['Audience'] ?? '';
+            $newTopics = $course['Topic'] ?? '';
+            $newAudienceId = $audienceIds[$newAudience] ?? null;
+            $newTopicId = $topicIds[$newTopics] ?? null;
+
             $insertStmt = $db->prepare("
             INSERT INTO courses (
                 CourseID, ELMCourseID, Status, CourseName, CourseDescription,
                 Method, Category, Keywords, Topics,
-                Audience, LearningHubPartner, Modified, HUBInclude,
+                Audience, audience_id, topic_id, LearningHubPartner, Modified, HUBInclude,
                 CourseNameSlug, HubIncludeSync, RegistrationLink, Platform
             ) VALUES (
                 :courseId, :elmCourseId, 'Active', :courseName, :courseDescription,
                 :method, :category, :keywords, :topics,
-                :audience, :partner, :modified, 'Yes',
+                :audience, :audienceId, :topicId, :partner, :modified, 'Yes',
                 :slug, 'Yes', :registrationLink, 'PSA Learning System'
             )
         ");
@@ -290,8 +315,10 @@ try {
             ':method' => $deliveryMethod,
             ':category' => $course['Category'] ?? '',
             ':keywords' => $course['Keywords'] ?? '',
-            ':topics' => $course['Topic'] ?? '',
-            ':audience' => $course['Audience'] ?? '',
+            ':topics' => $newTopics,
+            ':audience' => $newAudience,
+            ':audienceId' => $newAudienceId,
+            ':topicId' => $newTopicId,
             ':partner' => $partnerId,
             ':modified' => date('Y-m-d H:i:s'),
             ':slug' => $slug,
