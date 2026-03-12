@@ -36,6 +36,13 @@ foreach (['sync', 'sync/logs', 'uploads', 'uploads/course-changes'] as $subdir) 
 }
 echo "Created storage subdirectories\n";
 
+// Set APP_BASE_PATH to empty for CI (server runs at root, not /lsapp)
+$configLocal = $projectRoot . '/config.local.php';
+if (!file_exists($configLocal)) {
+    file_put_contents($configLocal, "<?php\ndefine('APP_BASE_PATH', '');\n");
+    echo "Created config.local.php with APP_BASE_PATH=''\n";
+}
+
 // Remove existing database
 if (file_exists($dbFile)) {
     unlink($dbFile);

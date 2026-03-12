@@ -288,7 +288,7 @@ include __DIR__ . '/../includes/header.php';
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Add New Guidance Category</h5>
+                <h2 class="h5 modal-title">Add New Guidance Category</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="post">

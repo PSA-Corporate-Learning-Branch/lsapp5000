@@ -272,7 +272,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if (!empty($guidance)) : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">Guidance</h5>
+                        <h2 class="h5 mb-0">Guidance</h2>
                         <a href="guidance.php" class="btn btn-sm btn-outline-secondary">Manage</a>
                     </div>
                     <div class="card-body">
@@ -282,7 +282,7 @@ include __DIR__ . '/../includes/header.php';
             <?php else : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">Guidance</h5>
+                        <h2 class="h5 mb-0">Guidance</h2>
                         <a href="guidance.php" class="btn btn-sm btn-outline-secondary">Manage</a>
                     </div>
                     <div class="card-body">

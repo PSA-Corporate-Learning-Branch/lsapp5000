@@ -223,7 +223,7 @@ include 'includes/header.php';
 
             <!-- Course Identity -->
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Course Identity</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Course Identity</h2></div>
                 <table class="table table-sm mb-0">
                     <tbody>
                         <tr><th scope="row" class="ps-3" style="width:40%">Course ID</th><td><code><?= htmlspecialchars($courseId) ?></code></td></tr>
@@ -575,7 +575,7 @@ include 'includes/header.php';
                                     <th scope="col">Status</th>
                                     <th scope="col">Enrolled</th>
                                     <th scope="col">Delivery</th>
-                                    <th scope="col"></th>
+                                    <th scope="col"><span class="visually-hidden">Actions</span></th>
                                 </tr>
                             </thead>
                             <tbody>
