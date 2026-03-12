@@ -18,6 +18,7 @@ $courseId = $_GET['course_id'] ?? null;
 <body>
     <?php include __DIR__ . '/../includes/nav.php'; ?>
 
+    <main id="main-content">
     <div class="container-fluid mt-4">
         <div class="row">
             <div class="col-12">
@@ -232,6 +233,6 @@ $courseId = $_GET['course_id'] ?? null;
         </div>
     </div>
 
-    <?php include __DIR__ . '/../includes/footer.php'; ?>
+    </main>
 </body>
 </html>

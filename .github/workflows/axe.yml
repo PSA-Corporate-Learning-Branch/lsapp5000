@@ -1,0 +1,90 @@
+name: axe-core Accessibility Audit
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - '*.php'
+      - 'includes/**/*.php'
+      - 'course-changes/**/*.php'
+      - 'partners-development/**/*.php'
+      - 'sync/**/*.php'
+      - 'scripts/axe-audit.js'
+      - 'scripts/seed-lighthouse-data.php'
+      - '.github/workflows/axe.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '*.php'
+      - 'includes/**/*.php'
+      - 'course-changes/**/*.php'
+      - 'partners-development/**/*.php'
+      - 'sync/**/*.php'
+      - 'scripts/axe-audit.js'
+      - 'scripts/seed-lighthouse-data.php'
+      - '.github/workflows/axe.yml'
+  workflow_dispatch:
+
+jobs:
+  axe:
+    runs-on: ubuntu-latest
+    name: axe-core Audit
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: sqlite3, pdo_sqlite
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cache Node modules
+        uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('**/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - name: Install Node dependencies
+        run: npm install
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Initialize test database
+        run: php scripts/seed-lighthouse-data.php
+
+      - name: Start PHP server
+        run: |
+          echo "DEV_REMOTE_USER=lighthouse-user" > .env
+          php -S localhost:8000 > /tmp/php-server.log 2>&1 &
+          sleep 3
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/)
+          echo "Server returned HTTP $HTTP_CODE"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Server log:"
+            cat /tmp/php-server.log
+            exit 1
+          fi
+
+      - name: Run axe-core accessibility audit
+        run: npm run axe
+        env:
+          AXE_BASE_URL: http://localhost:8000
+          AXE_BASE_PATH: ''
+
+      - name: Upload axe results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: axe-results
+          path: axe-results.json
+          retention-days: 30
