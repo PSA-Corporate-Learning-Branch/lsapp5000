@@ -12,7 +12,7 @@ let lighthouse;
 let chromeLauncher;
 
 const BASE_URL = process.env.LIGHTHOUSE_BASE_URL || 'http://localhost:8383';
-const BASE_PATH = process.env.LIGHTHOUSE_BASE_PATH || '/lsapp';
+const BASE_PATH = process.env.LIGHTHOUSE_BASE_PATH ?? '/lsapp';
 const ACCESSIBILITY_THRESHOLD = parseInt(process.env.LIGHTHOUSE_A11Y_THRESHOLD || '100', 10);
 
 // Pages to audit

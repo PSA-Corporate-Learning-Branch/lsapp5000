@@ -11,7 +11,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
 const fs = require('fs');
 
 const BASE_URL = process.env.AXE_BASE_URL || 'http://localhost:8383';
-const BASE_PATH = process.env.AXE_BASE_PATH || '/lsapp';
+const BASE_PATH = process.env.AXE_BASE_PATH ?? '/lsapp';
 
 // Pages to audit — same set as Lighthouse for consistency
 const PAGES = [
