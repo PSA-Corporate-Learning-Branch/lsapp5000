@@ -45,6 +45,23 @@ if (strpos($path, $basePath . '/') === 0) {
     return true;
 }
 
+// Prevent path traversal: ensure resolved path stays within project root
+$projectRoot = realpath(__DIR__);
+$resolvedPath = realpath(__DIR__ . $filePath);
+if ($resolvedPath === false) {
+    // File doesn't exist yet - validate that the directory portion is within project root
+    $resolvedDir = realpath(dirname(__DIR__ . $filePath));
+    if ($resolvedDir === false || strpos($resolvedDir, $projectRoot) !== 0) {
+        http_response_code(403);
+        echo '403 Forbidden';
+        return true;
+    }
+} elseif (strpos($resolvedPath, $projectRoot) !== 0) {
+    http_response_code(403);
+    echo '403 Forbidden';
+    return true;
+}
+
 // Log the authentication being used
 error_log("Dev Server: Authenticating as " . $devUser . " | " . $path . " -> " . $filePath);
 

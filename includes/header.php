@@ -138,7 +138,7 @@ $base = APP_BASE_PATH;
                     <?php if ($authUser) : ?>
                         <span class="text-body-secondary">
                             <i class="bi bi-person-circle"></i>
-                            <a href="<?= $base ?>/person_view.php?id=<?= $authUser['IDIR'] ?>"><?= htmlspecialchars($authUser['Name'] ?? $authUser['IDIR']) ?></a>
+                            <a href="<?= $base ?>/person_view.php?id=<?= urlencode($authUser['IDIR']) ?>"><?= htmlspecialchars($authUser['Name'] ?? $authUser['IDIR']) ?></a>
                             <?php if (isSuperUser()) : ?>
                                 <span class="badge bg-warning text-dark ms-1">Admin</span>
                             <?php endif; ?>

@@ -98,7 +98,7 @@ include 'includes/header.php';
                     <?php foreach ($teams as $team) : ?>
                         <?php if (!$team['is_branch'] || $team['id'] === 'ExecutiveDirector') continue; ?>
                         <li class="list-group-item">
-                            <a href="#team-<?= $team['id'] ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
+                            <a href="#team-<?= htmlspecialchars($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
                             <span class="badge text-bg-secondary float-end"><?= count($teamMembers[$team['id']]) ?></span>
                         </li>
                     <?php endforeach; ?>

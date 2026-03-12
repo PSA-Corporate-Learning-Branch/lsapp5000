@@ -131,8 +131,8 @@ include 'includes/header.php';
             </p>
 
             <?php if ($message) : ?>
-                <div class="alert alert-<?= $messageType ?> alert-dismissible">
-                    <?= $message ?>
+                <div class="alert alert-<?= htmlspecialchars($messageType) ?>">
+                    <?= htmlspecialchars($message) ?>
                 </div>
             <?php endif; ?>
 

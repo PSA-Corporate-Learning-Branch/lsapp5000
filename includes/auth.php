@@ -121,7 +121,7 @@ function isSuperUser()
 
     // Check session cache
     if (isset($_SESSION['user_data']['Super'])) {
-        return $_SESSION['user_data']['Super'] == 1;
+        return (int)$_SESSION['user_data']['Super'] === 1;
     }
 
     return false;

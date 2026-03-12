@@ -130,6 +130,7 @@ $syncStmt->execute([':courseId' => $courseId]);
 $syncChanges = $syncStmt->fetchAll();
 
 $parsedown = new Parsedown();
+$parsedown->setSafeMode(true);
 
 // Build launch URL
 $launchUrl = null;
@@ -263,7 +264,7 @@ include 'includes/header.php';
                             <tr><th class="ps-3">Class Times</th><td><?= htmlspecialchars($course['ClassTimes']) ?></td></tr>
                         <?php endif; ?>
                         <?php if ($course['MinEnroll'] || $course['MaxEnroll']) : ?>
-                            <tr><th class="ps-3">Enrollment</th><td><?= $course['MinEnroll'] ?? '?' ?> &ndash; <?= $course['MaxEnroll'] ?? '?' ?></td></tr>
+                            <tr><th class="ps-3">Enrollment</th><td><?= (int)($course['MinEnroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['MaxEnroll'] ?? 0) ?: '?' ?></td></tr>
                         <?php endif; ?>
                         <?php if ($course['MinMax'] && $course['MinMax'] !== ($course['MinEnroll'] . '/' . $course['MaxEnroll'])) : ?>
                             <tr><th class="ps-3">Min/Max</th><td><?= htmlspecialchars($course['MinMax']) ?></td></tr>
@@ -386,8 +387,8 @@ include 'includes/header.php';
                             <div class="text-body-secondary small fw-semibold text-uppercase mb-1">Development Partners</div>
                             <?php foreach ($devPartners as $dp) : ?>
                                 <div>
-                                    <a href="<?= $base ?>/partners-development/view.php?id=<?= $dp['id'] ?>" class="text-decoration-none"><?= htmlspecialchars($dp['name']) ?></a>
-                                    <span class="badge bg-<?= $dp['status'] === 'active' ? 'success' : 'secondary' ?>-subtle text-<?= $dp['status'] === 'active' ? 'success' : 'secondary' ?>-emphasis ms-1"><?= ucfirst($dp['status']) ?></span>
+                                    <a href="<?= $base ?>/partners-development/view.php?id=<?= urlencode($dp['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($dp['name']) ?></a>
+                                    <span class="badge bg-<?= $dp['status'] === 'active' ? 'success' : 'secondary' ?>-subtle text-<?= $dp['status'] === 'active' ? 'success' : 'secondary' ?>-emphasis ms-1"><?= htmlspecialchars(ucfirst($dp['status'])) ?></span>
                                 </div>
                             <?php endforeach; ?>
                         </div>
@@ -607,12 +608,12 @@ include 'includes/header.php';
                                         <span class="badge bg-<?= $classStatusBg ?>-subtle text-<?= $classStatusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'N/A') ?></span>
                                     </td>
                                     <td>
-                                        <?= $class['Enrolled'] ?? 0 ?>/<?= $class['MaxEnroll'] ?? '?' ?>
-                                        <?php if ($class['Waitlisted'] > 0) : ?>
-                                            <br><small class="text-warning"><?= $class['Waitlisted'] ?> waitlisted</small>
+                                        <?= (int)($class['Enrolled'] ?? 0) ?>/<?= (int)($class['MaxEnroll'] ?? 0) ?: '?' ?>
+                                        <?php if (($class['Waitlisted'] ?? 0) > 0) : ?>
+                                            <br><small class="text-warning"><?= (int)$class['Waitlisted'] ?> waitlisted</small>
                                         <?php endif; ?>
-                                        <?php if ($class['PendingApproval'] > 0) : ?>
-                                            <br><small class="text-info"><?= $class['PendingApproval'] ?> pending</small>
+                                        <?php if (($class['PendingApproval'] ?? 0) > 0) : ?>
+                                            <br><small class="text-info"><?= (int)$class['PendingApproval'] ?> pending</small>
                                         <?php endif; ?>
                                     </td>
                                     <td><?= htmlspecialchars($class['DeliveryMethod'] ?? '') ?></td>
@@ -714,7 +715,7 @@ include 'includes/header.php';
                                     <td class="text-nowrap small"><?= date('M j, Y', strtotime($sc['created_at'])) ?></td>
                                     <td>
                                         <span class="badge bg-<?= match($sc['change_type']) { 'new' => 'success', 'updated' => 'primary', 'reactivated' => 'info', 'removed_from_hub' => 'warning', default => 'secondary' } ?>-subtle text-<?= match($sc['change_type']) { 'new' => 'success', 'updated' => 'primary', 'reactivated' => 'info', 'removed_from_hub' => 'warning', default => 'secondary' } ?>-emphasis">
-                                            <?= ucfirst(str_replace('_', ' ', $sc['change_type'])) ?>
+                                            <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $sc['change_type']))) ?>
                                         </span>
                                     </td>
                                     <td class="small"><code><?= htmlspecialchars($sc['field_name'] ?? '') ?></code></td>

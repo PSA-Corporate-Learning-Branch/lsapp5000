@@ -65,7 +65,7 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <?php if ($message) : ?>
-                <div class="alert alert-<?= $messageType ?>"><?= htmlspecialchars($message) ?></div>
+                <div class="alert alert-<?= htmlspecialchars($messageType) ?>"><?= htmlspecialchars($message) ?></div>
             <?php endif; ?>
 
             <?php if (empty($partners)) : ?>
