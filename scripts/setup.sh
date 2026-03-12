@@ -105,7 +105,7 @@ fi
 echo
 echo "Checking for data files..."
 DATA_DIR="legacy-data/"
-CSV_FILES=("people.csv" "venues.csv" "courses.csv" "classes.csv" "changes-class.csv" "notes.csv" "course-people.csv" "development-partners.csv" "courses-devpartners.csv")
+CSV_FILES=("people.csv" "venues.csv" "courses.csv" "classes.csv" "changes-class.csv" "notes.csv" "course-people.csv" "development-partners.csv" "courses-devpartners.csv" "funmap-functions.csv" "functional-map-people.csv")
 JSON_FILES=("partners.json" "platforms.json" "course-change-guidance.json")
 MISSING_FILES=()
 

@@ -485,6 +485,62 @@ try {
         echo "\n\n";
     }
 
+    // Import functional map
+    echo "=== Importing Functional Map ===\n\n";
+
+    $functionsFile = $dataDir . 'funmap-functions.csv';
+    $functionsPeopleFile = $dataDir . 'functional-map-people.csv';
+
+    if (file_exists($functionsFile)) {
+        $functionsData = readCSVFile($functionsFile);
+        $db->exec("DELETE FROM functions");
+
+        $funcStmt = $db->prepare("INSERT OR IGNORE INTO functions (id, category, name, description) VALUES (?, ?, ?, ?)");
+        $funcCount = 0;
+        $maxId = 0;
+
+        foreach ($functionsData as $row) {
+            $id = (int)($row['id'] ?? 0);
+            $category = $row['category'] ?? '';
+            $name = $row['function'] ?? '';
+            $desc = $row['description'] ?? null;
+            if (!$id || !$name) continue;
+
+            // Fix duplicate id=25: assign next available id
+            if ($id <= $maxId) {
+                $id = $maxId + 1;
+            }
+            $maxId = max($maxId, $id);
+
+            $funcStmt->execute([$id, $category, $name, $desc ?: null]);
+            $funcCount++;
+        }
+        echo "✓ Imported $funcCount functions\n";
+    } else {
+        echo "Warning: $functionsFile not found, skipping...\n";
+    }
+
+    if (file_exists($functionsPeopleFile)) {
+        $fpData = readCSVFile($functionsPeopleFile);
+        $db->exec("DELETE FROM functions_people");
+
+        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) VALUES (?, ?)");
+        $fpCount = 0;
+
+        foreach ($fpData as $row) {
+            $personId = $row['personid'] ?? '';
+            $functionId = (int)($row['functionid'] ?? 0);
+            if (!$personId || !$functionId) continue;
+
+            $fpStmt->execute([$functionId, $personId]);
+            $fpCount++;
+        }
+        echo "✓ Imported $fpCount function-people mappings\n";
+    } else {
+        echo "Warning: $functionsPeopleFile not found, skipping...\n";
+    }
+    echo "\n";
+
     // Re-enable foreign keys
     $db->exec("PRAGMA foreign_keys = ON");
 
@@ -509,6 +565,16 @@ try {
     foreach ($tables as $table) {
         $count = $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
         echo sprintf("%-20s: %d records\n", $table, $count);
+    }
+
+    // Add functions to summary
+    try {
+        $count = $db->query("SELECT COUNT(*) FROM functions")->fetchColumn();
+        echo sprintf("%-20s: %d records\n", 'functions', $count);
+        $count = $db->query("SELECT COUNT(*) FROM functions_people")->fetchColumn();
+        echo sprintf("%-20s: %d records\n", 'functions_people', $count);
+    } catch (PDOException $e) {
+        // Table might not exist yet
     }
 
     // Add guidance categories to summary

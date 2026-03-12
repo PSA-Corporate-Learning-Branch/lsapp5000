@@ -1,0 +1,359 @@
+<?php
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/db_connection.php';
+
+requireAuth();
+
+$base = APP_BASE_PATH;
+$message = '';
+$messageType = '';
+
+// Handle POST actions (add/remove person, CRUD functions)
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCSRFToken();
+    $action = $_POST['action'] ?? '';
+
+    if ($action === 'add_person') {
+        $functionId = (int)($_POST['function_id'] ?? 0);
+        $personId = trim($_POST['person_id'] ?? '');
+
+        if ($functionId && $personId) {
+            try {
+                $stmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) VALUES (?, ?)");
+                $stmt->execute([$functionId, $personId]);
+                if ($stmt->rowCount() > 0) {
+                    $message = 'Person added to function.';
+                    $messageType = 'success';
+                } else {
+                    $message = 'Person is already assigned to this function.';
+                    $messageType = 'warning';
+                }
+            } catch (PDOException $e) {
+                $message = 'Error: ' . htmlspecialchars($e->getMessage());
+                $messageType = 'danger';
+            }
+        }
+        // Redirect to stay on same function
+        header("Location: $base/function-map.php?id=$functionId" . ($message ? '&msg=' . urlencode($message) . '&mt=' . $messageType : ''));
+        exit;
+
+    } elseif ($action === 'remove_person') {
+        $functionId = (int)($_POST['function_id'] ?? 0);
+        $personId = $_POST['person_id'] ?? '';
+
+        if ($functionId && $personId) {
+            $stmt = $db->prepare("DELETE FROM functions_people WHERE function_id = ? AND person_id = ?");
+            $stmt->execute([$functionId, $personId]);
+        }
+        header("Location: $base/function-map.php?id=$functionId");
+        exit;
+
+    } elseif ($action === 'create_function' && isSuperUser()) {
+        $category = trim($_POST['category'] ?? '');
+        $name = trim($_POST['name'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+
+        if ($category && $name) {
+            $stmt = $db->prepare("INSERT INTO functions (category, name, description) VALUES (?, ?, ?)");
+            $stmt->execute([$category, $name, $description ?: null]);
+            $message = 'Function created.';
+            $messageType = 'success';
+        }
+
+    } elseif ($action === 'update_function' && isSuperUser()) {
+        $id = (int)($_POST['id'] ?? 0);
+        $category = trim($_POST['category'] ?? '');
+        $name = trim($_POST['name'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+
+        if ($id && $category && $name) {
+            $stmt = $db->prepare("UPDATE functions SET category = ?, name = ?, description = ? WHERE id = ?");
+            $stmt->execute([$category, $name, $description ?: null, $id]);
+            header("Location: $base/function-map.php?id=$id");
+            exit;
+        }
+
+    } elseif ($action === 'delete_function' && isSuperUser()) {
+        $id = (int)($_POST['id'] ?? 0);
+        if ($id) {
+            // Cascade deletes people assignments via FK
+            $db->prepare("DELETE FROM functions_people WHERE function_id = ?")->execute([$id]);
+            $db->prepare("DELETE FROM functions WHERE id = ?")->execute([$id]);
+            $message = 'Function deleted.';
+            $messageType = 'success';
+        }
+    }
+}
+
+// Flash messages from redirect
+if (isset($_GET['msg'])) {
+    $message = $_GET['msg'];
+    $messageType = $_GET['mt'] ?? 'info';
+}
+
+// Load all functions grouped by category
+$functions = $db->query("SELECT * FROM functions ORDER BY category, name")->fetchAll(PDO::FETCH_ASSOC);
+
+$categories = [];
+foreach ($functions as $fn) {
+    $categories[$fn['category']][] = $fn;
+}
+
+// Selected function
+$selectedId = (int)($_GET['id'] ?? 0);
+$selectedFunction = null;
+$assignedPeople = [];
+
+if ($selectedId) {
+    $fnStmt = $db->prepare("SELECT * FROM functions WHERE id = ?");
+    $fnStmt->execute([$selectedId]);
+    $selectedFunction = $fnStmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($selectedFunction) {
+        $peopleStmt = $db->prepare("
+            SELECT p.IDIR, p.Name, p.Title, p.Email, p.Status
+            FROM functions_people fp
+            LEFT JOIN people p ON fp.person_id = p.IDIR
+            WHERE fp.function_id = ?
+            ORDER BY p.Name
+        ");
+        $peopleStmt->execute([$selectedId]);
+        $assignedPeople = $peopleStmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
+
+// Editing a function?
+$editId = (int)($_GET['edit'] ?? 0);
+$editFunction = null;
+if ($editId && isSuperUser()) {
+    $editStmt = $db->prepare("SELECT * FROM functions WHERE id = ?");
+    $editStmt->execute([$editId]);
+    $editFunction = $editStmt->fetch(PDO::FETCH_ASSOC);
+}
+
+// Get all active people for the add-person datalist
+$activePeople = $db->query("SELECT IDIR, Name, Title FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);
+
+// Get existing category names for autocomplete
+$existingCategories = array_keys($categories);
+
+$page_title = 'Function Map';
+include 'includes/header.php';
+?>
+
+<div class="container-fluid px-4">
+    <div class="d-flex justify-content-between align-items-center mt-3 mb-4">
+        <h1><i class="bi bi-diagram-3 me-2"></i>Function Map</h1>
+        <?php if (isSuperUser()) : ?>
+            <a href="<?= $base ?>/function-map.php?new=1" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>Add Function
+            </a>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($message) : ?>
+        <div class="alert alert-<?= htmlspecialchars($messageType) ?>"><?= htmlspecialchars($message) ?></div>
+    <?php endif; ?>
+
+    <div class="row g-4">
+        <!-- Left sidebar: categories and functions -->
+        <div class="col-lg-4 col-xl-3">
+            <?php foreach ($categories as $catName => $catFunctions) : ?>
+                <div class="mb-3">
+                    <h6 class="text-body-secondary text-uppercase small fw-bold mb-2"><?= htmlspecialchars($catName) ?></h6>
+                    <div class="d-flex flex-column gap-1">
+                        <?php foreach ($catFunctions as $fn) : ?>
+                            <a href="<?= $base ?>/function-map.php?id=<?= $fn['id'] ?>"
+                               class="btn btn-sm text-start <?= $selectedId === (int)$fn['id'] ? 'btn-primary' : 'btn-outline-secondary' ?>">
+                                <?= htmlspecialchars($fn['name']) ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+
+            <?php if (empty($categories)) : ?>
+                <p class="text-body-secondary">No functions defined yet.</p>
+            <?php endif; ?>
+        </div>
+
+        <!-- Right panel: function details -->
+        <div class="col-lg-8 col-xl-9">
+            <?php if (isset($_GET['new']) && isSuperUser()) : ?>
+                <!-- Create Function Form -->
+                <div class="card">
+                    <div class="card-header"><h5 class="mb-0">Add New Function</h5></div>
+                    <div class="card-body">
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="create_function">
+
+                            <div class="mb-3">
+                                <label for="category" class="form-label">Category</label>
+                                <input type="text" class="form-control" id="category" name="category" required list="category-list">
+                                <datalist id="category-list">
+                                    <?php foreach ($existingCategories as $cat) : ?>
+                                        <option value="<?= htmlspecialchars($cat) ?>">
+                                    <?php endforeach; ?>
+                                </datalist>
+                                <div class="form-text">Type an existing category or enter a new one.</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="name" class="form-label">Function Name</label>
+                                <input type="text" class="form-control" id="name" name="name" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="description" class="form-label">Description</label>
+                                <textarea class="form-control" id="description" name="description" rows="2"></textarea>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">Create Function</button>
+                                <a href="<?= $base ?>/function-map.php" class="btn btn-outline-secondary">Cancel</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+            <?php elseif ($editFunction) : ?>
+                <!-- Edit Function Form -->
+                <div class="card">
+                    <div class="card-header"><h5 class="mb-0">Edit Function</h5></div>
+                    <div class="card-body">
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="update_function">
+                            <input type="hidden" name="id" value="<?= $editFunction['id'] ?>">
+
+                            <div class="mb-3">
+                                <label for="category" class="form-label">Category</label>
+                                <input type="text" class="form-control" id="category" name="category" required
+                                       value="<?= htmlspecialchars($editFunction['category']) ?>" list="category-list">
+                                <datalist id="category-list">
+                                    <?php foreach ($existingCategories as $cat) : ?>
+                                        <option value="<?= htmlspecialchars($cat) ?>">
+                                    <?php endforeach; ?>
+                                </datalist>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="name" class="form-label">Function Name</label>
+                                <input type="text" class="form-control" id="name" name="name" required
+                                       value="<?= htmlspecialchars($editFunction['name']) ?>">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="description" class="form-label">Description</label>
+                                <textarea class="form-control" id="description" name="description" rows="2"><?= htmlspecialchars($editFunction['description'] ?? '') ?></textarea>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">Save Changes</button>
+                                <a href="<?= $base ?>/function-map.php?id=<?= $editFunction['id'] ?>" class="btn btn-outline-secondary">Cancel</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+            <?php elseif ($selectedFunction) : ?>
+                <!-- Function detail view -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="text-body-secondary small text-uppercase"><?= htmlspecialchars($selectedFunction['category']) ?></div>
+                                <h4 class="mb-0"><?= htmlspecialchars($selectedFunction['name']) ?></h4>
+                            </div>
+                            <?php if (isSuperUser()) : ?>
+                                <div class="d-flex gap-2">
+                                    <a href="<?= $base ?>/function-map.php?edit=<?= $selectedId ?>" class="btn btn-sm btn-outline-primary">Edit</a>
+                                    <form method="post" class="d-inline">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="delete_function">
+                                        <input type="hidden" name="id" value="<?= $selectedId ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <?php if ($selectedFunction['description']) : ?>
+                        <div class="card-body border-bottom">
+                            <p class="mb-0 text-body-secondary"><?= htmlspecialchars($selectedFunction['description']) ?></p>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="card-body">
+                        <h6 class="mb-3">Assigned People <span class="badge text-bg-secondary"><?= count($assignedPeople) ?></span></h6>
+
+                        <?php if (empty($assignedPeople)) : ?>
+                            <p class="text-body-secondary">No one is assigned to this function.</p>
+                        <?php else : ?>
+                            <div class="list-group list-group-flush mb-3">
+                                <?php foreach ($assignedPeople as $person) : ?>
+                                    <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                        <div>
+                                            <?php if ($person['Name']) : ?>
+                                                <a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($person['Name']) ?></a>
+                                                <?php if ($person['Status'] !== 'Active') : ?>
+                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($person['Status']) ?></span>
+                                                <?php endif; ?>
+                                                <?php if ($person['Title']) : ?>
+                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($person['Title']) ?></small>
+                                                <?php endif; ?>
+                                            <?php else : ?>
+                                                <code><?= htmlspecialchars($person['IDIR'] ?? 'Unknown') ?></code>
+                                                <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Not in system</span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <form method="post" class="d-inline">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="remove_person">
+                                            <input type="hidden" name="function_id" value="<?= $selectedId ?>">
+                                            <input type="hidden" name="person_id" value="<?= htmlspecialchars($person['IDIR'] ?? '') ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <!-- Add person form -->
+                        <form method="post" class="d-flex gap-2 align-items-end">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="add_person">
+                            <input type="hidden" name="function_id" value="<?= $selectedId ?>">
+                            <div class="flex-grow-1">
+                                <label for="person_id" class="form-label small">Add Person</label>
+                                <input type="text" class="form-control" id="person_id" name="person_id"
+                                       list="people-list" placeholder="Start typing a name..." required>
+                                <datalist id="people-list">
+                                    <?php foreach ($activePeople as $p) : ?>
+                                        <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars($p['Name']) ?> — <?= htmlspecialchars($p['Title'] ?? '') ?></option>
+                                    <?php endforeach; ?>
+                                </datalist>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Add</button>
+                        </form>
+                    </div>
+                </div>
+
+            <?php else : ?>
+                <!-- No function selected -->
+                <div class="card">
+                    <div class="card-body text-center py-5">
+                        <i class="bi bi-diagram-3 display-4 text-body-secondary"></i>
+                        <p class="text-body-secondary mt-3 mb-0">Select a function from the sidebar to view assigned people.</p>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<?php include 'includes/footer.php'; ?>

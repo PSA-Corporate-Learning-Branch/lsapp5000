@@ -321,6 +321,23 @@ CREATE TABLE courses_development_partners (
     UNIQUE(course_id, development_partner_id)
 );
 
+-- Functions table (functional map)
+CREATE TABLE functions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT
+);
+
+-- Functions-People junction table
+CREATE TABLE functions_people (
+    function_id INTEGER NOT NULL,
+    person_id TEXT NOT NULL,
+    PRIMARY KEY (function_id, person_id),
+    FOREIGN KEY (function_id) REFERENCES functions(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_id) REFERENCES people(IDIR)
+);
+
 -- Platforms table (from JSON)
 CREATE TABLE platforms (
     id TEXT PRIMARY KEY,
@@ -364,6 +381,8 @@ CREATE INDEX idx_delivery_methods_name ON delivery_methods(name);
 CREATE INDEX idx_people_role ON people(Role);
 CREATE INDEX idx_courses_devpartners_course ON courses_development_partners(course_id);
 CREATE INDEX idx_courses_devpartners_partner ON courses_development_partners(development_partner_id);
+CREATE INDEX idx_functions_people_function ON functions_people(function_id);
+CREATE INDEX idx_functions_people_person ON functions_people(person_id);
 CREATE INDEX idx_courses_topic_id ON courses(topic_id);
 CREATE INDEX idx_courses_audience_id ON courses(audience_id);
 CREATE INDEX idx_courses_delivery_method_id ON courses(delivery_method_id);
