@@ -43,7 +43,7 @@ $courseId = $_GET['course_id'] ?? null;
                 <!-- Recent Sync Runs -->
                 <div class="card mb-4">
                     <div class="card-header">
-                        <h5 class="mb-0">Recent Sync Runs</h5>
+                        <h2 class="h5 mb-0">Recent Sync Runs</h2>
                     </div>
                     <div class="card-body">
                         <?php
@@ -111,7 +111,7 @@ $courseId = $_GET['course_id'] ?? null;
                 <!-- Course Changes -->
                 <div class="card">
                     <div class="card-header">
-                        <h5 class="mb-0">Course Changes</h5>
+                        <h2 class="h5 mb-0">Course Changes</h2>
                     </div>
                     <div class="card-body">
                         <?php

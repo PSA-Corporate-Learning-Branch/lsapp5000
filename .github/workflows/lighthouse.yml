@@ -78,7 +78,8 @@ jobs:
         run: npm run lighthouse
         env:
           LIGHTHOUSE_BASE_URL: http://localhost:8000
-          LIGHTHOUSE_A11Y_THRESHOLD: 90
+          LIGHTHOUSE_BASE_PATH: ''
+          LIGHTHOUSE_A11Y_THRESHOLD: 100
 
       - name: Upload Lighthouse results
         uses: actions/upload-artifact@v4

@@ -57,6 +57,13 @@ $base = APP_BASE_PATH;
         .skip-link:focus {
             top: 0;
         }
+        /* Boost outline button contrast for WCAG AA compliance in dark mode */
+        [data-bs-theme="dark"] .btn-outline-primary { color: #6ea8fe; border-color: #6ea8fe; }
+        [data-bs-theme="dark"] .btn-outline-secondary { color: #a7acb1; border-color: #a7acb1; }
+        [data-bs-theme="dark"] .btn-outline-success { color: #75b798; border-color: #75b798; }
+        [data-bs-theme="dark"] .btn-outline-danger { color: #ea868f; border-color: #ea868f; }
+        [data-bs-theme="dark"] .btn-outline-warning { color: #ffda6a; border-color: #ffda6a; }
+        [data-bs-theme="dark"] .btn-outline-info { color: #6edff6; border-color: #6edff6; }
     </style>
 </head>
 <body>

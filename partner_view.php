@@ -124,7 +124,7 @@ include 'includes/header.php';
                 <!-- Associated Courses -->
                 <div class="card">
                     <div class="card-header">
-                        <h3 class="mb-0">Associated Courses</h3>
+                        <h2 class="h3 mb-0">Associated Courses</h2>
                     </div>
                     <div class="card-body">
                         <?php if (!empty($courses)) : ?>
@@ -189,7 +189,7 @@ include 'includes/header.php';
                 <?php if (!empty($contacts)) : ?>
                 <div class="card">
                     <div class="card-header">
-                        <h5 class="mb-0">Partner Contacts</h5>
+                        <h2 class="h5 mb-0">Partner Contacts</h2>
                     </div>
                     <div class="card-body">
                         <?php foreach ($contacts as $contact) : ?>
@@ -218,7 +218,7 @@ include 'includes/header.php';
                 <!-- Quick Actions -->
                 <div class="card mt-3">
                     <div class="card-header">
-                        <h5 class="mb-0">Quick Actions</h5>
+                        <h2 class="h5 mb-0">Quick Actions</h2>
                     </div>
                     <div class="card-body">
                         <div class="d-grid gap-2">

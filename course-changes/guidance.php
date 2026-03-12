@@ -125,9 +125,9 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Messages -->
             <?php if ($message) : ?>
-            <div class="alert alert-<?= $messageType ?> alert-dismissible fade show" role="alert">
+            <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible fade show" role="alert">
                 <?= htmlspecialchars($message) ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <?php endif; ?>
 
@@ -135,7 +135,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if ($editCategory) : ?>
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0">Edit Category: <?= htmlspecialchars($editCategory['category']) ?></h5>
+                    <h2 class="h5 mb-0">Edit Category: <?= htmlspecialchars($editCategory['category']) ?></h2>
                 </div>
                 <div class="card-body">
                     <form method="post">
@@ -188,7 +188,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- Categories List -->
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0">Guidance Categories</h5>
+                    <h2 class="h5 mb-0">Guidance Categories</h2>
                 </div>
                 <div class="card-body">
                     <?php if (empty($categories)) : ?>
@@ -198,10 +198,10 @@ include __DIR__ . '/../includes/header.php';
                             <table class="table">
                                 <thead>
                                     <tr>
-                                        <th>Category</th>
-                                        <th>Sort Order</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
+                                        <th scope="col">Category</th>
+                                        <th scope="col">Sort Order</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -224,15 +224,15 @@ include __DIR__ . '/../includes/header.php';
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <div class="btn-group" role="group">
-                                                <a href="guidance.php?edit=<?= $category['id'] ?>" class="btn btn-primary btn-sm">Edit</a>
-                                                <button type="button" class="btn btn-outline-primary btn-sm"
+                                            <div class="btn-group" role="group" aria-label="Actions for <?= htmlspecialchars($category['category']) ?>">
+                                                <a href="guidance.php?edit=<?= $category['id'] ?>" class="btn btn-primary">Edit</a>
+                                                <button type="button" class="btn btn-outline-primary"
                                                         data-bs-toggle="modal" data-bs-target="#previewModal"
                                                         data-category="<?= htmlspecialchars($category['category']) ?>"
                                                         data-guidance="<?= htmlspecialchars($category['guidance']) ?>">
                                                     Preview
                                                 </button>
-                                                <button type="button" class="btn btn-danger btn-sm"
+                                                <button type="button" class="btn btn-danger"
                                                         onclick="confirmDelete(<?= $category['id'] ?>, '<?= htmlspecialchars($category['category'], ENT_QUOTES) ?>')">
                                                     Delete
                                                 </button>
@@ -252,10 +252,10 @@ include __DIR__ . '/../includes/header.php';
         <div class="col-lg-4">
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0">Markdown Reference</h5>
+                    <h2 class="h5 mb-0">Markdown Reference</h2>
                 </div>
                 <div class="card-body">
-                    <h6>Common Formatting</h6>
+                    <h3 class="h6">Common Formatting</h3>
                     <table class="table table-sm">
                         <tbody>
                             <tr><td><code>**bold**</code></td><td><strong>bold</strong></td></tr>
@@ -265,13 +265,13 @@ include __DIR__ . '/../includes/header.php';
                         </tbody>
                     </table>
 
-                    <h6>Lists</h6>
+                    <h3 class="h6">Lists</h3>
                     <p><small>
                         Use <code>-</code> or <code>*</code> for bullet points<br>
                         Use <code>1.</code> for numbered lists
                     </small></p>
 
-                    <h6>Headings</h6>
+                    <h3 class="h6">Headings</h3>
                     <p><small>
                         Use <code># Heading 1</code><br>
                         Use <code>## Heading 2</code><br>
@@ -289,7 +289,7 @@ include __DIR__ . '/../includes/header.php';
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Add New Guidance Category</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="post">
                 <input type="hidden" name="action" value="create">
@@ -340,7 +340,7 @@ include __DIR__ . '/../includes/header.php';
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="previewModalTitle">Preview Guidance</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div id="previewContent"></div>

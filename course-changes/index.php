@@ -78,9 +78,9 @@ include __DIR__ . '/../includes/header.php';
                                         <td>
                                             <?php
                                             $scopeClass = match ($request['scope']) {
-                                                'Minor' => 'bg-success',
-                                                'Moderate' => 'bg-warning',
-                                                'Major' => 'bg-danger',
+                                                'Minor' => 'bg-success-subtle text-success-emphasis',
+                                                'Moderate' => 'bg-warning-subtle text-warning-emphasis',
+                                                'Major' => 'bg-danger-subtle text-danger-emphasis',
                                                 default => 'bg-secondary-subtle text-body-emphasis'
                                             };
     ?>
@@ -91,10 +91,10 @@ include __DIR__ . '/../includes/header.php';
                                         <td>
                                             <?php
                                             $statusClass = match ($request['progress']) {
-                                                'In Progress' => 'bg-warning',
-                                                'In Review' => 'bg-info',
-                                                'Ready to Publish' => 'bg-primary',
-                                                'Closed' => 'bg-success',
+                                                'In Progress' => 'bg-warning-subtle text-warning-emphasis',
+                                                'In Review' => 'bg-info-subtle text-info-emphasis',
+                                                'Ready to Publish' => 'bg-primary-subtle text-primary-emphasis',
+                                                'Closed' => 'bg-success-subtle text-success-emphasis',
                                                 default => 'bg-secondary-subtle text-body-emphasis'
                                             };
     ?>

@@ -11,8 +11,9 @@ const fs = require('fs');
 let lighthouse;
 let chromeLauncher;
 
-const BASE_URL = process.env.LIGHTHOUSE_BASE_URL || 'http://localhost:8000';
-const ACCESSIBILITY_THRESHOLD = parseInt(process.env.LIGHTHOUSE_A11Y_THRESHOLD || '90', 10);
+const BASE_URL = process.env.LIGHTHOUSE_BASE_URL || 'http://localhost:8383';
+const BASE_PATH = process.env.LIGHTHOUSE_BASE_PATH || '/lsapp';
+const ACCESSIBILITY_THRESHOLD = parseInt(process.env.LIGHTHOUSE_A11Y_THRESHOLD || '100', 10);
 
 // Pages to audit
 // Organized by category for easier maintenance
@@ -62,7 +63,7 @@ async function runLighthouse(url, chrome)
 async function main()
 {
     console.log('Starting Lighthouse accessibility audit...\n');
-    console.log(`Base URL: ${BASE_URL}`);
+    console.log(`Base URL: ${BASE_URL}${BASE_PATH}`);
     console.log(`Accessibility threshold: ${ACCESSIBILITY_THRESHOLD} % \n`);
 
     // Dynamic imports for ESM modules
@@ -81,7 +82,7 @@ async function main()
     let hasFailures = false;
 
     for (const page of PAGES) {
-        const url = `${BASE_URL}${page.path}`;
+        const url = `${BASE_URL}${BASE_PATH}${page.path}`;
         console.log(`Auditing: ${page.name} (${url})`);
 
         try {
