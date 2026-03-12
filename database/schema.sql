@@ -299,6 +299,28 @@ CREATE TABLE partner_contacts (
     FOREIGN KEY (partner_id) REFERENCES partners(id)
 );
 
+-- Development Partners table (from CSV)
+CREATE TABLE development_partners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    status TEXT DEFAULT 'active',
+    type TEXT DEFAULT 'development',
+    name TEXT NOT NULL,
+    description TEXT,
+    url TEXT,
+    contact_name TEXT,
+    contact_email TEXT
+);
+
+-- Courses-Development Partners junction table (from CSV)
+CREATE TABLE courses_development_partners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id TEXT NOT NULL,
+    development_partner_id INTEGER NOT NULL,
+    FOREIGN KEY (course_id) REFERENCES courses(CourseID),
+    FOREIGN KEY (development_partner_id) REFERENCES development_partners(id) ON DELETE CASCADE,
+    UNIQUE(course_id, development_partner_id)
+);
+
 -- Platforms table (from JSON)
 CREATE TABLE platforms (
     id TEXT PRIMARY KEY,
@@ -340,6 +362,8 @@ CREATE INDEX idx_topics_name ON topics(name);
 CREATE INDEX idx_audiences_name ON audiences(name);
 CREATE INDEX idx_delivery_methods_name ON delivery_methods(name);
 CREATE INDEX idx_people_role ON people(Role);
+CREATE INDEX idx_courses_devpartners_course ON courses_development_partners(course_id);
+CREATE INDEX idx_courses_devpartners_partner ON courses_development_partners(development_partner_id);
 CREATE INDEX idx_courses_topic_id ON courses(topic_id);
 CREATE INDEX idx_courses_audience_id ON courses(audience_id);
 CREATE INDEX idx_courses_delivery_method_id ON courses(delivery_method_id);

@@ -25,7 +25,9 @@ $csvFiles = [
     'classes.csv' => 'classes',
     'changes-class.csv' => 'classes_changes',
     'notes.csv' => 'classes_notes',
-    'course-people.csv' => 'courses_people'
+    'course-people.csv' => 'courses_people',
+    'development-partners.csv' => 'development_partners',
+    'courses-devpartners.csv' => 'courses_development_partners'
 ];
 
 // JSON files to import (before courses to satisfy foreign key)
