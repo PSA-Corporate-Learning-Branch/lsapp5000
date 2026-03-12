@@ -43,9 +43,25 @@ $base = APP_BASE_PATH;
             return fetch(url, options);
         };
     </script>
+    <style>
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 0;
+            z-index: 9999;
+            padding: 0.5rem 1rem;
+            background: var(--bs-primary);
+            color: #fff;
+            text-decoration: none;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+    </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg px-3 py-2 mb-0 bg-body-tertiary border-bottom">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <nav class="navbar navbar-expand-lg px-3 py-2 mb-0 bg-body-tertiary border-bottom" aria-label="Main navigation">
         <div class="container-fluid px-0 px-lg-3">
             <a href="<?= $base ?>/" class="wordmark navbar-brand order-lg-first mx-1 me-lg-3">
                 <span class="fw-bold">LSApp</span>
@@ -59,11 +75,15 @@ $base = APP_BASE_PATH;
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'index.php' && dirname($_SERVER['PHP_SELF']) === $base ? 'active' : '' ?>"
+                        <?php $isDashboard = basename($_SERVER['PHP_SELF']) === 'index.php' && dirname($_SERVER['PHP_SELF']) === $base; ?>
+                        <a class="nav-link <?= $isDashboard ? 'active' : '' ?>"
+                           <?= $isDashboard ? 'aria-current="page"' : '' ?>
                            href="<?= $base ?>/index.php">Dashboard</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'upcoming_classes.php' ? 'active' : '' ?>"
+                        <?php $isClasses = basename($_SERVER['PHP_SELF']) === 'upcoming_classes.php'; ?>
+                        <a class="nav-link <?= $isClasses ? 'active' : '' ?>"
+                           <?= $isClasses ? 'aria-current="page"' : '' ?>
                            href="<?= $base ?>/upcoming_classes.php">Classes</a>
                     </li>
                     <li class="nav-item dropdown">
@@ -149,3 +169,4 @@ $base = APP_BASE_PATH;
             </div>
         </div>
     </nav>
+    <main id="main-content">

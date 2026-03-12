@@ -149,10 +149,10 @@ include 'includes/header.php';
                             <table class="table table-hover mb-0">
                                 <thead>
                                     <tr>
-                                        <th>Name</th>
-                                        <th>IDIR</th>
-                                        <th>Title</th>
-                                        <th>Reassign</th>
+                                        <th scope="col">Name</th>
+                                        <th scope="col">IDIR</th>
+                                        <th scope="col">Title</th>
+                                        <th scope="col">Reassign</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -168,7 +168,7 @@ include 'includes/header.php';
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="reassign">
                                                     <input type="hidden" name="idir" value="<?= htmlspecialchars($member['IDIR']) ?>">
-                                                    <select name="new_team" class="form-select form-select-sm d-inline-block w-auto">
+                                                    <select name="new_team" class="form-select form-select-sm d-inline-block w-auto" aria-label="Reassign to team">
                                                         <?php foreach ($teams as $t) : ?>
                                                             <option value="<?= htmlspecialchars($t['id']) ?>" <?= $t['id'] === $viewId ? 'selected' : '' ?>>
                                                                 <?= htmlspecialchars($t['name']) ?>
@@ -239,12 +239,12 @@ include 'includes/header.php';
                         <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
-                                    <th>ID</th>
-                                    <th>Display Name</th>
-                                    <th class="text-center">Branch</th>
-                                    <th class="text-center">Members</th>
-                                    <th class="text-center">Sort</th>
-                                    <th>Actions</th>
+                                    <th scope="col">ID</th>
+                                    <th scope="col">Display Name</th>
+                                    <th scope="col" class="text-center">Branch</th>
+                                    <th scope="col" class="text-center">Members</th>
+                                    <th scope="col" class="text-center">Sort</th>
+                                    <th scope="col">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>

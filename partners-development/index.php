@@ -76,13 +76,13 @@ include __DIR__ . '/../includes/header.php';
                         <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
-                                    <th>Name</th>
-                                    <th>Status</th>
-                                    <th>Type</th>
-                                    <th>Contact</th>
-                                    <th class="text-center">Courses</th>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Type</th>
+                                    <th scope="col">Contact</th>
+                                    <th scope="col" class="text-center">Courses</th>
                                     <?php if (isSuperUser()) : ?>
-                                        <th>Actions</th>
+                                        <th scope="col">Actions</th>
                                     <?php endif; ?>
                                 </tr>
                             </thead>

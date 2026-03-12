@@ -100,7 +100,7 @@ require_once 'includes/header.php';
                     </div>
                     <h2 class="card-title text-center"><?php echo htmlspecialchars($person['Name']); ?></h2>
                     <?php if (!empty($person['Pronouns'])) : ?>
-                        <p class="text-center text-muted"><?php echo htmlspecialchars($person['Pronouns']); ?></p>
+                        <p class="text-center text-body-secondary"><?php echo htmlspecialchars($person['Pronouns']); ?></p>
                     <?php endif; ?>
 
                     <hr>
@@ -271,11 +271,11 @@ require_once 'includes/header.php';
                                             $startDate = strtotime($class['StartDate']);
                                             $isPast = $startDate < time();
                                             ?>
-                                            <span class="<?php echo $isPast ? 'text-muted' : ''; ?>">
+                                            <span class="<?php echo $isPast ? 'text-body-secondary' : ''; ?>">
                                                 <?php echo date('M j, Y', $startDate); ?>
                                             </span>
                                         <?php else : ?>
-                                            <span class="text-muted">TBD</span>
+                                            <span class="text-body-secondary">TBD</span>
                                         <?php endif; ?>
                                     </td>
                                     <td><?php echo htmlspecialchars($class['VenueName'] ?? 'TBD'); ?></td>
@@ -336,7 +336,7 @@ require_once 'includes/header.php';
                                         <?php if (!empty($class['StartDate'])) : ?>
                                             <?php echo date('M j, Y', strtotime($class['StartDate'])); ?>
                                         <?php else : ?>
-                                            <span class="text-muted">TBD</span>
+                                            <span class="text-body-secondary">TBD</span>
                                         <?php endif; ?>
                                     </td>
                                     <td>

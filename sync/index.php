@@ -198,7 +198,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="card">
                 <div class="card-header">
                     <h5 class="mb-0">⚙️ Manual Processing (Optional)</h5>
-                    <small class="text-muted">Upload automatically runs complete workflow. Use these for manual runs only.</small>
+                    <small class="text-body-secondary">Upload automatically runs complete workflow. Use these for manual runs only.</small>
                 </div>
                 <div class="card-body">
                     <div class="row">
@@ -223,7 +223,7 @@ include __DIR__ . '/../includes/header.php';
                                     </form>
                                     <?php if (!($keywordsExists && $catalogExists)) : ?>
                                         <div class="mt-2">
-                                            <small class="text-muted">Upload CSV files first</small>
+                                            <small class="text-body-secondary">Upload CSV files first</small>
                                         </div>
                                     <?php endif; ?>
                                 </div>
@@ -251,7 +251,7 @@ include __DIR__ . '/../includes/header.php';
                                     </form>
                                     <?php if (!$intermediateExists) : ?>
                                         <div class="mt-2">
-                                            <small class="text-muted">Run Stage 1 first</small>
+                                            <small class="text-body-secondary">Run Stage 1 first</small>
                                         </div>
                                     <?php endif; ?>
                                 </div>
@@ -279,7 +279,7 @@ include __DIR__ . '/../includes/header.php';
                                     </form>
                                     <?php if (!($keywordsExists && $catalogExists)) : ?>
                                         <div class="mt-2">
-                                            <small class="text-muted">Upload CSV files first</small>
+                                            <small class="text-body-secondary">Upload CSV files first</small>
                                         </div>
                                     <?php endif; ?>
                                 </div>
@@ -302,7 +302,7 @@ include __DIR__ . '/../includes/header.php';
                         $logFiles = array_slice($logFiles, 0, 5); // Show only last 5
 
                         if (empty($logFiles)) : ?>
-                            <p class="text-muted">No log files found.</p>
+                            <p class="text-body-secondary">No log files found.</p>
                         <?php else : ?>
                             <div class="list-group">
                                 <?php foreach ($logFiles as $logFile) : ?>
@@ -314,7 +314,7 @@ include __DIR__ . '/../includes/header.php';
                                     <div class="list-group-item d-flex justify-content-between align-items-center">
                                         <div>
                                             <strong><?= htmlspecialchars($filename) ?></strong>
-                                            <br><small class="text-muted"><?= $filemtime ?> • <?= $filesize ?></small>
+                                            <br><small class="text-body-secondary"><?= $filemtime ?> • <?= $filesize ?></small>
                                         </div>
                                         <a href="view_log.php?file=<?= urlencode($filename) ?>" class="btn btn-sm btn-outline-secondary" target="_blank">
                                             📄 View Log

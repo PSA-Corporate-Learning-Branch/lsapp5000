@@ -227,9 +227,9 @@ include 'includes/header.php';
                 <form method="get" action="">
                     <!-- Search -->
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Search Classes</h6>
+                        <label for="search-classes" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Search Classes</label>
                         <input type="text" class="form-control form-control-lg mb-3"
-                               name="search" value="<?= htmlspecialchars($search) ?>"
+                               id="search-classes" name="search" value="<?= htmlspecialchars($search) ?>"
                                placeholder="Course, item code, venue...">
                     </div>
 
@@ -270,8 +270,8 @@ include 'includes/header.php';
 
                     <!-- Enrollment Status -->
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Enrollment Status</h6>
-                        <select class="form-select" name="enrollment_status">
+                        <label for="enrollment-status" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Enrollment Status</label>
+                        <select class="form-select" id="enrollment-status" name="enrollment_status">
                             <option value="">All Classes</option>
                             <option value="available" <?= $enrollmentStatus === 'available' ? 'selected' : '' ?>>Spots Available</option>
                             <option value="full" <?= $enrollmentStatus === 'full' ? 'selected' : '' ?>>Full</option>
@@ -300,8 +300,8 @@ include 'includes/header.php';
                     <!-- Cities -->
                     <?php if (!empty($cityOptions)) : ?>
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Location</h6>
-                        <select class="form-select" name="cities[]" multiple size="6">
+                        <label for="cities-filter" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Location</label>
+                        <select class="form-select" id="cities-filter" name="cities[]" multiple size="6">
                             <?php foreach ($cityOptions as $city) : ?>
                             <option value="<?= htmlspecialchars($city) ?>"
                                     <?= in_array($city, $cities) ? 'selected' : '' ?>>
@@ -351,12 +351,14 @@ include 'includes/header.php';
                                         <?php endif; ?>
                                     <?php endif; ?>
                                 <?php endforeach; ?>
-                                <select name="sort" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                                <label for="sort-order" class="visually-hidden">Sort order</label>
+                                <select name="sort" id="sort-order" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
                                     <option value="date" <?= $sortOrder === 'date' ? 'selected' : '' ?>>Sort by Date</option>
                                     <option value="course" <?= $sortOrder === 'course' ? 'selected' : '' ?>>Sort by Course</option>
                                     <option value="venue" <?= $sortOrder === 'venue' ? 'selected' : '' ?>>Sort by Venue</option>
                                     <option value="enrollment" <?= $sortOrder === 'enrollment' ? 'selected' : '' ?>>Sort by Enrollment</option>
                                 </select>
+                                <noscript><button type="submit" class="btn btn-sm btn-primary ms-1">Sort</button></noscript>
                             </form>
                         </div>
                     </div>
@@ -439,7 +441,7 @@ include 'includes/header.php';
                                                     $percentage = ($class['Enrolled'] / $class['MaxEnroll']) * 100;
                                                     $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
                                                     ?>
-                                                    <div class="progress" style="width: 60px; height: 8px;">
+                                                    <div class="progress" style="width: 60px; height: 8px;" role="progressbar" aria-label="Enrollment" aria-valuenow="<?= (int)$class['Enrolled'] ?>" aria-valuemin="0" aria-valuemax="<?= (int)$class['MaxEnroll'] ?>">
                                                         <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
                                                     </div>
                                                 <?php endif; ?>

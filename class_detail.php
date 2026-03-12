@@ -179,7 +179,7 @@ include 'includes/header.php';
                                 $percentage = ($class['Enrolled'] / $class['MaxEnroll']) * 100;
                                 $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
                                 ?>
-                                <div class="progress" style="height: 8px;">
+                                <div class="progress" style="height: 8px;" role="progressbar" aria-label="Enrollment" aria-valuenow="<?= (int)$class['Enrolled'] ?>" aria-valuemin="0" aria-valuemax="<?= (int)$class['MaxEnroll'] ?>">
                                     <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
                                 </div>
                             <?php endif; ?>

@@ -179,7 +179,7 @@ $courseId = $_GET['course_id'] ?? null;
                                                     <?= htmlspecialchars($change['course_name']) ?>
                                                 </a>
                                                 <br>
-                                                <small class="text-muted"><?= htmlspecialchars($change['course_id']) ?></small>
+                                                <small class="text-body-secondary"><?= htmlspecialchars($change['course_id']) ?></small>
                                             </td>
                                             <td>
                                                 <?php
@@ -203,7 +203,7 @@ $courseId = $_GET['course_id'] ?? null;
                                             </td>
                                             <td>
                                                 <?php if ($change['old_value']) : ?>
-                                                    <span class="text-muted" title="<?= htmlspecialchars($change['old_value']) ?>">
+                                                    <span class="text-body-secondary" title="<?= htmlspecialchars($change['old_value']) ?>">
                                                         <?= htmlspecialchars(strlen($change['old_value']) > 50 ? substr($change['old_value'], 0, 47) . '...' : $change['old_value']) ?>
                                                     </span>
                                                 <?php endif; ?>
@@ -217,7 +217,7 @@ $courseId = $_GET['course_id'] ?? null;
                                             </td>
                                             <td>
                                                 <?php if ($change['change_reason']) : ?>
-                                                    <small class="text-muted"><?= htmlspecialchars($change['change_reason']) ?></small>
+                                                    <small class="text-body-secondary"><?= htmlspecialchars($change['change_reason']) ?></small>
                                                 <?php endif; ?>
                                             </td>
                                         </tr>

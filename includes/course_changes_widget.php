@@ -53,7 +53,7 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5)
                                     'reactivated' => 'bi-arrow-clockwise text-info',
                                     'removed_from_hub' => 'bi-dash-circle text-warning',
                                     'persisted_inactive' => 'bi-pause-circle text-secondary',
-                                    default => 'bi-circle text-muted'
+                                    default => 'bi-circle text-body-secondary'
                                 };
     ?>
                                 <i class="<?= $iconClass ?> fs-5"></i>
@@ -63,7 +63,7 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5)
                                     <strong class="text-capitalize">
                                         <?= str_replace('_', ' ', $change['change_type']) ?>
                                     </strong>
-                                    <small class="text-muted">
+                                    <small class="text-body-secondary">
                                         <?= date('M j, g:i A', strtotime($change['created_at'])) ?>
                                     </small>
                                 </div>
@@ -80,13 +80,13 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5)
                                     <div class="change-details">
                                         <div class="row">
                                             <div class="col-6">
-                                                <small class="text-muted d-block">Before:</small>
+                                                <small class="text-body-secondary d-block">Before:</small>
                                                 <div class="p-2 bg-light-subtle rounded border-start border-3 border-danger">
                                                     <small><?= htmlspecialchars(strlen($change['old_value']) > 100 ? substr($change['old_value'], 0, 97) . '...' : $change['old_value']) ?></small>
                                                 </div>
                                             </div>
                                             <div class="col-6">
-                                                <small class="text-muted d-block">After:</small>
+                                                <small class="text-body-secondary d-block">After:</small>
                                                 <div class="p-2 bg-light-subtle rounded border-start border-3 border-success">
                                                     <small><?= htmlspecialchars(strlen($change['new_value']) > 100 ? substr($change['new_value'], 0, 97) . '...' : $change['new_value']) ?></small>
                                                 </div>
@@ -97,7 +97,7 @@ function renderCourseChangesWidget($db, $courseId, $limit = 5)
 
                                 <?php if ($change['change_reason']) : ?>
                                     <div class="mt-2">
-                                        <small class="text-muted">
+                                        <small class="text-body-secondary">
                                             <i class="bi bi-info-circle me-1"></i>
                                             <?= htmlspecialchars($change['change_reason']) ?>
                                         </small>

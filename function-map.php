@@ -314,8 +314,8 @@ include 'includes/header.php';
                                             <input type="hidden" name="action" value="remove_person">
                                             <input type="hidden" name="function_id" value="<?= $selectedId ?>">
                                             <input type="hidden" name="person_id" value="<?= htmlspecialchars($person['IDIR'] ?? '') ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                <i class="bi bi-x-lg"></i>
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove person">
+                                                <i class="bi bi-x-lg" aria-hidden="true"></i>
                                             </button>
                                         </form>
                                     </div>

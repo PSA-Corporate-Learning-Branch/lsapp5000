@@ -176,11 +176,11 @@ function renderInsightsBar(string $colorsStr): void
     $colors = explode('|', $colorsStr);
     if (count($colors) < 5 || $colors[0] <= 0) return;
     ?>
-    <div class="insights-bar-container mt-2">
-        <div class="insights-bar" style="background-color: DodgerBlue; width: <?= (int)$colors[1] ?>%"></div>
-        <div class="insights-bar" style="background-color: MediumSeaGreen; width: <?= (int)$colors[2] ?>%"></div>
-        <div class="insights-bar" style="background-color: Gold; width: <?= (int)$colors[3] ?>%"></div>
-        <div class="insights-bar" style="background-color: Crimson; width: <?= (int)$colors[4] ?>%"></div>
+    <div class="insights-bar-container mt-2" role="img" aria-label="Insights Discovery: Blue <?= (int)$colors[1] ?>%, Green <?= (int)$colors[2] ?>%, Yellow <?= (int)$colors[3] ?>%, Red <?= (int)$colors[4] ?>%">
+        <div class="insights-bar" style="background-color: DodgerBlue; width: <?= (int)$colors[1] ?>%" aria-hidden="true"></div>
+        <div class="insights-bar" style="background-color: MediumSeaGreen; width: <?= (int)$colors[2] ?>%" aria-hidden="true"></div>
+        <div class="insights-bar" style="background-color: Gold; width: <?= (int)$colors[3] ?>%" aria-hidden="true"></div>
+        <div class="insights-bar" style="background-color: Crimson; width: <?= (int)$colors[4] ?>%" aria-hidden="true"></div>
     </div>
     <?php
 }
