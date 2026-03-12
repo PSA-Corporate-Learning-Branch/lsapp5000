@@ -132,7 +132,7 @@ include __DIR__ . '/../includes/header.php';
             <?php else : ?>
                 <div class="card">
                     <div class="card-body text-center py-5">
-                        <h5 class="text-body-secondary mb-3">No change requests found</h5>
+                        <p class="h5 text-body-secondary mb-3">No change requests found</p>
                         <p class="text-body-secondary mb-3">No incomplete change requests at this time.</p>
                         <a href="create.php" class="btn btn-primary">Create First Request</a>
                     </div>

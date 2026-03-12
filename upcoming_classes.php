@@ -222,7 +222,7 @@ include 'includes/header.php';
         <div class="row">
             <!-- Collapsible Sidebar Filters -->
             <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
-                <h5 class="mb-4">Filters</h5>
+                <h2 class="h5 mb-4">Filters</h2>
 
                 <form method="get" action="">
                     <!-- Search -->
@@ -235,7 +235,7 @@ include 'includes/header.php';
 
                     <!-- Date Range -->
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Date Range</h6>
+                        <h3 class="h6 text-body-emphasis fw-semibold mb-3">Date Range</h3>
                         <div class="mb-2">
                             <label for="date_from" class="form-label small">From</label>
                             <input type="date" class="form-control" id="date_from" name="date_from"
@@ -250,7 +250,7 @@ include 'includes/header.php';
 
                     <!-- Status -->
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Status</h6>
+                        <h3 class="h6 text-body-emphasis fw-semibold mb-3">Status</h3>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="statuses[]" value="Active"
                                    id="status_active" <?= in_array('Active', $statuses) ? 'checked' : '' ?>>
@@ -282,7 +282,7 @@ include 'includes/header.php';
                     <!-- Delivery Methods -->
                     <?php if (!empty($deliveryOptions)) : ?>
                     <div class="mb-4">
-                        <h6 class="text-body-emphasis fw-semibold mb-3">Delivery Method</h6>
+                        <h3 class="h6 text-body-emphasis fw-semibold mb-3">Delivery Method</h3>
                         <?php foreach ($deliveryOptions as $method) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="delivery_methods[]"
@@ -464,7 +464,7 @@ include 'includes/header.php';
                 <?php else : ?>
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body text-center py-5">
-                            <h5 class="text-body-secondary mb-3">No upcoming classes scheduled</h5>
+                            <p class="h5 text-body-secondary mb-3">No upcoming classes scheduled</p>
                             <p class="text-body-secondary mb-0">There are currently no classes scheduled for future dates.</p>
                         </div>
                     </div>

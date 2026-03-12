@@ -151,10 +151,10 @@ include __DIR__ . '/../includes/header.php';
                                 <strong class="text-body-secondary">Progress:</strong><br>
                                 <?php
                                 $statusClass = match ($request['progress']) {
-                                    'In Progress' => 'bg-warning',
-                                    'In Review' => 'bg-info',
-                                    'Ready to Publish' => 'bg-primary',
-                                    'Closed' => 'bg-success',
+                                    'In Progress' => 'bg-warning-subtle text-warning-emphasis',
+                                    'In Review' => 'bg-info-subtle text-info-emphasis',
+                                    'Ready to Publish' => 'bg-primary-subtle text-primary-emphasis',
+                                    'Closed' => 'bg-success-subtle text-success-emphasis',
                                     default => 'bg-secondary-subtle text-body-emphasis'
                                 };
                                 ?>
@@ -220,7 +220,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if (!empty($links)) : ?>
                 <div class="card mb-4">
                     <div class="card-header">
-                        <h3 class="mb-0">Links</h3>
+                        <h2 class="h5 mb-0">Links</h2>
                     </div>
                     <div class="card-body">
                         <ul class="list-group list-group-flush">
@@ -240,7 +240,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if (!empty($files)) : ?>
                 <div class="card mb-4">
                     <div class="card-header">
-                        <h3 class="mb-0">Uploaded Files</h3>
+                        <h2 class="h5 mb-0">Uploaded Files</h2>
                     </div>
                     <div class="card-body">
                         <ul class="list-group list-group-flush">
@@ -295,7 +295,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- Comments Section -->
             <div class="card mb-3">
                 <div class="card-header">
-                    <h5 class="mb-0">Comments</h5>
+                    <h2 class="h5 mb-0">Comments</h2>
                 </div>
                 <div class="card-body">
                     <details>
@@ -335,7 +335,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if (!empty($timeline)) : ?>
                 <div class="card">
                     <div class="card-header">
-                        <h5 class="mb-0">Timeline</h5>
+                        <h2 class="h5 mb-0">Timeline</h2>
                     </div>
                     <div class="card-body">
                         <?php foreach ($timeline as $entry) : ?>

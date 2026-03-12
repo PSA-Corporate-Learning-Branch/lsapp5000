@@ -166,7 +166,7 @@ include 'includes/header.php';
                 <!-- Enrollment -->
                 <div class="card bg-body-tertiary-subtle mb-4">
                     <div class="card-header">
-                        <h5 class="mb-0">Enrollment</h5>
+                        <h2 class="h5 mb-0">Enrollment</h2>
                     </div>
                     <div class="card-body">
                         <div class="mb-3">
@@ -188,7 +188,7 @@ include 'includes/header.php';
                         <div class="row text-center">
                             <div class="col-6">
                                 <div class="border rounded p-2">
-                                    <div class="fw-bold text-primary"><?= $class['MinEnroll'] ?? 'N/A' ?></div>
+                                    <div class="fw-bold text-primary-emphasis"><?= $class['MinEnroll'] ?? 'N/A' ?></div>
                                     <small class="text-body-secondary">Min Required</small>
                                 </div>
                             </div>
@@ -223,7 +223,7 @@ include 'includes/header.php';
                 <!-- Venue Information -->
                 <div class="card bg-body-tertiary-subtle mb-4">
                     <div class="card-header">
-                        <h5 class="mb-0">Venue Information</h5>
+                        <h2 class="h5 mb-0">Venue Information</h2>
                     </div>
                     <div class="card-body">
                         <div class="mb-3">
@@ -257,7 +257,7 @@ include 'includes/header.php';
                 <!-- Facilitators -->
                 <div class="card bg-body-tertiary-subtle mb-4">
                     <div class="card-header">
-                        <h5 class="mb-0">Facilitators</h5>
+                        <h2 class="h5 mb-0">Facilitators</h2>
                     </div>
                     <div class="card-body">
                         <?php foreach ($facilitators as $index => $facilitator) : ?>
@@ -294,7 +294,7 @@ include 'includes/header.php';
             <div class="col-md-<?= (count($changes) > 0 || count($notes) > 0) ? '6' : '12' ?> mb-4">
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-header">
-                        <h5 class="mb-0">Request Notes</h5>
+                        <h2 class="h5 mb-0">Request Notes</h2>
                     </div>
                     <div class="card-body">
                         <p class="mb-0"><?= nl2br(htmlspecialchars($class['RequestNotes'])) ?></p>
@@ -307,7 +307,7 @@ include 'includes/header.php';
             <div class="col-md-<?= $class['RequestNotes'] ? '6' : (count($notes) > 0 ? '6' : '12') ?> mb-4">
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-header">
-                        <h5 class="mb-0">Recent Changes</h5>
+                        <h2 class="h5 mb-0">Recent Changes</h2>
                     </div>
                     <div class="card-body">
                         <?php foreach (array_slice($changes, 0, 3) as $index => $change) : ?>
@@ -335,7 +335,7 @@ include 'includes/header.php';
             <div class="col-md-<?= ($class['RequestNotes'] || count($changes) > 0) ? '6' : '12' ?> mb-4">
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-header">
-                        <h5 class="mb-0">Notes</h5>
+                        <h2 class="h5 mb-0">Notes</h2>
                     </div>
                     <div class="card-body">
                         <?php foreach (array_slice($notes, 0, 3) as $index => $note) : ?>

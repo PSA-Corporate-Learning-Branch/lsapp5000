@@ -427,7 +427,7 @@ include 'includes/header.php';
                 </div>
                 <?php else : ?>
                     <div class="text-center py-5">
-                        <h5 class="text-body-emphasis">No courses found</h5>
+                        <p class="h5 text-body-emphasis">No courses found</p>
                         <p class="text-body-secondary">Try adjusting your filters or search terms.</p>
                     </div>
                 <?php endif; ?>

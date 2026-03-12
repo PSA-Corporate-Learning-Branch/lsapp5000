@@ -60,7 +60,7 @@ include 'includes/header.php';
         <div class="row">
             <!-- Sidebar Filters -->
             <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
-                <h5 class="mb-4">Filters</h5>
+                <h2 class="h5 mb-4">Filters</h2>
                 
                 <form method="get" action="">
                     <!-- Search -->
@@ -177,7 +177,7 @@ include 'includes/header.php';
                 <?php else : ?>
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body text-center py-5">
-                            <h5 class="text-body-secondary mb-3">No people found</h5>
+                            <p class="h5 text-body-secondary mb-3">No people found</p>
                             <p class="text-body-secondary mb-0">Try adjusting your search criteria or filters.</p>
                         </div>
                     </div>

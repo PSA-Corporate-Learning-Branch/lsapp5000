@@ -251,7 +251,7 @@ include 'includes/header.php';
 
             <!-- Scheduling -->
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Scheduling</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Scheduling</h2></div>
                 <table class="table table-sm mb-0">
                     <tbody>
                         <?php if ($course['ClassDays']) : ?>
@@ -275,7 +275,7 @@ include 'includes/header.php';
 
             <!-- Ownership & History -->
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Ownership & History</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Ownership & History</h2></div>
                 <table class="table table-sm mb-0">
                     <tbody>
                         <?php if ($course['CourseOwner']) : ?>
@@ -309,7 +309,7 @@ include 'includes/header.php';
             <!-- Financial -->
             <?php if ($course['ProjectNumber'] || $course['STOB'] || $course['Reporting']) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Financial & Reporting</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Financial & Reporting</h2></div>
                 <table class="table table-sm mb-0">
                     <tbody>
                         <?php if ($course['ProjectNumber']) : ?>
@@ -329,7 +329,7 @@ include 'includes/header.php';
             <!-- Course Team -->
             <?php if (count($currentPeople) > 0) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Course Team</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Course Team</h2></div>
                 <div class="card-body">
                     <?php foreach ($currentPeople as $role => $person) : ?>
                         <div class="<?= $role !== array_key_first($currentPeople) ? 'mt-3 pt-3 border-top' : '' ?>">
@@ -374,7 +374,7 @@ include 'includes/header.php';
             <!-- Partners -->
             <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Partners</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Partners</h2></div>
                 <div class="card-body">
                     <?php if ($course['partner_name']) : ?>
                         <div class="text-body-secondary small fw-semibold text-uppercase mb-1">LearningHUB Partner</div>
@@ -400,7 +400,7 @@ include 'includes/header.php';
             <!-- Shipping & Materials -->
             <?php if ($course['WeShip'] || $course['PreWork'] || $course['PostWork']) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Materials</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Materials</h2></div>
                 <table class="table table-sm mb-0">
                     <tbody>
                         <?php if ($course['WeShip']) : ?>
@@ -420,7 +420,7 @@ include 'includes/header.php';
             <!-- LearningHUB Settings (admin) -->
             <?php if (isSuperUser()) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">LearningHUB Settings</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">LearningHUB Settings</h2></div>
                 <table class="table table-sm mb-0">
                     <tbody>
                         <tr><th scope="row" class="ps-3" style="width:45%">HUB Include</th><td><?= htmlspecialchars($course['HUBInclude'] ?? 'No') ?></td></tr>
@@ -453,7 +453,7 @@ include 'includes/header.php';
                 ?>
                 <?php if ($hasLinks) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Links & Paths</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Links & Paths</h2></div>
                 <div class="card-body small">
                     <dl class="mb-0">
                         <?php if ($course['ELM']) : ?>
@@ -510,7 +510,7 @@ include 'includes/header.php';
             <!-- Description -->
             <?php if ($course['CourseDescription']) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Description</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Description</h2></div>
                 <div class="card-body"><?= $parsedown->text($course['CourseDescription']) ?></div>
             </div>
             <?php endif; ?>
@@ -518,7 +518,7 @@ include 'includes/header.php';
             <!-- Abstract -->
             <?php if ($course['CourseAbstract'] && $course['CourseAbstract'] !== $course['CourseDescription']) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Abstract</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Abstract</h2></div>
                 <div class="card-body"><?= $parsedown->text($course['CourseAbstract']) ?></div>
             </div>
             <?php endif; ?>
@@ -526,7 +526,7 @@ include 'includes/header.php';
             <!-- Prerequisites -->
             <?php if ($course['Prerequisites']) : ?>
             <div class="card mb-3 border-warning-subtle">
-                <div class="card-header bg-warning-subtle"><h6 class="mb-0"><i class="bi bi-exclamation-triangle me-1"></i>Prerequisites</h6></div>
+                <div class="card-header bg-warning-subtle"><h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1"></i>Prerequisites</h2></div>
                 <div class="card-body"><?= htmlspecialchars($course['Prerequisites']) ?></div>
             </div>
             <?php endif; ?>
@@ -534,7 +534,7 @@ include 'includes/header.php';
             <!-- Keywords -->
             <?php if ($course['Keywords']) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Keywords</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Keywords</h2></div>
                 <div class="card-body">
                     <?php foreach (preg_split('/[,;]+/', $course['Keywords']) as $keyword) : ?>
                         <?php
@@ -552,7 +552,7 @@ include 'includes/header.php';
             <!-- Course Notes -->
             <?php if ($course['CourseNotes']) : ?>
             <div class="card mb-3">
-                <div class="card-header"><h6 class="mb-0">Course Notes</h6></div>
+                <div class="card-header"><h2 class="h6 mb-0">Course Notes</h2></div>
                 <div class="card-body"><?= $parsedown->text($course['CourseNotes']) ?></div>
             </div>
             <?php endif; ?>
@@ -561,7 +561,7 @@ include 'includes/header.php';
             <div class="card mb-3">
                 <div class="card-header">
                     <div class="d-flex justify-content-between align-items-center">
-                        <h6 class="mb-0">Recent & Upcoming Classes</h6>
+                        <h2 class="h6 mb-0">Recent & Upcoming Classes</h2>
                         <span class="text-body-secondary small"><?= count($classes) ?> shown / <?= $totalClasses ?> total</span>
                     </div>
                 </div>
@@ -642,7 +642,7 @@ include 'includes/header.php';
             <div class="card mb-3 border-warning-subtle">
                 <div class="card-header bg-warning-subtle">
                     <div class="d-flex justify-content-between align-items-center">
-                        <h6 class="mb-0">Active Change Requests <span class="badge text-bg-warning"><?= count($activeChanges) ?></span></h6>
+                        <h2 class="h6 mb-0">Active Change Requests <span class="badge text-bg-warning"><?= count($activeChanges) ?></span></h2>
                     </div>
                 </div>
                 <div class="card-body">
