@@ -11,9 +11,9 @@ $courseId = $_GET['course_id'] ?? null;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($pageTitle) ?></title>
-    <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
-    <link href="/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <link href="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
 </head>
 <body>
     <?php include __DIR__ . '/../includes/nav.php'; ?>

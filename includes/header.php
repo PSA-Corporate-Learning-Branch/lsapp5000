@@ -4,6 +4,7 @@ if (!function_exists('isAuthenticated')) {
     require_once __DIR__ . '/auth.php';
 }
 $authUser = getCurrentUser();
+$base = APP_BASE_PATH;
 ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -11,10 +12,10 @@ $authUser = getCurrentUser();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= isset($page_title) ? htmlspecialchars($page_title) . ' - PSA Corporate Learning Branch - Kepler' : 'PSA Corporate Learning Branch - Kepler' ?></title>
-    <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
-    <link href="/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
-    <!-- <link href="/assets/css/style.css" rel="stylesheet"> -->
-    <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <link href="<?= $base ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<?= $base ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- <link href="<?= $base ?>/assets/css/style.css" rel="stylesheet"> -->
+    <script src="<?= $base ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script>
         // CSRF token helper for AJAX requests
         window.csrfToken = '<?= generateCSRFToken() ?>';
@@ -46,45 +47,69 @@ $authUser = getCurrentUser();
 <body>
     <nav class="navbar navbar-expand-lg px-3 py-2 mb-0 bg-body-tertiary border-bottom">
         <div class="container-fluid px-0 px-lg-3">
-            <a href="/" class="wordmark navbar-brand order-lg-first mx-1 me-lg-3">
+            <a href="<?= $base ?>/" class="wordmark navbar-brand order-lg-first mx-1 me-lg-3">
                 <span class="fw-bold">LSApp</span>
             </a>
-            
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" 
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
                     aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            
+
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'index.php' ? 'active' : '' ?>"
-                           href="/index.php">Dashboard</a>
+                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'index.php' && dirname($_SERVER['PHP_SELF']) === $base ? 'active' : '' ?>"
+                           href="<?= $base ?>/index.php">Dashboard</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'courses.php' ? 'active' : '' ?>"
-                           href="/courses.php">Courses</a>
+                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'upcoming_classes.php' ? 'active' : '' ?>"
+                           href="<?= $base ?>/upcoming_classes.php">Upcoming</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'upcoming_classes.php' ? 'active' : '' ?>" 
-                           href="/upcoming_classes.php">Classes</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'people.php' ? 'active' : '' ?>" 
-                           href="/people.php">People</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'partners.php' ? 'active' : '' ?>" 
-                           href="/partners.php">Partners</a>
+                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'classes_past.php' ? 'active' : '' ?>"
+                           href="<?= $base ?>/classes_past.php">Past</a>
                     </li>
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" 
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
+                           aria-expanded="false">
+                            Courses
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="<?= $base ?>/courses.php">Course Catalog</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/">Course Changes</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/guidance.php">Course Change Guidance</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
+                           aria-expanded="false">
+                            Colleagues
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="<?= $base ?>/people.php"><strong>All People</strong></a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/teams.php"><strong>CLB Teams</strong></a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/partners.php"><strong>Partners</strong></a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/partners/dashboard.php">Partner Admin Dashboard</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/partners-development/">Development Partners</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
                            aria-expanded="false">
                             More
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="/course_request.php">Request Course</a></li>
-                            <li><a class="dropdown-item" href="/course-changes/">Course Change Requests</a></li>
+                            <li><a class="dropdown-item" href="https://bcgov.sharepoint.com/teams/00440" target="_blank">Corporate Learning SharePoint</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/function-map.php">Functions</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/kepler.php">Kepler Server Access</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/newsletters/">Newsletter Manager</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/audits.php">Resource Reviews</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/snowplow.php">Snowplow (GDX) Analytics</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/venues.php">Venues</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/video-embedding-guide.php">Video Embedding Guide</a></li>
                         </ul>
                     </li>
                     <?php if (isSuperUser()) : ?>
@@ -94,28 +119,33 @@ $authUser = getCurrentUser();
                             Admin
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="/requested_courses.php">Course Requests</a></li>
-                            <li><a class="dropdown-item" href="/course_edit.php">Add Course</a></li>
-                            <li><a class="dropdown-item" href="/sync/">Sync Dashboard</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="/import_csv_data.php">Import Data (danger)</a></li>
-                            <li><a class="dropdown-item text-danger" href="/admin_wipe_database.php">🗑️ Wipe Database (DANGER)</a></li>
-                            <!-- <li><a class="dropdown-item" href="/setup_fts.php">Rebuild Search Index</a></li> -->
+                            <li><a class="dropdown-item" href="<?= $base ?>/admin.php">Admin Dashboard</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/shipping.php">Shipping Dashboard</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/venues-dashboard.php">Venues Dashboard</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/materials.php">Materials Dashboard</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/av-dashboard.php">AV Dashboard</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/sync/">Learning System Synchronize</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course-feed/">LearningHUB Synchronize</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/elm-audit.php">Learning System Audit</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/open-access-code-manager.php">Open Access Code Manager</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/external-mailing-list.php">Weekly Stats Update</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/export.php">Export</a></li>
                         </ul>
                     </li>
                     <?php endif; ?>
                 </ul>
 
-                <!-- User info in navbar -->
-                <div class="navbar-text ms-auto">
+                <!-- User info and requests -->
+                <div class="navbar-text ms-auto d-flex align-items-center gap-2">
                     <?php if ($authUser) : ?>
-                        <span class="text-body-secondary me-2">
+                        <span class="text-body-secondary">
                             <i class="bi bi-person-circle"></i>
-                            <a href="/person_view.php?id=<?= $authUser['IDIR'] ?>"><?= htmlspecialchars($authUser['Name'] ?? $authUser['IDIR']) ?></a>
+                            <a href="<?= $base ?>/person_view.php?id=<?= $authUser['IDIR'] ?>"><?= htmlspecialchars($authUser['Name'] ?? $authUser['IDIR']) ?></a>
                             <?php if (isSuperUser()) : ?>
                                 <span class="badge bg-warning text-dark ms-1">Admin</span>
                             <?php endif; ?>
                         </span>
+                        <a role="button" class="btn btn-sm btn-primary" href="<?= $base ?>/course_request.php">Requests</a>
                     <?php endif; ?>
                 </div>
             </div>

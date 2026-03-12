@@ -183,7 +183,7 @@ function showAccessDenied($title = "Access Denied", $message = "You do not have 
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title><?= htmlspecialchars($title) ?> - Course Management System</title>
-        <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+        <link href="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
         <script>
             // Auto-detect and apply color scheme
             (function() {

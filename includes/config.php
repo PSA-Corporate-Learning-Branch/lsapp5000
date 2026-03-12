@@ -57,6 +57,17 @@ if (file_exists($localConfig)) {
 }
 
 /**
+ * APP_BASE_PATH: URL base path for the application
+ *
+ * This is the URL prefix where the app is served from (e.g., '/lsapp').
+ * Used for generating absolute URLs in navigation, assets, and redirects.
+ * Must NOT have a trailing slash.
+ */
+if (!defined('APP_BASE_PATH')) {
+    define('APP_BASE_PATH', '/lsapp');
+}
+
+/**
  * STORAGE_DIR: Base directory for all application data
  *
  * This directory contains:
