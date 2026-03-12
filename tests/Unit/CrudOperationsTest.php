@@ -67,8 +67,10 @@ class CrudOperationsTest extends TestCase
 
     public function testDeleteCourse(): void
     {
-        // First delete any classes referencing this course
+        // First delete all references to this course
         $this->db->exec("DELETE FROM classes WHERE CourseID = 'COURSE002'");
+        $this->db->exec("DELETE FROM courses_people WHERE CourseID = 'COURSE002'");
+        $this->db->exec("DELETE FROM courses_development_partners WHERE course_id = 'COURSE002'");
 
         $sql = "DELETE FROM courses WHERE CourseID = :id";
         $stmt = $this->db->prepare($sql);

@@ -131,7 +131,7 @@ class CsvImportTest extends TestCase
     private function importCsv(string $csvPath, string $tableName, array $columns): void
     {
         if (($handle = fopen($csvPath, 'r')) !== false) {
-            $header = fgetcsv($handle);
+            $header = fgetcsv($handle, 0, ',', '"', '\\');
 
             $placeholders = array_fill(0, count($columns), '?');
             $sql = sprintf(
@@ -143,7 +143,7 @@ class CsvImportTest extends TestCase
 
             $stmt = $this->db->prepare($sql);
 
-            while (($data = fgetcsv($handle)) !== false) {
+            while (($data = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
                 if (count($data) === count($columns)) {
                     $stmt->execute($data);
                 }

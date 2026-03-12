@@ -299,6 +299,45 @@ CREATE TABLE partner_contacts (
     FOREIGN KEY (partner_id) REFERENCES partners(id)
 );
 
+-- Development Partners table
+CREATE TABLE development_partners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    status TEXT DEFAULT 'active',
+    type TEXT DEFAULT 'development',
+    name TEXT NOT NULL,
+    description TEXT,
+    url TEXT,
+    contact_name TEXT,
+    contact_email TEXT
+);
+
+-- Courses-Development Partners junction table
+CREATE TABLE courses_development_partners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id TEXT NOT NULL,
+    development_partner_id INTEGER NOT NULL,
+    FOREIGN KEY (course_id) REFERENCES courses(CourseID),
+    FOREIGN KEY (development_partner_id) REFERENCES development_partners(id) ON DELETE CASCADE,
+    UNIQUE(course_id, development_partner_id)
+);
+
+-- Functions table (functional map)
+CREATE TABLE functions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT
+);
+
+-- Functions-People junction table
+CREATE TABLE functions_people (
+    function_id INTEGER NOT NULL,
+    person_id TEXT NOT NULL,
+    PRIMARY KEY (function_id, person_id),
+    FOREIGN KEY (function_id) REFERENCES functions(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_id) REFERENCES people(IDIR)
+);
+
 -- Platforms table (from JSON)
 CREATE TABLE platforms (
     id TEXT PRIMARY KEY,
@@ -307,6 +346,59 @@ CREATE TABLE platforms (
     link TEXT
 );
 
+-- Teams table
+CREATE TABLE teams (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    is_branch INTEGER DEFAULT 1,
+    sort_order INTEGER DEFAULT 0
+);
+
+-- Populate teams
+INSERT INTO teams (id, name, is_branch, sort_order) VALUES
+('ExecutiveDirector', 'Executive Director', 1, 0),
+('Operations', 'Operations & Technology', 1, 10),
+('Employees', 'Corp Learning All Employees', 1, 20),
+('Leaders', 'Corp Learning People Leaders', 1, 30),
+('Governance', 'Planning, Evaluation & Governance', 1, 40),
+('Coaching', 'Coaching Services', 1, 50),
+('LeadershipDev', 'Leadership Development', 1, 60),
+('Internal', 'Internal', 0, 70),
+('External', 'External', 0, 80);
+
+-- Sync logging tables
+CREATE TABLE IF NOT EXISTS sync_runs (
+    sync_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at DATETIME NOT NULL,
+    completed_at DATETIME,
+    status TEXT NOT NULL DEFAULT 'running',
+    feed_courses_processed INTEGER DEFAULT 0,
+    database_courses_checked INTEGER DEFAULT 0,
+    new_courses INTEGER DEFAULT 0,
+    updated_courses INTEGER DEFAULT 0,
+    reactivated_courses INTEGER DEFAULT 0,
+    unchanged_courses INTEGER DEFAULT 0,
+    removed_from_hub INTEGER DEFAULT 0,
+    error_message TEXT,
+    log_file_path TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS course_changes (
+    change_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sync_id INTEGER NOT NULL,
+    course_id TEXT NOT NULL,
+    elm_course_id TEXT,
+    course_name TEXT,
+    change_type TEXT NOT NULL,
+    field_name TEXT,
+    old_value TEXT,
+    new_value TEXT,
+    change_reason TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (sync_id) REFERENCES sync_runs(sync_id),
+    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+);
 
 -- Create indexes for better performance
 CREATE INDEX idx_classes_courseid ON classes(CourseID);
@@ -319,9 +411,17 @@ CREATE INDEX idx_partner_contacts_partner_id ON partner_contacts(partner_id);
 CREATE INDEX idx_topics_name ON topics(name);
 CREATE INDEX idx_audiences_name ON audiences(name);
 CREATE INDEX idx_delivery_methods_name ON delivery_methods(name);
+CREATE INDEX idx_people_role ON people(Role);
+CREATE INDEX idx_courses_devpartners_course ON courses_development_partners(course_id);
+CREATE INDEX idx_courses_devpartners_partner ON courses_development_partners(development_partner_id);
+CREATE INDEX idx_functions_people_function ON functions_people(function_id);
+CREATE INDEX idx_functions_people_person ON functions_people(person_id);
 CREATE INDEX idx_courses_topic_id ON courses(topic_id);
 CREATE INDEX idx_courses_audience_id ON courses(audience_id);
 CREATE INDEX idx_courses_delivery_method_id ON courses(delivery_method_id);
+CREATE INDEX IF NOT EXISTS idx_course_changes_course_id ON course_changes(course_id);
+CREATE INDEX IF NOT EXISTS idx_course_changes_sync_id ON course_changes(sync_id);
+CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at ON sync_runs(started_at);
 
 -- FTS5 Virtual Table for Full-Text Search
 CREATE VIRTUAL TABLE courses_fts USING fts5(

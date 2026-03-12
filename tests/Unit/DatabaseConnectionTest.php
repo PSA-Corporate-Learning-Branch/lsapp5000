@@ -40,7 +40,12 @@ class DatabaseConnectionTest extends TestCase
             'people', 'venues', 'courses', 'classes',
             'topics', 'audiences', 'delivery_methods',
             'partners', 'platforms', 'courses_people',
-            'classes_changes', 'classes_notes'
+            'classes_changes', 'classes_notes',
+            'development_partners', 'courses_development_partners',
+            'functions', 'functions_people', 'teams',
+            'courses_changes', 'courses_changes_categories',
+            'courses_changes_comments', 'courses_changes_timeline',
+            'sync_runs', 'course_changes'
         ];
 
         $stmt = $this->db->query("SELECT name FROM sqlite_master WHERE type='table'");

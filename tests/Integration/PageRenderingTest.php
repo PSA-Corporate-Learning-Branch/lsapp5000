@@ -96,27 +96,36 @@ class PageRenderingTest extends TestCase
 
     public function testPaginationQuery(): void
     {
-        $perPage = 10;
-        $offset = 0;
+        // Insert enough courses to span multiple pages
+        for ($i = 1; $i <= 5; $i++) {
+            $this->db->exec("INSERT INTO courses (CourseID, CourseName, Status) VALUES ('PAGE$i', 'Pagination Course $i', 'Active')");
+        }
 
-        $stmt = $this->db->prepare("
-            SELECT * FROM courses
-            WHERE Status = 'Active'
-            LIMIT :limit OFFSET :offset
-        ");
+        $perPage = 2;
+
+        // Page 1
+        $stmt = $this->db->prepare("SELECT * FROM courses WHERE Status = 'Active' ORDER BY CourseID LIMIT :limit OFFSET :offset");
         $stmt->bindValue(':limit', $perPage, \PDO::PARAM_INT);
-        $stmt->bindValue(':offset', $offset, \PDO::PARAM_INT);
+        $stmt->bindValue(':offset', 0, \PDO::PARAM_INT);
         $stmt->execute();
+        $page1 = $stmt->fetchAll();
 
-        $results = $stmt->fetchAll();
+        // Page 2
+        $stmt = $this->db->prepare("SELECT * FROM courses WHERE Status = 'Active' ORDER BY CourseID LIMIT :limit OFFSET :offset");
+        $stmt->bindValue(':limit', $perPage, \PDO::PARAM_INT);
+        $stmt->bindValue(':offset', 2, \PDO::PARAM_INT);
+        $stmt->execute();
+        $page2 = $stmt->fetchAll();
 
-        $this->assertLessThanOrEqual($perPage, count($results));
+        $this->assertCount(2, $page1);
+        $this->assertCount(2, $page2);
+        $this->assertNotEquals($page1[0]['CourseID'], $page2[0]['CourseID'], 'Pages should return different courses');
     }
 
     public function testFilterByKeywords(): void
     {
-        // Simply test that keyword filtering works with the schema
-        $keyword = 'test';
+        // Filter by a keyword that matches only one course
+        $keyword = 'leadership';
 
         $stmt = $this->db->prepare("
             SELECT * FROM courses
@@ -126,8 +135,17 @@ class PageRenderingTest extends TestCase
         $stmt->execute(['keyword' => "%$keyword%"]);
         $courses = $stmt->fetchAll();
 
-        // Test passes as long as the query executes without error
-        $this->assertIsArray($courses);
+        $this->assertNotEmpty($courses);
+        foreach ($courses as $course) {
+            $matchesKeyword = stripos($course['Keywords'] ?? '', $keyword) !== false;
+            $matchesDescription = stripos($course['CourseDescription'] ?? '', $keyword) !== false;
+            $this->assertTrue($matchesKeyword || $matchesDescription, 'Each result should match the keyword in Keywords or CourseDescription');
+        }
+
+        // Filter by a keyword that should not match any active course
+        $stmt->execute(['keyword' => '%zzz_nonexistent_keyword%']);
+        $noResults = $stmt->fetchAll();
+        $this->assertEmpty($noResults, 'Non-matching keyword should return no results');
     }
 
     public function testVenueAvailability(): void
@@ -152,6 +170,9 @@ class PageRenderingTest extends TestCase
 
     public function testClassConflictDetection(): void
     {
+        // CLASS001 is at venue 1, 2025-10-01 to 2025-10-02
+        // CLASS003 is at venue 1, 2025-10-01 to 2025-10-03
+        // Check for conflicts at venue 1 on 2025-10-01 to 2025-10-02
         $venueId = 1;
         $startDate = '2025-10-01';
         $endDate = '2025-10-02';
@@ -174,11 +195,20 @@ class PageRenderingTest extends TestCase
 
         $conflicts = $stmt->fetchAll();
 
-        if (!empty($conflicts)) {
-            foreach ($conflicts as $conflict) {
-                $this->assertEquals($venueId, $conflict['VenueID']);
-            }
+        $this->assertNotEmpty($conflicts, 'Should detect overlapping classes at the same venue');
+        $this->assertCount(2, $conflicts, 'Both CLASS001 and CLASS003 overlap at venue 1');
+        foreach ($conflicts as $conflict) {
+            $this->assertEquals($venueId, $conflict['VenueID']);
         }
+
+        // No conflict at venue 2 on those dates
+        $stmt->execute([
+            'venue' => 2,
+            'start' => '2025-10-01',
+            'end' => '2025-10-02'
+        ]);
+        $noConflicts = $stmt->fetchAll();
+        $this->assertEmpty($noConflicts, 'Should not detect conflicts at a different venue');
     }
 
     public function testCourseStatistics(): void
