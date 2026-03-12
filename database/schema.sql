@@ -308,6 +308,26 @@ CREATE TABLE platforms (
 );
 
 
+-- Teams table
+CREATE TABLE teams (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    is_branch INTEGER DEFAULT 1,
+    sort_order INTEGER DEFAULT 0
+);
+
+-- Populate teams
+INSERT INTO teams (id, name, is_branch, sort_order) VALUES
+('ExecutiveDirector', 'Executive Director', 1, 0),
+('Operations', 'Operations & Technology', 1, 10),
+('Employees', 'Corp Learning All Employees', 1, 20),
+('Leaders', 'Corp Learning People Leaders', 1, 30),
+('Governance', 'Planning, Evaluation & Governance', 1, 40),
+('Coaching', 'Coaching Services', 1, 50),
+('LeadershipDev', 'Leadership Development', 1, 60),
+('Internal', 'Internal', 0, 70),
+('External', 'External', 0, 80);
+
 -- Create indexes for better performance
 CREATE INDEX idx_classes_courseid ON classes(CourseID);
 CREATE INDEX idx_classes_venueid ON classes(VenueID);
@@ -319,6 +339,7 @@ CREATE INDEX idx_partner_contacts_partner_id ON partner_contacts(partner_id);
 CREATE INDEX idx_topics_name ON topics(name);
 CREATE INDEX idx_audiences_name ON audiences(name);
 CREATE INDEX idx_delivery_methods_name ON delivery_methods(name);
+CREATE INDEX idx_people_role ON people(Role);
 CREATE INDEX idx_courses_topic_id ON courses(topic_id);
 CREATE INDEX idx_courses_audience_id ON courses(audience_id);
 CREATE INDEX idx_courses_delivery_method_id ON courses(delivery_method_id);
