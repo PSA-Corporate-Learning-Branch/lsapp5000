@@ -394,17 +394,7 @@ CREATE TABLE IF NOT EXISTS courses_changes_categories (
     sort_order INTEGER DEFAULT 0
 );
 
--- Insert default categories
-INSERT OR IGNORE INTO courses_changes_categories (category, guidance, sort_order) VALUES
-    ('Content Update', 'Use for updates to course materials, presentations, or documentation.', 1),
-    ('Schedule Change', 'Use for modifications to class schedules, dates, or timings.', 2),
-    ('Instructor Change', 'Use for changes to course instructors or facilitators.', 3),
-    ('Platform Migration', 'Use for moving courses between learning platforms.', 4),
-    ('Course Retirement', 'Use when a course needs to be retired or archived.', 5),
-    ('New Course Request', 'Use to request creation of a new course.', 6),
-    ('Technical Issue', 'Use for reporting technical problems with course delivery.', 7),
-    ('Access Request', 'Use for requesting access permissions or enrollment issues.', 8),
-    ('General Update', 'Use for other types of updates not covered above.', 9);
+-- Categories are imported from legacy-data/course-change-guidance.json during setup
 
 -- Comments/notes for change requests
 CREATE TABLE IF NOT EXISTS courses_changes_comments (

@@ -322,6 +322,43 @@ try {
         echo "\n";
     }
 
+    // Import course change guidance categories
+    echo "=== Importing Course Change Guidance ===\n\n";
+
+    $guidanceFile = $dataDir . 'course-change-guidance.json';
+    if (file_exists($guidanceFile)) {
+        $guidanceContent = file_get_contents($guidanceFile);
+        $guidanceData = json_decode($guidanceContent, true);
+
+        if ($guidanceData === null) {
+            echo "Warning: Failed to decode JSON from $guidanceFile, skipping...\n\n";
+        } else {
+            // Clear existing categories
+            $db->exec("DELETE FROM courses_changes_categories");
+
+            $guidanceStmt = $db->prepare("INSERT INTO courses_changes_categories (category, guidance, sort_order, active) VALUES (?, ?, ?, 1)");
+            $guidanceCount = 0;
+
+            foreach ($guidanceData as $index => $item) {
+                $category = cleanString($item['category'] ?? '');
+                $guidance = $item['guidance'] ?? '';
+
+                // Normalize line endings for consistent Markdown rendering
+                $guidance = str_replace("\r\n", "\n", $guidance);
+                $guidance = str_replace("\r", "\n", $guidance);
+
+                if (!empty($category)) {
+                    $guidanceStmt->execute([$category, $guidance, $index + 1]);
+                    $guidanceCount++;
+                }
+            }
+
+            echo "✓ Imported $guidanceCount guidance categories\n\n";
+        }
+    } else {
+        echo "Warning: File $guidanceFile not found, skipping...\n\n";
+    }
+
     // Import CSV files
     echo "=== Importing CSV files ===\n\n";
 
@@ -470,6 +507,14 @@ try {
     foreach ($tables as $table) {
         $count = $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
         echo sprintf("%-20s: %d records\n", $table, $count);
+    }
+
+    // Add guidance categories to summary
+    try {
+        $count = $db->query("SELECT COUNT(*) FROM courses_changes_categories")->fetchColumn();
+        echo sprintf("%-20s: %d records\n", 'guidance_categories', $count);
+    } catch (PDOException $e) {
+        // Table might not exist yet
     }
 
     // Add course change tables to summary
