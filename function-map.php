@@ -36,7 +36,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Redirect to stay on same function
         header("Location: $base/function-map.php?id=$functionId" . ($message ? '&msg=' . urlencode($message) . '&mt=' . $messageType : ''));
         exit;
-
     } elseif ($action === 'remove_person') {
         $functionId = (int)($_POST['function_id'] ?? 0);
         $personId = $_POST['person_id'] ?? '';
@@ -47,7 +46,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header("Location: $base/function-map.php?id=$functionId");
         exit;
-
     } elseif ($action === 'create_function' && isSuperUser()) {
         $category = trim($_POST['category'] ?? '');
         $name = trim($_POST['name'] ?? '');
@@ -59,7 +57,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Function created.';
             $messageType = 'success';
         }
-
     } elseif ($action === 'update_function' && isSuperUser()) {
         $id = (int)($_POST['id'] ?? 0);
         $category = trim($_POST['category'] ?? '');
@@ -72,7 +69,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header("Location: $base/function-map.php?id=$id");
             exit;
         }
-
     } elseif ($action === 'delete_function' && isSuperUser()) {
         $id = (int)($_POST['id'] ?? 0);
         if ($id) {

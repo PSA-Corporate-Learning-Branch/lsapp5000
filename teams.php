@@ -96,7 +96,9 @@ include 'includes/header.php';
                 <h5 class="card-header">Teams</h5>
                 <ul class="list-group list-group-flush">
                     <?php foreach ($teams as $team) : ?>
-                        <?php if (!$team['is_branch'] || $team['id'] === 'ExecutiveDirector') continue; ?>
+                        <?php if (!$team['is_branch'] || $team['id'] === 'ExecutiveDirector') {
+                            continue;
+                        } ?>
                         <li class="list-group-item">
                             <a href="#team-<?= htmlspecialchars($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
                             <span class="badge text-bg-secondary float-end"><?= count($teamMembers[$team['id']]) ?></span>
@@ -172,9 +174,13 @@ include 'includes/header.php';
  */
 function renderInsightsBar(string $colorsStr): void
 {
-    if (!$colorsStr) return;
+    if (!$colorsStr) {
+        return;
+    }
     $colors = explode('|', $colorsStr);
-    if (count($colors) < 5 || $colors[0] <= 0) return;
+    if (count($colors) < 5 || $colors[0] <= 0) {
+        return;
+    }
     ?>
     <div class="insights-bar-container mt-2" role="img" aria-label="Insights Discovery: Blue <?= (int)$colors[1] ?>%, Green <?= (int)$colors[2] ?>%, Yellow <?= (int)$colors[3] ?>%, Red <?= (int)$colors[4] ?>%">
         <div class="insights-bar" style="background-color: DodgerBlue; width: <?= (int)$colors[1] ?>%" aria-hidden="true"></div>

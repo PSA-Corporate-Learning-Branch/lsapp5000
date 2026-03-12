@@ -446,12 +446,12 @@ include 'includes/header.php';
             </div>
 
             <!-- Links & Paths (admin) -->
-            <?php
-            $hasLinks = $course['ELM'] || $course['eLearning'] || $course['RegistrationLink'] ||
-                        $course['PathLAN'] || $course['PathStaging'] || $course['PathLive'] ||
-                        $course['PathNIK'] || $course['PathTeams'] || $course['EvaluationsLink'] || $course['Alchemer'];
-            ?>
-            <?php if ($hasLinks) : ?>
+                <?php
+                $hasLinks = $course['ELM'] || $course['eLearning'] || $course['RegistrationLink'] ||
+                            $course['PathLAN'] || $course['PathStaging'] || $course['PathLive'] ||
+                            $course['PathNIK'] || $course['PathTeams'] || $course['EvaluationsLink'] || $course['Alchemer'];
+                ?>
+                <?php if ($hasLinks) : ?>
             <div class="card mb-3">
                 <div class="card-header"><h6 class="mb-0">Links & Paths</h6></div>
                 <div class="card-body small">
@@ -499,7 +499,7 @@ include 'includes/header.php';
                     </dl>
                 </div>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
             <?php endif; ?>
 
         </div>
@@ -537,7 +537,12 @@ include 'includes/header.php';
                 <div class="card-header"><h6 class="mb-0">Keywords</h6></div>
                 <div class="card-body">
                     <?php foreach (preg_split('/[,;]+/', $course['Keywords']) as $keyword) : ?>
-                        <?php $keyword = trim($keyword); if (!$keyword) continue; ?>
+                        <?php
+                        $keyword = trim($keyword);
+                        if (!$keyword) {
+                            continue;
+                        }
+                        ?>
                         <span class="badge bg-secondary-subtle text-secondary-emphasis me-1 mb-1"><?= htmlspecialchars($keyword) ?></span>
                     <?php endforeach; ?>
                 </div>
@@ -604,7 +609,7 @@ include 'includes/header.php';
                                             'Completed' => 'secondary',
                                             default => 'warning'
                                         };
-                                        ?>
+    ?>
                                         <span class="badge bg-<?= $classStatusBg ?>-subtle text-<?= $classStatusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'N/A') ?></span>
                                     </td>
                                     <td>
@@ -649,8 +654,16 @@ include 'includes/header.php';
                                     <?php if ($change['urgent']) : ?>
                                         <span class="badge bg-danger">Urgent</span>
                                     <?php endif; ?>
-                                    <span class="badge bg-<?= match($change['scope']) { 'Minor' => 'success', 'Moderate' => 'warning', 'Major' => 'danger', default => 'secondary' } ?>-subtle text-<?= match($change['scope']) { 'Minor' => 'success', 'Moderate' => 'warning', 'Major' => 'danger', default => 'secondary' } ?>-emphasis"><?= htmlspecialchars($change['scope'] ?? '') ?></span>
-                                    <span class="badge bg-<?= match($change['progress']) { 'In Progress' => 'warning', 'In Review' => 'info', 'Ready to Publish' => 'primary', default => 'secondary' } ?>-subtle text-<?= match($change['progress']) { 'In Progress' => 'warning', 'In Review' => 'info', 'Ready to Publish' => 'primary', default => 'secondary' } ?>-emphasis"><?= htmlspecialchars($change['progress'] ?: 'Not Started') ?></span>
+                                    <span class="badge bg-<?= match ($change['scope']) {
+                                        'Minor' => 'success', 'Moderate' => 'warning', 'Major' => 'danger', default => 'secondary'
+                                                          } ?>-subtle text-<?= match ($change['scope']) {
+                                                          'Minor' => 'success', 'Moderate' => 'warning', 'Major' => 'danger', default => 'secondary'
+                                                          } ?>-emphasis"><?= htmlspecialchars($change['scope'] ?? '') ?></span>
+                                    <span class="badge bg-<?= match ($change['progress']) {
+                                        'In Progress' => 'warning', 'In Review' => 'info', 'Ready to Publish' => 'primary', default => 'secondary'
+                                                          } ?>-subtle text-<?= match ($change['progress']) {
+                                                          'In Progress' => 'warning', 'In Review' => 'info', 'Ready to Publish' => 'primary', default => 'secondary'
+                                                          } ?>-emphasis"><?= htmlspecialchars($change['progress'] ?: 'Not Started') ?></span>
                                 </div>
                                 <small class="text-body-secondary"><?= date('M j, Y', $change['date_created']) ?></small>
                             </div>
@@ -714,7 +727,11 @@ include 'includes/header.php';
                                 <tr>
                                     <td class="text-nowrap small"><?= date('M j, Y', strtotime($sc['created_at'])) ?></td>
                                     <td>
-                                        <span class="badge bg-<?= match($sc['change_type']) { 'new' => 'success', 'updated' => 'primary', 'reactivated' => 'info', 'removed_from_hub' => 'warning', default => 'secondary' } ?>-subtle text-<?= match($sc['change_type']) { 'new' => 'success', 'updated' => 'primary', 'reactivated' => 'info', 'removed_from_hub' => 'warning', default => 'secondary' } ?>-emphasis">
+                                        <span class="badge bg-<?= match ($sc['change_type']) {
+                                            'new' => 'success', 'updated' => 'primary', 'reactivated' => 'info', 'removed_from_hub' => 'warning', default => 'secondary'
+                                                              } ?>-subtle text-<?= match ($sc['change_type']) {
+                                                              'new' => 'success', 'updated' => 'primary', 'reactivated' => 'info', 'removed_from_hub' => 'warning', default => 'secondary'
+                                                              } ?>-emphasis">
                                             <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $sc['change_type']))) ?>
                                         </span>
                                     </td>

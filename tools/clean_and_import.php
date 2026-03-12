@@ -504,7 +504,9 @@ try {
             $category = $row['category'] ?? '';
             $name = $row['function'] ?? '';
             $desc = $row['description'] ?? null;
-            if (!$id || !$name) continue;
+            if (!$id || !$name) {
+                continue;
+            }
 
             // Fix duplicate id=25: assign next available id
             if ($id <= $maxId) {
@@ -530,7 +532,9 @@ try {
         foreach ($fpData as $row) {
             $personId = $row['personid'] ?? '';
             $functionId = (int)($row['functionid'] ?? 0);
-            if (!$personId || !$functionId) continue;
+            if (!$personId || !$functionId) {
+                continue;
+            }
 
             $fpStmt->execute([$functionId, $personId]);
             $fpCount++;

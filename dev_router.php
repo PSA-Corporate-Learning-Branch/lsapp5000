@@ -85,7 +85,7 @@ if (in_array(strtolower($extension), $staticExtensions)) {
             'ttf' => 'font/ttf', 'eot' => 'application/vnd.ms-fontobject',
         ];
         $ext = strtolower($extension);
-        header('Content-Type: ' . ($mimeTypes[$ext] ?? 'application/octet-stream'));
+        header('Content-Type: ' . $mimeTypes[$ext]);
         readfile($fullPath);
         return true;
     }
