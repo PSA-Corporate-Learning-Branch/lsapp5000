@@ -225,6 +225,42 @@ function sortIndicator(string $column, string $currentSort, string $currentDir):
     return $currentDir === 'asc' ? ' <i class="bi bi-caret-up-fill"></i>' : ' <i class="bi bi-caret-down-fill"></i>';
 }
 
+/**
+ * Build a URL that removes a single filter value from the current query string.
+ * For array filters (status[], topics[], etc.), removes just that one value.
+ * For scalar filters (search, hub_include), removes the parameter entirely.
+ */
+function removeFilterUrl(string $paramName, ?string $value = null): string
+{
+    $params = $_GET;
+    if ($value !== null && isset($params[$paramName]) && is_array($params[$paramName])) {
+        $params[$paramName] = array_values(array_diff($params[$paramName], [$value]));
+        if (empty($params[$paramName])) {
+            unset($params[$paramName]);
+        }
+    } else {
+        unset($params[$paramName]);
+    }
+    return '?' . http_build_query($params);
+}
+
+/**
+ * Check whether any non-default filters are active.
+ */
+$hasActiveFilters = !empty($search)
+    || $status !== ['Active']
+    || !empty($topics)
+    || !empty($audiences)
+    || !empty($delivery)
+    || !empty($partners)
+    || $hubInclude === 'yes';
+
+// Build partner ID→name lookup for active filter display
+$partnerNameLookup = [];
+foreach ($partnerOptions as $po) {
+    $partnerNameLookup[$po['id']] = $po['name'];
+}
+
 $page_title = 'Courses';
 include 'includes/header.php';
 ?>
@@ -244,8 +280,8 @@ include 'includes/header.php';
                     </div>
 
                     <!-- Status -->
-                    <div class="mb-4">
-                        <label class="form-label">Status</label>
+                    <details class="mb-4" open>
+                        <summary class="form-label fw-semibold mb-2">Status</summary>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="status[]" value="Active"
                                    id="status_active" <?= in_array('Active', $status) ? 'checked' : '' ?>>
@@ -266,11 +302,11 @@ include 'includes/header.php';
                                    id="hub_include" <?= $hubInclude === 'yes' ? 'checked' : '' ?>>
                             <label class="form-check-label" for="hub_include">LearningHUB</label>
                         </div>
-                    </div>
+                    </details>
 
                     <!-- Topics -->
-                    <div class="mb-4">
-                        <label class="form-label">Topics</label>
+                    <details class="mb-4" <?= !empty($topics) ? 'open' : '' ?>>
+                        <summary class="form-label fw-semibold mb-2">Topics</summary>
                         <?php foreach ($topicOptions as $topic) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="topics[]"
@@ -282,11 +318,11 @@ include 'includes/header.php';
                             </label>
                         </div>
                         <?php endforeach; ?>
-                    </div>
+                    </details>
 
                     <!-- Delivery Method -->
-                    <div class="mb-4">
-                        <label class="form-label">Delivery Method</label>
+                    <details class="mb-4" <?= !empty($delivery) ? 'open' : '' ?>>
+                        <summary class="form-label fw-semibold mb-2">Delivery Method</summary>
                         <?php foreach ($deliveryOptions as $method) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="delivery[]"
@@ -298,11 +334,11 @@ include 'includes/header.php';
                             </label>
                         </div>
                         <?php endforeach; ?>
-                    </div>
+                    </details>
 
                     <!-- Audience -->
-                    <div class="mb-4">
-                        <label class="form-label">Audience</label>
+                    <details class="mb-4" <?= !empty($audiences) ? 'open' : '' ?>>
+                        <summary class="form-label fw-semibold mb-2">Audience</summary>
                         <?php foreach ($audienceOptions as $audience) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="audiences[]"
@@ -314,11 +350,11 @@ include 'includes/header.php';
                             </label>
                         </div>
                         <?php endforeach; ?>
-                    </div>
+                    </details>
 
                     <!-- Learning Partner -->
-                    <div class="mb-4">
-                        <label class="form-label">Learning Partner</label>
+                    <details class="mb-4" <?= !empty($partners) ? 'open' : '' ?>>
+                        <summary class="form-label fw-semibold mb-2">Learning Partner</summary>
                         <?php foreach ($partnerOptions as $partner) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="partners[]"
@@ -330,7 +366,7 @@ include 'includes/header.php';
                             </label>
                         </div>
                         <?php endforeach; ?>
-                    </div>
+                    </details>
 
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-primary">Apply Filters</button>
@@ -353,6 +389,50 @@ include 'includes/header.php';
                         </div>
                     </div>
                 </div>
+
+                <?php if ($hasActiveFilters) : ?>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <span class="text-body-secondary small">Filters:</span>
+                    <?php if (!empty($search)) : ?>
+                        <a href="<?= removeFilterUrl('search') ?>" class="btn btn-sm btn-outline-secondary">
+                            Search: <?= htmlspecialchars($search) ?> &times;
+                        </a>
+                    <?php endif; ?>
+                    <?php foreach ($status as $s) : ?>
+                        <?php if ($s !== 'Active' || count($status) > 1 || !empty($topics) || !empty($audiences) || !empty($delivery) || !empty($partners) || $hubInclude === 'yes' || !empty($search)) : ?>
+                        <a href="<?= removeFilterUrl('status', $s) ?>" class="btn btn-sm btn-outline-secondary">
+                            Status: <?= htmlspecialchars($s) ?> &times;
+                        </a>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                    <?php if ($hubInclude === 'yes') : ?>
+                        <a href="<?= removeFilterUrl('hub_include') ?>" class="btn btn-sm btn-outline-secondary">
+                            LearningHUB &times;
+                        </a>
+                    <?php endif; ?>
+                    <?php foreach ($topics as $t) : ?>
+                        <a href="<?= removeFilterUrl('topics', $t) ?>" class="btn btn-sm btn-outline-secondary">
+                            Topic: <?= htmlspecialchars($t) ?> &times;
+                        </a>
+                    <?php endforeach; ?>
+                    <?php foreach ($delivery as $d) : ?>
+                        <a href="<?= removeFilterUrl('delivery', $d) ?>" class="btn btn-sm btn-outline-secondary">
+                            Method: <?= htmlspecialchars($d) ?> &times;
+                        </a>
+                    <?php endforeach; ?>
+                    <?php foreach ($audiences as $a) : ?>
+                        <a href="<?= removeFilterUrl('audiences', $a) ?>" class="btn btn-sm btn-outline-secondary">
+                            Audience: <?= htmlspecialchars($a) ?> &times;
+                        </a>
+                    <?php endforeach; ?>
+                    <?php foreach ($partners as $pid) : ?>
+                        <a href="<?= removeFilterUrl('partners', $pid) ?>" class="btn btn-sm btn-outline-secondary">
+                            Partner: <?= htmlspecialchars($partnerNameLookup[$pid] ?? $pid) ?> &times;
+                        </a>
+                    <?php endforeach; ?>
+                    <a href="courses.php" class="btn btn-sm btn-outline-danger">Clear All</a>
+                </div>
+                <?php endif; ?>
 
                 <?php if (count($courses) > 0) : ?>
                 <div class="card bg-body-tertiary-subtle">
