@@ -113,7 +113,7 @@ include 'includes/header.php';
             </div>
             
             <!-- Main Content -->
-            <div class="col-md-9 p-4">
+            <div class="col p-4">
                 <!-- Header -->
                 <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                     <div class="d-flex justify-content-between align-items-center">
@@ -128,17 +128,19 @@ include 'includes/header.php';
                 </div>
 
                 <?php if (count($partners) > 0) : ?>
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Contact</th>
-                                    <th class="text-center">Courses</th>
-                                    <th class="text-center">Active</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
+                    <div class="card bg-body-tertiary-subtle">
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead class="table-dark-subtle">
+                                        <tr>
+                                            <th scope="col">Name</th>
+                                            <th scope="col">Contact</th>
+                                            <th scope="col" class="text-center">Courses</th>
+                                            <th scope="col" class="text-center">Active</th>
+                                            <th scope="col">Actions</th>
+                                        </tr>
+                                    </thead>
                             <tbody>
                                 <?php foreach ($partners as $partner) : ?>
                                 <tr>
@@ -197,7 +199,9 @@ include 'includes/header.php';
                                 </tr>
                                 <?php endforeach; ?>
                             </tbody>
-                        </table>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 <?php else : ?>
                     <div class="card bg-body-tertiary-subtle">

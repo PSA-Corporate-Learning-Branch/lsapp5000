@@ -20,36 +20,39 @@ $page_title = 'Change Request Dashboard';
 include __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="container-fluid mt-4">
+<div class="container-fluid">
     <div class="row">
-        <div class="col">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <div>
-                    <h1>Change Requests Dashboard</h1>
-                    <p class="text-body-secondary mb-0">Incomplete change requests</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="guidance.php" class="btn btn-outline-primary">Manage Guidance</a>
-                    <a href="create.php" class="btn btn-primary">New Change Request</a>
+        <div class="col p-4">
+            <!-- Header -->
+            <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h1 class="mb-2">Change Requests</h1>
+                        <p class="text-body-secondary mb-0">Incomplete change requests</p>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="text-body-emphasis"><strong><?= count($changeRequests) ?></strong> request<?= count($changeRequests) !== 1 ? 's' : '' ?></span>
+                        <a href="guidance.php" class="btn btn-outline-primary">Manage Guidance</a>
+                        <a href="create.php" class="btn btn-primary">New Change Request</a>
+                    </div>
                 </div>
             </div>
 
             <?php if (!empty($changeRequests)) : ?>
-                <div class="card">
-                    <div class="card-body">
-                        <!-- Search input will be added here by JavaScript -->
+                <div class="card bg-body-tertiary-subtle">
+                    <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table table-hover" id="requests-table">
-                                <thead>
+                            <table class="table table-hover mb-0" id="requests-table">
+                                <thead class="table-dark-subtle">
                                     <tr>
-                                        <th>Request ID</th>
-                                        <th>Course</th>
-                                        <th>Category</th>
-                                        <th>Scope</th>
-                                        <th>Status</th>
-                                        <th>Assigned To</th>
-                                        <th>Date Created</th>
-                                        <th>Actions</th>
+                                        <th scope="col">Request ID</th>
+                                        <th scope="col">Course</th>
+                                        <th scope="col">Category</th>
+                                        <th scope="col">Scope</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Assigned To</th>
+                                        <th scope="col">Date Created</th>
+                                        <th scope="col">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -130,7 +133,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             <?php else : ?>
-                <div class="card">
+                <div class="card bg-body-tertiary-subtle">
                     <div class="card-body text-center py-5">
                         <p class="h5 text-body-secondary mb-3">No change requests found</p>
                         <p class="text-body-secondary mb-3">No incomplete change requests at this time.</p>

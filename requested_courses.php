@@ -59,28 +59,22 @@ include 'includes/header.php';
 ?>
     
     <div class="container-fluid">
-        <!-- Header -->
-        <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h1 class="mb-2">Requested Courses</h1>
-                    <p class="text-body-secondary mb-0">Review and manage course requests from users</p>
-                </div>
-                <a href="course_request.php" class="btn btn-primary">Request New Course</a>
-            </div>
-        </div>
+        <div class="row">
+            <!-- Sidebar Filters -->
+            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+                <h2 class="h5 mb-4">Filters</h2>
 
-        <!-- Filters -->
-        <div class="card bg-body-tertiary-subtle mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3">
-                    <div class="col-md-3">
+                <form method="get" action="">
+                    <!-- Search -->
+                    <div class="mb-4">
                         <label for="search" class="form-label">Search</label>
-                        <input type="text" class="form-control" id="search" name="search" 
-                               value="<?= htmlspecialchars($search) ?>" 
+                        <input type="text" class="form-control" id="search" name="search"
+                               value="<?= htmlspecialchars($search) ?>"
                                placeholder="Course name, requester...">
                     </div>
-                    <div class="col-md-2">
+
+                    <!-- Status -->
+                    <div class="mb-4">
                         <label for="status" class="form-label">Status</label>
                         <select class="form-select" id="status" name="status">
                             <option value="Requested" <?= $status === 'Requested' ? 'selected' : '' ?>>Requested</option>
@@ -89,7 +83,9 @@ include 'includes/header.php';
                             <option value="Rejected" <?= $status === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
+
+                    <!-- Sort Order -->
+                    <div class="mb-4">
                         <label for="sort" class="form-label">Sort By</label>
                         <select class="form-select" id="sort" name="sort">
                             <option value="newest" <?= $sortBy === 'newest' ? 'selected' : '' ?>>Newest First</option>
@@ -98,28 +94,35 @@ include 'includes/header.php';
                             <option value="requester" <?= $sortBy === 'requester' ? 'selected' : '' ?>>Requester</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label">&nbsp;</label>
-                        <div class="d-flex gap-2">
-                            <button type="submit" class="btn btn-primary">Apply Filters</button>
-                            <a href="requested_courses.php" class="btn btn-outline-secondary">Clear</a>
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label">&nbsp;</label>
-                        <div class="text-body-emphasis">
-                            <strong><?= count($courses) ?></strong> course<?= count($courses) !== 1 ? 's' : '' ?>
-                        </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">Apply Filters</button>
+                        <a href="requested_courses.php" class="btn btn-outline-secondary">Clear All</a>
                     </div>
                 </form>
             </div>
-        </div>
 
-        <!-- Course Requests -->
-        <?php if (count($courses) > 0) : ?>
-            <div class="row">
-                <?php foreach ($courses as $course) : ?>
-                <div class="col-md-6 col-lg-4 mb-4">
+            <!-- Main Content -->
+            <div class="col p-4">
+                <!-- Header -->
+                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h1 class="mb-2">Requested Courses</h1>
+                            <p class="text-body-secondary mb-0">Review and manage course requests from users</p>
+                        </div>
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="text-body-emphasis"><strong><?= count($courses) ?></strong> course<?= count($courses) !== 1 ? 's' : '' ?></span>
+                            <a href="course_request.php" class="btn btn-primary">Request New Course</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Course Requests -->
+                <?php if (count($courses) > 0) : ?>
+                <div class="row">
+                    <?php foreach ($courses as $course) : ?>
+                    <div class="col-md-6 col-lg-4 mb-4">
                     <div class="card bg-body-tertiary-subtle h-100">
                         <div class="card-header d-flex justify-content-between align-items-start">
                             <div>
@@ -184,22 +187,24 @@ include 'includes/header.php';
                         </div>
                     </div>
                 </div>
-                <?php endforeach; ?>
-            </div>
-        <?php else : ?>
-            <div class="card bg-body-tertiary-subtle">
-                <div class="card-body text-center py-5">
-                    <p class="h5 text-body-secondary mb-3">No course requests found</p>
-                    <p class="text-body-secondary mb-4">
-                        <?php if (!empty($search) || $status !== 'Requested') : ?>
-                            Try adjusting your filters or <a href="requested_courses.php">view all requested courses</a>.
-                        <?php else : ?>
-                            No courses have been requested yet.
-                        <?php endif; ?>
-                    </p>
-                    <a href="course_request.php" class="btn btn-primary">Request New Course</a>
+                    <?php endforeach; ?>
                 </div>
+                <?php else : ?>
+                <div class="card bg-body-tertiary-subtle">
+                    <div class="card-body text-center py-5">
+                        <p class="h5 text-body-secondary mb-3">No course requests found</p>
+                        <p class="text-body-secondary mb-4">
+                            <?php if (!empty($search) || $status !== 'Requested') : ?>
+                                Try adjusting your filters or <a href="requested_courses.php">view all requested courses</a>.
+                            <?php else : ?>
+                                No courses have been requested yet.
+                            <?php endif; ?>
+                        </p>
+                        <a href="course_request.php" class="btn btn-primary">Request New Course</a>
+                    </div>
+                </div>
+                <?php endif; ?>
             </div>
-        <?php endif; ?>
+        </div>
     </div>
 <?php include 'includes/footer.php'; ?>

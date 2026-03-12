@@ -231,25 +231,21 @@ include 'includes/header.php';
     <div class="container-fluid">
         <div class="row">
             <!-- Sidebar Filters -->
-            <div class="col-md-2 bg-body-tertiary border-end p-3" style="min-height: 100vh;">
-                <h2 class="h5 mb-3">Filters</h2>
+            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+                <h2 class="h5 mb-4">Filters</h2>
 
                 <form method="get" action="">
                     <!-- Search -->
-                    <div class="mb-2">
-                        <label for="search" class="form-label h6 fw-semibold mb-1">Search</label>
+                    <div class="mb-4">
+                        <label for="search" class="form-label">Search</label>
                         <input type="text" class="form-control" id="search"
                                name="search" value="<?= htmlspecialchars($search) ?>"
                                placeholder="Search courses...">
                     </div>
-                    <div class="d-flex gap-1 mb-3">
-                        <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Apply</button>
-                        <a href="courses.php" class="btn btn-outline-secondary btn-sm">Clear</a>
-                    </div>
 
                     <!-- Status -->
-                    <details class="mb-3" open>
-                        <summary class="h6 fw-semibold mb-2">Status</summary>
+                    <div class="mb-4">
+                        <label class="form-label">Status</label>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="status[]" value="Active"
                                    id="status_active" <?= in_array('Active', $status) ? 'checked' : '' ?>>
@@ -270,11 +266,11 @@ include 'includes/header.php';
                                    id="hub_include" <?= $hubInclude === 'yes' ? 'checked' : '' ?>>
                             <label class="form-check-label" for="hub_include">LearningHUB</label>
                         </div>
-                    </details>
+                    </div>
 
                     <!-- Topics -->
-                    <details class="mb-3" <?= !empty($topics) ? 'open' : '' ?>>
-                        <summary class="h6 fw-semibold mb-2">Topics</summary>
+                    <div class="mb-4">
+                        <label class="form-label">Topics</label>
                         <?php foreach ($topicOptions as $topic) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="topics[]"
@@ -286,11 +282,11 @@ include 'includes/header.php';
                             </label>
                         </div>
                         <?php endforeach; ?>
-                    </details>
+                    </div>
 
                     <!-- Delivery Method -->
-                    <details class="mb-3" <?= !empty($delivery) ? 'open' : '' ?>>
-                        <summary class="h6 fw-semibold mb-2">Delivery Method</summary>
+                    <div class="mb-4">
+                        <label class="form-label">Delivery Method</label>
                         <?php foreach ($deliveryOptions as $method) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="delivery[]"
@@ -302,11 +298,11 @@ include 'includes/header.php';
                             </label>
                         </div>
                         <?php endforeach; ?>
-                    </details>
+                    </div>
 
                     <!-- Audience -->
-                    <details class="mb-3" <?= !empty($audiences) ? 'open' : '' ?>>
-                        <summary class="h6 fw-semibold mb-2">Audience</summary>
+                    <div class="mb-4">
+                        <label class="form-label">Audience</label>
                         <?php foreach ($audienceOptions as $audience) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="audiences[]"
@@ -318,11 +314,11 @@ include 'includes/header.php';
                             </label>
                         </div>
                         <?php endforeach; ?>
-                    </details>
+                    </div>
 
                     <!-- Learning Partner -->
-                    <details class="mb-3" <?= !empty($partners) ? 'open' : '' ?>>
-                        <summary class="h6 fw-semibold mb-2">Learning Partner</summary>
+                    <div class="mb-4">
+                        <label class="form-label">Learning Partner</label>
                         <?php foreach ($partnerOptions as $partner) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="partners[]"
@@ -334,101 +330,113 @@ include 'includes/header.php';
                             </label>
                         </div>
                         <?php endforeach; ?>
-                    </details>
+                    </div>
 
-                    <div class="d-flex gap-1">
-                        <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Apply</button>
-                        <a href="courses.php" class="btn btn-outline-secondary btn-sm">Clear</a>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">Apply Filters</button>
+                        <a href="courses.php" class="btn btn-outline-secondary">Clear All</a>
                     </div>
                 </form>
             </div>
 
             <!-- Main Content -->
-            <div class="col-md-10 p-4">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <div>
-                        <h1 class="mb-0">Courses</h1>
-                        <p class="text-body-secondary mb-0"><?= count($courses) ?> courses found</p>
+            <div class="col p-4">
+                <!-- Header -->
+                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h1 class="mb-2">Courses</h1>
+                            <p class="text-body-secondary mb-0">Browse and manage course catalog</p>
+                        </div>
+                        <div class="text-body-emphasis">
+                            <strong><?= count($courses) ?></strong> course<?= count($courses) !== 1 ? 's' : '' ?> found
+                        </div>
                     </div>
                 </div>
 
                 <?php if (count($courses) > 0) : ?>
-                <div class="table-responsive">
-                    <table class="table table-sm table-hover align-middle">
-                        <thead class="table-dark">
-                            <tr>
-                                <th>
-                                    <a href="<?= sortUrl('CourseName', $sortColumn, $sortDir) ?>" class="text-white text-decoration-none">
-                                        Course<?= sortIndicator('CourseName', $sortColumn, $sortDir) ?>
-                                    </a>
-                                </th>
-                                <th>
-                                    <a href="<?= sortUrl('Method', $sortColumn, $sortDir) ?>" class="text-white text-decoration-none">
-                                        Method<?= sortIndicator('Method', $sortColumn, $sortDir) ?>
-                                    </a>
-                                </th>
-                                <th>
-                                    <a href="<?= sortUrl('Topics', $sortColumn, $sortDir) ?>" class="text-white text-decoration-none">
-                                        Topic<?= sortIndicator('Topics', $sortColumn, $sortDir) ?>
-                                    </a>
-                                </th>
-                                <th>
-                                    <a href="<?= sortUrl('Audience', $sortColumn, $sortDir) ?>" class="text-white text-decoration-none">
-                                        Audience<?= sortIndicator('Audience', $sortColumn, $sortDir) ?>
-                                    </a>
-                                </th>
-                                <th>
-                                    <a href="<?= sortUrl('PartnerName', $sortColumn, $sortDir) ?>" class="text-white text-decoration-none">
-                                        Partner<?= sortIndicator('PartnerName', $sortColumn, $sortDir) ?>
-                                    </a>
-                                </th>
-                                <th>
-                                    <a href="<?= sortUrl('Status', $sortColumn, $sortDir) ?>" class="text-white text-decoration-none">
-                                        Status<?= sortIndicator('Status', $sortColumn, $sortDir) ?>
-                                    </a>
-                                </th>
-                                <th>
-                                    <a href="<?= sortUrl('HUBInclude', $sortColumn, $sortDir) ?>" class="text-white text-decoration-none">
-                                        HUB<?= sortIndicator('HUBInclude', $sortColumn, $sortDir) ?>
-                                    </a>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($courses as $course) : ?>
-                            <tr>
-                                <td>
-                                    <a href="course_view.php?id=<?= urlencode($course['CourseID']) ?>">
-                                        <?= htmlspecialchars($course['CourseName']) ?>
-                                    </a>
-                                </td>
-                                <td><?= htmlspecialchars($course['Method'] ?? '') ?></td>
-                                <td><?= htmlspecialchars($course['Topics'] ?? '') ?></td>
-                                <td><?= htmlspecialchars($course['Audience'] ?? '') ?></td>
-                                <td><?= htmlspecialchars($course['PartnerName'] ?? '') ?></td>
-                                <td>
-                                    <?php if ($course['Status'] === 'Active') : ?>
-                                        <span class="badge text-bg-success">Active</span>
-                                    <?php elseif ($course['Status'] === 'Inactive') : ?>
-                                        <span class="badge text-bg-secondary">Inactive</span>
-                                    <?php else : ?>
-                                        <span class="badge text-bg-info"><?= htmlspecialchars($course['Status'] ?? '') ?></span>
-                                    <?php endif; ?>
-                                </td>
-                                <td>
-                                    <?php if ($course['HUBInclude'] === 'Yes') : ?>
-                                        <span class="badge text-bg-primary">Yes</span>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
+                <div class="card bg-body-tertiary-subtle">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0 align-middle">
+                                <thead class="table-dark-subtle">
+                                    <tr>
+                                        <th scope="col">
+                                            <a href="<?= sortUrl('CourseName', $sortColumn, $sortDir) ?>" class="text-decoration-none">
+                                                Course<?= sortIndicator('CourseName', $sortColumn, $sortDir) ?>
+                                            </a>
+                                        </th>
+                                        <th scope="col">
+                                            <a href="<?= sortUrl('Method', $sortColumn, $sortDir) ?>" class="text-decoration-none">
+                                                Method<?= sortIndicator('Method', $sortColumn, $sortDir) ?>
+                                            </a>
+                                        </th>
+                                        <th scope="col">
+                                            <a href="<?= sortUrl('Topics', $sortColumn, $sortDir) ?>" class="text-decoration-none">
+                                                Topic<?= sortIndicator('Topics', $sortColumn, $sortDir) ?>
+                                            </a>
+                                        </th>
+                                        <th scope="col">
+                                            <a href="<?= sortUrl('Audience', $sortColumn, $sortDir) ?>" class="text-decoration-none">
+                                                Audience<?= sortIndicator('Audience', $sortColumn, $sortDir) ?>
+                                            </a>
+                                        </th>
+                                        <th scope="col">
+                                            <a href="<?= sortUrl('PartnerName', $sortColumn, $sortDir) ?>" class="text-decoration-none">
+                                                Partner<?= sortIndicator('PartnerName', $sortColumn, $sortDir) ?>
+                                            </a>
+                                        </th>
+                                        <th scope="col">
+                                            <a href="<?= sortUrl('Status', $sortColumn, $sortDir) ?>" class="text-decoration-none">
+                                                Status<?= sortIndicator('Status', $sortColumn, $sortDir) ?>
+                                            </a>
+                                        </th>
+                                        <th scope="col">
+                                            <a href="<?= sortUrl('HUBInclude', $sortColumn, $sortDir) ?>" class="text-decoration-none">
+                                                HUB<?= sortIndicator('HUBInclude', $sortColumn, $sortDir) ?>
+                                            </a>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($courses as $course) : ?>
+                                    <tr>
+                                        <td>
+                                            <a href="course_view.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                                <?= htmlspecialchars($course['CourseName']) ?>
+                                            </a>
+                                        </td>
+                                        <td><?= htmlspecialchars($course['Method'] ?? '') ?></td>
+                                        <td><?= htmlspecialchars($course['Topics'] ?? '') ?></td>
+                                        <td><?= htmlspecialchars($course['Audience'] ?? '') ?></td>
+                                        <td><?= htmlspecialchars($course['PartnerName'] ?? '') ?></td>
+                                        <td>
+                                            <?php if ($course['Status'] === 'Active') : ?>
+                                                <span class="badge bg-success">Active</span>
+                                            <?php elseif ($course['Status'] === 'Inactive') : ?>
+                                                <span class="badge bg-secondary">Inactive</span>
+                                            <?php else : ?>
+                                                <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($course['Status'] ?? '') ?></span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($course['HUBInclude'] === 'Yes') : ?>
+                                                <span class="badge bg-primary">Yes</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
                 <?php else : ?>
-                    <div class="text-center py-5">
-                        <p class="h5 text-body-emphasis">No courses found</p>
-                        <p class="text-body-secondary">Try adjusting your filters or search terms.</p>
+                    <div class="card bg-body-tertiary-subtle">
+                        <div class="card-body text-center py-5">
+                            <p class="h5 text-body-secondary mb-3">No courses found</p>
+                            <p class="text-body-secondary mb-0">Try adjusting your filters or search terms.</p>
+                        </div>
                     </div>
                 <?php endif; ?>
             </div>

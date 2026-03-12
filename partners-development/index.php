@@ -54,14 +54,21 @@ include __DIR__ . '/../includes/header.php';
 
 <div class="container-fluid">
     <div class="row">
-        <div class="col-lg-10 offset-lg-1 p-4">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h1><i class="bi bi-building me-2"></i>Development Partners</h1>
-                <?php if (isSuperUser()) : ?>
-                    <a href="<?= $base ?>/partners-development/create.php" class="btn btn-primary">
-                        <i class="bi bi-plus-lg me-1"></i>Add Partner
-                    </a>
-                <?php endif; ?>
+        <div class="col p-4">
+            <!-- Header -->
+            <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h1 class="mb-2">Development Partners</h1>
+                        <p class="text-body-secondary mb-0">External development and consulting partners</p>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="text-body-emphasis"><strong><?= count($partners) ?></strong> partner<?= count($partners) !== 1 ? 's' : '' ?></span>
+                        <?php if (isSuperUser()) : ?>
+                            <a href="<?= $base ?>/partners-development/create.php" class="btn btn-primary">Add Partner</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
             </div>
 
             <?php if ($message) : ?>
@@ -69,23 +76,29 @@ include __DIR__ . '/../includes/header.php';
             <?php endif; ?>
 
             <?php if (empty($partners)) : ?>
-                <div class="alert alert-info">No development partners found.</div>
+                <div class="card bg-body-tertiary-subtle">
+                    <div class="card-body text-center py-5">
+                        <p class="h5 text-body-secondary mb-3">No development partners found</p>
+                        <p class="text-body-secondary mb-0">No development partners have been added yet.</p>
+                    </div>
+                </div>
             <?php else : ?>
-                <div class="card">
+                <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
-                        <table class="table table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Name</th>
-                                    <th scope="col">Status</th>
-                                    <th scope="col">Type</th>
-                                    <th scope="col">Contact</th>
-                                    <th scope="col" class="text-center">Courses</th>
-                                    <?php if (isSuperUser()) : ?>
-                                        <th scope="col">Actions</th>
-                                    <?php endif; ?>
-                                </tr>
-                            </thead>
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-dark-subtle">
+                                    <tr>
+                                        <th scope="col">Name</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Type</th>
+                                        <th scope="col">Contact</th>
+                                        <th scope="col" class="text-center">Courses</th>
+                                        <?php if (isSuperUser()) : ?>
+                                            <th scope="col">Actions</th>
+                                        <?php endif; ?>
+                                    </tr>
+                                </thead>
                             <tbody>
                                 <?php foreach ($partners as $partner) : ?>
                                     <tr>
@@ -134,12 +147,10 @@ include __DIR__ . '/../includes/header.php';
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
-                        </table>
+                                </table>
+                            </div>
+                        </div>
                     </div>
-                    <div class="card-footer text-body-secondary">
-                        <?= count($partners) ?> development partner(s)
-                    </div>
-                </div>
             <?php endif; ?>
         </div>
     </div>
