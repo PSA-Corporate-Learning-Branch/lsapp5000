@@ -24,7 +24,10 @@ const PAGES = [
     // Course pages
     { path: '/courses.php', name: 'Courses List' },
     { path: '/course_view.php?id=COURSE001', name: 'Course View' },
+    { path: '/course_edit.php?id=COURSE001', name: 'Course Edit' },
     { path: '/upcoming_classes.php', name: 'Upcoming Classes' },
+    { path: '/course_request.php', name: 'Course Request Form' },
+    { path: '/requested_courses.php', name: 'Requested Courses' },
 
     // Class detail
     { path: '/class_detail.php?id=CLASS001', name: 'Class Detail' },
@@ -33,9 +36,22 @@ const PAGES = [
     { path: '/people.php', name: 'People List' },
     { path: '/person_view.php?idir=jsmith', name: 'Person View' },
 
+    // Teams
+    { path: '/teams.php', name: 'Teams' },
+    { path: '/teams_admin.php', name: 'Teams Admin' },
+
+    // Functional map
+    { path: '/function-map.php', name: 'Function Map' },
+
     // Partners
     { path: '/partners.php', name: 'Partners List' },
     { path: '/partner_view.php?id=1', name: 'Partner View' },
+
+    // Development Partners
+    { path: '/partners-development/', name: 'Dev Partners List' },
+    { path: '/partners-development/create.php', name: 'Dev Partner Create' },
+    { path: '/partners-development/view.php?id=1', name: 'Dev Partner View' },
+    { path: '/partners-development/edit.php?id=1', name: 'Dev Partner Edit' },
 
     // Sync pages
     { path: '/sync/index.php', name: 'Sync Dashboard' },
@@ -45,6 +61,8 @@ const PAGES = [
     { path: '/course-changes/', name: 'Change Requests List' },
     { path: '/course-changes/guidance.php', name: 'Change Request Guidance' },
     { path: '/course-changes/create.php?courseid=COURSE001', name: 'Create Change Request' },
+    { path: '/course-changes/view.php?id=CHG-TEST-001', name: 'View Change Request' },
+    { path: '/course-changes/edit.php?id=CHG-TEST-001', name: 'Edit Change Request' },
 ];
 
 async function runLighthouse(url, chrome)

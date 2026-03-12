@@ -123,10 +123,10 @@ include 'includes/header.php';
                     <div class="card bg-body-tertiary-subtle h-100">
                         <div class="card-header d-flex justify-content-between align-items-start">
                             <div>
-                                <h6 class="mb-1"><?= htmlspecialchars($course['CourseName']) ?></h6>
+                                <h2 class="h6 mb-1"><?= htmlspecialchars($course['CourseName']) ?></h2>
                                 <small class="text-body-secondary"><?= htmlspecialchars($course['CourseShort']) ?></small>
                             </div>
-                            <span class="badge bg-<?= $course['Status'] === 'Requested' ? 'warning' : ($course['Status'] === 'Active' ? 'success' : 'secondary') ?>">
+                            <span class="badge <?= $course['Status'] === 'Requested' ? 'bg-warning-subtle text-warning-emphasis' : ($course['Status'] === 'Active' ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis') ?>">
                                 <?= htmlspecialchars($course['Status']) ?>
                             </span>
                         </div>
@@ -189,7 +189,7 @@ include 'includes/header.php';
         <?php else : ?>
             <div class="card bg-body-tertiary-subtle">
                 <div class="card-body text-center py-5">
-                    <h5 class="text-body-secondary mb-3">No course requests found</h5>
+                    <p class="h5 text-body-secondary mb-3">No course requests found</p>
                     <p class="text-body-secondary mb-4">
                         <?php if (!empty($search) || $status !== 'Requested') : ?>
                             Try adjusting your filters or <a href="requested_courses.php">view all requested courses</a>.

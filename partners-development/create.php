@@ -76,7 +76,7 @@ include __DIR__ . '/../includes/header.php';
                     <form method="post">
                         <?= csrfField() ?>
 
-                        <h6 class="text-body-secondary mb-3">Partner Information</h6>
+                        <h2 class="h6 text-body-secondary mb-3">Partner Information</h2>
 
                         <div class="mb-3">
                             <label for="name" class="form-label">Partner Name <span class="text-danger">*</span></label>
@@ -112,7 +112,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
 
                         <hr>
-                        <h6 class="text-body-secondary mb-3">Contact Information</h6>
+                        <h2 class="h6 text-body-secondary mb-3">Contact Information</h2>
 
                         <div class="row mb-3">
                             <div class="col-md-6">

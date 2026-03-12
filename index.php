@@ -143,8 +143,8 @@ $activeVenues = $db->query("
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <h6 class="card-subtitle mb-2 text-body-secondary">Total Courses</h6>
-                                <h2 class="card-title mb-0"><?php echo number_format($coursesCount); ?></h2>
+                                <p class="card-subtitle mb-2 text-body-secondary">Total Courses</p>
+                                <p class="h2 card-title mb-0"><?php echo number_format($coursesCount); ?></p>
                             </div>
                             <i class="bi bi-book-fill fs-1 text-body-secondary"></i>
                         </div>
@@ -163,8 +163,8 @@ $activeVenues = $db->query("
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <h6 class="card-subtitle mb-2 text-body-secondary">Total Classes</h6>
-                                <h2 class="card-title mb-0"><?php echo number_format($classesCount); ?></h2>
+                                <p class="card-subtitle mb-2 text-body-secondary">Total Classes</p>
+                                <p class="h2 card-title mb-0"><?php echo number_format($classesCount); ?></p>
                             </div>
                             <i class="bi bi-calendar-event-fill fs-1 text-body-secondary"></i>
                         </div>
@@ -183,8 +183,8 @@ $activeVenues = $db->query("
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <h6 class="card-subtitle mb-2 text-body-secondary">Total People</h6>
-                                <h2 class="card-title mb-0"><?php echo number_format($peopleCount); ?></h2>
+                                <p class="card-subtitle mb-2 text-body-secondary">Total People</p>
+                                <p class="h2 card-title mb-0"><?php echo number_format($peopleCount); ?></p>
                             </div>
                             <i class="bi bi-people-fill fs-1 text-body-secondary"></i>
                         </div>
@@ -202,8 +202,8 @@ $activeVenues = $db->query("
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <h6 class="card-subtitle mb-2 text-body-secondary">Total Venues</h6>
-                                <h2 class="card-title mb-0"><?php echo number_format($venuesCount); ?></h2>
+                                <p class="card-subtitle mb-2 text-body-secondary">Total Venues</p>
+                                <p class="h2 card-title mb-0"><?php echo number_format($venuesCount); ?></p>
                             </div>
                             <i class="bi bi-geo-alt-fill fs-1 text-body-secondary"></i>
                         </div>
@@ -223,7 +223,7 @@ $activeVenues = $db->query("
                 <div class="card">
                     <div class="card-body text-center">
                         <i class="bi bi-diagram-3-fill fs-3"></i>
-                        <h5 class="mt-2 mb-1"><?php echo number_format($topicsCount); ?></h5>
+                        <p class="h5 mt-2 mb-1"><?php echo number_format($topicsCount); ?></p>
                         <small class="text-body-secondary">Topics</small>
                     </div>
                 </div>
@@ -233,7 +233,7 @@ $activeVenues = $db->query("
                 <div class="card">
                     <div class="card-body text-center">
                         <i class="bi bi-people-fill fs-3"></i>
-                        <h5 class="mt-2 mb-1"><?php echo number_format($audiencesCount); ?></h5>
+                        <p class="h5 mt-2 mb-1"><?php echo number_format($audiencesCount); ?></p>
                         <small class="text-body-secondary">Audiences</small>
                     </div>
                 </div>
@@ -243,7 +243,7 @@ $activeVenues = $db->query("
                 <div class="card">
                     <div class="card-body text-center">
                         <i class="bi bi-laptop-fill fs-3"></i>
-                        <h5 class="mt-2 mb-1"><?php echo number_format($deliveryMethodsCount); ?></h5>
+                        <p class="h5 mt-2 mb-1"><?php echo number_format($deliveryMethodsCount); ?></p>
                         <small class="text-body-secondary">Delivery Methods</small>
                     </div>
                 </div>
@@ -253,7 +253,7 @@ $activeVenues = $db->query("
                 <div class="card">
                     <div class="card-body text-center">
                         <i class="bi bi-building fs-3"></i>
-                        <h5 class="mt-2 mb-1"><?php echo number_format($partnersCount); ?></h5>
+                        <p class="h5 mt-2 mb-1"><?php echo number_format($partnersCount); ?></p>
                         <small class="text-body-secondary">Partners</small>
                     </div>
                 </div>
@@ -263,7 +263,7 @@ $activeVenues = $db->query("
                 <div class="card">
                     <div class="card-body text-center">
                         <i class="bi bi-grid-3x3-gap-fill fs-3"></i>
-                        <h5 class="mt-2 mb-1"><?php echo number_format($platformsCount); ?></h5>
+                        <p class="h5 mt-2 mb-1"><?php echo number_format($platformsCount); ?></p>
                         <small class="text-body-secondary">Platforms</small>
                     </div>
                 </div>
@@ -273,7 +273,7 @@ $activeVenues = $db->query("
                 <div class="card">
                     <div class="card-body text-center">
                         <i class="bi bi-sticky-fill fs-3"></i>
-                        <h5 class="mt-2 mb-1"><?php echo number_format($notesCount); ?></h5>
+                        <p class="h5 mt-2 mb-1"><?php echo number_format($notesCount); ?></p>
                         <small class="text-body-secondary">Notes</small>
                     </div>
                 </div>
@@ -304,7 +304,7 @@ $activeVenues = $db->query("
             <div class="col-md-6">
                 <div class="card h-100">
                     <div class="card-header bg-success-subtle">
-                        <h5 class="mb-0"><i class="bi bi-calendar-plus"></i> Upcoming Classes (Next 7 Days)</h5>
+                        <h2 class="h5 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Upcoming Classes (Next 7 Days)</h2>
                     </div>
                     <div class="card-body">
                         <?php if (empty($upcomingClasses)) : ?>
@@ -314,7 +314,7 @@ $activeVenues = $db->query("
                                 <?php foreach ($upcomingClasses as $class) : ?>
                                 <a href="class_detail.php?id=<?php echo $class['ClassID']; ?>" class="list-group-item list-group-item-action">
                                     <div class="d-flex w-100 justify-content-between">
-                                        <h6 class="mb-1"><?php echo htmlspecialchars($class['course_title'] ?? $class['CourseName'] ?? 'Unknown Course'); ?></h6>
+                                        <h3 class="h6 mb-1"><?php echo htmlspecialchars($class['course_title'] ?? $class['CourseName'] ?? 'Unknown Course'); ?></h3>
                                         <small class="text-body-secondary"><?php echo !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD'; ?></small>
                                     </div>
                                     <small class="text-body-secondary">
@@ -335,7 +335,7 @@ $activeVenues = $db->query("
             <div class="col-md-6">
                 <div class="card h-100">
                     <div class="card-header bg-info-subtle">
-                        <h5 class="mb-0"><i class="bi bi-clock-history"></i> Recent Classes (Last 7 Days)</h5>
+                        <h2 class="h5 mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Classes (Last 7 Days)</h2>
                     </div>
                     <div class="card-body">
                         <?php if (empty($recentClasses)) : ?>
@@ -345,7 +345,7 @@ $activeVenues = $db->query("
                                 <?php foreach ($recentClasses as $class) : ?>
                                 <a href="class_detail.php?id=<?php echo $class['ClassID']; ?>" class="list-group-item list-group-item-action">
                                     <div class="d-flex w-100 justify-content-between">
-                                        <h6 class="mb-1"><?php echo htmlspecialchars($class['course_title'] ?? $class['CourseName'] ?? 'Unknown Course'); ?></h6>
+                                        <h3 class="h6 mb-1"><?php echo htmlspecialchars($class['course_title'] ?? $class['CourseName'] ?? 'Unknown Course'); ?></h3>
                                         <small class="text-body-secondary"><?php echo !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD'; ?></small>
                                     </div>
                                     <small class="text-body-secondary">
@@ -368,7 +368,7 @@ $activeVenues = $db->query("
             <div class="col-md-6">
                 <div class="card h-100">
                     <div class="card-header bg-primary-subtle">
-                        <h5 class="mb-0"><i class="bi bi-trophy"></i> Most Popular Courses</h5>
+                        <h2 class="h5 mb-0"><i class="bi bi-trophy" aria-hidden="true"></i> Most Popular Courses</h2>
                     </div>
                     <div class="card-body">
                         <?php if (empty($popularCourses)) : ?>
@@ -379,7 +379,7 @@ $activeVenues = $db->query("
                                 <a href="course_view.php?id=<?php echo $course['CourseID']; ?>" class="list-group-item list-group-item-action">
                                     <div class="d-flex w-100 justify-content-between align-items-center">
                                         <div>
-                                            <h6 class="mb-1"><?php echo htmlspecialchars($course['CourseName']); ?></h6>
+                                            <h3 class="h6 mb-1"><?php echo htmlspecialchars($course['CourseName']); ?></h3>
                                             <small class="text-body-secondary">Course ID: <?php echo htmlspecialchars($course['CourseID']); ?></small>
                                         </div>
                                         <span class="badge bg-primary rounded-pill"><?php echo $course['class_count']; ?> classes</span>
@@ -396,7 +396,7 @@ $activeVenues = $db->query("
             <div class="col-md-6">
                 <div class="card h-100">
                     <div class="card-header bg-warning-subtle">
-                        <h5 class="mb-0"><i class="bi bi-building-check"></i> Most Active Venues</h5>
+                        <h2 class="h5 mb-0"><i class="bi bi-building-check" aria-hidden="true"></i> Most Active Venues</h2>
                     </div>
                     <div class="card-body">
                         <?php if (empty($activeVenues)) : ?>
@@ -407,7 +407,7 @@ $activeVenues = $db->query("
                                 <div class="list-group-item">
                                     <div class="d-flex w-100 justify-content-between align-items-center">
                                         <div>
-                                            <h6 class="mb-1"><?php echo htmlspecialchars($venue['VenueName']); ?></h6>
+                                            <h3 class="h6 mb-1"><?php echo htmlspecialchars($venue['VenueName']); ?></h3>
                                             <small class="text-body-secondary">
                                                 <i class="bi bi-geo-alt"></i> <?php echo htmlspecialchars($venue['City'] ?? ''); ?>
                                                 <?php if ($venue['StateProvince']) :
@@ -429,7 +429,7 @@ $activeVenues = $db->query("
         <!-- Quick Actions -->
         <div class="card mt-4">
             <div class="card-header bg-secondary-subtle">
-                <h5 class="mb-0"><i class="bi bi-lightning-charge"></i> Quick Actions</h5>
+                <h2 class="h5 mb-0"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Quick Actions</h2>
             </div>
             <div class="card-body">
                 <div class="d-flex gap-2 flex-wrap">

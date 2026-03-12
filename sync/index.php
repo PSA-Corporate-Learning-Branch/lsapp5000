@@ -103,7 +103,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="col-lg-6">
                     <div class="card mb-4">
                         <div class="card-header">
-                            <h5 class="mb-0">📁 File Upload</h5>
+                            <h2 class="h5 mb-0">📁 File Upload</h2>
                         </div>
                         <div class="card-body">
                             <form method="post" enctype="multipart/form-data">
@@ -136,7 +136,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="col-lg-6">
                     <div class="card mb-4">
                         <div class="card-header">
-                            <h5 class="mb-0">📊 File Status</h5>
+                            <h2 class="h5 mb-0">📊 File Status</h2>
                         </div>
                         <div class="card-body">
                             <div class="table-responsive">
@@ -178,7 +178,7 @@ include __DIR__ . '/../includes/header.php';
                                             <td><small>Intermediate CSV</small></td>
                                             <td>
                                                 <?php if ($intermediateExists) : ?>
-                                                    <span class="badge bg-info">📄 Generated</span>
+                                                    <span class="badge bg-info-subtle text-info-emphasis">📄 Generated</span>
                                                 <?php else : ?>
                                                     <span class="badge bg-secondary">⏳ Pending</span>
                                                 <?php endif; ?>
@@ -197,7 +197,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- Processing Workflow -->
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0">⚙️ Manual Processing (Optional)</h5>
+                    <h2 class="h5 mb-0">⚙️ Manual Processing (Optional)</h2>
                     <small class="text-body-secondary">Upload automatically runs complete workflow. Use these for manual runs only.</small>
                 </div>
                 <div class="card-body">
@@ -209,7 +209,7 @@ include __DIR__ . '/../includes/header.php';
                                     <div class="mb-3">
                                         <span class="display-6">1️⃣</span>
                                     </div>
-                                    <h6 class="card-title">Stage 1: Process CSV Files</h6>
+                                    <h3 class="h6 card-title">Stage 1: Process CSV Files</h3>
                                     <p class="card-text small">
                                         Merge keywords and catalog data, filter courses, create intermediate CSV
                                     </p>
@@ -237,7 +237,7 @@ include __DIR__ . '/../includes/header.php';
                                     <div class="mb-3">
                                         <span class="display-6">2️⃣</span>
                                     </div>
-                                    <h6 class="card-title">Stage 2: Synchronize Database</h6>
+                                    <h3 class="h6 card-title">Stage 2: Synchronize Database</h3>
                                     <p class="card-text small">
                                         Update course database with new and modified courses
                                     </p>
@@ -265,7 +265,7 @@ include __DIR__ . '/../includes/header.php';
                                     <div class="mb-3">
                                         <span class="display-6">⚡</span>
                                     </div>
-                                    <h6 class="card-title">Complete Workflow</h6>
+                                    <h3 class="h6 card-title">Complete Workflow</h3>
                                     <p class="card-text small">
                                         Run both stages sequentially in one operation
                                     </p>
@@ -293,7 +293,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="mt-4">
                 <div class="card">
                     <div class="card-header">
-                        <h5 class="mb-0">📋 Recent Log Files</h5>
+                        <h2 class="h5 mb-0">📋 Recent Log Files</h2>
                     </div>
                     <div class="card-body">
                         <?php

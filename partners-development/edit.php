@@ -106,7 +106,7 @@ include __DIR__ . '/../includes/header.php';
                         <?= csrfField() ?>
                         <input type="hidden" name="id" value="<?= $partner['id'] ?>">
 
-                        <h6 class="text-body-secondary mb-3">Partner Information</h6>
+                        <h2 class="h6 text-body-secondary mb-3">Partner Information</h2>
 
                         <div class="mb-3">
                             <label for="name" class="form-label">Partner Name <span class="text-danger">*</span></label>
@@ -142,7 +142,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
 
                         <hr>
-                        <h6 class="text-body-secondary mb-3">Contact Information</h6>
+                        <h2 class="h6 text-body-secondary mb-3">Contact Information</h2>
 
                         <div class="row mb-3">
                             <div class="col-md-6">
@@ -166,7 +166,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if (!empty($linkedCourses)) : ?>
                 <div class="card mt-3">
                     <div class="card-header">
-                        <h6 class="mb-0">Linked Courses <span class="badge text-bg-secondary"><?= count($linkedCourses) ?></span></h6>
+                        <h2 class="h6 mb-0">Linked Courses <span class="badge text-bg-secondary"><?= count($linkedCourses) ?></span></h2>
                     </div>
                     <ul class="list-group list-group-flush">
                         <?php foreach ($linkedCourses as $course) : ?>

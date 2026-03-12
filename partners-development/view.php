@@ -54,7 +54,7 @@ include __DIR__ . '/../includes/header.php';
                 <!-- Partner Details -->
                 <div class="col-md-6">
                     <div class="card">
-                        <div class="card-header"><h5 class="mb-0">Partner Details</h5></div>
+                        <div class="card-header"><h2 class="h5 mb-0">Partner Details</h2></div>
                         <div class="card-body">
                             <dl class="mb-0">
                                 <dt>Status</dt>
@@ -82,7 +82,7 @@ include __DIR__ . '/../includes/header.php';
 
                     <?php if ($partner['contact_name'] || $partner['contact_email']) : ?>
                         <div class="card mt-3">
-                            <div class="card-header"><h5 class="mb-0">Contact</h5></div>
+                            <div class="card-header"><h2 class="h5 mb-0">Contact</h2></div>
                             <div class="card-body">
                                 <?php if ($partner['contact_name']) : ?>
                                     <p class="mb-1"><strong><?= htmlspecialchars($partner['contact_name']) ?></strong></p>
@@ -99,7 +99,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="col-md-6">
                     <div class="card">
                         <div class="card-header">
-                            <h5 class="mb-0">Associated Courses <span class="badge text-bg-secondary"><?= count($courses) ?></span></h5>
+                            <h2 class="h5 mb-0">Associated Courses <span class="badge text-bg-secondary"><?= count($courses) ?></span></h2>
                         </div>
                         <?php if (empty($courses)) : ?>
                             <div class="card-body">

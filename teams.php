@@ -93,7 +93,7 @@ include 'includes/header.php';
         <!-- Sidebar -->
         <div class="col-lg-2">
             <div class="card sticky-top z-0 overflow-hidden" style="top: 65px; max-width: 310px;">
-                <h5 class="card-header">Teams</h5>
+                <h2 class="h5 card-header">Teams</h2>
                 <ul class="list-group list-group-flush">
                     <?php foreach ($teams as $team) : ?>
                         <?php if (!$team['is_branch'] || $team['id'] === 'ExecutiveDirector') {

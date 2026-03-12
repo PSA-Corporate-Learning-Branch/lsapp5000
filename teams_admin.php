@@ -140,7 +140,7 @@ include 'includes/header.php';
                 <!-- View Members -->
                 <div class="card mb-4">
                     <div class="card-header">
-                        <h5 class="mb-0">Members of <?= htmlspecialchars($viewTeam['name']) ?></h5>
+                        <h2 class="h5 mb-0">Members of <?= htmlspecialchars($viewTeam['name']) ?></h2>
                     </div>
                     <div class="card-body p-0">
                         <?php if (empty($viewMembers)) : ?>
@@ -190,7 +190,7 @@ include 'includes/header.php';
                 <!-- Edit Team Form -->
                 <div class="card mb-4">
                     <div class="card-header">
-                        <h5 class="mb-0">Edit Team</h5>
+                        <h2 class="h5 mb-0">Edit Team</h2>
                     </div>
                     <div class="card-body">
                         <form method="post">
@@ -233,7 +233,7 @@ include 'includes/header.php';
                 <!-- Teams List -->
                 <div class="card mb-4">
                     <div class="card-header">
-                        <h5 class="mb-0">All Teams</h5>
+                        <h2 class="h5 mb-0">All Teams</h2>
                     </div>
                     <div class="card-body p-0">
                         <table class="table table-hover mb-0">
@@ -283,7 +283,7 @@ include 'includes/header.php';
                 <!-- Add New Team -->
                 <div class="card">
                     <div class="card-header">
-                        <h5 class="mb-0">Add New Team</h5>
+                        <h2 class="h5 mb-0">Add New Team</h2>
                     </div>
                     <div class="card-body">
                         <form method="post">

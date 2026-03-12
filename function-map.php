@@ -156,7 +156,7 @@ include 'includes/header.php';
         <div class="col-lg-4 col-xl-3">
             <?php foreach ($categories as $catName => $catFunctions) : ?>
                 <div class="mb-3">
-                    <h6 class="text-body-secondary text-uppercase small fw-bold mb-2"><?= htmlspecialchars($catName) ?></h6>
+                    <h2 class="h6 text-body-secondary text-uppercase small fw-bold mb-2"><?= htmlspecialchars($catName) ?></h2>
                     <div class="d-flex flex-column gap-1">
                         <?php foreach ($catFunctions as $fn) : ?>
                             <a href="<?= $base ?>/function-map.php?id=<?= $fn['id'] ?>"
@@ -178,7 +178,7 @@ include 'includes/header.php';
             <?php if (isset($_GET['new']) && isSuperUser()) : ?>
                 <!-- Create Function Form -->
                 <div class="card">
-                    <div class="card-header"><h5 class="mb-0">Add New Function</h5></div>
+                    <div class="card-header"><h2 class="h5 mb-0">Add New Function</h2></div>
                     <div class="card-body">
                         <form method="post">
                             <?= csrfField() ?>
@@ -216,7 +216,7 @@ include 'includes/header.php';
             <?php elseif ($editFunction) : ?>
                 <!-- Edit Function Form -->
                 <div class="card">
-                    <div class="card-header"><h5 class="mb-0">Edit Function</h5></div>
+                    <div class="card-header"><h2 class="h5 mb-0">Edit Function</h2></div>
                     <div class="card-body">
                         <form method="post">
                             <?= csrfField() ?>
@@ -260,7 +260,7 @@ include 'includes/header.php';
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
                                 <div class="text-body-secondary small text-uppercase"><?= htmlspecialchars($selectedFunction['category']) ?></div>
-                                <h4 class="mb-0"><?= htmlspecialchars($selectedFunction['name']) ?></h4>
+                                <h2 class="h4 mb-0"><?= htmlspecialchars($selectedFunction['name']) ?></h2>
                             </div>
                             <?php if (isSuperUser()) : ?>
                                 <div class="d-flex gap-2">
@@ -283,7 +283,7 @@ include 'includes/header.php';
                     <?php endif; ?>
 
                     <div class="card-body">
-                        <h6 class="mb-3">Assigned People <span class="badge text-bg-secondary"><?= count($assignedPeople) ?></span></h6>
+                        <h3 class="h6 mb-3">Assigned People <span class="badge text-bg-secondary"><?= count($assignedPeople) ?></span></h3>
 
                         <?php if (empty($assignedPeople)) : ?>
                             <p class="text-body-secondary">No one is assigned to this function.</p>

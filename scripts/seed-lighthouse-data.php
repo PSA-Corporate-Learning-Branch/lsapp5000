@@ -124,8 +124,8 @@ $db->exec("INSERT INTO courses_people (CourseID, Role, IDIR, Date)
     VALUES ('COURSE002', 'Instructor', 'jsmith', '2024-02-01')");
 echo "  Created course-people associations\n";
 
-// Create a change request
-$changeId = 'CHG-' . date('Ymd') . '-001';
+// Create a change request (static ID for audit scripts)
+$changeId = 'CHG-TEST-001';
 $db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, date_created)
     VALUES ('$changeId', 'COURSE001', 'Content Update', 'Update module 3 slides to reflect new policy changes from April 2024.', 'Minor', 'In Progress', 'lighthouse-user', $now)");
 
@@ -138,6 +138,30 @@ $db->exec("INSERT INTO courses_changes_timeline (changeid, field, previous_value
     VALUES ('$changeId', 'progress', 'Not Started', 'In Progress', 'lighthouse-user', $now)");
 echo "  Created sample change request with comments\n";
 
+// Create development partners
+$db->exec("INSERT INTO development_partners (id, status, type, name, description, url, contact_name, contact_email)
+    VALUES (1, 'active', 'development', 'Test Development Partner', 'A sample development partner for accessibility testing.', 'https://example.gov.bc.ca', 'Pat Taylor', 'pat.taylor@example.gov.bc.ca')");
+$db->exec("INSERT INTO courses_development_partners (course_id, development_partner_id)
+    VALUES ('COURSE001', 1)");
+echo "  Created sample development partner\n";
+
+// Create functions for the functional map
+$db->exec("INSERT INTO functions (id, category, name, description)
+    VALUES (1, 'Facilitation', 'Course Delivery', 'Deliver in-person and virtual training sessions')");
+$db->exec("INSERT INTO functions_people (function_id, person_id)
+    VALUES (1, 'jsmith')");
+echo "  Created sample function\n";
+
+// Add a team member (people.Role must match teams.id)
+$db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Title, Director)
+    VALUES ('teamlead', 'Operations', 'Team Lead User', 'teamlead@example.gov.bc.ca', 'Active', 'Operations Lead', '1')");
+echo "  Created team member for teams page\n";
+
+// Create a requested course
+$db->exec("INSERT INTO courses (CourseID, Status, CourseName, CourseShort, CourseDescription, Featured, RequestedBy)
+    VALUES ('COURSE-REQ1', 'Requested', 'Requested Test Course', 'Req Test', 'A course request for accessibility testing.', 'No', 'lighthouse-user')");
+echo "  Created sample requested course\n";
+
 // Rebuild FTS index
 echo "\nRebuilding full-text search index...\n";
 $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('rebuild')");
@@ -147,10 +171,11 @@ echo "\n" . str_repeat('=', 60) . "\n";
 echo "Lighthouse database seeding complete!\n";
 echo "Database: $dbFile\n";
 echo "\nTest data includes:\n";
-echo "  - 3 people (including lighthouse-user for auth)\n";
+echo "  - 4 people (including lighthouse-user for auth, team member)\n";
 echo "  - 2 venues\n";
-echo "  - 2 partners\n";
+echo "  - 2 partners + 1 development partner\n";
 echo "  - 2 platforms\n";
-echo "  - 3 courses\n";
+echo "  - 4 courses (3 active + 1 requested)\n";
 echo "  - 4 classes (3 upcoming, 1 past)\n";
 echo "  - 1 change request with comments\n";
+echo "  - 1 function with person assignment\n";

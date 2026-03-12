@@ -195,7 +195,7 @@ include 'includes/header.php';
                         <div class="col-md-6">
                             <div class="card bg-body-tertiary-subtle mb-4">
                                 <div class="card-header">
-                                    <h5 class="mb-0">Basic Information</h5>
+                                    <h2 class="h5 mb-0">Basic Information</h2>
                                 </div>
                                 <div class="card-body">
                                     <div class="mb-3">
@@ -293,7 +293,7 @@ include 'includes/header.php';
                             
                             <div class="card bg-body-tertiary-subtle mb-4">
                                 <div class="card-header">
-                                    <h5 class="mb-0">Course Details</h5>
+                                    <h2 class="h5 mb-0">Course Details</h2>
                                 </div>
                                 <div class="card-body">
                                     <div class="row">
@@ -350,7 +350,7 @@ include 'includes/header.php';
                         <div class="col-md-6">
                             <div class="card bg-body-tertiary-subtle mb-4">
                                 <div class="card-header">
-                                    <h5 class="mb-0">Course Content</h5>
+                                    <h2 class="h5 mb-0">Course Content</h2>
                                 </div>
                                 <div class="card-body">
                                     <div class="mb-3">
@@ -385,7 +385,7 @@ include 'includes/header.php';
                             
                             <div class="card bg-body-tertiary-subtle mb-4">
                                 <div class="card-header">
-                                    <h5 class="mb-0">Request Information</h5>
+                                    <h2 class="h5 mb-0">Request Information</h2>
                                 </div>
                                 <div class="card-body">
                                     <div class="mb-3">
