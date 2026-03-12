@@ -12,6 +12,7 @@ $audiences = $_GET['audiences'] ?? [];
 $delivery = $_GET['delivery'] ?? [];
 $status = $_GET['status'] ?? ['Active'];
 $hubInclude = $_GET['hub_include'] ?? '';
+$partners = $_GET['partners'] ?? [];
 $sortColumn = $_GET['sort'] ?? 'CourseName';
 $sortDir = $_GET['dir'] ?? 'asc';
 
@@ -27,6 +28,9 @@ if (!is_array($delivery)) {
 }
 if (!is_array($status)) {
     $status = [];
+}
+if (!is_array($partners)) {
+    $partners = [];
 }
 
 // Whitelist sortable columns
@@ -68,6 +72,12 @@ while ($row = $stmt->fetch()) {
     if (!empty(trim($row['Method']))) {
         $deliveryOptions[] = trim($row['Method']);
     }
+}
+
+$partnerOptions = [];
+$stmt = $db->query("SELECT p.id, p.name FROM partners p INNER JOIN courses c ON c.LearningHubPartner = p.id GROUP BY p.id ORDER BY p.name");
+while ($row = $stmt->fetch()) {
+    $partnerOptions[] = $row;
 }
 
 // Build base query parts
@@ -159,6 +169,16 @@ if (!empty($delivery)) {
     $query .= " AND (" . implode(' OR ', $deliveryConditions) . ")";
 }
 
+// Add partner filters
+if (!empty($partners)) {
+    $partnerConditions = [];
+    foreach ($partners as $index => $partnerId) {
+        $partnerConditions[] = "LearningHubPartner = :partner$index";
+        $params[":partner$index"] = $partnerId;
+    }
+    $query .= " AND (" . implode(' OR ', $partnerConditions) . ")";
+}
+
 // Add HubInclude filter
 if ($hubInclude === 'yes') {
     $query .= " AND HUBInclude = 'Yes'";
@@ -228,8 +248,8 @@ include 'includes/header.php';
                     </div>
 
                     <!-- Status -->
-                    <div class="mb-3">
-                        <h3 class="h6 fw-semibold mb-2">Status</h3>
+                    <details class="mb-3" open>
+                        <summary class="h6 fw-semibold mb-2">Status</summary>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="status[]" value="Active"
                                    id="status_active" <?= in_array('Active', $status) ? 'checked' : '' ?>>
@@ -250,43 +270,11 @@ include 'includes/header.php';
                                    id="hub_include" <?= $hubInclude === 'yes' ? 'checked' : '' ?>>
                             <label class="form-check-label" for="hub_include">LearningHUB</label>
                         </div>
-                    </div>
-
-                    <!-- Delivery Method -->
-                    <div class="mb-3">
-                        <h3 class="h6 fw-semibold mb-2">Delivery Method</h3>
-                        <?php foreach ($deliveryOptions as $method) : ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="delivery[]"
-                                   value="<?= htmlspecialchars($method) ?>"
-                                   id="delivery_<?= md5($method) ?>"
-                                   <?= in_array($method, $delivery) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="delivery_<?= md5($method) ?>">
-                                <?= htmlspecialchars($method) ?>
-                            </label>
-                        </div>
-                        <?php endforeach; ?>
-                    </div>
-
-                    <!-- Audience -->
-                    <div class="mb-3">
-                        <h3 class="h6 fw-semibold mb-2">Audience</h3>
-                        <?php foreach ($audienceOptions as $audience) : ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="audiences[]"
-                                   value="<?= htmlspecialchars($audience) ?>"
-                                   id="audience_<?= md5($audience) ?>"
-                                   <?= in_array($audience, $audiences) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="audience_<?= md5($audience) ?>">
-                                <?= htmlspecialchars($audience) ?>
-                            </label>
-                        </div>
-                        <?php endforeach; ?>
-                    </div>
+                    </details>
 
                     <!-- Topics -->
-                    <div class="mb-3">
-                        <h3 class="h6 fw-semibold mb-2">Topics</h3>
+                    <details class="mb-3" <?= !empty($topics) ? 'open' : '' ?>>
+                        <summary class="h6 fw-semibold mb-2">Topics</summary>
                         <?php foreach ($topicOptions as $topic) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="topics[]"
@@ -298,7 +286,55 @@ include 'includes/header.php';
                             </label>
                         </div>
                         <?php endforeach; ?>
-                    </div>
+                    </details>
+
+                    <!-- Delivery Method -->
+                    <details class="mb-3" <?= !empty($delivery) ? 'open' : '' ?>>
+                        <summary class="h6 fw-semibold mb-2">Delivery Method</summary>
+                        <?php foreach ($deliveryOptions as $method) : ?>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="delivery[]"
+                                   value="<?= htmlspecialchars($method) ?>"
+                                   id="delivery_<?= md5($method) ?>"
+                                   <?= in_array($method, $delivery) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="delivery_<?= md5($method) ?>">
+                                <?= htmlspecialchars($method) ?>
+                            </label>
+                        </div>
+                        <?php endforeach; ?>
+                    </details>
+
+                    <!-- Audience -->
+                    <details class="mb-3" <?= !empty($audiences) ? 'open' : '' ?>>
+                        <summary class="h6 fw-semibold mb-2">Audience</summary>
+                        <?php foreach ($audienceOptions as $audience) : ?>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="audiences[]"
+                                   value="<?= htmlspecialchars($audience) ?>"
+                                   id="audience_<?= md5($audience) ?>"
+                                   <?= in_array($audience, $audiences) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="audience_<?= md5($audience) ?>">
+                                <?= htmlspecialchars($audience) ?>
+                            </label>
+                        </div>
+                        <?php endforeach; ?>
+                    </details>
+
+                    <!-- Learning Partner -->
+                    <details class="mb-3" <?= !empty($partners) ? 'open' : '' ?>>
+                        <summary class="h6 fw-semibold mb-2">Learning Partner</summary>
+                        <?php foreach ($partnerOptions as $partner) : ?>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="partners[]"
+                                   value="<?= htmlspecialchars($partner['id']) ?>"
+                                   id="partner_<?= $partner['id'] ?>"
+                                   <?= in_array((string)$partner['id'], $partners) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="partner_<?= $partner['id'] ?>">
+                                <?= htmlspecialchars($partner['name']) ?>
+                            </label>
+                        </div>
+                        <?php endforeach; ?>
+                    </details>
 
                     <div class="d-flex gap-1">
                         <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Apply</button>

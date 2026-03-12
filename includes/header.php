@@ -64,11 +64,7 @@ $base = APP_BASE_PATH;
                     </li>
                     <li class="nav-item">
                         <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'upcoming_classes.php' ? 'active' : '' ?>"
-                           href="<?= $base ?>/upcoming_classes.php">Upcoming</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'classes_past.php' ? 'active' : '' ?>"
-                           href="<?= $base ?>/classes_past.php">Past</a>
+                           href="<?= $base ?>/upcoming_classes.php">Classes</a>
                     </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
