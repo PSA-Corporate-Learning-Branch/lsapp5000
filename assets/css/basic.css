@@ -1,0 +1,24 @@
+/**
+ * Theme Name:        LearningHUB
+ * Theme URI:         https://learningcentre.gwww.gov.bc.ca/learninghub/
+ * Description:       A simple classic custom theme for LearningHUB.
+ * Version:           1.0.1
+ * Author:            Nori Sinclair (primarily) & Allan Haggett
+ * License:           Apache
+ */
+
+
+@font-face {
+    src: url(../fonts/bc-sans/BCSans-Regular.woff2) format("woff2"),
+        url(../fonts/bc-sans/BCSans-Regular.woff) format("woff");
+    font-weight: 400;
+    font-style: normal;
+    font-family: "BCSans";
+    font-display: swap;
+}
+
+html,body {
+    font-family: "BCSans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+}

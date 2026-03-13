@@ -14,7 +14,7 @@ $base = APP_BASE_PATH;
     <title><?= isset($page_title) ? htmlspecialchars($page_title) . ' - PSA Corporate Learning Branch - Kepler' : 'PSA Corporate Learning Branch - Kepler' ?></title>
     <link href="<?= $base ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= $base ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
-    <!-- <link href="<?= $base ?>/assets/css/style.css" rel="stylesheet"> -->
+    <link href="<?= $base ?>/assets/css/basic.css" rel="stylesheet">
     <script src="<?= $base ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script>
         // CSRF token helper for AJAX requests
@@ -148,7 +148,6 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/elm-audit.php">Learning System Audit</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/open-access-code-manager.php">Open Access Code Manager</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/external-mailing-list.php">Weekly Stats Update</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/emails/">Email Templates</a></li>
                             <li><hr class="dropdown-divider"></li>
                         </ul>
                     </li>
