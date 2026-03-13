@@ -1,0 +1,253 @@
+<?php
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/db_connection.php';
+
+requireAuth(true);
+
+$base = APP_BASE_PATH;
+$authUser = getCurrentUser();
+$userIdir = $authUser['IDIR'] ?? '';
+
+// Handle claim action
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'] ?? '')) {
+    $action = $_POST['action'] ?? '';
+
+    if ($action === 'claim' && $userIdir) {
+        $classId = $_POST['ClassID'] ?? '';
+        if ($classId) {
+            $stmt = $db->prepare("UPDATE classes SET Assigned = ? WHERE ClassID = ?");
+            $stmt->execute([$userIdir, $classId]);
+        }
+    }
+
+    header('Location: ' . $base . '/admin.php');
+    exit;
+}
+
+// New Class Service Requests — classes with Status = 'Requested'
+$requestedClasses = $db->query("
+    SELECT cl.ClassID, cl.CourseName, cl.CourseID, cl.StartDate, cl.VenueCity, cl.Assigned
+    FROM classes cl
+    WHERE cl.Status = 'Requested'
+    ORDER BY cl.StartDate ASC
+")->fetchAll();
+
+// Pending Class Changes — service requests with Status = 'Pending'
+$upcomingDays = 7;
+$allPending = $db->query("
+    SELECT cc.creqID, cc.ClassID, cc.CourseName, cc.StartDate, cc.City,
+           cc.DateRequested, cc.RequestedBy, cc.Request, cc.RequestType, cc.Scheduled
+    FROM classes_changes cc
+    WHERE cc.Status = 'Pending'
+    ORDER BY cc.Scheduled ASC, cc.DateRequested ASC
+")->fetchAll();
+
+$pendingChanges = [];
+$upcomingChanges = [];
+
+foreach ($allPending as $change) {
+    if (!empty($change['Scheduled'])) {
+        $daysAway = (int)((strtotime($change['Scheduled']) - time()) / 86400);
+        if ($daysAway > $upcomingDays) {
+            $upcomingChanges[] = $change;
+            continue;
+        }
+    }
+    $pendingChanges[] = $change;
+}
+
+$page_title = 'Admin Dashboard';
+require_once 'includes/header.php';
+?>
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+            <h2 class="h5 mb-3">Admin Dashboard</h2>
+            <p class="text-body-secondary small mb-4">Manage incoming class service requests and pending class changes.</p>
+
+            <div class="mb-3">
+                <h6 class="text-body-secondary text-uppercase small">Summary</h6>
+                <ul class="list-unstyled small">
+                    <li class="d-flex justify-content-between mb-1">
+                        <span>New Class Requests</span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedClasses) ?></span>
+                    </li>
+                    <li class="d-flex justify-content-between mb-1">
+                        <span>Pending Changes</span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($pendingChanges) ?></span>
+                    </li>
+                    <li class="d-flex justify-content-between mb-1">
+                        <span>Upcoming Changes</span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($upcomingChanges) ?></span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col p-4">
+            <h1 class="h3 mb-4">Admin Dashboard</h1>
+
+            <!-- New Class Service Requests -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h2 class="h6 mb-0">
+                        New Class Service Requests
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedClasses) ?></span>
+                    </h2>
+                </div>
+                <?php if (empty($requestedClasses)) : ?>
+                    <div class="card-body">
+                        <p class="text-body-secondary mb-0">No new class service requests.</p>
+                    </div>
+                <?php else : ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Claimed</th>
+                                    <th>Date</th>
+                                    <th>Course</th>
+                                    <th>City</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($requestedClasses as $cls) : ?>
+                                    <tr>
+                                        <td>
+                                            <?php if (empty($cls['Assigned']) || $cls['Assigned'] === 'Unassigned') : ?>
+                                                <form method="post" action="<?= $base ?>/admin.php">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="action" value="claim">
+                                                    <input type="hidden" name="ClassID" value="<?= htmlspecialchars($cls['ClassID']) ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Claim</button>
+                                                </form>
+                                            <?php else : ?>
+                                                <a href="<?= $base ?>/person_view.php?id=<?= urlencode($cls['Assigned']) ?>"><?= htmlspecialchars($cls['Assigned']) ?></a>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-nowrap">
+                                            <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>">
+                                                <?= !empty($cls['StartDate']) ? date('M j, Y', strtotime($cls['StartDate'])) : 'TBD' ?>
+                                            </a>
+                                        </td>
+                                        <td>
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($cls['CourseID']) ?>">
+                                                <?= htmlspecialchars($cls['CourseName'] ?: 'Unknown') ?>
+                                            </a>
+                                        </td>
+                                        <td><?= htmlspecialchars($cls['VenueCity'] ?: '') ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Pending Class Changes -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h2 class="h6 mb-0">
+                        Pending Class Changes
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($pendingChanges) ?></span>
+                    </h2>
+                </div>
+                <?php if (empty($pendingChanges)) : ?>
+                    <div class="card-body">
+                        <p class="text-body-secondary mb-0">No pending class changes.</p>
+                    </div>
+                <?php else : ?>
+                    <div class="list-group list-group-flush">
+                        <?php foreach ($pendingChanges as $change) :
+                            $urgency = 'secondary';
+                            $actionLabel = '';
+                            if (!empty($change['Scheduled'])) {
+                                $daysAway = (int)((strtotime($change['Scheduled']) - time()) / 86400);
+                                $actionLabel = date('M j', strtotime($change['Scheduled']));
+                                if ($daysAway <= 0) {
+                                    $urgency = 'danger';
+                                } elseif ($daysAway <= $upcomingDays) {
+                                    $urgency = 'warning';
+                                }
+                            }
+                            if ($change['RequestType'] === 'Cancel') {
+                                $urgency = 'danger';
+                            }
+                            ?>
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($change['ClassID']) ?>">
+                                        <?= !empty($change['StartDate']) ? date('M j', strtotime($change['StartDate'])) : '' ?>
+                                        <?= htmlspecialchars($change['CourseName'] ?: '') ?>
+                                        <?= !empty($change['City']) ? 'in ' . htmlspecialchars($change['City']) : '' ?>
+                                    </a>
+                                    <?php if ($actionLabel) : ?>
+                                        <small class="text-<?= $urgency ?>-emphasis fw-semibold text-nowrap ms-2">Action: <?= $actionLabel ?></small>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="alert alert-<?= $urgency ?>-subtle mb-1 p-2">
+                                    <?php if ($change['RequestType']) : ?>
+                                        <strong><?= htmlspecialchars($change['RequestType']) ?></strong>
+                                    <?php endif; ?>
+                                    <?= htmlspecialchars($change['Request'] ?: '') ?>
+                                </div>
+                                <small class="text-body-secondary">
+                                    Requested <?= !empty($change['DateRequested']) ? date('M j', strtotime($change['DateRequested'])) : '' ?>
+                                    by <a href="<?= $base ?>/person_view.php?id=<?= urlencode($change['RequestedBy'] ?? '') ?>"><?= htmlspecialchars($change['RequestedBy'] ?: 'Unknown') ?></a>
+                                </small>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Upcoming Class Changes -->
+            <?php if (!empty($upcomingChanges)) : ?>
+                <details class="mb-4">
+                    <summary class="h6 mb-2">
+                        Upcoming Class Changes
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($upcomingChanges) ?></span>
+                    </summary>
+                    <div class="card mt-2">
+                        <div class="list-group list-group-flush">
+                            <?php foreach ($upcomingChanges as $change) :
+                                $alertClass = 'secondary';
+                                if ($change['RequestType'] === 'Cancel') {
+                                    $alertClass = 'danger';
+                                }
+                                ?>
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-start mb-1">
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($change['ClassID']) ?>">
+                                            <?= !empty($change['StartDate']) ? date('M j', strtotime($change['StartDate'])) : '' ?>
+                                            <?= htmlspecialchars($change['CourseName'] ?: '') ?>
+                                            <?= !empty($change['City']) ? 'in ' . htmlspecialchars($change['City']) : '' ?>
+                                        </a>
+                                        <small class="text-body-secondary text-nowrap ms-2">
+                                            Action: <?= date('M j', strtotime($change['Scheduled'])) ?>
+                                        </small>
+                                    </div>
+                                    <div class="alert alert-<?= $alertClass ?>-subtle mb-1 p-2">
+                                        <?php if ($change['RequestType']) : ?>
+                                            <strong><?= htmlspecialchars($change['RequestType']) ?></strong>
+                                        <?php endif; ?>
+                                        <?= htmlspecialchars($change['Request'] ?: '') ?>
+                                    </div>
+                                    <small class="text-body-secondary">
+                                        Requested <?= !empty($change['DateRequested']) ? date('M j', strtotime($change['DateRequested'])) : '' ?>
+                                        by <a href="<?= $base ?>/person_view.php?id=<?= urlencode($change['RequestedBy'] ?? '') ?>"><?= htmlspecialchars($change['RequestedBy'] ?: 'Unknown') ?></a>
+                                    </small>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </details>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<?php require_once 'includes/footer.php'; ?>

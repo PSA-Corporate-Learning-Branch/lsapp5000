@@ -67,6 +67,9 @@ const PAGES = [
     { path: '/emails/template_edit.php?slug=partner-request-team-notify', name: 'Email Template Edit' },
     { path: '/emails/log.php', name: 'Email Log' },
 
+    // Admin Dashboard
+    { path: '/admin.php', name: 'Admin Dashboard' },
+
     // Audit Log (admin)
     { path: '/audit/', name: 'Audit Log' },
 
