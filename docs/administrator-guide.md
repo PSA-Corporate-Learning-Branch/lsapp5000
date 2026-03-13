@@ -353,6 +353,22 @@ ORDER BY courses DESC;
 - Check for encoding issues (use UTF-8)
 - Review error logs in sync history
 
+## Email Notifications
+
+The system sends email notifications when key events occur, such as partner requests and approvals. Emails are sent through the BC Government's Common Hosted Email Service (CHES).
+
+### Managing Templates
+
+Navigate to **Admin > Email Templates** to view and edit notification templates.
+
+- **Template list** — grouped by event trigger, shows send count and last sent date
+- **Template editor** — edit subject, HTML/text body, recipient type, and active status
+- **Email log** — searchable history of all sent, failed, and skipped emails
+
+Templates use `{{placeholder}}` tokens that are replaced with actual values when the email is sent. Each template can be deactivated without deleting it.
+
+For technical details, see [Email Notifications](email-notifications.md).
+
 ## Getting Help
 
 For technical issues or access requests, contact:

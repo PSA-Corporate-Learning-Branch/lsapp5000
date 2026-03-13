@@ -2,7 +2,7 @@
 
 This guide covers setting up a local development environment using Podman containers, code quality tools, and contributing to the Course Management System.
 
-For a native (non-container) setup, see [development-guide-native.md](development-guide-native.md).
+For a native (non-container) setup, see [development-native.md](development-native.md).
 
 ## Prerequisites
 

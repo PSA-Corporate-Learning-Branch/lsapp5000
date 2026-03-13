@@ -1,0 +1,34 @@
+# Documentation
+
+LSApp Course Management System documentation.
+
+## Guides
+
+| Document | Audience | Description |
+|----------|----------|-------------|
+| [Administrator Guide](administrator-guide.md) | End users, admins | Using the app: courses, classes, people, change requests, sync |
+| [Deployment](deployment.md) | DevOps, sysadmins | Container, IIS, Apache, and Nginx deployment instructions |
+| [Development](development.md) | Developers | Container-based dev setup, code quality tools, project structure |
+| [Development (Native)](development-native.md) | Developers | Local PHP dev setup without containers |
+| [Testing](testing.md) | Developers | PHPUnit setup, running tests, test structure, CI/CD |
+| [Email Notifications](email-notifications.md) | Developers, admins | CHES email integration, templates, admin UI, adding new events |
+
+## Assessments and Reports
+
+Strategic evaluations, migration plans, and architectural analyses. These documents capture decisions and trade-offs considered during the project.
+
+| Document | Date | Description |
+|----------|------|-------------|
+| [Executive Report](assessments/executive-report.md) | Jan 2026 | Modernization rationale: legacy LSApp vs lsapp5000 |
+| [Technical Addendum](assessments/technical-addendum.md) | Jan 2026 | Architecture deep-dive: SQLite, FTS5, security, testing |
+| [MS365 Executive Report](assessments/ms365-executive-report.md) | Jan 2026 | Power Platform migration assessment (not recommended) |
+| [MS365 Technical Addendum](assessments/ms365-technical-addendum.md) | Jan 2026 | SharePoint/Power Apps technical limitations detail |
+| [OpenShift Migration](assessments/openshift-migration.md) | Mar 2026 | Windows Server to BC Gov Private Cloud migration plan |
+| [PostgreSQL Migration](assessments/postgresql-migration.md) | Mar 2026 | SQLite to PostgreSQL migration assessment (optional) |
+| [Development Challenges](assessments/development-challenges.md) | Feb 2026 | Architectural tensions: Git vs CMS vs authoring tools |
+| [ELM XML Import Plan](assessments/elm-xml-import-plan.md) | Mar 2026 | PeopleSoft XML export feature plan (future) |
+
+## Other
+
+- **[screenshots/](screenshots/)** — Application screenshots
+- **[archive/](archive/)** — Superseded documentation
