@@ -18,6 +18,9 @@ $db = new PDO("sqlite:$dbFile");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->exec('PRAGMA foreign_keys = ON');
 
+echo "Creating app_settings table...\n";
+$db->exec("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
+
 echo "Creating email_templates table...\n";
 $db->exec("
     CREATE TABLE IF NOT EXISTS email_templates (

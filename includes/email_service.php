@@ -184,19 +184,33 @@ function logEmailSend(
  * real recipients. The original recipients are noted in the subject line
  * and preserved in the email_log.
  *
- * Configure via config.local.php:
- *   define('CHES_REDIRECT_EMAILS', 'tester@gov.bc.ca, dev@gov.bc.ca');
- *
- * Or environment variable:
- *   CHES_REDIRECT_EMAILS=tester@gov.bc.ca,dev@gov.bc.ca
+ * Checked in order:
+ *   1. Database app_settings table (set via Admin > Email Templates UI)
+ *   2. config.local.php constant CHES_REDIRECT_EMAILS
+ *   3. Environment variable CHES_REDIRECT_EMAILS
  *
  * @return array Empty array if not configured (send normally)
  */
 function getEmailRedirectList(): array
 {
-    $raw = defined('CHES_REDIRECT_EMAILS')
-        ? CHES_REDIRECT_EMAILS
-        : ($_ENV['CHES_REDIRECT_EMAILS'] ?? getenv('CHES_REDIRECT_EMAILS') ?: '');
+    global $db;
+
+    // Check database setting first (set via admin UI)
+    $raw = '';
+    try {
+        $stmt = $db->prepare("SELECT value FROM app_settings WHERE key = ?");
+        $stmt->execute(['email_redirect']);
+        $raw = $stmt->fetchColumn() ?: '';
+    } catch (\Exception $e) {
+        // Table may not exist yet — fall through
+    }
+
+    // Fall back to config constant or env var
+    if (!$raw) {
+        $raw = defined('CHES_REDIRECT_EMAILS')
+            ? CHES_REDIRECT_EMAILS
+            : ($_ENV['CHES_REDIRECT_EMAILS'] ?? getenv('CHES_REDIRECT_EMAILS') ?: '');
+    }
 
     if (!$raw) {
         return [];

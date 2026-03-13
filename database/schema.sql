@@ -553,6 +553,12 @@ CREATE INDEX IF NOT EXISTS idx_course_changes_sync_id ON course_changes(sync_id)
 CREATE INDEX IF NOT EXISTS idx_course_changes_created_at ON course_changes(created_at);
 CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at ON sync_runs(started_at);
 
+-- Application settings (key-value store)
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+
 -- =====================================================
 -- EMAIL NOTIFICATION SYSTEM TABLES
 -- =====================================================

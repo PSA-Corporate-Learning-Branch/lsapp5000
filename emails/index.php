@@ -10,6 +10,29 @@ if (!isSuperUser()) {
 
 $base = APP_BASE_PATH;
 
+// Ensure app_settings table exists
+$db->exec("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
+
+// Handle redirect form
+$redirectMessage = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'set_redirect') {
+    requireCSRFToken();
+    $redirectEmails = trim($_POST['redirect_emails'] ?? '');
+    if ($redirectEmails === '') {
+        $db->prepare("DELETE FROM app_settings WHERE key = ?")->execute(['email_redirect']);
+        $redirectMessage = 'Email redirect cleared. Emails will be sent to actual recipients.';
+    } else {
+        $db->prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)")
+           ->execute(['email_redirect', $redirectEmails]);
+        $redirectMessage = 'Email redirect updated.';
+    }
+}
+
+// Get current redirect setting
+$redirectStmt = $db->prepare("SELECT value FROM app_settings WHERE key = ?");
+$redirectStmt->execute(['email_redirect']);
+$currentRedirect = $redirectStmt->fetchColumn() ?: '';
+
 // Fetch templates grouped by event trigger
 $templates = $db->query("
     SELECT et.*,
@@ -72,6 +95,35 @@ include __DIR__ . '/../includes/header.php';
             <a href="<?= $base ?>/emails/log.php" class="btn btn-outline-secondary btn-sm w-100">
                 <i class="bi bi-journal-text"></i> View Email Log
             </a>
+
+            <hr>
+            <h3 class="h6 mb-2">Test Redirect</h3>
+            <p class="text-body-secondary small mb-2">Divert all outbound emails to these addresses instead of the actual recipients.</p>
+            <?php if ($redirectMessage) : ?>
+                <div class="alert alert-success small py-1 px-2 mb-2"><?= htmlspecialchars($redirectMessage) ?></div>
+            <?php endif; ?>
+            <form method="post" action="<?= $base ?>/emails/<?= $selectedSlug ? '?slug=' . urlencode($selectedSlug) : '' ?>">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="set_redirect">
+                <div class="mb-2">
+                    <label for="redirect_emails" class="form-label small mb-1">Redirect addresses</label>
+                    <input type="text" class="form-control form-control-sm" id="redirect_emails"
+                           name="redirect_emails" placeholder="test@gov.bc.ca, dev@gov.bc.ca"
+                           value="<?= htmlspecialchars($currentRedirect) ?>">
+                    <div class="form-text small">Comma-separated. Clear to resume normal delivery.</div>
+                </div>
+                <button type="submit" class="btn btn-sm <?= $currentRedirect ? 'btn-warning' : 'btn-outline-secondary' ?> w-100">
+                    <?= $currentRedirect ? 'Update Redirect' : 'Enable Redirect' ?>
+                </button>
+            </form>
+            <?php if ($currentRedirect) : ?>
+                <form method="post" action="<?= $base ?>/emails/<?= $selectedSlug ? '?slug=' . urlencode($selectedSlug) : '' ?>" class="mt-2">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="set_redirect">
+                    <input type="hidden" name="redirect_emails" value="">
+                    <button type="submit" class="btn btn-sm btn-outline-danger w-100">Disable Redirect</button>
+                </form>
+            <?php endif; ?>
         </div>
 
         <!-- Main Content -->
