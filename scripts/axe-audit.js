@@ -30,6 +30,10 @@ const PAGES = [
     { path: '/course_request.php', name: 'Course Request Form' },
     { path: '/requested_courses.php', name: 'Requested Courses' },
 
+    // Service requests
+    { path: '/requests.php', name: 'Service Requests' },
+    { path: '/class-bulk-insert.php?courseid=COURSE001', name: 'Request Class Dates' },
+
     // Class detail
     { path: '/class.php?id=CLASS001', name: 'Class Detail' },
 

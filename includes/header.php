@@ -165,7 +165,7 @@ $base = APP_BASE_PATH;
                                 <span class="badge bg-warning text-dark ms-1">Admin</span>
                             <?php endif; ?>
                         </span>
-                        <a role="button" class="btn btn-sm btn-primary" href="<?= $base ?>/course_request.php">Requests</a>
+                        <a role="button" class="btn btn-sm btn-primary" href="<?= $base ?>/requests.php">Requests</a>
                     <?php endif; ?>
                 </div>
             </div>
