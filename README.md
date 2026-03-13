@@ -29,15 +29,22 @@ composer install
 php -S localhost:8383 dev_router.php
 ```
 
-See [Development Guide](docs/development-guide.md) for detailed setup instructions.
+See [Development Guide](docs/development.md) for detailed setup instructions.
 
 ## Documentation
 
+Full documentation index: **[docs/README.md](docs/README.md)**
+
 | Guide | Description |
 |-------|-------------|
-| [Development Guide](docs/development-guide.md) | Local setup, testing, linting, security scanning |
-| [Deployment Guide](docs/deployment-guide.md) | Container, Windows/IIS, Apache/Nginx deployment |
+| [Development](docs/development.md) | Container-based dev setup, code quality tools, project structure |
+| [Development (Native)](docs/development-native.md) | Local PHP dev setup without containers |
+| [Deployment](docs/deployment.md) | Container, Windows/IIS, Apache/Nginx deployment |
 | [Administrator Guide](docs/administrator-guide.md) | Using the application, managing courses and change requests |
+| [Email Notifications](docs/email-notifications.md) | CHES email integration, templates, admin UI |
+| [Testing](docs/testing.md) | PHPUnit setup, test structure, CI/CD |
+
+Strategic assessments and migration plans are in [docs/assessments/](docs/assessments/).
 
 ## Key Features
 
@@ -45,6 +52,7 @@ See [Development Guide](docs/development-guide.md) for detailed setup instructio
 - **Class Scheduling**: Manage scheduled course instances with venue and enrollment tracking
 - **People Management**: Track instructors, developers, and staff
 - **Change Request System**: Structured workflow for course modifications
+- **Email Notifications**: Templated emails via CHES with admin UI and audit log
 - **Data Sync**: Import and synchronize with external learning systems
 - **Learning Hub Integration**: Partner and platform tracking
 
@@ -60,7 +68,9 @@ lsapp5000/
 ├── tools/                  # Utility/maintenance scripts
 ├── scripts/                # Development/CI scripts
 ├── storage/                # Runtime data (gitignored)
+├── emails/                 # Email template admin UI
 ├── docs/                   # Documentation
+├── reports/                # Audit output (gitignored)
 └── tests/                  # PHPUnit tests
 ```
 
@@ -93,7 +103,8 @@ All checks run automatically on push and pull request:
 | Static Analysis | PHPStan level 5 |
 | Lint | PHP CodeSniffer PSR-12 |
 | Security | Dependency audit, code scanning |
-| Lighthouse | Accessibility audit (90% threshold) |
+| Lighthouse | Accessibility audit (100% threshold) |
+| axe-core | WCAG 2.1 AA accessibility checks |
 
 ## Configuration
 
@@ -105,7 +116,7 @@ Create `config.local.php` to override default paths:
 define('STORAGE_DIR', '/var/www/data/lsapp/');
 ```
 
-See [Deployment Guide](docs/deployment-guide.md) for environment-specific configuration.
+See [Deployment Guide](docs/deployment.md) for environment-specific configuration.
 
 ## License
 
