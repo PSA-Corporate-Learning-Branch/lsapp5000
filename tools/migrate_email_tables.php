@@ -16,6 +16,31 @@ if (!file_exists($dbFile)) {
 
 $db = new PDO("sqlite:$dbFile");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+// Register custom SQLite functions required by audit triggers
+$db->sqliteCreateFunction('audit_actor', fn () => 'cli', 0);
+$db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
+$db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
+    if ($oldJson === null || $newJson === null) {
+        return null;
+    }
+    $old = json_decode($oldJson, true) ?? [];
+    $new = json_decode($newJson, true) ?? [];
+    $diff = [];
+    foreach ($old as $key => $val) {
+        $newVal = $new[$key] ?? null;
+        if ((string)($val ?? '') !== (string)($newVal ?? '')) {
+            $diff[$key] = ['old' => $val, 'new' => $newVal];
+        }
+    }
+    foreach ($new as $key => $val) {
+        if (!array_key_exists($key, $old)) {
+            $diff[$key] = ['old' => null, 'new' => $val];
+        }
+    }
+    return $diff ? json_encode($diff) : null;
+}, 2);
+
 $db->exec('PRAGMA foreign_keys = ON');
 
 echo "Creating app_settings table...\n";

@@ -258,10 +258,11 @@ include 'includes/header.php';
                                     <label for="WebinarLink-1" class="form-label mb-0">
                                         <?= str_starts_with($deliveryMethod, 'Blended') ? 'Webinar' : htmlspecialchars($deliveryMethod) ?> Link
                                     </label>
-                                    <a href="#" class="link-secondary" data-bs-toggle="tooltip" data-bs-html="true"
-                                       data-bs-title="<small>Please enter a valid url.<br>Alternatively, you can leave the field blank.</small>">
+                                    <span class="link-secondary" tabindex="0" role="img" aria-label="Link format help"
+                                          data-bs-toggle="tooltip" data-bs-html="true"
+                                          data-bs-title="<small>Please enter a valid url.<br>Alternatively, you can leave the field blank.</small>">
                                         <i class="bi bi-info-circle"></i>
-                                    </a>
+                                    </span>
                                     <input class="form-control WebinarLink" id="WebinarLink-1" type="url"
                                            name="WebinarLink[]" value="">
                                 </div>
@@ -311,10 +312,11 @@ include 'includes/header.php';
                             <div class="row mx-0 mb-1">
                                 <div class="col px-0">
                                     <label for="AddFacilitating-1" class="form-label mb-0">Facilitating</label>
-                                    <a href="#" class="link-secondary" data-bs-toggle="tooltip" data-bs-html="true"
-                                       data-bs-title="<small>Enter or search facilitator from the dropdown, then select Add.<br>Add facilitators one at a time.</small>">
+                                    <span class="link-secondary" tabindex="0" role="img" aria-label="Facilitator help"
+                                          data-bs-toggle="tooltip" data-bs-html="true"
+                                          data-bs-title="<small>Enter or search facilitator from the dropdown, then select Add.<br>Add facilitators one at a time.</small>">
                                         <i class="bi bi-info-circle"></i>
-                                    </a>
+                                    </span>
                                     <div class="input-group mb-1">
                                         <input class="form-control" list="people-list" id="AddFacilitating-1"
                                                name="AddFacilitating[]" value="">
