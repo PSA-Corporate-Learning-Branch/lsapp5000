@@ -6,6 +6,14 @@ requireAuth(true);
 
 $base = APP_BASE_PATH;
 
+// Handle audit log reset
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reset_audit_log') {
+    requireCSRFToken($_POST['csrf_token'] ?? '');
+    $db->exec('DELETE FROM audit_log');
+    header('Location: ' . $base . '/audit/?reset=1');
+    exit;
+}
+
 // Filters
 $filterEntity = $_GET['entity_type'] ?? '';
 $filterActor  = $_GET['actor'] ?? '';
@@ -165,11 +173,29 @@ include __DIR__ . '/../includes/header.php';
             <a href="?<?= http_build_query(array_merge($_GET, ['export' => 'csv'])) ?>" class="btn btn-sm btn-outline-secondary w-100">
                 Export CSV
             </a>
+
+            <hr>
+            <h6 class="text-body-secondary text-uppercase small">Danger Zone</h6>
+            <form method="post" action="<?= $base ?>/audit/">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="reset_audit_log">
+                <button type="submit" class="btn btn-sm btn-outline-danger w-100"
+                        onclick="return confirm('This will permanently delete all audit log entries. This cannot be undone. Continue?')">
+                    Reset Audit Log
+                </button>
+            </form>
         </div>
 
         <!-- Main Content -->
         <div class="col p-4">
             <h1 class="h3 mb-3">Audit Log</h1>
+
+            <?php if (($_GET['reset'] ?? '') === '1') : ?>
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    Audit log has been reset.
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <?php endif; ?>
 
             <p class="text-body-secondary small mb-3">
                 <?= $totalRows ?> event<?= $totalRows !== 1 ? 's' : '' ?>
