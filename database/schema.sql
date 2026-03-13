@@ -552,3 +552,81 @@ CREATE INDEX IF NOT EXISTS idx_course_changes_course_id ON course_changes(course
 CREATE INDEX IF NOT EXISTS idx_course_changes_sync_id ON course_changes(sync_id);
 CREATE INDEX IF NOT EXISTS idx_course_changes_created_at ON course_changes(created_at);
 CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at ON sync_runs(started_at);
+
+-- =====================================================
+-- EMAIL NOTIFICATION SYSTEM TABLES
+-- =====================================================
+
+-- Email templates — editable templates with placeholder tokens
+CREATE TABLE IF NOT EXISTS email_templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    event_trigger TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    subject TEXT NOT NULL,
+    body_html TEXT,
+    body_text TEXT,
+    recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic')),
+    recipient_function_id INTEGER,
+    from_email TEXT DEFAULT 'LearningHUB.Notification@gov.bc.ca',
+    is_active INTEGER DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (recipient_function_id) REFERENCES functions(id)
+);
+
+-- Email log — audit trail of every send attempt
+CREATE TABLE IF NOT EXISTS email_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    template_id INTEGER,
+    template_slug TEXT,
+    event_trigger TEXT,
+    recipients TEXT,
+    subject TEXT,
+    body_preview TEXT,
+    status TEXT NOT NULL CHECK(status IN ('sent', 'failed', 'skipped')),
+    ches_tx_id TEXT,
+    error_message TEXT,
+    context_json TEXT,
+    sent_by TEXT,
+    sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (template_id) REFERENCES email_templates(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_templates_event ON email_templates(event_trigger);
+CREATE INDEX IF NOT EXISTS idx_email_templates_slug ON email_templates(slug);
+CREATE INDEX IF NOT EXISTS idx_email_log_event ON email_log(event_trigger);
+CREATE INDEX IF NOT EXISTS idx_email_log_status ON email_log(status);
+CREATE INDEX IF NOT EXISTS idx_email_log_sent_at ON email_log(sent_at);
+CREATE INDEX IF NOT EXISTS idx_email_log_template ON email_log(template_id);
+
+-- Seed default email templates
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
+('partner-request-team-notify', 'partner.requested', 'Partner Request — Team Notification',
+ 'Notifies the partnership management team when a new partner request is submitted.',
+ 'New Learning Partner Request: {{partner_name}}',
+ '<h2>New Learning Partner Request</h2><p>A new learning partner request has been submitted.</p><p><strong>Partner:</strong> {{partner_name}}</p><p><strong>Contact:</strong> {{contact_name}} ({{contact_email}})</p><p><a href="{{admin_url}}">Review this request</a></p>',
+ 'New Learning Partner Request\n\nPartner: {{partner_name}}\nContact: {{contact_name}} ({{contact_email}})\n\nReview: {{admin_url}}',
+ 'function', 'LearningHUB.Notification@gov.bc.ca'),
+
+('partner-request-confirmation', 'partner.requested', 'Partner Request — Submitter Confirmation',
+ 'Confirms receipt of a partner request to the person who submitted it.',
+ 'Your Learning Partner Request Has Been Received',
+ '<h2>Thank You for Your Request</h2><p>We have received your request to become a Learning Partner for <strong>{{partner_name}}</strong>.</p><p>Our team will review your request and follow up with next steps.</p>',
+ 'Thank you for your request to become a Learning Partner for {{partner_name}}.\n\nOur team will review your request and follow up with next steps.',
+ 'submitter', 'LearningHUB.Notification@gov.bc.ca'),
+
+('partner-approved-team-notify', 'partner.approved', 'Partner Approved — Team Notification',
+ 'Notifies the partnership management team when a partner is approved.',
+ 'Learning Partner Approved: {{partner_name}}',
+ '<h2>Partner Approved</h2><p><strong>{{partner_name}}</strong> has been approved as a Learning Partner by {{approved_by}}.</p><p><a href="{{dashboard_url}}">View partner details</a></p>',
+ 'Partner Approved: {{partner_name}}\nApproved by: {{approved_by}}\n\nView: {{dashboard_url}}',
+ 'function', 'LearningHUB.Notification@gov.bc.ca'),
+
+('partner-approved-welcome', 'partner.approved', 'Partner Approved — Welcome Email',
+ 'Sends a welcome email to the partner contacts after approval.',
+ 'Welcome to BC Public Service Learning Partners — {{partner_name}}',
+ '<h2>Welcome to Learning Partners</h2><p>Congratulations! <strong>{{partner_name}}</strong> has been approved as a BC Public Service Learning Partner.</p><p>You can manage your courses and partnership details through the <a href="{{dashboard_url}}">Partner Dashboard</a>.</p>',
+ 'Welcome to Learning Partners!\n\n{{partner_name}} has been approved as a BC Public Service Learning Partner.\n\nPartner Dashboard: {{dashboard_url}}',
+ 'dynamic', 'LearningHUB.Notification@gov.bc.ca');

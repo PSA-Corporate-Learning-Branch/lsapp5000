@@ -17,6 +17,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
 
     if ($action === 'approve' && $id) {
         $db->prepare("UPDATE partners SET status = 'active' WHERE id = ?")->execute([$id]);
+
+        // Trigger approval email notifications
+        require_once __DIR__ . '/../includes/email_service.php';
+        $pStmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
+        $pStmt->execute([$id]);
+        $approvedPartner = $pStmt->fetch();
+        $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND email IS NOT NULL AND email != ''");
+        $contactStmt->execute([$id]);
+        $contactEmails = array_column($contactStmt->fetchAll(), 'email');
+        $authUser = getCurrentUser();
+        $userName = $authUser['Name'] ?? $authUser['IDIR'] ?? 'Admin';
+        $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/';
+        triggerEmailEvent('partner.approved', [
+            'partner_name' => $approvedPartner['name'] ?? '',
+            'dashboard_url' => $dashboardUrl,
+            'approved_by' => $userName,
+        ], $contactEmails);
+
         $message = 'Partner request approved.';
         $messageType = 'success';
     } elseif ($action === 'reject' && $id) {

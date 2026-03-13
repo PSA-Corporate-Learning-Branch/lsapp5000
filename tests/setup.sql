@@ -424,6 +424,52 @@ CREATE INDEX IF NOT EXISTS idx_course_changes_course_id ON course_changes(course
 CREATE INDEX IF NOT EXISTS idx_course_changes_sync_id ON course_changes(sync_id);
 CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at ON sync_runs(started_at);
 
+-- =====================================================
+-- EMAIL NOTIFICATION SYSTEM TABLES
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS email_templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    event_trigger TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    subject TEXT NOT NULL,
+    body_html TEXT,
+    body_text TEXT,
+    recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic')),
+    recipient_function_id INTEGER,
+    from_email TEXT DEFAULT 'LearningHUB.Notification@gov.bc.ca',
+    is_active INTEGER DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (recipient_function_id) REFERENCES functions(id)
+);
+
+CREATE TABLE IF NOT EXISTS email_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    template_id INTEGER,
+    template_slug TEXT,
+    event_trigger TEXT,
+    recipients TEXT,
+    subject TEXT,
+    body_preview TEXT,
+    status TEXT NOT NULL CHECK(status IN ('sent', 'failed', 'skipped')),
+    ches_tx_id TEXT,
+    error_message TEXT,
+    context_json TEXT,
+    sent_by TEXT,
+    sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (template_id) REFERENCES email_templates(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_templates_event ON email_templates(event_trigger);
+CREATE INDEX IF NOT EXISTS idx_email_templates_slug ON email_templates(slug);
+CREATE INDEX IF NOT EXISTS idx_email_log_event ON email_log(event_trigger);
+CREATE INDEX IF NOT EXISTS idx_email_log_status ON email_log(status);
+CREATE INDEX IF NOT EXISTS idx_email_log_sent_at ON email_log(sent_at);
+CREATE INDEX IF NOT EXISTS idx_email_log_template ON email_log(template_id);
+
 -- FTS5 Virtual Table for Full-Text Search
 CREATE VIRTUAL TABLE courses_fts USING fts5(
     CourseID UNINDEXED,

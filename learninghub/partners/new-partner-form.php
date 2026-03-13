@@ -73,6 +73,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             $db->commit();
+
+            // Trigger email notifications
+            require_once __DIR__ . '/../../includes/email_service.php';
+            triggerEmailEvent('partner.requested', [
+                'partner_name' => $name,
+                'contact_name' => $contactName,
+                'contact_email' => $contactEmail,
+                'submitter_email' => $contactEmail,
+                'admin_url' => APP_BASE_PATH . '/partners/?view=' . $newPartnerId,
+            ]);
+
             $message = 'Thank you for your partnership request. We will review it and get back to you as soon as possible.';
             $messageType = 'success';
         } catch (PDOException $e) {

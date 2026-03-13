@@ -54,6 +54,11 @@ const PAGES = [
     { path: '/sync/index.php', name: 'Sync Dashboard' },
     { path: '/sync/history.php', name: 'Sync History' },
 
+    // Email Templates (admin)
+    { path: '/emails/', name: 'Email Templates' },
+    { path: '/emails/template_edit.php?slug=partner-request-team-notify', name: 'Email Template Edit' },
+    { path: '/emails/log.php', name: 'Email Log' },
+
     // Course Changes system
     { path: '/course-changes/', name: 'Change Requests List' },
     { path: '/course-changes/guidance.php', name: 'Change Request Guidance' },
