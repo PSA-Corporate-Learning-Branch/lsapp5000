@@ -86,5 +86,5 @@ jobs:
         if: always()
         with:
           name: axe-results
-          path: axe-results.json
+          path: reports/axe-results.json
           retention-days: 30

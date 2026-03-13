@@ -6,6 +6,10 @@
  */
 
 const fs = require('fs');
+const path = require('path');
+
+const REPORTS_DIR = path.join(__dirname, '..', 'reports');
+fs.mkdirSync(REPORTS_DIR, { recursive: true });
 
 // Both lighthouse and chrome-launcher are ESM modules in recent versions
 let lighthouse;
@@ -141,8 +145,8 @@ async function main()
             }
 
             // Save individual report
-            const reportFilename = `lighthouse - ${page.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
-            fs.writeFileSync(reportFilename, JSON.stringify(report, null, 2));
+            const reportFilename = `lighthouse-${page.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
+            fs.writeFileSync(path.join(REPORTS_DIR, reportFilename), JSON.stringify(report, null, 2));
         } catch (error) {
             console.log(`  ERROR: ${error.message}`);
             results.push({
@@ -190,7 +194,7 @@ async function main()
     console.log('');
 
     // Save summary results
-    fs.writeFileSync('lighthouse-summary.json', JSON.stringify({
+    fs.writeFileSync(path.join(REPORTS_DIR, 'lighthouse-summary.json'), JSON.stringify({
         timestamp: new Date().toISOString(),
         threshold: ACCESSIBILITY_THRESHOLD,
         baseUrl: BASE_URL,

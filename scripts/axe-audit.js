@@ -9,6 +9,10 @@
 const { chromium } = require('playwright');
 const AxeBuilder = require('@axe-core/playwright').default;
 const fs = require('fs');
+const path = require('path');
+
+const REPORTS_DIR = path.join(__dirname, '..', 'reports');
+fs.mkdirSync(REPORTS_DIR, { recursive: true });
 
 const BASE_URL = process.env.AXE_BASE_URL || 'http://localhost:8383';
 const BASE_PATH = process.env.AXE_BASE_PATH ?? '/lsapp';
@@ -182,7 +186,7 @@ async function main() {
     console.log('');
 
     // Save results
-    fs.writeFileSync('axe-results.json', JSON.stringify({
+    fs.writeFileSync(path.join(REPORTS_DIR, 'axe-results.json'), JSON.stringify({
         timestamp: new Date().toISOString(),
         standard: 'WCAG 2.1 AA',
         baseUrl: `${BASE_URL}${BASE_PATH}`,
