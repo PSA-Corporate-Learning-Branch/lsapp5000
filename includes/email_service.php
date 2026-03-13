@@ -105,8 +105,16 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
             continue;
         }
 
+        // Redirect: swap recipients with test addresses, note originals in subject
+        $sendTo = $recipients;
+        $redirectList = getEmailRedirectList();
+        if ($redirectList) {
+            $subject = '[TEST → ' . implode(', ', $recipients) . '] ' . $subject;
+            $sendTo = $redirectList;
+        }
+
         try {
-            $response = $ches->sendEmail($recipients, $subject, $bodyText, $bodyHtml, $from);
+            $response = $ches->sendEmail($sendTo, $subject, $bodyText, $bodyHtml, $from);
             $txId = $response['txId'] ?? '';
             logEmailSend($tpl, $recipients, $context, 'sent', $txId);
             $results[] = ['slug' => $slug, 'status' => 'sent', 'txId' => $txId];
@@ -167,4 +175,33 @@ function logEmailSend(
     } catch (\Exception $e) {
         error_log("Email service: logging failed: " . $e->getMessage());
     }
+}
+
+/**
+ * Get the email redirect list for testing.
+ *
+ * When set, all outbound emails are sent to these addresses instead of the
+ * real recipients. The original recipients are noted in the subject line
+ * and preserved in the email_log.
+ *
+ * Configure via config.local.php:
+ *   define('CHES_REDIRECT_EMAILS', 'tester@gov.bc.ca, dev@gov.bc.ca');
+ *
+ * Or environment variable:
+ *   CHES_REDIRECT_EMAILS=tester@gov.bc.ca,dev@gov.bc.ca
+ *
+ * @return array Empty array if not configured (send normally)
+ */
+function getEmailRedirectList(): array
+{
+    $raw = defined('CHES_REDIRECT_EMAILS')
+        ? CHES_REDIRECT_EMAILS
+        : ($_ENV['CHES_REDIRECT_EMAILS'] ?? getenv('CHES_REDIRECT_EMAILS') ?: '');
+
+    if (!$raw) {
+        return [];
+    }
+
+    $emails = array_map('trim', explode(',', $raw));
+    return array_filter($emails, fn($e) => $e !== '');
 }

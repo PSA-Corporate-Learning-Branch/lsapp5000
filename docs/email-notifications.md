@@ -88,6 +88,26 @@ CHES_CLIENT_SECRET=your-client-secret
 CHES_TOKEN_ENDPOINT=https://loginproxy.gov.bc.ca/auth/realms/comsvcauth/protocol/openid-connect/token
 ```
 
+### Email Redirect (Testing)
+
+To divert all outbound emails to a test address list instead of the actual recipients, set `CHES_REDIRECT_EMAILS`:
+
+**config.local.php:**
+```php
+define('CHES_REDIRECT_EMAILS', 'tester@gov.bc.ca, dev@gov.bc.ca');
+```
+
+**Environment variable:**
+```
+CHES_REDIRECT_EMAILS=tester@gov.bc.ca,dev@gov.bc.ca
+```
+
+When active:
+- All emails are sent to the redirect list instead of the resolved recipients
+- The subject line is prefixed with `[TEST → original@recipient.ca]` so you can see who would have received it
+- The email log still records the original recipients (not the redirect addresses)
+- Remove the setting to resume normal delivery
+
 ## Default Templates
 
 The migration seeds four templates for partner lifecycle events:
