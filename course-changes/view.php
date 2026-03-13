@@ -91,7 +91,7 @@ include __DIR__ . '/../includes/header.php';
                         <div>
                             <h1 class="mb-1">
                                 <?php if ($request['CourseName']) : ?>
-                                    <a href="../course_view.php?id=<?= htmlspecialchars($request['CourseID']) ?>" class="text-decoration-none">
+                                    <a href="../course.php?id=<?= htmlspecialchars($request['CourseID']) ?>" class="text-decoration-none">
                                         <?= htmlspecialchars($request['CourseName']) ?>
                                     </a>
                                 <?php else : ?>

@@ -291,7 +291,7 @@ include 'includes/header.php';
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb mb-0 small">
                         <li class="breadcrumb-item"><a href="upcoming_classes.php" class="text-decoration-none">Classes</a></li>
-                        <li class="breadcrumb-item"><a href="course_view.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none">Course</a></li>
+                        <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none">Course</a></li>
                         <li class="breadcrumb-item active" aria-current="page">Detail</li>
                     </ol>
                 </nav>
@@ -344,7 +344,7 @@ include 'includes/header.php';
                         <details class="mb-3">
                             <summary class="btn btn-sm btn-outline-success">Add a new service request</summary>
                             <div class="p-3 mt-2 border rounded">
-                                <p class="text-body-secondary small">Request a change to this class. For course-level changes, use the <a href="course_view.php?id=<?= urlencode($class['CourseID']) ?>">course page</a>.</p>
+                                <p class="text-body-secondary small">Request a change to this class. For course-level changes, use the <a href="course.php?id=<?= urlencode($class['CourseID']) ?>">course page</a>.</p>
                                 <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                     <input type="hidden" name="action" value="create_sr">

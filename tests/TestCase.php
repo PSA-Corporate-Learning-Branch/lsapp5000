@@ -34,6 +34,31 @@ abstract class TestCase extends BaseTestCase
         $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 
+        // Register custom functions used by audit triggers (must be registered
+        // before createTables() since schema seed data fires the triggers).
+        $this->db->sqliteCreateFunction('audit_actor', fn () => 'cli', 0);
+        $this->db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
+        $this->db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
+            if ($oldJson === null || $newJson === null) {
+                return null;
+            }
+            $old = json_decode($oldJson, true) ?? [];
+            $new = json_decode($newJson, true) ?? [];
+            $diff = [];
+            foreach ($old as $key => $val) {
+                $newVal = $new[$key] ?? null;
+                if ((string)($val ?? '') !== (string)($newVal ?? '')) {
+                    $diff[$key] = ['old' => $val, 'new' => $newVal];
+                }
+            }
+            foreach ($new as $key => $val) {
+                if (!array_key_exists($key, $old)) {
+                    $diff[$key] = ['old' => null, 'new' => $val];
+                }
+            }
+            return $diff ? json_encode($diff) : null;
+        }, 2);
+
         $this->createTables();
     }
 

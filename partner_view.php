@@ -142,7 +142,7 @@ include 'includes/header.php';
                                         <?php foreach ($courses as $course) : ?>
                                         <tr>
                                             <td>
-                                                <a href="course_view.php?id=<?= $course['CourseID'] ?>" class="text-decoration-none">
+                                                <a href="course.php?id=<?= $course['CourseID'] ?>" class="text-decoration-none">
                                                     <strong><?= htmlspecialchars($course['CourseName']) ?></strong>
                                                 </a>
                                                 <?php if ($course['CourseShort']) : ?>
@@ -162,7 +162,7 @@ include 'includes/header.php';
                                                 <?= htmlspecialchars($course['Method'] ?: '—') ?>
                                             </td>
                                             <td>
-                                                <a href="course_view.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-primary btn-sm">
+                                                <a href="course.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-primary btn-sm">
                                                     View
                                                 </a>
                                                 <?php if ($course['RegistrationLink']) : ?>

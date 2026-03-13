@@ -176,7 +176,7 @@ A new page (linked from the admin/sync area) that lets administrators:
 
 ### 3.2 — Course view integration
 
-On `course_view.php`, add an indicator/section showing:
+On `course.php`, add an indicator/section showing:
 
 - Whether the course has an ELMCourseID (already in ELM)
 - A quick-action link to export this course's pending classes to XML

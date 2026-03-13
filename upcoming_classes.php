@@ -400,7 +400,7 @@ include 'includes/header.php';
                                             ?>
                                         </td>
                                         <td>
-                                            <a href="course_view.php?id=<?= $class['CourseID'] ?>" class="text-decoration-none">
+                                            <a href="course.php?id=<?= $class['CourseID'] ?>" class="text-decoration-none">
                                                 <?= htmlspecialchars($class['CourseName']) ?>
                                             </a>
                                             <?php if ($class['DeliveryMethod']) : ?>

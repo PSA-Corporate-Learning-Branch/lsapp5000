@@ -198,7 +198,7 @@ include 'includes/header.php';
                 </nav>
                 <h1>Request New Class Dates</h1>
                 <h2 class="h4">
-                    <a href="<?= $base ?>/course_view.php?id=<?= urlencode($course['CourseID']) ?>"><?= htmlspecialchars($course['CourseName']) ?></a>
+                    <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"><?= htmlspecialchars($course['CourseName']) ?></a>
                 </h2>
                 <p class="text-body-secondary mb-4">
                     Delivery method: <?= htmlspecialchars($deliveryMethod ?: 'N/A') ?>

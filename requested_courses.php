@@ -180,7 +180,7 @@ include 'includes/header.php';
                                     <?php endif; ?>
                                 </div>
                                 <div class="d-flex gap-1">
-                                    <a href="course_view.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-info btn-sm">View</a>
+                                    <a href="course.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-info btn-sm">View</a>
                                     <a href="course_edit.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-warning btn-sm">Edit</a>
                                 </div>
                             </div>

@@ -476,6 +476,26 @@ CREATE INDEX IF NOT EXISTS idx_email_log_status ON email_log(status);
 CREATE INDEX IF NOT EXISTS idx_email_log_sent_at ON email_log(sent_at);
 CREATE INDEX IF NOT EXISTS idx_email_log_template ON email_log(template_id);
 
+-- =====================================================
+-- AUDIT EVENT LOG
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT,
+    action TEXT NOT NULL,
+    actor TEXT,
+    ip_address TEXT,
+    changes_json TEXT,
+    context_json TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_log_entity ON audit_log(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at);
+CREATE INDEX IF NOT EXISTS idx_audit_log_actor ON audit_log(actor);
 -- FTS5 Virtual Table for Full-Text Search
 CREATE VIRTUAL TABLE courses_fts USING fts5(
     CourseID UNINDEXED,
@@ -610,3 +630,705 @@ CREATE INDEX IF NOT EXISTS idx_comments_changeid ON courses_changes_comments(cha
 CREATE INDEX IF NOT EXISTS idx_timeline_changeid ON courses_changes_timeline(changeid);
 CREATE INDEX IF NOT EXISTS idx_links_changeid ON courses_changes_links(changeid);
 CREATE INDEX IF NOT EXISTS idx_files_changeid ON courses_changes_files(changeid);
+
+-- =====================================================
+-- AUDIT TRIGGERS
+-- =====================================================
+-- Automatic audit logging via database triggers. Every INSERT, UPDATE, and
+-- DELETE on business tables writes to audit_log. Triggers call three custom
+-- SQLite functions registered by the PHP application in db_connection.php:
+--   audit_actor()  — authenticated user or 'cli'/'system'
+--   audit_ip()     — client IP or 'cli'
+--   audit_diff()   — computes field-level diff, returns NULL if no change
+--
+-- INSERT/DELETE store a full row snapshot in context_json.
+-- UPDATE stores only changed fields in changes_json via audit_diff().
+--
+-- PostgreSQL migration: replace with a single generic trigger function
+-- using row_to_json(OLD/NEW) and current_setting() for actor/IP.
+
+-- people
+CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('people.inserted', 'people', NEW.IDIR, 'insert', audit_actor(), audit_ip(),
+        json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'Email', NEW.Email,
+            'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
+            'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
+            'iStore', NEW.iStore, 'kepler', NEW.kepler));
+END;
+CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('people.updated', 'people', NEW.IDIR, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('IDIR', OLD.IDIR, 'Role', OLD.Role, 'Name', OLD.Name, 'Email', OLD.Email,
+                'Status', OLD.Status, 'Phone', OLD.Phone, 'Title', OLD.Title, 'Super', OLD.Super,
+                'Director', OLD.Director, 'Pronouns', OLD.Pronouns, 'Colors', OLD.Colors,
+                'iStore', OLD.iStore, 'kepler', OLD.kepler),
+            json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'Email', NEW.Email,
+                'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
+                'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
+                'iStore', NEW.iStore, 'kepler', NEW.kepler)));
+END;
+CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('people.deleted', 'people', OLD.IDIR, 'delete', audit_actor(), audit_ip(),
+        json_object('IDIR', OLD.IDIR, 'Role', OLD.Role, 'Name', OLD.Name, 'Email', OLD.Email,
+            'Status', OLD.Status, 'Phone', OLD.Phone, 'Title', OLD.Title, 'Super', OLD.Super,
+            'Director', OLD.Director, 'Pronouns', OLD.Pronouns, 'Colors', OLD.Colors,
+            'iStore', OLD.iStore, 'kepler', OLD.kepler));
+END;
+
+-- venues
+CREATE TRIGGER audit_venues_ins AFTER INSERT ON venues BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('venues.inserted', 'venues', CAST(NEW.VenueID AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('VenueID', NEW.VenueID, 'VenueName', NEW.VenueName, 'ContactName', NEW.ContactName,
+            'BusinessPhone', NEW.BusinessPhone, 'Address', NEW.Address, 'City', NEW.City,
+            'StateProvince', NEW.StateProvince, 'ZIPPostal', NEW.ZIPPostal, 'email', NEW.email,
+            'CancellationPolicy', NEW.CancellationPolicy, 'Active', NEW.Active,
+            'UnionStatus', NEW.UnionStatus, 'Region', NEW.Region, 'Votes', NEW.Votes));
+END;
+CREATE TRIGGER audit_venues_upd AFTER UPDATE ON venues BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('venues.updated', 'venues', CAST(NEW.VenueID AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('VenueID', OLD.VenueID, 'VenueName', OLD.VenueName, 'ContactName', OLD.ContactName,
+                'BusinessPhone', OLD.BusinessPhone, 'Address', OLD.Address, 'City', OLD.City,
+                'StateProvince', OLD.StateProvince, 'ZIPPostal', OLD.ZIPPostal, 'email', OLD.email,
+                'CancellationPolicy', OLD.CancellationPolicy, 'Active', OLD.Active,
+                'UnionStatus', OLD.UnionStatus, 'Region', OLD.Region, 'Votes', OLD.Votes),
+            json_object('VenueID', NEW.VenueID, 'VenueName', NEW.VenueName, 'ContactName', NEW.ContactName,
+                'BusinessPhone', NEW.BusinessPhone, 'Address', NEW.Address, 'City', NEW.City,
+                'StateProvince', NEW.StateProvince, 'ZIPPostal', NEW.ZIPPostal, 'email', NEW.email,
+                'CancellationPolicy', NEW.CancellationPolicy, 'Active', NEW.Active,
+                'UnionStatus', NEW.UnionStatus, 'Region', NEW.Region, 'Votes', NEW.Votes)));
+END;
+CREATE TRIGGER audit_venues_del AFTER DELETE ON venues BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('venues.deleted', 'venues', CAST(OLD.VenueID AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('VenueID', OLD.VenueID, 'VenueName', OLD.VenueName, 'ContactName', OLD.ContactName,
+            'BusinessPhone', OLD.BusinessPhone, 'Address', OLD.Address, 'City', OLD.City,
+            'StateProvince', OLD.StateProvince, 'ZIPPostal', OLD.ZIPPostal, 'email', OLD.email,
+            'CancellationPolicy', OLD.CancellationPolicy, 'Active', OLD.Active,
+            'UnionStatus', OLD.UnionStatus, 'Region', OLD.Region, 'Votes', OLD.Votes));
+END;
+
+-- courses (split json_object into batches via json_patch to stay under 100-arg limit)
+CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses.inserted', 'courses', NEW.CourseID, 'insert', audit_actor(), audit_ip(),
+        json_patch(json_patch(
+            json_object('CourseID', NEW.CourseID, 'Status', NEW.Status, 'CourseName', NEW.CourseName,
+                'CourseShort', NEW.CourseShort, 'ItemCode', NEW.ItemCode, 'ClassTimes', NEW.ClassTimes,
+                'ClassDays', NEW.ClassDays, 'ELM', NEW.ELM, 'PreWork', NEW.PreWork, 'PostWork', NEW.PostWork,
+                'CourseOwner', NEW.CourseOwner, 'MinMax', NEW.MinMax, 'CourseNotes', NEW.CourseNotes,
+                'Requested', NEW.Requested, 'RequestedBy', NEW.RequestedBy, 'EffectiveDate', NEW.EffectiveDate,
+                'CourseDescription', NEW.CourseDescription, 'CourseAbstract', NEW.CourseAbstract,
+                'Prerequisites', NEW.Prerequisites, 'Keywords', NEW.Keywords, 'Category', NEW.Category,
+                'Method', NEW.Method),
+            json_object('elearning', NEW.elearning, 'WeShip', NEW.WeShip,
+                'ProjectNumber', NEW.ProjectNumber, 'Responsibility', NEW.Responsibility,
+                'ServiceLine', NEW.ServiceLine, 'STOB', NEW.STOB, 'MinEnroll', NEW.MinEnroll,
+                'MaxEnroll', NEW.MaxEnroll, 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime,
+                'Color', NEW.Color, 'Featured', NEW.Featured, 'Developer', NEW.Developer,
+                'EvaluationsLink', NEW.EvaluationsLink, 'LearningHubPartner', NEW.LearningHubPartner,
+                'Alchemer', NEW.Alchemer, 'Topics', NEW.Topics, 'Audience', NEW.Audience,
+                'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
+                'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
+            json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
+                'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK, 'PathTeams', NEW.PathTeams,
+                'isMoodle', NEW.isMoodle, 'TaxProcessed', NEW.TaxProcessed,
+                'TaxProcessedBy', NEW.TaxProcessedBy, 'ELMCourseID', NEW.ELMCourseID,
+                'Modified', NEW.Modified, 'Platform', NEW.Platform, 'HUBInclude', NEW.HUBInclude,
+                'RegistrationLink', NEW.RegistrationLink, 'CourseNameSlug', NEW.CourseNameSlug,
+                'HubExpirationDate', NEW.HubExpirationDate, 'OpenAccessOptin', NEW.OpenAccessOptin,
+                'HubIncludeSync', NEW.HubIncludeSync, 'HubIncludePersist', NEW.HubIncludePersist,
+                'HubPersistMessage', NEW.HubPersistMessage,
+                'HubIncludePersistState', NEW.HubIncludePersistState)));
+END;
+CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('courses.updated', 'courses', NEW.CourseID, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_patch(json_patch(
+                json_object('CourseID', OLD.CourseID, 'Status', OLD.Status, 'CourseName', OLD.CourseName,
+                    'CourseShort', OLD.CourseShort, 'ItemCode', OLD.ItemCode, 'ClassTimes', OLD.ClassTimes,
+                    'ClassDays', OLD.ClassDays, 'ELM', OLD.ELM, 'PreWork', OLD.PreWork, 'PostWork', OLD.PostWork,
+                    'CourseOwner', OLD.CourseOwner, 'MinMax', OLD.MinMax, 'CourseNotes', OLD.CourseNotes,
+                    'Requested', OLD.Requested, 'RequestedBy', OLD.RequestedBy, 'EffectiveDate', OLD.EffectiveDate,
+                    'CourseDescription', OLD.CourseDescription, 'CourseAbstract', OLD.CourseAbstract,
+                    'Prerequisites', OLD.Prerequisites, 'Keywords', OLD.Keywords, 'Category', OLD.Category,
+                    'Method', OLD.Method),
+                json_object('elearning', OLD.elearning, 'WeShip', OLD.WeShip,
+                    'ProjectNumber', OLD.ProjectNumber, 'Responsibility', OLD.Responsibility,
+                    'ServiceLine', OLD.ServiceLine, 'STOB', OLD.STOB, 'MinEnroll', OLD.MinEnroll,
+                    'MaxEnroll', OLD.MaxEnroll, 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime,
+                    'Color', OLD.Color, 'Featured', OLD.Featured, 'Developer', OLD.Developer,
+                    'EvaluationsLink', OLD.EvaluationsLink, 'LearningHubPartner', OLD.LearningHubPartner,
+                    'Alchemer', OLD.Alchemer, 'Topics', OLD.Topics, 'Audience', OLD.Audience,
+                    'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
+                    'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
+                json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,
+                    'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK, 'PathTeams', OLD.PathTeams,
+                    'isMoodle', OLD.isMoodle, 'TaxProcessed', OLD.TaxProcessed,
+                    'TaxProcessedBy', OLD.TaxProcessedBy, 'ELMCourseID', OLD.ELMCourseID,
+                    'Modified', OLD.Modified, 'Platform', OLD.Platform, 'HUBInclude', OLD.HUBInclude,
+                    'RegistrationLink', OLD.RegistrationLink, 'CourseNameSlug', OLD.CourseNameSlug,
+                    'HubExpirationDate', OLD.HubExpirationDate, 'OpenAccessOptin', OLD.OpenAccessOptin,
+                    'HubIncludeSync', OLD.HubIncludeSync, 'HubIncludePersist', OLD.HubIncludePersist,
+                    'HubPersistMessage', OLD.HubPersistMessage,
+                    'HubIncludePersistState', OLD.HubIncludePersistState)),
+            json_patch(json_patch(
+                json_object('CourseID', NEW.CourseID, 'Status', NEW.Status, 'CourseName', NEW.CourseName,
+                    'CourseShort', NEW.CourseShort, 'ItemCode', NEW.ItemCode, 'ClassTimes', NEW.ClassTimes,
+                    'ClassDays', NEW.ClassDays, 'ELM', NEW.ELM, 'PreWork', NEW.PreWork, 'PostWork', NEW.PostWork,
+                    'CourseOwner', NEW.CourseOwner, 'MinMax', NEW.MinMax, 'CourseNotes', NEW.CourseNotes,
+                    'Requested', NEW.Requested, 'RequestedBy', NEW.RequestedBy, 'EffectiveDate', NEW.EffectiveDate,
+                    'CourseDescription', NEW.CourseDescription, 'CourseAbstract', NEW.CourseAbstract,
+                    'Prerequisites', NEW.Prerequisites, 'Keywords', NEW.Keywords, 'Category', NEW.Category,
+                    'Method', NEW.Method),
+                json_object('elearning', NEW.elearning, 'WeShip', NEW.WeShip,
+                    'ProjectNumber', NEW.ProjectNumber, 'Responsibility', NEW.Responsibility,
+                    'ServiceLine', NEW.ServiceLine, 'STOB', NEW.STOB, 'MinEnroll', NEW.MinEnroll,
+                    'MaxEnroll', NEW.MaxEnroll, 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime,
+                    'Color', NEW.Color, 'Featured', NEW.Featured, 'Developer', NEW.Developer,
+                    'EvaluationsLink', NEW.EvaluationsLink, 'LearningHubPartner', NEW.LearningHubPartner,
+                    'Alchemer', NEW.Alchemer, 'Topics', NEW.Topics, 'Audience', NEW.Audience,
+                    'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
+                    'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
+                json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
+                    'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK, 'PathTeams', NEW.PathTeams,
+                    'isMoodle', NEW.isMoodle, 'TaxProcessed', NEW.TaxProcessed,
+                    'TaxProcessedBy', NEW.TaxProcessedBy, 'ELMCourseID', NEW.ELMCourseID,
+                    'Modified', NEW.Modified, 'Platform', NEW.Platform, 'HUBInclude', NEW.HUBInclude,
+                    'RegistrationLink', NEW.RegistrationLink, 'CourseNameSlug', NEW.CourseNameSlug,
+                    'HubExpirationDate', NEW.HubExpirationDate, 'OpenAccessOptin', NEW.OpenAccessOptin,
+                    'HubIncludeSync', NEW.HubIncludeSync, 'HubIncludePersist', NEW.HubIncludePersist,
+                    'HubPersistMessage', NEW.HubPersistMessage,
+                    'HubIncludePersistState', NEW.HubIncludePersistState))));
+END;
+CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses.deleted', 'courses', OLD.CourseID, 'delete', audit_actor(), audit_ip(),
+        json_patch(json_patch(
+            json_object('CourseID', OLD.CourseID, 'Status', OLD.Status, 'CourseName', OLD.CourseName,
+                'CourseShort', OLD.CourseShort, 'ItemCode', OLD.ItemCode, 'ClassTimes', OLD.ClassTimes,
+                'ClassDays', OLD.ClassDays, 'ELM', OLD.ELM, 'PreWork', OLD.PreWork, 'PostWork', OLD.PostWork,
+                'CourseOwner', OLD.CourseOwner, 'MinMax', OLD.MinMax, 'CourseNotes', OLD.CourseNotes,
+                'Requested', OLD.Requested, 'RequestedBy', OLD.RequestedBy, 'EffectiveDate', OLD.EffectiveDate,
+                'CourseDescription', OLD.CourseDescription, 'CourseAbstract', OLD.CourseAbstract,
+                'Prerequisites', OLD.Prerequisites, 'Keywords', OLD.Keywords, 'Category', OLD.Category,
+                'Method', OLD.Method),
+            json_object('elearning', OLD.elearning, 'WeShip', OLD.WeShip,
+                'ProjectNumber', OLD.ProjectNumber, 'Responsibility', OLD.Responsibility,
+                'ServiceLine', OLD.ServiceLine, 'STOB', OLD.STOB, 'MinEnroll', OLD.MinEnroll,
+                'MaxEnroll', OLD.MaxEnroll, 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime,
+                'Color', OLD.Color, 'Featured', OLD.Featured, 'Developer', OLD.Developer,
+                'EvaluationsLink', OLD.EvaluationsLink, 'LearningHubPartner', OLD.LearningHubPartner,
+                'Alchemer', OLD.Alchemer, 'Topics', OLD.Topics, 'Audience', OLD.Audience,
+                'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
+                'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
+            json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,
+                'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK, 'PathTeams', OLD.PathTeams,
+                'isMoodle', OLD.isMoodle, 'TaxProcessed', OLD.TaxProcessed,
+                'TaxProcessedBy', OLD.TaxProcessedBy, 'ELMCourseID', OLD.ELMCourseID,
+                'Modified', OLD.Modified, 'Platform', OLD.Platform, 'HUBInclude', OLD.HUBInclude,
+                'RegistrationLink', OLD.RegistrationLink, 'CourseNameSlug', OLD.CourseNameSlug,
+                'HubExpirationDate', OLD.HubExpirationDate, 'OpenAccessOptin', OLD.OpenAccessOptin,
+                'HubIncludeSync', OLD.HubIncludeSync, 'HubIncludePersist', OLD.HubIncludePersist,
+                'HubPersistMessage', OLD.HubPersistMessage,
+                'HubIncludePersistState', OLD.HubIncludePersistState)));
+END;
+
+-- classes (split json_object into batches via json_patch to stay under 100-arg limit)
+CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('classes.inserted', 'classes', NEW.ClassID, 'insert', audit_actor(), audit_ip(),
+        json_patch(json_patch(
+            json_object('ClassID', NEW.ClassID, 'Status', NEW.Status, 'Requested', NEW.Requested,
+                'RequestedBy', NEW.RequestedBy, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
+                'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
+                'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
+                'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate, 'Facilitating', NEW.Facilitating,
+                'WebinarLink', NEW.WebinarLink, 'WebinarDate', NEW.WebinarDate, 'CourseDays', NEW.CourseDays,
+                'Enrolled', NEW.Enrolled),
+            json_object('ReservedSeats', NEW.ReservedSeats,
+                'PendingApproval', NEW.PendingApproval, 'Waitlisted', NEW.Waitlisted,
+                'Dropped', NEW.Dropped, 'VenueID', NEW.VenueID, 'VenueName', NEW.VenueName,
+                'VenueCity', NEW.VenueCity, 'VenueAddress', NEW.VenueAddress,
+                'VenuePostalCode', NEW.VenuePostalCode, 'VenueContactName', NEW.VenueContactName,
+                'VenuePhone', NEW.VenuePhone, 'VenueEmail', NEW.VenueEmail,
+                'VenueAttention', NEW.VenueAttention, 'RequestNotes', NEW.RequestNotes,
+                'Shipper', NEW.Shipper, 'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
+                'Courier', NEW.Courier, 'TrackingOut', NEW.TrackingOut)),
+            json_object('TrackingIn', NEW.TrackingIn,
+                'AttendanceReturned', NEW.AttendanceReturned, 'EvaluationsReturned', NEW.EvaluationsReturned,
+                'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'ModifiedBy', NEW.ModifiedBy,
+                'Assigned', NEW.Assigned, 'DeliveryMethod', NEW.DeliveryMethod,
+                'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
+                'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
+                'avAssigned', NEW.avAssigned, 'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
+                'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor)));
+END;
+CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('classes.updated', 'classes', NEW.ClassID, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_patch(json_patch(
+                json_object('ClassID', OLD.ClassID, 'Status', OLD.Status, 'Requested', OLD.Requested,
+                    'RequestedBy', OLD.RequestedBy, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
+                    'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
+                    'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
+                    'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate, 'Facilitating', OLD.Facilitating,
+                    'WebinarLink', OLD.WebinarLink, 'WebinarDate', OLD.WebinarDate, 'CourseDays', OLD.CourseDays,
+                    'Enrolled', OLD.Enrolled),
+                json_object('ReservedSeats', OLD.ReservedSeats,
+                    'PendingApproval', OLD.PendingApproval, 'Waitlisted', OLD.Waitlisted,
+                    'Dropped', OLD.Dropped, 'VenueID', OLD.VenueID, 'VenueName', OLD.VenueName,
+                    'VenueCity', OLD.VenueCity, 'VenueAddress', OLD.VenueAddress,
+                    'VenuePostalCode', OLD.VenuePostalCode, 'VenueContactName', OLD.VenueContactName,
+                    'VenuePhone', OLD.VenuePhone, 'VenueEmail', OLD.VenueEmail,
+                    'VenueAttention', OLD.VenueAttention, 'RequestNotes', OLD.RequestNotes,
+                    'Shipper', OLD.Shipper, 'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
+                    'Courier', OLD.Courier, 'TrackingOut', OLD.TrackingOut)),
+                json_object('TrackingIn', OLD.TrackingIn,
+                    'AttendanceReturned', OLD.AttendanceReturned, 'EvaluationsReturned', OLD.EvaluationsReturned,
+                    'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'ModifiedBy', OLD.ModifiedBy,
+                    'Assigned', OLD.Assigned, 'DeliveryMethod', OLD.DeliveryMethod,
+                    'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
+                    'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
+                    'avAssigned', OLD.avAssigned, 'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
+                    'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor)),
+            json_patch(json_patch(
+                json_object('ClassID', NEW.ClassID, 'Status', NEW.Status, 'Requested', NEW.Requested,
+                    'RequestedBy', NEW.RequestedBy, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
+                    'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
+                    'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
+                    'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate, 'Facilitating', NEW.Facilitating,
+                    'WebinarLink', NEW.WebinarLink, 'WebinarDate', NEW.WebinarDate, 'CourseDays', NEW.CourseDays,
+                    'Enrolled', NEW.Enrolled),
+                json_object('ReservedSeats', NEW.ReservedSeats,
+                    'PendingApproval', NEW.PendingApproval, 'Waitlisted', NEW.Waitlisted,
+                    'Dropped', NEW.Dropped, 'VenueID', NEW.VenueID, 'VenueName', NEW.VenueName,
+                    'VenueCity', NEW.VenueCity, 'VenueAddress', NEW.VenueAddress,
+                    'VenuePostalCode', NEW.VenuePostalCode, 'VenueContactName', NEW.VenueContactName,
+                    'VenuePhone', NEW.VenuePhone, 'VenueEmail', NEW.VenueEmail,
+                    'VenueAttention', NEW.VenueAttention, 'RequestNotes', NEW.RequestNotes,
+                    'Shipper', NEW.Shipper, 'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
+                    'Courier', NEW.Courier, 'TrackingOut', NEW.TrackingOut)),
+                json_object('TrackingIn', NEW.TrackingIn,
+                    'AttendanceReturned', NEW.AttendanceReturned, 'EvaluationsReturned', NEW.EvaluationsReturned,
+                    'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'ModifiedBy', NEW.ModifiedBy,
+                    'Assigned', NEW.Assigned, 'DeliveryMethod', NEW.DeliveryMethod,
+                    'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
+                    'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
+                    'avAssigned', NEW.avAssigned, 'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
+                    'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor))));
+END;
+CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('classes.deleted', 'classes', OLD.ClassID, 'delete', audit_actor(), audit_ip(),
+        json_patch(json_patch(
+            json_object('ClassID', OLD.ClassID, 'Status', OLD.Status, 'Requested', OLD.Requested,
+                'RequestedBy', OLD.RequestedBy, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
+                'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
+                'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
+                'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate, 'Facilitating', OLD.Facilitating,
+                'WebinarLink', OLD.WebinarLink, 'WebinarDate', OLD.WebinarDate, 'CourseDays', OLD.CourseDays,
+                'Enrolled', OLD.Enrolled),
+            json_object('ReservedSeats', OLD.ReservedSeats,
+                'PendingApproval', OLD.PendingApproval, 'Waitlisted', OLD.Waitlisted,
+                'Dropped', OLD.Dropped, 'VenueID', OLD.VenueID, 'VenueName', OLD.VenueName,
+                'VenueCity', OLD.VenueCity, 'VenueAddress', OLD.VenueAddress,
+                'VenuePostalCode', OLD.VenuePostalCode, 'VenueContactName', OLD.VenueContactName,
+                'VenuePhone', OLD.VenuePhone, 'VenueEmail', OLD.VenueEmail,
+                'VenueAttention', OLD.VenueAttention, 'RequestNotes', OLD.RequestNotes,
+                'Shipper', OLD.Shipper, 'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
+                'Courier', OLD.Courier, 'TrackingOut', OLD.TrackingOut)),
+            json_object('TrackingIn', OLD.TrackingIn,
+                'AttendanceReturned', OLD.AttendanceReturned, 'EvaluationsReturned', OLD.EvaluationsReturned,
+                'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'ModifiedBy', OLD.ModifiedBy,
+                'Assigned', OLD.Assigned, 'DeliveryMethod', OLD.DeliveryMethod,
+                'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
+                'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
+                'avAssigned', OLD.avAssigned, 'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
+                'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor)));
+END;
+
+-- classes_changes
+CREATE TRIGGER audit_classes_changes_ins AFTER INSERT ON classes_changes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('classes_changes.inserted', 'classes_changes', NEW.creqID, 'insert', audit_actor(), audit_ip(),
+        json_object('creqID', NEW.creqID, 'ClassID', NEW.ClassID, 'CourseName', NEW.CourseName,
+            'StartDate', NEW.StartDate, 'City', NEW.City, 'DateRequested', NEW.DateRequested,
+            'RequestedBy', NEW.RequestedBy, 'Status', NEW.Status, 'CompletedBy', NEW.CompletedBy,
+            'CompletedDate', NEW.CompletedDate, 'Request', NEW.Request, 'RequestType', NEW.RequestType,
+            'Response', NEW.Response, 'Scheduled', NEW.Scheduled));
+END;
+CREATE TRIGGER audit_classes_changes_upd AFTER UPDATE ON classes_changes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('classes_changes.updated', 'classes_changes', NEW.creqID, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('creqID', OLD.creqID, 'ClassID', OLD.ClassID, 'CourseName', OLD.CourseName,
+                'StartDate', OLD.StartDate, 'City', OLD.City, 'DateRequested', OLD.DateRequested,
+                'RequestedBy', OLD.RequestedBy, 'Status', OLD.Status, 'CompletedBy', OLD.CompletedBy,
+                'CompletedDate', OLD.CompletedDate, 'Request', OLD.Request, 'RequestType', OLD.RequestType,
+                'Response', OLD.Response, 'Scheduled', OLD.Scheduled),
+            json_object('creqID', NEW.creqID, 'ClassID', NEW.ClassID, 'CourseName', NEW.CourseName,
+                'StartDate', NEW.StartDate, 'City', NEW.City, 'DateRequested', NEW.DateRequested,
+                'RequestedBy', NEW.RequestedBy, 'Status', NEW.Status, 'CompletedBy', NEW.CompletedBy,
+                'CompletedDate', NEW.CompletedDate, 'Request', NEW.Request, 'RequestType', NEW.RequestType,
+                'Response', NEW.Response, 'Scheduled', NEW.Scheduled)));
+END;
+CREATE TRIGGER audit_classes_changes_del AFTER DELETE ON classes_changes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('classes_changes.deleted', 'classes_changes', OLD.creqID, 'delete', audit_actor(), audit_ip(),
+        json_object('creqID', OLD.creqID, 'ClassID', OLD.ClassID, 'CourseName', OLD.CourseName,
+            'StartDate', OLD.StartDate, 'City', OLD.City, 'DateRequested', OLD.DateRequested,
+            'RequestedBy', OLD.RequestedBy, 'Status', OLD.Status, 'CompletedBy', OLD.CompletedBy,
+            'CompletedDate', OLD.CompletedDate, 'Request', OLD.Request, 'RequestType', OLD.RequestType,
+            'Response', OLD.Response, 'Scheduled', OLD.Scheduled));
+END;
+
+-- classes_notes
+CREATE TRIGGER audit_classes_notes_ins AFTER INSERT ON classes_notes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('classes_notes.inserted', 'classes_notes', NEW.creqID, 'insert', audit_actor(), audit_ip(),
+        json_object('creqID', NEW.creqID, 'ClassID', NEW.ClassID, 'Date', NEW.Date,
+            'NotedBy', NEW.NotedBy, 'Note', NEW.Note));
+END;
+CREATE TRIGGER audit_classes_notes_upd AFTER UPDATE ON classes_notes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('classes_notes.updated', 'classes_notes', NEW.creqID, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('creqID', OLD.creqID, 'ClassID', OLD.ClassID, 'Date', OLD.Date,
+                'NotedBy', OLD.NotedBy, 'Note', OLD.Note),
+            json_object('creqID', NEW.creqID, 'ClassID', NEW.ClassID, 'Date', NEW.Date,
+                'NotedBy', NEW.NotedBy, 'Note', NEW.Note)));
+END;
+CREATE TRIGGER audit_classes_notes_del AFTER DELETE ON classes_notes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('classes_notes.deleted', 'classes_notes', OLD.creqID, 'delete', audit_actor(), audit_ip(),
+        json_object('creqID', OLD.creqID, 'ClassID', OLD.ClassID, 'Date', OLD.Date,
+            'NotedBy', OLD.NotedBy, 'Note', OLD.Note));
+END;
+
+-- courses_people (composite PK)
+CREATE TRIGGER audit_courses_people_ins AFTER INSERT ON courses_people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_people.inserted', 'courses_people', NEW.CourseID || ':' || NEW.IDIR, 'insert',
+        audit_actor(), audit_ip(),
+        json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'IDIR', NEW.IDIR, 'Date', NEW.Date));
+END;
+CREATE TRIGGER audit_courses_people_del AFTER DELETE ON courses_people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_people.deleted', 'courses_people', OLD.CourseID || ':' || OLD.IDIR, 'delete',
+        audit_actor(), audit_ip(),
+        json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'IDIR', OLD.IDIR, 'Date', OLD.Date));
+END;
+
+-- partners
+CREATE TRIGGER audit_partners_ins AFTER INSERT ON partners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('partners.inserted', 'partners', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'description', NEW.description,
+            'link', NEW.link, 'employee_facing_contact', NEW.employee_facing_contact,
+            'status', NEW.status));
+END;
+CREATE TRIGGER audit_partners_upd AFTER UPDATE ON partners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('partners.updated', 'partners', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'slug', OLD.slug, 'description', OLD.description,
+                'link', OLD.link, 'employee_facing_contact', OLD.employee_facing_contact,
+                'status', OLD.status),
+            json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'description', NEW.description,
+                'link', NEW.link, 'employee_facing_contact', NEW.employee_facing_contact,
+                'status', NEW.status)));
+END;
+CREATE TRIGGER audit_partners_del AFTER DELETE ON partners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('partners.deleted', 'partners', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name, 'slug', OLD.slug, 'description', OLD.description,
+            'link', OLD.link, 'employee_facing_contact', OLD.employee_facing_contact,
+            'status', OLD.status));
+END;
+
+-- partner_contacts
+CREATE TRIGGER audit_partner_contacts_ins AFTER INSERT ON partner_contacts BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('partner_contacts.inserted', 'partner_contacts', CAST(NEW.id AS TEXT), 'insert',
+        audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'partner_id', NEW.partner_id, 'idir', NEW.idir, 'email', NEW.email,
+            'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at));
+END;
+CREATE TRIGGER audit_partner_contacts_upd AFTER UPDATE ON partner_contacts BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('partner_contacts.updated', 'partner_contacts', CAST(NEW.id AS TEXT), 'update',
+        audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'partner_id', OLD.partner_id, 'idir', OLD.idir, 'email', OLD.email,
+                'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at),
+            json_object('id', NEW.id, 'partner_id', NEW.partner_id, 'idir', NEW.idir, 'email', NEW.email,
+                'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at)));
+END;
+CREATE TRIGGER audit_partner_contacts_del AFTER DELETE ON partner_contacts BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('partner_contacts.deleted', 'partner_contacts', CAST(OLD.id AS TEXT), 'delete',
+        audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'partner_id', OLD.partner_id, 'idir', OLD.idir, 'email', OLD.email,
+            'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at));
+END;
+
+-- development_partners
+CREATE TRIGGER audit_dev_partners_ins AFTER INSERT ON development_partners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('development_partners.inserted', 'development_partners', CAST(NEW.id AS TEXT), 'insert',
+        audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'status', NEW.status, 'type', NEW.type, 'name', NEW.name,
+            'description', NEW.description, 'url', NEW.url,
+            'contact_name', NEW.contact_name, 'contact_email', NEW.contact_email));
+END;
+CREATE TRIGGER audit_dev_partners_upd AFTER UPDATE ON development_partners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('development_partners.updated', 'development_partners', CAST(NEW.id AS TEXT), 'update',
+        audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'status', OLD.status, 'type', OLD.type, 'name', OLD.name,
+                'description', OLD.description, 'url', OLD.url,
+                'contact_name', OLD.contact_name, 'contact_email', OLD.contact_email),
+            json_object('id', NEW.id, 'status', NEW.status, 'type', NEW.type, 'name', NEW.name,
+                'description', NEW.description, 'url', NEW.url,
+                'contact_name', NEW.contact_name, 'contact_email', NEW.contact_email)));
+END;
+CREATE TRIGGER audit_dev_partners_del AFTER DELETE ON development_partners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('development_partners.deleted', 'development_partners', CAST(OLD.id AS TEXT), 'delete',
+        audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'status', OLD.status, 'type', OLD.type, 'name', OLD.name,
+            'description', OLD.description, 'url', OLD.url,
+            'contact_name', OLD.contact_name, 'contact_email', OLD.contact_email));
+END;
+
+-- courses_development_partners (junction)
+CREATE TRIGGER audit_courses_dev_partners_ins AFTER INSERT ON courses_development_partners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_development_partners.inserted', 'courses_development_partners',
+        CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'course_id', NEW.course_id,
+            'development_partner_id', NEW.development_partner_id));
+END;
+CREATE TRIGGER audit_courses_dev_partners_del AFTER DELETE ON courses_development_partners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_development_partners.deleted', 'courses_development_partners',
+        CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'course_id', OLD.course_id,
+            'development_partner_id', OLD.development_partner_id));
+END;
+
+-- functions
+CREATE TRIGGER audit_functions_ins AFTER INSERT ON functions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('functions.inserted', 'functions', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'category', NEW.category, 'name', NEW.name,
+            'description', NEW.description));
+END;
+CREATE TRIGGER audit_functions_upd AFTER UPDATE ON functions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('functions.updated', 'functions', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'category', OLD.category, 'name', OLD.name,
+                'description', OLD.description),
+            json_object('id', NEW.id, 'category', NEW.category, 'name', NEW.name,
+                'description', NEW.description)));
+END;
+CREATE TRIGGER audit_functions_del AFTER DELETE ON functions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('functions.deleted', 'functions', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'category', OLD.category, 'name', OLD.name,
+            'description', OLD.description));
+END;
+
+-- functions_people (composite PK)
+CREATE TRIGGER audit_functions_people_ins AFTER INSERT ON functions_people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('functions_people.inserted', 'functions_people',
+        CAST(NEW.function_id AS TEXT) || ':' || NEW.person_id, 'insert', audit_actor(), audit_ip(),
+        json_object('function_id', NEW.function_id, 'person_id', NEW.person_id));
+END;
+CREATE TRIGGER audit_functions_people_del AFTER DELETE ON functions_people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('functions_people.deleted', 'functions_people',
+        CAST(OLD.function_id AS TEXT) || ':' || OLD.person_id, 'delete', audit_actor(), audit_ip(),
+        json_object('function_id', OLD.function_id, 'person_id', OLD.person_id));
+END;
+
+-- teams
+CREATE TRIGGER audit_teams_ins AFTER INSERT ON teams BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('teams.inserted', 'teams', NEW.id, 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'is_branch', NEW.is_branch,
+            'sort_order', NEW.sort_order));
+END;
+CREATE TRIGGER audit_teams_upd AFTER UPDATE ON teams BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('teams.updated', 'teams', NEW.id, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'is_branch', OLD.is_branch,
+                'sort_order', OLD.sort_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'is_branch', NEW.is_branch,
+                'sort_order', NEW.sort_order)));
+END;
+CREATE TRIGGER audit_teams_del AFTER DELETE ON teams BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('teams.deleted', 'teams', OLD.id, 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name, 'is_branch', OLD.is_branch,
+            'sort_order', OLD.sort_order));
+END;
+
+-- courses_changes (change request system)
+CREATE TRIGGER audit_courses_changes_ins AFTER INSERT ON courses_changes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_changes.inserted', 'courses_changes', NEW.changeid, 'insert',
+        audit_actor(), audit_ip(),
+        json_object('changeid', NEW.changeid, 'courseid', NEW.courseid, 'category', NEW.category,
+            'description', NEW.description, 'scope', NEW.scope, 'urgent', NEW.urgent,
+            'progress', NEW.progress, 'approval_status', NEW.approval_status,
+            'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
+            'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
+            'created_by', NEW.created_by, 'modified_by', NEW.modified_by));
+END;
+CREATE TRIGGER audit_courses_changes_upd AFTER UPDATE ON courses_changes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('courses_changes.updated', 'courses_changes', NEW.changeid, 'update',
+        audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('changeid', OLD.changeid, 'courseid', OLD.courseid, 'category', OLD.category,
+                'description', OLD.description, 'scope', OLD.scope, 'urgent', OLD.urgent,
+                'progress', OLD.progress, 'approval_status', OLD.approval_status,
+                'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
+                'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
+                'created_by', OLD.created_by, 'modified_by', OLD.modified_by),
+            json_object('changeid', NEW.changeid, 'courseid', NEW.courseid, 'category', NEW.category,
+                'description', NEW.description, 'scope', NEW.scope, 'urgent', NEW.urgent,
+                'progress', NEW.progress, 'approval_status', NEW.approval_status,
+                'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
+                'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
+                'created_by', NEW.created_by, 'modified_by', NEW.modified_by)));
+END;
+CREATE TRIGGER audit_courses_changes_del AFTER DELETE ON courses_changes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_changes.deleted', 'courses_changes', OLD.changeid, 'delete',
+        audit_actor(), audit_ip(),
+        json_object('changeid', OLD.changeid, 'courseid', OLD.courseid, 'category', OLD.category,
+            'description', OLD.description, 'scope', OLD.scope, 'urgent', OLD.urgent,
+            'progress', OLD.progress, 'approval_status', OLD.approval_status,
+            'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
+            'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
+            'created_by', OLD.created_by, 'modified_by', OLD.modified_by));
+END;
+
+-- courses_changes_comments
+CREATE TRIGGER audit_changes_comments_ins AFTER INSERT ON courses_changes_comments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_changes_comments.inserted', 'courses_changes_comments',
+        CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'changeid', NEW.changeid, 'comment', NEW.comment,
+            'created_by', NEW.created_by, 'created_at', NEW.created_at));
+END;
+CREATE TRIGGER audit_changes_comments_del AFTER DELETE ON courses_changes_comments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_changes_comments.deleted', 'courses_changes_comments',
+        CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'changeid', OLD.changeid, 'comment', OLD.comment,
+            'created_by', OLD.created_by, 'created_at', OLD.created_at));
+END;
+
+-- courses_changes_links
+CREATE TRIGGER audit_changes_links_ins AFTER INSERT ON courses_changes_links BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_changes_links.inserted', 'courses_changes_links',
+        CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'changeid', NEW.changeid, 'url', NEW.url,
+            'description', NEW.description, 'created_at', NEW.created_at));
+END;
+CREATE TRIGGER audit_changes_links_del AFTER DELETE ON courses_changes_links BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_changes_links.deleted', 'courses_changes_links',
+        CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'changeid', OLD.changeid, 'url', OLD.url,
+            'description', OLD.description, 'created_at', OLD.created_at));
+END;
+
+-- courses_changes_files
+CREATE TRIGGER audit_changes_files_ins AFTER INSERT ON courses_changes_files BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_changes_files.inserted', 'courses_changes_files',
+        CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'changeid', NEW.changeid, 'filename', NEW.filename,
+            'original_filename', NEW.original_filename, 'uploaded_at', NEW.uploaded_at,
+            'uploaded_by', NEW.uploaded_by));
+END;
+CREATE TRIGGER audit_changes_files_del AFTER DELETE ON courses_changes_files BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_changes_files.deleted', 'courses_changes_files',
+        CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'changeid', OLD.changeid, 'filename', OLD.filename,
+            'original_filename', OLD.original_filename, 'uploaded_at', OLD.uploaded_at,
+            'uploaded_by', OLD.uploaded_by));
+END;
+
+-- email_templates
+CREATE TRIGGER audit_email_templates_ins AFTER INSERT ON email_templates BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('email_templates.inserted', 'email_templates', CAST(NEW.id AS TEXT), 'insert',
+        audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'slug', NEW.slug, 'event_trigger', NEW.event_trigger,
+            'name', NEW.name, 'description', NEW.description, 'subject', NEW.subject,
+            'recipient_type', NEW.recipient_type, 'from_email', NEW.from_email,
+            'is_active', NEW.is_active));
+END;
+CREATE TRIGGER audit_email_templates_upd AFTER UPDATE ON email_templates BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('email_templates.updated', 'email_templates', CAST(NEW.id AS TEXT), 'update',
+        audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'slug', OLD.slug, 'event_trigger', OLD.event_trigger,
+                'name', OLD.name, 'description', OLD.description, 'subject', OLD.subject,
+                'body_html', OLD.body_html, 'body_text', OLD.body_text,
+                'recipient_type', OLD.recipient_type, 'from_email', OLD.from_email,
+                'is_active', OLD.is_active),
+            json_object('id', NEW.id, 'slug', NEW.slug, 'event_trigger', NEW.event_trigger,
+                'name', NEW.name, 'description', NEW.description, 'subject', NEW.subject,
+                'body_html', NEW.body_html, 'body_text', NEW.body_text,
+                'recipient_type', NEW.recipient_type, 'from_email', NEW.from_email,
+                'is_active', NEW.is_active)));
+END;
+CREATE TRIGGER audit_email_templates_del AFTER DELETE ON email_templates BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('email_templates.deleted', 'email_templates', CAST(OLD.id AS TEXT), 'delete',
+        audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'slug', OLD.slug, 'event_trigger', OLD.event_trigger,
+            'name', OLD.name, 'description', OLD.description, 'subject', OLD.subject,
+            'recipient_type', OLD.recipient_type, 'from_email', OLD.from_email,
+            'is_active', OLD.is_active));
+END;
+
+-- app_settings
+CREATE TRIGGER audit_app_settings_ins AFTER INSERT ON app_settings BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('app_settings.inserted', 'app_settings', NEW.key, 'insert', audit_actor(), audit_ip(),
+        json_object('key', NEW.key, 'value', NEW.value));
+END;
+CREATE TRIGGER audit_app_settings_upd AFTER UPDATE ON app_settings BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('app_settings.updated', 'app_settings', NEW.key, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('key', OLD.key, 'value', OLD.value),
+            json_object('key', NEW.key, 'value', NEW.value)));
+END;
+CREATE TRIGGER audit_app_settings_del AFTER DELETE ON app_settings BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('app_settings.deleted', 'app_settings', OLD.key, 'delete', audit_actor(), audit_ip(),
+        json_object('key', OLD.key, 'value', OLD.value));
+END;

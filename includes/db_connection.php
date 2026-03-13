@@ -30,3 +30,44 @@ try {
 } catch (PDOException $e) {
     die("Connection failed: " . $e->getMessage());
 }
+
+// Register custom functions used by audit triggers.
+// These are evaluated at trigger-fire time, so auth context is always current.
+$db->sqliteCreateFunction('audit_actor', function (): string {
+    if (php_sapi_name() === 'cli') {
+        return 'cli';
+    }
+    if (function_exists('getAuthenticatedUser')) {
+        $user = getAuthenticatedUser();
+        return $user ?: 'anonymous';
+    }
+    return 'system';
+}, 0);
+
+$db->sqliteCreateFunction('audit_ip', function (): string {
+    if (php_sapi_name() === 'cli') {
+        return 'cli';
+    }
+    return $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+}, 0);
+
+$db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
+    if ($oldJson === null || $newJson === null) {
+        return null;
+    }
+    $old = json_decode($oldJson, true) ?? [];
+    $new = json_decode($newJson, true) ?? [];
+    $diff = [];
+    foreach ($old as $key => $val) {
+        $newVal = $new[$key] ?? null;
+        if ((string)($val ?? '') !== (string)($newVal ?? '')) {
+            $diff[$key] = ['old' => $val, 'new' => $newVal];
+        }
+    }
+    foreach ($new as $key => $val) {
+        if (!array_key_exists($key, $old)) {
+            $diff[$key] = ['old' => null, 'new' => $val];
+        }
+    }
+    return $diff ? json_encode($diff) : null;
+}, 2);

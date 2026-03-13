@@ -109,7 +109,7 @@ include __DIR__ . '/../includes/header.php';
                             <ul class="list-group list-group-flush">
                                 <?php foreach ($courses as $course) : ?>
                                     <li class="list-group-item">
-                                        <a href="<?= $base ?>/course_view.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
                                             <?= htmlspecialchars($course['CourseName']) ?>
                                         </a>
                                         <span class="badge bg-<?= $course['Status'] === 'Active' ? 'success' : 'secondary' ?> ms-1"><?= htmlspecialchars($course['Status']) ?></span>

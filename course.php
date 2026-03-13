@@ -138,8 +138,8 @@ if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
     $launchUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['ELMCourseID'];
 } elseif ($course['RegistrationLink']) {
     $launchUrl = $course['RegistrationLink'];
-} elseif ($course['eLearning']) {
-    $launchUrl = $course['eLearning'];
+} elseif ($course['elearning']) {
+    $launchUrl = $course['elearning'];
 } elseif ($course['PathLive']) {
     $launchUrl = $course['PathLive'];
 }
@@ -447,7 +447,7 @@ include 'includes/header.php';
 
             <!-- Links & Paths (admin) -->
                 <?php
-                $hasLinks = $course['ELM'] || $course['eLearning'] || $course['RegistrationLink'] ||
+                $hasLinks = $course['ELM'] || $course['elearning'] || $course['RegistrationLink'] ||
                             $course['PathLAN'] || $course['PathStaging'] || $course['PathLive'] ||
                             $course['PathNIK'] || $course['PathTeams'] || $course['EvaluationsLink'] || $course['Alchemer'];
                 ?>
@@ -460,9 +460,9 @@ include 'includes/header.php';
                             <dt>ELM</dt>
                             <dd class="text-truncate mb-2"><a href="<?= htmlspecialchars($course['ELM']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($course['ELM']) ?></a></dd>
                         <?php endif; ?>
-                        <?php if ($course['eLearning']) : ?>
+                        <?php if ($course['elearning']) : ?>
                             <dt>eLearning</dt>
-                            <dd class="text-truncate mb-2"><a href="<?= htmlspecialchars($course['eLearning']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($course['eLearning']) ?></a></dd>
+                            <dd class="text-truncate mb-2"><a href="<?= htmlspecialchars($course['elearning']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($course['elearning']) ?></a></dd>
                         <?php endif; ?>
                         <?php if ($course['RegistrationLink']) : ?>
                             <dt>Registration</dt>

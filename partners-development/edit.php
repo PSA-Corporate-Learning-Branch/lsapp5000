@@ -171,7 +171,7 @@ include __DIR__ . '/../includes/header.php';
                     <ul class="list-group list-group-flush">
                         <?php foreach ($linkedCourses as $course) : ?>
                             <li class="list-group-item">
-                                <a href="<?= $base ?>/course_view.php?id=<?= urlencode($course['CourseID']) ?>"><?= htmlspecialchars($course['CourseName']) ?></a>
+                                <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"><?= htmlspecialchars($course['CourseName']) ?></a>
                             </li>
                         <?php endforeach; ?>
                     </ul>

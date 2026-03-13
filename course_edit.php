@@ -67,6 +67,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $db->beginTransaction();
 
+            // Resolve text names from FK IDs to keep legacy columns in sync
+            $topicName = '';
+            if ($topicId) {
+                $topicName = $db->prepare("SELECT name FROM topics WHERE id = ?");
+                $topicName->execute([$topicId]);
+                $topicName = $topicName->fetchColumn() ?: '';
+            }
+            $audienceName = '';
+            if ($audienceId) {
+                $audienceName = $db->prepare("SELECT name FROM audiences WHERE id = ?");
+                $audienceName->execute([$audienceId]);
+                $audienceName = $audienceName->fetchColumn() ?: '';
+            }
+            $methodName = '';
+            if ($deliveryMethodId) {
+                $methodName = $db->prepare("SELECT name FROM delivery_methods WHERE id = ?");
+                $methodName->execute([$deliveryMethodId]);
+                $methodName = $methodName->fetchColumn() ?: '';
+            }
+
             if ($courseId) {
                 // Update existing course
                 $stmt = $db->prepare("
@@ -80,6 +100,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         topic_id = :topic_id,
                         audience_id = :audience_id,
                         delivery_method_id = :delivery_method_id,
+                        Topics = :topics,
+                        Audience = :audience,
+                        Method = :method,
                         Prerequisites = :prerequisites,
                         Keywords = :keywords,
                         Category = :category,
@@ -109,6 +132,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':topic_id' => $topicId ?: null,
                     ':audience_id' => $audienceId ?: null,
                     ':delivery_method_id' => $deliveryMethodId ?: null,
+                    ':topics' => $topicName ?: null,
+                    ':audience' => $audienceName ?: null,
+                    ':method' => $methodName ?: null,
                     ':prerequisites' => $prerequisites ?: null,
                     ':keywords' => $keywords ?: null,
                     ':category' => $category ?: null,
@@ -133,14 +159,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $db->prepare("
                     INSERT INTO courses (
                         CourseID, Status, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract,
-                        topic_id, audience_id, delivery_method_id, Prerequisites, Keywords,
-                        Category, Platform, MinEnroll, MaxEnroll, ClassDays,
+                        topic_id, audience_id, delivery_method_id, Topics, Audience, Method,
+                        Prerequisites, Keywords, Category, Platform, MinEnroll, MaxEnroll, ClassDays,
                         StartTime, EndTime, Featured, HUBInclude, RegistrationLink, CourseNotes,
                         EvaluationsLink, Color, Requested, Modified
                     ) VALUES (
                         :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
-                        :topic_id, :audience_id, :delivery_method_id, :prerequisites, :keywords,
-                        :category, :platform, :min_enroll, :max_enroll, :class_days,
+                        :topic_id, :audience_id, :delivery_method_id, :topics, :audience, :method,
+                        :prerequisites, :keywords, :category, :platform, :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, :featured, :hub_include, :registration_link, :course_notes,
                         :evaluations_link, :color, datetime('now'), datetime('now')
                     )
@@ -157,6 +183,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':topic_id' => $topicId ?: null,
                     ':audience_id' => $audienceId ?: null,
                     ':delivery_method_id' => $deliveryMethodId ?: null,
+                    ':topics' => $topicName ?: null,
+                    ':audience' => $audienceName ?: null,
+                    ':method' => $methodName ?: null,
                     ':prerequisites' => $prerequisites ?: null,
                     ':keywords' => $keywords ?: null,
                     ':category' => $category ?: null,
@@ -177,33 +206,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $courseId = $newCourseId; // Set for success message link
             }
 
-            // Update course team relationships
-            // Remove existing steward and developer for this course
-            $deleteStmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = :course_id AND Role IN ('steward', 'dev')");
-            $deleteStmt->execute([':course_id' => $courseId]);
-
-            // Add new steward if selected
-            if (!empty($courseStewardId)) {
-                $stewardStmt = $db->prepare("
-                    INSERT INTO courses_people (CourseID, Role, IDIR, Date) 
-                    VALUES (:course_id, 'steward', :idir, date('now'))
-                ");
-                $stewardStmt->execute([
-                    ':course_id' => $courseId,
-                    ':idir' => $courseStewardId
-                ]);
+            // Update course team relationships — only write when changed
+            $existingTeam = $db->prepare("SELECT Role, IDIR FROM courses_people WHERE CourseID = ? AND Role IN ('steward', 'dev')");
+            $existingTeam->execute([$courseId]);
+            $existing = [];
+            foreach ($existingTeam->fetchAll() as $row) {
+                $existing[$row['Role']] = $row['IDIR'];
             }
 
-            // Add new developer if selected
-            if (!empty($developerId)) {
-                $devStmt = $db->prepare("
-                    INSERT INTO courses_people (CourseID, Role, IDIR, Date) 
-                    VALUES (:course_id, 'dev', :idir, date('now'))
-                ");
-                $devStmt->execute([
-                    ':course_id' => $courseId,
-                    ':idir' => $developerId
-                ]);
+            foreach (['steward' => $courseStewardId, 'dev' => $developerId] as $role => $newIdir) {
+                $oldIdir = $existing[$role] ?? '';
+                if ($oldIdir === $newIdir) {
+                    continue;
+                }
+                if ($oldIdir) {
+                    $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND Role = ? AND IDIR = ?")
+                        ->execute([$courseId, $role, $oldIdir]);
+                }
+                if ($newIdir) {
+                    $db->prepare("INSERT INTO courses_people (CourseID, Role, IDIR, Date) VALUES (?, ?, ?, date('now'))")
+                        ->execute([$courseId, $role, $newIdir]);
+                }
             }
 
             $db->commit();
@@ -310,7 +333,7 @@ include 'includes/header.php';
                         <ol class="breadcrumb mb-3">
                             <li class="breadcrumb-item"><a href="courses.php">Courses</a></li>
                             <?php if ($courseId) : ?>
-                                <li class="breadcrumb-item"><a href="course_view.php?id=<?= $courseId ?>"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></a></li>
+                                <li class="breadcrumb-item"><a href="course.php?id=<?= $courseId ?>"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></a></li>
                                 <li class="breadcrumb-item active" aria-current="page">Edit</li>
                             <?php else : ?>
                                 <li class="breadcrumb-item active" aria-current="page">Add Course</li>
@@ -324,7 +347,7 @@ include 'includes/header.php';
                             <p class="text-body-secondary mb-0"><?= $courseId ? 'Update course information and settings' : 'Create a new course in the catalog' ?></p>
                         </div>
                         <?php if ($courseId) : ?>
-                            <a href="course_view.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">View Course</a>
+                            <a href="course.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">View Course</a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -334,7 +357,7 @@ include 'includes/header.php';
                     <div>
                         <strong>Success!</strong> Course has been <?= $courseId ? 'updated' : 'created' ?> successfully.
                         <?php if ($courseId) : ?>
-                            <br><a href="course_view.php?id=<?= $courseId ?>" class="alert-link">View updated course</a>
+                            <br><a href="course.php?id=<?= $courseId ?>" class="alert-link">View updated course</a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -643,7 +666,7 @@ include 'includes/header.php';
                                 <?= $courseId ? 'Update Course' : 'Create Course' ?>
                             </button>
                             <?php if ($courseId) : ?>
-                                <a href="course_view.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">Cancel</a>
+                                <a href="course.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">Cancel</a>
                             <?php else : ?>
                                 <a href="courses.php" class="btn btn-outline-secondary">Cancel</a>
                             <?php endif; ?>

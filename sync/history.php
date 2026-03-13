@@ -176,7 +176,7 @@ $courseId = $_GET['course_id'] ?? null;
                                         <tr>
                                             <td><?= date('M j g:i A', strtotime($change['created_at'])) ?></td>
                                             <td>
-                                                <a href="../course_view.php?id=<?= urlencode($change['course_id']) ?>" class="text-decoration-none">
+                                                <a href="../course.php?id=<?= urlencode($change['course_id']) ?>" class="text-decoration-none">
                                                     <?= htmlspecialchars($change['course_name']) ?>
                                                 </a>
                                                 <br>

@@ -51,7 +51,7 @@ The application follows a traditional PHP architecture with direct database quer
 4. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
 5. **UI Pages**: Individual PHP files in root for different views:
    - `courses.php`: Browse and search courses
-   - `course_view.php`: View individual course details
+   - `course.php`: View individual course details
    - `course_edit.php`: Edit course information
    - `class.php`: View class details
    - `upcoming_classes.php`: List upcoming classes

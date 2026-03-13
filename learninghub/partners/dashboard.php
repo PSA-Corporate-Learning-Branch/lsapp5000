@@ -462,7 +462,7 @@ include __DIR__ . '/../includes/header.php';
                                                                     <div class="d-flex gap-1">
                                                                         <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['CourseID']) ?>"
                                                                            class="btn btn-sm btn-outline-primary">Edit</a>
-                                                                        <a href="<?= APP_BASE_PATH ?>/course_view.php?id=<?= urlencode($course['CourseID']) ?>"
+                                                                        <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"
                                                                            class="btn btn-sm btn-outline-secondary">View</a>
                                                                     </div>
                                                                 </td>

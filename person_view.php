@@ -210,7 +210,7 @@ require_once 'includes/header.php';
                                 <?php foreach ($courses as $course) : ?>
                                 <tr>
                                     <td>
-                                        <a href="course_view.php?id=<?php echo urlencode($course['CourseID']); ?>">
+                                        <a href="course.php?id=<?php echo urlencode($course['CourseID']); ?>">
                                             <?php echo htmlspecialchars($course['CourseName']); ?>
                                         </a>
                                         <?php if ($course['Featured'] === 'Yes' || $course['Featured'] === '1') : ?>
@@ -229,7 +229,7 @@ require_once 'includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <a href="course_view.php?id=<?php echo urlencode($course['CourseID']); ?>"
+                                        <a href="course.php?id=<?php echo urlencode($course['CourseID']); ?>"
                                            class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
                                 </tr>
@@ -402,7 +402,7 @@ require_once 'includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <a href="course_view.php?id=<?php echo urlencode($course['CourseID']); ?>"
+                                        <a href="course.php?id=<?php echo urlencode($course['CourseID']); ?>"
                                            class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
                                 </tr>

@@ -230,7 +230,7 @@ pip install semgrep
 lsapp5000/
 ├── index.php                 # Dashboard
 ├── courses.php               # Course catalog with search
-├── course_view.php           # Individual course details
+├── course.php           # Individual course details
 ├── course_edit.php           # Edit course information
 ├── class.php                 # Class instance details
 ├── upcoming_classes.php      # Scheduled classes list

@@ -82,13 +82,13 @@ npm run screenshots
 
 ### Course Details
 
-**Path:** `/course_view.php?id=COURSE001`
+**Path:** `/course.php?id=COURSE001`
 
 ![Course Details](course-view.png)
 
 ### Course Details (Dark Mode)
 
-**Path:** `/course_view.php?id=COURSE001`
+**Path:** `/course.php?id=COURSE001`
 
 ![Course Details (Dark Mode)](course-view-dark.png)
 

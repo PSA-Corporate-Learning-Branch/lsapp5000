@@ -482,7 +482,7 @@ include 'includes/header.php';
                                     <?php foreach ($courses as $course) : ?>
                                     <tr>
                                         <td>
-                                            <a href="course_view.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                            <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
                                                 <?= htmlspecialchars($course['CourseName']) ?>
                                             </a>
                                         </td>

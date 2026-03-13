@@ -376,7 +376,7 @@ $activeVenues = $db->query("
                         <?php else : ?>
                             <div class="list-group list-group-flush">
                                 <?php foreach ($popularCourses as $course) : ?>
-                                <a href="course_view.php?id=<?php echo $course['CourseID']; ?>" class="list-group-item list-group-item-action">
+                                <a href="course.php?id=<?php echo $course['CourseID']; ?>" class="list-group-item list-group-item-action">
                                     <div class="d-flex w-100 justify-content-between align-items-center">
                                         <div>
                                             <h3 class="h6 mb-1"><?php echo htmlspecialchars($course['CourseName']); ?></h3>

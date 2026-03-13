@@ -27,7 +27,7 @@ const PAGES = [
 
     // Course pages
     { path: '/courses.php', name: 'Courses List' },
-    { path: '/course_view.php?id=COURSE001', name: 'Course View' },
+    { path: '/course.php?id=COURSE001', name: 'Course View' },
     { path: '/course_edit.php?id=COURSE001', name: 'Course Edit' },
     { path: '/upcoming_classes.php', name: 'Upcoming Classes' },
     { path: '/course_request.php', name: 'Course Request Form' },
@@ -69,6 +69,9 @@ const PAGES = [
     { path: '/emails/', name: 'Email Templates' },
     { path: '/emails/template_edit.php?slug=partner-request-team-notify', name: 'Email Template Edit' },
     { path: '/emails/log.php', name: 'Email Log' },
+
+    // Audit Log (admin)
+    { path: '/audit/', name: 'Audit Log' },
 
     // Course Changes system
     { path: '/course-changes/', name: 'Change Requests List' },

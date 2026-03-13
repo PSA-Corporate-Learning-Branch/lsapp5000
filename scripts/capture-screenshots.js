@@ -71,14 +71,14 @@ const pages = [
     },
     {
         name: 'course-view',
-        path: '/course_view.php?id=COURSE001',
+        path: '/course.php?id=COURSE001',
         description: 'Course Details',
         section: 'Courses',
         waitFor: '.card'
     },
     {
         name: 'course-view-dark',
-        path: '/course_view.php?id=COURSE001',
+        path: '/course.php?id=COURSE001',
         description: 'Course Details (Dark Mode)',
         section: 'Courses',
         waitFor: '.card',

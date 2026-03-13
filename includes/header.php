@@ -149,6 +149,7 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/open-access-code-manager.php">Open Access Code Manager</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/external-mailing-list.php">Weekly Stats Update</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/emails/">Email Templates</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/audit/">Audit Log</a></li>
                             <li><hr class="dropdown-divider"></li>
                         </ul>
                     </li>
