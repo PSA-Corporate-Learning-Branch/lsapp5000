@@ -37,12 +37,18 @@ foreach ($allPeople as $person) {
     }
 }
 
-// Which team to expand (from query param)
-$expandTeam = $_GET['team'] ?? '';
+// Which teams to expand (from query params)
+$selectedTeams = $_GET['team'] ?? [];
+if (!is_array($selectedTeams)) {
+    $selectedTeams = [$selectedTeams];
+}
 $expandAll = isset($_GET['expand']);
 
 // Get ED for the header card
 $edMembers = $teamMembers['ExecutiveDirector'] ?? [];
+
+// Count branch teams (excluding ED)
+$branchTeams = array_filter($teams, fn($t) => $t['is_branch'] && $t['id'] !== 'ExecutiveDirector');
 
 $page_title = 'CLB Teams';
 include 'includes/header.php';
@@ -62,108 +68,110 @@ include 'includes/header.php';
 }
 </style>
 
-<div class="container-fluid">
-    <div class="row justify-content-center mb-4">
-        <div class="col-12">
-            <h1 class="text-center text-primary-emphasis mt-4 mb-3">Corporate Learning Branch</h1>
-        </div>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+                <h2 class="h5 mb-4">Teams</h2>
 
-        <?php if (!empty($edMembers)) : ?>
-            <?php $ed = $edMembers[0]; ?>
-            <div class="col-auto">
-                <div class="card mb-3 mx-auto" style="min-width: 375px; max-width: 420px;">
-                    <div class="card-body">
-                        <?php if ($ed['Director']) : ?>
-                            <span class="badge text-bg-success float-end"><?= htmlspecialchars($ed['Director']) ?></span>
-                        <?php endif; ?>
-                        <div>
-                            <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($ed['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars($ed['Name']) ?></a></strong>
+                <form method="get" action="">
+                    <?php foreach ($branchTeams as $team) : ?>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="team[]"
+                                   value="<?= htmlspecialchars($team['id']) ?>" id="team_<?= htmlspecialchars($team['id']) ?>"
+                                   <?= in_array($team['id'], $selectedTeams) ? 'checked' : '' ?>>
+                            <label class="form-check-label d-flex justify-content-between align-items-center" for="team_<?= htmlspecialchars($team['id']) ?>">
+                                <?= htmlspecialchars($team['name']) ?>
+                                <span class="badge text-bg-secondary"><?= count($teamMembers[$team['id']]) ?></span>
+                            </label>
                         </div>
-                        <?php if ($ed['Title']) : ?>
-                            <div class="text-body-secondary"><?= htmlspecialchars($ed['Title']) ?></div>
-                        <?php endif; ?>
-                        <?php renderInsightsBar($ed['Colors'] ?? ''); ?>
-                    </div>
-                </div>
-            </div>
-        <?php endif; ?>
-    </div>
-
-    <div class="row justify-content-center mx-lg-5">
-        <!-- Sidebar -->
-        <div class="col-lg-2">
-            <div class="card sticky-top z-0 overflow-hidden" style="top: 65px; max-width: 310px;">
-                <h2 class="h5 card-header">Teams</h2>
-                <ul class="list-group list-group-flush">
-                    <?php foreach ($teams as $team) : ?>
-                        <?php if (!$team['is_branch'] || $team['id'] === 'ExecutiveDirector') {
-                            continue;
-                        } ?>
-                        <li class="list-group-item">
-                            <a href="#team-<?= htmlspecialchars($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
-                            <span class="badge text-bg-secondary float-end"><?= count($teamMembers[$team['id']]) ?></span>
-                        </li>
                     <?php endforeach; ?>
-                </ul>
-                <div class="card-footer small">
-                    <a href="<?= $base ?>/teams.php?expand" class="text-decoration-none">Expand all</a>
-                    &middot;
-                    <a href="<?= $base ?>/teams.php" class="text-decoration-none">Collapse all</a>
-                </div>
+
+                    <div class="d-grid gap-2 mt-3">
+                        <button type="submit" class="btn btn-primary btn-sm">Expand Selected</button>
+                        <a href="<?= $base ?>/teams.php?expand" class="btn btn-outline-primary btn-sm">Expand All</a>
+                        <a href="<?= $base ?>/teams.php" class="btn btn-outline-secondary btn-sm">Collapse All</a>
+                    </div>
+                </form>
             </div>
-        </div>
 
-        <!-- Teams -->
-        <div class="col" style="max-width: 1250px;">
-            <?php foreach ($teams as $team) : ?>
-                <?php
-                // Skip non-branch teams and ED (shown separately above)
-                if (!$team['is_branch'] || $team['id'] === 'ExecutiveDirector') {
-                    continue;
-                }
-                $members = $teamMembers[$team['id']];
-                $isOpen = $expandAll || $expandTeam === $team['id'];
-                ?>
+            <!-- Main Content -->
+            <div class="col p-4">
+                <!-- Header -->
+                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h1 class="mb-2">Corporate Learning Branch</h1>
+                            <p class="text-body-secondary mb-0">Teams and people in the Corporate Learning Branch</p>
+                        </div>
+                        <div class="text-body-emphasis text-end">
+                            <div><strong><?= count($allPeople) ?></strong> active members</div>
+                            <div class="text-body-secondary small"><?= count($branchTeams) ?> teams</div>
+                        </div>
+                    </div>
 
-                <details class="mb-3 p-3 bg-secondary-subtle rounded" id="team-<?= $team['id'] ?>" <?= $isOpen ? 'open' : '' ?>>
-                    <summary>
-                        <span class="fs-4 text-primary-emphasis fw-semibold"><?= htmlspecialchars($team['name']) ?></span>
-                        <span class="badge text-bg-secondary ms-2"><?= count($members) ?></span>
-                    </summary>
-
-                    <?php if (empty($members)) : ?>
-                        <p class="text-body-secondary mt-3 mb-0">No active members in this team.</p>
-                    <?php else : ?>
-                        <div class="row g-2 mt-2">
-                            <?php foreach ($members as $person) : ?>
-                                <div class="col-xxl-4 col-xl-6 col-md-6">
-                                    <div class="p-3 bg-body-tertiary rounded-3 person-card">
-                                        <?php if ($person['Director']) : ?>
-                                            <span class="badge text-bg-success float-end"><?= htmlspecialchars($person['Director']) ?></span>
-                                        <?php endif; ?>
-
-                                        <div>
-                                            <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars($person['Name']) ?></a></strong>
-                                            <?php if ($person['Pronouns'] && $person['Pronouns'] !== 'Unspecified') : ?>
-                                                <span class="text-body-secondary fst-italic small">(<?= htmlspecialchars(strtolower($person['Pronouns'])) ?>)</span>
-                                            <?php endif; ?>
-                                        </div>
-
-                                        <?php if ($person['Title']) : ?>
-                                            <div class="text-body-secondary small"><?= htmlspecialchars($person['Title']) ?></div>
-                                        <?php endif; ?>
-
-                                        <?php renderInsightsBar($person['Colors'] ?? ''); ?>
-                                    </div>
+                    <?php if (!empty($edMembers)) : ?>
+                        <?php $ed = $edMembers[0]; ?>
+                        <div class="mt-3 pt-3 border-top">
+                            <div class="d-flex align-items-center gap-3">
+                                <div>
+                                    <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($ed['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars($ed['Name']) ?></a></strong>
+                                    <?php if ($ed['Director']) : ?>
+                                        <span class="badge text-bg-success ms-1"><?= htmlspecialchars($ed['Director']) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($ed['Title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($ed['Title']) ?></div>
+                                    <?php endif; ?>
                                 </div>
-                            <?php endforeach; ?>
+                            </div>
                         </div>
                     <?php endif; ?>
-                </details>
-            <?php endforeach; ?>
+                </div>
+
+                <!-- Teams -->
+                <?php foreach ($branchTeams as $team) :
+                    $members = $teamMembers[$team['id']];
+                    $isOpen = $expandAll || in_array($team['id'], $selectedTeams);
+                ?>
+                    <details class="mb-3" id="team-<?= htmlspecialchars($team['id']) ?>" <?= $isOpen ? 'open' : '' ?>>
+                        <summary class="p-3 bg-body-tertiary-subtle rounded">
+                            <span class="fs-5 text-primary-emphasis fw-semibold"><?= htmlspecialchars($team['name']) ?></span>
+                            <span class="badge text-bg-secondary ms-2"><?= count($members) ?></span>
+                        </summary>
+
+                        <?php if (empty($members)) : ?>
+                            <p class="text-body-secondary mt-3 mb-0 ps-3">No active members in this team.</p>
+                        <?php else : ?>
+                            <div class="row g-2 mt-2 px-2">
+                                <?php foreach ($members as $person) : ?>
+                                    <div class="col-xxl-4 col-xl-6 col-md-6">
+                                        <div class="p-3 bg-body-tertiary rounded-3 person-card">
+                                            <?php if ($person['Director']) : ?>
+                                                <span class="badge text-bg-success float-end"><?= htmlspecialchars($person['Director']) ?></span>
+                                            <?php endif; ?>
+
+                                            <div>
+                                                <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars($person['Name']) ?></a></strong>
+                                                <?php if ($person['Pronouns'] && $person['Pronouns'] !== 'Unspecified') : ?>
+                                                    <span class="text-body-secondary fst-italic small">(<?= htmlspecialchars(strtolower($person['Pronouns'])) ?>)</span>
+                                                <?php endif; ?>
+                                            </div>
+
+                                            <?php if ($person['Title']) : ?>
+                                                <div class="text-body-secondary small"><?= htmlspecialchars($person['Title']) ?></div>
+                                            <?php endif; ?>
+
+                                            <?php renderInsightsBar($person['Colors'] ?? ''); ?>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </details>
+                <?php endforeach; ?>
+            </div>
         </div>
     </div>
-</div>
 
 <?php include 'includes/footer.php'; ?>
 

@@ -149,7 +149,7 @@ const pages = [
     // =========================================================================
     {
         name: 'partners-list',
-        path: '/partners.php',
+        path: '/partners/',
         description: 'Partners List',
         section: 'Partners',
         waitFor: '.container-fluid'

@@ -41,7 +41,7 @@ const PAGES = [
     { path: '/function-map.php', name: 'Function Map' },
 
     // Partners
-    { path: '/partners.php', name: 'Partners List' },
+    { path: '/partners/', name: 'Partners List' },
     { path: '/partner_view.php?id=1', name: 'Partner View' },
 
     // Development Partners

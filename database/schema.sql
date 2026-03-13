@@ -283,7 +283,8 @@ CREATE TABLE partners (
     slug TEXT,
     description TEXT,
     link TEXT,
-    employee_facing_contact TEXT
+    employee_facing_contact TEXT,
+    status TEXT DEFAULT 'active'
 );
 
 -- Partner Contacts table (normalized from JSON)

@@ -114,8 +114,7 @@ $base = APP_BASE_PATH;
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/teams.php"><strong>CLB Teams</strong></a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/partners.php"><strong>Partners</strong></a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/partners/dashboard.php">Partner Admin Dashboard</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/partners/"><strong>Partners</strong></a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners-development/">Development Partners</a></li>
                         </ul>
                     </li>
@@ -142,19 +141,14 @@ $base = APP_BASE_PATH;
                             Admin
                         </a>
                         <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="<?= $base ?>/teams_admin.php">Manage Teams</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/admin.php">Admin Dashboard</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/shipping.php">Shipping Dashboard</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/venues-dashboard.php">Venues Dashboard</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/materials.php">Materials Dashboard</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/av-dashboard.php">AV Dashboard</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/sync/">Learning System Synchronize</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/course-feed/">LearningHUB Synchronize</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/elm-audit.php">Learning System Audit</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/open-access-code-manager.php">Open Access Code Manager</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/external-mailing-list.php">Weekly Stats Update</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/export.php">Export</a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/teams_admin.php">Manage Teams</a></li>
                         </ul>
                     </li>
                     <?php endif; ?>

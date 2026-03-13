@@ -3,7 +3,7 @@
 /**
  * Development router for PHP built-in server
  * Simulates REMOTE_USER for local development
- * Serves the app at /lsapp/ to match production
+ * Serves the app at /lsapp/ and /learninghub/ to match production
  *
  * Usage:
  *   php -S localhost:8383 dev_router.php
@@ -19,27 +19,38 @@ $devUser = getenv('DEV_USER') ?: 'IDIR\\ahaggett';  // Change default user here
 // Set REMOTE_USER in $_SERVER for authentication
 $_SERVER['REMOTE_USER'] = $devUser;
 
-// App base path (must match APP_BASE_PATH in config.php)
-$basePath = '/lsapp';
+// Base paths (must match constants in config.php)
+$appBasePath = '/lsapp';
+$hubBasePath = '/learninghub';
 
 // Parse the request
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
-// Redirect bare /lsapp to /lsapp/
-if ($path === $basePath) {
-    header('Location: ' . $basePath . '/');
-    return true;
-}
+// Determine which section this request belongs to and resolve the file path
+$filePath = null;
+$activeBasePath = null;
+$documentRoot = __DIR__;
 
-// Strip the base path prefix to get the file path
-if (strpos($path, $basePath . '/') === 0) {
-    $filePath = substr($path, strlen($basePath));
+if ($path === $appBasePath) {
+    header('Location: ' . $appBasePath . '/');
+    return true;
+} elseif ($path === $hubBasePath) {
+    header('Location: ' . $hubBasePath . '/');
+    return true;
+} elseif (strpos($path, $appBasePath . '/') === 0) {
+    // /lsapp/* requests — strip prefix, serve from project root
+    $activeBasePath = $appBasePath;
+    $filePath = substr($path, strlen($appBasePath));
+} elseif (strpos($path, $hubBasePath . '/') === 0) {
+    // /learninghub/* requests — strip prefix, serve from learninghub/ subdirectory
+    $activeBasePath = $hubBasePath;
+    $filePath = substr($path, strlen($hubBasePath));
+    $documentRoot = __DIR__ . '/learninghub';
 } elseif ($path === '/') {
     // Redirect root to /lsapp/
-    header('Location: ' . $basePath . '/');
+    header('Location: ' . $appBasePath . '/');
     return true;
 } else {
-    // Request is outside the base path
     http_response_code(404);
     echo '404 Not Found';
     return true;
@@ -47,10 +58,10 @@ if (strpos($path, $basePath . '/') === 0) {
 
 // Prevent path traversal: ensure resolved path stays within project root
 $projectRoot = realpath(__DIR__);
-$resolvedPath = realpath(__DIR__ . $filePath);
+$resolvedPath = realpath($documentRoot . $filePath);
 if ($resolvedPath === false) {
     // File doesn't exist yet - validate that the directory portion is within project root
-    $resolvedDir = realpath(dirname(__DIR__ . $filePath));
+    $resolvedDir = realpath(dirname($documentRoot . $filePath));
     if ($resolvedDir === false || strpos($resolvedDir, $projectRoot) !== 0) {
         http_response_code(403);
         echo '403 Forbidden';
@@ -62,30 +73,33 @@ if ($resolvedPath === false) {
     return true;
 }
 
-// Log the authentication being used
-error_log("Dev Server: Authenticating as " . $devUser . " | " . $path . " -> " . $filePath);
+// Log the request
+error_log("Dev Server: [{$activeBasePath}] Authenticating as " . $devUser . " | " . $path . " -> " . $filePath);
 
-// List of common static file extensions
+// MIME type map used for static file serving
+$mimeTypes = [
+    'css' => 'text/css',
+    'js' => 'application/javascript',
+    'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+    'png' => 'image/png', 'gif' => 'image/gif',
+    'ico' => 'image/x-icon', 'svg' => 'image/svg+xml',
+    'woff' => 'font/woff', 'woff2' => 'font/woff2',
+    'ttf' => 'font/ttf', 'eot' => 'application/vnd.ms-fontobject',
+    'json' => 'application/json',
+];
+
+// Static file extensions
 $staticExtensions = ['css', 'js', 'jpg', 'jpeg', 'png', 'gif', 'ico', 'svg', 'woff', 'woff2', 'ttf', 'eot'];
-$extension = pathinfo($filePath, PATHINFO_EXTENSION);
+$extension = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
 
-if (in_array(strtolower($extension), $staticExtensions)) {
-    $fullPath = __DIR__ . $filePath;
+if (in_array($extension, $staticExtensions)) {
+    // For learninghub, try its own directory first, then fall back to project root (for shared assets)
+    $fullPath = $documentRoot . $filePath;
+    if (!file_exists($fullPath) && $activeBasePath === $hubBasePath) {
+        $fullPath = __DIR__ . $filePath;
+    }
     if (file_exists($fullPath)) {
-        // Serve static files manually with correct MIME type since the URL
-        // path (/lsapp/...) doesn't match the disk path, so return false
-        // would cause PHP's built-in server to 404
-        $mimeTypes = [
-            'css' => 'text/css',
-            'js' => 'application/javascript',
-            'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
-            'png' => 'image/png', 'gif' => 'image/gif',
-            'ico' => 'image/x-icon', 'svg' => 'image/svg+xml',
-            'woff' => 'font/woff', 'woff2' => 'font/woff2',
-            'ttf' => 'font/ttf', 'eot' => 'application/vnd.ms-fontobject',
-        ];
-        $ext = strtolower($extension);
-        header('Content-Type: ' . $mimeTypes[$ext]);
+        header('Content-Type: ' . ($mimeTypes[$extension] ?? 'application/octet-stream'));
         readfile($fullPath);
         return true;
     }
@@ -94,10 +108,9 @@ if (in_array(strtolower($extension), $staticExtensions)) {
 }
 
 // Route PHP requests
-$requestedFile = __DIR__ . $filePath;
+$requestedFile = $documentRoot . $filePath;
 
-// Fix PHP_SELF and SCRIPT_NAME so application code that uses these
-// (e.g. for redirects or active-nav detection) sees the full /lsapp/... path
+// Fix PHP_SELF and SCRIPT_NAME so application code sees the full URL path
 $_SERVER['PHP_SELF'] = $path;
 $_SERVER['SCRIPT_NAME'] = $path;
 
@@ -114,22 +127,22 @@ if (is_dir($requestedFile)) {
 
 // Handle explicit file requests
 if ($filePath === '/') {
-    $_SERVER['PHP_SELF'] = $basePath . '/index.php';
+    $_SERVER['PHP_SELF'] = $activeBasePath . '/index.php';
     $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'];
-    require __DIR__ . '/index.php';
+    $indexFile = $documentRoot . '/index.php';
+    if (file_exists($indexFile)) {
+        require $indexFile;
+    } else {
+        http_response_code(404);
+        echo '404 Not Found';
+    }
 } elseif (file_exists($requestedFile) && is_file($requestedFile)) {
-    $ext = pathinfo($requestedFile, PATHINFO_EXTENSION);
+    $ext = strtolower(pathinfo($requestedFile, PATHINFO_EXTENSION));
     if ($ext === 'php') {
         require $requestedFile;
         return true;
     }
-    // Serve non-PHP files manually
-    $mimeTypes = [
-        'css' => 'text/css',
-        'js' => 'application/javascript',
-        'json' => 'application/json',
-    ];
-    $ext = strtolower($ext);
+    // Serve non-PHP files
     header('Content-Type: ' . ($mimeTypes[$ext] ?? 'application/octet-stream'));
     readfile($requestedFile);
     return true;

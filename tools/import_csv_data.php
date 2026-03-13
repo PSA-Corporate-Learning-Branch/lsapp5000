@@ -84,8 +84,8 @@ try {
 
         if ($tableName === 'partners') {
             // Import partners data
-            $stmt = $db->prepare("INSERT INTO partners (id, name, slug, description, link, employee_facing_contact)
-                                 VALUES (:id, :name, :slug, :description, :link, :employee_facing_contact)");
+            $stmt = $db->prepare("INSERT INTO partners (id, name, slug, description, link, employee_facing_contact, status)
+                                 VALUES (:id, :name, :slug, :description, :link, :employee_facing_contact, :status)");
 
             $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, email, name, title, role, added_at)
                                         VALUES (:partner_id, :idir, :email, :name, :title, :role, :added_at)");
@@ -101,7 +101,8 @@ try {
                     ':slug' => $partner['slug'],
                     ':description' => $partner['description'] ?? null,
                     ':link' => $partner['link'] ?? null,
-                    ':employee_facing_contact' => $partner['employee_facing_contact'] ?? null
+                    ':employee_facing_contact' => $partner['employee_facing_contact'] ?? null,
+                    ':status' => $partner['status'] ?? 'active'
                 ]);
                 $rowCount++;
 

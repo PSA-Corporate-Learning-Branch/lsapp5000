@@ -379,7 +379,7 @@ include 'includes/header.php';
                     <?php if ($course['partner_name']) : ?>
                         <div class="text-body-secondary small fw-semibold text-uppercase mb-1">LearningHUB Partner</div>
                         <div class="mb-2">
-                            <a href="<?= $base ?>/partners.php" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
+                            <a href="<?= $base ?>/partners/" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
                         </div>
                     <?php endif; ?>
                     <?php if (!empty($devPartners)) : ?>

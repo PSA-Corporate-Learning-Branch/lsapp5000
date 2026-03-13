@@ -1,0 +1,201 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+
+$hubBase = LEARNINGHUB_BASE_PATH;
+$currentUser = hubGetCurrentUser();
+$message = '';
+$messageType = '';
+
+// Handle form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    hubRequireCSRF();
+
+    $name = trim($_POST['name'] ?? '');
+    $description = trim($_POST['description'] ?? '');
+    $link = trim($_POST['link'] ?? '');
+    $employeeContact = trim($_POST['employee_facing_contact'] ?? '');
+    $contactName = trim($_POST['contact_name'] ?? '');
+    $contactEmail = trim($_POST['contact_email'] ?? '');
+    $contactIdir = trim($_POST['contact_idir'] ?? '');
+    $contactTitle = trim($_POST['contact_title'] ?? '');
+
+    // Validation
+    $errors = [];
+    if (empty($name)) {
+        $errors[] = 'Partner name is required.';
+    }
+    if (empty($description)) {
+        $errors[] = 'Description is required.';
+    }
+    if (empty($contactName)) {
+        $errors[] = 'Contact name is required.';
+    }
+    if (empty($contactEmail)) {
+        $errors[] = 'Contact email is required.';
+    }
+
+    if (empty($errors)) {
+        global $db;
+
+        // Generate slug from name
+        $slug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', $name));
+        $slug = trim($slug, '-');
+
+        try {
+            $db->beginTransaction();
+
+            // Create partner with status 'requested'
+            $stmt = $db->prepare("
+                INSERT INTO partners (name, slug, description, link, employee_facing_contact, status)
+                VALUES (:name, :slug, :description, :link, :contact, 'requested')
+            ");
+            $stmt->execute([
+                ':name' => $name,
+                ':slug' => $slug,
+                ':description' => $description,
+                ':link' => $link,
+                ':contact' => $employeeContact,
+            ]);
+            $newPartnerId = $db->lastInsertId();
+
+            // Add the primary contact
+            $stmt = $db->prepare("
+                INSERT INTO partner_contacts (partner_id, name, email, idir, title, added_at)
+                VALUES (:partner_id, :name, :email, :idir, :title, :added_at)
+            ");
+            $stmt->execute([
+                ':partner_id' => $newPartnerId,
+                ':name' => $contactName,
+                ':email' => $contactEmail,
+                ':idir' => $contactIdir,
+                ':title' => $contactTitle,
+                ':added_at' => date('Y-m-d H:i:s'),
+            ]);
+
+            $db->commit();
+            $message = 'Thank you for your partnership request. We will review it and get back to you as soon as possible.';
+            $messageType = 'success';
+        } catch (PDOException $e) {
+            $db->rollBack();
+            error_log("Partner request error: " . $e->getMessage());
+            $message = 'An error occurred while submitting your request. Please try again.';
+            $messageType = 'danger';
+        }
+    } else {
+        $message = implode(' ', $errors);
+        $messageType = 'danger';
+    }
+}
+
+$page_title = 'New Learning Partner Request';
+include __DIR__ . '/../includes/header.php';
+?>
+
+<div class="container py-5">
+    <?php if ($message && $messageType === 'success') : ?>
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="alert alert-success">
+                <h2 class="h5">Request Submitted</h2>
+                <p class="mb-3"><?= htmlspecialchars($message) ?></p>
+                <a href="<?= $hubBase ?>/" class="btn btn-primary">Return to Partner Portal</a>
+            </div>
+        </div>
+    </div>
+    <?php else : ?>
+    <div class="row justify-content-center">
+        <div class="col-md-4 mb-4">
+            <h1 class="h3 mb-3">New Learning Partner</h1>
+            <p class="text-body-secondary">
+                In the BC Public Service, corporate learning is developed and offered by the PSA
+                Corporate Learning Branch and partners across the BC Public Service.
+            </p>
+            <p class="text-body-secondary">
+                Corporate Learning Partners are all committed to offering learning, development
+                and growth opportunities for all employees.
+            </p>
+            <p class="text-body-secondary">
+                To be a Corporate Learning Partner, you must have developed or designed a course
+                that is aligned with the Corporate Learning Framework and beneficial to all
+                BC Public Service employees regardless of their ministry.
+            </p>
+            <p class="text-body-secondary">
+                If you are ready, fill out the form and we will get back to you with next steps.
+            </p>
+        </div>
+        <div class="col-md-6">
+            <div class="card bg-body-tertiary-subtle">
+                <div class="card-body p-4">
+                    <?php if ($message && $messageType === 'danger') : ?>
+                        <div class="alert alert-danger"><?= htmlspecialchars($message) ?></div>
+                    <?php endif; ?>
+
+                    <form method="post" action="">
+                        <?= hubCSRFField() ?>
+
+                        <h2 class="h5 mb-3">Partner Details</h2>
+
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Partner Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="name" name="name" required
+                                   value="<?= htmlspecialchars($_POST['name'] ?? '') ?>">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="description" name="description" rows="3" required><?= htmlspecialchars($_POST['description'] ?? '') ?></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="link" class="form-label">Website Link</label>
+                            <input type="url" class="form-control" id="link" name="link"
+                                   value="<?= htmlspecialchars($_POST['link'] ?? '') ?>">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="employee_facing_contact" class="form-label">Employee-Facing Contact</label>
+                            <input type="text" class="form-control" id="employee_facing_contact"
+                                   name="employee_facing_contact"
+                                   value="<?= htmlspecialchars($_POST['employee_facing_contact'] ?? '') ?>">
+                            <div class="form-text">Contact information displayed to employees who need support with your courses.</div>
+                        </div>
+
+                        <hr class="my-4">
+                        <h2 class="h5 mb-3">Primary Contact</h2>
+                        <p class="text-body-secondary small">For internal use only. This contact will be able to manage courses for this partner.</p>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="contact_name" class="form-label">Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="contact_name" name="contact_name" required
+                                       value="<?= htmlspecialchars($_POST['contact_name'] ?? '') ?>">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="contact_email" class="form-label">Email <span class="text-danger">*</span></label>
+                                <input type="email" class="form-control" id="contact_email" name="contact_email" required
+                                       value="<?= htmlspecialchars($_POST['contact_email'] ?? '') ?>">
+                            </div>
+                        </div>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label for="contact_idir" class="form-label">IDIR</label>
+                                <input type="text" class="form-control" id="contact_idir" name="contact_idir"
+                                       value="<?= htmlspecialchars($_POST['contact_idir'] ?? ($currentUser ?? '')) ?>">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="contact_title" class="form-label">Title</label>
+                                <input type="text" class="form-control" id="contact_title" name="contact_title"
+                                       value="<?= htmlspecialchars($_POST['contact_title'] ?? '') ?>">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">Request Partnership</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+</div>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>

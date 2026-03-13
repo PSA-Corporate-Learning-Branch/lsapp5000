@@ -68,6 +68,17 @@ if (!defined('APP_BASE_PATH')) {
 }
 
 /**
+ * LEARNINGHUB_BASE_PATH: URL base path for the partner-facing LearningHUB section
+ *
+ * This is the URL prefix for the externally accessible partner management pages.
+ * In production, served at a different path from the main app (e.g., '/learninghub').
+ * Must NOT have a trailing slash.
+ */
+if (!defined('LEARNINGHUB_BASE_PATH')) {
+    define('LEARNINGHUB_BASE_PATH', '/learninghub');
+}
+
+/**
  * STORAGE_DIR: Base directory for all application data
  *
  * This directory contains:

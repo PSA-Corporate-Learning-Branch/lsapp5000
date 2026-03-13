@@ -6,7 +6,7 @@ require_once __DIR__ . '/includes/Parsedown.php';
 $partner_id = $_GET['id'] ?? null;
 
 if (!$partner_id) {
-    header('Location: partners.php');
+    header('Location: partners/');
     exit;
 }
 
@@ -16,7 +16,7 @@ $stmt->execute([$partner_id]);
 $partner = $stmt->fetch();
 
 if (!$partner) {
-    header('Location: partners.php');
+    header('Location: partners/');
     exit;
 }
 
@@ -67,7 +67,7 @@ include 'includes/header.php';
     <div class="container-fluid">
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="partners.php" class="text-decoration-none">Learning Partners</a></li>
+                <li class="breadcrumb-item"><a href="partners/" class="text-decoration-none">Learning Partners</a></li>
                 <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($partner['name']) ?></li>
             </ol>
         </nav>
@@ -222,7 +222,7 @@ include 'includes/header.php';
                     </div>
                     <div class="card-body">
                         <div class="d-grid gap-2">
-                            <a href="partners.php" class="btn btn-outline-secondary">
+                            <a href="partners/" class="btn btn-outline-secondary">
                                 Back to Partners List
                             </a>
                             <?php if ($partner['link']) : ?>
