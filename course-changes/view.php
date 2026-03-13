@@ -394,10 +394,10 @@ document.addEventListener('DOMContentLoaded', function() {
             // Update badge class
             const statusClasses = {
                 'Not Started': 'bg-secondary-subtle text-body-emphasis',
-                'In Progress': 'bg-warning',
-                'In Review': 'bg-info',
-                'Ready to Publish': 'bg-primary',
-                'Closed': 'bg-success'
+                'In Progress': 'bg-warning-subtle text-warning-emphasis',
+                'In Review': 'bg-info-subtle text-info-emphasis',
+                'Ready to Publish': 'bg-primary-subtle text-primary-emphasis',
+                'Closed': 'bg-success-subtle text-success-emphasis'
             };
 
             progressBadge.className = 'badge ' + (statusClasses[newProgress] || 'bg-secondary-subtle text-body-emphasis');

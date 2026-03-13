@@ -99,7 +99,7 @@ if (in_array($extension, $staticExtensions)) {
         $fullPath = __DIR__ . $filePath;
     }
     if (file_exists($fullPath)) {
-        header('Content-Type: ' . ($mimeTypes[$extension] ?? 'application/octet-stream'));
+        header('Content-Type: ' . $mimeTypes[$extension]);
         readfile($fullPath);
         return true;
     }

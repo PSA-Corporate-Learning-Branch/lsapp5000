@@ -132,7 +132,7 @@ include 'includes/header.php';
                 <?php foreach ($branchTeams as $team) :
                     $members = $teamMembers[$team['id']];
                     $isOpen = $expandAll || in_array($team['id'], $selectedTeams);
-                ?>
+                    ?>
                     <details class="mb-3" id="team-<?= htmlspecialchars($team['id']) ?>" <?= $isOpen ? 'open' : '' ?>>
                         <summary class="p-3 bg-body-tertiary-subtle rounded">
                             <span class="fs-5 text-primary-emphasis fw-semibold"><?= htmlspecialchars($team['name']) ?></span>

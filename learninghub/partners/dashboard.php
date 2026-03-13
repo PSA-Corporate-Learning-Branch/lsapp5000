@@ -106,7 +106,9 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                         <div class="list-group list-group-flush">
                             <?php foreach ($userPartners as $up) : ?>
-                                <?php if ($up['id'] === $partner['id']) continue; ?>
+                                <?php if ($up['id'] === $partner['id']) {
+                                    continue;
+                                } ?>
                                 <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $up['id'] ?>"
                                    class="list-group-item list-group-item-action">
                                     <?= htmlspecialchars($up['name']) ?>

@@ -296,8 +296,7 @@ include __DIR__ . '/../includes/header.php';
                         'rejected' => 'bg-danger-subtle text-danger-emphasis',
                         'inactive' => 'bg-secondary-subtle text-body-emphasis',
                         default => 'bg-success-subtle text-success-emphasis',
-                    };
-                    ?>
+                    }; ?>
                     <span class="badge <?= $statusBadge ?>"><?= htmlspecialchars(ucfirst($viewRequest['status'])) ?></span>
                 </div>
                 <div class="card-body">
@@ -597,9 +596,8 @@ include __DIR__ . '/../includes/header.php';
             <!-- LIST: Default view                                            -->
             <!-- ============================================================ -->
             <?php else : ?>
-
             <!-- Admin: Pending Requests (shown regardless of status filter) -->
-            <?php if ($isAdmin && !empty($pendingRequests) && $statusFilter !== 'requested') : ?>
+                <?php if ($isAdmin && !empty($pendingRequests) && $statusFilter !== 'requested') : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Pending Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?></span></h2>
@@ -651,10 +649,10 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <!-- Partner List -->
-            <?php if (!empty($partners)) : ?>
+                <?php if (!empty($partners)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -724,17 +722,19 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </div>
-            <?php else : ?>
+                <?php else : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-body text-center py-5">
                     <p class="h5 text-body-secondary mb-3">No partners found</p>
-                    <p class="text-body-secondary mb-0">Try adjusting your filters<?php if ($isAdmin) : ?> or <a href="<?= $base ?>/partners/?create">add a new partner</a><?php endif; ?>.</p>
+                    <p class="text-body-secondary mb-0">Try adjusting your filters<?php if ($isAdmin) :
+                        ?> or <a href="<?= $base ?>/partners/?create">add a new partner</a><?php
+                                                                                  endif; ?>.</p>
                 </div>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <!-- Admin: Rejected (collapsed) -->
-            <?php if ($isAdmin && !empty($rejectedPartners) && $statusFilter !== 'rejected') : ?>
+                <?php if ($isAdmin && !empty($rejectedPartners) && $statusFilter !== 'rejected') : ?>
             <details>
                 <summary class="h5 fw-semibold mb-3">Rejected Requests <span class="badge bg-danger-subtle text-danger-emphasis"><?= count($rejectedPartners) ?></span></summary>
                 <div class="card bg-body-tertiary-subtle">
@@ -776,7 +776,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </details>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <?php endif; ?>
         </div>
