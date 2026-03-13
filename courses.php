@@ -13,6 +13,7 @@ $delivery = $_GET['delivery'] ?? [];
 $status = $_GET['status'] ?? ['Active'];
 $hubInclude = $_GET['hub_include'] ?? '';
 $partners = $_GET['partners'] ?? [];
+$platforms = $_GET['platforms'] ?? [];
 $sortColumn = $_GET['sort'] ?? 'CourseName';
 $sortDir = $_GET['dir'] ?? 'asc';
 
@@ -31,6 +32,9 @@ if (!is_array($status)) {
 }
 if (!is_array($partners)) {
     $partners = [];
+}
+if (!is_array($platforms)) {
+    $platforms = [];
 }
 
 // Whitelist sortable columns
@@ -78,6 +82,12 @@ $partnerOptions = [];
 $stmt = $db->query("SELECT p.id, p.name FROM partners p INNER JOIN courses c ON c.LearningHubPartner = p.id GROUP BY p.id ORDER BY p.name");
 while ($row = $stmt->fetch()) {
     $partnerOptions[] = $row;
+}
+
+$platformOptions = [];
+$stmt = $db->query("SELECT DISTINCT Platform FROM courses WHERE Platform IS NOT NULL AND Platform != '' ORDER BY Platform");
+while ($row = $stmt->fetch()) {
+    $platformOptions[] = $row['Platform'];
 }
 
 // Build base query parts
@@ -179,6 +189,16 @@ if (!empty($partners)) {
     $query .= " AND (" . implode(' OR ', $partnerConditions) . ")";
 }
 
+// Add platform filters
+if (!empty($platforms)) {
+    $platformConditions = [];
+    foreach ($platforms as $index => $plat) {
+        $platformConditions[] = "Platform = :platform$index";
+        $params[":platform$index"] = $plat;
+    }
+    $query .= " AND (" . implode(' OR ', $platformConditions) . ")";
+}
+
 // Add HubInclude filter
 if ($hubInclude === 'yes') {
     $query .= " AND HUBInclude = 'Yes'";
@@ -253,6 +273,7 @@ $hasActiveFilters = !empty($search)
     || !empty($audiences)
     || !empty($delivery)
     || !empty($partners)
+    || !empty($platforms)
     || $hubInclude === 'yes';
 
 // Build partner ID→name lookup for active filter display
@@ -368,6 +389,22 @@ include 'includes/header.php';
                         <?php endforeach; ?>
                     </details>
 
+                    <!-- Platform -->
+                    <details class="mb-4" <?= !empty($platforms) ? 'open' : '' ?>>
+                        <summary class="form-label fw-semibold mb-2">Platform</summary>
+                        <?php foreach ($platformOptions as $plat) : ?>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="platforms[]"
+                                   value="<?= htmlspecialchars($plat) ?>"
+                                   id="platform_<?= md5($plat) ?>"
+                                   <?= in_array($plat, $platforms) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="platform_<?= md5($plat) ?>">
+                                <?= htmlspecialchars($plat) ?>
+                            </label>
+                        </div>
+                        <?php endforeach; ?>
+                    </details>
+
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-primary">Apply Filters</button>
                         <a href="courses.php" class="btn btn-outline-secondary">Clear All</a>
@@ -428,6 +465,11 @@ include 'includes/header.php';
                     <?php foreach ($partners as $pid) : ?>
                         <a href="<?= removeFilterUrl('partners', $pid) ?>" class="btn btn-sm btn-outline-secondary">
                             Partner: <?= htmlspecialchars($partnerNameLookup[$pid] ?? $pid) ?> &times;
+                        </a>
+                    <?php endforeach; ?>
+                    <?php foreach ($platforms as $plat) : ?>
+                        <a href="<?= removeFilterUrl('platforms', $plat) ?>" class="btn btn-sm btn-outline-secondary">
+                            Platform: <?= htmlspecialchars($plat) ?> &times;
                         </a>
                     <?php endforeach; ?>
                     <a href="courses.php" class="btn btn-sm btn-outline-danger">Clear All</a>
