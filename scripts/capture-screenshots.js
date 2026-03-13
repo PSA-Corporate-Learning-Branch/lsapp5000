@@ -112,7 +112,7 @@ const pages = [
     },
     {
         name: 'class-detail',
-        path: '/class_detail.php?id=CLASS001',
+        path: '/class.php?id=CLASS001',
         description: 'Class Details',
         section: 'Classes',
         waitFor: '.card'

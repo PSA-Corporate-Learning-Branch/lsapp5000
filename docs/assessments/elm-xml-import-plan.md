@@ -184,7 +184,7 @@ On `course_view.php`, add an indicator/section showing:
 
 ### 3.3 — Class detail integration
 
-On `class_detail.php`, show:
+On `class.php`, show:
 
 - Whether this class has been exported to ELM
 - Export status (generated / downloaded / confirmed imported)

@@ -53,7 +53,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `courses.php`: Browse and search courses
    - `course_view.php`: View individual course details
    - `course_edit.php`: Edit course information
-   - `class_detail.php`: View class details
+   - `class.php`: View class details
    - `upcoming_classes.php`: List upcoming classes
 
 ### Database Schema

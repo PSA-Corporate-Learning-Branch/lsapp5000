@@ -312,7 +312,7 @@ $activeVenues = $db->query("
                         <?php else : ?>
                             <div class="list-group list-group-flush">
                                 <?php foreach ($upcomingClasses as $class) : ?>
-                                <a href="class_detail.php?id=<?php echo $class['ClassID']; ?>" class="list-group-item list-group-item-action">
+                                <a href="class.php?id=<?php echo $class['ClassID']; ?>" class="list-group-item list-group-item-action">
                                     <div class="d-flex w-100 justify-content-between">
                                         <h3 class="h6 mb-1"><?php echo htmlspecialchars($class['course_title'] ?? $class['CourseName'] ?? 'Unknown Course'); ?></h3>
                                         <small class="text-body-secondary"><?php echo !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD'; ?></small>
@@ -343,7 +343,7 @@ $activeVenues = $db->query("
                         <?php else : ?>
                             <div class="list-group list-group-flush">
                                 <?php foreach ($recentClasses as $class) : ?>
-                                <a href="class_detail.php?id=<?php echo $class['ClassID']; ?>" class="list-group-item list-group-item-action">
+                                <a href="class.php?id=<?php echo $class['ClassID']; ?>" class="list-group-item list-group-item-action">
                                     <div class="d-flex w-100 justify-content-between">
                                         <h3 class="h6 mb-1"><?php echo htmlspecialchars($class['course_title'] ?? $class['CourseName'] ?? 'Unknown Course'); ?></h3>
                                         <small class="text-body-secondary"><?php echo !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD'; ?></small>

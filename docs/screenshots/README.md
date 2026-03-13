@@ -114,7 +114,7 @@ npm run screenshots
 
 ### Class Details
 
-**Path:** `/class_detail.php?id=CLASS001`
+**Path:** `/class.php?id=CLASS001`
 
 ![Class Details](class-detail.png)
 

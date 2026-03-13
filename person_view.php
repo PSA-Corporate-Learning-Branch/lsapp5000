@@ -291,7 +291,7 @@ require_once 'includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <a href="class_detail.php?id=<?php echo urlencode($class['ClassID']); ?>"
+                                        <a href="class.php?id=<?php echo urlencode($class['ClassID']); ?>"
                                            class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
                                 </tr>
@@ -349,7 +349,7 @@ require_once 'includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <a href="class_detail.php?id=<?php echo urlencode($class['ClassID']); ?>"
+                                        <a href="class.php?id=<?php echo urlencode($class['ClassID']); ?>"
                                            class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
                                 </tr>

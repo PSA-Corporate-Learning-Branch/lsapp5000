@@ -31,7 +31,7 @@ const PAGES = [
     { path: '/requested_courses.php', name: 'Requested Courses' },
 
     // Class detail
-    { path: '/class_detail.php?id=CLASS001', name: 'Class Detail' },
+    { path: '/class.php?id=CLASS001', name: 'Class Detail' },
 
     // People pages
     { path: '/people.php', name: 'People List' },

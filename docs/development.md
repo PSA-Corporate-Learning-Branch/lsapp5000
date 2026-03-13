@@ -232,7 +232,7 @@ lsapp5000/
 ├── courses.php               # Course catalog with search
 ├── course_view.php           # Individual course details
 ├── course_edit.php           # Edit course information
-├── class_detail.php          # Class instance details
+├── class.php                 # Class instance details
 ├── upcoming_classes.php      # Scheduled classes list
 ├── partners.php              # Learning hub partners
 ├── people.php                # Instructors and staff

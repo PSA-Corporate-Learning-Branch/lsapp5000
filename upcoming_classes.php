@@ -389,11 +389,11 @@ include 'includes/header.php';
                                         <td>
                                             <?php
                                             if ($class['StartDate']) {
-                                                echo '<a href="class_detail.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
+                                                echo '<a href="class.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
                                                 echo '' . date('D M j', strtotime($class['StartDate'])) . '';
                                                 echo '</a>';
                                             } else {
-                                                echo '<a href="class_detail.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
+                                                echo '<a href="class.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
                                                 echo '<span class="text-warning">TBD</span>';
                                                 echo '</a>';
                                             }

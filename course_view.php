@@ -623,7 +623,7 @@ include 'includes/header.php';
                                     </td>
                                     <td><?= htmlspecialchars($class['DeliveryMethod'] ?? '') ?></td>
                                     <td>
-                                        <a href="<?= $base ?>/class_detail.php?id=<?= urlencode($class['ClassID']) ?>" class="btn btn-sm btn-outline-primary">View</a>
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
