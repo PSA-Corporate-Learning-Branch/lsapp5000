@@ -163,7 +163,9 @@ function hubGetPartnerCourses(int $partnerId): array
     global $db;
     $stmt = $db->prepare("
         SELECT CourseID, CourseName, CourseShort, Status, Platform, ELMCourseID,
-               HUBInclude, CourseNameSlug, Method
+               HUBInclude, CourseNameSlug, Method, CourseDescription,
+               RegistrationLink, Audience, Topics, Keywords,
+               HubExpirationDate, HubIncludePersist, HubPersistMessage
         FROM courses
         WHERE LearningHubPartner = :partner_id
         ORDER BY Status, CourseName
