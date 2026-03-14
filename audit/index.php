@@ -175,7 +175,7 @@ include __DIR__ . '/../includes/header.php';
             </a>
 
             <hr>
-            <h6 class="text-body-secondary text-uppercase small">Danger Zone</h6>
+            <p class="text-body-secondary text-uppercase small fw-semibold mb-2">Danger Zone</p>
             <form method="post" action="<?= $base ?>/audit/">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="reset_audit_log">

@@ -209,7 +209,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="card-body">
                                 <h2 class="h6 mb-3">HTML Body Preview</h2>
                                 <?php if ($selected['body_html']) : ?>
-                                    <div class="border rounded p-3 bg-body" style="max-height: 300px; overflow-y: auto;">
+                                    <div class="border rounded p-3 bg-body" style="max-height: 300px; overflow-y: auto;" tabindex="0">
                                         <?= $selected['body_html'] ?>
                                     </div>
                                 <?php else : ?>
@@ -222,7 +222,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="card-body">
                                 <h2 class="h6 mb-3">Plain Text Body</h2>
                                 <?php if ($selected['body_text']) : ?>
-                                    <pre class="mb-0 small"><?= htmlspecialchars($selected['body_text']) ?></pre>
+                                    <pre class="mb-0 small" tabindex="0"><?= htmlspecialchars($selected['body_text']) ?></pre>
                                 <?php else : ?>
                                     <p class="text-body-secondary mb-0">No plain text body defined.</p>
                                 <?php endif; ?>

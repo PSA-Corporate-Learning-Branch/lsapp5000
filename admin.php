@@ -68,7 +68,7 @@ require_once 'includes/header.php';
             <p class="text-body-secondary small mb-4">Manage incoming class service requests and pending class changes.</p>
 
             <div class="mb-3">
-                <h6 class="text-body-secondary text-uppercase small">Summary</h6>
+                <p class="text-body-secondary text-uppercase small fw-semibold mb-2">Summary</p>
                 <ul class="list-unstyled small">
                     <li class="d-flex justify-content-between mb-1">
                         <span>New Class Requests</span>

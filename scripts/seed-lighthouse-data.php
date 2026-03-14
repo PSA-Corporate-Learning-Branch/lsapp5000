@@ -95,8 +95,8 @@ $db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Super)
 echo "  Created lighthouse-user in people table\n";
 
 // Create additional people for course assignments
-$db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Title, Pronouns)
-    VALUES ('jsmith', 'Instructor', 'Jane Smith', 'jane.smith@example.gov.bc.ca', 'Active', 'Senior Facilitator', 'she/her')");
+$db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Title, Pronouns, Super)
+    VALUES ('jsmith', 'Instructor', 'Jane Smith', 'jane.smith@example.gov.bc.ca', 'Active', 'Senior Facilitator', 'she/her', '1')");
 $db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Title)
     VALUES ('mjohnson', 'Developer', 'Mike Johnson', 'mike.johnson@example.gov.bc.ca', 'Active', 'Learning Designer')");
 echo "  Created sample people records\n";
