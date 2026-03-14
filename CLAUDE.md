@@ -52,7 +52,7 @@ The application follows a traditional PHP architecture with direct database quer
 2. **Database Layer** (`includes/db_connection.php`): PDO connection to SQLite database
 3. **Authentication** (`includes/auth.php`): User authentication, CSRF protection, and onboarding redirect
 4. **App Settings** (`includes/app_settings.php`): Encrypted key-value settings stored in `app_settings` table (libsodium)
-5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding
+5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding, auditing, and team assignment
 6. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
 7. **UI Pages**: Individual PHP files in root for different views:
    - `courses.php`: Browse and search courses
@@ -75,6 +75,7 @@ The SQLite database contains the following main tables:
 - `courses_people`: Junction table linking courses to people
 - `partners`: Learning hub partners (from JSON)
 - `platforms`: Learning platforms (from JSON)
+- `teams`: Team definitions with `level3_branch` API mapping and `parent_team_id` hierarchy
 - `access_requests`: User onboarding requests (Pending/Approved/Denied)
 - `app_settings`: Key-value store for application settings (API credentials stored encrypted)
 
@@ -126,6 +127,38 @@ Users who authenticate via IDIR but are not in the `people` table are redirected
 - All other users submit an access request that appears on `people.php` for any authenticated user to approve or deny
 - API credentials (URL and token) are managed via `settings.php` (superadmin only) and stored encrypted using libsodium
 - Migration: `php tools/migrate_access_requests.php` (creates `access_requests` table and generates an encryption key)
+
+### People Audit
+
+The system periodically reconciles people records against the PSA demographic API (`Datamart_ELM_peoplesoft_employee_demographic`). The API uses the `x-cdata-authtoken` header for authentication.
+
+**Entry points** (all share the same logic):
+- **CLI tool** (`tools/people-audit.php`): Designed for cron. Processes 10 people per run with 1.5s delays between requests. Configurable via `--batch`, `--delay`, `--stale-days`, `--dry-run` flags.
+- **Batch audit button** on `people.php`: Superadmin only. Runs the same rate-limited batch from the browser.
+- **Refresh from Directory** on `person_view.php`: Audits a single person on demand. Available to all authenticated users.
+
+**What gets synced**: Name, Email, Title, Phone, `level3_branch`, and team assignment (Role).
+
+**Flagging**: People not found in the API are flagged with `audit_flag = 'not_found'`. The flag is cleared automatically if the API returns data on a subsequent audit.
+
+### Teams and Branch Mapping
+
+People are assigned to teams via the `people.Role` column, which references `teams.id`. The `teams.level3_branch` column maps each team to the corresponding value from the demographic API's `level3_branch` field:
+
+| Team ID | Display Name | API `level3_branch` value |
+|---------|-------------|--------------------------|
+| `Operations` | Operations & Technology | Corp Learning - Ops & Tech |
+| `Employees` | Corp Learning All Employees | Corp Learning - All EEs |
+| `Leaders` | Corp Learning People Leaders | Corp Learning - People Leaders |
+| `Governance` | Planning, Evaluation & Governance | Corp Learning - Gov, Eval & Pl |
+| `Coaching` | Coaching Services | *(none — sub-team of Leaders)* |
+| `LeadershipDev` | Leadership Development | *(none — sub-team of Leaders)* |
+
+**Sub-team preservation**: Coaching and LeadershipDev are children of Leaders (`parent_team_id = 'Leaders'`). When the API reports `level3_branch = "Corp Learning - People Leaders"` for someone already assigned to Coaching or LeadershipDev, their sub-team assignment is preserved. New people or those in unrelated teams get assigned to Leaders. This logic is implemented in `resolveTeamFromBranch()` in `includes/demographic_client.php`.
+
+**Migrations**:
+- `php tools/migrate_people_audit_columns.php` — adds `last_audited_at` and `audit_flag` to people
+- `php tools/migrate_team_branches.php` — adds `level3_branch` and `parent_team_id` to teams, `level3_branch` to people, and populates the team mappings
 
 ### Guidance for writing code
 
