@@ -1,0 +1,224 @@
+<?php
+
+/**
+ * ELM Enrolment Number Synchronization
+ *
+ * Processes the GBC_CURRENT_COURSE_INFO CSV export from ELM.
+ * The raw CSV has multiple rows per class (one per enrollment status).
+ * This script collapses them into one record per class, then matches
+ * by ItemCode and updates enrollment fields in the classes table.
+ *
+ * Run via: php elm-enrolment-sync.php
+ * Or triggered from the Sync UI (sync/index.php).
+ */
+
+require_once __DIR__ . '/../includes/config.php';
+
+$csvPath = SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.csv';
+
+if (!file_exists($csvPath)) {
+    echo "Error: GBC_CURRENT_COURSE_INFO.csv not found in " . SYNC_DIR . "\n";
+    exit(1);
+}
+
+// ── Stage 1: Collapse the multi-row-per-class CSV ──────────────────────
+
+$f = fopen($csvPath, 'r');
+if (!$f) {
+    echo "Error: Could not open $csvPath\n";
+    exit(1);
+}
+
+// Pop headers
+fgetcsv($f);
+
+$classes = [];
+$currentCode = null;
+$current = null;
+
+while ($row = fgetcsv($f)) {
+    $code = $row[1] ?? '';
+    if (!$code) {
+        continue;
+    }
+
+    // New class code — save the previous one
+    if ($code !== $currentCode) {
+        if ($current !== null) {
+            $classes[$currentCode] = $current;
+        }
+        $current = [
+            'CourseName'  => $row[0] ?? '',
+            'ItemCode'    => $code,
+            'Status'      => $row[6] ?? '',
+            'Enrolled'    => 0,
+            'Reserved'    => (int)($row[10] ?? 0),
+            'Pending'     => 0,
+            'Waitlisted'  => 0,
+            'Dropped'     => 0,
+            'InProgress'  => 0,
+        ];
+        $currentCode = $code;
+    }
+
+    // Accumulate enrollment numbers by status
+    $enrollmentStatus = $row[9] ?? '';
+    $count = (int)($row[11] ?? 0);
+
+    switch ($enrollmentStatus) {
+        case 'Enrolled':
+            $current['Enrolled'] = $count;
+            break;
+        case 'Pending Approval':
+            $current['Pending'] = $count;
+            break;
+        case 'Waitlisted':
+            $current['Waitlisted'] = $count;
+            break;
+        case 'Dropped':
+            $current['Dropped'] = $count;
+            break;
+        case 'In-Progress':
+            $current['InProgress'] = $count;
+            break;
+    }
+}
+
+// Don't forget the last class
+if ($current !== null) {
+    $classes[$currentCode] = $current;
+}
+
+fclose($f);
+
+echo "Parsed " . count($classes) . " classes from ELM export.\n";
+
+// ── Stage 2: Match by ItemCode and update the database ─────────────────
+
+$dbFile = DATABASE_PATH;
+if (!file_exists($dbFile)) {
+    echo "Error: Database not found at $dbFile\n";
+    exit(1);
+}
+
+$db = new PDO("sqlite:$dbFile");
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+
+// Register audit functions so triggers don't fail
+$db->sqliteCreateFunction('audit_actor', fn () => 'elm-enrolment-sync', 0);
+$db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
+$db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
+    if ($oldJson === null || $newJson === null) {
+        return null;
+    }
+    $old = json_decode($oldJson, true) ?? [];
+    $new = json_decode($newJson, true) ?? [];
+    $diff = [];
+    foreach ($old as $key => $val) {
+        $newVal = $new[$key] ?? null;
+        if ((string)($val ?? '') !== (string)($newVal ?? '')) {
+            $diff[$key] = ['old' => $val, 'new' => $newVal];
+        }
+    }
+    foreach ($new as $key => $val) {
+        if (!array_key_exists($key, $old)) {
+            $diff[$key] = ['old' => null, 'new' => $val];
+        }
+    }
+    return $diff ? json_encode($diff) : null;
+}, 2);
+
+$db->exec('PRAGMA foreign_keys = ON');
+
+$updateStmt = $db->prepare("
+    UPDATE classes
+    SET Enrolled = ?, ReservedSeats = ?, PendingApproval = ?, Waitlisted = ?, Dropped = ?
+    WHERE ClassID = ?
+");
+
+$updatedCount = 0;
+$logLines = [];
+
+foreach ($classes as $elmClass) {
+    // ELM combines Enrolled + In-Progress (same as legacy)
+    $elmEnrolled = $elmClass['Enrolled'] + $elmClass['InProgress'];
+
+    // Find matching class by ItemCode
+    $stmt = $db->prepare("
+        SELECT ClassID, CourseName, Enrolled, ReservedSeats, PendingApproval, Waitlisted, Dropped
+        FROM classes WHERE ItemCode = ?
+    ");
+    $stmt->execute([$elmClass['ItemCode']]);
+    $dbClass = $stmt->fetch();
+
+    if (!$dbClass) {
+        continue;
+    }
+
+    // Check if anything actually changed
+    if (
+        (int)$dbClass['Enrolled'] === $elmEnrolled
+        && (int)$dbClass['ReservedSeats'] === $elmClass['Reserved']
+        && (int)$dbClass['PendingApproval'] === $elmClass['Pending']
+        && (int)$dbClass['Waitlisted'] === $elmClass['Waitlisted']
+        && (int)$dbClass['Dropped'] === $elmClass['Dropped']
+    ) {
+        continue;
+    }
+
+    // Build change description
+    $changes = [];
+    if ((int)$dbClass['Enrolled'] !== $elmEnrolled) {
+        $changes[] = "Enrolled: {$dbClass['Enrolled']} → {$elmEnrolled}";
+    }
+    if ((int)$dbClass['ReservedSeats'] !== $elmClass['Reserved']) {
+        $changes[] = "Reserved: {$dbClass['ReservedSeats']} → {$elmClass['Reserved']}";
+    }
+    if ((int)$dbClass['PendingApproval'] !== $elmClass['Pending']) {
+        $changes[] = "Pending: {$dbClass['PendingApproval']} → {$elmClass['Pending']}";
+    }
+    if ((int)$dbClass['Waitlisted'] !== $elmClass['Waitlisted']) {
+        $changes[] = "Waitlist: {$dbClass['Waitlisted']} → {$elmClass['Waitlisted']}";
+    }
+    if ((int)$dbClass['Dropped'] !== $elmClass['Dropped']) {
+        $changes[] = "Dropped: {$dbClass['Dropped']} → {$elmClass['Dropped']}";
+    }
+
+    $updateStmt->execute([
+        $elmEnrolled,
+        $elmClass['Reserved'],
+        $elmClass['Pending'],
+        $elmClass['Waitlisted'],
+        $elmClass['Dropped'],
+        $dbClass['ClassID'],
+    ]);
+
+    $updatedCount++;
+    $logLines[] = "Updated {$dbClass['CourseName']} ({$elmClass['ItemCode']}): " . implode(', ', $changes);
+}
+
+// ── Write log file ─────────────────────────────────────────────────────
+
+$logDir = SYNC_LOGS_DIR;
+if (!is_dir($logDir)) {
+    mkdir($logDir, 0755, true);
+}
+
+$logFile = $logDir . 'enrolment_sync_' . date('Y-m-d_His') . '.txt';
+$logContent = "ELM Enrolment Sync — " . date('Y-m-d H:i:s') . "\n";
+$logContent .= str_repeat('=', 60) . "\n";
+$logContent .= "Classes in ELM export: " . count($classes) . "\n";
+$logContent .= "Classes updated: $updatedCount\n";
+$logContent .= str_repeat('-', 60) . "\n\n";
+
+if (empty($logLines)) {
+    $logContent .= "No changes detected.\n";
+} else {
+    $logContent .= implode("\n", $logLines) . "\n";
+}
+
+file_put_contents($logFile, $logContent);
+
+echo "$updatedCount class(es) updated.\n";
+echo "Log written to $logFile\n";

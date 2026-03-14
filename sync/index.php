@@ -1,71 +1,87 @@
 <?php
 
 /**
- * ELM Course Synchronization Interface
- * Upload and process CSV files for course synchronization
+ * Synchronization Interface
+ * Two tabs: Course Sync (LearningHUB catalog) and Enrolment Sync (ELM class numbers)
  */
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 
-// Require super user authentication for sync operations
 requireAuth(true);
 
-$page_title = 'Course Synchronization';
+$base = APP_BASE_PATH;
+$page_title = 'Synchronize';
 $message = '';
 $messageType = '';
+
+// Active tab — default to 'courses'
+$activeTab = $_GET['tab'] ?? 'courses';
+if (!in_array($activeTab, ['courses', 'enrolment'], true)) {
+    $activeTab = 'courses';
+}
 
 // Check for redirect parameters
 if (isset($_GET['processed']) && $_GET['processed'] == '1') {
     $messageType = $_GET['result'] ?? 'success';
-    // Validate messageType against allowed Bootstrap alert classes
     $allowedTypes = ['success', 'danger', 'warning', 'info', 'primary', 'secondary'];
     $messageType = in_array($messageType, $allowedTypes, true) ? $messageType : 'info';
     if ($messageType === 'success') {
-        $message = "Files uploaded and synchronization completed successfully! Check the log files below for details.";
+        $message = "Synchronization completed successfully! Check the log files below for details.";
     } else {
         $message = "Synchronization completed with errors. Check the log files below for details.";
     }
 }
 
-// Handle file uploads and processing
+// Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Verify CSRF token
     requireCSRFToken();
+    $action = $_POST['action'] ?? '';
 
-    if (isset($_POST['action'])) {
-        $action = $_POST['action'];
-
-        if ($action === 'upload') {
-            $uploadResult = handleFileUpload();
-            if (strpos($uploadResult, 'Error') === false) {
-                // Files uploaded successfully, now run complete workflow
-                $workflowResult = runCompleteWorkflow();
-                $message = $uploadResult . "\n\n" . $workflowResult;
-                $messageType = strpos($message, 'Error') === false && strpos($message, '✗') === false ? 'success' : 'danger';
-
-                // Redirect back to dashboard after processing
-                $redirectUrl = $_SERVER['PHP_SELF'] . '?processed=1&result=' . urlencode($messageType);
-                header("Location: $redirectUrl");
-                exit;
-            } else {
-                $message = $uploadResult;
-                $messageType = 'danger';
-            }
-        } elseif ($action === 'process') {
-            $message = runProcessing();
-            $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
-        } elseif ($action === 'sync') {
-            $message = runSynchronization();
-            $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
-        } elseif ($action === 'complete') {
-            $message = runCompleteWorkflow();
-            $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
+    // ── Course Sync actions ────────────────────────────────────────────
+    if ($action === 'upload') {
+        $uploadResult = handleCourseFileUpload();
+        if (strpos($uploadResult, 'Error') === false) {
+            $workflowResult = runCompleteWorkflow();
+            $result = strpos($workflowResult, '✗') === false ? 'success' : 'danger';
+            header("Location: ?tab=courses&processed=1&result=" . urlencode($result));
+            exit;
+        } else {
+            $message = $uploadResult;
+            $messageType = 'danger';
         }
+    } elseif ($action === 'process') {
+        $message = runProcessing();
+        $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
+    } elseif ($action === 'sync') {
+        $message = runSynchronization();
+        $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
+    } elseif ($action === 'complete') {
+        $message = runCompleteWorkflow();
+        $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
+    }
+
+    // ── Enrolment Sync actions ─────────────────────────────────────────
+    if ($action === 'upload_enrolment') {
+        $uploadResult = handleEnrolmentFileUpload();
+        if (strpos($uploadResult, 'Error') === false) {
+            $syncResult = runEnrolmentSync();
+            $result = strpos($syncResult, '✗') === false ? 'success' : 'danger';
+            header("Location: ?tab=enrolment&processed=1&result=" . urlencode($result));
+            exit;
+        } else {
+            $message = $uploadResult;
+            $messageType = 'danger';
+            $activeTab = 'enrolment';
+        }
+    } elseif ($action === 'run_enrolment') {
+        $message = runEnrolmentSync();
+        $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
+        $activeTab = 'enrolment';
     }
 }
 
-// Check file status (files now stored in SYNC_DIR from config.php)
+// ── File status: Course Sync ───────────────────────────────────────────
 $keywordsExists = file_exists(SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv');
 $catalogExists = file_exists(SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv');
 $intermediateExists = file_exists(SYNC_DIR . 'intermediate_courses.csv');
@@ -78,6 +94,12 @@ $keywordsDate = $keywordsExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'GBC_
 $catalogDate = $catalogExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv')) : 'N/A';
 $intermediateDate = $intermediateExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'intermediate_courses.csv')) : 'N/A';
 
+// ── File status: Enrolment Sync ────────────────────────────────────────
+$enrolmentCsvPath = SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.csv';
+$enrolmentExists = file_exists($enrolmentCsvPath);
+$enrolmentSize = $enrolmentExists ? formatBytes(filesize($enrolmentCsvPath)) : 'N/A';
+$enrolmentDate = $enrolmentExists ? date('Y-m-d H:i:s', filemtime($enrolmentCsvPath)) : 'N/A';
+
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -86,8 +108,8 @@ include __DIR__ . '/../includes/header.php';
         <div class="col-12">
             <!-- Header -->
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                <h1 class="mb-2">ELM Course Synchronization</h1>
-                <p class="text-body-secondary mb-0">Upload CSV files and synchronize courses with the database</p>
+                <h1 class="mb-2">Synchronize</h1>
+                <p class="text-body-secondary mb-0">Upload CSV exports from the Learning System and synchronize with the database.</p>
             </div>
 
             <!-- Messages -->
@@ -98,12 +120,29 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <?php endif; ?>
 
+            <!-- Tabs -->
+            <ul class="nav nav-tabs mb-4">
+                <li class="nav-item">
+                    <a class="nav-link <?= $activeTab === 'courses' ? 'active' : '' ?>"
+                       href="?tab=courses">Course Catalog Sync</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $activeTab === 'enrolment' ? 'active' : '' ?>"
+                       href="?tab=enrolment">Enrolment Number Sync</a>
+                </li>
+            </ul>
+
+            <?php if ($activeTab === 'courses') : ?>
+            <!-- ═══════════════════════════════════════════════════════════ -->
+            <!-- COURSE CATALOG SYNC TAB                                    -->
+            <!-- ═══════════════════════════════════════════════════════════ -->
+
             <div class="row">
                 <!-- File Upload Section -->
                 <div class="col-lg-6">
                     <div class="card mb-4">
                         <div class="card-header">
-                            <h2 class="h5 mb-0">📁 File Upload</h2>
+                            <h2 class="h5 mb-0">File Upload</h2>
                         </div>
                         <div class="card-body">
                             <form method="post" enctype="multipart/form-data">
@@ -124,8 +163,8 @@ include __DIR__ . '/../includes/header.php';
                                     <div class="form-text">Upload GBC_LEARNINGHUB_SYNC2.csv</div>
                                 </div>
 
-                                <button type="submit" class="btn btn-primary" onclick="showProcessing(this)">
-                                    📤 Upload & Process Files
+                                <button type="submit" class="btn btn-primary">
+                                    Upload &amp; Process Files
                                 </button>
                             </form>
                         </div>
@@ -136,7 +175,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="col-lg-6">
                     <div class="card mb-4">
                         <div class="card-header">
-                            <h2 class="h5 mb-0">📊 File Status</h2>
+                            <h2 class="h5 mb-0">File Status</h2>
                         </div>
                         <div class="card-body">
                             <div class="table-responsive">
@@ -154,9 +193,9 @@ include __DIR__ . '/../includes/header.php';
                                             <td><small>Keywords CSV</small></td>
                                             <td>
                                                 <?php if ($keywordsExists) : ?>
-                                                    <span class="badge bg-success">✓ Ready</span>
+                                                    <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
                                                 <?php else : ?>
-                                                    <span class="badge bg-danger">✗ Missing</span>
+                                                    <span class="badge bg-danger-subtle text-danger-emphasis">Missing</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td><small><?= $keywordsSize ?></small></td>
@@ -166,9 +205,9 @@ include __DIR__ . '/../includes/header.php';
                                             <td><small>Catalog CSV</small></td>
                                             <td>
                                                 <?php if ($catalogExists) : ?>
-                                                    <span class="badge bg-success">✓ Ready</span>
+                                                    <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
                                                 <?php else : ?>
-                                                    <span class="badge bg-danger">✗ Missing</span>
+                                                    <span class="badge bg-danger-subtle text-danger-emphasis">Missing</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td><small><?= $catalogSize ?></small></td>
@@ -178,9 +217,9 @@ include __DIR__ . '/../includes/header.php';
                                             <td><small>Intermediate CSV</small></td>
                                             <td>
                                                 <?php if ($intermediateExists) : ?>
-                                                    <span class="badge bg-info-subtle text-info-emphasis">📄 Generated</span>
+                                                    <span class="badge bg-info-subtle text-info-emphasis">Generated</span>
                                                 <?php else : ?>
-                                                    <span class="badge bg-secondary">⏳ Pending</span>
+                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Pending</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td><small><?= $intermediateSize ?></small></td>
@@ -194,21 +233,17 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
-            <!-- Processing Workflow -->
-            <div class="card">
+            <!-- Manual Processing Workflow -->
+            <div class="card mb-4">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">⚙️ Manual Processing (Optional)</h2>
-                    <small class="text-body-secondary">Upload automatically runs complete workflow. Use these for manual runs only.</small>
+                    <h2 class="h5 mb-0">Manual Processing</h2>
+                    <small class="text-body-secondary">Upload automatically runs the complete workflow. Use these for manual re-runs only.</small>
                 </div>
                 <div class="card-body">
                     <div class="row">
-                        <!-- Stage 1: Process -->
                         <div class="col-md-4">
                             <div class="card bg-body-tertiary h-100">
                                 <div class="card-body text-center">
-                                    <div class="mb-3">
-                                        <span class="display-6">1️⃣</span>
-                                    </div>
                                     <h3 class="h6 card-title">Stage 1: Process CSV Files</h3>
                                     <p class="card-text small">
                                         Merge keywords and catalog data, filter courses, create intermediate CSV
@@ -218,7 +253,7 @@ include __DIR__ . '/../includes/header.php';
                                         <?= csrfField() ?>
                                         <button type="submit" class="btn btn-outline-primary"
                                                 <?= !($keywordsExists && $catalogExists) ? 'disabled' : '' ?>>
-                                            🔄 Run Stage 1
+                                            Run Stage 1
                                         </button>
                                     </form>
                                     <?php if (!($keywordsExists && $catalogExists)) : ?>
@@ -230,13 +265,9 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
 
-                        <!-- Stage 2: Sync -->
                         <div class="col-md-4">
                             <div class="card bg-body-tertiary h-100">
                                 <div class="card-body text-center">
-                                    <div class="mb-3">
-                                        <span class="display-6">2️⃣</span>
-                                    </div>
                                     <h3 class="h6 card-title">Stage 2: Synchronize Database</h3>
                                     <p class="card-text small">
                                         Update course database with new and modified courses
@@ -246,7 +277,7 @@ include __DIR__ . '/../includes/header.php';
                                         <?= csrfField() ?>
                                         <button type="submit" class="btn btn-outline-success"
                                                 <?= !$intermediateExists ? 'disabled' : '' ?>>
-                                            🔄 Run Stage 2
+                                            Run Stage 2
                                         </button>
                                     </form>
                                     <?php if (!$intermediateExists) : ?>
@@ -258,13 +289,9 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
 
-                        <!-- Complete Workflow -->
                         <div class="col-md-4">
                             <div class="card bg-body-tertiary h-100">
                                 <div class="card-body text-center">
-                                    <div class="mb-3">
-                                        <span class="display-6">⚡</span>
-                                    </div>
                                     <h3 class="h6 card-title">Complete Workflow</h3>
                                     <p class="card-text small">
                                         Run both stages sequentially in one operation
@@ -274,7 +301,7 @@ include __DIR__ . '/../includes/header.php';
                                         <?= csrfField() ?>
                                         <button type="submit" class="btn btn-primary"
                                                 <?= !($keywordsExists && $catalogExists) ? 'disabled' : '' ?>>
-                                            🚀 Run Complete Sync
+                                            Run Complete Sync
                                         </button>
                                     </form>
                                     <?php if (!($keywordsExists && $catalogExists)) : ?>
@@ -289,84 +316,207 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
-            <!-- Log Files -->
-            <div class="mt-4">
-                <div class="card">
-                    <div class="card-header">
-                        <h2 class="h5 mb-0">📋 Recent Log Files</h2>
-                    </div>
-                    <div class="card-body">
-                        <?php
-                        $logFiles = glob(SYNC_LOGS_DIR . 'sync_log_*.txt');
-                        rsort($logFiles); // Most recent first
-                        $logFiles = array_slice($logFiles, 0, 5); // Show only last 5
+            <!-- Course Sync Log Files -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Recent Log Files</h2>
+                </div>
+                <div class="card-body">
+                    <?php
+                    $logFiles = glob(SYNC_LOGS_DIR . 'sync_log_*.txt');
+                    rsort($logFiles);
+                    $logFiles = array_slice($logFiles, 0, 5);
 
-                        if (empty($logFiles)) : ?>
-                            <p class="text-body-secondary">No log files found.</p>
-                        <?php else : ?>
-                            <div class="list-group">
-                                <?php foreach ($logFiles as $logFile) : ?>
-                                    <?php
-                                    $filename = basename($logFile);
-                                    $filesize = formatBytes(filesize($logFile));
-                                    $filemtime = date('Y-m-d H:i:s', filemtime($logFile));
-                                    ?>
-                                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                                        <div>
-                                            <strong><?= htmlspecialchars($filename) ?></strong>
-                                            <br><small class="text-body-secondary"><?= $filemtime ?> • <?= $filesize ?></small>
-                                        </div>
-                                        <a href="view_log.php?file=<?= urlencode($filename) ?>" class="btn btn-sm btn-outline-secondary" target="_blank">
-                                            📄 View Log
-                                        </a>
+                    if (empty($logFiles)) : ?>
+                        <p class="text-body-secondary">No log files found.</p>
+                    <?php else : ?>
+                        <div class="list-group">
+                            <?php foreach ($logFiles as $logFile) : ?>
+                                <?php
+                                $filename = basename($logFile);
+                                $filesize = formatBytes(filesize($logFile));
+                                $filemtime = date('Y-m-d H:i:s', filemtime($logFile));
+                                ?>
+                                <div class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong><?= htmlspecialchars($filename) ?></strong>
+                                        <br><small class="text-body-secondary"><?= $filemtime ?> — <?= $filesize ?></small>
                                     </div>
-                                <?php endforeach; ?>
+                                    <a href="view_log.php?file=<?= urlencode($filename) ?>" class="btn btn-sm btn-outline-secondary" target="_blank">
+                                        View Log
+                                    </a>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <?php else : ?>
+            <!-- ═══════════════════════════════════════════════════════════ -->
+            <!-- ENROLMENT NUMBER SYNC TAB                                  -->
+            <!-- ═══════════════════════════════════════════════════════════ -->
+
+            <div class="row">
+                <!-- Description -->
+                <div class="col-lg-6">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h2 class="h5 mb-0">ELM Enrolment Sync</h2>
+                        </div>
+                        <div class="card-body">
+                            <p>The Learning System produces a query called
+                                <strong>GBC_CURRENT_COURSE_INFO</strong> that contains all upcoming
+                                classes with enrolment numbers.</p>
+                            <p>This process uploads that export as a CSV, matches each class by
+                                Item Code, and updates the enrolment numbers (enrolled, reserved,
+                                pending approval, waitlisted, dropped).</p>
+                            <a href="https://learning.gov.bc.ca/psc/CHIPSPLM_1/EMPLOYEE/ELM/q/?ICAction=ICQryNameURL=PUBLIC.GBC_CURRENT_COURSE_INFO"
+                               target="_blank" rel="noopener"
+                               class="btn btn-success mb-2">
+                                Run GBC_CURRENT_COURSE_INFO on ELM
+                            </a>
+                            <div class="alert alert-warning-subtle small mb-0 p-2">
+                                Make sure the date format is YYYY/MM/DD. Choose "CSV Text File" and save.
                             </div>
-                        <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Upload -->
+                <div class="col-lg-6">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h2 class="h5 mb-0">Upload &amp; Sync</h2>
+                        </div>
+                        <div class="card-body">
+                            <form method="post" enctype="multipart/form-data">
+                                <input type="hidden" name="action" value="upload_enrolment">
+                                <?= csrfField() ?>
+
+                                <div class="mb-3">
+                                    <label for="enrolment_file" class="form-label">Current Course Stats CSV</label>
+                                    <input type="file" class="form-control" id="enrolment_file" name="enrolment_file"
+                                           accept=".csv" required>
+                                    <div class="form-text">Upload GBC_CURRENT_COURSE_INFO.csv</div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary">
+                                    Upload &amp; Sync Enrolment Numbers
+                                </button>
+                            </form>
+
+                            <hr>
+
+                            <div class="table-responsive">
+                                <table class="table table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>File</th>
+                                            <th>Status</th>
+                                            <th>Size</th>
+                                            <th>Modified</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><small>GBC_CURRENT_COURSE_INFO.csv</small></td>
+                                            <td>
+                                                <?php if ($enrolmentExists) : ?>
+                                                    <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
+                                                <?php else : ?>
+                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Not uploaded</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><small><?= $enrolmentSize ?></small></td>
+                                            <td><small><?= $enrolmentDate ?></small></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <?php if ($enrolmentExists) : ?>
+                                <form method="post" class="mt-3">
+                                    <input type="hidden" name="action" value="run_enrolment">
+                                    <?= csrfField() ?>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                                        Re-run Sync on Existing File
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </div>
             </div>
+
+            <!-- Enrolment Sync Log Files -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Recent Enrolment Sync Logs</h2>
+                </div>
+                <div class="card-body">
+                    <?php
+                    $enrolmentLogs = glob(SYNC_LOGS_DIR . 'enrolment_sync_*.txt');
+                    rsort($enrolmentLogs);
+                    $enrolmentLogs = array_slice($enrolmentLogs, 0, 5);
+
+                    if (empty($enrolmentLogs)) : ?>
+                        <p class="text-body-secondary">No enrolment sync logs found.</p>
+                    <?php else : ?>
+                        <div class="list-group">
+                            <?php foreach ($enrolmentLogs as $logFile) : ?>
+                                <?php
+                                $filename = basename($logFile);
+                                $filesize = formatBytes(filesize($logFile));
+                                $filemtime = date('Y-m-d H:i:s', filemtime($logFile));
+                                ?>
+                                <div class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong><?= htmlspecialchars($filename) ?></strong>
+                                        <br><small class="text-body-secondary"><?= $filemtime ?> — <?= $filesize ?></small>
+                                    </div>
+                                    <a href="view_log.php?file=<?= urlencode($filename) ?>" class="btn btn-sm btn-outline-secondary" target="_blank">
+                                        View Log
+                                    </a>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <?php endif; ?>
         </div>
     </div>
 </div>
 
-<script>
-function showProcessing(button) {
-    button.innerHTML = '⏳ Processing...';
-    button.disabled = true;
-    button.form.submit();
-}
-</script>
-
 <?php include __DIR__ . '/../includes/footer.php'; ?>
 
 <?php
+// ═══════════════════════════════════════════════════════════════════════
 // Helper Functions
+// ═══════════════════════════════════════════════════════════════════════
 
-function handleFileUpload()
+function handleCourseFileUpload()
 {
-    // Ensure sync directory exists
     ensureDirectoryExists(SYNC_DIR);
-
     $messages = [];
 
-    // Handle keywords file
     if (isset($_FILES['keywords_file']) && $_FILES['keywords_file']['error'] === UPLOAD_ERR_OK) {
         $keywordsFile = SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv';
         if (move_uploaded_file($_FILES['keywords_file']['tmp_name'], $keywordsFile)) {
-            $messages[] = "✓ Keywords file uploaded successfully";
+            $messages[] = "Keywords file uploaded successfully";
         } else {
-            $messages[] = "✗ Error uploading keywords file";
+            $messages[] = "Error uploading keywords file";
         }
     }
 
-    // Handle catalog file
     if (isset($_FILES['catalog_file']) && $_FILES['catalog_file']['error'] === UPLOAD_ERR_OK) {
         $catalogFile = SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv';
         if (move_uploaded_file($_FILES['catalog_file']['tmp_name'], $catalogFile)) {
-            $messages[] = "✓ Catalog file uploaded successfully";
+            $messages[] = "Catalog file uploaded successfully";
         } else {
-            $messages[] = "✗ Error uploading catalog file";
+            $messages[] = "Error uploading catalog file";
         }
     }
 
@@ -377,67 +527,103 @@ function handleFileUpload()
     return implode("\n", $messages);
 }
 
+function handleEnrolmentFileUpload()
+{
+    ensureDirectoryExists(SYNC_DIR);
+
+    if (!isset($_FILES['enrolment_file']) || $_FILES['enrolment_file']['error'] !== UPLOAD_ERR_OK) {
+        return "Error: No file was uploaded";
+    }
+
+    $file = $_FILES['enrolment_file'];
+
+    // Validate file size (1 MB limit, same as legacy)
+    if ($file['size'] > 1048576) {
+        return "Error: File exceeds 1 MB size limit";
+    }
+
+    // Validate file type
+    $allowed = ['text/csv', 'text/plain', 'application/vnd.ms-excel'];
+    if (!in_array($file['type'], $allowed, true)) {
+        return "Error: File must be a CSV. You uploaded: " . $file['type'];
+    }
+
+    $dest = SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.csv';
+    if (move_uploaded_file($file['tmp_name'], $dest)) {
+        return "Enrolment CSV uploaded successfully";
+    }
+
+    return "Error: Failed to save uploaded file";
+}
+
 function runProcessing()
 {
     $output = [];
     $returnCode = 0;
-
-    // Change to sync directory and run process.php
     $command = 'cd ' . escapeshellarg(__DIR__) . ' && php process.php 2>&1';
     exec($command, $output, $returnCode);
 
     if ($returnCode === 0) {
-        return "✓ Stage 1 Processing completed successfully:\n" . implode("\n", $output);
-    } else {
-        return "✗ Stage 1 Processing failed:\n" . implode("\n", $output);
+        return "Stage 1 Processing completed successfully:\n" . implode("\n", $output);
     }
+
+    return "Error: Stage 1 Processing failed:\n" . implode("\n", $output);
 }
 
 function runSynchronization()
 {
     $output = [];
     $returnCode = 0;
-
-    // Change to sync directory and run elm-course-sync.php
     $command = 'cd ' . escapeshellarg(__DIR__) . ' && php elm-course-sync.php 2>&1';
     exec($command, $output, $returnCode);
 
     if ($returnCode === 0) {
-        return "✓ Stage 2 Synchronization completed successfully:\n" . implode("\n", $output);
-    } else {
-        return "✗ Stage 2 Synchronization failed:\n" . implode("\n", $output);
+        return "Stage 2 Synchronization completed successfully:\n" . implode("\n", $output);
     }
+
+    return "Error: Stage 2 Synchronization failed:\n" . implode("\n", $output);
 }
 
 function runCompleteWorkflow()
 {
     $messages = [];
 
-    // Stage 1: Processing
     $messages[] = "=== Stage 1: Processing CSV Files ===";
     $processResult = runProcessing();
     $messages[] = $processResult;
 
-    // Check if Stage 1 was successful
-    if (strpos($processResult, '✗') !== false) {
-        return implode("\n", $messages) . "\n\n❌ Workflow stopped due to Stage 1 failure.";
+    if (strpos($processResult, 'Error') !== false) {
+        return implode("\n", $messages) . "\n\nWorkflow stopped due to Stage 1 failure.";
     }
 
     $messages[] = "\n=== Stage 2: Database Synchronization ===";
     $syncResult = runSynchronization();
     $messages[] = $syncResult;
 
-    // Summary
-    $stage1Success = strpos($processResult, '✓') !== false;
-    $stage2Success = strpos($syncResult, '✓') !== false;
+    $stage1OK = strpos($processResult, 'Error') === false;
+    $stage2OK = strpos($syncResult, 'Error') === false;
 
-    if ($stage1Success && $stage2Success) {
-        $messages[] = "\n🎉 Complete workflow finished successfully!";
+    if ($stage1OK && $stage2OK) {
+        $messages[] = "\nComplete workflow finished successfully!";
     } else {
-        $messages[] = "\n❌ Workflow completed with errors. Check the details above.";
+        $messages[] = "\nWorkflow completed with errors. Check details above.";
     }
 
     return implode("\n", $messages);
+}
+
+function runEnrolmentSync()
+{
+    $output = [];
+    $returnCode = 0;
+    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php elm-enrolment-sync.php 2>&1';
+    exec($command, $output, $returnCode);
+
+    if ($returnCode === 0) {
+        return "Enrolment sync completed successfully:\n" . implode("\n", $output);
+    }
+
+    return "Error: Enrolment sync failed:\n" . implode("\n", $output);
 }
 
 function formatBytes($size)
