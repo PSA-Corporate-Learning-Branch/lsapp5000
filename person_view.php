@@ -37,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiL1Program = $record['level1_program'] ?? '';
         $apiL2Division = $record['level2_division'] ?? '';
         $apiBranch = $record['level3_branch'] ?? '';
+        $apiJobcode = $record['jobcode_desc'] ?? '';
 
         // Look up current Role for sub-team preservation
         $currentRole = $db->prepare("SELECT Role FROM people WHERE IDIR = ?");
@@ -54,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
                 level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
+                jobcode_desc = COALESCE(NULLIF(:jobcode, ''), jobcode_desc),
                 Role = COALESCE(:role, Role),
                 last_audited_at = datetime('now'),
                 audit_flag = NULL
@@ -68,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
             ':l1_program' => $apiL1Program,
             ':l2_division' => $apiL2Division,
             ':branch' => $apiBranch,
+            ':jobcode' => $apiJobcode,
             ':role' => $resolvedRole,
         ]);
 
