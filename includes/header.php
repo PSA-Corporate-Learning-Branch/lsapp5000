@@ -104,13 +104,28 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/course-changes/guidance.php">Course Change Guidance</a></li>
                         </ul>
                     </li>
+                    <?php
+                    $pendingAccessCount = 0;
+                    try {
+                        $pendingAccessCount = (int)$db->query("SELECT COUNT(*) FROM access_requests WHERE status = 'Pending'")->fetchColumn();
+                    } catch (PDOException $e) {
+                        // Table may not exist yet
+                    }
+                    ?>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
                            aria-expanded="false">
                             Colleagues
+                            <?php if ($pendingAccessCount > 0) : ?>
+                                <span class="badge bg-warning text-dark"><?= $pendingAccessCount ?></span>
+                            <?php endif; ?>
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="<?= $base ?>/people.php"><strong>All People</strong></a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/people.php"><strong>All People</strong>
+                                <?php if ($pendingAccessCount > 0) : ?>
+                                    <span class="badge bg-warning text-dark"><?= $pendingAccessCount ?> pending</span>
+                                <?php endif; ?>
+                            </a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/teams.php"><strong>CLB Teams</strong></a></li>
                             <li><hr class="dropdown-divider"></li>
@@ -148,6 +163,7 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/external-mailing-list.php">Weekly Stats Update</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/emails/">Email Templates</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/audit/">Audit Log</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/settings.php">Settings</a></li>
                             <li><hr class="dropdown-divider"></li>
                         </ul>
                     </li>

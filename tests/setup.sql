@@ -430,6 +430,28 @@ CREATE TABLE IF NOT EXISTS app_settings (
     value TEXT
 );
 
+-- Access Requests (onboarding)
+CREATE TABLE IF NOT EXISTS access_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    idir TEXT NOT NULL UNIQUE,
+    name TEXT,
+    email TEXT,
+    title TEXT,
+    phone TEXT,
+    department TEXT,
+    division TEXT,
+    branch TEXT,
+    api_response_json TEXT,
+    status TEXT NOT NULL DEFAULT 'Pending'
+        CHECK(status IN ('Pending', 'Approved', 'Denied')),
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_access_requests_status ON access_requests(status);
+CREATE INDEX IF NOT EXISTS idx_access_requests_idir ON access_requests(idir);
+
 -- =====================================================
 -- EMAIL NOTIFICATION SYSTEM TABLES
 -- =====================================================
@@ -1331,4 +1353,26 @@ CREATE TRIGGER audit_app_settings_del AFTER DELETE ON app_settings BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('app_settings.deleted', 'app_settings', OLD.key, 'delete', audit_actor(), audit_ip(),
         json_object('key', OLD.key, 'value', OLD.value));
+END;
+
+-- access_requests
+CREATE TRIGGER audit_access_requests_ins AFTER INSERT ON access_requests BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('access_request.inserted', 'access_requests', NEW.id, 'insert', audit_actor(), audit_ip(),
+        json_object('idir', NEW.idir, 'name', NEW.name, 'email', NEW.email,
+            'division', NEW.division, 'status', NEW.status));
+END;
+CREATE TRIGGER audit_access_requests_upd AFTER UPDATE ON access_requests BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('access_request.updated', 'access_requests', NEW.id, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('idir', OLD.idir, 'name', OLD.name, 'status', OLD.status,
+                'reviewed_by', OLD.reviewed_by, 'reviewed_at', OLD.reviewed_at),
+            json_object('idir', NEW.idir, 'name', NEW.name, 'status', NEW.status,
+                'reviewed_by', NEW.reviewed_by, 'reviewed_at', NEW.reviewed_at)));
+END;
+CREATE TRIGGER audit_access_requests_del AFTER DELETE ON access_requests BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('access_request.deleted', 'access_requests', OLD.id, 'delete', audit_actor(), audit_ip(),
+        json_object('idir', OLD.idir, 'name', OLD.name, 'status', OLD.status));
 END;

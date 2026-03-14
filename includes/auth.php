@@ -151,11 +151,18 @@ function getCurrentUser()
 function requireAuth($requireSuper = false)
 {
     if (!isAuthenticated()) {
-        // Clear any stale session data
+        $username = getAuthenticatedUser();
+
+        if ($username) {
+            // User has a valid IDIR but is not in the people table — redirect to onboarding
+            header('Location: ' . APP_BASE_PATH . '/onboarding.php');
+            exit;
+        }
+
+        // No REMOTE_USER at all — clear stale session and show access denied
         session_destroy();
         session_start();
 
-        // Show access denied page
         showAccessDenied("Authentication Required", "You must be authenticated to access this resource. Please ensure you are logged in with your IDIR credentials.");
         exit;
     }

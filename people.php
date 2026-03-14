@@ -5,6 +5,75 @@ require_once __DIR__ . '/includes/db_connection.php';
 // Require authentication to view people
 requireAuth();
 
+// Handle access request approval/denial
+$requestMessage = '';
+$requestMessageType = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCSRFToken();
+    $action = $_POST['action'] ?? '';
+    $requestId = (int)($_POST['request_id'] ?? 0);
+    $currentIdir = getAuthenticatedUser();
+
+    if ($requestId && in_array($action, ['approve_request', 'deny_request'])) {
+        $reqStmt = $db->prepare("SELECT * FROM access_requests WHERE id = :id AND status = 'Pending'");
+        $reqStmt->execute([':id' => $requestId]);
+        $request = $reqStmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($request) {
+            if ($action === 'approve_request') {
+                $db->beginTransaction();
+                try {
+                    // Create the person
+                    $insStmt = $db->prepare("
+                        INSERT INTO people (IDIR, Name, Email, Title, Phone, Status, Super, Role)
+                        VALUES (:idir, :name, :email, :title, :phone, 'Active', '0', NULL)
+                    ");
+                    $insStmt->execute([
+                        ':idir' => $request['idir'],
+                        ':name' => $request['name'],
+                        ':email' => $request['email'],
+                        ':title' => $request['title'],
+                        ':phone' => $request['phone'],
+                    ]);
+
+                    // Update the request
+                    $updStmt = $db->prepare("
+                        UPDATE access_requests SET status = 'Approved', reviewed_by = :by, reviewed_at = datetime('now')
+                        WHERE id = :id
+                    ");
+                    $updStmt->execute([':by' => $currentIdir, ':id' => $requestId]);
+
+                    $db->commit();
+                    $requestMessage = htmlspecialchars($request['name']) . ' has been approved and added to the system.';
+                    $requestMessageType = 'success';
+                } catch (Exception $e) {
+                    $db->rollBack();
+                    error_log("Access request approval failed: " . $e->getMessage());
+                    $requestMessage = 'Failed to approve request. Please try again.';
+                    $requestMessageType = 'danger';
+                }
+            } elseif ($action === 'deny_request') {
+                $updStmt = $db->prepare("
+                    UPDATE access_requests SET status = 'Denied', reviewed_by = :by, reviewed_at = datetime('now')
+                    WHERE id = :id
+                ");
+                $updStmt->execute([':by' => $currentIdir, ':id' => $requestId]);
+                $requestMessage = 'Access request from ' . htmlspecialchars($request['name']) . ' has been denied.';
+                $requestMessageType = 'info';
+            }
+        }
+    }
+}
+
+// Load pending access requests
+$pendingRequests = [];
+try {
+    $pendingRequests = $db->query("SELECT * FROM access_requests WHERE status = 'Pending' ORDER BY created_at ASC")->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    // Table may not exist yet
+}
+
 // Get filter parameters
 $search = $_GET['search'] ?? '';
 $status = $_GET['status'] ?? ['Active'];
@@ -120,6 +189,81 @@ include 'includes/header.php';
                         </div>
                     </div>
                 </div>
+
+                <?php if ($requestMessage) : ?>
+                    <div class="alert alert-<?= $requestMessageType ?> alert-dismissible" role="alert">
+                        <?= $requestMessage ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!empty($pendingRequests)) : ?>
+                    <div class="card border-warning-subtle mb-4">
+                        <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center">
+                            <h2 class="h5 mb-0">
+                                <i class="bi bi-person-plus"></i> Pending Access Requests
+                            </h2>
+                            <span class="badge bg-warning text-dark"><?= count($pendingRequests) ?></span>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Name</th>
+                                            <th scope="col">Email</th>
+                                            <th scope="col">Division</th>
+                                            <th scope="col">Requested</th>
+                                            <th scope="col">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($pendingRequests as $req) : ?>
+                                            <tr>
+                                                <td>
+                                                    <strong><?= htmlspecialchars($req['name']) ?></strong>
+                                                    <br><small class="text-body-secondary"><code><?= htmlspecialchars($req['idir']) ?></code></small>
+                                                </td>
+                                                <td><?= htmlspecialchars($req['email']) ?></td>
+                                                <td>
+                                                    <?php if ($req['division']) : ?>
+                                                        <?= htmlspecialchars($req['division']) ?>
+                                                        <?php if ($req['branch']) : ?>
+                                                            <br><small class="text-body-secondary"><?= htmlspecialchars($req['branch']) ?></small>
+                                                        <?php endif; ?>
+                                                    <?php else : ?>
+                                                        <span class="text-body-secondary">—</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td><?= date('M j, Y', strtotime($req['created_at'])) ?></td>
+                                                <td>
+                                                    <div class="d-flex gap-1">
+                                                        <form method="post" class="d-inline">
+                                                            <?= csrfField() ?>
+                                                            <input type="hidden" name="action" value="approve_request">
+                                                            <input type="hidden" name="request_id" value="<?= $req['id'] ?>">
+                                                            <button type="submit" class="btn btn-sm btn-success">
+                                                                <i class="bi bi-check-lg"></i> Approve
+                                                            </button>
+                                                        </form>
+                                                        <form method="post" class="d-inline">
+                                                            <?= csrfField() ?>
+                                                            <input type="hidden" name="action" value="deny_request">
+                                                            <input type="hidden" name="request_id" value="<?= $req['id'] ?>">
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                                <i class="bi bi-x-lg"></i> Deny
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                <?php endif; ?>
 
                 <?php if (count($people) > 0) : ?>
                     <div class="card bg-body-tertiary-subtle">
