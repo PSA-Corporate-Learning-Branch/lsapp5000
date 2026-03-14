@@ -32,10 +32,13 @@ STORAGE_DIR=/var/www/data/lsapp/ ./scripts/setup.sh
 
 ### Development Server
 ```bash
-# Start PHP development server
-php -S localhost:8000
+# Start PHP development server (via dev router)
+php -S localhost:8383 dev_router.php
 
-# Or use your local web server (Apache/Nginx) 
+# Override the authenticated user (defaults to IDIR\ahaggett)
+DEV_USER="IDIR\otheruser" php -S localhost:8383 dev_router.php
+
+# Or use your local web server (Apache/Nginx)
 # Place files in your web server's document root
 ```
 
@@ -47,14 +50,18 @@ The application follows a traditional PHP architecture with direct database quer
 
 1. **Configuration** (`includes/config.php`): Defines storage paths; override with `config.local.php` in root
 2. **Database Layer** (`includes/db_connection.php`): PDO connection to SQLite database
-3. **Authentication** (`includes/auth.php`): User authentication and CSRF protection
-4. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
-5. **UI Pages**: Individual PHP files in root for different views:
+3. **Authentication** (`includes/auth.php`): User authentication, CSRF protection, and onboarding redirect
+4. **App Settings** (`includes/app_settings.php`): Encrypted key-value settings stored in `app_settings` table (libsodium)
+5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding
+6. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
+7. **UI Pages**: Individual PHP files in root for different views:
    - `courses.php`: Browse and search courses
    - `course.php`: View individual course details
    - `course_edit.php`: Edit course information
    - `class.php`: View class details
    - `upcoming_classes.php`: List upcoming classes
+   - `onboarding.php`: New user onboarding and access request flow
+   - `settings.php`: Superadmin settings for API credentials
 
 ### Database Schema
 
@@ -68,6 +75,8 @@ The SQLite database contains the following main tables:
 - `courses_people`: Junction table linking courses to people
 - `partners`: Learning hub partners (from JSON)
 - `platforms`: Learning platforms (from JSON)
+- `access_requests`: User onboarding requests (Pending/Approved/Denied)
+- `app_settings`: Key-value store for application settings (API credentials stored encrypted)
 
 Foreign key relationships are enforced between:
 - `classes` → `courses` and `venues`
@@ -91,7 +100,10 @@ In production, the storage directory should be placed below the web root for sec
 ```php
 <?php
 define('STORAGE_DIR', '/var/www/data/lsapp/');
+define('APP_ENCRYPTION_KEY', 'base64-encoded-32-byte-key'); // required for encrypted settings
 ```
+
+Generate an encryption key with: `php -r "echo base64_encode(random_bytes(32));"`
 
 The setup script imports source data into the SQLite database for querying.
 
@@ -100,10 +112,20 @@ The setup script imports source data into the SQLite database for querying.
 - Course catalog with search and filtering
 - Class scheduling with venue management
 - People management (instructors, staff)
+- User onboarding with demographic API lookup and access request workflow
 - Change request tracking
 - Notes system for classes
 - Featured courses
 - Learning Hub integration tracking
+
+### Onboarding and Access Requests
+
+Users who authenticate via IDIR but are not in the `people` table are redirected to `onboarding.php`. The page queries the PSA demographic API (configured in Settings) to pre-fill their profile:
+
+- **Corporate Learning** division staff are auto-approved and immediately granted access
+- All other users submit an access request that appears on `people.php` for any authenticated user to approve or deny
+- API credentials (URL and token) are managed via `settings.php` (superadmin only) and stored encrypted using libsodium
+- Migration: `php tools/migrate_access_requests.php` (creates `access_requests` table and generates an encryption key)
 
 ### Guidance for writing code
 
