@@ -34,6 +34,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiEmail = extractEmail($record);
         $apiTitle = $record['position_title'] ?? '';
         $apiPhone = $record['phone'] ?? '';
+        $apiL1Program = $record['level1_program'] ?? '';
+        $apiL2Division = $record['level2_division'] ?? '';
         $apiBranch = $record['level3_branch'] ?? '';
 
         // Look up current Role for sub-team preservation
@@ -49,6 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
                 Email = COALESCE(NULLIF(:email, ''), Email),
                 Title = COALESCE(NULLIF(:title, ''), Title),
                 Phone = COALESCE(NULLIF(:phone, ''), Phone),
+                level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
+                level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
                 Role = COALESCE(:role, Role),
                 last_audited_at = datetime('now'),
@@ -61,6 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
             ':email' => $apiEmail,
             ':title' => $apiTitle,
             ':phone' => $apiPhone,
+            ':l1_program' => $apiL1Program,
+            ':l2_division' => $apiL2Division,
             ':branch' => $apiBranch,
             ':role' => $resolvedRole,
         ]);

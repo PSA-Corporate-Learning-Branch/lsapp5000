@@ -21,6 +21,8 @@ CREATE TABLE people (
     kepler TEXT,
     last_audited_at TEXT,
     audit_flag TEXT,
+    level1_program TEXT,
+    level2_division TEXT,
     level3_branch TEXT
 );
 
@@ -719,6 +721,7 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
             'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
             'iStore', NEW.iStore, 'kepler', NEW.kepler,
+            'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
             'level3_branch', NEW.level3_branch, 'audit_flag', NEW.audit_flag));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
@@ -729,11 +732,13 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'Status', OLD.Status, 'Phone', OLD.Phone, 'Title', OLD.Title, 'Super', OLD.Super,
                 'Director', OLD.Director, 'Pronouns', OLD.Pronouns, 'Colors', OLD.Colors,
                 'iStore', OLD.iStore, 'kepler', OLD.kepler,
+                'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
                 'level3_branch', OLD.level3_branch, 'audit_flag', OLD.audit_flag),
             json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'Email', NEW.Email,
                 'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
                 'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
                 'iStore', NEW.iStore, 'kepler', NEW.kepler,
+                'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
                 'level3_branch', NEW.level3_branch, 'audit_flag', NEW.audit_flag)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
@@ -743,6 +748,7 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'Status', OLD.Status, 'Phone', OLD.Phone, 'Title', OLD.Title, 'Super', OLD.Super,
             'Director', OLD.Director, 'Pronouns', OLD.Pronouns, 'Colors', OLD.Colors,
             'iStore', OLD.iStore, 'kepler', OLD.kepler,
+            'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
             'level3_branch', OLD.level3_branch, 'audit_flag', OLD.audit_flag));
 END;
 

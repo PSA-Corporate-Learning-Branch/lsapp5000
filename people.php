@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 
         $batchStmt = $db->prepare("
-            SELECT IDIR, Name, Email, Title, Phone, Role, level3_branch, audit_flag
+            SELECT IDIR, Name, Email, Title, Phone, Role, level1_program, level2_division, level3_branch, audit_flag
             FROM people
             WHERE last_audited_at IS NULL OR last_audited_at < :cutoff
             ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
@@ -45,6 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Email = COALESCE(NULLIF(:email, ''), Email),
                 Title = COALESCE(NULLIF(:title, ''), Title),
                 Phone = COALESCE(NULLIF(:phone, ''), Phone),
+                level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
+                level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
                 Role = COALESCE(:role, Role),
                 last_audited_at = datetime('now'), audit_flag = NULL
@@ -66,6 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $apiEmail = extractEmail($record);
                 $apiTitle = $record['position_title'] ?? '';
                 $apiPhone = $record['phone'] ?? '';
+                $apiL1Program = $record['level1_program'] ?? '';
+                $apiL2Division = $record['level2_division'] ?? '';
                 $apiBranch = $record['level3_branch'] ?? '';
                 $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $p['Role'] ?? null) : null;
 
@@ -73,6 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     || ($apiEmail && $apiEmail !== ($p['Email'] ?? ''))
                     || ($apiTitle && $apiTitle !== ($p['Title'] ?? ''))
                     || ($apiPhone && $apiPhone !== ($p['Phone'] ?? ''))
+                    || ($apiL1Program && $apiL1Program !== ($p['level1_program'] ?? ''))
+                    || ($apiL2Division && $apiL2Division !== ($p['level2_division'] ?? ''))
                     || ($apiBranch && $apiBranch !== ($p['level3_branch'] ?? ''))
                     || ($resolvedRole && $resolvedRole !== ($p['Role'] ?? ''));
 
@@ -83,6 +89,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':email' => $apiEmail,
                         ':title' => $apiTitle,
                         ':phone' => $apiPhone,
+                        ':l1_program' => $apiL1Program,
+                        ':l2_division' => $apiL2Division,
                         ':branch' => $apiBranch,
                         ':role' => $resolvedRole,
                     ]);

@@ -63,7 +63,7 @@ if (!$apiUrl || !$apiToken) {
 // Priority: never-audited first (NULL), then oldest audited
 $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 $stmt = $db->prepare("
-    SELECT IDIR, Name, Email, Title, Phone, Status, Role, level3_branch, last_audited_at, audit_flag
+    SELECT IDIR, Name, Email, Title, Phone, Status, Role, level1_program, level2_division, level3_branch, last_audited_at, audit_flag
     FROM people
     WHERE last_audited_at IS NULL OR last_audited_at < :cutoff
     ORDER BY
@@ -87,6 +87,7 @@ echo "Found " . count($people) . " people to audit.\n\n";
 $updateFields = $db->prepare("
     UPDATE people
     SET Name = :name, Email = :email, Title = :title, Phone = :phone,
+        level1_program = :l1_program, level2_division = :l2_division,
         level3_branch = :branch, Role = COALESCE(:role, Role),
         last_audited_at = datetime('now'), audit_flag = :flag
     WHERE IDIR = :idir
@@ -145,6 +146,8 @@ foreach ($people as $i => $person) {
     $apiEmail = extractEmail($record);
     $apiTitle = $record['position_title'] ?? '';
     $apiPhone = $record['phone'] ?? '';
+    $apiL1Program = $record['level1_program'] ?? '';
+    $apiL2Division = $record['level2_division'] ?? '';
     $apiBranch = $record['level3_branch'] ?? '';
 
     // Resolve team assignment from branch
@@ -164,6 +167,12 @@ foreach ($people as $i => $person) {
     if ($apiPhone && $apiPhone !== ($person['Phone'] ?? '')) {
         $changes['Phone'] = ['old' => $person['Phone'], 'new' => $apiPhone];
     }
+    if ($apiL1Program && $apiL1Program !== ($person['level1_program'] ?? '')) {
+        $changes['level1_program'] = ['old' => $person['level1_program'], 'new' => $apiL1Program];
+    }
+    if ($apiL2Division && $apiL2Division !== ($person['level2_division'] ?? '')) {
+        $changes['level2_division'] = ['old' => $person['level2_division'], 'new' => $apiL2Division];
+    }
     if ($apiBranch && $apiBranch !== ($person['level3_branch'] ?? '')) {
         $changes['level3_branch'] = ['old' => $person['level3_branch'], 'new' => $apiBranch];
     }
@@ -182,6 +191,8 @@ foreach ($people as $i => $person) {
                 ':email' => $apiEmail ?: $person['Email'],
                 ':title' => $apiTitle ?: $person['Title'],
                 ':phone' => $apiPhone ?: $person['Phone'],
+                ':l1_program' => $apiL1Program ?: $person['level1_program'],
+                ':l2_division' => $apiL2Division ?: $person['level2_division'],
                 ':branch' => $apiBranch ?: $person['level3_branch'],
                 ':role' => $resolvedRole,
                 ':flag' => $flag,
