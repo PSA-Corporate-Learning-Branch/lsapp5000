@@ -6,7 +6,9 @@ This guide covers using the Course Management System to manage courses, classes,
 
 ### Logging In
 
-The application uses Windows Authentication (IDIR). You are automatically logged in based on your network credentials. Your user account must exist in the People table to access the application.
+The application uses Windows Authentication (IDIR). You are automatically logged in based on your network credentials.
+
+If your account does not exist in the system yet, you will be directed to an onboarding page where you can request access. See [Onboarding and Access Requests](#onboarding-and-access-requests) for details.
 
 ### Dashboard
 
@@ -130,6 +132,30 @@ Access venue information through class details or direct database queries.
 - Region
 - Union status
 
+## Onboarding and Access Requests
+
+### How Onboarding Works
+
+When a user authenticates with their IDIR but does not yet have an account in the system, they are automatically redirected to an onboarding page instead of being denied access.
+
+The onboarding page looks up the user's information from the PSA employee directory (demographic API) and displays their name, email, position, organization, division, and branch.
+
+### Corporate Learning Staff
+
+Users whose `level2_division` is **Corporate Learning** are automatically approved. Their account is created immediately and they are redirected into the application with no waiting period. Their team assignment is set automatically based on their branch (see [Teams and Branch Mapping](#teams-and-branch-mapping)).
+
+### Other Users
+
+Users from other divisions see their profile information and can click **Request Access** to submit a request. Their request appears on the **People** page where any authenticated user can approve or deny it.
+
+Pending requests are displayed in a card above the people table with the requester's name, email, division, and date. An **Approve** button creates their account and an active profile; a **Deny** button records the denial.
+
+Users who have already submitted a request see a status message when they return to the onboarding page (either "pending" or "denied").
+
+### When the API is Not Configured
+
+If the demographic API credentials have not been set up in Settings, users who are not in the system see a fallback message directing them to contact the Corporate Learning team.
+
 ## People Management
 
 ### People Directory
@@ -149,6 +175,11 @@ View individual profiles showing:
 - Email and phone
 - Associated courses
 - Super user status (admin privileges)
+- Last verified date and audit flag (if applicable)
+
+### Refreshing a Profile from the Directory
+
+On any person's profile page, click **Refresh from Directory** to query the demographic API and update their Name, Email, Title, Phone, branch, and team assignment. If the person is not found in the API, their profile is flagged with `not_found`.
 
 ### Roles
 
@@ -158,6 +189,86 @@ View individual profiles showing:
 | Developer | Creates course content |
 | Admin | Application administrator |
 | SME | Subject Matter Expert |
+
+## Teams and Branch Mapping
+
+### Team Structure
+
+People are assigned to teams via their Role. Each team can be mapped to a `level3_branch` value from the PSA demographic API, allowing the system to automatically assign new users and keep team assignments current during audits.
+
+| Team | Display Name | API Branch Value |
+|------|-------------|-----------------|
+| Operations | Operations & Technology | Corp Learning - Ops & Tech |
+| Employees | Corp Learning All Employees | Corp Learning - All EEs |
+| Leaders | Corp Learning People Leaders | Corp Learning - People Leaders |
+| Governance | Planning, Evaluation & Governance | Corp Learning - Gov, Eval & Pl |
+| Coaching | Coaching Services | *(sub-team of Leaders)* |
+| LeadershipDev | Leadership Development | *(sub-team of Leaders)* |
+
+### Sub-Team Preservation
+
+Coaching Services and Leadership Development are sub-teams of Corp Learning People Leaders. In the demographic API, staff in these teams all appear as `level3_branch = "Corp Learning - People Leaders"`.
+
+When the system audits or refreshes a person and the API reports "Corp Learning - People Leaders", it checks whether the person is already assigned to Coaching or LeadershipDev. If so, their sub-team assignment is preserved. If not, they are assigned to the Leaders team.
+
+This means sub-team assignments (Coaching, LeadershipDev) must be set manually by an administrator and will not be overwritten by the audit process.
+
+### Managing Teams
+
+Navigate to **Admin > Manage Teams** (superadmin only) to:
+- View all teams and their member counts
+- Add, edit, or delete teams
+- Reassign people between teams
+- Configure branch mappings and parent team relationships
+
+## People Audit
+
+### Overview
+
+The people audit system periodically checks people records against the PSA employee directory to keep profiles current. It updates Name, Email, Title, Phone, branch, and team assignment, and flags records that are no longer found in the directory.
+
+### Running an Audit
+
+There are three ways to trigger an audit:
+
+**1. Scheduled (CLI)**
+
+The audit tool is designed to run as a daily cron job:
+
+```
+0 6 * * * cd /path/to/lsapp5000 && php tools/people-audit.php >> storage/sync/logs/people-audit.log 2>&1
+```
+
+Each run processes 10 people with 1.5-second delays between API calls. People who have never been audited are checked first, followed by those whose last audit is oldest. At this rate, a team of 300 people is fully audited every 30 days.
+
+CLI options:
+- `--batch=N` — number of people per run (default: 10, max: 50)
+- `--delay=N` — seconds between API calls (default: 1.5, min: 0.5)
+- `--stale-days=N` — re-audit interval in days (default: 30)
+- `--dry-run` — preview changes without writing to the database
+
+**2. Batch Audit (UI)**
+
+On the **People** page, superadmins see an **Audit Batch** button in the page header. Clicking it runs the same rate-limited batch process from the browser and reports how many records were updated, unchanged, or flagged.
+
+**3. Single Person Refresh (UI)**
+
+On any person's profile page, click **Refresh from Directory** to audit that one person immediately.
+
+### What Gets Updated
+
+| Field | Source |
+|-------|--------|
+| Name | API `name` field (converted from "Last,First" to "First Last") |
+| Email | Constructed from name (`First.Last@gov.bc.ca`) |
+| Title | API `position_title` |
+| Phone | API `phone` |
+| Branch | API `level3_branch` (stored on people record) |
+| Team (Role) | Resolved from branch via team mapping (see above) |
+
+### Flagging
+
+If the API returns no record for a person, their `audit_flag` is set to `not_found`. The flag is automatically cleared if the API returns data on a subsequent audit. Flagged records can be reviewed by filtering the people list or checking `last_audited_at` values.
 
 ## Change Request System
 
@@ -332,8 +443,9 @@ ORDER BY courses DESC;
 
 ### Cannot Access Application
 
-- Verify your IDIR exists in the People table
-- Contact an administrator to add your account
+- If you are a new user, you should be redirected to the onboarding page to request access
+- If the onboarding page says to contact an administrator, the demographic API may not be configured
+- Contact a superadmin to check your account status or approve your access request
 
 ### Changes Not Saving
 
@@ -368,6 +480,21 @@ Navigate to **Admin > Email Templates** to view and edit notification templates.
 Templates use `{{placeholder}}` tokens that are replaced with actual values when the email is sent. Each template can be deactivated without deleting it.
 
 For technical details, see [Email Notifications](email-notifications.md).
+
+## Application Settings (Superadmin)
+
+Navigate to **Admin > Settings** to configure system integrations.
+
+### Demographic API
+
+The demographic API connection is used for onboarding and people audit. Configuration requires:
+
+1. **API URL** — the base URL of the PSA Analytics employee demographic endpoint
+2. **API Token** — the `x-cdata-authtoken` value for authentication
+
+The token is stored encrypted in the database using libsodium. Encryption requires an `APP_ENCRYPTION_KEY` constant in `config.local.php`. If the key is not configured, the settings page will display a warning with instructions.
+
+**Test Connection** allows you to verify the API is working by looking up a known IDIR.
 
 ## Getting Help
 

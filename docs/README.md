@@ -6,7 +6,7 @@ LSApp Course Management System documentation.
 
 | Document | Audience | Description |
 |----------|----------|-------------|
-| [Administrator Guide](administrator-guide.md) | End users, admins | Using the app: courses, classes, people, change requests, sync |
+| [Administrator Guide](administrator-guide.md) | End users, admins | Using the app: courses, classes, people, onboarding, teams, audit, settings, sync |
 | [Deployment](deployment.md) | DevOps, sysadmins | Container, IIS, Apache, and Nginx deployment instructions |
 | [Development](development.md) | Developers | Container-based dev setup, code quality tools, project structure |
 | [Development (Native)](development-native.md) | Developers | Local PHP dev setup without containers |
