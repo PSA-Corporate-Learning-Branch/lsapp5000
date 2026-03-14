@@ -143,9 +143,7 @@ $base = APP_BASE_PATH;
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="<?= $base ?>/teams_admin.php">Manage Teams</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/admin.php">LST Dashboard</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/sync/">Learning System Synchronize</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-feed/">LearningHUB Synchronize</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/elm-audit.php">Learning System Audit</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/sync/">Synchronize</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/open-access-code-manager.php">Open Access Code Manager</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/external-mailing-list.php">Weekly Stats Update</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/emails/">Email Templates</a></li>
