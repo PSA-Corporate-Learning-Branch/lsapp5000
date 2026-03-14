@@ -14,6 +14,50 @@ if (empty($idir)) {
     exit();
 }
 
+// Handle audit refresh
+$auditMessage = '';
+$auditMessageType = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit_person') {
+    requireCSRFToken();
+
+    require_once __DIR__ . '/includes/demographic_client.php';
+
+    $record = queryDemographicAPI($idir);
+
+    if ($record === null) {
+        $db->prepare("UPDATE people SET last_audited_at = datetime('now'), audit_flag = 'not_found' WHERE IDIR = ?")->execute([$idir]);
+        $auditMessage = 'No record found in the employee directory for this IDIR.';
+        $auditMessageType = 'warning';
+    } else {
+        $apiName = extractDisplayName($record);
+        $apiEmail = extractEmail($record);
+        $apiTitle = $record['position_title'] ?? '';
+        $apiPhone = $record['phone'] ?? '';
+
+        $stmt = $db->prepare("
+            UPDATE people
+            SET Name = COALESCE(NULLIF(:name, ''), Name),
+                Email = COALESCE(NULLIF(:email, ''), Email),
+                Title = COALESCE(NULLIF(:title, ''), Title),
+                Phone = COALESCE(NULLIF(:phone, ''), Phone),
+                last_audited_at = datetime('now'),
+                audit_flag = NULL
+            WHERE IDIR = :idir
+        ");
+        $stmt->execute([
+            ':idir' => $idir,
+            ':name' => $apiName,
+            ':email' => $apiEmail,
+            ':title' => $apiTitle,
+            ':phone' => $apiPhone,
+        ]);
+
+        $auditMessage = 'Profile refreshed from employee directory.';
+        $auditMessageType = 'success';
+    }
+}
+
 // Get person details
 $stmt = $db->prepare("SELECT * FROM people WHERE IDIR = ?");
 $stmt->execute([$idir]);
@@ -157,7 +201,31 @@ require_once 'includes/header.php';
                         <dt class="col-sm-4">Admin</dt>
                         <dd class="col-sm-8"><span class="badge bg-warning">Super User</span></dd>
                         <?php endif; ?>
+
+                        <?php if (!empty($person['last_audited_at'])) : ?>
+                        <dt class="col-sm-4">Last Verified</dt>
+                        <dd class="col-sm-8">
+                            <?= date('M j, Y', strtotime($person['last_audited_at'])) ?>
+                            <?php if (!empty($person['audit_flag'])) : ?>
+                                <br><span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
+                            <?php endif; ?>
+                        </dd>
+                        <?php endif; ?>
                     </dl>
+
+                    <?php if ($auditMessage) : ?>
+                        <div class="alert alert-<?= htmlspecialchars($auditMessageType) ?> py-2 mb-2" role="alert">
+                            <?= htmlspecialchars($auditMessage) ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="audit_person">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                            <i class="bi bi-arrow-repeat"></i> Refresh from Directory
+                        </button>
+                    </form>
                 </div>
             </div>
 

@@ -15,6 +15,91 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $requestId = (int)($_POST['request_id'] ?? 0);
     $currentIdir = getAuthenticatedUser();
 
+    if ($action === 'run_batch_audit' && isSuperUser()) {
+        require_once __DIR__ . '/includes/demographic_client.php';
+
+        $batchSize = 10;
+        $delaySeconds = 1.5;
+        $staleDays = 30;
+        $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
+
+        $batchStmt = $db->prepare("
+            SELECT IDIR, Name, Email, Title, Phone, audit_flag
+            FROM people
+            WHERE last_audited_at IS NULL OR last_audited_at < :cutoff
+            ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
+            LIMIT :limit
+        ");
+        $batchStmt->bindValue(':cutoff', $cutoff, PDO::PARAM_STR);
+        $batchStmt->bindValue(':limit', $batchSize, PDO::PARAM_INT);
+        $batchStmt->execute();
+        $batch = $batchStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $auditUpdated = 0;
+        $auditFlagged = 0;
+        $auditUnchanged = 0;
+
+        $updateFieldsStmt = $db->prepare("
+            UPDATE people
+            SET Name = COALESCE(NULLIF(:name, ''), Name),
+                Email = COALESCE(NULLIF(:email, ''), Email),
+                Title = COALESCE(NULLIF(:title, ''), Title),
+                Phone = COALESCE(NULLIF(:phone, ''), Phone),
+                last_audited_at = datetime('now'), audit_flag = NULL
+            WHERE IDIR = :idir
+        ");
+        $updateAuditOnlyStmt = $db->prepare("
+            UPDATE people SET last_audited_at = datetime('now'), audit_flag = :flag WHERE IDIR = :idir
+        ");
+
+        foreach ($batch as $idx => $p) {
+            $record = queryDemographicAPI($p['IDIR']);
+
+            if ($record === null) {
+                $flag = $p['audit_flag'] ?? 'not_found';
+                $updateAuditOnlyStmt->execute([':idir' => $p['IDIR'], ':flag' => $flag]);
+                $auditFlagged++;
+            } else {
+                $apiName = extractDisplayName($record);
+                $apiEmail = extractEmail($record);
+                $apiTitle = $record['position_title'] ?? '';
+                $apiPhone = $record['phone'] ?? '';
+
+                $hasChanges = ($apiName && $apiName !== ($p['Name'] ?? ''))
+                    || ($apiEmail && $apiEmail !== ($p['Email'] ?? ''))
+                    || ($apiTitle && $apiTitle !== ($p['Title'] ?? ''))
+                    || ($apiPhone && $apiPhone !== ($p['Phone'] ?? ''));
+
+                if ($hasChanges) {
+                    $updateFieldsStmt->execute([
+                        ':idir' => $p['IDIR'],
+                        ':name' => $apiName,
+                        ':email' => $apiEmail,
+                        ':title' => $apiTitle,
+                        ':phone' => $apiPhone,
+                    ]);
+                    $auditUpdated++;
+                } else {
+                    $updateAuditOnlyStmt->execute([':idir' => $p['IDIR'], ':flag' => null]);
+                    $auditUnchanged++;
+                }
+            }
+
+            if ($idx < count($batch) - 1) {
+                usleep((int)($delaySeconds * 1_000_000));
+            }
+        }
+
+        $total = count($batch);
+        if ($total === 0) {
+            $requestMessage = 'All people have been audited within the last 30 days.';
+            $requestMessageType = 'info';
+        } else {
+            $requestMessage = "Audited $total people: $auditUpdated updated, $auditUnchanged unchanged, $auditFlagged flagged.";
+            $requestMessageType = $auditFlagged > 0 ? 'warning' : 'success';
+        }
+    }
+
     if ($requestId && in_array($action, ['approve_request', 'deny_request'])) {
         $reqStmt = $db->prepare("SELECT * FROM access_requests WHERE id = :id AND status = 'Pending'");
         $reqStmt->execute([':id' => $requestId]);
@@ -184,8 +269,17 @@ include 'includes/header.php';
                             <h1 class="mb-2">People</h1>
                             <p class="text-body-secondary mb-0">Staff and instructors in the learning system</p>
                         </div>
-                        <div class="text-body-emphasis">
-                            <strong><?= count($people) ?></strong> people found
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="text-body-emphasis"><strong><?= count($people) ?></strong> people found</span>
+                            <?php if (isSuperUser()) : ?>
+                                <form method="post" class="d-inline">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="run_batch_audit">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-arrow-repeat"></i> Audit Batch
+                                    </button>
+                                </form>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
