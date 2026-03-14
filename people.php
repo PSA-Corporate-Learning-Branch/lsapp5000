@@ -426,6 +426,9 @@ include 'includes/header.php';
                                                     <span class="badge bg-<?= $person['Status'] === 'Active' ? 'success' : 'secondary' ?>">
                                                         <?= htmlspecialchars($person['Status']) ?>
                                                     </span>
+                                                    <?php if (!empty($person['audit_flag'])) : ?>
+                                                        <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <td>
                                                     <a href="person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary">
