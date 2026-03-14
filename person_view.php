@@ -88,6 +88,18 @@ if (!$person) {
 
 $page_title = htmlspecialchars($person['Name']) . ' - Profile';
 
+// Pick up flash message from edit
+$editMessage = '';
+$editMessageType = '';
+if (isset($_SESSION['settings_message'])) {
+    $editMessage = $_SESSION['settings_message'];
+    $editMessageType = $_SESSION['settings_message_type'] ?? 'info';
+    unset($_SESSION['settings_message'], $_SESSION['settings_message_type']);
+}
+
+// Can this user edit this profile?
+$canEdit = isSuperUser() || getAuthenticatedUser() === $idir;
+
 // Get courses this person is associated with
 $coursesStmt = $db->prepare("
     SELECT c.*, cp.Role, cp.Date
@@ -151,6 +163,13 @@ require_once 'includes/header.php';
             <li class="breadcrumb-item active"><?php echo htmlspecialchars($person['Name']); ?></li>
         </ol>
     </nav>
+
+    <?php if ($editMessage) : ?>
+        <div class="alert alert-<?= htmlspecialchars($editMessageType) ?> alert-dismissible" role="alert">
+            <?= htmlspecialchars($editMessage) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    <?php endif; ?>
 
     <div class="row">
         <div class="col-md-4">
@@ -237,13 +256,20 @@ require_once 'includes/header.php';
                         </div>
                     <?php endif; ?>
 
-                    <form method="post">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="action" value="audit_person">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
-                            <i class="bi bi-arrow-repeat"></i> Refresh from Directory
-                        </button>
-                    </form>
+                    <div class="d-flex gap-2">
+                        <?php if ($canEdit) : ?>
+                            <a href="<?= APP_BASE_PATH ?>/person_edit.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary flex-fill">
+                                <i class="bi bi-pencil"></i> Edit Profile
+                            </a>
+                        <?php endif; ?>
+                        <form method="post" class="flex-fill">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="audit_person">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                                <i class="bi bi-arrow-repeat"></i> Refresh from Directory
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
 
