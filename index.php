@@ -164,7 +164,7 @@ $recentClasses = $db->query("
         </div>
     </div>
 
-    <!-- Topics / Audiences / Delivery Methods — three-up -->
+    <!-- Topics / Audiences+Delivery / Upcoming Classes -->
     <div class="row g-3 mb-4">
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
@@ -185,13 +185,27 @@ $recentClasses = $db->query("
 
         <div class="col-lg-4 col-md-6">
             <h2 class="h6 mb-3"><i class="bi bi-people-fill" aria-hidden="true"></i> Audiences</h2>
-            <div class="row g-2">
+            <div class="row g-2 mb-4">
                 <?php foreach ($audiencesList as $audience) : ?>
-                    <div class="col-6">
+                    <div class="col-3">
                         <a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($audience['name']) ?>" class="card text-decoration-none h-100">
-                            <div class="card-body text-center py-3">
+                            <div class="card-body text-center py-3 px-1">
                                 <p class="h3 mb-1"><?= $audience['course_count'] ?></p>
                                 <p class="small text-body-secondary mb-0"><?= htmlspecialchars($audience['name']) ?></p>
+                            </div>
+                        </a>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+
+            <h2 class="h6 mb-3"><i class="bi bi-laptop-fill" aria-hidden="true"></i> Delivery Methods</h2>
+            <div class="row g-2">
+                <?php foreach ($deliveryMethodsList as $dm) : ?>
+                    <div class="col-4">
+                        <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($dm['name']) ?>" class="card text-decoration-none h-100">
+                            <div class="card-body text-center py-3 px-1">
+                                <p class="h3 mb-1"><?= $dm['course_count'] ?></p>
+                                <p class="small text-body-secondary mb-0"><?= htmlspecialchars($dm['name']) ?></p>
                             </div>
                         </a>
                     </div>
@@ -200,18 +214,32 @@ $recentClasses = $db->query("
         </div>
 
         <div class="col-lg-4 col-md-6">
-            <h2 class="h6 mb-3"><i class="bi bi-laptop-fill" aria-hidden="true"></i> Delivery Methods</h2>
-            <div class="row g-2">
-                <?php foreach ($deliveryMethodsList as $dm) : ?>
-                    <div class="col-6">
-                        <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($dm['name']) ?>" class="card text-decoration-none h-100">
-                            <div class="card-body text-center py-3">
-                                <p class="h3 mb-1"><?= $dm['course_count'] ?></p>
-                                <p class="small text-body-secondary mb-0"><?= htmlspecialchars($dm['name']) ?></p>
-                            </div>
-                        </a>
-                    </div>
-                <?php endforeach; ?>
+            <div class="card h-100">
+                <div class="card-header bg-success-subtle">
+                    <h2 class="h6 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Upcoming Classes</h2>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($upcomingClasses)) : ?>
+                        <p class="text-body-secondary">No classes in the next few days</p>
+                    <?php else : ?>
+                        <div class="list-group list-group-flush">
+                            <?php foreach ($upcomingClasses as $class) : ?>
+                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h3 class="h6 mb-1"><?= htmlspecialchars($class['CourseName'] ?? 'Unknown Course') ?></h3>
+                                    <small class="text-body-secondary"><?= !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD' ?></small>
+                                </div>
+                                <small class="text-body-secondary">
+                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> <?= htmlspecialchars($class['VenueName'] ?: ($class['VenueCity'] ?: 'TBD')) ?>
+                                    <?php if (!empty($class['StartTime'])) : ?>
+                                        | <i class="bi bi-clock" aria-hidden="true"></i> <?= htmlspecialchars($class['StartTime']) ?>
+                                    <?php endif; ?>
+                                </small>
+                            </a>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </div>
@@ -256,38 +284,8 @@ $recentClasses = $db->query("
         </div>
     </div>
 
-    <!-- Upcoming / Recent Classes -->
+    <!-- Recent Classes -->
     <div class="row g-3">
-        <div class="col-md-6">
-            <div class="card h-100">
-                <div class="card-header bg-success-subtle">
-                    <h2 class="h5 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Upcoming Classes</h2>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($upcomingClasses)) : ?>
-                        <p class="text-body-secondary">No classes in the next few days</p>
-                    <?php else : ?>
-                        <div class="list-group list-group-flush">
-                            <?php foreach ($upcomingClasses as $class) : ?>
-                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="list-group-item list-group-item-action">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <h3 class="h6 mb-1"><?= htmlspecialchars($class['CourseName'] ?? 'Unknown Course') ?></h3>
-                                    <small class="text-body-secondary"><?= !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD' ?></small>
-                                </div>
-                                <small class="text-body-secondary">
-                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> <?= htmlspecialchars($class['VenueName'] ?: ($class['VenueCity'] ?: 'TBD')) ?>
-                                    <?php if (!empty($class['StartTime'])) : ?>
-                                        | <i class="bi bi-clock" aria-hidden="true"></i> <?= htmlspecialchars($class['StartTime']) ?>
-                                    <?php endif; ?>
-                                </small>
-                            </a>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
         <div class="col-md-6">
             <div class="card h-100">
                 <div class="card-header bg-info-subtle">
