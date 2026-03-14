@@ -34,8 +34,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($action === 'clear_token') {
         deleteAppSetting('demographic_api_token_encrypted');
-        $message = 'API token has been cleared.';
+        $message = 'Demographic API token has been cleared.';
         $messageType = 'info';
+    } elseif ($action === 'save_ches') {
+        $chesClientId = trim($_POST['ches_client_id'] ?? '');
+        $chesSecret = trim($_POST['ches_client_secret'] ?? '');
+        $chesTokenEndpoint = trim($_POST['ches_token_endpoint'] ?? '');
+        $chesApiBase = trim($_POST['ches_api_base'] ?? '');
+
+        if (!isEncryptionConfigured()) {
+            $message = 'Cannot save CHES credentials: APP_ENCRYPTION_KEY is not configured in config.local.php.';
+            $messageType = 'danger';
+        } else {
+            if ($chesClientId) {
+                setAppSetting('ches_client_id', $chesClientId);
+            }
+            if ($chesSecret) {
+                setAppSetting('ches_client_secret_encrypted', $chesSecret);
+            }
+            if ($chesTokenEndpoint) {
+                setAppSetting('ches_token_endpoint', $chesTokenEndpoint);
+            }
+            // API base can be empty (defaults to production)
+            setAppSetting('ches_api_base', $chesApiBase);
+            $message = 'CHES email settings saved.';
+            $messageType = 'success';
+        }
+    } elseif ($action === 'clear_ches_secret') {
+        deleteAppSetting('ches_client_secret_encrypted');
+        $message = 'CHES client secret has been cleared.';
+        $messageType = 'info';
+    } elseif ($action === 'test_ches') {
+        require_once __DIR__ . '/includes/ches_client.php';
+        $testResult = testCHESConnection();
+        $message = $testResult['message'];
+        $messageType = $testResult['success'] ? 'success' : 'danger';
     } elseif ($action === 'test_connection') {
         $testIdir = trim($_POST['test_idir'] ?? '');
         if (!$testIdir) {
@@ -69,6 +102,12 @@ if (isset($_SESSION['settings_message'])) {
 $currentUrl = getAppSetting('demographic_api_url') ?? '';
 $hasToken = getAppSetting('demographic_api_token_encrypted') !== null;
 
+$chesClientId = getAppSetting('ches_client_id') ?? '';
+$chesHasSecret = getAppSetting('ches_client_secret_encrypted') !== null;
+$chesTokenEndpoint = getAppSetting('ches_token_endpoint') ?? '';
+$chesApiBase = getAppSetting('ches_api_base') ?? '';
+$chesConfigured = $chesClientId && $chesHasSecret && $chesTokenEndpoint;
+
 $page_title = 'Settings';
 include 'includes/header.php';
 ?>
@@ -79,7 +118,10 @@ include 'includes/header.php';
                 <h2 class="h5 mb-4">Settings</h2>
                 <ul class="nav flex-column">
                     <li class="nav-item">
-                        <a class="nav-link active" href="#demographic-api">Demographic API</a>
+                        <a class="nav-link" href="#demographic-api">Demographic API</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#ches-email">CHES Email</a>
                     </li>
                 </ul>
             </div>
@@ -182,6 +224,100 @@ include 'includes/header.php';
                             </div>
                             <?php if (!$hasToken || !$currentUrl) : ?>
                                 <div class="form-text text-warning">Configure and save the API URL and token first.</div>
+                            <?php endif; ?>
+                        </form>
+                    </div>
+                </div>
+                <!-- CHES Email Settings -->
+                <div class="card mb-4" id="ches-email">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">CHES Email Service</h2>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-body-secondary">
+                            The Common Hosted Email Service (CHES) is used for sending notification emails.
+                            It uses OAuth2 client credentials for authentication.
+                        </p>
+
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="save_ches">
+
+                            <div class="mb-3">
+                                <label for="ches_client_id" class="form-label">Client ID</label>
+                                <input type="text" class="form-control" id="ches_client_id" name="ches_client_id"
+                                       value="<?= htmlspecialchars($chesClientId) ?>"
+                                       placeholder="Enter the CHES client ID"
+                                       <?= !isEncryptionConfigured() ? 'disabled' : '' ?>>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="ches_client_secret" class="form-label">Client Secret</label>
+                                <?php if ($chesHasSecret) : ?>
+                                    <div class="mb-2">
+                                        <span class="form-control-plaintext"><code>********</code> (secret saved)</span>
+                                    </div>
+                                    <input type="password" class="form-control" id="ches_client_secret" name="ches_client_secret"
+                                           placeholder="Enter new secret to replace existing one" autocomplete="off">
+                                <?php else : ?>
+                                    <input type="password" class="form-control" id="ches_client_secret" name="ches_client_secret"
+                                           placeholder="Enter the CHES client secret" autocomplete="off"
+                                           <?= !isEncryptionConfigured() ? 'disabled' : '' ?>>
+                                <?php endif; ?>
+                                <div class="form-text">The client secret is stored encrypted in the database.</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="ches_token_endpoint" class="form-label">Token Endpoint</label>
+                                <input type="url" class="form-control" id="ches_token_endpoint" name="ches_token_endpoint"
+                                       value="<?= htmlspecialchars($chesTokenEndpoint) ?>"
+                                       placeholder="Enter the OAuth2 token endpoint URL"
+                                       <?= !isEncryptionConfigured() ? 'disabled' : '' ?>>
+                                <div class="form-text">The Keycloak token endpoint for obtaining access tokens.</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="ches_api_base" class="form-label">API Base URL <span class="text-body-secondary">(optional)</span></label>
+                                <input type="url" class="form-control" id="ches_api_base" name="ches_api_base"
+                                       value="<?= htmlspecialchars($chesApiBase) ?>"
+                                       placeholder="Defaults to https://ches.api.gov.bc.ca/api/v1"
+                                       <?= !isEncryptionConfigured() ? 'disabled' : '' ?>>
+                                <div class="form-text">Leave blank to use the production CHES API base URL.</div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary" <?= !isEncryptionConfigured() ? 'disabled' : '' ?>>
+                                Save Settings
+                            </button>
+                        </form>
+
+                        <?php if ($chesHasSecret) : ?>
+                            <form method="post" class="mt-2">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="clear_ches_secret">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Clear Saved Secret</button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <!-- CHES Test Connection -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">Test CHES Connection</h2>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-body-secondary">
+                            Test the CHES connection by requesting an OAuth2 access token.
+                        </p>
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="test_ches">
+                            <button type="submit" class="btn btn-outline-primary"
+                                    <?= !$chesConfigured ? 'disabled' : '' ?>>
+                                Test Connection
+                            </button>
+                            <?php if (!$chesConfigured) : ?>
+                                <div class="form-text text-warning mt-2">Configure and save Client ID, Client Secret, and Token Endpoint first.</div>
                             <?php endif; ?>
                         </form>
                     </div>

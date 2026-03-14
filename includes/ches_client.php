@@ -135,32 +135,72 @@ class CHESClient
  * Get a configured CHESClient instance, or null if not configured.
  *
  * Configuration priority:
- *   1. Constants defined in config.local.php (CHES_CLIENT_ID, etc.)
- *   2. Environment variables
+ *   1. Database app_settings (managed via Settings page)
+ *   2. Constants defined in config.local.php (CHES_CLIENT_ID, etc.)
+ *   3. Environment variables
  *
  * @return CHESClient|null
  */
 function getCHESClient(): ?CHESClient
 {
-    $clientId = defined('CHES_CLIENT_ID')
-        ? CHES_CLIENT_ID
-        : ($_ENV['CHES_CLIENT_ID'] ?? getenv('CHES_CLIENT_ID') ?: '');
+    // Try app_settings first (requires app_settings.php to be loaded)
+    $clientId = '';
+    $clientSecret = '';
+    $tokenEndpoint = '';
+    $apiBase = '';
 
-    $clientSecret = defined('CHES_CLIENT_SECRET')
-        ? CHES_CLIENT_SECRET
-        : ($_ENV['CHES_CLIENT_SECRET'] ?? getenv('CHES_CLIENT_SECRET') ?: '');
+    if (function_exists('getAppSetting')) {
+        $clientId = getAppSetting('ches_client_id') ?? '';
+        $clientSecret = getAppSetting('ches_client_secret_encrypted') ?? '';
+        $tokenEndpoint = getAppSetting('ches_token_endpoint') ?? '';
+        $apiBase = getAppSetting('ches_api_base') ?? '';
+    }
 
-    $tokenEndpoint = defined('CHES_TOKEN_ENDPOINT')
-        ? CHES_TOKEN_ENDPOINT
-        : ($_ENV['CHES_TOKEN_ENDPOINT'] ?? getenv('CHES_TOKEN_ENDPOINT') ?: '');
-
-    $apiBase = defined('CHES_API_BASE')
-        ? CHES_API_BASE
-        : ($_ENV['CHES_API_BASE'] ?? getenv('CHES_API_BASE') ?: '');
+    // Fall back to constants / env vars
+    if (!$clientId) {
+        $clientId = defined('CHES_CLIENT_ID')
+            ? CHES_CLIENT_ID
+            : ($_ENV['CHES_CLIENT_ID'] ?? getenv('CHES_CLIENT_ID') ?: '');
+    }
+    if (!$clientSecret) {
+        $clientSecret = defined('CHES_CLIENT_SECRET')
+            ? CHES_CLIENT_SECRET
+            : ($_ENV['CHES_CLIENT_SECRET'] ?? getenv('CHES_CLIENT_SECRET') ?: '');
+    }
+    if (!$tokenEndpoint) {
+        $tokenEndpoint = defined('CHES_TOKEN_ENDPOINT')
+            ? CHES_TOKEN_ENDPOINT
+            : ($_ENV['CHES_TOKEN_ENDPOINT'] ?? getenv('CHES_TOKEN_ENDPOINT') ?: '');
+    }
+    if (!$apiBase) {
+        $apiBase = defined('CHES_API_BASE')
+            ? CHES_API_BASE
+            : ($_ENV['CHES_API_BASE'] ?? getenv('CHES_API_BASE') ?: '');
+    }
 
     if (!$clientId || !$clientSecret || !$tokenEndpoint) {
         return null;
     }
 
     return new CHESClient($clientId, $clientSecret, $tokenEndpoint, $apiBase);
+}
+
+/**
+ * Test the CHES API connection by requesting an access token.
+ *
+ * @return array ['success' => bool, 'message' => string]
+ */
+function testCHESConnection(): array
+{
+    $client = getCHESClient();
+    if (!$client) {
+        return ['success' => false, 'message' => 'CHES is not configured. Provide Client ID, Client Secret, and Token Endpoint.'];
+    }
+
+    try {
+        $client->getAccessToken();
+        return ['success' => true, 'message' => 'Connection successful. OAuth2 token obtained.'];
+    } catch (\Exception $e) {
+        return ['success' => false, 'message' => 'Connection failed: ' . $e->getMessage()];
+    }
 }
