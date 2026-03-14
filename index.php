@@ -244,8 +244,9 @@ $recentClasses = $db->query("
         </div>
     </div>
 
-    <div class="row g-3 mb-4">
-        <div class="col-md-6">
+    <!-- Partners / Platforms / Recent Classes — three-up -->
+    <div class="row g-3">
+        <div class="col-lg-4 col-md-6">
             <div class="card h-100">
                 <div class="card-header">
                     <h2 class="h6 mb-0"><i class="bi bi-building" aria-hidden="true"></i> Partners <span class="text-body-secondary fw-normal">(<?= count($partnersList) ?>)</span></h2>
@@ -264,7 +265,7 @@ $recentClasses = $db->query("
             </div>
         </div>
 
-        <div class="col-md-6">
+        <div class="col-lg-4 col-md-6">
             <div class="card h-100">
                 <div class="card-header">
                     <h2 class="h6 mb-0"><i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> Platforms <span class="text-body-secondary fw-normal">(<?= count($platformsList) ?>)</span></h2>
@@ -282,14 +283,11 @@ $recentClasses = $db->query("
                 </div>
             </div>
         </div>
-    </div>
 
-    <!-- Recent Classes -->
-    <div class="row g-3">
-        <div class="col-md-6">
+        <div class="col-lg-4 col-md-6">
             <div class="card h-100">
                 <div class="card-header bg-info-subtle">
-                    <h2 class="h5 mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Classes (Last 7 Days)</h2>
+                    <h2 class="h6 mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Classes (Last 7 Days)</h2>
                 </div>
                 <div class="card-body">
                     <?php if (empty($recentClasses)) : ?>
