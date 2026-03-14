@@ -56,7 +56,7 @@ foreach ($allPending as $change) {
     $pendingChanges[] = $change;
 }
 
-$page_title = 'Admin Dashboard';
+$page_title = 'LST Dashboard';
 require_once 'includes/header.php';
 ?>
 
@@ -64,7 +64,7 @@ require_once 'includes/header.php';
     <div class="row">
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
-            <h2 class="h5 mb-3">Admin Dashboard</h2>
+            <h2 class="h5 mb-3">LST Dashboard</h2>
             <p class="text-body-secondary small mb-4">Manage incoming class service requests and pending class changes.</p>
 
             <div class="mb-3">
@@ -88,7 +88,7 @@ require_once 'includes/header.php';
 
         <!-- Main Content -->
         <div class="col p-4">
-            <h1 class="h3 mb-4">Admin Dashboard</h1>
+            <h1 class="h3 mb-4">LST Dashboard</h1>
 
             <!-- New Class Service Requests -->
             <div class="card mb-4">
