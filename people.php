@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $batchStmt = $db->prepare("
             SELECT IDIR, Name, Email, Title, Phone, Role, level1_program, level2_division, level3_branch, audit_flag
             FROM people
-            WHERE last_audited_at IS NULL OR last_audited_at < :cutoff
+            WHERE Status = 'Active' AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
             ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
             LIMIT :limit
         ");
