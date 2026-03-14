@@ -10,7 +10,7 @@ CREATE TABLE people (
     Role TEXT,
     Name TEXT,
     Email TEXT,
-    Status TEXT,
+    Status Text,
     Phone TEXT,
     Title TEXT,
     Super TEXT,
@@ -18,7 +18,9 @@ CREATE TABLE people (
     Pronouns TEXT,
     Colors TEXT,
     iStore TEXT,
-    kepler TEXT
+    kepler TEXT,
+    last_audited_at TEXT,
+    audit_flag TEXT
 );
 
 -- Venues table
