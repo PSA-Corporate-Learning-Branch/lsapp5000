@@ -38,6 +38,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $auditUpdated = 0;
         $auditFlagged = 0;
         $auditUnchanged = 0;
+        $flaggedNames = [];
+        $updatedNames = [];
 
         $updateFieldsStmt = $db->prepare("
             UPDATE people
@@ -62,6 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($record === null) {
                 $flag = $p['audit_flag'] ?? 'not_found';
                 $updateAuditOnlyStmt->execute([':idir' => $p['IDIR'], ':flag' => $flag]);
+                $flaggedNames[] = ($p['Name'] ?? $p['IDIR']) . ' (' . $p['IDIR'] . ')';
                 $auditFlagged++;
             } else {
                 $apiName = extractDisplayName($record);
@@ -94,6 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':branch' => $apiBranch,
                         ':role' => $resolvedRole,
                     ]);
+                    $updatedNames[] = $p['Name'] ?? $p['IDIR'];
                     $auditUpdated++;
                 } else {
                     $updateAuditOnlyStmt->execute([':idir' => $p['IDIR'], ':flag' => null]);
@@ -111,7 +115,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $requestMessage = 'All people have been audited within the last 30 days.';
             $requestMessageType = 'info';
         } else {
-            $requestMessage = "Audited $total people: $auditUpdated updated, $auditUnchanged unchanged, $auditFlagged flagged.";
+            $parts = ["Audited $total people: $auditUpdated updated, $auditUnchanged unchanged, $auditFlagged flagged."];
+            if (!empty($updatedNames)) {
+                $parts[] = '<br><strong>Updated:</strong> ' . implode(', ', array_map('htmlspecialchars', $updatedNames));
+            }
+            if (!empty($flaggedNames)) {
+                $parts[] = '<br><strong>Not found:</strong> ' . implode(', ', array_map('htmlspecialchars', $flaggedNames));
+            }
+            $requestMessage = implode('', $parts);
             $requestMessageType = $auditFlagged > 0 ? 'warning' : 'success';
         }
     }
