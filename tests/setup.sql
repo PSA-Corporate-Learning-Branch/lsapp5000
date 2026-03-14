@@ -10,7 +10,7 @@ CREATE TABLE people (
     Role TEXT,
     Name TEXT,
     Email TEXT,
-    Status Text,
+    Status TEXT,
     Phone TEXT,
     Title TEXT,
     Super TEXT,
@@ -20,7 +20,8 @@ CREATE TABLE people (
     iStore TEXT,
     kepler TEXT,
     last_audited_at TEXT,
-    audit_flag TEXT
+    audit_flag TEXT,
+    level3_branch TEXT
 );
 
 -- Venues table
@@ -354,20 +355,22 @@ CREATE TABLE teams (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     is_branch INTEGER DEFAULT 1,
-    sort_order INTEGER DEFAULT 0
+    sort_order INTEGER DEFAULT 0,
+    level3_branch TEXT,
+    parent_team_id TEXT REFERENCES teams(id)
 );
 
 -- Populate teams
-INSERT INTO teams (id, name, is_branch, sort_order) VALUES
-('ExecutiveDirector', 'Executive Director', 1, 0),
-('Operations', 'Operations & Technology', 1, 10),
-('Employees', 'Corp Learning All Employees', 1, 20),
-('Leaders', 'Corp Learning People Leaders', 1, 30),
-('Governance', 'Planning, Evaluation & Governance', 1, 40),
-('Coaching', 'Coaching Services', 1, 50),
-('LeadershipDev', 'Leadership Development', 1, 60),
-('Internal', 'Internal', 0, 70),
-('External', 'External', 0, 80);
+INSERT INTO teams (id, name, is_branch, sort_order, level3_branch, parent_team_id) VALUES
+('ExecutiveDirector', 'Executive Director', 1, 0, NULL, NULL),
+('Operations', 'Operations & Technology', 1, 10, 'Corp Learning - Ops & Tech', NULL),
+('Employees', 'Corp Learning All Employees', 1, 20, 'Corp Learning - All EEs', NULL),
+('Leaders', 'Corp Learning People Leaders', 1, 30, 'Corp Learning - People Leaders', NULL),
+('Governance', 'Planning, Evaluation & Governance', 1, 40, 'Corp Learning - Gov, Eval & Pl', NULL),
+('Coaching', 'Coaching Services', 1, 50, NULL, 'Leaders'),
+('LeadershipDev', 'Leadership Development', 1, 60, NULL, 'Leaders'),
+('Internal', 'Internal', 0, 70, NULL, NULL),
+('External', 'External', 0, 80, NULL, NULL);
 
 -- Sync logging tables
 CREATE TABLE IF NOT EXISTS sync_runs (

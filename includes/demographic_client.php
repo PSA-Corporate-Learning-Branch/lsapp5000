@@ -118,6 +118,42 @@ function extractEmail(array $record): string
 }
 
 /**
+ * Resolve the team assignment for a person based on their level3_branch value.
+ *
+ * Looks up the teams table for a direct level3_branch match. If the match has
+ * child teams (e.g., Coaching/LeadershipDev under Leaders), and the person is
+ * already assigned to one of those child teams, their assignment is preserved.
+ *
+ * @param string $level3Branch The level3_branch value from the API
+ * @param string|null $currentRole The person's current Role (team ID), if any
+ * @return string|null The team ID to assign, or null if no mapping exists
+ */
+function resolveTeamFromBranch(string $level3Branch, ?string $currentRole = null): ?string
+{
+    global $db;
+
+    // Find the team mapped to this branch value
+    $stmt = $db->prepare("SELECT id FROM teams WHERE level3_branch = :branch LIMIT 1");
+    $stmt->execute([':branch' => $level3Branch]);
+    $mappedTeam = $stmt->fetchColumn();
+
+    if (!$mappedTeam) {
+        return null;
+    }
+
+    // If the person is already in a child team of the mapped team, keep them there
+    if ($currentRole) {
+        $childStmt = $db->prepare("SELECT COUNT(*) FROM teams WHERE id = :role AND parent_team_id = :parent");
+        $childStmt->execute([':role' => $currentRole, ':parent' => $mappedTeam]);
+        if ((int)$childStmt->fetchColumn() > 0) {
+            return $currentRole; // Preserve sub-team assignment
+        }
+    }
+
+    return $mappedTeam;
+}
+
+/**
  * Test the demographic API connection with a known IDIR
  *
  * @param string $testIdir IDIR to look up for testing

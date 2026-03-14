@@ -52,12 +52,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
 
     // Auto-approve for Corporate Learning
     if ($division === 'Corporate Learning') {
+        require_once __DIR__ . '/includes/demographic_client.php';
+        $resolvedRole = $branch ? resolveTeamFromBranch($branch) : null;
+
         $db->beginTransaction();
         try {
-            // Insert into people as Active
+            // Insert into people as Active with team assignment
             $stmt = $db->prepare("
-                INSERT INTO people (IDIR, Name, Email, Title, Phone, Status, Super, Role)
-                VALUES (:idir, :name, :email, :title, :phone, 'Active', '0', NULL)
+                INSERT INTO people (IDIR, Name, Email, Title, Phone, Status, Super, Role, level3_branch, last_audited_at)
+                VALUES (:idir, :name, :email, :title, :phone, 'Active', '0', :role, :branch, datetime('now'))
             ");
             $stmt->execute([
                 ':idir' => $username,
@@ -65,6 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 ':email' => $email,
                 ':title' => $title,
                 ':phone' => $phone,
+                ':role' => $resolvedRole,
+                ':branch' => $branch,
             ]);
 
             // Record the auto-approved request

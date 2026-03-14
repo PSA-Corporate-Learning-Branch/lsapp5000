@@ -70,6 +70,51 @@ class DemographicClientTest extends TestCase
         $this->assertEquals('', extractEmail($record));
     }
 
+    public function testResolveTeamFromBranchDirectMatch(): void
+    {
+        $result = resolveTeamFromBranch('Corp Learning - Ops & Tech');
+        $this->assertEquals('Operations', $result);
+    }
+
+    public function testResolveTeamFromBranchPeopleLeaders(): void
+    {
+        $result = resolveTeamFromBranch('Corp Learning - People Leaders');
+        $this->assertEquals('Leaders', $result);
+    }
+
+    public function testResolveTeamFromBranchPreservesChildTeam(): void
+    {
+        // Person is in Coaching (child of Leaders) and API says "People Leaders"
+        // They should stay in Coaching
+        $result = resolveTeamFromBranch('Corp Learning - People Leaders', 'Coaching');
+        $this->assertEquals('Coaching', $result);
+    }
+
+    public function testResolveTeamFromBranchPreservesLeadershipDev(): void
+    {
+        $result = resolveTeamFromBranch('Corp Learning - People Leaders', 'LeadershipDev');
+        $this->assertEquals('LeadershipDev', $result);
+    }
+
+    public function testResolveTeamFromBranchAssignsLeadersWhenNotInChild(): void
+    {
+        // Person has no role or a different role — should get Leaders
+        $result = resolveTeamFromBranch('Corp Learning - People Leaders', 'Operations');
+        $this->assertEquals('Leaders', $result);
+    }
+
+    public function testResolveTeamFromBranchNullForUnknown(): void
+    {
+        $result = resolveTeamFromBranch('Some Unknown Branch');
+        $this->assertNull($result);
+    }
+
+    public function testResolveTeamFromBranchNoCurrentRole(): void
+    {
+        $result = resolveTeamFromBranch('Corp Learning - All EEs', null);
+        $this->assertEquals('Employees', $result);
+    }
+
     public function testQueryDemographicAPIReturnsNullWhenNotConfigured(): void
     {
         // No URL or token set in app_settings

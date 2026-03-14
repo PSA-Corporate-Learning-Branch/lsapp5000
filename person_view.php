@@ -34,6 +34,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiEmail = extractEmail($record);
         $apiTitle = $record['position_title'] ?? '';
         $apiPhone = $record['phone'] ?? '';
+        $apiBranch = $record['level3_branch'] ?? '';
+
+        // Look up current Role for sub-team preservation
+        $currentRole = $db->prepare("SELECT Role FROM people WHERE IDIR = ?");
+        $currentRole->execute([$idir]);
+        $existingRole = $currentRole->fetchColumn();
+
+        $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $existingRole ?: null) : null;
 
         $stmt = $db->prepare("
             UPDATE people
@@ -41,6 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
                 Email = COALESCE(NULLIF(:email, ''), Email),
                 Title = COALESCE(NULLIF(:title, ''), Title),
                 Phone = COALESCE(NULLIF(:phone, ''), Phone),
+                level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
+                Role = COALESCE(:role, Role),
                 last_audited_at = datetime('now'),
                 audit_flag = NULL
             WHERE IDIR = :idir
@@ -51,6 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
             ':email' => $apiEmail,
             ':title' => $apiTitle,
             ':phone' => $apiPhone,
+            ':branch' => $apiBranch,
+            ':role' => $resolvedRole,
         ]);
 
         $auditMessage = 'Profile refreshed from employee directory.';

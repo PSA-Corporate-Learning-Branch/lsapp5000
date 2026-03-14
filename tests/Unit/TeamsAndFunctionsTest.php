@@ -54,6 +54,38 @@ class TeamsAndFunctionsTest extends TestCase
         }
     }
 
+    public function testTeamLevel3BranchMapping(): void
+    {
+        $stmt = $this->db->query("SELECT id, level3_branch FROM teams WHERE level3_branch IS NOT NULL ORDER BY sort_order");
+        $mapped = $stmt->fetchAll();
+
+        $this->assertCount(4, $mapped);
+
+        $byId = array_column($mapped, 'level3_branch', 'id');
+        $this->assertEquals('Corp Learning - Ops & Tech', $byId['Operations']);
+        $this->assertEquals('Corp Learning - All EEs', $byId['Employees']);
+        $this->assertEquals('Corp Learning - People Leaders', $byId['Leaders']);
+        $this->assertEquals('Corp Learning - Gov, Eval & Pl', $byId['Governance']);
+    }
+
+    public function testTeamParentRelationship(): void
+    {
+        $stmt = $this->db->query("SELECT id, parent_team_id FROM teams WHERE parent_team_id IS NOT NULL");
+        $children = $stmt->fetchAll();
+
+        $this->assertCount(2, $children);
+
+        $byId = array_column($children, 'parent_team_id', 'id');
+        $this->assertEquals('Leaders', $byId['Coaching']);
+        $this->assertEquals('Leaders', $byId['LeadershipDev']);
+    }
+
+    public function testTeamsWithNoParentAreTopLevel(): void
+    {
+        $count = $this->db->query("SELECT COUNT(*) FROM teams WHERE parent_team_id IS NULL")->fetchColumn();
+        $this->assertEquals(7, $count); // All except Coaching and LeadershipDev
+    }
+
     public function testGetTeamMembers(): void
     {
         // TEST003 has Role = 'Operations', which matches the team id 'Operations'
