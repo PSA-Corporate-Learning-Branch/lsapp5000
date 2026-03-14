@@ -291,7 +291,7 @@ include 'includes/header.php';
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb mb-0 small">
                         <li class="breadcrumb-item"><a href="upcoming_classes.php" class="text-decoration-none">Classes</a></li>
-                        <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none">Course</a></li>
+                        <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none"><?= htmlspecialchars($class['CourseShort'] ?: $class['CourseName']) ?></a></li>
                         <li class="breadcrumb-item active" aria-current="page">Detail</li>
                     </ol>
                 </nav>

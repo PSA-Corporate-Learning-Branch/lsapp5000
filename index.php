@@ -164,7 +164,7 @@ $recentClasses = $db->query("
         </div>
     </div>
 
-    <!-- Expanded Category Cards -->
+    <!-- Topics / Audiences / Delivery Methods — three-up -->
     <div class="row g-3 mb-4">
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
@@ -183,36 +183,37 @@ $recentClasses = $db->query("
             </div>
         </div>
 
-    </div>
-
-    <!-- Audiences — 2-column card grid -->
-    <h2 class="h6 mb-3"><i class="bi bi-people-fill" aria-hidden="true"></i> Audiences</h2>
-    <div class="row g-3 mb-4">
-        <?php foreach ($audiencesList as $audience) : ?>
-            <div class="col-md-3 col-sm-6">
-                <a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($audience['name']) ?>" class="card text-decoration-none h-100">
-                    <div class="card-body text-center py-3">
-                        <p class="h3 mb-1"><?= $audience['course_count'] ?></p>
-                        <p class="small text-body-secondary mb-0"><?= htmlspecialchars($audience['name']) ?></p>
+        <div class="col-lg-4 col-md-6">
+            <h2 class="h6 mb-3"><i class="bi bi-people-fill" aria-hidden="true"></i> Audiences</h2>
+            <div class="row g-2">
+                <?php foreach ($audiencesList as $audience) : ?>
+                    <div class="col-6">
+                        <a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($audience['name']) ?>" class="card text-decoration-none h-100">
+                            <div class="card-body text-center py-3">
+                                <p class="h3 mb-1"><?= $audience['course_count'] ?></p>
+                                <p class="small text-body-secondary mb-0"><?= htmlspecialchars($audience['name']) ?></p>
+                            </div>
+                        </a>
                     </div>
-                </a>
+                <?php endforeach; ?>
             </div>
-        <?php endforeach; ?>
-    </div>
+        </div>
 
-    <!-- Delivery Methods — 2-column card grid -->
-    <h2 class="h6 mb-3"><i class="bi bi-laptop-fill" aria-hidden="true"></i> Delivery Methods</h2>
-    <div class="row g-3 mb-4">
-        <?php foreach ($deliveryMethodsList as $dm) : ?>
-            <div class="col-md-3 col-sm-6">
-                <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($dm['name']) ?>" class="card text-decoration-none h-100">
-                    <div class="card-body text-center py-3">
-                        <p class="h3 mb-1"><?= $dm['course_count'] ?></p>
-                        <p class="small text-body-secondary mb-0"><?= htmlspecialchars($dm['name']) ?></p>
+        <div class="col-lg-4 col-md-6">
+            <h2 class="h6 mb-3"><i class="bi bi-laptop-fill" aria-hidden="true"></i> Delivery Methods</h2>
+            <div class="row g-2">
+                <?php foreach ($deliveryMethodsList as $dm) : ?>
+                    <div class="col-6">
+                        <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($dm['name']) ?>" class="card text-decoration-none h-100">
+                            <div class="card-body text-center py-3">
+                                <p class="h3 mb-1"><?= $dm['course_count'] ?></p>
+                                <p class="small text-body-secondary mb-0"><?= htmlspecialchars($dm['name']) ?></p>
+                            </div>
+                        </a>
                     </div>
-                </a>
+                <?php endforeach; ?>
             </div>
-        <?php endforeach; ?>
+        </div>
     </div>
 
     <div class="row g-3 mb-4">
