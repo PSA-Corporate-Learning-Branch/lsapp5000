@@ -1,0 +1,108 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/app_settings.php';
+
+// Super-admin only
+requireAuth(true);
+
+// Check configuration status for each integration
+$demographicUrl = getAppSetting('demographic_api_url') ?? '';
+$demographicHasToken = getAppSetting('demographic_api_token_encrypted') !== null;
+$demographicConfigured = $demographicUrl && $demographicHasToken;
+
+$chesClientId = getAppSetting('ches_client_id') ?? '';
+$chesHasSecret = getAppSetting('ches_client_secret_encrypted') !== null;
+$chesTokenEndpoint = getAppSetting('ches_token_endpoint') ?? '';
+$chesConfigured = $chesClientId && $chesHasSecret && $chesTokenEndpoint;
+
+$page_title = 'Settings';
+include __DIR__ . '/../includes/header.php';
+$base = APP_BASE_PATH;
+?>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+                <h2 class="h5 mb-4">Settings</h2>
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/demographic-api.php">Demographic API</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/ches-email.php">CHES Email</a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-md-9 p-4">
+                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                    <h1 class="mb-2">Application Settings</h1>
+                    <p class="text-body-secondary mb-0">Configure system integrations and API connections</p>
+                </div>
+
+                <?php if (!isEncryptionConfigured()) : ?>
+                    <div class="alert alert-warning" role="alert">
+                        <strong>Encryption not configured.</strong> To store API tokens securely, add an <code>APP_ENCRYPTION_KEY</code> constant to your <code>config.local.php</code>. Generate one by running:
+                        <pre class="mt-2 mb-0"><code>php tools/migrate_access_requests.php</code></pre>
+                    </div>
+                <?php endif; ?>
+
+                <div class="row">
+                    <!-- Demographic API Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-person-vcard"></i> Demographic API</h2>
+                                <p class="card-text text-body-secondary">
+                                    PSA Analytics employee directory lookup for onboarding and people audit.
+                                </p>
+                                <div class="mb-3">
+                                    <?php if ($demographicConfigured) : ?>
+                                        <span class="badge bg-success">Configured</span>
+                                    <?php elseif ($demographicUrl || $demographicHasToken) : ?>
+                                        <span class="badge bg-warning text-dark">Partially Configured</span>
+                                    <?php else : ?>
+                                        <span class="badge bg-secondary">Not Configured</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/demographic-api.php" class="btn btn-sm btn-outline-primary">
+                                    Configure
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CHES Email Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-envelope"></i> CHES Email Service</h2>
+                                <p class="card-text text-body-secondary">
+                                    Common Hosted Email Service for sending notification emails.
+                                </p>
+                                <div class="mb-3">
+                                    <?php if ($chesConfigured) : ?>
+                                        <span class="badge bg-success">Configured</span>
+                                    <?php elseif ($chesClientId || $chesHasSecret || $chesTokenEndpoint) : ?>
+                                        <span class="badge bg-warning text-dark">Partially Configured</span>
+                                    <?php else : ?>
+                                        <span class="badge bg-secondary">Not Configured</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/ches-email.php" class="btn btn-sm btn-outline-primary">
+                                    Configure
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php include __DIR__ . '/../includes/footer.php'; ?>
