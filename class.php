@@ -116,10 +116,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     exit;
 }
 
-// Pick up flash message from redirect
+// Pick up flash message from redirect or session
 if (isset($_GET['msg'])) {
     $flashMessage = $_GET['msg'];
     $flashType = $_GET['msgtype'] ?? 'info';
+} elseif (isset($_SESSION['settings_message'])) {
+    $flashMessage = $_SESSION['settings_message'];
+    $flashType = $_SESSION['settings_message_type'] ?? 'info';
+    unset($_SESSION['settings_message'], $_SESSION['settings_message_type']);
 }
 
 // Get class details
@@ -296,7 +300,14 @@ include 'includes/header.php';
                     </ol>
                 </nav>
 
-                <h1 class="h4 mb-1"><?= htmlspecialchars($class['CourseName']) ?></h1>
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                    <h1 class="h4 mb-0"><?= htmlspecialchars($class['CourseName']) ?></h1>
+                    <?php if (isSuperUser()) : ?>
+                        <a href="<?= APP_BASE_PATH ?>/class_edit.php?id=<?= urlencode($classId) ?>" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-pencil"></i> Edit Class
+                        </a>
+                    <?php endif; ?>
+                </div>
                 <div class="mb-3">
                     <span class="badge bg-<?= $statusColour ?>"><?= htmlspecialchars($class['Status'] ?? 'N/A') ?></span>
                     <?php if ($class['Dedicated'] === 'Dedicated') : ?>
