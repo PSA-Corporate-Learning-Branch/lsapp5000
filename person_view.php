@@ -210,7 +210,7 @@ require_once 'includes/header.php';
                             $teamStmt = $db->prepare("SELECT name FROM teams WHERE id = ?");
                             $teamStmt->execute([$person['Role']]);
                             $teamName = $teamStmt->fetchColumn();
-                        ?>
+                            ?>
                         <dt class="col-sm-4">Team</dt>
                         <dd class="col-sm-8">
                             <a href="<?= APP_BASE_PATH ?>/teams.php?team[]=<?= urlencode($person['Role']) ?>">
