@@ -48,7 +48,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 last_name = COALESCE(NULLIF(:last_name, ''), last_name),
                 Email = COALESCE(NULLIF(:email, ''), Email),
                 Title = COALESCE(NULLIF(:title, ''), Title),
-                Phone = COALESCE(NULLIF(:phone, ''), Phone),
                 level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
@@ -75,7 +74,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $apiLastName = extractLastName($record);
                 $apiEmail = extractEmail($record);
                 $apiTitle = $record['position_title'] ?? '';
-                $apiPhone = $record['phone'] ?? '';
                 $apiL1Program = $record['level1_program'] ?? '';
                 $apiL2Division = $record['level2_division'] ?? '';
                 $apiBranch = $record['level3_branch'] ?? '';
@@ -87,7 +85,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     || ($apiLastName && $apiLastName !== ($p['last_name'] ?? ''))
                     || ($apiEmail && $apiEmail !== ($p['Email'] ?? ''))
                     || ($apiTitle && $apiTitle !== ($p['Title'] ?? ''))
-                    || ($apiPhone && $apiPhone !== ($p['Phone'] ?? ''))
                     || ($apiL1Program && $apiL1Program !== ($p['level1_program'] ?? ''))
                     || ($apiL2Division && $apiL2Division !== ($p['level2_division'] ?? ''))
                     || ($apiBranch && $apiBranch !== ($p['level3_branch'] ?? ''))
@@ -102,7 +99,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':last_name' => $apiLastName,
                         ':email' => $apiEmail,
                         ':title' => $apiTitle,
-                        ':phone' => $apiPhone,
                         ':l1_program' => $apiL1Program,
                         ':l2_division' => $apiL2Division,
                         ':branch' => $apiBranch,
@@ -150,15 +146,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     // Create the person
                     $insStmt = $db->prepare("
-                        INSERT INTO people (IDIR, Name, Email, Title, Phone, Status, Super, Role)
-                        VALUES (:idir, :name, :email, :title, :phone, 'Active', '0', NULL)
+                        INSERT INTO people (IDIR, Name, Email, Title, Status, Super, Role)
+                        VALUES (:idir, :name, :email, :title, 'Active', '0', NULL)
                     ");
                     $insStmt->execute([
                         ':idir' => $request['idir'],
                         ':name' => $request['name'],
                         ':email' => $request['email'],
                         ':title' => $request['title'],
-                        ':phone' => $request['phone'],
                     ]);
 
                     // Update the request

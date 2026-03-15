@@ -87,7 +87,7 @@ echo "Found " . count($people) . " people to audit.\n\n";
 $updateFields = $db->prepare("
     UPDATE people
     SET Name = :name, first_name = :first_name, last_name = :last_name,
-        Email = :email, Title = :title, Phone = :phone,
+        Email = :email, Title = :title,
         level1_program = :l1_program, level2_division = :l2_division,
         level3_branch = :branch, jobcode_desc = :jobcode, Role = COALESCE(:role, Role),
         last_audited_at = datetime('now'), audit_flag = :flag
@@ -148,7 +148,6 @@ foreach ($people as $i => $person) {
     $apiLastName = extractLastName($record);
     $apiEmail = extractEmail($record);
     $apiTitle = $record['position_title'] ?? '';
-    $apiPhone = $record['phone'] ?? '';
     $apiL1Program = $record['level1_program'] ?? '';
     $apiL2Division = $record['level2_division'] ?? '';
     $apiBranch = $record['level3_branch'] ?? '';
@@ -173,9 +172,6 @@ foreach ($people as $i => $person) {
     }
     if ($apiTitle && $apiTitle !== ($person['Title'] ?? '')) {
         $changes['Title'] = ['old' => $person['Title'], 'new' => $apiTitle];
-    }
-    if ($apiPhone && $apiPhone !== ($person['Phone'] ?? '')) {
-        $changes['Phone'] = ['old' => $person['Phone'], 'new' => $apiPhone];
     }
     if ($apiL1Program && $apiL1Program !== ($person['level1_program'] ?? '')) {
         $changes['level1_program'] = ['old' => $person['level1_program'], 'new' => $apiL1Program];
@@ -205,7 +201,6 @@ foreach ($people as $i => $person) {
                 ':last_name' => $apiLastName ?: $person['last_name'],
                 ':email' => $apiEmail ?: $person['Email'],
                 ':title' => $apiTitle ?: $person['Title'],
-                ':phone' => $apiPhone ?: $person['Phone'],
                 ':l1_program' => $apiL1Program ?: $person['level1_program'],
                 ':l2_division' => $apiL2Division ?: $person['level2_division'],
                 ':branch' => $apiBranch ?: $person['level3_branch'],

@@ -35,7 +35,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiLastName = extractLastName($record);
         $apiEmail = extractEmail($record);
         $apiTitle = $record['position_title'] ?? '';
-        $apiPhone = $record['phone'] ?? '';
         $apiL1Program = $record['level1_program'] ?? '';
         $apiL2Division = $record['level2_division'] ?? '';
         $apiBranch = $record['level3_branch'] ?? '';
@@ -55,7 +54,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
                 last_name = COALESCE(NULLIF(:last_name, ''), last_name),
                 Email = COALESCE(NULLIF(:email, ''), Email),
                 Title = COALESCE(NULLIF(:title, ''), Title),
-                Phone = COALESCE(NULLIF(:phone, ''), Phone),
                 level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
@@ -72,7 +70,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
             ':last_name' => $apiLastName,
             ':email' => $apiEmail,
             ':title' => $apiTitle,
-            ':phone' => $apiPhone,
             ':l1_program' => $apiL1Program,
             ':l2_division' => $apiL2Division,
             ':branch' => $apiBranch,

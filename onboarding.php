@@ -59,8 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
         try {
             // Insert into people as Active with team assignment
             $stmt = $db->prepare("
-                INSERT INTO people (IDIR, Name, first_name, last_name, Email, Title, Phone, Status, Super, Role, level1_program, level2_division, level3_branch, last_audited_at)
-                VALUES (:idir, :name, :first_name, :last_name, :email, :title, :phone, 'Active', '0', :role, :l1_program, :l2_division, :branch, datetime('now'))
+                INSERT INTO people (IDIR, Name, first_name, last_name, Email, Title, Status, Super, Role, level1_program, level2_division, level3_branch, last_audited_at)
+                VALUES (:idir, :name, :first_name, :last_name, :email, :title, 'Active', '0', :role, :l1_program, :l2_division, :branch, datetime('now'))
             ");
             $stmt->execute([
                 ':idir' => $username,
@@ -69,7 +69,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 ':last_name' => trim($_POST['last_name'] ?? ''),
                 ':email' => $email,
                 ':title' => $title,
-                ':phone' => $phone,
                 ':role' => $resolvedRole,
                 ':l1_program' => trim($_POST['level1_program'] ?? ''),
                 ':l2_division' => $division,
