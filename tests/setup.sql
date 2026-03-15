@@ -25,7 +25,9 @@ CREATE TABLE people (
     level2_division TEXT,
     level3_branch TEXT,
     jobcode_desc TEXT,
-    preferred_name TEXT
+    preferred_name TEXT,
+    first_name TEXT,
+    last_name TEXT
 );
 
 -- Venues table

@@ -63,7 +63,7 @@ if (!$apiUrl || !$apiToken) {
 // Priority: never-audited first (NULL), then oldest audited
 $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 $stmt = $db->prepare("
-    SELECT IDIR, Name, Email, Title, Phone, Status, Role, level1_program, level2_division, level3_branch, jobcode_desc, last_audited_at, audit_flag
+    SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Status, Role, level1_program, level2_division, level3_branch, jobcode_desc, last_audited_at, audit_flag
     FROM people
     WHERE Status = 'Active' AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
     ORDER BY
@@ -86,7 +86,8 @@ echo "Found " . count($people) . " people to audit.\n\n";
 // ----- Prepare update statements -----
 $updateFields = $db->prepare("
     UPDATE people
-    SET Name = :name, Email = :email, Title = :title, Phone = :phone,
+    SET Name = :name, first_name = :first_name, last_name = :last_name,
+        Email = :email, Title = :title, Phone = :phone,
         level1_program = :l1_program, level2_division = :l2_division,
         level3_branch = :branch, jobcode_desc = :jobcode, Role = COALESCE(:role, Role),
         last_audited_at = datetime('now'), audit_flag = :flag
@@ -143,6 +144,8 @@ foreach ($people as $i => $person) {
 
     // Extract comparable fields from API
     $apiName = extractDisplayName($record);
+    $apiFirstName = extractFirstName($record);
+    $apiLastName = extractLastName($record);
     $apiEmail = extractEmail($record);
     $apiTitle = $record['position_title'] ?? '';
     $apiPhone = $record['phone'] ?? '';
@@ -158,6 +161,12 @@ foreach ($people as $i => $person) {
     $changes = [];
     if ($apiName && $apiName !== ($person['Name'] ?? '')) {
         $changes['Name'] = ['old' => $person['Name'], 'new' => $apiName];
+    }
+    if ($apiFirstName && $apiFirstName !== ($person['first_name'] ?? '')) {
+        $changes['first_name'] = ['old' => $person['first_name'], 'new' => $apiFirstName];
+    }
+    if ($apiLastName && $apiLastName !== ($person['last_name'] ?? '')) {
+        $changes['last_name'] = ['old' => $person['last_name'], 'new' => $apiLastName];
     }
     if ($apiEmail && $apiEmail !== ($person['Email'] ?? '')) {
         $changes['Email'] = ['old' => $person['Email'], 'new' => $apiEmail];
@@ -192,6 +201,8 @@ foreach ($people as $i => $person) {
             $updateFields->execute([
                 ':idir' => $idir,
                 ':name' => $apiName ?: $person['Name'],
+                ':first_name' => $apiFirstName ?: $person['first_name'],
+                ':last_name' => $apiLastName ?: $person['last_name'],
                 ':email' => $apiEmail ?: $person['Email'],
                 ':title' => $apiTitle ?: $person['Title'],
                 ':phone' => $apiPhone ?: $person['Phone'],

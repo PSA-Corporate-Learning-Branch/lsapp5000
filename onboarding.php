@@ -59,12 +59,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
         try {
             // Insert into people as Active with team assignment
             $stmt = $db->prepare("
-                INSERT INTO people (IDIR, Name, Email, Title, Phone, Status, Super, Role, level1_program, level2_division, level3_branch, last_audited_at)
-                VALUES (:idir, :name, :email, :title, :phone, 'Active', '0', :role, :l1_program, :l2_division, :branch, datetime('now'))
+                INSERT INTO people (IDIR, Name, first_name, last_name, Email, Title, Phone, Status, Super, Role, level1_program, level2_division, level3_branch, last_audited_at)
+                VALUES (:idir, :name, :first_name, :last_name, :email, :title, :phone, 'Active', '0', :role, :l1_program, :l2_division, :branch, datetime('now'))
             ");
             $stmt->execute([
                 ':idir' => $username,
                 ':name' => $name,
+                ':first_name' => trim($_POST['first_name'] ?? ''),
+                ':last_name' => trim($_POST['last_name'] ?? ''),
                 ':email' => $email,
                 ':title' => $title,
                 ':phone' => $phone,
@@ -211,6 +213,8 @@ if (!$existingRequest) {
                     $title = $apiRecord['position_title'] ?? '';
                     $phone = $apiRecord['phone'] ?? '';
                     $department = $apiRecord['Organization'] ?? '';
+                    $firstName = extractFirstName($apiRecord);
+                    $lastName = extractLastName($apiRecord);
                     $l1Program = $apiRecord['level1_program'] ?? '';
                     $division = $apiRecord['level2_division'] ?? '';
                     $branch = $apiRecord['level3_branch'] ?? '';
@@ -277,6 +281,8 @@ if (!$existingRequest) {
                                 <input type="hidden" name="email" value="<?= htmlspecialchars($email) ?>">
                                 <input type="hidden" name="title" value="<?= htmlspecialchars($title) ?>">
                                 <input type="hidden" name="phone" value="<?= htmlspecialchars($phone) ?>">
+                                <input type="hidden" name="first_name" value="<?= htmlspecialchars($firstName) ?>">
+                                <input type="hidden" name="last_name" value="<?= htmlspecialchars($lastName) ?>">
                                 <input type="hidden" name="department" value="<?= htmlspecialchars($department) ?>">
                                 <input type="hidden" name="level1_program" value="<?= htmlspecialchars($l1Program) ?>">
                                 <input type="hidden" name="division" value="<?= htmlspecialchars($division) ?>">

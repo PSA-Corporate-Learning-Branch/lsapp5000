@@ -31,6 +31,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $auditMessageType = 'warning';
     } else {
         $apiName = extractDisplayName($record);
+        $apiFirstName = extractFirstName($record);
+        $apiLastName = extractLastName($record);
         $apiEmail = extractEmail($record);
         $apiTitle = $record['position_title'] ?? '';
         $apiPhone = $record['phone'] ?? '';
@@ -49,6 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $stmt = $db->prepare("
             UPDATE people
             SET Name = COALESCE(NULLIF(:name, ''), Name),
+                first_name = COALESCE(NULLIF(:first_name, ''), first_name),
+                last_name = COALESCE(NULLIF(:last_name, ''), last_name),
                 Email = COALESCE(NULLIF(:email, ''), Email),
                 Title = COALESCE(NULLIF(:title, ''), Title),
                 Phone = COALESCE(NULLIF(:phone, ''), Phone),
@@ -64,6 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $stmt->execute([
             ':idir' => $idir,
             ':name' => $apiName,
+            ':first_name' => $apiFirstName,
+            ':last_name' => $apiLastName,
             ':email' => $apiEmail,
             ':title' => $apiTitle,
             ':phone' => $apiPhone,

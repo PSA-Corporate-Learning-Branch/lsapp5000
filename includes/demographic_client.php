@@ -77,21 +77,71 @@ function queryDemographicAPI(string $idir): ?array
 /**
  * Extract a display-friendly name from the API response
  *
- * The API returns "Last,First" format. Convert to "First Last".
+ * Uses first_name/last_name fields if available, otherwise falls back
+ * to parsing the "Last,First" format in the name field.
  *
  * @param array $record The API record
  * @return string The formatted name
  */
 function extractDisplayName(array $record): string
 {
-    $name = $record['name'] ?? '';
+    $first = trim($record['first_name'] ?? '');
+    $last = trim($record['last_name'] ?? '');
 
+    if ($first && $last) {
+        return "$first $last";
+    }
+
+    // Fallback: parse "Last,First" format
+    $name = $record['name'] ?? '';
     if (str_contains($name, ',')) {
         $parts = explode(',', $name, 2);
         return trim($parts[1]) . ' ' . trim($parts[0]);
     }
 
     return $name;
+}
+
+/**
+ * Extract first name from the API response
+ *
+ * @param array $record The API record
+ * @return string The first name
+ */
+function extractFirstName(array $record): string
+{
+    $first = trim($record['first_name'] ?? '');
+    if ($first) {
+        return $first;
+    }
+
+    // Fallback from "Last,First"
+    $name = $record['name'] ?? '';
+    if (str_contains($name, ',')) {
+        return trim(explode(',', $name, 2)[1]);
+    }
+    return '';
+}
+
+/**
+ * Extract last name from the API response
+ *
+ * @param array $record The API record
+ * @return string The last name
+ */
+function extractLastName(array $record): string
+{
+    $last = trim($record['last_name'] ?? '');
+    if ($last) {
+        return $last;
+    }
+
+    // Fallback from "Last,First"
+    $name = $record['name'] ?? '';
+    if (str_contains($name, ',')) {
+        return trim(explode(',', $name, 2)[0]);
+    }
+    return '';
 }
 
 /**

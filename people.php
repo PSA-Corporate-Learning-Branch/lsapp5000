@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 
         $batchStmt = $db->prepare("
-            SELECT IDIR, Name, Email, Title, Phone, Role, level1_program, level2_division, level3_branch, jobcode_desc, audit_flag
+            SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Role, level1_program, level2_division, level3_branch, jobcode_desc, audit_flag
             FROM people
             WHERE Status = 'Active' AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
             ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
@@ -44,6 +44,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $updateFieldsStmt = $db->prepare("
             UPDATE people
             SET Name = COALESCE(NULLIF(:name, ''), Name),
+                first_name = COALESCE(NULLIF(:first_name, ''), first_name),
+                last_name = COALESCE(NULLIF(:last_name, ''), last_name),
                 Email = COALESCE(NULLIF(:email, ''), Email),
                 Title = COALESCE(NULLIF(:title, ''), Title),
                 Phone = COALESCE(NULLIF(:phone, ''), Phone),
@@ -69,6 +71,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $auditFlagged++;
             } else {
                 $apiName = extractDisplayName($record);
+                $apiFirstName = extractFirstName($record);
+                $apiLastName = extractLastName($record);
                 $apiEmail = extractEmail($record);
                 $apiTitle = $record['position_title'] ?? '';
                 $apiPhone = $record['phone'] ?? '';
@@ -79,6 +83,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $p['Role'] ?? null) : null;
 
                 $hasChanges = ($apiName && $apiName !== ($p['Name'] ?? ''))
+                    || ($apiFirstName && $apiFirstName !== ($p['first_name'] ?? ''))
+                    || ($apiLastName && $apiLastName !== ($p['last_name'] ?? ''))
                     || ($apiEmail && $apiEmail !== ($p['Email'] ?? ''))
                     || ($apiTitle && $apiTitle !== ($p['Title'] ?? ''))
                     || ($apiPhone && $apiPhone !== ($p['Phone'] ?? ''))
@@ -92,6 +98,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $updateFieldsStmt->execute([
                         ':idir' => $p['IDIR'],
                         ':name' => $apiName,
+                        ':first_name' => $apiFirstName,
+                        ':last_name' => $apiLastName,
                         ':email' => $apiEmail,
                         ':title' => $apiTitle,
                         ':phone' => $apiPhone,

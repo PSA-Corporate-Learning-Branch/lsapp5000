@@ -22,7 +22,13 @@ class DemographicClientTest extends TestCase
         require_once __DIR__ . '/../../includes/demographic_client.php';
     }
 
-    public function testExtractDisplayNameFromLastCommaFirst(): void
+    public function testExtractDisplayNameFromFirstLastFields(): void
+    {
+        $record = ['first_name' => 'Allan', 'last_name' => 'Haggett', 'name' => 'Haggett,Allan'];
+        $this->assertEquals('Allan Haggett', extractDisplayName($record));
+    }
+
+    public function testExtractDisplayNameFallsBackToCommaFormat(): void
     {
         $record = ['name' => 'Haggett,Allan'];
         $this->assertEquals('Allan Haggett', extractDisplayName($record));
@@ -32,6 +38,30 @@ class DemographicClientTest extends TestCase
     {
         $record = ['name' => 'Smith, Jane'];
         $this->assertEquals('Jane Smith', extractDisplayName($record));
+    }
+
+    public function testExtractFirstName(): void
+    {
+        $record = ['first_name' => 'Allan', 'name' => 'Haggett,Allan'];
+        $this->assertEquals('Allan', extractFirstName($record));
+    }
+
+    public function testExtractFirstNameFallback(): void
+    {
+        $record = ['name' => 'Haggett,Allan'];
+        $this->assertEquals('Allan', extractFirstName($record));
+    }
+
+    public function testExtractLastName(): void
+    {
+        $record = ['last_name' => 'Haggett', 'name' => 'Haggett,Allan'];
+        $this->assertEquals('Haggett', extractLastName($record));
+    }
+
+    public function testExtractLastNameFallback(): void
+    {
+        $record = ['name' => 'Haggett,Allan'];
+        $this->assertEquals('Haggett', extractLastName($record));
     }
 
     public function testExtractDisplayNameWithoutComma(): void
