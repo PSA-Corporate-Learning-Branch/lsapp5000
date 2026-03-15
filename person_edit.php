@@ -140,7 +140,7 @@ $base = APP_BASE_PATH;
                             <input type="text" class="form-control" id="preferred_name" name="preferred_name"
                                    value="<?= htmlspecialchars($person['preferred_name'] ?? '') ?>"
                                    placeholder="Leave blank to use legal name">
-                            <div class="form-text">If you go by a different name, enter it here. This will be shown instead of your legal name throughout the app.</div>
+                            <div class="form-text">If you go by a different first name, enter it here. It will replace your first name throughout the app (e.g., "Alex Smith" instead of "Alexander Smith").</div>
                         </div>
 
                         <div class="mb-3">

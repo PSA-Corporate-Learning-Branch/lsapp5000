@@ -283,14 +283,25 @@ function getAuthStatus()
 /**
  * Get the display name for a person record.
  *
- * Returns preferred_name if set, otherwise falls back to Name.
+ * If preferred_name is set, uses it as the first name combined with last_name.
+ * Otherwise falls back to Name.
  *
- * @param array $person A person record (must have 'Name', may have 'preferred_name')
+ * @param array $person A person record
  * @return string The name to display
  */
 function displayName(array $person): string
 {
-    return $person['preferred_name'] ?? $person['Name'] ?? $person['IDIR'] ?? '';
+    $preferred = $person['preferred_name'] ?? '';
+    $lastName = $person['last_name'] ?? '';
+
+    if ($preferred && $lastName) {
+        return $preferred . ' ' . $lastName;
+    }
+    if ($preferred) {
+        return $preferred;
+    }
+
+    return $person['Name'] ?? $person['IDIR'] ?? '';
 }
 
 /**
