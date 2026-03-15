@@ -281,6 +281,141 @@ include 'includes/header.php';
                 <?php if (count($notes) === 0) : ?>
                 <p class="text-body-secondary small mb-0">No notes yet.</p>
                 <?php endif; ?>
+
+                <hr>
+
+                <!-- Service Requests -->
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">Service Requests
+                    <?php if (count($pendingChanges) > 0) : ?>
+                        <span class="badge bg-warning text-dark"><?= count($pendingChanges) ?></span>
+                    <?php endif; ?>
+                </h2>
+
+                <?php if ($class['Status'] !== 'Inactive') : ?>
+                <details class="mb-2">
+                    <summary class="btn btn-sm btn-outline-success w-100">New service request</summary>
+                    <div class="p-2 mt-2 border rounded">
+                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                            <input type="hidden" name="action" value="create_sr">
+
+                            <fieldset class="mb-2">
+                                <legend class="visually-hidden">Request type</legend>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="RequestType" id="sr-cancel" value="Cancel" required>
+                                    <label class="form-check-label small" for="sr-cancel">Cancel</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="RequestType" id="sr-date" value="Date">
+                                    <label class="form-check-label small" for="sr-date">Date</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="RequestType" id="sr-venue" value="Venue">
+                                    <label class="form-check-label small" for="sr-venue">Venue</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="RequestType" id="sr-other" value="Other">
+                                    <label class="form-check-label small" for="sr-other">Other</label>
+                                </div>
+                            </fieldset>
+
+                            <div class="mb-2">
+                                <label for="sr-request" class="form-label visually-hidden">Details</label>
+                                <textarea name="Request" id="sr-request" class="form-control form-control-sm" rows="3" required placeholder="Describe the change needed"></textarea>
+                            </div>
+
+                            <div class="mb-2">
+                                <label for="sr-scheduled" class="form-label small">Do not action until</label>
+                                <input type="date" name="Scheduled" id="sr-scheduled" class="form-control form-control-sm">
+                            </div>
+
+                            <button type="submit" class="btn btn-sm btn-success w-100">Submit</button>
+                        </form>
+                    </div>
+                </details>
+                <?php else : ?>
+                <p class="text-body-secondary small">Inactive — no new requests.</p>
+                <?php endif; ?>
+
+                <?php foreach ($pendingChanges as $change) : ?>
+                <div class="mb-2 p-2 bg-warning-subtle rounded small">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong><?= htmlspecialchars($change['RequestType'] ?? 'Change') ?></strong>
+                        <small class="text-body-secondary">
+                            <?= $change['DateRequested'] ? date('M j', strtotime($change['DateRequested'])) : '' ?>
+                        </small>
+                    </div>
+                    <?php if (!empty($change['Scheduled'])) : ?>
+                    <div class="mb-1"><small><strong>Action on:</strong> <?= htmlspecialchars($change['Scheduled']) ?></small></div>
+                    <?php endif; ?>
+                    <div class="mb-1 text-body-secondary"><?= nl2br(htmlspecialchars($change['Request'] ?? '')) ?></div>
+                    <div class="text-body-tertiary mb-1" style="font-size: 0.75rem;"><?= htmlspecialchars($change['RequestedBy'] ?? '') ?></div>
+
+                    <?php if (isSuperUser()) : ?>
+                    <div class="d-flex gap-1">
+                        <details class="flex-fill">
+                            <summary class="btn btn-sm btn-outline-success py-0 w-100">Complete</summary>
+                            <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                <input type="hidden" name="action" value="complete_sr">
+                                <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
+                                <label for="response-<?= htmlspecialchars($change['creqID']) ?>" class="visually-hidden">Response</label>
+                                <textarea name="Response" id="response-<?= htmlspecialchars($change['creqID']) ?>" class="form-control form-control-sm mb-1" rows="2" placeholder="Response (optional)"></textarea>
+                                <button type="submit" class="btn btn-sm btn-success w-100 py-0">Done</button>
+                            </form>
+                        </details>
+                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                            <input type="hidden" name="action" value="delete_sr">
+                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php endforeach; ?>
+
+                <?php if (count($completedChanges) > 0) : ?>
+                <details class="mt-2">
+                    <summary class="text-body-secondary small">Completed (<?= count($completedChanges) ?>)</summary>
+                    <?php foreach ($completedChanges as $change) : ?>
+                    <div class="mb-2 p-2 bg-body-secondary rounded small mt-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong><?= htmlspecialchars($change['RequestType'] ?? 'Change') ?></strong>
+                            <small class="text-body-secondary">
+                                <?= $change['DateRequested'] ? date('M j', strtotime($change['DateRequested'])) : '' ?>
+                            </small>
+                        </div>
+                        <div class="text-body-secondary"><?= nl2br(htmlspecialchars($change['Request'] ?? '')) ?></div>
+                        <?php if ($change['Response']) : ?>
+                        <div class="mt-1 p-1 bg-info-subtle rounded">
+                            <small><strong>Response:</strong> <?= htmlspecialchars($change['Response']) ?></small>
+                        </div>
+                        <?php endif; ?>
+                        <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
+                            Completed <?= $change['CompletedDate'] ? date('M j, Y', strtotime($change['CompletedDate'])) : '' ?>
+                            <?= $change['CompletedBy'] ? 'by ' . htmlspecialchars($change['CompletedBy']) : '' ?>
+                        </div>
+                        <?php if (isSuperUser()) : ?>
+                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                            <input type="hidden" name="action" value="delete_sr">
+                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                        <?php endif; ?>
+                    </div>
+                    <?php endforeach; ?>
+                </details>
+                <?php endif; ?>
+
+                <?php if (count($changes) === 0 && $class['Status'] === 'Inactive') : ?>
+                <p class="text-body-secondary small mb-0">No service requests.</p>
+                <?php endif; ?>
             </div>
 
             <!-- Main Content -->
@@ -405,140 +540,6 @@ include 'includes/header.php';
                     <?php endif; ?>
                 </div>
 
-                <!-- Service Requests -->
-                <div class="mb-4">
-                    <h2 class="h5 mb-3">Service Requests</h2>
-
-                        <?php if ($class['Status'] !== 'Inactive') : ?>
-                        <details class="mb-3">
-                            <summary class="btn btn-sm btn-outline-success">Add a new service request</summary>
-                            <div class="p-3 mt-2 border rounded">
-                                <p class="text-body-secondary small">Request a change to this class. For course-level changes, use the <a href="course.php?id=<?= urlencode($class['CourseID']) ?>">course page</a>.</p>
-                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                    <input type="hidden" name="action" value="create_sr">
-
-                                    <fieldset class="mb-3">
-                                        <legend class="h6">What would you like to change?</legend>
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="RequestType" id="sr-cancel" value="Cancel" required>
-                                            <label class="form-check-label" for="sr-cancel">Cancellation</label>
-                                        </div>
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="RequestType" id="sr-date" value="Date">
-                                            <label class="form-check-label" for="sr-date">Date change</label>
-                                        </div>
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="RequestType" id="sr-venue" value="Venue">
-                                            <label class="form-check-label" for="sr-venue">Venue change</label>
-                                        </div>
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="RequestType" id="sr-other" value="Other">
-                                            <label class="form-check-label" for="sr-other">Other</label>
-                                        </div>
-                                    </fieldset>
-
-                                    <div class="mb-3">
-                                        <label for="sr-request" class="form-label">Details</label>
-                                        <textarea name="Request" id="sr-request" class="form-control" rows="4" required placeholder="Describe the change needed"></textarea>
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label for="sr-scheduled" class="form-label">Do not action until</label>
-                                        <input type="date" name="Scheduled" id="sr-scheduled" class="form-control">
-                                        <div class="form-text">Leave blank for ASAP.</div>
-                                    </div>
-
-                                    <button type="submit" class="btn btn-success">Submit Service Request</button>
-                                </form>
-                            </div>
-                        </details>
-                        <?php else : ?>
-                        <div class="alert alert-secondary mb-3">This class is inactive. Service requests cannot be submitted.</div>
-                        <?php endif; ?>
-
-                        <?php if (count($pendingChanges) > 0) : ?>
-                        <h3 class="h6 mt-3">Pending</h3>
-                            <?php foreach ($pendingChanges as $change) : ?>
-                        <div class="my-2 p-3 bg-warning-subtle rounded">
-                            <div class="d-flex justify-content-between align-items-start mb-1">
-                                <strong><?= htmlspecialchars($change['RequestType'] ?? 'Change') ?></strong>
-                                <small class="text-body-secondary">
-                                    <?= $change['DateRequested'] ? date('M j, Y', strtotime($change['DateRequested'])) : '' ?>
-                                </small>
-                            </div>
-                                <?php if (!empty($change['Scheduled'])) : ?>
-                            <div class="mb-1"><small><strong>Action on:</strong> <?= htmlspecialchars($change['Scheduled']) ?></small></div>
-                                <?php endif; ?>
-                            <div class="mb-1">
-                                <small><?= htmlspecialchars($change['RequestedBy'] ?? '') ?>:</small>
-                            </div>
-                            <p class="mb-2"><?= nl2br(htmlspecialchars($change['Request'] ?? '')) ?></p>
-
-                                <?php if (isSuperUser()) : ?>
-                            <div class="d-flex gap-2">
-                                <details>
-                                    <summary class="btn btn-sm btn-outline-success">Complete</summary>
-                                    <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-2">
-                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                        <input type="hidden" name="action" value="complete_sr">
-                                        <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
-                                        <label for="response-<?= htmlspecialchars($change['creqID']) ?>" class="form-label">Response (optional)</label>
-                                        <textarea name="Response" id="response-<?= htmlspecialchars($change['creqID']) ?>" class="form-control mb-2" rows="2"></textarea>
-                                        <button type="submit" class="btn btn-sm btn-success">Mark Complete</button>
-                                    </form>
-                                </details>
-                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                    <input type="hidden" name="action" value="delete_sr">
-                                    <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                                </form>
-                            </div>
-                                <?php endif; ?>
-                        </div>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-
-                        <?php if (count($completedChanges) > 0) : ?>
-                        <details class="mt-3">
-                            <summary class="text-body-secondary">Completed requests (<?= count($completedChanges) ?>)</summary>
-                            <?php foreach ($completedChanges as $change) : ?>
-                            <div class="my-2 p-3 bg-body-secondary rounded">
-                                <div class="d-flex justify-content-between align-items-start mb-1">
-                                    <strong><?= htmlspecialchars($change['RequestType'] ?? 'Change') ?></strong>
-                                    <small class="text-body-secondary">
-                                        <?= $change['DateRequested'] ? date('M j, Y', strtotime($change['DateRequested'])) : '' ?>
-                                    </small>
-                                </div>
-                                <p class="mb-1"><?= nl2br(htmlspecialchars($change['Request'] ?? '')) ?></p>
-                                <?php if ($change['Response']) : ?>
-                                <div class="alert alert-info p-2 mb-1">
-                                    <small><strong>Response:</strong> <?= htmlspecialchars($change['Response']) ?></small>
-                                </div>
-                                <?php endif; ?>
-                                <small class="text-body-secondary">
-                                    Completed <?= $change['CompletedDate'] ? date('M j, Y', strtotime($change['CompletedDate'])) : '' ?>
-                                    <?= $change['CompletedBy'] ? 'by ' . htmlspecialchars($change['CompletedBy']) : '' ?>
-                                </small>
-
-                                <?php if (isSuperUser()) : ?>
-                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                    <input type="hidden" name="action" value="delete_sr">
-                                    <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                                </form>
-                                <?php endif; ?>
-                            </div>
-                            <?php endforeach; ?>
-                        </details>
-                        <?php endif; ?>
-
-                    <?php if (count($changes) === 0 && $class['Status'] === 'Inactive') : ?>
-                    <p class="text-body-secondary mb-0">No service requests.</p>
-                    <?php endif; ?>
-                </div>
             </div>
         </div>
     </div>
