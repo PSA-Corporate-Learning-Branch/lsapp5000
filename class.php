@@ -223,6 +223,15 @@ include 'includes/header.php';
         <div class="row">
             <!-- Sidebar -->
             <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+                <!-- Request Notes -->
+                <?php if ($class['RequestNotes']) : ?>
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">Request Notes</h2>
+                <div class="p-3 bg-info-subtle rounded small">
+                    <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
+                </div>
+                <hr>
+                <?php endif; ?>
+
                 <!-- Notes -->
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Notes
                     <?php if (count($notes) > 0) : ?>
@@ -271,51 +280,6 @@ include 'includes/header.php';
 
                 <?php if (count($notes) === 0) : ?>
                 <p class="text-body-secondary small mb-0">No notes yet.</p>
-                <?php endif; ?>
-
-                <hr>
-
-                <!-- Enrollment -->
-                <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span>Enrolled</span>
-                    <strong><?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?></strong>
-                </div>
-                <?php if ($class['MaxEnroll'] && $class['Enrolled']) : ?>
-                <div class="progress mb-2" style="height: 6px;" role="progressbar"
-                     aria-label="Enrollment" aria-valuenow="<?= (int)$class['Enrolled'] ?>"
-                     aria-valuemin="0" aria-valuemax="<?= (int)$class['MaxEnroll'] ?>">
-                    <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
-                </div>
-                <?php endif; ?>
-                <div class="row text-center g-2 mb-1">
-                    <div class="col-6"><small class="text-body-secondary">Min</small><br><strong><?= $class['MinEnroll'] ?? 'N/A' ?></strong></div>
-                    <div class="col-6"><small class="text-body-secondary">Waitlisted</small><br><strong class="<?= ($class['Waitlisted'] ?? 0) > 0 ? 'text-warning' : '' ?>"><?= $class['Waitlisted'] ?? 0 ?></strong></div>
-                </div>
-                <div class="row text-center g-2">
-                    <div class="col-6"><small class="text-body-secondary">Reserved</small><br><strong><?= $class['ReservedSeats'] ?? 0 ?></strong></div>
-                    <div class="col-6"><small class="text-body-secondary">Pending</small><br><strong><?= $class['PendingApproval'] ?? 0 ?></strong></div>
-                </div>
-
-                <?php if (count($facilitators) > 0) : ?>
-                <!-- Facilitators -->
-                <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Facilitators</h2>
-                    <?php foreach ($facilitators as $facilitator) : ?>
-                <div class="mb-2">
-                    <strong><?= htmlspecialchars($facilitator['Name']) ?></strong>
-                    <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($facilitator['Role']) ?></span>
-                        <?php if ($facilitator['Email']) : ?>
-                    <br><small><a href="mailto:<?= htmlspecialchars($facilitator['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($facilitator['Email']) ?></a></small>
-                        <?php endif; ?>
-                </div>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-
-                <?php if ($class['RequestNotes']) : ?>
-                <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Request Notes</h2>
-                <div class="p-3 bg-info-subtle rounded">
-                    <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
-                </div>
                 <?php endif; ?>
             </div>
 
@@ -399,10 +363,51 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <div class="row">
-                    <!-- Service Requests -->
-                    <div class="col-lg-6 mb-4">
-                        <h2 class="h5 mb-3">Service Requests</h2>
+                <!-- Enrollment & Facilitators -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="p-3 bg-body-tertiary-subtle rounded">
+                            <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span>Enrolled</span>
+                                <strong><?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?></strong>
+                            </div>
+                            <?php if ($class['MaxEnroll'] && $class['Enrolled']) : ?>
+                            <div class="progress mb-2" style="height: 6px;" role="progressbar"
+                                 aria-label="Enrollment" aria-valuenow="<?= (int)$class['Enrolled'] ?>"
+                                 aria-valuemin="0" aria-valuemax="<?= (int)$class['MaxEnroll'] ?>">
+                                <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
+                            </div>
+                            <?php endif; ?>
+                            <div class="row text-center g-2 mb-1">
+                                <div class="col-3"><small class="text-body-secondary">Min</small><br><strong><?= $class['MinEnroll'] ?? 'N/A' ?></strong></div>
+                                <div class="col-3"><small class="text-body-secondary">Waitlisted</small><br><strong class="<?= ($class['Waitlisted'] ?? 0) > 0 ? 'text-warning' : '' ?>"><?= $class['Waitlisted'] ?? 0 ?></strong></div>
+                                <div class="col-3"><small class="text-body-secondary">Reserved</small><br><strong><?= $class['ReservedSeats'] ?? 0 ?></strong></div>
+                                <div class="col-3"><small class="text-body-secondary">Pending</small><br><strong><?= $class['PendingApproval'] ?? 0 ?></strong></div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php if (count($facilitators) > 0) : ?>
+                    <div class="col-md-6">
+                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                            <h2 class="h6 text-body-secondary text-uppercase mb-2">Facilitators</h2>
+                            <?php foreach ($facilitators as $facilitator) : ?>
+                            <div class="mb-2">
+                                <strong><?= htmlspecialchars($facilitator['Name']) ?></strong>
+                                <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($facilitator['Role']) ?></span>
+                                <?php if ($facilitator['Email']) : ?>
+                                <br><small><a href="mailto:<?= htmlspecialchars($facilitator['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($facilitator['Email']) ?></a></small>
+                                <?php endif; ?>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Service Requests -->
+                <div class="mb-4">
+                    <h2 class="h5 mb-3">Service Requests</h2>
 
                         <?php if ($class['Status'] !== 'Inactive') : ?>
                         <details class="mb-3">
@@ -530,11 +535,9 @@ include 'includes/header.php';
                         </details>
                         <?php endif; ?>
 
-                        <?php if (count($changes) === 0 && $class['Status'] === 'Inactive') : ?>
-                        <p class="text-body-secondary mb-0">No service requests.</p>
-                        <?php endif; ?>
-                    </div>
-
+                    <?php if (count($changes) === 0 && $class['Status'] === 'Inactive') : ?>
+                    <p class="text-body-secondary mb-0">No service requests.</p>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
