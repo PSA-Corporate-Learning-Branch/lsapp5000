@@ -28,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
 
     $name = trim($_POST['name'] ?? '');
+    $preferredName = trim($_POST['preferred_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $title = trim($_POST['title'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
@@ -49,11 +50,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = 'Name is required.';
         $messageType = 'danger';
     } else {
-        $sql = "UPDATE people SET Name = :name, Email = :email, Title = :title,
+        $sql = "UPDATE people SET Name = :name, preferred_name = :preferred_name,
+                    Email = :email, Title = :title,
                     Phone = :phone, Pronouns = :pronouns";
         $params = [
             ':idir' => $idir,
             ':name' => $name,
+            ':preferred_name' => $preferredName ?: null,
             ':email' => $email,
             ':title' => $title,
             ':phone' => $phone,
@@ -126,9 +129,18 @@ $base = APP_BASE_PATH;
                         </div>
 
                         <div class="mb-3">
-                            <label for="name" class="form-label">Name <span class="text-danger">*</span></label>
+                            <label for="name" class="form-label">Legal Name <span class="text-danger">*</span></label>
                             <input type="text" class="form-control" id="name" name="name"
                                    value="<?= htmlspecialchars($person['Name'] ?? '') ?>" required>
+                            <div class="form-text">Official name from the employee directory.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="preferred_name" class="form-label">Preferred Name</label>
+                            <input type="text" class="form-control" id="preferred_name" name="preferred_name"
+                                   value="<?= htmlspecialchars($person['preferred_name'] ?? '') ?>"
+                                   placeholder="Leave blank to use legal name">
+                            <div class="form-text">If you go by a different name, enter it here. This will be shown instead of your legal name throughout the app.</div>
                         </div>
 
                         <div class="mb-3">

@@ -409,7 +409,7 @@ include 'includes/header.php';
                                             <tr>
                                                 <td>
                                                     <a href="person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
-                                                        <strong><?= htmlspecialchars($person['Name']) ?></strong>
+                                                        <strong><?= htmlspecialchars(displayName($person)) ?></strong>
                                                     </a>
                                                 </td>
                                                 <td>

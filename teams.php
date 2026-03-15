@@ -115,7 +115,7 @@ include 'includes/header.php';
                         <div class="mt-3 pt-3 border-top">
                             <div class="d-flex align-items-center gap-3">
                                 <div>
-                                    <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($ed['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars($ed['Name']) ?></a></strong>
+                                    <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($ed['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($ed)) ?></a></strong>
                                     <?php if ($ed['Director']) : ?>
                                         <span class="badge text-bg-success ms-1"><?= htmlspecialchars($ed['Director']) ?></span>
                                     <?php endif; ?>
@@ -151,7 +151,7 @@ include 'includes/header.php';
                                             <?php endif; ?>
 
                                             <div>
-                                                <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars($person['Name']) ?></a></strong>
+                                                <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($person)) ?></a></strong>
                                                 <?php if ($person['Pronouns'] && $person['Pronouns'] !== 'Unspecified') : ?>
                                                     <span class="text-body-secondary fst-italic small">(<?= htmlspecialchars(strtolower($person['Pronouns'])) ?>)</span>
                                                 <?php endif; ?>

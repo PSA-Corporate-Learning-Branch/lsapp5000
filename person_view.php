@@ -163,7 +163,7 @@ require_once 'includes/header.php';
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="index.php">Dashboard</a></li>
             <li class="breadcrumb-item"><a href="people.php">People</a></li>
-            <li class="breadcrumb-item active"><?php echo htmlspecialchars($person['Name']); ?></li>
+            <li class="breadcrumb-item active"><?= htmlspecialchars(displayName($person)) ?></li>
         </ol>
     </nav>
 
@@ -182,7 +182,10 @@ require_once 'includes/header.php';
                     <div class="text-center mb-3">
                         <i class="bi bi-person-circle fs-1"></i>
                     </div>
-                    <h2 class="card-title text-center"><?php echo htmlspecialchars($person['Name']); ?></h2>
+                    <h2 class="card-title text-center"><?= htmlspecialchars(displayName($person)) ?></h2>
+                    <?php if (!empty($person['preferred_name']) && $person['preferred_name'] !== $person['Name']) : ?>
+                        <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Name']) ?></p>
+                    <?php endif; ?>
                     <?php if (!empty($person['Pronouns'])) : ?>
                         <p class="text-center text-body-secondary"><?php echo htmlspecialchars($person['Pronouns']); ?></p>
                     <?php endif; ?>

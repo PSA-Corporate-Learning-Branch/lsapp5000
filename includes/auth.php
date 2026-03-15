@@ -281,6 +281,19 @@ function getAuthStatus()
 }
 
 /**
+ * Get the display name for a person record.
+ *
+ * Returns preferred_name if set, otherwise falls back to Name.
+ *
+ * @param array $person A person record (must have 'Name', may have 'preferred_name')
+ * @return string The name to display
+ */
+function displayName(array $person): string
+{
+    return $person['preferred_name'] ?? $person['Name'] ?? $person['IDIR'] ?? '';
+}
+
+/**
  * Generate a CSRF token for the current session
  *
  * @return string The CSRF token
