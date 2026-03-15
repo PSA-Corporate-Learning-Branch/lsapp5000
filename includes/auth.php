@@ -185,11 +185,12 @@ function showAccessDenied($title = "Access Denied", $message = "You do not have 
     http_response_code(403);
     ?>
     <!DOCTYPE html>
-    <html lang="en" data-bs-theme="auto">
+    <html lang="en">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title><?= htmlspecialchars($title) ?> - Course Management System</title>
+        <script>document.documentElement.setAttribute('data-bs-theme', window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
         <link href="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     </head>
     <body>
