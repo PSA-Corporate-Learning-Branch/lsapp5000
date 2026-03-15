@@ -495,40 +495,47 @@ include 'includes/header.php';
                                     <input type="hidden" name="action" value="create_note">
                                     <div class="mb-3">
                                         <label for="note-text" class="form-label">Note</label>
-                                        <textarea name="Note" id="note-text" class="form-control" rows="4" required></textarea>
+                                        <textarea name="Note" id="note-text" class="form-control" rows="3" required></textarea>
                                     </div>
                                     <button type="submit" class="btn btn-success">Add Note</button>
                                 </form>
                             </div>
                         </details>
 
-                        <?php foreach ($notes as $index => $note) : ?>
-                        <div class="<?= $index > 0 ? 'border-top pt-3 mt-3' : 'mt-2' ?>">
-                            <div class="d-flex justify-content-between align-items-start mb-1">
-                                <?php if ($note['NotedBy']) : ?>
-                                    <strong><?= htmlspecialchars($note['NotedBy']) ?></strong>
-                                <?php else : ?>
-                                    <strong>Note</strong>
-                                <?php endif; ?>
-                                <small class="text-body-secondary">
-                                    <?= $note['Date'] ? date('M j, Y', strtotime($note['Date'])) : '' ?>
-                                </small>
-                            </div>
-                            <p class="mb-1"><?= nl2br(htmlspecialchars($note['Note'] ?? '')) ?></p>
-
-                            <?php if (isSuperUser()) : ?>
-                            <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                <input type="hidden" name="action" value="delete_note">
-                                <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['creqID']) ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                            </form>
-                            <?php endif; ?>
-                        </div>
-                        <?php endforeach; ?>
-
                         <?php if (count($notes) === 0) : ?>
                         <p class="text-body-secondary mb-0">No notes yet.</p>
+                        <?php else : ?>
+                        <div class="card">
+                            <div class="list-group list-group-flush">
+                                <?php foreach ($notes as $note) : ?>
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <div>
+                                            <?php if ($note['NotedBy']) : ?>
+                                                <strong><i class="bi bi-person-circle"></i> <?= htmlspecialchars($note['NotedBy']) ?></strong>
+                                            <?php else : ?>
+                                                <strong>Note</strong>
+                                            <?php endif; ?>
+                                            <small class="text-body-secondary ms-2">
+                                                <?= $note['Date'] ? date('M j, Y \a\t g:ia', strtotime($note['Date'])) : '' ?>
+                                            </small>
+                                        </div>
+                                        <?php if (isSuperUser()) : ?>
+                                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                            <input type="hidden" name="action" value="delete_note">
+                                            <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['creqID']) ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" aria-label="Delete note">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="text-body-secondary"><?= nl2br(htmlspecialchars($note['Note'] ?? '')) ?></div>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
                         <?php endif; ?>
                     </div>
                 </div>
