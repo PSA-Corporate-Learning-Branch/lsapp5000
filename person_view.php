@@ -152,11 +152,24 @@ $requestedCoursesStmt = $db->prepare("
 $requestedCoursesStmt->execute([$person['Name']]);
 $requestedCourses = $requestedCoursesStmt->fetchAll();
 
+// Get open course change requests assigned to this person
+$openChangesStmt = $db->prepare("
+    SELECT cc.*, c.CourseName
+    FROM courses_changes cc
+    LEFT JOIN courses c ON cc.courseid = c.CourseID
+    WHERE cc.assign_to = ?
+    AND cc.progress != 'Completed'
+    ORDER BY cc.urgent DESC, cc.date_created DESC
+");
+$openChangesStmt->execute([$idir]);
+$openChanges = $openChangesStmt->fetchAll();
+
 // Count statistics
 $courseCount = count($courses);
 $classCount = count($classes);
 $requestedClassCount = count($requestedClasses);
 $requestedCourseCount = count($requestedCourses);
+$openChangesCount = count($openChanges);
 
 require_once 'includes/header.php';
 ?>
@@ -337,6 +350,62 @@ require_once 'includes/header.php';
         </div>
 
         <div class="col-md-8">
+            <!-- Open Change Requests -->
+            <?php if (!empty($openChanges)) : ?>
+            <div class="card mb-4 border-warning-subtle">
+                <div class="card-header bg-warning-subtle">
+                    <h2 class="h5 mb-0"><i class="bi bi-exclamation-triangle"></i> Open Change Requests (<?= $openChangesCount ?>)</h2>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Course</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Progress</th>
+                                    <th scope="col">Created</th>
+                                    <th scope="col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($openChanges as $change) : ?>
+                                <tr>
+                                    <td><?= htmlspecialchars($change['CourseName'] ?? $change['courseid']) ?></td>
+                                    <td>
+                                        <?php if ($change['category']) : ?>
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($change['category']) ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php
+                                        $progressBg = match ($change['progress']) {
+                                            'In Progress' => 'primary',
+                                            'Under Review' => 'info',
+                                            default => 'secondary',
+                                        };
+                                        ?>
+                                        <span class="badge bg-<?= $progressBg ?>-subtle text-<?= $progressBg ?>-emphasis"><?= htmlspecialchars($change['progress']) ?></span>
+                                        <?php if ($change['urgent']) : ?>
+                                            <span class="badge bg-danger">Urgent</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?= $change['date_created'] ? date('M j, Y', strtotime($change['date_created'])) : '' ?>
+                                    </td>
+                                    <td>
+                                        <a href="<?= APP_BASE_PATH ?>/course-changes/view.php?id=<?= urlencode($change['changeid']) ?>"
+                                           class="btn btn-sm btn-outline-primary">View</a>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <!-- Associated Courses -->
             <?php if (!empty($courses)) : ?>
             <div class="card mb-4">
