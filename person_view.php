@@ -369,7 +369,13 @@ require_once 'includes/header.php';
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($openChanges as $change) : ?>
+                                <?php foreach ($openChanges as $change) :
+                                    $progressBg = match ($change['progress']) {
+                                        'In Progress' => 'primary',
+                                        'Under Review' => 'info',
+                                        default => 'secondary',
+                                    };
+                                ?>
                                 <tr>
                                     <td><?= htmlspecialchars($change['CourseName'] ?? $change['courseid']) ?></td>
                                     <td>
@@ -378,13 +384,6 @@ require_once 'includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <?php
-                                        $progressBg = match ($change['progress']) {
-                                            'In Progress' => 'primary',
-                                            'Under Review' => 'info',
-                                            default => 'secondary',
-                                        };
-                                        ?>
                                         <span class="badge bg-<?= $progressBg ?>-subtle text-<?= $progressBg ?>-emphasis"><?= htmlspecialchars($change['progress']) ?></span>
                                         <?php if ($change['urgent']) : ?>
                                             <span class="badge bg-danger">Urgent</span>
