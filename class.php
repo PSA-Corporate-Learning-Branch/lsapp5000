@@ -245,29 +245,6 @@ include 'includes/header.php';
                     <div class="col-6"><small class="text-body-secondary">Pending</small><br><strong><?= $class['PendingApproval'] ?? 0 ?></strong></div>
                 </div>
 
-                <?php if ($class['VenueName']) : ?>
-                <!-- Venue -->
-                <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Venue</h2>
-                <div class="mb-1"><strong><?= htmlspecialchars($class['VenueName']) ?></strong></div>
-                    <?php if ($class['Address']) : ?>
-                <div class="text-body-secondary small mb-1">
-                        <?= htmlspecialchars($class['Address']) ?><br>
-                        <?= htmlspecialchars($class['City'] ?? '') ?>, <?= htmlspecialchars($class['StateProvince'] ?? '') ?> <?= htmlspecialchars($class['ZIPPostal'] ?? '') ?>
-                </div>
-                    <?php endif; ?>
-                    <?php if ($class['ContactName']) : ?>
-                <div class="small mt-2">
-                        <?= htmlspecialchars($class['ContactName']) ?>
-                        <?php if ($class['BusinessPhone']) : ?>
-                        <br><?= htmlspecialchars($class['BusinessPhone']) ?>
-                        <?php endif; ?>
-                        <?php if ($class['VenueEmail']) : ?>
-                        <br><a href="mailto:<?= htmlspecialchars($class['VenueEmail']) ?>"><?= htmlspecialchars($class['VenueEmail']) ?></a>
-                        <?php endif; ?>
-                </div>
-                    <?php endif; ?>
-                <?php endif; ?>
-
                 <?php if (count($facilitators) > 0) : ?>
                 <!-- Facilitators -->
                 <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Facilitators</h2>
@@ -337,6 +314,30 @@ include 'includes/header.php';
                        class="btn btn-outline-primary">
                         Join Webinar
                     </a>
+                    <?php endif; ?>
+
+                    <?php if ($class['VenueName']) : ?>
+                    <div class="ms-auto p-3 bg-body-tertiary-subtle rounded" style="min-width: 250px;">
+                        <h2 class="h6 text-body-secondary text-uppercase mb-2">Venue</h2>
+                        <div class="mb-1"><strong><?= htmlspecialchars($class['VenueName']) ?></strong></div>
+                        <?php if ($class['Address']) : ?>
+                        <div class="text-body-secondary small mb-1">
+                            <?= htmlspecialchars($class['Address']) ?><br>
+                            <?= htmlspecialchars($class['City'] ?? '') ?>, <?= htmlspecialchars($class['StateProvince'] ?? '') ?> <?= htmlspecialchars($class['ZIPPostal'] ?? '') ?>
+                        </div>
+                        <?php endif; ?>
+                        <?php if ($class['ContactName']) : ?>
+                        <div class="small mt-2">
+                            <?= htmlspecialchars($class['ContactName']) ?>
+                            <?php if ($class['BusinessPhone']) : ?>
+                            <br><?= htmlspecialchars($class['BusinessPhone']) ?>
+                            <?php endif; ?>
+                            <?php if ($class['VenueEmail']) : ?>
+                            <br><a href="mailto:<?= htmlspecialchars($class['VenueEmail']) ?>"><?= htmlspecialchars($class['VenueEmail']) ?></a>
+                            <?php endif; ?>
+                        </div>
+                        <?php endif; ?>
+                    </div>
                     <?php endif; ?>
                 </div>
 
