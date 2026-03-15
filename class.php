@@ -223,6 +223,58 @@ include 'includes/header.php';
         <div class="row">
             <!-- Sidebar -->
             <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+                <!-- Notes -->
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">Notes
+                    <?php if (count($notes) > 0) : ?>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($notes) ?></span>
+                    <?php endif; ?>
+                </h2>
+
+                <details class="mb-2">
+                    <summary class="btn btn-sm btn-outline-success w-100">Add a note</summary>
+                    <div class="p-2 mt-2 border rounded">
+                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                            <input type="hidden" name="action" value="create_note">
+                            <div class="mb-2">
+                                <label for="note-text" class="form-label visually-hidden">Note</label>
+                                <textarea name="Note" id="note-text" class="form-control form-control-sm" rows="3" required placeholder="Write a note..."></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-success w-100">Add Note</button>
+                        </form>
+                    </div>
+                </details>
+
+                <?php foreach ($notes as $note) : ?>
+                <div class="mb-2 p-2 bg-body-secondary rounded small">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong>
+                            <?= htmlspecialchars($note['NotedBy'] ?: 'Note') ?>
+                        </strong>
+                        <?php if (isSuperUser()) : ?>
+                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                            <input type="hidden" name="action" value="delete_note">
+                            <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['creqID']) ?>">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete note">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                        <?php endif; ?>
+                    </div>
+                    <div class="text-body-secondary"><?= nl2br(htmlspecialchars($note['Note'] ?? '')) ?></div>
+                    <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
+                        <?= $note['Date'] ? date('M j, Y g:ia', strtotime($note['Date'])) : '' ?>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+
+                <?php if (count($notes) === 0) : ?>
+                <p class="text-body-secondary small mb-0">No notes yet.</p>
+                <?php endif; ?>
+
+                <hr>
+
                 <!-- Enrollment -->
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
                 <div class="d-flex justify-content-between align-items-center mb-1">
@@ -483,61 +535,6 @@ include 'includes/header.php';
                         <?php endif; ?>
                     </div>
 
-                    <!-- Notes -->
-                    <div class="col-lg-6 mb-4">
-                        <h2 class="h5 mb-3">Notes</h2>
-
-                        <details class="mb-3">
-                            <summary class="btn btn-sm btn-outline-success">Add a new note</summary>
-                            <div class="p-3 mt-2 border rounded">
-                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                    <input type="hidden" name="action" value="create_note">
-                                    <div class="mb-3">
-                                        <label for="note-text" class="form-label">Note</label>
-                                        <textarea name="Note" id="note-text" class="form-control" rows="3" required></textarea>
-                                    </div>
-                                    <button type="submit" class="btn btn-success">Add Note</button>
-                                </form>
-                            </div>
-                        </details>
-
-                        <?php if (count($notes) === 0) : ?>
-                        <p class="text-body-secondary mb-0">No notes yet.</p>
-                        <?php else : ?>
-                        <div class="card">
-                            <div class="list-group list-group-flush">
-                                <?php foreach ($notes as $note) : ?>
-                                <div class="list-group-item">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <div>
-                                            <?php if ($note['NotedBy']) : ?>
-                                                <strong><i class="bi bi-person-circle"></i> <?= htmlspecialchars($note['NotedBy']) ?></strong>
-                                            <?php else : ?>
-                                                <strong>Note</strong>
-                                            <?php endif; ?>
-                                            <small class="text-body-secondary ms-2">
-                                                <?= $note['Date'] ? date('M j, Y \a\t g:ia', strtotime($note['Date'])) : '' ?>
-                                            </small>
-                                        </div>
-                                        <?php if (isSuperUser()) : ?>
-                                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                            <input type="hidden" name="action" value="delete_note">
-                                            <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['creqID']) ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" aria-label="Delete note">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </form>
-                                        <?php endif; ?>
-                                    </div>
-                                    <div class="text-body-secondary"><?= nl2br(htmlspecialchars($note['Note'] ?? '')) ?></div>
-                                </div>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                        <?php endif; ?>
-                    </div>
                 </div>
             </div>
         </div>
