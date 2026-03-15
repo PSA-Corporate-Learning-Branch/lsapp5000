@@ -22,7 +22,8 @@ parameters:
         # $db is defined in db_connection.php which is included
         - '#Variable \$db might not be defined#'
 
-        # Constants defined in config.php
+        # Constants defined in config.php / config.local.php
+        - '#Constant APP_ENCRYPTION_KEY not found#'
         - '#Constant DATABASE_PATH not found#'
         - '#Constant STORAGE_DIR not found#'
         - '#Constant SYNC_DIR not found#'
