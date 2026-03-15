@@ -315,31 +315,31 @@ include 'includes/header.php';
                         Join Webinar
                     </a>
                     <?php endif; ?>
+                </div>
 
-                    <?php if ($class['VenueName']) : ?>
-                    <div class="ms-auto p-3 bg-body-tertiary-subtle rounded" style="min-width: 250px;">
-                        <h2 class="h6 text-body-secondary text-uppercase mb-2">Venue</h2>
-                        <div class="mb-1"><strong><?= htmlspecialchars($class['VenueName']) ?></strong></div>
-                        <?php if ($class['Address']) : ?>
-                        <div class="text-body-secondary small mb-1">
-                            <?= htmlspecialchars($class['Address']) ?><br>
-                            <?= htmlspecialchars($class['City'] ?? '') ?>, <?= htmlspecialchars($class['StateProvince'] ?? '') ?> <?= htmlspecialchars($class['ZIPPostal'] ?? '') ?>
-                        </div>
+                <?php if ($class['VenueName']) : ?>
+                <div class="mb-4 p-3 bg-body-tertiary-subtle rounded">
+                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Venue</h2>
+                    <div class="mb-1"><strong><?= htmlspecialchars($class['VenueName']) ?></strong></div>
+                    <?php if ($class['Address']) : ?>
+                    <div class="text-body-secondary small mb-1">
+                        <?= htmlspecialchars($class['Address']) ?><br>
+                        <?= htmlspecialchars($class['City'] ?? '') ?>, <?= htmlspecialchars($class['StateProvince'] ?? '') ?> <?= htmlspecialchars($class['ZIPPostal'] ?? '') ?>
+                    </div>
+                    <?php endif; ?>
+                    <?php if ($class['ContactName']) : ?>
+                    <div class="small mt-2">
+                        <?= htmlspecialchars($class['ContactName']) ?>
+                        <?php if ($class['BusinessPhone']) : ?>
+                        <br><?= htmlspecialchars($class['BusinessPhone']) ?>
                         <?php endif; ?>
-                        <?php if ($class['ContactName']) : ?>
-                        <div class="small mt-2">
-                            <?= htmlspecialchars($class['ContactName']) ?>
-                            <?php if ($class['BusinessPhone']) : ?>
-                            <br><?= htmlspecialchars($class['BusinessPhone']) ?>
-                            <?php endif; ?>
-                            <?php if ($class['VenueEmail']) : ?>
-                            <br><a href="mailto:<?= htmlspecialchars($class['VenueEmail']) ?>"><?= htmlspecialchars($class['VenueEmail']) ?></a>
-                            <?php endif; ?>
-                        </div>
+                        <?php if ($class['VenueEmail']) : ?>
+                        <br><a href="mailto:<?= htmlspecialchars($class['VenueEmail']) ?>"><?= htmlspecialchars($class['VenueEmail']) ?></a>
                         <?php endif; ?>
                     </div>
                     <?php endif; ?>
                 </div>
+                <?php endif; ?>
 
                 <?php if ($flashMessage) : ?>
                 <div class="alert alert-<?= htmlspecialchars($flashType) ?> mb-3" role="alert">
