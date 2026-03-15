@@ -200,9 +200,32 @@ require_once 'includes/header.php';
                         <dd class="col-sm-8"><?php echo htmlspecialchars($person['jobcode_desc']); ?></dd>
                         <?php endif; ?>
 
-                        <?php if (!empty($person['Role'])) : ?>
-                        <dt class="col-sm-4">Role</dt>
-                        <dd class="col-sm-8"><?php echo htmlspecialchars($person['Role']); ?></dd>
+                        <?php if (!empty($person['Role'])) :
+                            $teamStmt = $db->prepare("SELECT name FROM teams WHERE id = ?");
+                            $teamStmt->execute([$person['Role']]);
+                            $teamName = $teamStmt->fetchColumn();
+                        ?>
+                        <dt class="col-sm-4">Team</dt>
+                        <dd class="col-sm-8">
+                            <a href="<?= APP_BASE_PATH ?>/teams.php?team[]=<?= urlencode($person['Role']) ?>">
+                                <?= htmlspecialchars($teamName ?: $person['Role']) ?>
+                            </a>
+                        </dd>
+                        <?php endif; ?>
+
+                        <?php if (!empty($person['level1_program']) || !empty($person['level2_division']) || !empty($person['level3_branch'])) : ?>
+                        <dt class="col-sm-4">Organization</dt>
+                        <dd class="col-sm-8">
+                            <?php if (!empty($person['level3_branch'])) : ?>
+                                <?= htmlspecialchars($person['level3_branch']) ?>
+                            <?php endif; ?>
+                            <?php if (!empty($person['level2_division'])) : ?>
+                                <br><small class="text-body-secondary"><?= htmlspecialchars($person['level2_division']) ?></small>
+                            <?php endif; ?>
+                            <?php if (!empty($person['level1_program'])) : ?>
+                                <br><small class="text-body-secondary"><?= htmlspecialchars($person['level1_program']) ?></small>
+                            <?php endif; ?>
+                        </dd>
                         <?php endif; ?>
 
                         <dt class="col-sm-4">IDIR</dt>
