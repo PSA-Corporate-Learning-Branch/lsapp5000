@@ -126,7 +126,7 @@ $recentClasses = $db->query("
         </div>
 
         <div class="col-md-4 col-sm-6">
-            <a href="<?= $base ?>/upcoming_classes.php" class="card text-decoration-none">
+            <a href="<?= $base ?>/classes.php" class="card text-decoration-none">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>

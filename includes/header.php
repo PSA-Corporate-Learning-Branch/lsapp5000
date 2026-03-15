@@ -88,10 +88,10 @@ $base = APP_BASE_PATH;
                            href="<?= $base ?>/index.php">Dashboard</a>
                     </li>
                     <li class="nav-item">
-                        <?php $isClasses = basename($_SERVER['PHP_SELF']) === 'upcoming_classes.php'; ?>
+                        <?php $isClasses = basename($_SERVER['PHP_SELF']) === 'classes.php'; ?>
                         <a class="nav-link <?= $isClasses ? 'active' : '' ?>"
                            <?= $isClasses ? 'aria-current="page"' : '' ?>
-                           href="<?= $base ?>/upcoming_classes.php">Classes</a>
+                           href="<?= $base ?>/classes.php">Classes</a>
                     </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"

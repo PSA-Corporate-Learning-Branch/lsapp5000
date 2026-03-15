@@ -14,8 +14,8 @@
                        href="courses.php">Courses</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'upcoming_classes.php' ? 'active' : '' ?>" 
-                       href="upcoming_classes.php">Upcoming Classes</a>
+                    <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'classes.php' ? 'active' : '' ?>"
+                       href="classes.php">Classes</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'course_request.php' ? 'active' : '' ?>" 

@@ -8,7 +8,7 @@ requireAuth();
 $classId = $_GET['id'] ?? 0;
 
 if (!$classId) {
-    header('Location: upcoming_classes.php');
+    header('Location: classes.php');
     exit;
 }
 
@@ -154,7 +154,7 @@ $classStmt->execute([':id' => $classId]);
 $class = $classStmt->fetch();
 
 if (!$class) {
-    header('Location: upcoming_classes.php');
+    header('Location: classes.php');
     exit;
 }
 
@@ -422,7 +422,7 @@ include 'includes/header.php';
             <div class="col p-4">
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb mb-0 small">
-                        <li class="breadcrumb-item"><a href="upcoming_classes.php" class="text-decoration-none">Classes</a></li>
+                        <li class="breadcrumb-item"><a href="classes.php" class="text-decoration-none">Classes</a></li>
                         <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none"><?= htmlspecialchars($class['CourseShort'] ?: $class['CourseName']) ?></a></li>
                         <li class="breadcrumb-item active" aria-current="page">Detail</li>
                     </ol>
