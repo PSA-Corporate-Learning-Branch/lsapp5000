@@ -195,6 +195,11 @@ require_once 'includes/header.php';
                         <dd class="col-sm-8"><?php echo htmlspecialchars($person['Title']); ?></dd>
                         <?php endif; ?>
 
+                        <?php if (!empty($person['jobcode_desc'])) : ?>
+                        <dt class="col-sm-4">Classification</dt>
+                        <dd class="col-sm-8"><?php echo htmlspecialchars($person['jobcode_desc']); ?></dd>
+                        <?php endif; ?>
+
                         <?php if (!empty($person['Role'])) : ?>
                         <dt class="col-sm-4">Role</dt>
                         <dd class="col-sm-8"><?php echo htmlspecialchars($person['Role']); ?></dd>
