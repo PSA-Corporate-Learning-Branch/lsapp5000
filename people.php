@@ -164,6 +164,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $updStmt->execute([':by' => $currentIdir, ':id' => $requestId]);
 
                     $db->commit();
+
+                    // Send welcome + admin notification emails
+                    require_once __DIR__ . '/includes/email_service.php';
+                    $appUrl = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . APP_BASE_PATH . '/';
+                    triggerEmailEvent('account.created', [
+                        'user_name' => $request['name'],
+                        'user_idir' => $request['idir'],
+                        'user_email' => $request['email'],
+                        'user_title' => $request['title'] ?? '',
+                        'user_division' => $request['division'] ?? '',
+                        'user_branch' => $request['branch'] ?? '',
+                        'creation_method' => 'Manually approved by ' . $currentIdir,
+                        'submitter_email' => $request['email'],
+                        'profile_url' => $appUrl . 'person_view.php?id=' . urlencode($request['idir']),
+                        'app_url' => $appUrl,
+                    ], ['corporate.learning.admin@gov.bc.ca']);
+
                     $requestMessage = htmlspecialchars($request['name']) . ' has been approved and added to the system.';
                     $requestMessageType = 'success';
                 } catch (Exception $e) {

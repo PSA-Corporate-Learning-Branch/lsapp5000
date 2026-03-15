@@ -94,6 +94,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
 
             $db->commit();
 
+            // Send welcome + admin notification emails
+            require_once __DIR__ . '/includes/email_service.php';
+            $appUrl = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $base . '/';
+            triggerEmailEvent('account.created', [
+                'user_name' => $name,
+                'user_idir' => $username,
+                'user_email' => $email,
+                'user_title' => $title,
+                'user_division' => $division,
+                'user_branch' => $branch,
+                'creation_method' => 'Auto-approved (Corporate Learning)',
+                'submitter_email' => $email,
+                'profile_url' => $appUrl . 'person_view.php?id=' . urlencode($username),
+                'app_url' => $appUrl,
+            ], ['corporate.learning.admin@gov.bc.ca']);
+
             // Clear session so it re-authenticates with the new people record
             session_destroy();
             session_start();
@@ -124,6 +140,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 ':branch' => $branch,
                 ':api_json' => $apiJson,
             ]);
+
+            // Send confirmation + admin notification emails
+            require_once __DIR__ . '/includes/email_service.php';
+            $appUrl = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $base . '/';
+            triggerEmailEvent('account.requested', [
+                'user_name' => $name,
+                'user_idir' => $username,
+                'user_email' => $email,
+                'user_title' => $title,
+                'user_division' => $division,
+                'user_branch' => $branch,
+                'submitter_email' => $email,
+                'review_url' => $appUrl . 'people.php',
+            ], ['corporate.learning.admin@gov.bc.ca']);
 
             // Reload the existing request to show the pending state
             $stmt = $db->prepare("SELECT * FROM access_requests WHERE idir = :idir LIMIT 1");
