@@ -1,8 +1,9 @@
 <?php
 
 /**
- * Newsletter Subscription Dashboard
+ * Newsletter/One-off Email Dashboard
  * View subscribers, manage subscriptions, and export data.
+ * Uses the standard sidebar + main content layout.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
@@ -75,6 +76,13 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
 $message = '';
 $messageType = '';
+
+// Pick up flash message
+if (isset($_SESSION['settings_message'])) {
+    $message = $_SESSION['settings_message'];
+    $messageType = $_SESSION['settings_message_type'] ?? 'info';
+    unset($_SESSION['settings_message'], $_SESSION['settings_message_type']);
+}
 
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -191,216 +199,225 @@ $syncStmt = $nlDb->prepare("SELECT created_at, records_processed FROM last_sync 
 $syncStmt->execute([$newsletterId]);
 $lastSync = $syncStmt->fetch();
 
-$page_title = htmlspecialchars($newsletter['name']) . ($isOneOff ? ' — Recipients' : ' — Subscriptions');
+$recipientLabel = $isOneOff ? 'Recipients' : 'Subscribers';
+$page_title = htmlspecialchars($newsletter['name']) . ' — ' . $recipientLabel;
 include __DIR__ . '/../includes/header.php';
 ?>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+                <h2 class="h5 mb-4">Filters</h2>
 
-<div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Newsletters</a></li>
-            <li class="breadcrumb-item active"><?= htmlspecialchars($newsletter['name']) ?></li>
-        </ol>
-    </nav>
+                <form method="get">
+                    <input type="hidden" name="newsletter_id" value="<?= $newsletterId ?>">
 
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <h1 class="h4 mb-0"><?= htmlspecialchars($newsletter['name']) ?></h1>
-        <div class="d-flex gap-2">
-            <?php if (!$isOneOff && !empty($newsletter['form_id'])) : ?>
-                <a href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Sync</a>
-            <?php endif; ?>
-            <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-primary"><i class="bi bi-envelope"></i> Send</a>
-        </div>
-    </div>
+                    <div class="mb-4">
+                        <label for="search" class="form-label">Search Email</label>
+                        <input type="search" class="form-control" id="search" name="search"
+                               value="<?= htmlspecialchars($searchQuery) ?>" placeholder="Search...">
+                    </div>
 
-    <?php if (!$isOneOff && $lastSync) : ?>
-        <p class="text-body-secondary small">Last sync: <?= date('M j, Y H:i', strtotime($lastSync['created_at'])) ?> (<?= $lastSync['records_processed'] ?> records)</p>
-    <?php elseif (!$isOneOff && !empty($newsletter['form_id'])) : ?>
-        <p class="text-body-secondary small">No sync history — <a href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $newsletterId ?>">run your first sync</a></p>
-    <?php endif; ?>
+                    <div class="mb-4">
+                        <label for="status" class="form-label">Status</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active</option>
+                            <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>All</option>
+                            <option value="unsubscribed" <?= $statusFilter === 'unsubscribed' ? 'selected' : '' ?>>Unsubscribed</option>
+                        </select>
+                    </div>
 
-    <?php if ($message) : ?>
-        <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible" role="alert">
-            <?= htmlspecialchars($message) ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    <?php endif; ?>
+                    <div class="d-grid gap-2 mb-4">
+                        <button type="submit" class="btn btn-primary">Apply Filters</button>
+                        <a href="?newsletter_id=<?= $newsletterId ?>" class="btn btn-outline-secondary">Clear All</a>
+                    </div>
+                </form>
 
-    <!-- Stats -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card bg-body-tertiary-subtle"><div class="card-body text-center">
-                <p class="h3 mb-0"><?= $totalCount ?></p><p class="small text-body-secondary mb-0">Total</p>
-            </div></div>
-        </div>
-        <div class="col-md-3">
-            <div class="card bg-success-subtle"><div class="card-body text-center">
-                <p class="h3 mb-0"><?= $stats['active'] ?? 0 ?></p><p class="small text-body-secondary mb-0">Active</p>
-            </div></div>
-        </div>
-        <div class="col-md-3">
-            <div class="card bg-danger-subtle"><div class="card-body text-center">
-                <p class="h3 mb-0"><?= $stats['unsubscribed'] ?? 0 ?></p><p class="small text-body-secondary mb-0">Unsubscribed</p>
-            </div></div>
-        </div>
-        <div class="col-md-3">
-            <div class="card bg-info-subtle"><div class="card-body text-center">
-                <p class="h3 mb-0"><?= $totalCount > 0 ? round((($stats['active'] ?? 0) / $totalCount) * 100, 1) : 0 ?>%</p><p class="small text-body-secondary mb-0">Active Rate</p>
-            </div></div>
-        </div>
-    </div>
+                <hr>
 
-    <!-- Filters & Export -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="get" class="row g-3 align-items-end">
-                <input type="hidden" name="newsletter_id" value="<?= $newsletterId ?>">
-                <div class="col-md-3">
-                    <label for="status" class="form-label small">Status</label>
-                    <select name="status" id="status" class="form-select">
-                        <option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active</option>
-                        <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>All</option>
-                        <option value="unsubscribed" <?= $statusFilter === 'unsubscribed' ? 'selected' : '' ?>>Unsubscribed</option>
-                    </select>
+                <!-- Stats -->
+                <h2 class="h6 mb-3">Statistics</h2>
+                <ul class="list-group list-group-flush mb-4">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Active <span class="badge bg-success rounded-pill"><?= $stats['active'] ?? 0 ?></span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Unsubscribed <span class="badge bg-secondary rounded-pill"><?= $stats['unsubscribed'] ?? 0 ?></span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Total <span class="badge bg-primary rounded-pill"><?= $totalCount ?></span>
+                    </li>
+                </ul>
+
+                <hr>
+
+                <!-- Add subscriber -->
+                <h2 class="h6 mb-3">Add <?= $isOneOff ? 'Recipient' : 'Subscriber' ?></h2>
+                <form method="post" class="mb-3">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="add_subscriber">
+                    <div class="input-group mb-2">
+                        <label for="add-email" class="visually-hidden">Email</label>
+                        <input type="email" id="add-email" name="email" class="form-control form-control-sm" placeholder="email@example.com" required>
+                        <button type="submit" class="btn btn-sm btn-primary">Add</button>
+                    </div>
+                </form>
+                <a href="<?= $base ?>/newsletters/import_csv.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-outline-success btn-sm w-100 mb-3">
+                    <i class="bi bi-upload"></i> Import CSV
+                </a>
+                <a href="?newsletter_id=<?= $newsletterId ?>&amp;export=csv&amp;status=<?= urlencode($statusFilter) ?>&amp;search=<?= urlencode($searchQuery) ?>"
+                   class="btn btn-outline-secondary btn-sm w-100">
+                    <i class="bi bi-download"></i> Export CSV (<?= count($subscriptions) ?>)
+                </a>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-md-9 p-4">
+                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <nav aria-label="breadcrumb" class="mb-1">
+                                <ol class="breadcrumb mb-0 small">
+                                    <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Emailer</a></li>
+                                    <li class="breadcrumb-item active"><?= htmlspecialchars($newsletter['name']) ?></li>
+                                </ol>
+                            </nav>
+                            <h1 class="mb-1"><?= htmlspecialchars($newsletter['name']) ?></h1>
+                            <p class="text-body-secondary mb-0">
+                                <?= $recipientLabel ?>
+                                <?php if (!$isOneOff && $lastSync) : ?>
+                                    &bull; Last sync: <?= date('M j H:i', strtotime($lastSync['created_at'])) ?>
+                                <?php endif; ?>
+                            </p>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <?php if (!$isOneOff && !empty($newsletter['form_id'])) : ?>
+                                <a href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Sync</a>
+                            <?php endif; ?>
+                            <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-primary"><i class="bi bi-envelope"></i> <?= $isOneOff ? 'Compose & Send' : 'Send' ?></a>
+                            <?php if (isSuperUser()) : ?>
+                                <a href="<?= $base ?>/newsletters/newsletter_edit.php?id=<?= $newsletterId ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Edit</a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                 </div>
-                <div class="col-md-4">
-                    <label for="search" class="form-label small">Search Email</label>
-                    <input type="search" name="search" id="search" class="form-control" placeholder="Search..." value="<?= htmlspecialchars($searchQuery) ?>">
-                </div>
-                <div class="col-md-5">
-                    <button type="submit" class="btn btn-primary">Filter</button>
-                    <?php if ($statusFilter !== 'active' || $searchQuery) : ?>
-                        <a href="?newsletter_id=<?= $newsletterId ?>" class="btn btn-outline-secondary">Clear</a>
-                    <?php endif; ?>
-                    <a href="?newsletter_id=<?= $newsletterId ?>&amp;export=csv&amp;status=<?= urlencode($statusFilter) ?>&amp;search=<?= urlencode($searchQuery) ?>"
-                       class="btn btn-outline-success"><i class="bi bi-download"></i> Export CSV (<?= count($subscriptions) ?>)</a>
-                </div>
-            </form>
-        </div>
-    </div>
 
-    <div class="row g-4">
-        <!-- Subscribers Table -->
-        <div class="col-lg-7">
-            <div class="card">
-                <div class="card-header"><h2 class="h5 mb-0">Subscriptions</h2></div>
-                <div class="card-body p-0">
-                    <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
-                        <table class="table table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Email</th>
-                                    <th scope="col">Status</th>
-                                    <th scope="col">Subscribed</th>
-                                    <th scope="col">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if (empty($subscriptions)) : ?>
-                                    <tr><td colspan="4" class="text-center text-body-secondary py-4">No subscriptions found</td></tr>
-                                <?php else : ?>
-                                    <?php foreach ($subscriptions as $sub) : ?>
+                <?php if ($message) : ?>
+                    <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible" role="alert">
+                        <?= htmlspecialchars($message) ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <?php endif; ?>
+
+                <!-- Recent Campaigns -->
+                <?php if (!empty($recentCampaigns)) : ?>
+                <div class="card mb-4" style="overflow: visible;">
+                    <div class="card-header"><h2 class="h5 mb-0"><?= $isOneOff ? 'Send History' : 'Recent Campaigns' ?></h2></div>
+                    <div class="card-body p-0" style="overflow: visible;">
+                        <div class="table-responsive" style="overflow: visible;">
+                            <table class="table table-hover mb-0">
+                                <thead>
                                     <tr>
-                                        <td><?= htmlspecialchars($sub['email']) ?></td>
-                                        <td><span class="badge bg-<?= $sub['status'] === 'active' ? 'success' : 'secondary' ?>"><?= ucfirst($sub['status']) ?></span></td>
-                                        <td class="small"><?= date('M j, Y', strtotime($sub['created_at'])) ?></td>
+                                        <th scope="col">Subject</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Recipients</th>
+                                        <th scope="col">Sent</th>
+                                        <th scope="col">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($recentCampaigns as $c) :
+                                        $pStatus = $c['processing_status'] ?? $c['status'];
+                                        $bg = match ($pStatus) {
+                                            'completed', 'sent' => 'success',
+                                            'failed' => 'danger',
+                                            'paused' => 'warning',
+                                            default => 'secondary',
+                                        };
+                                    ?>
+                                    <tr>
+                                        <td><strong><?= htmlspecialchars($c['subject']) ?></strong></td>
                                         <td>
-                                            <?php if ($sub['status'] === 'active') : ?>
-                                                <form method="post" class="d-inline">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="unsubscribe">
-                                                    <input type="hidden" name="email" value="<?= htmlspecialchars($sub['email']) ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Unsub</button>
-                                                </form>
-                                            <?php else : ?>
-                                                <form method="post" class="d-inline">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="add_subscriber">
-                                                    <input type="hidden" name="email" value="<?= htmlspecialchars($sub['email']) ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-primary">Reactivate</button>
-                                                </form>
+                                            <span class="badge bg-<?= $bg ?>-subtle text-<?= $bg ?>-emphasis"><?= ucfirst($pStatus) ?></span>
+                                            <?php if ($c['failed_count'] > 0) : ?>
+                                                <span class="badge bg-danger"><?= $c['failed_count'] ?> failed</span>
                                             <?php endif; ?>
-                                            <?php if (isSuperUser()) : ?>
-                                                <form method="post" class="d-inline ms-1">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="delete">
-                                                    <input type="hidden" name="email" value="<?= htmlspecialchars($sub['email']) ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" aria-label="Delete"><i class="bi bi-trash"></i></button>
-                                                </form>
-                                            <?php endif; ?>
+                                        </td>
+                                        <td><?= $c['sent_to_count'] ?></td>
+                                        <td><?= $c['sent_at'] ? date('M j, Y', strtotime($c['sent_at'])) : '—' ?></td>
+                                        <td>
+                                            <a href="<?= $base ?>/newsletters/campaign_monitor.php?campaign_id=<?= $c['id'] ?>" class="btn btn-sm btn-outline-primary">
+                                                <?= in_array($pStatus, ['pending', 'processing', 'paused']) ? 'Monitor' : 'Details' ?>
+                                            </a>
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Right column: campaigns + manual management -->
-        <div class="col-lg-5">
-            <?php if (!empty($recentCampaigns)) : ?>
-            <div class="card mb-4">
-                <div class="card-header"><h2 class="h5 mb-0">Recent Campaigns</h2></div>
-                <div class="list-group list-group-flush">
-                    <?php foreach ($recentCampaigns as $c) : ?>
-                    <div class="list-group-item">
-                        <div class="d-flex justify-content-between align-items-start">
-                            <strong class="small"><?= htmlspecialchars($c['subject']) ?></strong>
-                            <?php
-                            $pStatus = $c['processing_status'] ?? $c['status'];
-                            $bg = match ($pStatus) {
-                                'completed', 'sent' => 'success',
-                                'failed' => 'danger',
-                                'paused' => 'warning',
-                                default => 'secondary',
-                            };
-    ?>
-                            <span class="badge bg-<?= $bg ?>-subtle text-<?= $bg ?>-emphasis"><?= ucfirst($pStatus) ?></span>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center">
-                            <small class="text-body-secondary">
-                                <?= $c['sent_at'] ? date('M j, Y', strtotime($c['sent_at'])) : '' ?>
-                                &bull; <?= $c['sent_to_count'] ?> recipients
-                                <?php if ($c['failed_count'] > 0) : ?>
-                                    &bull; <span class="text-danger"><?= $c['failed_count'] ?> failed</span>
-                                <?php endif; ?>
-                            </small>
-                            <a href="<?= $base ?>/newsletters/campaign_monitor.php?campaign_id=<?= $c['id'] ?>" class="btn btn-sm btn-outline-primary">
-                                <?= in_array($pStatus, ['pending', 'processing', 'paused']) ? '<i class="bi bi-play-circle"></i> Monitor' : '<i class="bi bi-bar-chart"></i> Details' ?>
-                            </a>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
-                    <?php endforeach; ?>
                 </div>
-            </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
-            <div class="card">
-                <div class="card-header"><h2 class="h5 mb-0">Add Subscribers</h2></div>
-                <div class="card-body">
-                    <form method="post" class="mb-3">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="action" value="add_subscriber">
-                        <label for="add-email" class="form-label small">Add individually</label>
-                        <div class="input-group">
-                            <input type="email" id="add-email" name="email" class="form-control" placeholder="subscriber@example.com" required>
-                            <button type="submit" class="btn btn-primary">Add</button>
+                <!-- Subscribers Table -->
+                <div class="card bg-body-tertiary-subtle" style="overflow: visible;">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0"><?= $recipientLabel ?> <span class="text-body-secondary fw-normal">(<?= count($subscriptions) ?>)</span></h2>
+                    </div>
+                    <div class="card-body p-0" style="overflow: visible;">
+                        <div class="table-responsive" style="overflow: visible;">
+                            <table class="table table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Email</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Added</th>
+                                        <th scope="col">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (empty($subscriptions)) : ?>
+                                        <tr><td colspan="4" class="text-center text-body-secondary py-4">No <?= strtolower($recipientLabel) ?> found</td></tr>
+                                    <?php else : ?>
+                                        <?php foreach ($subscriptions as $sub) : ?>
+                                        <tr>
+                                            <td><?= htmlspecialchars($sub['email']) ?></td>
+                                            <td><span class="badge bg-<?= $sub['status'] === 'active' ? 'success' : 'secondary' ?>"><?= ucfirst($sub['status']) ?></span></td>
+                                            <td class="small"><?= date('M j, Y', strtotime($sub['created_at'])) ?></td>
+                                            <td>
+                                                <?php if ($sub['status'] === 'active') : ?>
+                                                    <form method="post" class="d-inline">
+                                                        <?= csrfField() ?>
+                                                        <input type="hidden" name="action" value="unsubscribe">
+                                                        <input type="hidden" name="email" value="<?= htmlspecialchars($sub['email']) ?>">
+                                                        <button type="submit" class="btn btn-sm btn-outline-secondary">Remove</button>
+                                                    </form>
+                                                <?php else : ?>
+                                                    <form method="post" class="d-inline">
+                                                        <?= csrfField() ?>
+                                                        <input type="hidden" name="action" value="add_subscriber">
+                                                        <input type="hidden" name="email" value="<?= htmlspecialchars($sub['email']) ?>">
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary">Reactivate</button>
+                                                    </form>
+                                                <?php endif; ?>
+                                                <?php if (isSuperUser()) : ?>
+                                                    <form method="post" class="d-inline ms-1">
+                                                        <?= csrfField() ?>
+                                                        <input type="hidden" name="action" value="delete">
+                                                        <input type="hidden" name="email" value="<?= htmlspecialchars($sub['email']) ?>">
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" aria-label="Delete"><i class="bi bi-trash"></i></button>
+                                                    </form>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
                         </div>
-                    </form>
-                    <hr>
-                    <label class="form-label small">Bulk import</label>
-                    <div>
-                        <a href="<?= $base ?>/newsletters/import_csv.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-outline-success w-100">
-                            <i class="bi bi-upload"></i> Import from CSV
-                        </a>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
-
 <?php include __DIR__ . '/../includes/footer.php'; ?>
