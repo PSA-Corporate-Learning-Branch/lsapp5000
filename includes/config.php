@@ -127,6 +127,16 @@ if (!defined('UPLOADS_DIR')) {
 }
 
 /**
+ * NEWSLETTER_DB_PATH: Full path to the newsletter SQLite database file
+ *
+ * Kept separate from the main database to avoid lock contention
+ * with the email queue processor (cron).
+ */
+if (!defined('NEWSLETTER_DB_PATH')) {
+    define('NEWSLETTER_DB_PATH', normalizePath(STORAGE_DIR . 'newsletters.db'));
+}
+
+/**
  * IMPORT_DATA_DIR: Directory containing source CSV/JSON files for initial database import
  *
  * This is typically within the project directory and contains the seed data.

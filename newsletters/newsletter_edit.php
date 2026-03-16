@@ -1,0 +1,256 @@
+<?php
+
+/**
+ * Newsletter Configuration Editor
+ * Create or edit newsletter configurations including CHEFs API credentials.
+ */
+
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/newsletter_db.php';
+require_once __DIR__ . '/../includes/app_settings.php';
+
+requireAuth(true);
+
+$base = APP_BASE_PATH;
+$nlDb = getNewsletterDb();
+
+$newsletter = null;
+$newsletterId = isset($_GET['id']) ? (int)$_GET['id'] : null;
+
+// Load existing newsletter if editing
+if ($newsletterId) {
+    $stmt = $nlDb->prepare("SELECT * FROM newsletters WHERE id = ?");
+    $stmt->execute([$newsletterId]);
+    $newsletter = $stmt->fetch();
+
+    if (!$newsletter) {
+        header('Location: ' . $base . '/newsletters/');
+        exit;
+    }
+
+    // Decrypt password for display
+    if (!empty($newsletter['api_password']) && isEncryptionConfigured()) {
+        $newsletter['api_password_decrypted'] = decryptValue($newsletter['api_password']) ?: $newsletter['api_password'];
+    }
+}
+
+$message = '';
+$messageType = '';
+
+// Handle form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCSRFToken();
+
+    try {
+        $name = trim($_POST['name'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $formId = trim($_POST['form_id'] ?? '') ?: null;
+        $apiUsername = trim($_POST['api_username'] ?? '') ?: null;
+        $apiPassword = trim($_POST['api_password'] ?? '') ?: null;
+        $apiUrl = trim($_POST['api_url'] ?? '') ?: 'https://submit.digital.gov.bc.ca/app/api/v1/forms';
+        $trackingUrl = trim($_POST['tracking_url'] ?? '') ?: null;
+
+        if (empty($name)) {
+            throw new Exception('Newsletter name is required.');
+        }
+
+        if ($formId && !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i', $formId)) {
+            throw new Exception('Form ID must be a valid UUID format.');
+        }
+
+        $hasAnyApi = $formId || $apiUsername || $apiPassword;
+        if ($hasAnyApi && (!$formId || !$apiUsername || !$apiPassword)) {
+            throw new Exception('If using form API sync, all API fields (Form ID, Username, Password) are required.');
+        }
+
+        // Encrypt password
+        $encryptedPassword = null;
+        if ($apiPassword && isEncryptionConfigured()) {
+            $encryptedPassword = encryptValue($apiPassword);
+        } elseif ($apiPassword) {
+            $encryptedPassword = $apiPassword; // Store plaintext if no encryption configured
+        }
+
+        if ($newsletterId) {
+            $stmt = $nlDb->prepare("
+                UPDATE newsletters SET name = ?, description = ?, form_id = ?, api_username = ?,
+                    api_password = ?, api_url = ?, tracking_url = ?, updated_at = datetime('now')
+                WHERE id = ?
+            ");
+            $stmt->execute([$name, $description, $formId, $apiUsername, $encryptedPassword, $apiUrl, $trackingUrl, $newsletterId]);
+            $message = 'Newsletter updated.';
+        } else {
+            if ($formId) {
+                $checkStmt = $nlDb->prepare("SELECT id FROM newsletters WHERE form_id = ?");
+                $checkStmt->execute([$formId]);
+                if ($checkStmt->fetch()) {
+                    throw new Exception('A newsletter with this Form ID already exists.');
+                }
+            }
+
+            $stmt = $nlDb->prepare("
+                INSERT INTO newsletters (name, description, form_id, api_username, api_password, api_url, tracking_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stmt->execute([$name, $description, $formId, $apiUsername, $encryptedPassword, $apiUrl, $trackingUrl]);
+            $newsletterId = $nlDb->lastInsertId();
+            $message = 'Newsletter created.';
+        }
+        $messageType = 'success';
+
+        // Test connection if requested
+        if (isset($_POST['test_connection']) && $formId && $apiUsername && $apiPassword) {
+            $testUrl = $apiUrl . '/' . $formId . '/export?format=json&type=submissions';
+            $context = stream_context_create([
+                'http' => [
+                    'header' => 'Authorization: Basic ' . base64_encode("$apiUsername:$apiPassword"),
+                    'timeout' => 10,
+                ],
+            ]);
+            $response = @file_get_contents($testUrl, false, $context);
+            if ($response === false) {
+                $message .= ' Warning: Could not connect to API with provided credentials.';
+                $messageType = 'warning';
+            } else {
+                $message .= ' API connection test successful.';
+            }
+        }
+
+        if ($messageType === 'success' && !isset($_POST['test_connection'])) {
+            header('Location: ' . $base . '/newsletters/');
+            exit;
+        }
+    } catch (Exception $e) {
+        $message = $e->getMessage();
+        $messageType = 'danger';
+    }
+}
+
+$pageTitle = $newsletterId ? 'Edit Newsletter' : 'Add Newsletter';
+$page_title = $pageTitle;
+include __DIR__ . '/../includes/header.php';
+?>
+
+<div class="container-fluid mt-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Newsletters</a></li>
+            <li class="breadcrumb-item active"><?= $pageTitle ?></li>
+        </ol>
+    </nav>
+
+    <?php if ($message) : ?>
+        <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible" role="alert">
+            <?= htmlspecialchars($message) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    <?php endif; ?>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h1 class="h5 mb-0"><?= $pageTitle ?></h1>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        <?= csrfField() ?>
+
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Newsletter Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="name" name="name"
+                                   value="<?= htmlspecialchars($_POST['name'] ?? $newsletter['name'] ?? '') ?>" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description</label>
+                            <textarea class="form-control" id="description" name="description" rows="2"><?= htmlspecialchars($_POST['description'] ?? $newsletter['description'] ?? '') ?></textarea>
+                        </div>
+
+                        <hr>
+                        <h2 class="h6">API Configuration <span class="text-body-secondary">(optional &mdash; for automated CHEFs sync)</span></h2>
+                        <p class="text-body-secondary small">Leave empty to import subscribers manually via CSV.</p>
+
+                        <div class="mb-3">
+                            <label for="form_id" class="form-label">Form ID</label>
+                            <input type="text" class="form-control font-monospace" id="form_id" name="form_id"
+                                   value="<?= htmlspecialchars($_POST['form_id'] ?? $newsletter['form_id'] ?? '') ?>"
+                                   placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                                   pattern="[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}">
+                            <div class="form-text">The UUID of the form in BC Gov Digital Forms (CHEFs).</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="api_username" class="form-label">API Username</label>
+                            <input type="text" class="form-control font-monospace" id="api_username" name="api_username"
+                                   value="<?= htmlspecialchars($_POST['api_username'] ?? $newsletter['api_username'] ?? '') ?>"
+                                   autocomplete="username">
+                            <div class="form-text">Often the same as the Form ID.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="api_password" class="form-label">API Password</label>
+                            <input type="password" class="form-control font-monospace" id="api_password" name="api_password"
+                                   value="<?= htmlspecialchars($_POST['api_password'] ?? $newsletter['api_password_decrypted'] ?? '') ?>"
+                                   autocomplete="current-password">
+                            <div class="form-text">Encrypted before storage.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="api_url" class="form-label">API Base URL</label>
+                            <input type="url" class="form-control font-monospace" id="api_url" name="api_url"
+                                   value="<?= htmlspecialchars($_POST['api_url'] ?? $newsletter['api_url'] ?? 'https://submit.digital.gov.bc.ca/app/api/v1/forms') ?>">
+                            <div class="form-text">Leave default unless using a different endpoint.</div>
+                        </div>
+
+                        <hr>
+                        <h2 class="h6">Email Tracking <span class="text-body-secondary">(optional)</span></h2>
+
+                        <div class="mb-3">
+                            <label for="tracking_url" class="form-label">Tracking Pixel URL</label>
+                            <input type="url" class="form-control font-monospace" id="tracking_url" name="tracking_url"
+                                   value="<?= htmlspecialchars($_POST['tracking_url'] ?? $newsletter['tracking_url'] ?? '') ?>"
+                                   placeholder="https://your-server.com/track.php">
+                            <div class="form-text">Leave blank to disable open tracking.</div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <?= $newsletterId ? 'Update Newsletter' : 'Create Newsletter' ?>
+                            </button>
+                            <button type="submit" name="test_connection" value="1" class="btn btn-outline-secondary">
+                                Test Connection
+                            </button>
+                            <a href="<?= $base ?>/newsletters/" class="btn btn-outline-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card bg-info-subtle">
+                <div class="card-body">
+                    <h2 class="h6">Configuration Help</h2>
+                    <p class="small"><strong>Two ways to manage subscribers:</strong></p>
+                    <ol class="small">
+                        <li><strong>Form API Sync:</strong> Provide Form ID and API credentials to auto-sync from CHEFs.</li>
+                        <li><strong>CSV Import:</strong> Skip API fields and import subscribers manually.</li>
+                    </ol>
+                    <p class="small mb-0">All API fields are required if using sync. The API password is encrypted before storage.</p>
+                </div>
+            </div>
+
+            <?php if ($newsletterId) : ?>
+            <div class="card bg-warning-subtle mt-3">
+                <div class="card-body">
+                    <h2 class="h6">Important</h2>
+                    <p class="small mb-0">Changing the Form ID or API credentials will affect the ability to sync subscriptions. Verify new credentials are correct before saving.</p>
+                </div>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>
