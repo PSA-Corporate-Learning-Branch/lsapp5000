@@ -109,9 +109,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $nlDb->commit();
 
-                $_SESSION['settings_message'] = count($activeSubscribers) . ' emails queued for delivery. Process with the queue processor.';
-                $_SESSION['settings_message_type'] = 'success';
-                header('Location: ' . $base . '/newsletters/newsletter_dashboard.php?newsletter_id=' . $newsletterId);
+                // Redirect to campaign monitor with auto-start
+                header('Location: ' . $base . '/newsletters/campaign_monitor.php?campaign_id=' . $campaignId . '&start=1');
                 exit;
             } catch (Exception $e) {
                 $nlDb->rollBack();
