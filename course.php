@@ -160,24 +160,21 @@ include 'includes/header.php';
             <h2 class="h6 text-body-secondary text-uppercase mb-2">Course Identity</h2>
             <table class="table table-sm table-borderless mb-0">
                 <tbody>
-                    <tr><th scope="row" class="text-body-secondary small ps-0" style="width:40%">Course ID</th><td class="small"><code><?= htmlspecialchars($courseId) ?></code></td></tr>
+                    <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Course ID</th><td class="small"><code><?= htmlspecialchars($courseId) ?></code></td></tr>
                     <?php if ($course['ItemCode']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Item Code</th><td class="small"><?= htmlspecialchars($course['ItemCode']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Item Code</th><td class="small"><?= htmlspecialchars($course['ItemCode']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['ELMCourseID']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">ELM Course ID</th><td class="small"><code><?= htmlspecialchars($course['ELMCourseID']) ?></code></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">ELM Course ID</th><td class="small"><code><?= htmlspecialchars($course['ELMCourseID']) ?></code></td></tr>
                     <?php endif; ?>
                     <?php if ($course['CourseNameSlug']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Slug</th><td class="small"><code><?= htmlspecialchars($course['CourseNameSlug']) ?></code></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Slug</th><td class="small"><code><?= htmlspecialchars($course['CourseNameSlug']) ?></code></td></tr>
                     <?php endif; ?>
                     <?php if ($course['Category']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Category</th><td class="small"><?= htmlspecialchars($course['Category']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($platformDisplay) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Platform</th><td class="small"><?= htmlspecialchars($platformDisplay) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Category</th><td class="small"><?= htmlspecialchars($course['Category']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['Levels']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Level</th><td class="small"><?= htmlspecialchars($course['Levels']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Level</th><td class="small"><?= htmlspecialchars($course['Levels']) ?></td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -188,19 +185,19 @@ include 'includes/header.php';
             <table class="table table-sm table-borderless mb-0">
                 <tbody>
                     <?php if ($course['ClassDays']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0" style="width:40%">Duration</th><td class="small"><?= htmlspecialchars($course['ClassDays']) ?> day(s)</td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Duration</th><td class="small"><?= htmlspecialchars($course['ClassDays']) ?> day(s)</td></tr>
                     <?php endif; ?>
                     <?php if ($course['StartTime'] || $course['EndTime']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Times</th><td class="small"><?= htmlspecialchars($course['StartTime'] ?? '') ?> &ndash; <?= htmlspecialchars($course['EndTime'] ?? '') ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Times</th><td class="small"><?= htmlspecialchars($course['StartTime'] ?? '') ?> &ndash; <?= htmlspecialchars($course['EndTime'] ?? '') ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['ClassTimes'] && $course['ClassTimes'] !== ($course['StartTime'] . ' - ' . $course['EndTime'])) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Class Times</th><td class="small"><?= htmlspecialchars($course['ClassTimes']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Class Times</th><td class="small"><?= htmlspecialchars($course['ClassTimes']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['MinEnroll'] || $course['MaxEnroll']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Enrollment</th><td class="small"><?= (int)($course['MinEnroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['MaxEnroll'] ?? 0) ?: '?' ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Enrollment</th><td class="small"><?= (int)($course['MinEnroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['MaxEnroll'] ?? 0) ?: '?' ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['MinMax'] && $course['MinMax'] !== ($course['MinEnroll'] . '/' . $course['MaxEnroll'])) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Min/Max</th><td class="small"><?= htmlspecialchars($course['MinMax']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Min/Max</th><td class="small"><?= htmlspecialchars($course['MinMax']) ?></td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -212,28 +209,28 @@ include 'includes/header.php';
             <table class="table table-sm table-borderless mb-0">
                 <tbody>
                     <?php if ($course['CourseOwner']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0" style="width:40%">Steward</th><td class="small"><?= htmlspecialchars($course['CourseOwner']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Steward</th><td class="small"><?= htmlspecialchars($course['CourseOwner']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['Responsibility']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Responsibility</th><td class="small"><?= htmlspecialchars($course['Responsibility']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Responsibility</th><td class="small"><?= htmlspecialchars($course['Responsibility']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['Developer']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Developer</th><td class="small"><?= htmlspecialchars($course['Developer']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Developer</th><td class="small"><?= htmlspecialchars($course['Developer']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['ServiceLine']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Service Line</th><td class="small"><?= htmlspecialchars($course['ServiceLine']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Service Line</th><td class="small"><?= htmlspecialchars($course['ServiceLine']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['Requested']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Created</th><td class="small"><?= htmlspecialchars($course['Requested']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Created</th><td class="small"><?= htmlspecialchars($course['Requested']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['RequestedBy']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Requested By</th><td class="small"><?= htmlspecialchars($course['RequestedBy']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Requested By</th><td class="small"><?= htmlspecialchars($course['RequestedBy']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['EffectiveDate']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Effective</th><td class="small"><?= htmlspecialchars($course['EffectiveDate']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Effective</th><td class="small"><?= htmlspecialchars($course['EffectiveDate']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['Modified']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Modified</th><td class="small"><?= htmlspecialchars($course['Modified']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Modified</th><td class="small"><?= htmlspecialchars($course['Modified']) ?></td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -241,17 +238,17 @@ include 'includes/header.php';
 
             <!-- Financial -->
             <?php if ($course['ProjectNumber'] || $course['STOB'] || $course['Reporting']) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Financial</h2>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Evaluation</h2>
             <table class="table table-sm table-borderless mb-0">
                 <tbody>
                     <?php if ($course['ProjectNumber']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0" style="width:40%">Project #</th><td class="small"><?= htmlspecialchars($course['ProjectNumber']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Project #</th><td class="small"><?= htmlspecialchars($course['ProjectNumber']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['STOB']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">STOB</th><td class="small"><?= htmlspecialchars($course['STOB']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">STOB</th><td class="small"><?= htmlspecialchars($course['STOB']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['Reporting']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Reporting</th><td class="small"><?= htmlspecialchars($course['Reporting']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Reporting</th><td class="small"><?= htmlspecialchars($course['Reporting']) ?></td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -262,9 +259,9 @@ include 'includes/header.php';
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team</h2>
                 <?php foreach ($currentPeople as $role => $person) : ?>
                 <div class="<?= $role !== array_key_first($currentPeople) ? 'mt-2 pt-2 border-top' : '' ?>">
-                    <div class="text-body-secondary small fw-semibold"><?= htmlspecialchars($role) ?></div>
+                    <div class="text-body-secondary fw-semibold"><?= htmlspecialchars($role) ?></div>
                     <div>
-                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none small fw-semibold"><?= htmlspecialchars($person['Name']) ?></a>
+                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($person['Name']) ?></a>
                         <?php if ($person['Date']) : ?>
                             <small class="text-body-secondary">(<?= htmlspecialchars($person['Date']) ?>)</small>
                         <?php endif; ?>
@@ -277,10 +274,10 @@ include 'includes/header.php';
 
                 <?php if (!empty($previousPeople)) : ?>
                 <details class="mt-2 pt-2 border-top">
-                    <summary class="text-body-secondary small">Previous Team Members</summary>
+                    <summary class="text-body-secondary">Previous Team Members</summary>
                     <div class="mt-1">
                         <?php foreach ($previousPeople as $role => $rolePeople) : ?>
-                            <div class="text-body-secondary small fw-semibold mt-1"><?= htmlspecialchars($role) ?></div>
+                            <div class="text-body-secondary fw-semibold mt-1"><?= htmlspecialchars($role) ?></div>
                             <?php foreach ($rolePeople as $person) : ?>
                                 <div class="small">
                                     <a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars($person['Name']) ?></a>
@@ -299,14 +296,14 @@ include 'includes/header.php';
             <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partners</h2>
                 <?php if ($course['partner_name']) : ?>
-                <div class="text-body-secondary small fw-semibold">LearningHUB Partner</div>
+                <div class="text-body-secondary fw-semibold">LearningHUB Partner</div>
                 <div class="small mb-1">
                     <a href="<?= $base ?>/partners/" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
                 </div>
                 <?php endif; ?>
                 <?php if (!empty($devPartners)) : ?>
                 <div class="<?= $course['partner_name'] ? 'mt-2 pt-2 border-top' : '' ?>">
-                    <div class="text-body-secondary small fw-semibold">Development Partners</div>
+                    <div class="text-body-secondary fw-semibold">Development Partners</div>
                     <?php foreach ($devPartners as $dp) : ?>
                         <div class="small">
                             <a href="<?= $base ?>/partners-development/view.php?id=<?= urlencode($dp['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($dp['name']) ?></a>
@@ -323,13 +320,13 @@ include 'includes/header.php';
             <table class="table table-sm table-borderless mb-0">
                 <tbody>
                     <?php if ($course['WeShip']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0" style="width:40%">We Ship?</th><td class="small"><?= htmlspecialchars($course['WeShip']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">We Ship?</th><td class="small"><?= htmlspecialchars($course['WeShip']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['PreWork']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Pre-Work</th><td class="small"><?= htmlspecialchars($course['PreWork']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Pre-Work</th><td class="small"><?= htmlspecialchars($course['PreWork']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['PostWork']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Post-Work</th><td class="small"><?= htmlspecialchars($course['PostWork']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Post-Work</th><td class="small"><?= htmlspecialchars($course['PostWork']) ?></td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -340,23 +337,23 @@ include 'includes/header.php';
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">LearningHUB</h2>
             <table class="table table-sm table-borderless mb-0">
                 <tbody>
-                    <tr><th scope="row" class="text-body-secondary small ps-0" style="width:45%">HUB Include</th><td class="small"><?= htmlspecialchars($course['HUBInclude'] ?? 'No') ?></td></tr>
-                    <tr><th scope="row" class="text-body-secondary small ps-0">HUB Sync</th><td class="small"><?= htmlspecialchars($course['HubIncludeSync'] ?? '-') ?></td></tr>
-                    <tr><th scope="row" class="text-body-secondary small ps-0">HUB Persist</th><td class="small"><?= htmlspecialchars($course['HubIncludePersist'] ?? '-') ?></td></tr>
+                    <tr><th scope="row" class="text-body-secondary ps-0" style="width:45%">HUB Include</th><td class="small"><?= htmlspecialchars($course['HUBInclude'] ?? 'No') ?></td></tr>
+                    <tr><th scope="row" class="text-body-secondary ps-0">HUB Sync</th><td class="small"><?= htmlspecialchars($course['HubIncludeSync'] ?? '-') ?></td></tr>
+                    <tr><th scope="row" class="text-body-secondary ps-0">HUB Persist</th><td class="small"><?= htmlspecialchars($course['HubIncludePersist'] ?? '-') ?></td></tr>
                     <?php if ($course['HubPersistMessage']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Persist Msg</th><td class="small"><?= htmlspecialchars($course['HubPersistMessage']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Persist Msg</th><td class="small"><?= htmlspecialchars($course['HubPersistMessage']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['HubIncludePersistState']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Persist State</th><td class="small"><?= htmlspecialchars($course['HubIncludePersistState']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Persist State</th><td class="small"><?= htmlspecialchars($course['HubIncludePersistState']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['HubExpirationDate']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Expiration</th><td class="small"><?= htmlspecialchars($course['HubExpirationDate']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Expiration</th><td class="small"><?= htmlspecialchars($course['HubExpirationDate']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['OpenAccessOptin']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Open Access</th><td class="small"><?= htmlspecialchars($course['OpenAccessOptin']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Open Access</th><td class="small"><?= htmlspecialchars($course['OpenAccessOptin']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['TaxProcessed']) : ?>
-                        <tr><th scope="row" class="text-body-secondary small ps-0">Tax Processed</th><td class="small"><?= htmlspecialchars($course['TaxProcessed']) ?><?= $course['TaxProcessedBy'] ? ' by ' . htmlspecialchars($course['TaxProcessedBy']) : '' ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Tax Processed</th><td class="small"><?= htmlspecialchars($course['TaxProcessed']) ?><?= $course['TaxProcessedBy'] ? ' by ' . htmlspecialchars($course['TaxProcessedBy']) : '' ?></td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -369,7 +366,7 @@ include 'includes/header.php';
                 ?>
                 <?php if ($hasLinks) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Links & Paths</h2>
-            <dl class="mb-0 small">
+            <dl class="mb-0">
                     <?php if ($course['ELM']) : ?>
                     <dt class="text-body-secondary">ELM</dt>
                     <dd class="text-truncate mb-1"><a href="<?= htmlspecialchars($course['ELM']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($course['ELM']) ?></a></dd>
@@ -419,38 +416,37 @@ include 'includes/header.php';
         <!-- Main Content -->
         <div class="col p-4">
             <nav aria-label="breadcrumb" class="mb-3">
-                <ol class="breadcrumb mb-0 small">
+                <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item"><a href="<?= $base ?>/courses.php" class="text-decoration-none">Courses</a></li>
                     <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></li>
                 </ol>
             </nav>
-
-            <h1 class="h4 mb-1"><?= htmlspecialchars($course['CourseName']) ?></h1>
+            <div class="mb-2">
+                <?= htmlspecialchars($course['Status'] ?? 'Unknown') ?>
+                <?php if ($platformDisplay) : ?>
+                Platform: <?= htmlspecialchars($platformDisplay) ?>
+                <?php endif; ?>
+            </div>
+            <h1 class="h4 mb-2"><?= htmlspecialchars($course['CourseName']) ?></h1>
             <?php if ($course['CourseShort'] && $course['CourseShort'] !== $course['CourseName']) : ?>
                 <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['CourseShort']) ?></p>
             <?php endif; ?>
 
             <div class="d-flex flex-wrap gap-2 mb-3">
-                <span class="badge bg-<?= $course['Status'] === 'Active' ? 'success' : ($course['Status'] === 'Inactive' ? 'secondary' : 'warning') ?> fs-6">
-                    <?= htmlspecialchars($course['Status'] ?? 'Unknown') ?>
-                </span>
                 <?php if ($course['Method']) : ?>
-                    <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($course['Method']) ?></span>
+                    Delivery Method: <a href="#" class=""><?= htmlspecialchars($course['Method']) ?></a>
                 <?php endif; ?>
                 <?php if ($course['Topics']) : ?>
-                    <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($course['Topics']) ?></span>
+                    Topic: <a href="#" class=""><?= htmlspecialchars($course['Topics']) ?></a>
                 <?php endif; ?>
                 <?php if ($course['Audience']) : ?>
-                    <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['Audience']) ?></span>
+                    Audience:  <a href="#" class=""><?= htmlspecialchars($course['Audience']) ?></a>
                 <?php endif; ?>
                 <?php if ($course['Featured']) : ?>
-                    <span class="badge bg-danger-subtle text-danger-emphasis"><i class="bi bi-star-fill me-1" aria-hidden="true"></i>Featured</span>
-                <?php endif; ?>
-                <?php if ($course['HUBInclude'] === 'Yes') : ?>
-                    <span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-globe me-1" aria-hidden="true"></i>LearningHUB</span>
+                    <!-- <a href="#" class=""><i class="bi bi-star-fill me-1" aria-hidden="true"></i>Featured</a> -->
                 <?php endif; ?>
                 <?php if ($course['isMoodle']) : ?>
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Moodle</span>
+                    <!-- <a href="#" class="">Moodle</a> -->
                 <?php endif; ?>
             </div>
 
@@ -532,7 +528,7 @@ include 'includes/header.php';
                 <div class="card-header">
                     <div class="d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0">Recent & Upcoming Classes</h2>
-                        <span class="text-body-secondary small"><?= count($classes) ?> shown / <?= $totalClasses ?> total</span>
+                        <span class="text-body-secondary"><?= count($classes) ?> shown / <?= $totalClasses ?> total</span>
                     </div>
                 </div>
                 <?php if (count($classes) > 0) : ?>
@@ -643,7 +639,7 @@ include 'includes/header.php';
                                 $shortDesc = substr($shortDesc, 0, 197) . '...';
                             }
                             ?>
-                            <p class="mb-0 small text-body-secondary"><?= htmlspecialchars($shortDesc) ?></p>
+                            <p class="mb-0 text-body-secondary"><?= htmlspecialchars($shortDesc) ?></p>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -662,7 +658,7 @@ include 'includes/header.php';
                             <div class="border rounded p-2 mb-2 bg-success-subtle border-success-subtle">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div class="d-flex align-items-center gap-2">
-                                        <a href="<?= $base ?>/course-changes/view.php?id=<?= htmlspecialchars($change['changeid']) ?>" class="text-decoration-none small fw-semibold"><?= htmlspecialchars($change['category']) ?></a>
+                                        <a href="<?= $base ?>/course-changes/view.php?id=<?= htmlspecialchars($change['changeid']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($change['category']) ?></a>
                                         <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($change['scope'] ?? '') ?></span>
                                     </div>
                                     <small class="text-body-secondary">Closed <?= date('M j, Y', $change['date_modified']) ?></small>
@@ -695,7 +691,7 @@ include 'includes/header.php';
                             <tbody>
                                 <?php foreach ($syncChanges as $sc) : ?>
                                 <tr>
-                                    <td class="text-nowrap small"><?= date('M j, Y', strtotime($sc['created_at'])) ?></td>
+                                    <td class="text-nowrap"><?= date('M j, Y', strtotime($sc['created_at'])) ?></td>
                                     <td>
                                         <span class="badge bg-<?= match ($sc['change_type']) {
                                             'new' => 'success', 'updated' => 'primary', 'reactivated' => 'info', 'removed_from_hub' => 'warning', default => 'secondary'

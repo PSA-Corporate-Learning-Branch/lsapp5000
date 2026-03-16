@@ -508,16 +508,6 @@ include 'includes/header.php';
                                                 Partner<?= htmlspecialchars(sortIndicator('PartnerName', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
-                                        <th scope="col">
-                                            <a href="<?= htmlspecialchars(sortUrl('Status', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
-                                                Status<?= htmlspecialchars(sortIndicator('Status', $sortColumn, $sortDir)) ?>
-                                            </a>
-                                        </th>
-                                        <th scope="col">
-                                            <a href="<?= htmlspecialchars(sortUrl('HUBInclude', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
-                                                HUB<?= htmlspecialchars(sortIndicator('HUBInclude', $sortColumn, $sortDir)) ?>
-                                            </a>
-                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -532,20 +522,6 @@ include 'includes/header.php';
                                         <td><?= htmlspecialchars($course['Topics'] ?? '') ?></td>
                                         <td><?= htmlspecialchars($course['Audience'] ?? '') ?></td>
                                         <td><?= htmlspecialchars($course['PartnerName'] ?? '') ?></td>
-                                        <td>
-                                            <?php if ($course['Status'] === 'Active') : ?>
-                                                <span class="badge bg-success">Active</span>
-                                            <?php elseif ($course['Status'] === 'Inactive') : ?>
-                                                <span class="badge bg-secondary">Inactive</span>
-                                            <?php else : ?>
-                                                <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($course['Status'] ?? '') ?></span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <?php if ($course['HUBInclude'] === 'Yes') : ?>
-                                                <span class="badge bg-primary">Yes</span>
-                                            <?php endif; ?>
-                                        </td>
                                     </tr>
                                     <?php endforeach; ?>
                                 </tbody>
