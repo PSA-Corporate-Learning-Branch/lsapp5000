@@ -1,237 +1,199 @@
 <?php
+require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/Parsedown.php';
 
-// Get partner ID from URL
+requireAuth();
+
+$base = APP_BASE_PATH;
 $partner_id = $_GET['id'] ?? null;
 
 if (!$partner_id) {
-    header('Location: partners/');
+    header('Location: ' . $base . '/partners/');
     exit;
 }
 
-// Get partner details
 $stmt = $db->prepare("SELECT * FROM partners WHERE id = ?");
 $stmt->execute([$partner_id]);
 $partner = $stmt->fetch();
 
 if (!$partner) {
-    header('Location: partners/');
+    header('Location: ' . $base . '/partners/');
     exit;
 }
 
 // Get partner contacts
-$contactStmt = $db->prepare("
-    SELECT * FROM partner_contacts
-    WHERE partner_id = ?
-    ORDER BY name
-");
+$contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? ORDER BY name");
 $contactStmt->execute([$partner_id]);
 $contacts = $contactStmt->fetchAll();
 
 // Get associated courses
 $courseStmt = $db->prepare("
-    SELECT
-        CourseID,
-        CourseName,
-        CourseShort,
-        CourseDescription,
-        Status,
-        Method,
-        RegistrationLink,
-        LearningHubPartner,
-        Featured
+    SELECT CourseID, CourseName, CourseShort, Status, Method, RegistrationLink, Featured
     FROM courses
     WHERE LearningHubPartner = ?
-    ORDER BY
-        CASE WHEN Status = 'Active' THEN 0 ELSE 1 END,
-        CourseName
+    ORDER BY CASE WHEN Status = 'Active' THEN 0 ELSE 1 END, CourseName
 ");
 $courseStmt->execute([$partner_id]);
 $courses = $courseStmt->fetchAll();
 
-// Count courses by status
-$activeCourses = array_filter($courses, function ($course) {
-    return $course['Status'] === 'Active';
-});
-$inactiveCourses = array_filter($courses, function ($course) {
-    return $course['Status'] !== 'Active';
-});
+$activeCourses = array_filter($courses, fn($c) => $c['Status'] === 'Active');
+$inactiveCourses = array_filter($courses, fn($c) => $c['Status'] !== 'Active');
 
-// Initialize Parsedown for description markdown
 $parsedown = new Parsedown();
 
 $page_title = htmlspecialchars($partner['name']);
 include 'includes/header.php';
 ?>
     <div class="container-fluid">
-        <nav aria-label="breadcrumb" class="mb-3">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="partners/" class="text-decoration-none">Learning Partners</a></li>
-                <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($partner['name']) ?></li>
-            </ol>
-        </nav>
-
         <div class="row">
-            <div class="col-lg-8">
-                <!-- Partner Header -->
-                <div class="card mb-4">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start mb-3">
-                            <h1 class="mb-0"><?= htmlspecialchars($partner['name']) ?></h1>
-                            <?php if ($partner['link']) : ?>
-                                <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" class="btn btn-primary">
-                                    Visit Learning Hub
-                                </a>
-                            <?php endif; ?>
-                        </div>
-
-                        <?php if ($partner['description']) : ?>
-                            <div class="partner-description">
-                                <?= $parsedown->text($partner['description']) ?>
-                            </div>
-                        <?php endif; ?>
-
-                        <div class="row mt-4">
-                            <div class="col-md-6">
-                                <?php if ($partner['employee_facing_contact']) : ?>
-                                    <div class="mb-3">
-                                        <strong class="text-body-secondary">Employee Contact:</strong><br>
-                                        <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)) : ?>
-                                            <a href="mailto:<?= htmlspecialchars($partner['employee_facing_contact']) ?>" class="text-decoration-none">
-                                                <?= htmlspecialchars($partner['employee_facing_contact']) ?>
-                                            </a>
-                                        <?php else : ?>
-                                            <?= htmlspecialchars($partner['employee_facing_contact']) ?>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endif; ?>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <strong class="text-body-secondary">Statistics:</strong><br>
-                                    <span class="badge bg-primary me-1"><?= count($courses) ?> total courses</span>
-                                    <span class="badge bg-success me-1"><?= count($activeCourses) ?> active</span>
-                                    <?php if (count($inactiveCourses) > 0) : ?>
-                                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= count($inactiveCourses) ?> inactive</span>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+            <!-- Sidebar -->
+            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+                <div class="text-center mb-3">
+                    <i class="bi bi-building fs-1"></i>
                 </div>
+                <h1 class="h5 text-center mb-1"><?= htmlspecialchars($partner['name']) ?></h1>
+                <p class="text-center">
+                    <span class="badge bg-<?= $partner['status'] === 'active' ? 'success' : 'secondary' ?>">
+                        <?= htmlspecialchars(ucfirst($partner['status'] ?? '')) ?>
+                    </span>
+                </p>
 
-                <!-- Associated Courses -->
-                <div class="card">
-                    <div class="card-header">
-                        <h2 class="h3 mb-0">Associated Courses</h2>
-                    </div>
-                    <div class="card-body">
-                        <?php if (!empty($courses)) : ?>
-                            <div class="table-responsive">
-                                <table class="table table-hover">
-                                    <thead>
-                                        <tr>
-                                            <th>Course Name</th>
-                                            <th>Status</th>
-                                            <th>Delivery</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php foreach ($courses as $course) : ?>
-                                        <tr>
-                                            <td>
-                                                <a href="course.php?id=<?= $course['CourseID'] ?>" class="text-decoration-none">
-                                                    <strong><?= htmlspecialchars($course['CourseName']) ?></strong>
-                                                </a>
-                                                <?php if ($course['CourseShort']) : ?>
-                                                    <br>
-                                                    <small class="text-body-secondary"><?= htmlspecialchars($course['CourseShort']) ?></small>
-                                                <?php endif; ?>
-                                                <?php if ($course['Featured']) : ?>
-                                                    <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Featured</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td>
-                                                <span class="badge <?= $course['Status'] === 'Active' ? 'bg-success' : 'bg-secondary-subtle text-body-emphasis' ?>">
-                                                    <?= htmlspecialchars($course['Status']) ?>
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <?= htmlspecialchars($course['Method'] ?: '—') ?>
-                                            </td>
-                                            <td>
-                                                <a href="course.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-primary btn-sm">
-                                                    View
-                                                </a>
-                                                <?php if ($course['RegistrationLink']) : ?>
-                                                    <a href="<?= htmlspecialchars($course['RegistrationLink']) ?>" target="_blank" class="btn btn-primary btn-sm ms-1">
-                                                        Register
-                                                    </a>
-                                                <?php endif; ?>
-                                            </td>
-                                        </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                        <?php else : ?>
-                            <p class="text-body-secondary mb-0">No courses associated with this partner.</p>
+                <hr>
+
+                <!-- Stats -->
+                <ul class="list-group list-group-flush mb-3">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Active Courses <span class="badge bg-success rounded-pill"><?= count($activeCourses) ?></span>
+                    </li>
+                    <?php if (count($inactiveCourses) > 0) : ?>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Inactive <span class="badge bg-secondary rounded-pill"><?= count($inactiveCourses) ?></span>
+                    </li>
+                    <?php endif; ?>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Total <span class="badge bg-primary rounded-pill"><?= count($courses) ?></span>
+                    </li>
+                </ul>
+
+                <?php if ($partner['employee_facing_contact']) : ?>
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">Employee Contact</h2>
+                <p class="small">
+                    <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)) : ?>
+                        <a href="mailto:<?= htmlspecialchars($partner['employee_facing_contact']) ?>">
+                            <?= htmlspecialchars($partner['employee_facing_contact']) ?>
+                        </a>
+                    <?php else : ?>
+                        <?= htmlspecialchars($partner['employee_facing_contact']) ?>
+                    <?php endif; ?>
+                </p>
+                <?php endif; ?>
+
+                <?php if (!empty($contacts)) : ?>
+                <hr>
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">Partner Contacts</h2>
+                <?php foreach ($contacts as $contact) : ?>
+                    <div class="mb-3">
+                        <strong><?= htmlspecialchars($contact['name']) ?></strong>
+                        <?php if ($contact['title'] && $contact['title'] !== 'Unknown') : ?>
+                            <br><small class="text-body-secondary"><?= htmlspecialchars($contact['title']) ?></small>
+                        <?php endif; ?>
+                        <?php if ($contact['role'] && $contact['role'] !== 'Unknown') : ?>
+                            <br><span class="badge bg-secondary-subtle text-body-emphasis"><?= htmlspecialchars($contact['role']) ?></span>
+                        <?php endif; ?>
+                        <?php if ($contact['email'] && $contact['email'] !== 'unknown@gov.bc.ca') : ?>
+                            <br><small><a href="mailto:<?= htmlspecialchars($contact['email']) ?>"><?= htmlspecialchars($contact['email']) ?></a></small>
                         <?php endif; ?>
                     </div>
-                </div>
+                <?php endforeach; ?>
+                <?php endif; ?>
+
+                <hr>
+                <?php if ($partner['link']) : ?>
+                    <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 mb-2">
+                        <i class="bi bi-box-arrow-up-right"></i> Visit Learning Hub
+                    </a>
+                <?php endif; ?>
+                <a href="<?= $base ?>/partners/" class="btn btn-outline-secondary btn-sm w-100">
+                    <i class="bi bi-arrow-left"></i> All Partners
+                </a>
             </div>
 
-            <!-- Sidebar -->
-            <div class="col-lg-4">
-                <!-- Partner Contacts -->
-                <?php if (!empty($contacts)) : ?>
-                <div class="card">
-                    <div class="card-header">
-                        <h2 class="h5 mb-0">Partner Contacts</h2>
-                    </div>
+            <!-- Main Content -->
+            <div class="col-md-9 p-4">
+                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                    <nav aria-label="breadcrumb" class="mb-1">
+                        <ol class="breadcrumb mb-0 small">
+                            <li class="breadcrumb-item"><a href="<?= $base ?>/partners/">Partners</a></li>
+                            <li class="breadcrumb-item active"><?= htmlspecialchars($partner['name']) ?></li>
+                        </ol>
+                    </nav>
+                    <h2 class="h4 mb-1"><?= htmlspecialchars($partner['name']) ?></h2>
+                    <p class="text-body-secondary mb-0"><?= count($activeCourses) ?> active courses</p>
+                </div>
+
+                <?php if ($partner['description']) : ?>
+                <div class="card mb-4">
                     <div class="card-body">
-                        <?php foreach ($contacts as $contact) : ?>
-                            <div class="border-bottom pb-3 mb-3">
-                                <strong><?= htmlspecialchars($contact['name']) ?></strong>
-                                <?php if ($contact['title'] && $contact['title'] !== 'Unknown') : ?>
-                                    <br><small class="text-body-secondary"><?= htmlspecialchars($contact['title']) ?></small>
-                                <?php endif; ?>
-                                <?php if ($contact['role'] && $contact['role'] !== 'Unknown') : ?>
-                                    <br><span class="badge bg-secondary-subtle text-body-emphasis"><?= htmlspecialchars($contact['role']) ?></span>
-                                <?php endif; ?>
-                                <?php if ($contact['email'] && $contact['email'] !== 'unknown@gov.bc.ca') : ?>
-                                    <br><a href="mailto:<?= htmlspecialchars($contact['email']) ?>" class="text-decoration-none small">
-                                        <?= htmlspecialchars($contact['email']) ?>
-                                    </a>
-                                <?php endif; ?>
-                                <?php if ($contact['idir'] && $contact['idir'] !== 'unknown') : ?>
-                                    <br><small class="text-body-secondary">IDIR: <?= htmlspecialchars($contact['idir']) ?></small>
-                                <?php endif; ?>
-                            </div>
-                        <?php endforeach; ?>
+                        <?= $parsedown->text($partner['description']) ?>
                     </div>
                 </div>
                 <?php endif; ?>
 
-                <!-- Quick Actions -->
-                <div class="card mt-3">
+                <!-- Courses Table -->
+                <div class="card bg-body-tertiary-subtle">
                     <div class="card-header">
-                        <h2 class="h5 mb-0">Quick Actions</h2>
+                        <h2 class="h5 mb-0"><i class="bi bi-book"></i> Courses <span class="text-body-secondary fw-normal">(<?= count($courses) ?>)</span></h2>
                     </div>
-                    <div class="card-body">
-                        <div class="d-grid gap-2">
-                            <a href="partners/" class="btn btn-outline-secondary">
-                                Back to Partners List
-                            </a>
-                            <?php if ($partner['link']) : ?>
-                                <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" class="btn btn-primary">
-                                    Visit Learning Hub
-                                </a>
-                            <?php endif; ?>
+                    <?php if (!empty($courses)) : ?>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Course Name</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Delivery</th>
+                                        <th scope="col">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($courses as $course) : ?>
+                                    <tr>
+                                        <td>
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                                <strong><?= htmlspecialchars($course['CourseName']) ?></strong>
+                                            </a>
+                                            <?php if ($course['CourseShort']) : ?>
+                                                <br><small class="text-body-secondary"><?= htmlspecialchars($course['CourseShort']) ?></small>
+                                            <?php endif; ?>
+                                            <?php if ($course['Featured']) : ?>
+                                                <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Featured</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-<?= $course['Status'] === 'Active' ? 'success' : 'secondary' ?>">
+                                                <?= htmlspecialchars($course['Status']) ?>
+                                            </span>
+                                        </td>
+                                        <td><?= htmlspecialchars($course['Method'] ?: '—') ?></td>
+                                        <td>
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="btn btn-sm btn-outline-primary">View</a>
+                                            <?php if ($course['RegistrationLink']) : ?>
+                                                <a href="<?= htmlspecialchars($course['RegistrationLink']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-primary ms-1">Register</a>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
+                    <?php else : ?>
+                    <div class="card-body">
+                        <p class="text-body-secondary mb-0">No courses associated with this partner.</p>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
