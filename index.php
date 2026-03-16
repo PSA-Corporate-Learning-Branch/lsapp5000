@@ -119,7 +119,7 @@ $recentClasses = $db->query("
         <form method="get" action="<?= $base ?>/search.php" role="search" class="flex-shrink-0" style="width: min(100%, 360px);">
             <div class="input-group">
                 <input type="search" name="q" class="form-control" placeholder="Search everything&hellip;" aria-label="Search">
-                <button class="btn btn-outline-secondary" type="submit">
+                <button class="btn btn-outline-secondary" type="submit" aria-label="Search">
                     <i class="bi bi-search" aria-hidden="true"></i>
                 </button>
             </div>
