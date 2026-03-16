@@ -28,6 +28,8 @@ if (!$newsletter) {
     exit;
 }
 
+$isOneOff = ($newsletter['type'] ?? 'newsletter') === 'one-off';
+
 // Handle CSV export
 if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     $exportStatus = $_GET['status'] ?? 'active';
@@ -189,7 +191,7 @@ $syncStmt = $nlDb->prepare("SELECT created_at, records_processed FROM last_sync 
 $syncStmt->execute([$newsletterId]);
 $lastSync = $syncStmt->fetch();
 
-$page_title = htmlspecialchars($newsletter['name']) . ' — Subscriptions';
+$page_title = htmlspecialchars($newsletter['name']) . ($isOneOff ? ' — Recipients' : ' — Subscriptions');
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -204,16 +206,16 @@ include __DIR__ . '/../includes/header.php';
     <div class="d-flex justify-content-between align-items-center mb-2">
         <h1 class="h4 mb-0"><?= htmlspecialchars($newsletter['name']) ?></h1>
         <div class="d-flex gap-2">
-            <?php if (!empty($newsletter['form_id'])) : ?>
+            <?php if (!$isOneOff && !empty($newsletter['form_id'])) : ?>
                 <a href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Sync</a>
             <?php endif; ?>
             <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-primary"><i class="bi bi-envelope"></i> Send</a>
         </div>
     </div>
 
-    <?php if ($lastSync) : ?>
+    <?php if (!$isOneOff && $lastSync) : ?>
         <p class="text-body-secondary small">Last sync: <?= date('M j, Y H:i', strtotime($lastSync['created_at'])) ?> (<?= $lastSync['records_processed'] ?> records)</p>
-    <?php elseif (!empty($newsletter['form_id'])) : ?>
+    <?php elseif (!$isOneOff && !empty($newsletter['form_id'])) : ?>
         <p class="text-body-secondary small">No sync history — <a href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $newsletterId ?>">run your first sync</a></p>
     <?php endif; ?>
 

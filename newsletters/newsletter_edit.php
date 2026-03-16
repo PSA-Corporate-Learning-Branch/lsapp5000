@@ -31,6 +31,13 @@ if ($newsletterId) {
     $hasApiPassword = !empty($newsletter['api_password']);
 }
 
+// Determine type: from existing record, query param, or default
+$type = $newsletter['type'] ?? $_GET['type'] ?? 'newsletter';
+if (!in_array($type, ['newsletter', 'one-off'])) {
+    $type = 'newsletter';
+}
+$isOneOff = $type === 'one-off';
+
 $message = '';
 $messageType = '';
 
@@ -90,12 +97,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $stmt = $nlDb->prepare("
-                INSERT INTO newsletters (name, description, form_id, api_username, api_password, api_url, tracking_url)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO newsletters (name, description, form_id, api_username, api_password, api_url, tracking_url, type)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ");
-            $stmt->execute([$name, $description, $formId, $apiUsername, $encryptedPassword, $apiUrl, $trackingUrl]);
+            $stmt->execute([$name, $description, $formId, $apiUsername, $encryptedPassword, $apiUrl, $trackingUrl, $type]);
             $newsletterId = $nlDb->lastInsertId();
-            $message = 'Newsletter created.';
+            $message = ($isOneOff ? 'One-off email' : 'Newsletter') . ' created.';
         }
         $messageType = 'success';
 
@@ -127,7 +134,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = $newsletterId ? 'Edit Newsletter' : 'Add Newsletter';
+if ($newsletterId) {
+    $pageTitle = 'Edit ' . ($isOneOff ? 'One-off Email' : 'Newsletter');
+} else {
+    $pageTitle = 'New ' . ($isOneOff ? 'One-off Email' : 'Newsletter');
+}
 $page_title = $pageTitle;
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -174,6 +185,9 @@ include __DIR__ . '/../includes/header.php';
                             <textarea class="form-control" id="description" name="description" rows="2"><?= htmlspecialchars($_POST['description'] ?? $newsletter['description'] ?? '') ?></textarea>
                         </div>
 
+                        <input type="hidden" name="type" value="<?= htmlspecialchars($type) ?>">
+
+                        <?php if (!$isOneOff) : ?>
                         <hr>
                         <h2 class="h6">API Configuration <span class="text-body-secondary">(optional &mdash; for automated CHEFs sync)</span></h2>
                         <p class="text-body-secondary small">Leave empty to import subscribers manually via CSV.</p>
@@ -217,6 +231,7 @@ include __DIR__ . '/../includes/header.php';
                                    value="<?= htmlspecialchars($_POST['api_url'] ?? $newsletter['api_url'] ?? 'https://submit.digital.gov.bc.ca/app/api/v1/forms') ?>">
                             <div class="form-text">Leave default unless using a different endpoint.</div>
                         </div>
+                        <?php endif; ?>
 
                         <hr>
                         <h2 class="h6">Email Tracking <span class="text-body-secondary">(optional)</span></h2>
@@ -231,11 +246,13 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">
-                                <?= $newsletterId ? 'Update Newsletter' : 'Create Newsletter' ?>
+                                <?= $newsletterId ? 'Save Changes' : ($isOneOff ? 'Create One-off Email' : 'Create Newsletter') ?>
                             </button>
+                            <?php if (!$isOneOff) : ?>
                             <button type="submit" name="test_connection" value="1" class="btn btn-outline-secondary">
                                 Test Connection
                             </button>
+                            <?php endif; ?>
                             <a href="<?= $base ?>/newsletters/" class="btn btn-outline-secondary">Cancel</a>
                         </div>
                     </form>
@@ -246,17 +263,27 @@ include __DIR__ . '/../includes/header.php';
         <div class="col-md-4">
             <div class="card bg-info-subtle">
                 <div class="card-body">
-                    <h2 class="h6">Configuration Help</h2>
-                    <p class="small"><strong>Two ways to manage subscribers:</strong></p>
-                    <ol class="small">
-                        <li><strong>Form API Sync:</strong> Provide Form ID and API credentials to auto-sync from CHEFs.</li>
-                        <li><strong>CSV Import:</strong> Skip API fields and import subscribers manually.</li>
-                    </ol>
-                    <p class="small mb-0">All API fields are required if using sync. The API password is encrypted before storage.</p>
+                    <?php if ($isOneOff) : ?>
+                        <h2 class="h6">One-off Email</h2>
+                        <p class="small">A one-off email is for a single send to an imported recipient list.</p>
+                        <ol class="small mb-0">
+                            <li>Create the email configuration here</li>
+                            <li>Import recipients via CSV from the dashboard</li>
+                            <li>Compose and send your email</li>
+                        </ol>
+                    <?php else : ?>
+                        <h2 class="h6">Newsletter</h2>
+                        <p class="small"><strong>Two ways to manage subscribers:</strong></p>
+                        <ol class="small">
+                            <li><strong>Form API Sync:</strong> Provide Form ID and API credentials to auto-sync from CHEFs.</li>
+                            <li><strong>CSV Import:</strong> Skip API fields and import subscribers manually.</li>
+                        </ol>
+                        <p class="small mb-0">All API fields are required if using sync. The API password is encrypted before storage.</p>
+                    <?php endif; ?>
                 </div>
             </div>
 
-            <?php if ($newsletterId) : ?>
+            <?php if ($newsletterId && !$isOneOff) : ?>
             <div class="card bg-warning-subtle mt-3">
                 <div class="card-body">
                     <h2 class="h6">Important</h2>
