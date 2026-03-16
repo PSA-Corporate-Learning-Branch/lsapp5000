@@ -69,6 +69,7 @@ $partnersList = $db->query("
     SELECT p.id, p.name, COUNT(c.CourseID) as course_count
     FROM partners p
     LEFT JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active'
+    WHERE p.status = 'active'
     GROUP BY p.id, p.name
     ORDER BY course_count DESC, p.name
 ")->fetchAll();
