@@ -68,13 +68,18 @@ $base = APP_BASE_PATH;
         [data-bs-theme="dark"] .btn-outline-info { color: #6edff6; border-color: #6edff6; }
         /* Boost outline button contrast for WCAG AA in light mode (default) */
         .btn-outline-info { color: #087990; border-color: #087990; }
-        .btn-outline-warning { color: #997404; border-color: #997404; }
+        .btn-outline-warning { color: #7a5d03; border-color: #7a5d03; }
         .btn-outline-success { color: #146c43; border-color: #146c43; }
         .btn-outline-danger { color: #b02a37; border-color: #b02a37; }
         .btn-outline-primary { color: #0a58ca; border-color: #0a58ca; }
+        .btn-outline-secondary { color: #495057; border-color: #495057; }
         .text-warning { color: #997404 !important; }
         .text-info-emphasis { color: #055160 !important; }
         .text-warning-emphasis { color: #664d03 !important; }
+        /* Darken links on grey/striped table backgrounds for contrast */
+        .table-striped > tbody > tr:nth-of-type(odd) a,
+        .bg-body-tertiary a:not(.btn):not(.nav-link):not(.navbar-brand),
+        .bg-body-tertiary-subtle a:not(.btn):not(.nav-link):not(.navbar-brand) { color: #0a58ca; }
     </style>
 </head>
 <body>
