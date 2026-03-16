@@ -27,7 +27,8 @@ CREATE TABLE people (
     jobcode_desc TEXT,
     preferred_name TEXT,
     first_name TEXT,
-    last_name TEXT
+    last_name TEXT,
+    GUID TEXT
 );
 
 -- Venues table
@@ -727,7 +728,7 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'iStore', NEW.iStore, 'kepler', NEW.kepler,
             'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
             'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
-            'audit_flag', NEW.audit_flag));
+            'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -739,14 +740,14 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'iStore', OLD.iStore, 'kepler', OLD.kepler,
                 'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
                 'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
-                'audit_flag', OLD.audit_flag),
+                'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag),
             json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
                 'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
                 'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
                 'iStore', NEW.iStore, 'kepler', NEW.kepler,
                 'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
                 'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
-                'audit_flag', NEW.audit_flag)));
+                'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -757,7 +758,7 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'iStore', OLD.iStore, 'kepler', OLD.kepler,
             'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
             'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
-            'audit_flag', OLD.audit_flag));
+            'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag));
 END;
 
 -- venues

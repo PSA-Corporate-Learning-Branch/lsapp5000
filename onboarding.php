@@ -59,8 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
         try {
             // Insert into people as Active with team assignment
             $stmt = $db->prepare("
-                INSERT INTO people (IDIR, Name, first_name, last_name, Email, Title, Status, Super, Role, level1_program, level2_division, level3_branch, last_audited_at)
-                VALUES (:idir, :name, :first_name, :last_name, :email, :title, 'Active', '0', :role, :l1_program, :l2_division, :branch, datetime('now'))
+                INSERT INTO people (IDIR, Name, first_name, last_name, Email, Title, Status, Super, Role, level1_program, level2_division, level3_branch, GUID, last_audited_at)
+                VALUES (:idir, :name, :first_name, :last_name, :email, :title, 'Active', '0', :role, :l1_program, :l2_division, :branch, :guid, datetime('now'))
             ");
             $stmt->execute([
                 ':idir' => $username,
@@ -73,6 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 ':l1_program' => trim($_POST['level1_program'] ?? ''),
                 ':l2_division' => $division,
                 ':branch' => $branch,
+                ':guid' => trim($_POST['guid'] ?? ''),
             ]);
 
             // Record the auto-approved request
@@ -248,6 +249,7 @@ if (!$existingRequest) {
                     $l1Program = $apiRecord['level1_program'] ?? '';
                     $division = $apiRecord['level2_division'] ?? '';
                     $branch = $apiRecord['level3_branch'] ?? '';
+                    $guid = $apiRecord['GUID'] ?? '';
                     $isCorporateLearning = $division === 'Corporate Learning';
                     ?>
 
@@ -317,6 +319,7 @@ if (!$existingRequest) {
                                 <input type="hidden" name="level1_program" value="<?= htmlspecialchars($l1Program) ?>">
                                 <input type="hidden" name="division" value="<?= htmlspecialchars($division) ?>">
                                 <input type="hidden" name="branch" value="<?= htmlspecialchars($branch) ?>">
+                                <input type="hidden" name="guid" value="<?= htmlspecialchars($guid) ?>">
                                 <input type="hidden" name="api_response_json" value="<?= htmlspecialchars(json_encode($apiRecord)) ?>">
 
                                 <?php if ($isCorporateLearning) : ?>

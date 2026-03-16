@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 
         $batchStmt = $db->prepare("
-            SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Role, level1_program, level2_division, level3_branch, jobcode_desc, audit_flag
+            SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Role, level1_program, level2_division, level3_branch, jobcode_desc, GUID, audit_flag
             FROM people
             WHERE Status = 'Active' AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
             ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
@@ -52,6 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
                 jobcode_desc = COALESCE(NULLIF(:jobcode, ''), jobcode_desc),
+                GUID = COALESCE(NULLIF(:guid, ''), GUID),
                 Role = COALESCE(:role, Role),
                 last_audited_at = datetime('now'), audit_flag = NULL
             WHERE IDIR = :idir
@@ -78,6 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $apiL2Division = $record['level2_division'] ?? '';
                 $apiBranch = $record['level3_branch'] ?? '';
                 $apiJobcode = $record['jobcode_desc'] ?? '';
+                $apiGuid = $record['GUID'] ?? '';
                 $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $p['Role'] ?? null) : null;
 
                 $hasChanges = ($apiName && $apiName !== ($p['Name'] ?? ''))
@@ -89,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     || ($apiL2Division && $apiL2Division !== ($p['level2_division'] ?? ''))
                     || ($apiBranch && $apiBranch !== ($p['level3_branch'] ?? ''))
                     || ($apiJobcode && $apiJobcode !== ($p['jobcode_desc'] ?? ''))
+                    || ($apiGuid && $apiGuid !== ($p['GUID'] ?? ''))
                     || ($resolvedRole && $resolvedRole !== ($p['Role'] ?? ''));
 
                 if ($hasChanges) {
@@ -103,6 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':l2_division' => $apiL2Division,
                         ':branch' => $apiBranch,
                         ':jobcode' => $apiJobcode,
+                        ':guid' => $apiGuid,
                         ':role' => $resolvedRole,
                     ]);
                     $updatedNames[] = $p['Name'] ?? $p['IDIR'];

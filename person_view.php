@@ -39,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiL2Division = $record['level2_division'] ?? '';
         $apiBranch = $record['level3_branch'] ?? '';
         $apiJobcode = $record['jobcode_desc'] ?? '';
+        $apiGuid = $record['GUID'] ?? '';
 
         // Look up current Role for sub-team preservation
         $currentRole = $db->prepare("SELECT Role FROM people WHERE IDIR = ?");
@@ -58,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
                 jobcode_desc = COALESCE(NULLIF(:jobcode, ''), jobcode_desc),
+                GUID = COALESCE(NULLIF(:guid, ''), GUID),
                 Role = COALESCE(:role, Role),
                 last_audited_at = datetime('now'),
                 audit_flag = NULL
@@ -74,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
             ':l2_division' => $apiL2Division,
             ':branch' => $apiBranch,
             ':jobcode' => $apiJobcode,
+            ':guid' => $apiGuid,
             ':role' => $resolvedRole,
         ]);
 
@@ -287,6 +290,11 @@ require_once 'includes/header.php';
                         <?php if ($person['Super'] === 'Yes') : ?>
                         <dt class="col-sm-4">Admin</dt>
                         <dd class="col-sm-8"><span class="badge bg-warning">Super User</span></dd>
+                        <?php endif; ?>
+
+                        <?php if (isSuperUser() && !empty($person['GUID'])) : ?>
+                        <dt class="col-sm-4">GUID</dt>
+                        <dd class="col-sm-8"><code><?= htmlspecialchars($person['GUID']) ?></code></dd>
                         <?php endif; ?>
 
                         <?php if (!empty($person['last_audited_at'])) : ?>

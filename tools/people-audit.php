@@ -63,7 +63,7 @@ if (!$apiUrl || !$apiToken) {
 // Priority: never-audited first (NULL), then oldest audited
 $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 $stmt = $db->prepare("
-    SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Status, Role, level1_program, level2_division, level3_branch, jobcode_desc, last_audited_at, audit_flag
+    SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Status, Role, level1_program, level2_division, level3_branch, jobcode_desc, GUID, last_audited_at, audit_flag
     FROM people
     WHERE Status = 'Active' AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
     ORDER BY
@@ -89,7 +89,8 @@ $updateFields = $db->prepare("
     SET Name = :name, first_name = :first_name, last_name = :last_name,
         Email = :email, Title = :title,
         level1_program = :l1_program, level2_division = :l2_division,
-        level3_branch = :branch, jobcode_desc = :jobcode, Role = COALESCE(:role, Role),
+        level3_branch = :branch, jobcode_desc = :jobcode, GUID = COALESCE(:guid, GUID),
+        Role = COALESCE(:role, Role),
         last_audited_at = datetime('now'), audit_flag = :flag
     WHERE IDIR = :idir
 ");
@@ -152,6 +153,7 @@ foreach ($people as $i => $person) {
     $apiL2Division = $record['level2_division'] ?? '';
     $apiBranch = $record['level3_branch'] ?? '';
     $apiJobcode = $record['jobcode_desc'] ?? '';
+    $apiGuid = $record['GUID'] ?? '';
 
     // Resolve team assignment from branch
     $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $person['Role'] ?? null) : null;
@@ -185,6 +187,9 @@ foreach ($people as $i => $person) {
     if ($apiJobcode && $apiJobcode !== ($person['jobcode_desc'] ?? '')) {
         $changes['jobcode_desc'] = ['old' => $person['jobcode_desc'], 'new' => $apiJobcode];
     }
+    if ($apiGuid && $apiGuid !== ($person['GUID'] ?? '')) {
+        $changes['GUID'] = ['old' => $person['GUID'], 'new' => $apiGuid];
+    }
     if ($resolvedRole && $resolvedRole !== ($person['Role'] ?? '')) {
         $changes['Role'] = ['old' => $person['Role'], 'new' => $resolvedRole];
     }
@@ -205,6 +210,7 @@ foreach ($people as $i => $person) {
                 ':l2_division' => $apiL2Division ?: $person['level2_division'],
                 ':branch' => $apiBranch ?: $person['level3_branch'],
                 ':jobcode' => $apiJobcode ?: $person['jobcode_desc'],
+                ':guid' => $apiGuid ?: null,
                 ':role' => $resolvedRole,
                 ':flag' => $flag,
             ]);
