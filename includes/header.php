@@ -66,18 +66,15 @@ $base = APP_BASE_PATH;
         [data-bs-theme="dark"] .btn-outline-danger { color: #ea868f; border-color: #ea868f; }
         [data-bs-theme="dark"] .btn-outline-warning { color: #ffda6a; border-color: #ffda6a; }
         [data-bs-theme="dark"] .btn-outline-info { color: #6edff6; border-color: #6edff6; }
-        /* Boost outline button contrast for WCAG AA compliance in light mode */
-        [data-bs-theme="light"] .btn-outline-info { color: #087990; border-color: #087990; }
-        [data-bs-theme="light"] .btn-outline-warning { color: #997404; border-color: #997404; }
-        [data-bs-theme="light"] .btn-outline-success { color: #146c43; border-color: #146c43; }
-        [data-bs-theme="light"] .btn-outline-danger { color: #b02a37; border-color: #b02a37; }
-        /* Also handle when no data-bs-theme is set (CI default / no JS) */
-        @media (prefers-color-scheme: light) {
-            html:not([data-bs-theme]) .btn-outline-info { color: #087990; border-color: #087990; }
-            html:not([data-bs-theme]) .btn-outline-warning { color: #997404; border-color: #997404; }
-            html:not([data-bs-theme]) .btn-outline-success { color: #146c43; border-color: #146c43; }
-            html:not([data-bs-theme]) .btn-outline-danger { color: #b02a37; border-color: #b02a37; }
-        }
+        /* Boost outline button contrast for WCAG AA in light mode (default) */
+        .btn-outline-info { color: #087990; border-color: #087990; }
+        .btn-outline-warning { color: #997404; border-color: #997404; }
+        .btn-outline-success { color: #146c43; border-color: #146c43; }
+        .btn-outline-danger { color: #b02a37; border-color: #b02a37; }
+        .btn-outline-primary { color: #0a58ca; border-color: #0a58ca; }
+        .text-warning { color: #997404 !important; }
+        .text-info-emphasis { color: #055160 !important; }
+        .text-warning-emphasis { color: #664d03 !important; }
     </style>
 </head>
 <body>
