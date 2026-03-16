@@ -44,6 +44,8 @@ include __DIR__ . '/../includes/header.php';
         </ol>
     </nav>
 
+    <h1 class="visually-hidden"><?= htmlspecialchars($partner['name']) ?></h1>
+
     <div class="row">
         <div class="col-md-4">
             <!-- Partner Details Card -->

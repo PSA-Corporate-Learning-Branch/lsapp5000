@@ -355,7 +355,7 @@ include __DIR__ . '/../includes/header.php';
                                 'paused' => 'warning',
                                 default => 'secondary',
                             };
-                            ?>
+    ?>
                             <span class="badge bg-<?= $bg ?>-subtle text-<?= $bg ?>-emphasis"><?= ucfirst($pStatus) ?></span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center">

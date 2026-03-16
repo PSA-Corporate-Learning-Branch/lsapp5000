@@ -24,6 +24,7 @@ parameters:
 
         # Constants defined in config.php / config.local.php
         - '#Constant APP_ENCRYPTION_KEY not found#'
+        - '#Constant NEWSLETTER_DB_PATH not found#'
         - '#Constant DATABASE_PATH not found#'
         - '#Constant STORAGE_DIR not found#'
         - '#Constant SYNC_DIR not found#'

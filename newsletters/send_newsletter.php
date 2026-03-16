@@ -175,7 +175,7 @@ include __DIR__ . '/../includes/header.php';
                     $batches = ceil($previewData['recipient_count'] / 30);
                     if ($batches > 1) :
                         $mins = floor(($batches - 1) * 60 / 60);
-                    ?>
+                        ?>
                         Estimated sending time: ~<?= $mins ?> minute<?= $mins !== 1 ? 's' : '' ?> (30 emails/minute).
                     <?php endif; ?>
                 </div>
@@ -238,7 +238,7 @@ include __DIR__ . '/../includes/header.php';
                 $batches = ceil($subscriberCount / 30);
                 if ($batches > 1) :
                     $mins = floor(($batches - 1) * 60 / 60);
-                ?>
+                    ?>
                     &bull; ~<?= $mins ?> minute<?= $mins !== 1 ? 's' : '' ?> sending time (30/minute)
                 <?php endif; ?>
             </div>

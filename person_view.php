@@ -375,7 +375,7 @@ require_once 'includes/header.php';
                                         'Under Review' => 'info',
                                         default => 'secondary',
                                     };
-                                ?>
+    ?>
                                 <tr>
                                     <td><?= htmlspecialchars($change['CourseName'] ?? $change['courseid']) ?></td>
                                     <td>
