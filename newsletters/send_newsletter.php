@@ -150,7 +150,7 @@ include __DIR__ . '/../includes/header.php';
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Newsletters</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= $newsletterId ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
+            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
             <li class="breadcrumb-item active">Send</li>
         </ol>
     </nav>
@@ -170,13 +170,13 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <div class="card-body">
                 <div class="alert alert-info-subtle">
-                    Will be sent to <strong><?= $previewData['recipient_count'] ?></strong> subscribers individually.
+                    Will be sent to <strong><?= htmlspecialchars((string)(int)$previewData['recipient_count']) ?></strong> subscribers individually.
                     <?php
                     $batches = ceil($previewData['recipient_count'] / 30);
                     if ($batches > 1) :
                         $mins = floor(($batches - 1) * 60 / 60);
                         ?>
-                        Estimated sending time: ~<?= $mins ?> minute<?= $mins !== 1 ? 's' : '' ?> (30 emails/minute).
+                        Estimated sending time: ~<?= htmlspecialchars((string)(int)$mins) ?> minute<?= $mins !== 1 ? 's' : '' ?> (30 emails/minute).
                     <?php endif; ?>
                 </div>
 
@@ -188,10 +188,10 @@ include __DIR__ . '/../includes/header.php';
                 </dl>
 
                 <h3 class="h6">HTML Content</h3>
-                <div class="border p-3 mb-3 bg-body-secondary rounded"><?= $previewData['html_body'] ?></div>
+                <pre class="border p-3 mb-3 bg-body-secondary rounded" style="white-space: pre-wrap;"><?= htmlspecialchars($previewData['html_body']) ?></pre>
 
                 <details>
-                    <summary class="text-body-secondary small">View recipients (<?= count($previewData['recipients']) ?>)</summary>
+                    <summary class="text-body-secondary small">View recipients (<?= htmlspecialchars((string)(int)count($previewData['recipients'])) ?>)</summary>
                     <div class="bg-body-tertiary-subtle p-3 mt-2 rounded font-monospace small" style="max-height: 200px; overflow-y: auto;">
                         <?php foreach ($previewData['recipients'] as $email) : ?>
                             <?= htmlspecialchars($email) ?><br>
@@ -206,7 +206,7 @@ include __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="html_body" value="<?= htmlspecialchars($previewData['html_body']) ?>">
                     <input type="hidden" name="from_email" value="<?= htmlspecialchars($previewData['from_email']) ?>">
                     <button type="submit" class="btn btn-success me-2"><i class="bi bi-send"></i> Send Newsletter Now</button>
-                    <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-outline-secondary">Cancel</a>
+                    <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>" class="btn btn-outline-secondary">Cancel</a>
                 </form>
             </div>
         </div>

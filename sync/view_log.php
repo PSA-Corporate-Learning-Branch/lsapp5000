@@ -38,6 +38,6 @@ if (strpos($realPath, $realLogsDir) !== 0) {
 // Serve the file as plain text
 header('Content-Type: text/plain; charset=utf-8');
 header('Content-Disposition: inline; filename="' . $filename . '"');
-header('Content-Length: ' . filesize($filepath));
+header('Content-Length: ' . filesize($realPath));
 
-readfile($filepath);
+readfile($realPath);

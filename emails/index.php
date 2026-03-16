@@ -102,7 +102,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if ($redirectMessage) : ?>
                 <div class="alert alert-success small py-1 px-2 mb-2"><?= htmlspecialchars($redirectMessage) ?></div>
             <?php endif; ?>
-            <form method="post" action="<?= $base ?>/emails/<?= $selectedSlug ? '?slug=' . urlencode($selectedSlug) : '' ?>">
+            <form method="post" action="<?= $base ?>/emails/<?= htmlspecialchars($selectedSlug ? '?slug=' . urlencode($selectedSlug) : '') ?>">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="set_redirect">
                 <div class="mb-2">
@@ -117,7 +117,7 @@ include __DIR__ . '/../includes/header.php';
                 </button>
             </form>
             <?php if ($currentRedirect) : ?>
-                <form method="post" action="<?= $base ?>/emails/<?= $selectedSlug ? '?slug=' . urlencode($selectedSlug) : '' ?>" class="mt-2">
+                <form method="post" action="<?= $base ?>/emails/<?= htmlspecialchars($selectedSlug ? '?slug=' . urlencode($selectedSlug) : '') ?>" class="mt-2">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="set_redirect">
                     <input type="hidden" name="redirect_emails" value="">

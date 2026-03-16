@@ -104,7 +104,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <form method="post">
                         <?= csrfField() ?>
-                        <input type="hidden" name="id" value="<?= $partner['id'] ?>">
+                        <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$partner['id']) ?>">
 
                         <h2 class="h6 text-body-secondary mb-3">Partner Information</h2>
 
@@ -178,7 +178,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             <?php endif; ?>
 
-            <p class="text-body-secondary small mt-3">Partner ID: <?= $partner['id'] ?></p>
+            <p class="text-body-secondary small mt-3">Partner ID: <?= htmlspecialchars((string)(int)$partner['id']) ?></p>
         </div>
     </div>
 </div>

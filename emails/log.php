@@ -185,19 +185,19 @@ include __DIR__ . '/../includes/header.php';
                 <ul class="pagination pagination-sm justify-content-center">
                     <?php if ($page > 1) : ?>
                         <li class="page-item">
-                            <a class="page-link" href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>">Previous</a>
+                            <a class="page-link" href="?<?= htmlspecialchars(http_build_query(array_merge($_GET, ['page' => $page - 1]))) ?>">Previous</a>
                         </li>
                     <?php endif; ?>
 
                     <?php for ($p = max(1, $page - 3); $p <= min($totalPages, $page + 3); $p++) : ?>
                         <li class="page-item <?= $p === $page ? 'active' : '' ?>">
-                            <a class="page-link" href="?<?= http_build_query(array_merge($_GET, ['page' => $p])) ?>"><?= $p ?></a>
+                            <a class="page-link" href="?<?= htmlspecialchars(http_build_query(array_merge($_GET, ['page' => $p]))) ?>"><?= htmlspecialchars((string)(int)$p) ?></a>
                         </li>
                     <?php endfor; ?>
 
                     <?php if ($page < $totalPages) : ?>
                         <li class="page-item">
-                            <a class="page-link" href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>">Next</a>
+                            <a class="page-link" href="?<?= htmlspecialchars(http_build_query(array_merge($_GET, ['page' => $page + 1]))) ?>">Next</a>
                         </li>
                     <?php endif; ?>
                 </ul>

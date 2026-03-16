@@ -204,7 +204,7 @@ include 'includes/header.php';
                     Delivery method: <?= htmlspecialchars($deliveryMethod ?: 'N/A') ?>
                 </p>
 
-                <form method="post" action="<?= $base ?>/class-bulk-insert.php?courseid=<?= urlencode($courseId) ?>">
+                <form method="post" action="<?= $base ?>/class-bulk-insert.php?courseid=<?= htmlspecialchars(urlencode($courseId)) ?>">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
 
                     <div id="datecontainer">

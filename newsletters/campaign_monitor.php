@@ -135,7 +135,8 @@ include __DIR__ . '/../includes/header.php';
 -->
 <script>
 (function () {
-    var campaignId = <?= $campaignId ?>;
+    // nosemgrep: php.lang.security.injection.echoed-request.echoed-request
+    var campaignId = <?= json_encode((int)$campaignId) ?>;
     var autoStart = <?= $autoStart ? 'true' : 'false' ?>;
     var apiBase = '<?= $base ?>/newsletters/api/campaign_controller.php';
     var isProcessing = false;

@@ -149,7 +149,7 @@ require_once 'includes/header.php';
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0"><i class="bi bi-people-fill" aria-hidden="true"></i> People</h2>
                         <?php if (count($results['people']) > $resultLimit) : ?>
-                            <a href="<?= $base ?>/people.php?search=<?= urlencode($q) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                            <a href="<?= $base ?>/people.php?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all</a>
                         <?php endif; ?>
                     </div>
                     <div class="list-group list-group-flush">
@@ -184,7 +184,7 @@ require_once 'includes/header.php';
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0"><i class="bi bi-book-fill" aria-hidden="true"></i> Courses</h2>
                         <?php if (count($results['courses']) > $resultLimit) : ?>
-                            <a href="<?= $base ?>/courses.php?search=<?= urlencode($q) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                            <a href="<?= $base ?>/courses.php?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all</a>
                         <?php endif; ?>
                     </div>
                     <div class="list-group list-group-flush">
@@ -222,7 +222,7 @@ require_once 'includes/header.php';
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0"><i class="bi bi-building" aria-hidden="true"></i> Partners</h2>
                         <?php if (count($results['partners']) > $resultLimit) : ?>
-                            <a href="<?= $base ?>/partners/?search=<?= urlencode($q) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                            <a href="<?= $base ?>/partners/?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all</a>
                         <?php endif; ?>
                     </div>
                     <div class="list-group list-group-flush">

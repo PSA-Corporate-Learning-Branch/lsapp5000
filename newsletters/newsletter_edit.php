@@ -41,6 +41,30 @@ $isOneOff = $type === 'one-off';
 $message = '';
 $messageType = '';
 
+function validateOutboundApiBaseUrl(string $apiUrl): void
+{
+    $parts = parse_url($apiUrl);
+    if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+        throw new Exception('API URL must be a valid absolute URL.');
+    }
+
+    if (strtolower($parts['scheme']) !== 'https') {
+        throw new Exception('API URL must use HTTPS.');
+    }
+
+    $host = strtolower($parts['host']);
+    if ($host === 'localhost' || str_ends_with($host, '.local')) {
+        throw new Exception('Local API hosts are not allowed.');
+    }
+
+    if (filter_var($host, FILTER_VALIDATE_IP)) {
+        $flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
+        if (!filter_var($host, FILTER_VALIDATE_IP, $flags)) {
+            throw new Exception('Private or reserved API hosts are not allowed.');
+        }
+    }
+}
+
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
@@ -66,6 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($hasAnyApi && (!$formId || !$apiUsername || !$apiPassword)) {
             throw new Exception('If using form API sync, all API fields (Form ID, Username, Password) are required.');
         }
+        validateOutboundApiBaseUrl($apiUrl);
 
         // Encrypt password — refuse to store without encryption
         $encryptedPassword = null;
@@ -108,14 +133,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Test connection if requested
         if (isset($_POST['test_connection']) && $formId && $apiUsername && $apiPassword) {
-            $testUrl = $apiUrl . '/' . $formId . '/export?format=json&type=submissions';
+            $testUrl = rtrim($apiUrl, '/') . '/' . $formId . '/export?format=json&type=submissions';
             $context = stream_context_create([
                 'http' => [
                     'header' => 'Authorization: Basic ' . base64_encode("$apiUsername:$apiPassword"),
                     'timeout' => 10,
+                    'follow_location' => 0,
                 ],
             ]);
-            $response = @file_get_contents($testUrl, false, $context);
+            $response = @file_get_contents($testUrl, false, $context); // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
             if ($response === false) {
                 $message .= ' Warning: Could not connect to API with provided credentials.';
                 $messageType = 'warning';

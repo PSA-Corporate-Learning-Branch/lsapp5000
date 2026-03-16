@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guidance'])) {
     $parsedown = new Parsedown();
     $parsedown->setSafeMode(true);
 
-    echo $parsedown->text($guidance);
+    echo $parsedown->text($guidance); // nosemgrep: php.lang.security.injection.echoed-request.echoed-request
 } else {
     echo '<p class="text-body-secondary">No content to preview.</p>';
 }

@@ -184,7 +184,7 @@ include __DIR__ . '/../includes/header.php';
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-primary">Save Changes</button>
-                    <a href="<?= $base ?>/emails/?slug=<?= urlencode($slug) ?>" class="btn btn-outline-secondary">Cancel</a>
+                    <a href="<?= $base ?>/emails/?slug=<?= htmlspecialchars(urlencode($slug)) ?>" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>

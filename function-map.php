@@ -276,11 +276,11 @@ include 'includes/header.php';
                                 </div>
                                 <?php if (isSuperUser()) : ?>
                                     <div class="d-flex gap-2">
-                                        <a href="<?= $base ?>/function-map.php?edit=<?= $selectedId ?>" class="btn btn-sm btn-outline-primary">Edit</a>
+                                        <a href="<?= $base ?>/function-map.php?edit=<?= htmlspecialchars((string)(int)$selectedId) ?>" class="btn btn-sm btn-outline-primary">Edit</a>
                                         <form method="post" class="d-inline">
                                             <?= csrfField() ?>
                                             <input type="hidden" name="action" value="delete_function">
-                                            <input type="hidden" name="id" value="<?= $selectedId ?>">
+                                            <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                             <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                                         </form>
                                     </div>
@@ -320,7 +320,7 @@ include 'includes/header.php';
                                             <form method="post" class="d-inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="remove_person">
-                                                <input type="hidden" name="function_id" value="<?= $selectedId ?>">
+                                                <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                                 <input type="hidden" name="person_id" value="<?= htmlspecialchars($person['IDIR'] ?? '') ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove person">
                                                     <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -335,7 +335,7 @@ include 'includes/header.php';
                             <form method="post" class="d-flex gap-2 align-items-end">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="add_person">
-                                <input type="hidden" name="function_id" value="<?= $selectedId ?>">
+                                <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                 <div class="flex-grow-1">
                                     <label for="person_id" class="form-label small">Add Person</label>
                                     <input type="text" class="form-control" id="person_id" name="person_id"

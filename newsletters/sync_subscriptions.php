@@ -151,7 +151,7 @@ include __DIR__ . '/../includes/header.php';
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Newsletters</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= $newsletterId ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
+            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
             <li class="breadcrumb-item active">Sync Subscriptions</li>
         </ol>
     </nav>
@@ -172,7 +172,7 @@ include __DIR__ . '/../includes/header.php';
             <form method="post">
                 <?= csrfField() ?>
                 <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-repeat"></i> Sync Now</button>
-                <a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-outline-secondary">Back to Dashboard</a>
+                <a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>" class="btn btn-outline-secondary">Back to Dashboard</a>
             </form>
         </div>
     </div>

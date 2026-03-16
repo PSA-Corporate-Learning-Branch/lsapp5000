@@ -165,7 +165,7 @@ include 'includes/header.php';
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/classes.php">Classes</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/class.php?id=<?= urlencode($classId) ?>"><?= htmlspecialchars($class['CourseShort'] ?: $class['CourseName']) ?></a></li>
+            <li class="breadcrumb-item"><a href="<?= $base ?>/class.php?id=<?= htmlspecialchars(urlencode($classId)) ?>"><?= htmlspecialchars($class['CourseShort'] ?: $class['CourseName']) ?></a></li>
             <li class="breadcrumb-item active">Edit</li>
         </ol>
     </nav>
@@ -183,7 +183,7 @@ include 'includes/header.php';
                 </small>
             </div>
             <div class="d-flex gap-2">
-                <a href="<?= $base ?>/class.php?id=<?= urlencode($classId) ?>" class="btn btn-outline-secondary">Cancel</a>
+                <a href="<?= $base ?>/class.php?id=<?= htmlspecialchars(urlencode($classId)) ?>" class="btn btn-outline-secondary">Cancel</a>
                 <button type="submit" class="btn btn-success">Save Class</button>
             </div>
         </div>
@@ -529,7 +529,7 @@ include 'includes/header.php';
 
         <!-- Bottom save -->
         <div class="d-flex justify-content-end gap-2 mt-4 mb-4">
-            <a href="<?= $base ?>/class.php?id=<?= urlencode($classId) ?>" class="btn btn-outline-secondary">Cancel</a>
+            <a href="<?= $base ?>/class.php?id=<?= htmlspecialchars(urlencode($classId)) ?>" class="btn btn-outline-secondary">Cancel</a>
             <button type="submit" class="btn btn-success">Save Class</button>
         </div>
     </form>

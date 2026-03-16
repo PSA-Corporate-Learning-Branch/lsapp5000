@@ -114,7 +114,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Messages -->
             <?php if ($message) : ?>
-            <div class="alert alert-<?= $messageType ?> alert-dismissible fade show" role="alert">
+            <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible fade show" role="alert">
                 <?= nl2br(htmlspecialchars($message)) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>

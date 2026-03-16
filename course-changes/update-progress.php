@@ -70,8 +70,7 @@ try {
 
     echo json_encode([
         'success' => true,
-        'message' => 'Progress updated successfully',
-        'new_progress' => $progress
+        'message' => 'Progress updated successfully'
     ]);
 } catch (Exception $e) {
     $db->rollBack();

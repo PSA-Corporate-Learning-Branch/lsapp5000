@@ -52,8 +52,7 @@ try {
     if ($result && $stmt->rowCount() > 0) {
         echo json_encode([
             'success' => true,
-            'message' => 'Status updated successfully',
-            'new_status' => $status
+            'message' => 'Status updated successfully'
         ]);
     } else {
         echo json_encode(['success' => false, 'message' => 'No changes made or request not found']);

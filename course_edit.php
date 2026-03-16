@@ -333,7 +333,7 @@ include 'includes/header.php';
                         <ol class="breadcrumb mb-3">
                             <li class="breadcrumb-item"><a href="courses.php">Courses</a></li>
                             <?php if ($courseId) : ?>
-                                <li class="breadcrumb-item"><a href="course.php?id=<?= $courseId ?>"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></a></li>
+                                <li class="breadcrumb-item"><a href="course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></a></li>
                                 <li class="breadcrumb-item active" aria-current="page">Edit</li>
                             <?php else : ?>
                                 <li class="breadcrumb-item active" aria-current="page">Add Course</li>
@@ -347,7 +347,7 @@ include 'includes/header.php';
                             <p class="text-body-secondary mb-0"><?= $courseId ? 'Update course information and settings' : 'Create a new course in the catalog' ?></p>
                         </div>
                         <?php if ($courseId) : ?>
-                            <a href="course.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">View Course</a>
+                            <a href="course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>" class="btn btn-outline-secondary">View Course</a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -357,7 +357,7 @@ include 'includes/header.php';
                     <div>
                         <strong>Success!</strong> Course has been <?= $courseId ? 'updated' : 'created' ?> successfully.
                         <?php if ($courseId) : ?>
-                            <br><a href="course.php?id=<?= $courseId ?>" class="alert-link">View updated course</a>
+                            <br><a href="course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>" class="alert-link">View updated course</a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -666,7 +666,7 @@ include 'includes/header.php';
                                 <?= $courseId ? 'Update Course' : 'Create Course' ?>
                             </button>
                             <?php if ($courseId) : ?>
-                                <a href="course.php?id=<?= $courseId ?>" class="btn btn-outline-secondary">Cancel</a>
+                                <a href="course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>" class="btn btn-outline-secondary">Cancel</a>
                             <?php else : ?>
                                 <a href="courses.php" class="btn btn-outline-secondary">Cancel</a>
                             <?php endif; ?>

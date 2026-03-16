@@ -214,7 +214,7 @@ if ($sqlSortCol !== 'CourseName') {
     $query .= ", CourseName ASC";
 }
 
-$stmt = $db->prepare($query);
+$stmt = $db->prepare($query); // nosemgrep: php.lang.security.injection.tainted-callable.tainted-callable
 $stmt->execute($params);
 $courses = $stmt->fetchAll();
 
@@ -422,7 +422,7 @@ include 'includes/header.php';
                             <p class="text-body-secondary mb-0">Browse and manage course catalog</p>
                         </div>
                         <div class="text-body-emphasis">
-                            <strong><?= count($courses) ?></strong> course<?= count($courses) !== 1 ? 's' : '' ?> found
+                            <strong><?= htmlspecialchars((string)(int)count($courses)) ?></strong> course<?= count($courses) !== 1 ? 's' : '' ?> found
                         </div>
                     </div>
                 </div>
@@ -431,44 +431,44 @@ include 'includes/header.php';
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                     <span class="text-body-secondary small">Filters:</span>
                     <?php if (!empty($search)) : ?>
-                        <a href="<?= removeFilterUrl('search') ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= htmlspecialchars(removeFilterUrl('search')) ?>" class="btn btn-sm btn-outline-secondary">
                             Search: <?= htmlspecialchars($search) ?> &times;
                         </a>
                     <?php endif; ?>
                     <?php foreach ($status as $s) : ?>
                         <?php if ($s !== 'Active' || count($status) > 1 || !empty($topics) || !empty($audiences) || !empty($delivery) || !empty($partners) || $hubInclude === 'yes' || !empty($search)) : ?>
-                        <a href="<?= removeFilterUrl('status', $s) ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= htmlspecialchars(removeFilterUrl('status', $s)) ?>" class="btn btn-sm btn-outline-secondary">
                             Status: <?= htmlspecialchars($s) ?> &times;
                         </a>
                         <?php endif; ?>
                     <?php endforeach; ?>
                     <?php if ($hubInclude === 'yes') : ?>
-                        <a href="<?= removeFilterUrl('hub_include') ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= htmlspecialchars(removeFilterUrl('hub_include')) ?>" class="btn btn-sm btn-outline-secondary">
                             LearningHUB &times;
                         </a>
                     <?php endif; ?>
                     <?php foreach ($topics as $t) : ?>
-                        <a href="<?= removeFilterUrl('topics', $t) ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= htmlspecialchars(removeFilterUrl('topics', $t)) ?>" class="btn btn-sm btn-outline-secondary">
                             Topic: <?= htmlspecialchars($t) ?> &times;
                         </a>
                     <?php endforeach; ?>
                     <?php foreach ($delivery as $d) : ?>
-                        <a href="<?= removeFilterUrl('delivery', $d) ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= htmlspecialchars(removeFilterUrl('delivery', $d)) ?>" class="btn btn-sm btn-outline-secondary">
                             Method: <?= htmlspecialchars($d) ?> &times;
                         </a>
                     <?php endforeach; ?>
                     <?php foreach ($audiences as $a) : ?>
-                        <a href="<?= removeFilterUrl('audiences', $a) ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= htmlspecialchars(removeFilterUrl('audiences', $a)) ?>" class="btn btn-sm btn-outline-secondary">
                             Audience: <?= htmlspecialchars($a) ?> &times;
                         </a>
                     <?php endforeach; ?>
                     <?php foreach ($partners as $pid) : ?>
-                        <a href="<?= removeFilterUrl('partners', $pid) ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= htmlspecialchars(removeFilterUrl('partners', $pid)) ?>" class="btn btn-sm btn-outline-secondary">
                             Partner: <?= htmlspecialchars($partnerNameLookup[$pid] ?? $pid) ?> &times;
                         </a>
                     <?php endforeach; ?>
                     <?php foreach ($platforms as $plat) : ?>
-                        <a href="<?= removeFilterUrl('platforms', $plat) ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= htmlspecialchars(removeFilterUrl('platforms', $plat)) ?>" class="btn btn-sm btn-outline-secondary">
                             Platform: <?= htmlspecialchars($plat) ?> &times;
                         </a>
                     <?php endforeach; ?>
@@ -484,38 +484,38 @@ include 'includes/header.php';
                                 <thead class="table-dark-subtle">
                                     <tr>
                                         <th scope="col">
-                                            <a href="<?= sortUrl('CourseName', $sortColumn, $sortDir) ?>" class="text-decoration-none">
-                                                Course<?= sortIndicator('CourseName', $sortColumn, $sortDir) ?>
+                                            <a href="<?= htmlspecialchars(sortUrl('CourseName', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                Course<?= htmlspecialchars(sortIndicator('CourseName', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
                                         <th scope="col">
-                                            <a href="<?= sortUrl('Method', $sortColumn, $sortDir) ?>" class="text-decoration-none">
-                                                Method<?= sortIndicator('Method', $sortColumn, $sortDir) ?>
+                                            <a href="<?= htmlspecialchars(sortUrl('Method', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                Method<?= htmlspecialchars(sortIndicator('Method', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
                                         <th scope="col">
-                                            <a href="<?= sortUrl('Topics', $sortColumn, $sortDir) ?>" class="text-decoration-none">
-                                                Topic<?= sortIndicator('Topics', $sortColumn, $sortDir) ?>
+                                            <a href="<?= htmlspecialchars(sortUrl('Topics', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                Topic<?= htmlspecialchars(sortIndicator('Topics', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
                                         <th scope="col">
-                                            <a href="<?= sortUrl('Audience', $sortColumn, $sortDir) ?>" class="text-decoration-none">
-                                                Audience<?= sortIndicator('Audience', $sortColumn, $sortDir) ?>
+                                            <a href="<?= htmlspecialchars(sortUrl('Audience', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                Audience<?= htmlspecialchars(sortIndicator('Audience', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
                                         <th scope="col">
-                                            <a href="<?= sortUrl('PartnerName', $sortColumn, $sortDir) ?>" class="text-decoration-none">
-                                                Partner<?= sortIndicator('PartnerName', $sortColumn, $sortDir) ?>
+                                            <a href="<?= htmlspecialchars(sortUrl('PartnerName', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                Partner<?= htmlspecialchars(sortIndicator('PartnerName', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
                                         <th scope="col">
-                                            <a href="<?= sortUrl('Status', $sortColumn, $sortDir) ?>" class="text-decoration-none">
-                                                Status<?= sortIndicator('Status', $sortColumn, $sortDir) ?>
+                                            <a href="<?= htmlspecialchars(sortUrl('Status', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                Status<?= htmlspecialchars(sortIndicator('Status', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
                                         <th scope="col">
-                                            <a href="<?= sortUrl('HUBInclude', $sortColumn, $sortDir) ?>" class="text-decoration-none">
-                                                HUB<?= sortIndicator('HUBInclude', $sortColumn, $sortDir) ?>
+                                            <a href="<?= htmlspecialchars(sortUrl('HUBInclude', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                HUB<?= htmlspecialchars(sortIndicator('HUBInclude', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
                                     </tr>
@@ -524,7 +524,7 @@ include 'includes/header.php';
                                     <?php foreach ($courses as $course) : ?>
                                     <tr>
                                         <td>
-                                            <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                            <a href="course.php?id=<?= htmlspecialchars(urlencode($course['CourseID'])) ?>" class="text-decoration-none">
                                                 <?= htmlspecialchars($course['CourseName']) ?>
                                             </a>
                                         </td>

@@ -235,7 +235,7 @@ include __DIR__ . '/../includes/header.php';
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Newsletters</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= $newsletterId ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
+            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
             <li class="breadcrumb-item active">Import CSV</li>
         </ol>
     </nav>
@@ -303,7 +303,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="form-text">Maximum file size: 5 MB. The email column is detected automatically.</div>
                         </div>
                         <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Upload and Import</button>
-                        <a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>" class="btn btn-outline-secondary">Cancel</a>
                     </form>
                 </div>
             </div>
