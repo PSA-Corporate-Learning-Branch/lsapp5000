@@ -1,3 +1,7 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+requireAuth(true);
+?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="auto">
 <head>

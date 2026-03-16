@@ -5,6 +5,12 @@
  * Use this to force clear your session during development
  */
 
+require_once __DIR__ . '/../includes/auth.php';
+
+if (php_sapi_name() !== 'cli-server') {
+    requireAuth(true);
+}
+
 session_start();
 session_destroy();
 session_start();

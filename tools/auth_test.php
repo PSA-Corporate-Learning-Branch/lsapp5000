@@ -2,6 +2,10 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 
+if (php_sapi_name() !== 'cli-server') {
+    requireAuth(true);
+}
+
 // For testing purposes, allow setting a test user via query parameter
 if (isset($_GET['test_user']) && !isset($_SERVER['REMOTE_USER'])) {
     setTestUser($_GET['test_user']);
