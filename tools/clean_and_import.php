@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/../includes/runtime_guard.php';
+enforceCliOnly();
+
 
 /**
  * Enhanced CSV and JSON to SQLite Import Script

@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/../includes/runtime_guard.php';
+enforceCliOnly();
+
 
 /**
  * Migration: Add preferred_name column to people table.

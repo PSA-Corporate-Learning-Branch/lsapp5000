@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/../includes/runtime_guard.php';
+enforceCliOnly();
+
 
 /**
  * Migration: Update audit triggers for people and teams tables to include
