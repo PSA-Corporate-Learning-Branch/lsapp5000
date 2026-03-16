@@ -2,6 +2,8 @@
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
 
+requireAuth();
+
 // Get courses for dropdown
 $coursesStmt = $db->prepare("
     SELECT CourseID, CourseName

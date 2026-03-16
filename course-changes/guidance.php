@@ -1,12 +1,16 @@
 <?php
 require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
+
+requireAuth();
 
 // Handle CRUD operations
 $message = '';
 $messageType = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCSRFToken();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'create') {
@@ -141,6 +145,7 @@ include __DIR__ . '/../includes/header.php';
                     <form method="post">
                         <input type="hidden" name="action" value="update">
                         <input type="hidden" name="id" value="<?= $editCategory['id'] ?>">
+                        <?= csrfField() ?>
 
                         <div class="row">
                             <div class="col-md-8">
@@ -293,6 +298,7 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <form method="post">
                 <input type="hidden" name="action" value="create">
+                <?= csrfField() ?>
                 <div class="modal-body">
                     <div class="row">
                         <div class="col-md-8">
@@ -356,6 +362,7 @@ include __DIR__ . '/../includes/header.php';
 <form id="deleteForm" method="post" style="display: none;">
     <input type="hidden" name="action" value="delete">
     <input type="hidden" name="id" id="deleteId">
+    <?= csrfField() ?>
 </form>
 
 <script>
@@ -375,7 +382,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 fetch('preview-guidance.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: 'guidance=' + encodeURIComponent(guidance)
+                    body: 'guidance=' + encodeURIComponent(guidance) + '&csrf_token=' + encodeURIComponent(window.csrfToken)
                 })
                 .then(response => response.text())
                 .then(html => {

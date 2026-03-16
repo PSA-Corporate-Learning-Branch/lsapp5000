@@ -1,5 +1,8 @@
 <?php
 require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/auth.php';
+
+requireAuth();
 
 // Get change requests from the database
 $stmt = $db->prepare("

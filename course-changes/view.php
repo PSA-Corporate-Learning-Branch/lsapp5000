@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
+
+requireAuth();
 
 $id = $_GET['id'] ?? null;
 
@@ -302,6 +305,7 @@ include __DIR__ . '/../includes/header.php';
                         <summary class="mb-3">Add a comment</summary>
                         <form action="add-comment.php" method="post" class="mb-3">
                             <input type="hidden" name="changeid" value="<?= htmlspecialchars($request['changeid']) ?>">
+                            <?= csrfField() ?>
                             <div class="mb-2">
                                 <textarea name="comment" class="form-control" rows="3" placeholder="Enter your comment..." required></textarea>
                             </div>
