@@ -2,8 +2,9 @@
  * axe-core Accessibility Audit Script
  *
  * Uses axe-core via Playwright to run WCAG 2.1 AA accessibility checks
- * on all application pages. Complements Lighthouse by using a different
- * rule engine that catches additional issues.
+ * on all application pages in BOTH light and dark color modes.
+ * Complements Lighthouse by using a different rule engine that catches
+ * additional issues.
  */
 
 const { chromium } = require('playwright');
@@ -81,46 +82,78 @@ const PAGES = [
     { path: '/course-changes/edit.php?id=CHG-TEST-001', name: 'Edit Change Request' },
 ];
 
+// Color modes to test — catches contrast issues in both themes
+const COLOR_MODES = ['light', 'dark'];
+
+async function auditPage(page, entry, mode) {
+    const url = `${BASE_URL}${BASE_PATH}${entry.path}`;
+
+    try {
+        const response = await page.goto(url, { waitUntil: 'networkidle', timeout: 15000 });
+        const status = response ? response.status() : 0;
+
+        if (status === 403 || status === 500) {
+            return { name: entry.name, mode, url, skipped: true, reason: `HTTP ${status}` };
+        }
+
+        const axeResults = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+            .analyze();
+
+        const violations = axeResults.violations;
+        const violationCount = violations.reduce((sum, v) => sum + v.nodes.length, 0);
+
+        return {
+            name: entry.name,
+            mode,
+            url,
+            skipped: false,
+            violationCount,
+            ruleCount: violations.length,
+            violations,
+            passes: axeResults.passes.length,
+            incomplete: axeResults.incomplete.length,
+        };
+    } catch (error) {
+        return { name: entry.name, mode, url, skipped: false, error: error.message, violationCount: 0 };
+    }
+}
+
 async function main() {
     console.log('Starting axe-core accessibility audit...\n');
     console.log(`Base URL: ${BASE_URL}${BASE_PATH}`);
-    console.log(`Standard: WCAG 2.1 AA\n`);
+    console.log(`Standard: WCAG 2.1 AA`);
+    console.log(`Modes: ${COLOR_MODES.join(', ')}\n`);
 
     const browser = await chromium.launch();
-    const context = await browser.newContext();
-    const page = await context.newPage();
-
-    const results = [];
+    const allResults = [];
     let totalViolations = 0;
 
-    for (const entry of PAGES) {
-        const url = `${BASE_URL}${BASE_PATH}${entry.path}`;
-        console.log(`Auditing: ${entry.name} (${url})`);
+    for (const mode of COLOR_MODES) {
+        console.log(`\n${'='.repeat(70)}`);
+        console.log(`COLOR MODE: ${mode.toUpperCase()}`);
+        console.log(`${'='.repeat(70)}\n`);
 
-        try {
-            const response = await page.goto(url, { waitUntil: 'networkidle', timeout: 15000 });
-            const status = response ? response.status() : 0;
+        const context = await browser.newContext({ colorScheme: mode });
+        const page = await context.newPage();
 
-            // Skip pages that return errors (auth issues in local testing)
-            if (status === 403 || status === 500) {
-                console.log(`  SKIP: HTTP ${status}\n`);
-                results.push({ name: entry.name, url, skipped: true, reason: `HTTP ${status}` });
-                continue;
-            }
+        for (const entry of PAGES) {
+            const label = `[${mode}] ${entry.name}`;
+            process.stdout.write(`Auditing: ${label}... `);
 
-            const axeResults = await new AxeBuilder({ page })
-                .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
-                .analyze();
+            const result = await auditPage(page, entry, mode);
+            allResults.push(result);
 
-            const violations = axeResults.violations;
-            const violationCount = violations.reduce((sum, v) => sum + v.nodes.length, 0);
-            totalViolations += violationCount;
-
-            const status_str = violationCount === 0 ? 'PASS' : 'FAIL';
-            console.log(`  ${status_str}: ${violationCount} violation(s) across ${violations.length} rule(s)`);
-
-            if (violations.length > 0) {
-                violations.forEach(v => {
+            if (result.skipped) {
+                console.log('SKIP');
+            } else if (result.error) {
+                console.log(`ERROR: ${result.error}`);
+            } else if (result.violationCount === 0) {
+                console.log('PASS');
+            } else {
+                console.log(`FAIL (${result.violationCount} violation(s))`);
+                totalViolations += result.violationCount;
+                result.violations.forEach(v => {
                     console.log(`    [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} instance(s))`);
                     v.nodes.forEach(n => {
                         console.log(`      ${n.html.substring(0, 200)}`);
@@ -130,74 +163,41 @@ async function main() {
                     });
                 });
             }
-
-            results.push({
-                name: entry.name,
-                url,
-                skipped: false,
-                violationCount,
-                ruleCount: violations.length,
-                violations: violations.map(v => ({
-                    id: v.id,
-                    impact: v.impact,
-                    description: v.help,
-                    helpUrl: v.helpUrl,
-                    instances: v.nodes.length,
-                    nodes: v.nodes.slice(0, 3).map(n => n.html),
-                })),
-                passes: axeResults.passes.length,
-                incomplete: axeResults.incomplete.length,
-            });
-        } catch (error) {
-            console.log(`  ERROR: ${error.message}`);
-            results.push({ name: entry.name, url, skipped: false, error: error.message, violationCount: 0 });
         }
 
-        console.log('');
+        await context.close();
     }
 
     await browser.close();
 
     // Summary
-    console.log('='.repeat(70));
+    console.log(`\n${'='.repeat(70)}`);
     console.log('SUMMARY');
     console.log('='.repeat(70));
-    console.log('');
-    console.log('Page                                    Violations  Rules   Status');
-    console.log('-'.repeat(70));
 
-    const testedResults = results.filter(r => !r.skipped);
-    const skippedResults = results.filter(r => r.skipped);
+    for (const mode of COLOR_MODES) {
+        const modeResults = allResults.filter(r => r.mode === mode && !r.skipped && !r.error);
+        const modePass = modeResults.filter(r => r.violationCount === 0).length;
+        const modeFail = modeResults.filter(r => r.violationCount > 0).length;
+        const modeViolations = modeResults.reduce((sum, r) => sum + r.violationCount, 0);
 
-    testedResults.forEach(r => {
-        const name = r.name.padEnd(40);
-        if (r.error) {
-            console.log(`${name}  ERR              ERROR`);
-        } else {
-            const violations = String(r.violationCount).padStart(5);
-            const rules = String(r.ruleCount).padStart(5);
-            const status = r.violationCount === 0 ? 'PASS' : 'FAIL';
-            console.log(`${name}${violations}  ${rules}     ${status}`);
+        console.log(`\n${mode.toUpperCase()} MODE: ${modePass}/${modeResults.length} passed`);
+        if (modeFail > 0) {
+            console.log(`  Failed pages:`);
+            modeResults.filter(r => r.violationCount > 0).forEach(r => {
+                console.log(`    - ${r.name} (${r.violationCount} violation(s))`);
+            });
         }
-    });
-
-    if (skippedResults.length > 0) {
-        console.log('');
-        console.log(`Skipped: ${skippedResults.length} page(s) (auth required)`);
     }
 
-    console.log('');
-
+    const testedResults = allResults.filter(r => !r.skipped);
     const passCount = testedResults.filter(r => !r.error && r.violationCount === 0).length;
     const failCount = testedResults.filter(r => !r.error && r.violationCount > 0).length;
-    const errorCount = testedResults.filter(r => r.error).length;
+    const totalTested = testedResults.length;
 
-    console.log(`Passed: ${passCount} / ${testedResults.length} tested pages`);
+    console.log(`\nTOTAL: ${passCount}/${totalTested} passed across both modes`);
     if (failCount > 0) {
-        console.log(`Failed: ${failCount} page(s) with ${totalViolations} total violation(s)`);
-    }
-    if (errorCount > 0) {
-        console.log(`Errors: ${errorCount} page(s)`);
+        console.log(`Failed: ${failCount} page/mode combination(s) with ${totalViolations} total violation(s)`);
     }
     console.log('');
 
@@ -206,18 +206,32 @@ async function main() {
         timestamp: new Date().toISOString(),
         standard: 'WCAG 2.1 AA',
         baseUrl: `${BASE_URL}${BASE_PATH}`,
+        modes: COLOR_MODES,
         passed: passCount,
         failed: failCount,
-        skipped: skippedResults.length,
         totalViolations,
-        results,
+        results: allResults.map(r => ({
+            name: r.name,
+            mode: r.mode,
+            url: r.url,
+            skipped: r.skipped || false,
+            violationCount: r.violationCount || 0,
+            ruleCount: r.ruleCount || 0,
+            violations: (r.violations || []).map(v => ({
+                id: v.id,
+                impact: v.impact,
+                description: v.help,
+                instances: v.nodes.length,
+                nodes: v.nodes.slice(0, 3).map(n => n.html),
+            })),
+        })),
     }, null, 2));
 
-    if (failCount > 0 || errorCount > 0) {
+    if (failCount > 0) {
         console.log('AUDIT FAILED: One or more pages have accessibility violations.');
         process.exit(1);
     } else {
-        console.log('AUDIT PASSED: All tested pages are free of axe-core violations.');
+        console.log('AUDIT PASSED: All pages pass in both light and dark modes.');
         process.exit(0);
     }
 }

@@ -66,20 +66,32 @@ $base = APP_BASE_PATH;
         [data-bs-theme="dark"] .btn-outline-danger { color: #ea868f; border-color: #ea868f; }
         [data-bs-theme="dark"] .btn-outline-warning { color: #ffda6a; border-color: #ffda6a; }
         [data-bs-theme="dark"] .btn-outline-info { color: #6edff6; border-color: #6edff6; }
-        /* Boost outline button contrast for WCAG AA in light mode (default) */
-        .btn-outline-info { color: #087990; border-color: #087990; }
-        .btn-outline-warning { color: #7a5d03; border-color: #7a5d03; }
-        .btn-outline-success { color: #146c43; border-color: #146c43; }
-        .btn-outline-danger { color: #b02a37; border-color: #b02a37; }
-        .btn-outline-primary { color: #0a58ca; border-color: #0a58ca; }
-        .btn-outline-secondary { color: #495057; border-color: #495057; }
-        .text-warning { color: #997404 !important; }
-        .text-info-emphasis { color: #055160 !important; }
-        .text-warning-emphasis { color: #664d03 !important; }
-        /* Darken links on grey/striped table backgrounds for contrast */
-        .table-striped > tbody > tr:nth-of-type(odd) a,
-        .bg-body-tertiary a:not(.btn):not(.nav-link):not(.navbar-brand),
-        .bg-body-tertiary-subtle a:not(.btn):not(.nav-link):not(.navbar-brand) { color: #0a58ca; }
+        /* Boost outline button + text contrast for WCAG AA in light mode */
+        [data-bs-theme="light"] .btn-outline-info,
+        html:not([data-bs-theme]) .btn-outline-info { color: #087990; border-color: #087990; }
+        [data-bs-theme="light"] .btn-outline-warning,
+        html:not([data-bs-theme]) .btn-outline-warning { color: #7a5d03; border-color: #7a5d03; }
+        [data-bs-theme="light"] .btn-outline-success,
+        html:not([data-bs-theme]) .btn-outline-success { color: #146c43; border-color: #146c43; }
+        [data-bs-theme="light"] .btn-outline-danger,
+        html:not([data-bs-theme]) .btn-outline-danger { color: #b02a37; border-color: #b02a37; }
+        [data-bs-theme="light"] .btn-outline-primary,
+        html:not([data-bs-theme]) .btn-outline-primary { color: #0a58ca; border-color: #0a58ca; }
+        [data-bs-theme="light"] .btn-outline-secondary,
+        html:not([data-bs-theme]) .btn-outline-secondary { color: #495057; border-color: #495057; }
+        [data-bs-theme="light"] .text-warning,
+        html:not([data-bs-theme]) .text-warning { color: #997404 !important; }
+        [data-bs-theme="light"] .text-info-emphasis,
+        html:not([data-bs-theme]) .text-info-emphasis { color: #055160 !important; }
+        [data-bs-theme="light"] .text-warning-emphasis,
+        html:not([data-bs-theme]) .text-warning-emphasis { color: #664d03 !important; }
+        /* Darken links on grey/striped table backgrounds in light mode */
+        [data-bs-theme="light"] .table-striped > tbody > tr:nth-of-type(odd) a,
+        [data-bs-theme="light"] .bg-body-tertiary a:not(.btn):not(.nav-link):not(.navbar-brand),
+        [data-bs-theme="light"] .bg-body-tertiary-subtle a:not(.btn):not(.nav-link):not(.navbar-brand),
+        html:not([data-bs-theme]) .table-striped > tbody > tr:nth-of-type(odd) a,
+        html:not([data-bs-theme]) .bg-body-tertiary a:not(.btn):not(.nav-link):not(.navbar-brand),
+        html:not([data-bs-theme]) .bg-body-tertiary-subtle a:not(.btn):not(.nav-link):not(.navbar-brand) { color: #0a58ca; }
     </style>
 </head>
 <body>
