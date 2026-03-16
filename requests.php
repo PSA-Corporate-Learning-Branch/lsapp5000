@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 
 // Get active courses for the selector (include Method for JS filtering)
 $coursesStmt = $db->query("
-    SELECT CourseID, CourseName, Method
+    SELECT CourseID, CourseName, Method, Platform
     FROM courses
     WHERE Status = 'Active'
     ORDER BY CourseName
@@ -76,7 +76,8 @@ include 'includes/header.php';
                                 <option value="" selected>Choose a course&hellip;</option>
                                 <?php foreach ($courses as $c) : ?>
                                 <option value="<?= htmlspecialchars($c['CourseID']) ?>"
-                                        data-method="<?= htmlspecialchars($c['Method'] ?? '') ?>">
+                                        data-method="<?= htmlspecialchars($c['Method'] ?? '') ?>"
+                                        data-platform="<?= htmlspecialchars($c['Platform'] ?? '') ?>">
                                     <?= htmlspecialchars($c['CourseName']) ?>
                                 </option>
                                 <?php endforeach; ?>
@@ -89,7 +90,7 @@ include 'includes/header.php';
                 <!--
                     Progressive enhancement: hide course selector until a request type
                     is chosen, then filter courses for "New Class Offering" to only
-                    Classroom, Webinar, and Blended delivery methods.
+                    Classroom and Webinar delivery methods on the PSA Learning System platform.
                 -->
                 <script>
                 (function () {
@@ -107,7 +108,10 @@ include 'includes/header.php';
 
                     var classOfferingMethods = ['Classroom', 'Webinar', 'Blended'];
 
-                    function methodMatchesOffering(method) {
+                    function isClassOffering(opt) {
+                        var method = opt.getAttribute('data-method') || '';
+                        var platform = opt.getAttribute('data-platform') || '';
+                        if (platform !== 'PSA Learning System') return false;
                         for (var j = 0; j < classOfferingMethods.length; j++) {
                             if (method && method.indexOf(classOfferingMethods[j]) === 0) return true;
                         }
@@ -122,8 +126,7 @@ include 'includes/header.php';
                         select.selectedIndex = 0;
 
                         for (var k = 0; k < allOptions.length; k++) {
-                            var method = allOptions[k].getAttribute('data-method') || '';
-                            if (!filterForOfferings || methodMatchesOffering(method)) {
+                            if (!filterForOfferings || isClassOffering(allOptions[k])) {
                                 select.appendChild(allOptions[k].cloneNode(true));
                             }
                         }
