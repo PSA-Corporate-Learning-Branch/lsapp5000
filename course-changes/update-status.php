@@ -59,5 +59,6 @@ try {
         echo json_encode(['success' => false, 'message' => 'No changes made or request not found']);
     }
 } catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
+    error_log('Class change status update failed: ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'Unable to update status right now.']);
 }

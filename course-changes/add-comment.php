@@ -60,5 +60,6 @@ try {
         'message' => 'Comment added successfully'
     ]);
 } catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
+    error_log('Course change add-comment failed: ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'Unable to save comment right now.']);
 }
