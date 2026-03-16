@@ -63,9 +63,9 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
     $out = fopen('php://output', 'w');
     fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
-    fputcsv($out, ['Email', 'Status', 'Subscribed Date', 'Last Updated']);
+    fputcsv($out, ['Email', 'Status', 'Subscribed Date', 'Last Updated'], ',', '"', '');
     while ($row = $rows->fetch()) {
-        fputcsv($out, [$row['email'], $row['status'], $row['created_at'], $row['updated_at']]);
+        fputcsv($out, [$row['email'], $row['status'], $row['created_at'], $row['updated_at']], ',', '"', '');
     }
     fclose($out);
     exit;
