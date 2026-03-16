@@ -92,7 +92,7 @@ include 'includes/header.php';
                 <?php if (!empty($contacts)) : ?>
                 <hr>
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Partner Contacts</h2>
-                <?php foreach ($contacts as $contact) : ?>
+                    <?php foreach ($contacts as $contact) : ?>
                     <div class="mb-3">
                         <strong><?= htmlspecialchars($contact['name']) ?></strong>
                         <?php if ($contact['title'] && $contact['title'] !== 'Unknown') : ?>
@@ -105,7 +105,7 @@ include 'includes/header.php';
                             <br><small><a href="mailto:<?= htmlspecialchars($contact['email']) ?>"><?= htmlspecialchars($contact['email']) ?></a></small>
                         <?php endif; ?>
                     </div>
-                <?php endforeach; ?>
+                    <?php endforeach; ?>
                 <?php endif; ?>
 
                 <hr>

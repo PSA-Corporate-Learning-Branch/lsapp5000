@@ -37,4 +37,3 @@ header('Content-Type: ' . $mimeType);
 header('Content-Length: ' . filesize($realPath));
 header('Content-Disposition: attachment; filename="' . rawurlencode($downloadName) . '"');
 readfile($realPath);
-

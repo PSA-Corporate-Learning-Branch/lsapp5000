@@ -198,7 +198,7 @@ include __DIR__ . '/../includes/header.php';
                                         <?php foreach ($filtered as $nl) :
                                             $isOneOff = ($nl['type'] ?? 'newsletter') === 'one-off';
                                             $dashUrl = $base . '/newsletters/newsletter_dashboard.php?newsletter_id=' . $nl['id'];
-                                        ?>
+                                            ?>
                                         <tr>
                                             <td>
                                                 <a href="<?= htmlspecialchars($dashUrl) ?>" class="text-decoration-none">

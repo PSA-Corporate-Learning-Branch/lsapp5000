@@ -334,7 +334,7 @@ include __DIR__ . '/../includes/header.php';
                                             'paused' => 'warning',
                                             default => 'secondary',
                                         };
-                                    ?>
+    ?>
                                     <tr>
                                         <td><strong><?= htmlspecialchars($c['subject']) ?></strong></td>
                                         <td>
