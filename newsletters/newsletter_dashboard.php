@@ -377,17 +377,24 @@ include __DIR__ . '/../includes/header.php';
             <?php endif; ?>
 
             <div class="card">
-                <div class="card-header"><h2 class="h5 mb-0">Add Subscriber</h2></div>
+                <div class="card-header"><h2 class="h5 mb-0">Add Subscribers</h2></div>
                 <div class="card-body">
-                    <form method="post">
+                    <form method="post" class="mb-3">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_subscriber">
+                        <label for="add-email" class="form-label small">Add individually</label>
                         <div class="input-group">
-                            <label for="add-email" class="visually-hidden">Email</label>
                             <input type="email" id="add-email" name="email" class="form-control" placeholder="subscriber@example.com" required>
                             <button type="submit" class="btn btn-primary">Add</button>
                         </div>
                     </form>
+                    <hr>
+                    <label class="form-label small">Bulk import</label>
+                    <div>
+                        <a href="<?= $base ?>/newsletters/import_csv.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-outline-success w-100">
+                            <i class="bi bi-upload"></i> Import from CSV
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
