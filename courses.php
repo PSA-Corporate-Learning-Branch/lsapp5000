@@ -242,7 +242,7 @@ function sortIndicator(string $column, string $currentSort, string $currentDir):
     if ($currentSort !== $column) {
         return '';
     }
-    return $currentDir === 'asc' ? ' <i class="bi bi-caret-up-fill"></i>' : ' <i class="bi bi-caret-down-fill"></i>';
+    return $currentDir === 'asc' ? ' ▲' : ' ▼';
 }
 
 /**
