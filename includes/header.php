@@ -59,39 +59,40 @@ $base = APP_BASE_PATH;
         .skip-link:focus {
             top: 0;
         }
-        /* Boost outline button contrast for WCAG AA compliance in dark mode */
+        /*
+         * WCAG AA contrast overrides for Bootstrap 5.3 color modes.
+         * Bootstrap's default colors fail contrast checks on certain
+         * background combinations. We override CSS custom properties
+         * and specific classes per mode to meet 4.5:1 ratio.
+         */
+
+        /* Light mode (and fallback when no theme is set, e.g. CI) */
+        [data-bs-theme="light"], html:not([data-bs-theme]) {
+            --bs-link-color-rgb: 10, 88, 202;
+            --bs-code-color: #ab296a;
+            --bs-warning-text-emphasis: #664d03;
+            --bs-info-text-emphasis: #055160;
+        }
+        [data-bs-theme="light"] .btn-outline-primary,
+        html:not([data-bs-theme]) .btn-outline-primary { color: #0a58ca; border-color: #0a58ca; }
+        [data-bs-theme="light"] .btn-outline-secondary,
+        html:not([data-bs-theme]) .btn-outline-secondary { color: #495057; border-color: #495057; }
+        [data-bs-theme="light"] .btn-outline-success,
+        html:not([data-bs-theme]) .btn-outline-success { color: #146c43; border-color: #146c43; }
+        [data-bs-theme="light"] .btn-outline-danger,
+        html:not([data-bs-theme]) .btn-outline-danger { color: #b02a37; border-color: #b02a37; }
+        [data-bs-theme="light"] .btn-outline-warning,
+        html:not([data-bs-theme]) .btn-outline-warning { color: #7a5d03; border-color: #7a5d03; }
+        [data-bs-theme="light"] .btn-outline-info,
+        html:not([data-bs-theme]) .btn-outline-info { color: #087990; border-color: #087990; }
+
+        /* Dark mode */
         [data-bs-theme="dark"] .btn-outline-primary { color: #6ea8fe; border-color: #6ea8fe; }
         [data-bs-theme="dark"] .btn-outline-secondary { color: #a7acb1; border-color: #a7acb1; }
         [data-bs-theme="dark"] .btn-outline-success { color: #75b798; border-color: #75b798; }
         [data-bs-theme="dark"] .btn-outline-danger { color: #ea868f; border-color: #ea868f; }
         [data-bs-theme="dark"] .btn-outline-warning { color: #ffda6a; border-color: #ffda6a; }
         [data-bs-theme="dark"] .btn-outline-info { color: #6edff6; border-color: #6edff6; }
-        /* Boost outline button + text contrast for WCAG AA in light mode */
-        [data-bs-theme="light"] .btn-outline-info,
-        html:not([data-bs-theme]) .btn-outline-info { color: #087990; border-color: #087990; }
-        [data-bs-theme="light"] .btn-outline-warning,
-        html:not([data-bs-theme]) .btn-outline-warning { color: #7a5d03; border-color: #7a5d03; }
-        [data-bs-theme="light"] .btn-outline-success,
-        html:not([data-bs-theme]) .btn-outline-success { color: #146c43; border-color: #146c43; }
-        [data-bs-theme="light"] .btn-outline-danger,
-        html:not([data-bs-theme]) .btn-outline-danger { color: #b02a37; border-color: #b02a37; }
-        [data-bs-theme="light"] .btn-outline-primary,
-        html:not([data-bs-theme]) .btn-outline-primary { color: #0a58ca; border-color: #0a58ca; }
-        [data-bs-theme="light"] .btn-outline-secondary,
-        html:not([data-bs-theme]) .btn-outline-secondary { color: #495057; border-color: #495057; }
-        [data-bs-theme="light"] .text-warning,
-        html:not([data-bs-theme]) .text-warning { color: #997404 !important; }
-        [data-bs-theme="light"] .text-info-emphasis,
-        html:not([data-bs-theme]) .text-info-emphasis { color: #055160 !important; }
-        [data-bs-theme="light"] .text-warning-emphasis,
-        html:not([data-bs-theme]) .text-warning-emphasis { color: #664d03 !important; }
-        /* Darken links on grey/striped table backgrounds in light mode */
-        [data-bs-theme="light"] .table-striped > tbody > tr:nth-of-type(odd) a,
-        [data-bs-theme="light"] .bg-body-tertiary a:not(.btn):not(.nav-link):not(.navbar-brand),
-        [data-bs-theme="light"] .bg-body-tertiary-subtle a:not(.btn):not(.nav-link):not(.navbar-brand),
-        html:not([data-bs-theme]) .table-striped > tbody > tr:nth-of-type(odd) a,
-        html:not([data-bs-theme]) .bg-body-tertiary a:not(.btn):not(.nav-link):not(.navbar-brand),
-        html:not([data-bs-theme]) .bg-body-tertiary-subtle a:not(.btn):not(.nav-link):not(.navbar-brand) { color: #0a58ca; }
     </style>
 </head>
 <body>
