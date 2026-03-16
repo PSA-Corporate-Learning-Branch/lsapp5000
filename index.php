@@ -24,8 +24,18 @@ $upcomingClasses30 = $db->query("
 ")->fetchColumn();
 
 // People / instructors
-$peopleCount = $db->query("SELECT COUNT(*) FROM people")->fetchColumn();
+$peopleCount = $db->query("SELECT COUNT(*) FROM people WHERE Status = 'Active'")->fetchColumn();
 $instructorsCount = $db->query("SELECT COUNT(DISTINCT IDIR) FROM courses_people")->fetchColumn();
+
+// Teams with member counts
+$teamsList = $db->query("
+    SELECT t.id, t.name, t.parent_team_id, COUNT(p.IDIR) as member_count
+    FROM teams t
+    LEFT JOIN people p ON p.Role = t.id AND p.Status = 'Active'
+    WHERE t.is_branch = 1
+    GROUP BY t.id
+    ORDER BY t.sort_order
+")->fetchAll();
 
 // Topics with active course counts
 $topicsList = $db->query("
@@ -102,69 +112,41 @@ $recentClasses = $db->query("
 ?>
 
 <div class="container-fluid mt-4">
-    <h1 class="mb-4">Dashboard</h1>
+    <h1 class="mb-4">Corporate Learning</h1>
 
-    <!-- Top Stats Row -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-4 col-sm-6">
-            <a href="<?= $base ?>/courses.php" class="card text-decoration-none">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="card-subtitle mb-2 text-body-secondary">Active Courses</p>
-                            <p class="h2 card-title mb-0"><?= number_format($activeCoursesCount) ?></p>
-                        </div>
-                        <i class="bi bi-book-fill fs-1 text-body-secondary" aria-hidden="true"></i>
-                    </div>
-                    <div class="mt-2">
-                        <small class="text-body-secondary">
-                            <?= number_format($inactiveCoursesCount) ?> inactive
-                        </small>
+    <!-- People & Teams — full width -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <i class="bi bi-people-fill fs-2 text-body-secondary" aria-hidden="true"></i>
+                    <div>
+                        <h2 class="h5 mb-0">
+                            <a href="<?= $base ?>/people.php" class="text-decoration-none"><?= number_format($peopleCount) ?> people</a>
+                        </h2>
+                        <small class="text-body-secondary"><?= $instructorsCount ?> assigned to courses</small>
                     </div>
                 </div>
-            </a>
-        </div>
-
-        <div class="col-md-4 col-sm-6">
-            <a href="<?= $base ?>/classes.php" class="card text-decoration-none">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="card-subtitle mb-2 text-body-secondary">Upcoming Classes</p>
-                            <p class="h2 card-title mb-0"><?= number_format($upcomingClassesTotal) ?></p>
+                <a href="<?= $base ?>/teams.php" class="btn btn-sm btn-outline-primary">All Teams</a>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <?php foreach ($teamsList as $team) : ?>
+                    <?php if ($team['id'] === 'ExecutiveDirector') {
+                        continue;
+                    } ?>
+                    <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>"
+                       class="card text-decoration-none" style="min-width: 120px;">
+                        <div class="card-body text-center py-2 px-3">
+                            <p class="h4 mb-0"><?= $team['member_count'] ?></p>
+                            <p class="small text-body-secondary mb-0"><?= htmlspecialchars($team['name']) ?></p>
                         </div>
-                        <i class="bi bi-calendar-event-fill fs-1 text-body-secondary" aria-hidden="true"></i>
-                    </div>
-                    <div class="mt-2">
-                        <small class="text-body-secondary">
-                            <?= number_format($upcomingClasses30) ?> in the next 30 days
-                        </small>
-                    </div>
-                </div>
-            </a>
-        </div>
-
-        <div class="col-md-4 col-sm-6">
-            <a href="<?= $base ?>/people.php" class="card text-decoration-none">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="card-subtitle mb-2 text-body-secondary">People</p>
-                            <p class="h2 card-title mb-0"><?= number_format($peopleCount) ?></p>
-                        </div>
-                        <i class="bi bi-people-fill fs-1 text-body-secondary" aria-hidden="true"></i>
-                    </div>
-                    <div class="mt-2">
-                        <small class="text-body-secondary">
-                            <?= $instructorsCount ?> assigned to courses
-                        </small>
-                    </div>
-                </div>
-            </a>
+                    </a>
+                <?php endforeach; ?>
+            </div>
         </div>
     </div>
 
-    <!-- Topics / Audiences+Delivery / Upcoming Classes -->
+    <!-- Topics / Courses+Classes+Audiences+Delivery / Upcoming Classes -->
     <div class="row g-3 mb-4">
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
@@ -184,20 +166,29 @@ $recentClasses = $db->query("
         </div>
 
         <div class="col-lg-4 col-md-6">
-            <h2 class="h6 mb-3"><i class="bi bi-people-fill" aria-hidden="true"></i> Audiences</h2>
+            <!-- Courses & Classes stats -->
             <div class="row g-2 mb-4">
-                <?php foreach ($audiencesList as $audience) : ?>
-                    <div class="col-3">
-                        <a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($audience['name']) ?>" class="card text-decoration-none h-100">
-                            <div class="card-body text-center py-3 px-1">
-                                <p class="h3 mb-1"><?= $audience['course_count'] ?></p>
-                                <p class="small text-body-secondary mb-0"><?= htmlspecialchars($audience['name']) ?></p>
-                            </div>
-                        </a>
-                    </div>
-                <?php endforeach; ?>
+                <div class="col-6">
+                    <a href="<?= $base ?>/courses.php" class="card text-decoration-none h-100">
+                        <div class="card-body text-center py-3">
+                            <p class="h2 mb-1"><?= number_format($activeCoursesCount) ?></p>
+                            <p class="small text-body-secondary mb-0">Active Courses</p>
+                            <p class="small text-body-secondary mb-0"><?= number_format($inactiveCoursesCount) ?> inactive</p>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6">
+                    <a href="<?= $base ?>/classes.php" class="card text-decoration-none h-100">
+                        <div class="card-body text-center py-3">
+                            <p class="h2 mb-1"><?= number_format($upcomingClassesTotal) ?></p>
+                            <p class="small text-body-secondary mb-0">Upcoming Classes</p>
+                            <p class="small text-body-secondary mb-0"><?= number_format($upcomingClasses30) ?> in 30 days</p>
+                        </div>
+                    </a>
+                </div>
             </div>
 
+            <!-- Delivery Methods -->
             <h2 class="h6 mb-3"><i class="bi bi-laptop-fill" aria-hidden="true"></i> Delivery Methods</h2>
             <div class="row g-2">
                 <?php foreach ($deliveryMethodsList as $dm) : ?>
@@ -206,6 +197,21 @@ $recentClasses = $db->query("
                             <div class="card-body text-center py-3 px-1">
                                 <p class="h3 mb-1"><?= $dm['course_count'] ?></p>
                                 <p class="small text-body-secondary mb-0"><?= htmlspecialchars($dm['name']) ?></p>
+                            </div>
+                        </a>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+
+            <!-- Audiences -->
+            <h2 class="h6 mb-3 mt-4"><i class="bi bi-people-fill" aria-hidden="true"></i> Audiences</h2>
+            <div class="row g-2">
+                <?php foreach ($audiencesList as $audience) : ?>
+                    <div class="col-3">
+                        <a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($audience['name']) ?>" class="card text-decoration-none h-100">
+                            <div class="card-body text-center py-3 px-1">
+                                <p class="h3 mb-1"><?= $audience['course_count'] ?></p>
+                                <p class="small text-body-secondary mb-0"><?= htmlspecialchars($audience['name']) ?></p>
                             </div>
                         </a>
                     </div>
