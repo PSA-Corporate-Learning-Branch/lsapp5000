@@ -121,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
         }
 
         // Read the first row to detect columns
-        $firstRow = fgetcsv($handle);
+        $firstRow = fgetcsv($handle, 0, ',', '"', '');
         if (!$firstRow || empty(array_filter($firstRow))) {
             throw new Exception('CSV file appears to be empty.');
         }
@@ -138,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
             }
             // Rewind to process this row as data
             rewind($handle);
-            fgetcsv($handle); // re-read first row below
+            fgetcsv($handle, 0, ',', '"', ''); // re-read first row below
             rewind($handle);
         }
 
@@ -162,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
 
         $nlDb->beginTransaction();
 
-        while (($row = fgetcsv($handle)) !== false) {
+        while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
             $rowNumber++;
 
             // Skip header row
