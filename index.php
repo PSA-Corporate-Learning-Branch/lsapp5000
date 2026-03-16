@@ -69,7 +69,7 @@ $partnersList = $db->query("
     SELECT p.id, p.name, COUNT(c.CourseID) as course_count
     FROM partners p
     LEFT JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active'
-    WHERE p.status = 'active'
+    WHERE p.status = 'active' AND p.name != 'Unknown'
     GROUP BY p.id, p.name
     ORDER BY course_count DESC, p.name
 ")->fetchAll();
@@ -78,8 +78,9 @@ $partnersList = $db->query("
 $platformsList = $db->query("
     SELECT p.id, p.name, p.link, COUNT(c.CourseID) as course_count
     FROM platforms p
-    LEFT JOIN courses c ON c.Platform = p.name AND c.Status = 'Active'
+    INNER JOIN courses c ON c.Platform = p.name AND c.Status = 'Active'
     GROUP BY p.id, p.name
+    HAVING course_count > 0
     ORDER BY course_count DESC, p.name
 ")->fetchAll();
 
