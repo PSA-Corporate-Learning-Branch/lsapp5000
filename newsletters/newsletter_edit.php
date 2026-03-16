@@ -28,10 +28,7 @@ if ($newsletterId) {
         exit;
     }
 
-    // Decrypt password for display
-    if (!empty($newsletter['api_password']) && isEncryptionConfigured()) {
-        $newsletter['api_password_decrypted'] = decryptValue($newsletter['api_password']) ?: $newsletter['api_password'];
-    }
+    $hasApiPassword = !empty($newsletter['api_password']);
 }
 
 $message = '';
@@ -63,12 +60,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new Exception('If using form API sync, all API fields (Form ID, Username, Password) are required.');
         }
 
-        // Encrypt password
+        // Encrypt password — refuse to store without encryption
         $encryptedPassword = null;
-        if ($apiPassword && isEncryptionConfigured()) {
+        if ($apiPassword) {
+            if (!isEncryptionConfigured()) {
+                throw new Exception('Cannot save API password: APP_ENCRYPTION_KEY is not configured in config.local.php.');
+            }
             $encryptedPassword = encryptValue($apiPassword);
-        } elseif ($apiPassword) {
-            $encryptedPassword = $apiPassword; // Store plaintext if no encryption configured
+        } elseif ($newsletterId && !$apiPassword && $hasAnyApi) {
+            // Editing and no new password entered — keep existing
+            $encryptedPassword = $newsletter['api_password'] ?? null;
         }
 
         if ($newsletterId) {
@@ -146,6 +147,12 @@ include __DIR__ . '/../includes/header.php';
         </div>
     <?php endif; ?>
 
+    <?php if (!isEncryptionConfigured()) : ?>
+        <div class="alert alert-warning" role="alert">
+            <strong>Encryption not configured.</strong> API passwords cannot be saved without an <code>APP_ENCRYPTION_KEY</code> in <code>config.local.php</code>.
+        </div>
+    <?php endif; ?>
+
     <div class="row">
         <div class="col-md-8">
             <div class="card">
@@ -190,10 +197,18 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="mb-3">
                             <label for="api_password" class="form-label">API Password</label>
-                            <input type="password" class="form-control font-monospace" id="api_password" name="api_password"
-                                   value="<?= htmlspecialchars($_POST['api_password'] ?? $newsletter['api_password_decrypted'] ?? '') ?>"
-                                   autocomplete="current-password">
-                            <div class="form-text">Encrypted before storage.</div>
+                            <?php if ($newsletterId && ($hasApiPassword ?? false)) : ?>
+                                <div class="mb-2">
+                                    <span class="form-control-plaintext"><code>********</code> (password saved)</span>
+                                </div>
+                                <input type="password" class="form-control font-monospace" id="api_password" name="api_password"
+                                       placeholder="Enter new password to replace existing one" autocomplete="new-password">
+                            <?php else : ?>
+                                <input type="password" class="form-control font-monospace" id="api_password" name="api_password"
+                                       placeholder="API key for Basic Authentication" autocomplete="new-password"
+                                       <?= !isEncryptionConfigured() ? 'disabled' : '' ?>>
+                            <?php endif; ?>
+                            <div class="form-text">Stored encrypted. Requires APP_ENCRYPTION_KEY in config.local.php.</div>
                         </div>
 
                         <div class="mb-3">
