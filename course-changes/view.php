@@ -250,7 +250,7 @@ include __DIR__ . '/../includes/header.php';
                             <?php foreach ($files as $file) : ?>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <div>
-                                        <a href="../uploads/course-changes/<?= htmlspecialchars($file['filename']) ?>" target="_blank">
+                                        <a href="download-file.php?file=<?= urlencode($file['filename']) ?>">
                                             <?= htmlspecialchars($file['original_filename']) ?>
                                         </a>
                                         <br>

@@ -73,6 +73,21 @@ function processFiles($changeid, $files, $changedBy)
 {
     global $db;
     $uploadedFiles = [];
+    $maxSizeBytes = 10 * 1024 * 1024; // 10MB per file
+    $allowedExtensions = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'gif'];
+    $allowedMimeTypes = [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'text/csv',
+        'text/plain',
+        'image/png',
+        'image/jpeg',
+        'image/gif',
+    ];
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
 
     if (!empty($files['uploaded_files']['name'][0])) {
         $uploadDir = UPLOADS_DIR . 'course-changes' . DIRECTORY_SEPARATOR;
@@ -83,7 +98,23 @@ function processFiles($changeid, $files, $changedBy)
         foreach ($files['uploaded_files']['name'] as $index => $originalName) {
             if ($files['uploaded_files']['error'][$index] === UPLOAD_ERR_OK) {
                 $tempFile = $files['uploaded_files']['tmp_name'][$index];
-                $safeFilename = $changeid . '_' . time() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '', $originalName);
+                $fileSize = (int)($files['uploaded_files']['size'][$index] ?? 0);
+                if ($fileSize <= 0 || $fileSize > $maxSizeBytes) {
+                    throw new Exception("Invalid file size for upload: $originalName");
+                }
+
+                $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+                if (!in_array($extension, $allowedExtensions, true)) {
+                    throw new Exception("File type not allowed: $originalName");
+                }
+
+                $mimeType = finfo_file($finfo, $tempFile) ?: '';
+                if (!in_array($mimeType, $allowedMimeTypes, true)) {
+                    throw new Exception("File content type not allowed: $originalName");
+                }
+
+                $safeOriginalName = preg_replace('/[^a-zA-Z0-9._ -]/', '', $originalName);
+                $safeFilename = $changeid . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
                 $targetPath = $uploadDir . $safeFilename;
 
                 if (move_uploaded_file($tempFile, $targetPath)) {
@@ -91,14 +122,18 @@ function processFiles($changeid, $files, $changedBy)
                         INSERT INTO courses_changes_files (changeid, filename, original_filename, uploaded_at, uploaded_by)
                         VALUES (?, ?, ?, ?, ?)
                     ");
-                    $stmt->execute([$changeid, $safeFilename, $originalName, time(), $changedBy]);
+                    $stmt->execute([$changeid, $safeFilename, $safeOriginalName, time(), $changedBy]);
 
                     // Log the file upload
-                    addTimelineEntry($changeid, 'file_uploaded', null, $originalName, $changedBy);
+                    addTimelineEntry($changeid, 'file_uploaded', null, $safeOriginalName, $changedBy);
                     $uploadedFiles[] = $safeFilename;
                 }
             }
         }
+    }
+
+    if ($finfo) {
+        finfo_close($finfo);
     }
 
     return $uploadedFiles;
