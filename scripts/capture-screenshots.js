@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const BASE_URL = process.env.SCREENSHOT_BASE_URL || 'http://localhost:8000';
+const BASE_URL = process.env.SCREENSHOT_BASE_URL || 'http://localhost:8383/lsapp';
 const SCREENSHOT_DIR = path.join(__dirname, '..', 'docs', 'screenshots');
 
 // All pages to capture - organized by section
@@ -52,7 +52,8 @@ const pages = [
         path: '/courses.php',
         description: 'Course Catalog',
         section: 'Courses',
-        waitFor: '.card'
+        waitFor: '.card',
+        capture: 'viewport'
     },
     {
         name: 'courses-list-dark',
@@ -60,14 +61,16 @@ const pages = [
         description: 'Course Catalog (Dark Mode)',
         section: 'Courses',
         waitFor: '.card',
-        darkMode: true
+        darkMode: true,
+        capture: 'viewport'
     },
     {
         name: 'courses-filtered',
         path: '/courses.php?status[]=Active&hub_include=yes',
         description: 'Course Catalog (Filtered)',
         section: 'Courses',
-        waitFor: '.card'
+        waitFor: '.card',
+        capture: 'viewport'
     },
     {
         name: 'course-view',
@@ -100,7 +103,8 @@ const pages = [
         path: '/upcoming_classes.php',
         description: 'Upcoming Classes',
         section: 'Classes',
-        waitFor: '.card'
+        waitFor: '.card',
+        capture: 'viewport'
     },
     {
         name: 'upcoming-classes-dark',
@@ -108,7 +112,8 @@ const pages = [
         description: 'Upcoming Classes (Dark Mode)',
         section: 'Classes',
         waitFor: '.card',
-        darkMode: true
+        darkMode: true,
+        capture: 'viewport'
     },
     {
         name: 'class-detail',
@@ -126,7 +131,8 @@ const pages = [
         path: '/people.php',
         description: 'People Directory',
         section: 'People',
-        waitFor: '.card'
+        waitFor: '.card',
+        capture: 'viewport'
     },
     {
         name: 'people-list-dark',
@@ -134,7 +140,8 @@ const pages = [
         description: 'People Directory (Dark Mode)',
         section: 'People',
         waitFor: '.card',
-        darkMode: true
+        darkMode: true,
+        capture: 'viewport'
     },
     {
         name: 'person-view',
@@ -152,7 +159,8 @@ const pages = [
         path: '/partners/',
         description: 'Partners List',
         section: 'Partners',
-        waitFor: '.container-fluid'
+        waitFor: '.container-fluid',
+        capture: 'viewport'
     },
     {
         name: 'partner-view',
@@ -170,7 +178,8 @@ const pages = [
         path: '/course-changes/',
         description: 'Change Requests List',
         section: 'Change Requests',
-        waitFor: '.card'
+        waitFor: '.card',
+        capture: 'viewport'
     },
     {
         name: 'change-requests-list-dark',
@@ -178,7 +187,8 @@ const pages = [
         description: 'Change Requests List (Dark Mode)',
         section: 'Change Requests',
         waitFor: '.card',
-        darkMode: true
+        darkMode: true,
+        capture: 'viewport'
     },
     {
         name: 'change-request-create',
@@ -292,10 +302,11 @@ async function captureScreenshots()
             // Small delay for animations to settle
             await browserPage.waitForTimeout(500);
 
-            // Take screenshot
+            // Take screenshot (full page unless capture: 'viewport')
+            const fullPage = page.capture !== 'viewport';
             await browserPage.screenshot({
                 path: filepath,
-                fullPage: false
+                fullPage: fullPage
             });
 
             console.log(`  Saved: ${filename}`);
