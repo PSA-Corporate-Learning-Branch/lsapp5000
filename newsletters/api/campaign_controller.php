@@ -46,6 +46,9 @@ switch ($action) {
     case 'cancel':
         handleCancel($nlDb, $campaignId);
         break;
+    case 'retry_failed':
+        handleRetryFailed($nlDb, $campaignId);
+        break;
     default:
         http_response_code(400);
         echo json_encode(['error' => 'Invalid action']);
@@ -220,4 +223,26 @@ function handleCancel(PDO $db, int $campaignId): void
     } else {
         echo json_encode(['success' => false, 'message' => 'Cannot cancel']);
     }
+}
+
+function handleRetryFailed(PDO $db, int $campaignId): void
+{
+    if (!$campaignId) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Campaign ID required']);
+        return;
+    }
+
+    // Reset failed emails back to pending
+    $stmt = $db->prepare("UPDATE email_queue SET status = 'pending', error_message = NULL, attempts = 0 WHERE campaign_id = ? AND status = 'failed'");
+    $stmt->execute([$campaignId]);
+    $reset = $stmt->rowCount();
+
+    if ($reset > 0) {
+        // Re-open the campaign if it was completed or paused
+        $db->prepare("UPDATE email_campaigns SET processing_status = 'pending', completed_at = NULL, failed_count = 0 WHERE id = ? AND processing_status IN ('completed', 'paused', 'failed')")
+            ->execute([$campaignId]);
+    }
+
+    echo json_encode(['success' => true, 'reset' => $reset, 'message' => "$reset emails reset to pending"]);
 }

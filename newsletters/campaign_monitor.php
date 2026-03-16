@@ -110,6 +110,7 @@ include __DIR__ . '/../includes/header.php';
         <button id="btn-start" class="btn btn-success" style="display: none;"><i class="bi bi-play-fill"></i> Start Sending</button>
         <button id="btn-pause" class="btn btn-warning" style="display: none;"><i class="bi bi-pause-fill"></i> Pause</button>
         <button id="btn-resume" class="btn btn-success" style="display: none;"><i class="bi bi-play-fill"></i> Resume</button>
+        <button id="btn-retry" class="btn btn-outline-warning" style="display: none;"><i class="bi bi-arrow-counterclockwise"></i> Retry Failed</button>
         <button id="btn-cancel" class="btn btn-outline-danger" style="display: none;"><i class="bi bi-x-lg"></i> Cancel</button>
         <button id="btn-refresh" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
         <a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= $campaign['newsletter_id'] ?>" class="btn btn-outline-secondary">Back to Dashboard</a>
@@ -188,9 +189,14 @@ include __DIR__ . '/../includes/header.php';
         btnResume.style.display = 'none';
         btnCancel.style.display = 'none';
 
+        var btnRetry = document.getElementById('btn-retry');
+        btnRetry.style.display = 'none';
+
         if (data.status === 'pending') { btnStart.style.display = ''; btnCancel.style.display = ''; }
         else if (data.status === 'processing') { btnPause.style.display = ''; btnCancel.style.display = ''; }
         else if (data.status === 'paused') { btnResume.style.display = ''; btnCancel.style.display = ''; }
+
+        if (data.failed > 0) { btnRetry.style.display = ''; }
 
         currentStatus = data.status;
     }
@@ -256,6 +262,21 @@ include __DIR__ . '/../includes/header.php';
     document.getElementById('btn-cancel').addEventListener('click', function () {
         if (!confirm('Cancel this campaign? Unsent emails will not be sent.')) return;
         fetch(apiBase + '?action=cancel&campaign_id=' + campaignId).then(function () { stopProcessing(); addLog('Cancelled', 'info'); fetchStatus(); });
+    });
+    document.getElementById('btn-retry').addEventListener('click', function () {
+        addLog('Retrying failed emails...', 'info');
+        fetch(apiBase + '?action=retry_failed&campaign_id=' + campaignId)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.reset > 0) {
+                    addLog(data.reset + ' failed emails reset to pending.', 'success');
+                    fetchStatus();
+                    startProcessing();
+                } else {
+                    addLog('No failed emails to retry.', 'info');
+                }
+            })
+            .catch(function (e) { addLog('Retry error: ' + e.message, 'error'); });
     });
     document.getElementById('btn-refresh').addEventListener('click', function () { fetchStatus(); });
 
