@@ -114,7 +114,17 @@ $recentClasses = $db->query("
 ?>
 
 <div class="container-fluid mt-4">
-    <h1 class="mb-4">Corporate Learning</h1>
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+        <h1 class="mb-0">Corporate Learning</h1>
+        <form method="get" action="<?= $base ?>/search.php" role="search" class="flex-shrink-0" style="width: min(100%, 360px);">
+            <div class="input-group">
+                <input type="search" name="q" class="form-control" placeholder="Search everything&hellip;" aria-label="Search">
+                <button class="btn btn-outline-secondary" type="submit">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                </button>
+            </div>
+        </form>
+    </div>
 
     <!-- People & Teams — full width -->
     <div class="card mb-4">

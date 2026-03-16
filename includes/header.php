@@ -154,15 +154,15 @@ $base = APP_BASE_PATH;
                             <?php endif; ?>
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="<?= $base ?>/people.php"><strong>All People</strong>
+                            <li><a class="dropdown-item" href="<?= $base ?>/people.php">All People
                                 <?php if ($pendingAccessCount > 0) : ?>
                                     <span class="badge bg-warning text-dark"><?= $pendingAccessCount ?> pending</span>
                                 <?php endif; ?>
                             </a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/teams.php"><strong>CLB Teams</strong></a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/teams.php">CLB Teams</a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/partners/"><strong>Partners</strong></a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/partners/">Partners</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners-development/">Development Partners</a></li>
                         </ul>
                     </li>
@@ -199,6 +199,11 @@ $base = APP_BASE_PATH;
                         </ul>
                     </li>
                     <?php endif; ?>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/search.php" aria-label="Search">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                        </a>
+                    </li>
                 </ul>
 
                 <!-- User info and requests -->

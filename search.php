@@ -1,0 +1,336 @@
+<?php
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/db_connection.php';
+
+requireAuth();
+
+$q = trim($_GET['q'] ?? '');
+$page_title = $q ? "Search: $q" : 'Search';
+$base = APP_BASE_PATH;
+
+$results = [];
+$resultLimit = 8;
+
+if (strlen($q) >= 2) {
+    $like = '%' . $q . '%';
+
+    // --- People ---
+    $stmt = $db->prepare("
+        SELECT IDIR, Name, Email, Title, Role, Status
+        FROM people
+        WHERE Name LIKE :q OR Email LIKE :q OR IDIR LIKE :q OR Title LIKE :q
+        ORDER BY CASE WHEN Status = 'Active' THEN 0 ELSE 1 END, Name
+        LIMIT :lim
+    ");
+    $stmt->bindValue(':q', $like, PDO::PARAM_STR);
+    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->execute();
+    $results['people'] = $stmt->fetchAll();
+
+    // --- Courses (FTS5 + fallback) ---
+    $stmt = $db->prepare("
+        SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
+               p.name AS PartnerName, bm25(courses_fts) AS rank
+        FROM courses_fts fts
+        JOIN courses c ON c.CourseID = fts.CourseID
+        LEFT JOIN partners p ON c.LearningHubPartner = p.id
+        WHERE courses_fts MATCH :search
+        UNION
+        SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
+               p.name AS PartnerName, -100 AS rank
+        FROM courses c
+        LEFT JOIN partners p ON c.LearningHubPartner = p.id
+        WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like)
+        AND c.CourseID NOT IN (
+            SELECT c2.CourseID FROM courses_fts fts2
+            JOIN courses c2 ON c2.CourseID = fts2.CourseID
+            WHERE courses_fts MATCH :search
+        )
+        ORDER BY rank
+        LIMIT :lim
+    ");
+    // FTS5 search term — quote for safety
+    $ftsQuery = '"' . str_replace('"', '""', $q) . '"';
+    $stmt->bindValue(':search', $ftsQuery, PDO::PARAM_STR);
+    $stmt->bindValue(':exact', $like, PDO::PARAM_STR);
+    $stmt->bindValue(':like', $q . '%', PDO::PARAM_STR);
+    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->execute();
+    $results['courses'] = $stmt->fetchAll();
+
+    // --- Partners ---
+    $stmt = $db->prepare("
+        SELECT id, name, description, status
+        FROM partners
+        WHERE name LIKE :q OR description LIKE :q OR employee_facing_contact LIKE :q
+        ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, name
+        LIMIT :lim
+    ");
+    $stmt->bindValue(':q', $like, PDO::PARAM_STR);
+    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->execute();
+    $results['partners'] = $stmt->fetchAll();
+
+    // --- Partner Contacts ---
+    $stmt = $db->prepare("
+        SELECT pc.name, pc.email, pc.title, pc.role, p.name AS partner_name, p.id AS partner_id
+        FROM partner_contacts pc
+        JOIN partners p ON pc.partner_id = p.id
+        WHERE pc.name LIKE :q OR pc.email LIKE :q OR pc.title LIKE :q
+        ORDER BY pc.name
+        LIMIT :lim
+    ");
+    $stmt->bindValue(':q', $like, PDO::PARAM_STR);
+    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->execute();
+    $results['partner_contacts'] = $stmt->fetchAll();
+
+    // --- Change Requests (course changes) ---
+    $stmt = $db->prepare("
+        SELECT cc.changeid, cc.description, cc.category, cc.scope, cc.progress,
+               cc.urgent, cc.date_created, c.CourseName
+        FROM courses_changes cc
+        LEFT JOIN courses c ON cc.courseid = c.CourseID
+        WHERE cc.description LIKE :q OR cc.category LIKE :q OR c.CourseName LIKE :q
+               OR cc.crm_ticket_reference LIKE :q
+        ORDER BY cc.date_created DESC
+        LIMIT :lim
+    ");
+    $stmt->bindValue(':q', $like, PDO::PARAM_STR);
+    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->execute();
+    $results['change_requests'] = $stmt->fetchAll();
+
+    // --- Venues ---
+    $stmt = $db->prepare("
+        SELECT VenueID, VenueName, City, ContactName
+        FROM venues
+        WHERE VenueName LIKE :q OR City LIKE :q OR ContactName LIKE :q OR Address LIKE :q
+        ORDER BY VenueName
+        LIMIT :lim
+    ");
+    $stmt->bindValue(':q', $like, PDO::PARAM_STR);
+    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->execute();
+    $results['venues'] = $stmt->fetchAll();
+}
+
+$totalResults = 0;
+foreach ($results as $group) {
+    $totalResults += min(count($group), $resultLimit);
+}
+
+require_once 'includes/header.php';
+?>
+
+<div class="container-fluid mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <form method="get" action="<?= $base ?>/search.php" class="mb-4">
+                <div class="input-group input-group-lg">
+                    <input type="search" name="q" class="form-control" placeholder="Search people, courses, partners, venues&hellip;"
+                           value="<?= htmlspecialchars($q) ?>" aria-label="Search" autofocus>
+                    <button class="btn btn-primary" type="submit">
+                        <i class="bi bi-search" aria-hidden="true"></i> Search
+                    </button>
+                </div>
+            </form>
+
+            <?php if ($q && strlen($q) < 2) : ?>
+                <p class="text-body-secondary">Please enter at least 2 characters to search.</p>
+            <?php elseif ($q && $totalResults === 0) : ?>
+                <p class="text-body-secondary">No results found for <strong>&ldquo;<?= htmlspecialchars($q) ?>&rdquo;</strong>.</p>
+            <?php elseif ($q) : ?>
+                <p class="text-body-secondary mb-4"><?= $totalResults ?> result<?= $totalResults !== 1 ? 's' : '' ?> for <strong>&ldquo;<?= htmlspecialchars($q) ?>&rdquo;</strong><?= $totalResults > $resultLimit ? ' (showing first ' . $resultLimit . ' per category)' : '' ?></p>
+
+                <?php // --- People Results --- ?>
+                <?php if (!empty($results['people'])) : ?>
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0"><i class="bi bi-people-fill" aria-hidden="true"></i> People</h2>
+                        <?php if (count($results['people']) > $resultLimit) : ?>
+                            <a href="<?= $base ?>/people.php?search=<?= urlencode($q) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <?php foreach (array_slice($results['people'], 0, $resultLimit) as $person) : ?>
+                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>"
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong><?= htmlspecialchars($person['Name']) ?></strong>
+                                    <?php if ($person['Title']) : ?>
+                                        <span class="text-body-secondary">&mdash; <?= htmlspecialchars($person['Title']) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <div>
+                                    <?php if ($person['Status'] !== 'Active') : ?>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($person['Status']) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <?php if ($person['Email']) : ?>
+                                <small class="text-body-secondary"><?= htmlspecialchars($person['Email']) ?></small>
+                            <?php endif; ?>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php // --- Course Results --- ?>
+                <?php if (!empty($results['courses'])) : ?>
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0"><i class="bi bi-book-fill" aria-hidden="true"></i> Courses</h2>
+                        <?php if (count($results['courses']) > $resultLimit) : ?>
+                            <a href="<?= $base ?>/courses.php?search=<?= urlencode($q) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <?php foreach (array_slice($results['courses'], 0, $resultLimit) as $course) : ?>
+                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong><?= htmlspecialchars($course['CourseName']) ?></strong>
+                                    <?php if ($course['CourseShort']) : ?>
+                                        <span class="text-body-secondary">(<?= htmlspecialchars($course['CourseShort']) ?>)</span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <?php if ($course['Method']) : ?>
+                                        <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($course['Method']) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($course['Status'] !== 'Active') : ?>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($course['Status']) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <?php if ($course['PartnerName']) : ?>
+                                <small class="text-body-secondary"><?= htmlspecialchars($course['PartnerName']) ?></small>
+                            <?php endif; ?>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php // --- Partner Results --- ?>
+                <?php if (!empty($results['partners'])) : ?>
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0"><i class="bi bi-building" aria-hidden="true"></i> Partners</h2>
+                        <?php if (count($results['partners']) > $resultLimit) : ?>
+                            <a href="<?= $base ?>/partners/?search=<?= urlencode($q) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <?php foreach (array_slice($results['partners'], 0, $resultLimit) as $partner) : ?>
+                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$partner['id'] ?>"
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <strong><?= htmlspecialchars($partner['name']) ?></strong>
+                                <?php if ($partner['status'] !== 'active') : ?>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($partner['status']) ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($partner['description']) : ?>
+                                <small class="text-body-secondary"><?= htmlspecialchars(mb_strimwidth($partner['description'], 0, 120, '…')) ?></small>
+                            <?php endif; ?>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php // --- Partner Contact Results --- ?>
+                <?php if (!empty($results['partner_contacts'])) : ?>
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0"><i class="bi bi-person-badge-fill" aria-hidden="true"></i> Partner Contacts</h2>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <?php foreach (array_slice($results['partner_contacts'], 0, $resultLimit) as $contact) : ?>
+                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$contact['partner_id'] ?>"
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong><?= htmlspecialchars($contact['name']) ?></strong>
+                                    <?php if ($contact['title'] && $contact['title'] !== 'Unknown') : ?>
+                                        <span class="text-body-secondary">&mdash; <?= htmlspecialchars($contact['title']) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($contact['partner_name']) ?></span>
+                            </div>
+                            <?php if ($contact['email']) : ?>
+                                <small class="text-body-secondary"><?= htmlspecialchars($contact['email']) ?></small>
+                            <?php endif; ?>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php // --- Change Request Results --- ?>
+                <?php if (!empty($results['change_requests'])) : ?>
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0"><i class="bi bi-pencil-square" aria-hidden="true"></i> Change Requests</h2>
+                        <a href="<?= $base ?>/course-changes/" class="btn btn-sm btn-outline-primary">View all</a>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <?php foreach (array_slice($results['change_requests'], 0, $resultLimit) as $cr) : ?>
+                        <a href="<?= $base ?>/course-changes/view.php?id=<?= (int)$cr['changeid'] ?>"
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong><?= htmlspecialchars($cr['CourseName'] ?: 'Unknown Course') ?></strong>
+                                    <?php if ($cr['urgent']) : ?>
+                                        <span class="badge bg-danger ms-1">Urgent</span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($cr['category'] ?: 'General') ?></span>
+                                    <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($cr['progress']) ?></span>
+                                </div>
+                            </div>
+                            <small class="text-body-secondary"><?= htmlspecialchars(mb_strimwidth($cr['description'], 0, 120, '…')) ?></small>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php // --- Venue Results --- ?>
+                <?php if (!empty($results['venues'])) : ?>
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Venues</h2>
+                        <a href="<?= $base ?>/venues.php" class="btn btn-sm btn-outline-primary">View all</a>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <?php foreach (array_slice($results['venues'], 0, $resultLimit) as $venue) : ?>
+                        <a href="<?= $base ?>/venues.php?highlight=<?= urlencode($venue['VenueID']) ?>"
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <strong><?= htmlspecialchars($venue['VenueName']) ?></strong>
+                                <?php if ($venue['City']) : ?>
+                                    <span class="text-body-secondary"><?= htmlspecialchars($venue['City']) ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($venue['ContactName']) : ?>
+                                <small class="text-body-secondary">Contact: <?= htmlspecialchars($venue['ContactName']) ?></small>
+                            <?php endif; ?>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<?php require_once 'includes/footer.php'; ?>
