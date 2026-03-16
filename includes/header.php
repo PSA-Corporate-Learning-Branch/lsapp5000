@@ -46,6 +46,10 @@ $base = APP_BASE_PATH;
         };
     </script>
     <style>
+        /* Hover effect for clickable cards (links styled as cards) */
+        a.card { transition: background-color 0.15s; }
+        a.card:hover { background-color: var(--bs-tertiary-bg) !important; }
+
         .skip-link {
             position: absolute;
             top: -100%;
@@ -168,14 +172,13 @@ $base = APP_BASE_PATH;
                             More
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="https://bcgov.sharepoint.com/teams/00440" target="_blank">Corporate Learning SharePoint</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/function-map.php">Functions</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/kepler.php">Kepler Server Access</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/newsletters/">Newsletter Manager</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/newsletters/">Emailer</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/audits.php">Resource Reviews</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/snowplow.php">Snowplow (GDX) Analytics</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/venues.php">Venues</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/snowplow.php">Snowplow (GDX) Analytics</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/video-embedding-guide.php">Video Embedding Guide</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/kepler.php">Kepler Server Access</a></li>
                         </ul>
                     </li>
                     <?php if (isSuperUser()) : ?>
@@ -193,7 +196,6 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/emails/">Email Templates</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/audit/">Audit Log</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/settings/">Settings</a></li>
-                            <li><hr class="dropdown-divider"></li>
                         </ul>
                     </li>
                     <?php endif; ?>
