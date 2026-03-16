@@ -32,7 +32,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isSuperUser()) {
             $id = (int)$_POST['newsletter_id'];
             $confirmed = ($_POST['confirm_delete'] ?? '') === 'yes';
 
-            $count = $nlDb->prepare("SELECT COUNT(*) FROM subscriptions WHERE newsletter_id = ?")->execute([$id]) ? $nlDb->query("SELECT COUNT(*) FROM subscriptions WHERE newsletter_id = $id")->fetchColumn() : 0;
             $checkStmt = $nlDb->prepare("SELECT COUNT(*) FROM subscriptions WHERE newsletter_id = ?");
             $checkStmt->execute([$id]);
             $count = (int)$checkStmt->fetchColumn();
