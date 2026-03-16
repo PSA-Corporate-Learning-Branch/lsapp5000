@@ -118,16 +118,20 @@ $recentClasses = $db->query("
     <div class="card mb-4">
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <div class="d-flex align-items-center gap-3">
-                    <i class="bi bi-people-fill fs-2 text-body-secondary" aria-hidden="true"></i>
-                    <div>
-                        <h2 class="h5 mb-0">
-                            <a href="<?= $base ?>/people.php" class="text-decoration-none"><?= number_format($peopleCount) ?> people</a>
-                        </h2>
-                        <small class="text-body-secondary"><?= $instructorsCount ?> assigned to courses</small>
-                    </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="<?= $base ?>/people.php" class="card text-decoration-none" style="min-width: 120px;">
+                        <div class="card-body text-center py-2 px-3">
+                            <p class="h4 mb-0"><?= number_format($peopleCount) ?></p>
+                            <p class="small text-body-secondary mb-0">People</p>
+                        </div>
+                    </a>
+                    <a href="<?= $base ?>/teams.php" class="card text-decoration-none" style="min-width: 120px;">
+                        <div class="card-body text-center py-2 px-3">
+                            <p class="h4 mb-0"><?= count($teamsList) - 1 ?></p>
+                            <p class="small text-body-secondary mb-0">Teams</p>
+                        </div>
+                    </a>
                 </div>
-                <a href="<?= $base ?>/teams.php" class="btn btn-sm btn-outline-primary">All Teams</a>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <?php foreach ($teamsList as $team) : ?>
