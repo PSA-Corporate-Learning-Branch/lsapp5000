@@ -179,15 +179,17 @@ include 'includes/header.php';
                                         <?php foreach ($venues as $venue) : ?>
                                         <tr>
                                             <td>
-                                                <strong><?= htmlspecialchars($venue['VenueName']) ?></strong>
+                                                <a href="<?= $base ?>/venue.php?id=<?= (int)$venue['VenueID'] ?>" class="text-decoration-none">
+                                                    <strong><?= htmlspecialchars($venue['VenueName'] ?? '') ?></strong>
+                                                </a>
                                                 <?php if ($venue['Address']) : ?>
-                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($venue['Address']) ?></small>
+                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($venue['Address'] ?? '') ?></small>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
                                                 <?php if ($venue['City']) : ?>
                                                     <a href="?city=<?= urlencode($venue['City']) ?>" class="text-decoration-none">
-                                                        <?= htmlspecialchars($venue['City']) ?>
+                                                        <?= htmlspecialchars($venue['City'] ?? '') ?>
                                                     </a>
                                                 <?php else : ?>
                                                     <span class="text-body-secondary">—</span>
@@ -196,7 +198,7 @@ include 'includes/header.php';
                                             <td>
                                                 <?php if ($venue['Region']) : ?>
                                                     <a href="?region=<?= urlencode($venue['Region']) ?>" class="text-decoration-none">
-                                                        <?= htmlspecialchars($venue['Region']) ?>
+                                                        <?= htmlspecialchars($venue['Region'] ?? '') ?>
                                                     </a>
                                                 <?php else : ?>
                                                     <span class="text-body-secondary">—</span>
@@ -204,12 +206,12 @@ include 'includes/header.php';
                                             </td>
                                             <td>
                                                 <?php if ($venue['ContactName']) : ?>
-                                                    <?= htmlspecialchars($venue['ContactName']) ?>
+                                                    <?= htmlspecialchars($venue['ContactName'] ?? '') ?>
                                                     <?php if ($venue['BusinessPhone']) : ?>
-                                                        <br><small class="text-body-secondary"><?= htmlspecialchars($venue['BusinessPhone']) ?></small>
+                                                        <br><small class="text-body-secondary"><?= htmlspecialchars($venue['BusinessPhone'] ?? '') ?></small>
                                                     <?php endif; ?>
                                                     <?php if ($venue['email']) : ?>
-                                                        <br><small><a href="mailto:<?= htmlspecialchars($venue['email']) ?>"><?= htmlspecialchars($venue['email']) ?></a></small>
+                                                        <br><small><a href="mailto:<?= htmlspecialchars($venue['email'] ?? '') ?>"><?= htmlspecialchars($venue['email'] ?? '') ?></a></small>
                                                     <?php endif; ?>
                                                 <?php else : ?>
                                                     <span class="text-body-secondary">—</span>
