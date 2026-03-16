@@ -62,6 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isSuperUser()) {
     }
 }
 
+// Filters
+$typeFilter = $_GET['type'] ?? '';
+$search = $_GET['search'] ?? '';
+
 // Get all with stats
 $all = $nlDb->query("
     SELECT
@@ -78,179 +82,204 @@ $all = $nlDb->query("
     ORDER BY n.created_at DESC
 ")->fetchAll();
 
-$newsletters = array_filter($all, fn($n) => ($n['type'] ?? 'newsletter') === 'newsletter');
-$oneOffs = array_filter($all, fn($n) => ($n['type'] ?? 'newsletter') === 'one-off');
+// Apply filters
+$filtered = $all;
+if ($typeFilter) {
+    $filtered = array_filter($filtered, fn($n) => ($n['type'] ?? 'newsletter') === $typeFilter);
+}
+if ($search) {
+    $searchLower = strtolower($search);
+    $filtered = array_filter($filtered, fn($n) => str_contains(strtolower($n['name'] ?? ''), $searchLower) || str_contains(strtolower($n['description'] ?? ''), $searchLower));
+}
+
+$newsletterCount = count(array_filter($all, fn($n) => ($n['type'] ?? 'newsletter') === 'newsletter'));
+$oneOffCount = count(array_filter($all, fn($n) => ($n['type'] ?? 'newsletter') === 'one-off'));
 
 $page_title = 'Emailer';
 include __DIR__ . '/../includes/header.php';
-
-// Shared card renderer
-function renderCard(array $nl, string $base, bool $isOneOff = false): void
-{
-    $dashUrl = $base . '/newsletters/newsletter_dashboard.php?newsletter_id=' . $nl['id'];
-    ?>
-    <div class="col-md-6 mb-3">
-        <div class="card h-100 <?= $nl['is_active'] ? 'border-start border-success border-3' : 'border-start border-danger border-3' ?>">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h3 class="h5 mb-0">
-                        <a href="<?= htmlspecialchars($dashUrl) ?>" class="text-decoration-none">
-                            <?= htmlspecialchars($nl['name']) ?>
-                        </a>
-                        <?php if (!$nl['is_active']) : ?>
-                            <span class="badge bg-danger ms-1">Inactive</span>
-                        <?php endif; ?>
-                    </h3>
-                    <div class="dropdown">
-                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
-                                data-bs-toggle="dropdown" aria-expanded="false">Actions</button>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="<?= htmlspecialchars($dashUrl) ?>"><i class="bi bi-bar-chart"></i> Dashboard</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= $nl['id'] ?>"><i class="bi bi-envelope"></i> <?= $isOneOff ? 'Compose & Send' : 'Send Newsletter' ?></a></li>
-                            <?php if (!$isOneOff && !empty($nl['form_id'])) : ?>
-                            <li><a class="dropdown-item" href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $nl['id'] ?>"><i class="bi bi-arrow-repeat"></i> Sync Subscriptions</a></li>
-                            <?php endif; ?>
-                            <li><a class="dropdown-item" href="<?= $base ?>/newsletters/import_csv.php?newsletter_id=<?= $nl['id'] ?>"><i class="bi bi-upload"></i> Import CSV</a></li>
-                            <?php if (isSuperUser()) : ?>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/newsletters/newsletter_edit.php?id=<?= $nl['id'] ?>"><i class="bi bi-pencil"></i> Edit</a></li>
-                            <li>
-                                <form method="post">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="toggle_active">
-                                    <input type="hidden" name="newsletter_id" value="<?= $nl['id'] ?>">
-                                    <button type="submit" class="dropdown-item">
-                                        <?= $nl['is_active'] ? '<i class="bi bi-pause-circle"></i> Deactivate' : '<i class="bi bi-play-circle"></i> Activate' ?>
-                                    </button>
-                                </form>
-                            </li>
-                            <li>
-                                <form method="post">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="newsletter_id" value="<?= $nl['id'] ?>">
-                                    <?php if ($nl['total_count'] > 0) : ?>
-                                        <input type="hidden" name="confirm_delete" value="yes">
-                                    <?php endif; ?>
-                                    <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash"></i> Delete</button>
-                                </form>
-                            </li>
-                            <?php endif; ?>
-                        </ul>
-                    </div>
-                </div>
-
-                <?php if ($nl['description']) : ?>
-                    <p class="text-body-secondary small mb-2"><?= htmlspecialchars($nl['description']) ?></p>
-                <?php endif; ?>
-
-                <div class="d-flex gap-3 mb-2">
-                    <div>
-                        <span class="h4 mb-0"><?= $nl['active_count'] ?></span>
-                        <span class="text-body-secondary small">recipients</span>
-                    </div>
-                    <?php if (!$isOneOff && $nl['campaign_count'] > 0) : ?>
-                    <div>
-                        <span class="h4 mb-0"><?= $nl['campaign_count'] ?></span>
-                        <span class="text-body-secondary small">campaigns</span>
-                    </div>
-                    <?php endif; ?>
-                    <?php if ($isOneOff && $nl['campaign_count'] > 0) : ?>
-                    <div>
-                        <span class="badge bg-success-subtle text-success-emphasis">Sent</span>
-                    </div>
-                    <?php endif; ?>
-                </div>
-
-                <div class="text-body-secondary small">
-                    Created <?= date('M j, Y', strtotime($nl['created_at'])) ?>
-                    <?php if (!$isOneOff && $nl['last_sync']) : ?>
-                        &bull; Last sync: <?= date('M j H:i', strtotime($nl['last_sync'])) ?>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    </div>
-    <?php
-}
 ?>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar Filters -->
+            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+                <h2 class="h5 mb-4">Filters</h2>
 
-<div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= $base ?>/">Dashboard</a></li>
-            <li class="breadcrumb-item active">Emailer</li>
-        </ol>
-    </nav>
+                <form method="get">
+                    <div class="mb-4">
+                        <label for="search" class="form-label">Search</label>
+                        <input type="text" class="form-control" id="search" name="search"
+                               value="<?= htmlspecialchars($search) ?>"
+                               placeholder="Name or description...">
+                    </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h1 class="mb-1">Emailer</h1>
-            <p class="text-body-secondary mb-0">Newsletters and one-off email campaigns</p>
-        </div>
-        <?php if (isSuperUser()) : ?>
-        <div class="dropdown">
-            <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                <i class="bi bi-plus-lg"></i> New
-            </button>
-            <ul class="dropdown-menu">
-                <li>
-                    <a class="dropdown-item" href="<?= $base ?>/newsletters/newsletter_edit.php?type=newsletter">
-                        <i class="bi bi-newspaper"></i> Newsletter
-                        <br><small class="text-body-secondary">Recurring emails with subscriber sync</small>
-                    </a>
-                </li>
-                <li><hr class="dropdown-divider"></li>
-                <li>
-                    <a class="dropdown-item" href="<?= $base ?>/newsletters/newsletter_edit.php?type=one-off">
-                        <i class="bi bi-send"></i> One-off Email
-                        <br><small class="text-body-secondary">Single send to an imported list</small>
-                    </a>
-                </li>
-            </ul>
-        </div>
-        <?php endif; ?>
-    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Type</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="type" id="type_all" value=""
+                                   <?= $typeFilter === '' ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="type_all">All (<?= count($all) ?>)</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="type" id="type_newsletter" value="newsletter"
+                                   <?= $typeFilter === 'newsletter' ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="type_newsletter">Newsletters (<?= $newsletterCount ?>)</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="type" id="type_oneoff" value="one-off"
+                                   <?= $typeFilter === 'one-off' ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="type_oneoff">One-off Emails (<?= $oneOffCount ?>)</label>
+                        </div>
+                    </div>
 
-    <?php if ($message) : ?>
-        <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible" role="alert">
-            <?= htmlspecialchars($message) ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    <?php endif; ?>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">Apply Filters</button>
+                        <a href="<?= $base ?>/newsletters/" class="btn btn-outline-secondary">Clear All</a>
+                    </div>
+                </form>
 
-    <?php if (empty($all)) : ?>
-        <div class="card bg-body-tertiary-subtle">
-            <div class="card-body text-center py-5">
-                <p class="h5 text-body-secondary mb-3">No newsletters or emails configured yet.</p>
                 <?php if (isSuperUser()) : ?>
-                    <p class="text-body-secondary">Get started by creating a newsletter or one-off email above.</p>
+                <hr>
+                <h2 class="h6 mb-3">Create New</h2>
+                <div class="d-grid gap-2">
+                    <a href="<?= $base ?>/newsletters/newsletter_edit.php?type=newsletter" class="btn btn-outline-primary">
+                        <i class="bi bi-newspaper"></i> Newsletter
+                    </a>
+                    <a href="<?= $base ?>/newsletters/newsletter_edit.php?type=one-off" class="btn btn-outline-primary">
+                        <i class="bi bi-send"></i> One-off Email
+                    </a>
+                </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-md-9 p-4">
+                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h1 class="mb-2">Emailer</h1>
+                            <p class="text-body-secondary mb-0">Newsletters and one-off email campaigns</p>
+                        </div>
+                        <div class="text-body-emphasis">
+                            <strong><?= count($filtered) ?></strong> shown
+                        </div>
+                    </div>
+                </div>
+
+                <?php if ($message) : ?>
+                    <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible" role="alert">
+                        <?= htmlspecialchars($message) ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (empty($filtered)) : ?>
+                    <div class="card bg-body-tertiary-subtle">
+                        <div class="card-body text-center py-5">
+                            <p class="h5 text-body-secondary mb-3">No items found</p>
+                            <p class="text-body-secondary mb-0">Try adjusting your filters or create a new newsletter or one-off email.</p>
+                        </div>
+                    </div>
+                <?php else : ?>
+                    <div class="card bg-body-tertiary-subtle" style="overflow: visible;">
+                        <div class="card-body p-0" style="overflow: visible;">
+                            <div class="table-responsive" style="overflow: visible;">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Name</th>
+                                            <th scope="col">Type</th>
+                                            <th scope="col">Recipients</th>
+                                            <th scope="col">Campaigns</th>
+                                            <th scope="col">Created</th>
+                                            <th scope="col">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($filtered as $nl) :
+                                            $isOneOff = ($nl['type'] ?? 'newsletter') === 'one-off';
+                                            $dashUrl = $base . '/newsletters/newsletter_dashboard.php?newsletter_id=' . $nl['id'];
+                                        ?>
+                                        <tr>
+                                            <td>
+                                                <a href="<?= htmlspecialchars($dashUrl) ?>" class="text-decoration-none">
+                                                    <strong><?= htmlspecialchars($nl['name']) ?></strong>
+                                                </a>
+                                                <?php if (!$nl['is_active']) : ?>
+                                                    <span class="badge bg-danger ms-1">Inactive</span>
+                                                <?php endif; ?>
+                                                <?php if ($nl['description']) : ?>
+                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($nl['description']) ?></small>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <?php if ($isOneOff) : ?>
+                                                    <span class="badge bg-info-subtle text-info-emphasis">One-off</span>
+                                                <?php else : ?>
+                                                    <span class="badge bg-primary-subtle text-primary-emphasis">Newsletter</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <strong><?= $nl['active_count'] ?></strong>
+                                                <?php if ($nl['unsubscribed_count'] > 0) : ?>
+                                                    <small class="text-body-secondary">(<?= $nl['unsubscribed_count'] ?> unsub)</small>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <?php if ($nl['campaign_count'] > 0) : ?>
+                                                    <?= $nl['campaign_count'] ?>
+                                                <?php else : ?>
+                                                    <span class="text-body-secondary">—</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= date('M j, Y', strtotime($nl['created_at'])) ?></td>
+                                            <td>
+                                                <div class="dropdown">
+                                                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                                                            data-bs-toggle="dropdown" aria-expanded="false">Actions</button>
+                                                    <ul class="dropdown-menu">
+                                                        <li><a class="dropdown-item" href="<?= htmlspecialchars($dashUrl) ?>"><i class="bi bi-bar-chart"></i> Dashboard</a></li>
+                                                        <li><a class="dropdown-item" href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= $nl['id'] ?>"><i class="bi bi-envelope"></i> <?= $isOneOff ? 'Compose & Send' : 'Send' ?></a></li>
+                                                        <li><a class="dropdown-item" href="<?= $base ?>/newsletters/import_csv.php?newsletter_id=<?= $nl['id'] ?>"><i class="bi bi-upload"></i> Import CSV</a></li>
+                                                        <?php if (!$isOneOff && !empty($nl['form_id'])) : ?>
+                                                        <li><a class="dropdown-item" href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $nl['id'] ?>"><i class="bi bi-arrow-repeat"></i> Sync</a></li>
+                                                        <?php endif; ?>
+                                                        <?php if (isSuperUser()) : ?>
+                                                        <li><hr class="dropdown-divider"></li>
+                                                        <li><a class="dropdown-item" href="<?= $base ?>/newsletters/newsletter_edit.php?id=<?= $nl['id'] ?>"><i class="bi bi-pencil"></i> Edit</a></li>
+                                                        <li>
+                                                            <form method="post">
+                                                                <?= csrfField() ?>
+                                                                <input type="hidden" name="action" value="toggle_active">
+                                                                <input type="hidden" name="newsletter_id" value="<?= $nl['id'] ?>">
+                                                                <button type="submit" class="dropdown-item">
+                                                                    <?= $nl['is_active'] ? '<i class="bi bi-pause-circle"></i> Deactivate' : '<i class="bi bi-play-circle"></i> Activate' ?>
+                                                                </button>
+                                                            </form>
+                                                        </li>
+                                                        <li>
+                                                            <form method="post">
+                                                                <?= csrfField() ?>
+                                                                <input type="hidden" name="action" value="delete">
+                                                                <input type="hidden" name="newsletter_id" value="<?= $nl['id'] ?>">
+                                                                <?php if ($nl['total_count'] > 0) : ?>
+                                                                    <input type="hidden" name="confirm_delete" value="yes">
+                                                                <?php endif; ?>
+                                                                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash"></i> Delete</button>
+                                                            </form>
+                                                        </li>
+                                                        <?php endif; ?>
+                                                    </ul>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                 <?php endif; ?>
             </div>
         </div>
-    <?php else : ?>
-
-        <!-- Newsletters -->
-        <?php if (!empty($newsletters)) : ?>
-        <h2 class="h5 mb-3"><i class="bi bi-newspaper"></i> Newsletters</h2>
-        <div class="row mb-4">
-            <?php foreach ($newsletters as $nl) : ?>
-                <?php renderCard($nl, $base, false); ?>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
-
-        <!-- One-off Emails -->
-        <?php if (!empty($oneOffs)) : ?>
-        <h2 class="h5 mb-3"><i class="bi bi-send"></i> One-off Emails</h2>
-        <div class="row mb-4">
-            <?php foreach ($oneOffs as $nl) : ?>
-                <?php renderCard($nl, $base, true); ?>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
-
-    <?php endif; ?>
-</div>
-
+    </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
