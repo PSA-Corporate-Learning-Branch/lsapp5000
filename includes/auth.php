@@ -11,9 +11,27 @@
  * - Super user: User has Super flag set to 1 in people table
  */
 
-session_start();
+$sessionSecure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => $sessionSecure,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
 
 require_once __DIR__ . '/db_connection.php';
+
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
+}
 
 /**
  * Get the current authenticated user from REMOTE_USER environment variable
@@ -98,6 +116,10 @@ function isAuthenticated()
 
     $userData = getUserData($username);
     if ($userData) {
+        if (empty($_SESSION['session_hardened'])) {
+            session_regenerate_id(true);
+            $_SESSION['session_hardened'] = true;
+        }
         // Cache authentication in session
         $_SESSION['authenticated'] = true;
         $_SESSION['user_idir'] = $username;
