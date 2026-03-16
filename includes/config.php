@@ -192,3 +192,18 @@ function initializeStorageDirectories(): array
 
     return $results;
 }
+
+/**
+ * Get the trusted absolute base URL for this application.
+ *
+ * Set APP_PUBLIC_URL in config.local.php for production, e.g.:
+ *   define('APP_PUBLIC_URL', 'https://lsapp.example.com');
+ */
+function appAbsoluteBaseUrl(): string
+{
+    if (defined('APP_PUBLIC_URL') && APP_PUBLIC_URL !== '') {
+        return rtrim(APP_PUBLIC_URL, '/') . APP_BASE_PATH . '/';
+    }
+
+    return 'http://localhost' . APP_BASE_PATH . '/';
+}

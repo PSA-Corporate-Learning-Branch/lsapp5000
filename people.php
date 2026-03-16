@@ -171,7 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     // Send welcome + admin notification emails
                     require_once __DIR__ . '/includes/email_service.php';
-                    $appUrl = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . APP_BASE_PATH . '/';
+                    $appUrl = appAbsoluteBaseUrl();
                     triggerEmailEvent('account.created', [
                         'user_name' => $request['name'],
                         'user_idir' => $request['idir'],
