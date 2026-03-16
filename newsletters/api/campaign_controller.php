@@ -25,10 +25,29 @@ if (!isAuthenticated()) {
     echo json_encode(['error' => 'Not authenticated']);
     exit;
 }
+if (!isSuperUser()) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Insufficient privileges']);
+    exit;
+}
 
 $nlDb = getNewsletterDb();
-$action = $_REQUEST['action'] ?? '';
-$campaignId = (int)($_REQUEST['campaign_id'] ?? 0);
+$action = $_POST['action'] ?? $_GET['action'] ?? '';
+$campaignId = (int)($_POST['campaign_id'] ?? $_GET['campaign_id'] ?? 0);
+
+$stateChangingActions = ['send_batch', 'pause', 'resume', 'cancel', 'retry_failed'];
+if (in_array($action, $stateChangingActions, true)) {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['error' => 'Method not allowed']);
+        exit;
+    }
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? '')) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Invalid security token']);
+        exit;
+    }
+}
 
 switch ($action) {
     case 'send_batch':

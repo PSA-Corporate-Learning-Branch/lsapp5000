@@ -1,5 +1,8 @@
 <?php
+require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+
+requireAuth();
 
 // Get filter parameters
 $status = $_GET['status'] ?? 'Requested';

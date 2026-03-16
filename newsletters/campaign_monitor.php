@@ -221,7 +221,11 @@ include __DIR__ . '/../includes/header.php';
         isProcessing = true;
         document.getElementById('processing-indicator').style.display = '';
 
-        fetch(apiBase + '?action=send_batch&campaign_id=' + campaignId)
+        fetchWithCSRF(apiBase, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'action=send_batch&campaign_id=' + encodeURIComponent(campaignId)
+        })
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (data.processed > 0) addLog('Batch: ' + data.processed + ' sent', 'success');
@@ -251,21 +255,41 @@ include __DIR__ . '/../includes/header.php';
     }
 
     document.getElementById('btn-start').addEventListener('click', function () {
-        fetch(apiBase + '?action=resume&campaign_id=' + campaignId).then(function () { startProcessing(); });
+        fetchWithCSRF(apiBase, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'action=resume&campaign_id=' + encodeURIComponent(campaignId)
+        }).then(function () { startProcessing(); });
     });
     document.getElementById('btn-pause').addEventListener('click', function () {
-        fetch(apiBase + '?action=pause&campaign_id=' + campaignId).then(function () { stopProcessing(); addLog('Paused', 'info'); fetchStatus(); });
+        fetchWithCSRF(apiBase, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'action=pause&campaign_id=' + encodeURIComponent(campaignId)
+        }).then(function () { stopProcessing(); addLog('Paused', 'info'); fetchStatus(); });
     });
     document.getElementById('btn-resume').addEventListener('click', function () {
-        fetch(apiBase + '?action=resume&campaign_id=' + campaignId).then(function () { startProcessing(); });
+        fetchWithCSRF(apiBase, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'action=resume&campaign_id=' + encodeURIComponent(campaignId)
+        }).then(function () { startProcessing(); });
     });
     document.getElementById('btn-cancel').addEventListener('click', function () {
         if (!confirm('Cancel this campaign? Unsent emails will not be sent.')) return;
-        fetch(apiBase + '?action=cancel&campaign_id=' + campaignId).then(function () { stopProcessing(); addLog('Cancelled', 'info'); fetchStatus(); });
+        fetchWithCSRF(apiBase, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'action=cancel&campaign_id=' + encodeURIComponent(campaignId)
+        }).then(function () { stopProcessing(); addLog('Cancelled', 'info'); fetchStatus(); });
     });
     document.getElementById('btn-retry').addEventListener('click', function () {
         addLog('Retrying failed emails...', 'info');
-        fetch(apiBase + '?action=retry_failed&campaign_id=' + campaignId)
+        fetchWithCSRF(apiBase, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'action=retry_failed&campaign_id=' + encodeURIComponent(campaignId)
+        })
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (data.reset > 0) {
