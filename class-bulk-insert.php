@@ -169,7 +169,7 @@ include 'includes/header.php';
                         <?php if ($uc['StartDate']) : ?>
                             <?= date('D M j, Y', strtotime($uc['StartDate'])) ?>
                         <?php else : ?>
-                            <span class="text-warning">TBD</span>
+                            <span class="text-warning-emphasis">TBD</span>
                         <?php endif; ?>
                     </a>
                     <?php if ($uc['Dedicated'] === 'Dedicated') : ?>
