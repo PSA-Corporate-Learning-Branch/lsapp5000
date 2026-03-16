@@ -219,7 +219,7 @@ include __DIR__ . '/../includes/header.php';
                                                 <?php if ($intermediateExists) : ?>
                                                     <span class="badge bg-info-subtle text-info-emphasis">Generated</span>
                                                 <?php else : ?>
-                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Pending</span>
+                                                    <span class="badge bg-secondary text-white">Pending</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td><small><?= $intermediateSize ?></small></td>
@@ -251,7 +251,7 @@ include __DIR__ . '/../includes/header.php';
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="action" value="process">
                                         <?= csrfField() ?>
-                                        <button type="submit" class="btn btn-outline-primary"
+                                        <button type="submit" class="btn btn-primary"
                                                 <?= !($keywordsExists && $catalogExists) ? 'disabled' : '' ?>>
                                             Run Stage 1
                                         </button>
@@ -275,7 +275,7 @@ include __DIR__ . '/../includes/header.php';
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="action" value="sync">
                                         <?= csrfField() ?>
-                                        <button type="submit" class="btn btn-outline-success"
+                                        <button type="submit" class="btn btn-success"
                                                 <?= !$intermediateExists ? 'disabled' : '' ?>>
                                             Run Stage 2
                                         </button>
@@ -425,7 +425,7 @@ include __DIR__ . '/../includes/header.php';
                                                 <?php if ($enrolmentExists) : ?>
                                                     <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
                                                 <?php else : ?>
-                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Not uploaded</span>
+                                                    <span class="badge bg-secondary text-white">Not uploaded</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td><small><?= $enrolmentSize ?></small></td>
