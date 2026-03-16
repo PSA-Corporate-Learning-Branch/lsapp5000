@@ -358,13 +358,18 @@ include __DIR__ . '/../includes/header.php';
                             ?>
                             <span class="badge bg-<?= $bg ?>-subtle text-<?= $bg ?>-emphasis"><?= ucfirst($pStatus) ?></span>
                         </div>
-                        <small class="text-body-secondary">
-                            <?= $c['sent_at'] ? date('M j, Y', strtotime($c['sent_at'])) : '' ?>
-                            &bull; <?= $c['sent_to_count'] ?> recipients
-                            <?php if ($c['failed_count'] > 0) : ?>
-                                &bull; <span class="text-danger"><?= $c['failed_count'] ?> failed</span>
-                            <?php endif; ?>
-                        </small>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-body-secondary">
+                                <?= $c['sent_at'] ? date('M j, Y', strtotime($c['sent_at'])) : '' ?>
+                                &bull; <?= $c['sent_to_count'] ?> recipients
+                                <?php if ($c['failed_count'] > 0) : ?>
+                                    &bull; <span class="text-danger"><?= $c['failed_count'] ?> failed</span>
+                                <?php endif; ?>
+                            </small>
+                            <a href="<?= $base ?>/newsletters/campaign_monitor.php?campaign_id=<?= $c['id'] ?>" class="btn btn-sm btn-outline-primary">
+                                <?= in_array($pStatus, ['pending', 'processing', 'paused']) ? '<i class="bi bi-play-circle"></i> Monitor' : '<i class="bi bi-bar-chart"></i> Details' ?>
+                            </a>
+                        </div>
                     </div>
                     <?php endforeach; ?>
                 </div>
