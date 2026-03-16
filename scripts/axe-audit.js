@@ -122,6 +122,12 @@ async function main() {
             if (violations.length > 0) {
                 violations.forEach(v => {
                     console.log(`    [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} instance(s))`);
+                    v.nodes.forEach(n => {
+                        console.log(`      ${n.html.substring(0, 200)}`);
+                        if (n.failureSummary) {
+                            console.log(`      ${n.failureSummary.split('\n')[1] || n.failureSummary.split('\n')[0]}`);
+                        }
+                    });
                 });
             }
 
