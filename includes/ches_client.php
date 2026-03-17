@@ -8,6 +8,8 @@
  * Configuration via config.local.php constants or environment variables.
  */
 
+require_once __DIR__ . '/app_settings.php';
+
 class CHESClient
 {
     private string $clientId;

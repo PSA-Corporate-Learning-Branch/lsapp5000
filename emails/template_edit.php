@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/email_service.php';
 
 requireAuth();
 if (!isSuperUser()) {
@@ -12,6 +13,7 @@ $base = APP_BASE_PATH;
 $slug = $_GET['slug'] ?? '';
 $message = '';
 $messageType = '';
+repairDefaultEmailTemplates();
 
 if (!$slug) {
     header("Location: $base/emails/");
@@ -21,35 +23,47 @@ if (!$slug) {
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
+    $recipientType = $_POST['recipient_type'] ?? 'function';
+    $recipientFunctionId = null;
 
-    $stmt = $db->prepare("
-        UPDATE email_templates SET
-            name = ?,
-            description = ?,
-            subject = ?,
-            body_html = ?,
-            body_text = ?,
-            recipient_type = ?,
-            recipient_function_id = ?,
-            from_email = ?,
-            is_active = ?,
-            updated_at = datetime('now')
-        WHERE slug = ?
-    ");
-    $stmt->execute([
-        trim($_POST['name'] ?? ''),
-        trim($_POST['description'] ?? ''),
-        trim($_POST['subject'] ?? ''),
-        $_POST['body_html'] ?? '',
-        $_POST['body_text'] ?? '',
-        $_POST['recipient_type'] ?? 'function',
-        $_POST['recipient_function_id'] ?: null,
-        trim($_POST['from_email'] ?? '') ?: 'LearningHUB.Notification@gov.bc.ca',
-        isset($_POST['is_active']) ? 1 : 0,
-        $slug,
-    ]);
-    $message = 'Template updated.';
-    $messageType = 'success';
+    if ($recipientType === 'function') {
+        $recipientFunctionId = (int)($_POST['recipient_function_id'] ?? 0);
+        if ($recipientFunctionId <= 0) {
+            $message = 'Select a function group when recipient type is Function group.';
+            $messageType = 'danger';
+        }
+    }
+
+    if ($messageType !== 'danger') {
+        $stmt = $db->prepare("
+            UPDATE email_templates SET
+                name = ?,
+                description = ?,
+                subject = ?,
+                body_html = ?,
+                body_text = ?,
+                recipient_type = ?,
+                recipient_function_id = ?,
+                from_email = ?,
+                is_active = ?,
+                updated_at = datetime('now')
+            WHERE slug = ?
+        ");
+        $stmt->execute([
+            trim($_POST['name'] ?? ''),
+            trim($_POST['description'] ?? ''),
+            trim($_POST['subject'] ?? ''),
+            $_POST['body_html'] ?? '',
+            $_POST['body_text'] ?? '',
+            $recipientType,
+            $recipientFunctionId,
+            trim($_POST['from_email'] ?? '') ?: 'LearningHUB.Notification@gov.bc.ca',
+            isset($_POST['is_active']) ? 1 : 0,
+            $slug,
+        ]);
+        $message = 'Template updated.';
+        $messageType = 'success';
+    }
 }
 
 // Fetch the template
@@ -142,6 +156,13 @@ include __DIR__ . '/../includes/header.php';
                         </label>
                     </div>
                     <div class="form-check">
+                        <input class="form-check-input" type="radio" name="recipient_type" id="rt_superusers"
+                               value="superusers" <?= $template['recipient_type'] === 'superusers' ? 'checked' : '' ?>>
+                        <label class="form-check-label" for="rt_superusers">
+                            Superusers (all active superusers with an email address)
+                        </label>
+                    </div>
+                    <div class="form-check">
                         <input class="form-check-input" type="radio" name="recipient_type" id="rt_submitter"
                                value="submitter" <?= $template['recipient_type'] === 'submitter' ? 'checked' : '' ?>>
                         <label class="form-check-label" for="rt_submitter">
@@ -167,7 +188,7 @@ include __DIR__ . '/../includes/header.php';
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <div class="form-text">Only used when recipient type is "Function group".</div>
+                    <div class="form-text">Only used when recipient type is "Function group". Superuser, submitter, and dynamic templates do not need a function group.</div>
                 </div>
 
                 <div class="mb-3">

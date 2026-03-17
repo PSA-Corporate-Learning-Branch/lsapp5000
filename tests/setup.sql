@@ -477,7 +477,7 @@ CREATE TABLE IF NOT EXISTS email_templates (
     subject TEXT NOT NULL,
     body_html TEXT,
     body_text TEXT,
-    recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic')),
+    recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic', 'superusers')),
     recipient_function_id INTEGER,
     from_email TEXT DEFAULT 'LearningHUB.Notification@gov.bc.ca',
     is_active INTEGER DEFAULT 1,

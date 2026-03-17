@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/email_service.php';
 
 requireAuth();
 if (!isSuperUser()) {
@@ -9,6 +10,8 @@ if (!isSuperUser()) {
 }
 
 $base = APP_BASE_PATH;
+repairDefaultEmailTemplates();
+$chesConfigured = getCHESClient() !== null;
 
 // Ensure app_settings table exists
 $db->exec("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
@@ -127,7 +130,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
 
         <!-- Main Content -->
-        <div class="col p-4">
+        <div class="col-md-9 p-4">
             <?php if ($selected) : ?>
                 <div class="d-flex justify-content-between align-items-start mb-4">
                     <div>
@@ -140,6 +143,34 @@ include __DIR__ . '/../includes/header.php';
 
                 <div class="row g-4">
                     <div class="col-md-6">
+                        <?php if (!$chesConfigured) : ?>
+                            <div class="alert alert-warning">
+                                CHES is not configured in this environment. Email events will be logged as skipped until CHES credentials are set.
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($selected['recipient_type'] === 'function' && !$selected['recipient_function_id'] && isLegacyPartnerTeamTemplate($selected)) : ?>
+                            <div class="alert alert-info">
+                                This partner team template currently falls back to all active superusers so existing installs keep sending. Saving it will convert it to the explicit Superusers recipient type.
+                            </div>
+                        <?php elseif ($selected['recipient_type'] === 'function' && !$selected['recipient_function_id']) : ?>
+                            <div class="alert alert-warning">
+                                This template is active but has no function group selected, so it cannot resolve any recipients.
+                            </div>
+                        <?php elseif ($selected['recipient_type'] === 'submitter') : ?>
+                            <div class="alert alert-info">
+                                This template sends to the <code>submitter_email</code> value provided by the triggering code. No further recipient configuration is required here.
+                            </div>
+                        <?php elseif ($selected['recipient_type'] === 'dynamic') : ?>
+                            <div class="alert alert-info">
+                                This template sends to recipient addresses supplied by the triggering code. No function group is used.
+                            </div>
+                        <?php elseif ($selected['recipient_type'] === 'superusers') : ?>
+                            <div class="alert alert-info">
+                                This template sends to all active superusers with an email address.
+                            </div>
+                        <?php endif; ?>
+
                         <div class="card bg-body-secondary-subtle">
                             <div class="card-body">
                                 <h2 class="h6 mb-3">Template Details</h2>
@@ -164,7 +195,13 @@ include __DIR__ . '/../includes/header.php';
                                                     $funcName = $fStmt->fetchColumn() ?: '';
                                                 }
                                                 ?>
-                                                Function group<?= $funcName ? ': <strong>' . htmlspecialchars($funcName) . '</strong>' : '' ?>
+                                                <?php if (!$funcName && isLegacyPartnerTeamTemplate($selected)) : ?>
+                                                    Superusers (legacy default)
+                                                <?php else : ?>
+                                                    Function group<?= $funcName ? ': <strong>' . htmlspecialchars($funcName) . '</strong>' : '' ?>
+                                                <?php endif; ?>
+                                            <?php elseif ($selected['recipient_type'] === 'superusers') : ?>
+                                                Superusers
                                             <?php else : ?>
                                                 <?= htmlspecialchars(ucfirst($selected['recipient_type'])) ?>
                                             <?php endif; ?>

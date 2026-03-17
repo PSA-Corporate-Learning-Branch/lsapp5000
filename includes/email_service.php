@@ -11,6 +11,153 @@ require_once __DIR__ . '/ches_client.php';
 require_once __DIR__ . '/db_connection.php';
 
 /**
+ * Default email template definitions used to backfill missing seeded data.
+ *
+ * @return array<string, array<string, mixed>>
+ */
+function getDefaultEmailTemplates(): array
+{
+    return [
+        'partner-request-team-notify' => [
+            'event_trigger' => 'partner.requested',
+            'name' => 'Partner Request — Team Notification',
+            'description' => 'Notifies superusers when a new partner request is submitted.',
+            'subject' => 'New Learning Partner Request: {{partner_name}}',
+            'body_html' => '<h2>New Learning Partner Request</h2><p>A new learning partner request has been submitted.</p><p><strong>Partner:</strong> {{partner_name}}</p><p><strong>Contact:</strong> {{contact_name}} ({{contact_email}})</p><p><a href="{{admin_url}}">Review this request</a></p>',
+            'body_text' => "New Learning Partner Request\n\nPartner: {{partner_name}}\nContact: {{contact_name}} ({{contact_email}})\n\nReview: {{admin_url}}",
+            'recipient_type' => 'superusers',
+        ],
+        'partner-request-confirmation' => [
+            'event_trigger' => 'partner.requested',
+            'name' => 'Partner Request — Submitter Confirmation',
+            'description' => 'Confirms receipt of a partner request to the person who submitted it.',
+            'subject' => 'Your Learning Partner Request Has Been Received',
+            'body_html' => '<h2>Thank You for Your Request</h2><p>We have received your request to become a Learning Partner for <strong>{{partner_name}}</strong>.</p><p>Our team will review your request and follow up with next steps.</p>',
+            'body_text' => "Thank you for your request to become a Learning Partner for {{partner_name}}.\n\nOur team will review your request and follow up with next steps.",
+            'recipient_type' => 'submitter',
+        ],
+        'partner-approved-team-notify' => [
+            'event_trigger' => 'partner.approved',
+            'name' => 'Partner Approved — Team Notification',
+            'description' => 'Notifies superusers when a partner is approved.',
+            'subject' => 'Learning Partner Approved: {{partner_name}}',
+            'body_html' => '<h2>Partner Approved</h2><p><strong>{{partner_name}}</strong> has been approved as a Learning Partner by {{approved_by}}.</p><p><a href="{{dashboard_url}}">View partner details</a></p>',
+            'body_text' => "Partner Approved: {{partner_name}}\nApproved by: {{approved_by}}\n\nView: {{dashboard_url}}",
+            'recipient_type' => 'superusers',
+        ],
+        'partner-approved-welcome' => [
+            'event_trigger' => 'partner.approved',
+            'name' => 'Partner Approved — Welcome Email',
+            'description' => 'Sends a welcome email to the partner contacts after approval.',
+            'subject' => 'Welcome to BC Public Service Learning Partners — {{partner_name}}',
+            'body_html' => '<h2>Welcome to Learning Partners</h2><p>Congratulations! <strong>{{partner_name}}</strong> has been approved as a BC Public Service Learning Partner.</p><p>You can manage your courses and partnership details through the <a href="{{dashboard_url}}">Partner Dashboard</a>.</p>',
+            'body_text' => "Welcome to Learning Partners!\n\n{{partner_name}} has been approved as a BC Public Service Learning Partner.\n\nPartner Dashboard: {{dashboard_url}}",
+            'recipient_type' => 'dynamic',
+        ],
+    ];
+}
+
+/**
+ * Legacy partner team templates were originally seeded as function-based
+ * notifications without a function id. Treat those rows as superuser-targeted
+ * until the database rows are repaired.
+ */
+function isLegacyPartnerTeamTemplate(array $template): bool
+{
+    return in_array($template['slug'] ?? '', [
+        'partner-request-team-notify',
+        'partner-approved-team-notify',
+    ], true);
+}
+
+/**
+ * @return array<int, string>
+ */
+function getActiveSuperuserEmails(): array
+{
+    global $db;
+
+    $stmt = $db->query("
+        SELECT Email
+        FROM people
+        WHERE Super = '1'
+          AND Status = 'Active'
+          AND Email IS NOT NULL
+          AND Email != ''
+    ");
+
+    return array_column($stmt->fetchAll(), 'Email');
+}
+
+/**
+ * Repair seeded partner email templates so legacy databases do not keep broken
+ * blank/defaultless rows forever.
+ */
+function repairDefaultEmailTemplates(): void
+{
+    global $db;
+
+    static $ran = false;
+    if ($ran) {
+        return;
+    }
+    $ran = true;
+
+    $defaults = getDefaultEmailTemplates();
+
+    try {
+        $stmt = $db->query("
+            SELECT id, slug, name, description, subject, body_html, body_text, recipient_type, recipient_function_id
+            FROM email_templates
+            WHERE slug IN ('partner-request-team-notify', 'partner-request-confirmation', 'partner-approved-team-notify', 'partner-approved-welcome')
+        ");
+        $templates = $stmt->fetchAll();
+    } catch (\Exception $e) {
+        error_log('Email service: failed to inspect default templates: ' . $e->getMessage());
+        return;
+    }
+
+    foreach ($templates as $template) {
+        $slug = $template['slug'];
+        if (!isset($defaults[$slug])) {
+            continue;
+        }
+
+        $default = $defaults[$slug];
+        $updates = [];
+        $params = [];
+
+        foreach (['name', 'description', 'subject', 'body_html', 'body_text'] as $field) {
+            if (trim((string)($template[$field] ?? '')) === '') {
+                $updates[] = "$field = ?";
+                $params[] = $default[$field];
+            }
+        }
+
+        if (in_array($slug, ['partner-request-team-notify', 'partner-approved-team-notify'], true)
+            && ($template['recipient_type'] ?? '') === 'function'
+            && empty($template['recipient_function_id'])) {
+            $updates[] = "recipient_type = ?";
+            $params[] = 'superusers';
+        }
+
+        if (!$updates) {
+            continue;
+        }
+
+        $updates[] = "updated_at = datetime('now')";
+        $params[] = $template['id'];
+
+        try {
+            $updateStmt = $db->prepare("UPDATE email_templates SET " . implode(', ', $updates) . " WHERE id = ?");
+            $updateStmt->execute($params);
+        } catch (\Exception $e) {
+            error_log("Email service: failed to repair template '$slug': " . $e->getMessage());
+        }
+    }
+}
+
+/**
  * Replace {{placeholder}} tokens in a string with context values.
  */
 function renderTemplate(string $template, array $context): string
@@ -33,9 +180,12 @@ function resolveRecipients(array $template, array $context, array $dynamicRecipi
     global $db;
 
     switch ($template['recipient_type']) {
+        case 'superusers':
+            return getActiveSuperuserEmails();
+
         case 'function':
             if (empty($template['recipient_function_id'])) {
-                return [];
+                return isLegacyPartnerTeamTemplate($template) ? getActiveSuperuserEmails() : [];
             }
             $stmt = $db->prepare("
                 SELECT p.Email
@@ -72,6 +222,8 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
 {
     global $db;
     $results = [];
+
+    repairDefaultEmailTemplates();
 
     try {
         $stmt = $db->prepare("SELECT * FROM email_templates WHERE event_trigger = ? AND is_active = 1");
@@ -126,6 +278,44 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
     }
 
     return $results;
+}
+
+/**
+ * Build a compact summary of email trigger results for UI feedback.
+ */
+function summarizeEmailTriggerResults(array $results): string
+{
+    if (empty($results)) {
+        return 'No active email templates matched this event.';
+    }
+
+    $counts = ['sent' => 0, 'failed' => 0, 'skipped' => 0];
+    $issues = [];
+
+    foreach ($results as $result) {
+        $status = $result['status'] ?? 'skipped';
+        if (isset($counts[$status])) {
+            $counts[$status]++;
+        }
+
+        if ($status !== 'sent' && !empty($result['error'])) {
+            $issues[] = ($result['slug'] ?? 'template') . ': ' . $result['error'];
+        }
+    }
+
+    $parts = [];
+    foreach ($counts as $status => $count) {
+        if ($count > 0) {
+            $parts[] = $count . ' ' . $status;
+        }
+    }
+
+    $summary = 'Email results: ' . implode(', ', $parts) . '.';
+    if ($issues) {
+        $summary .= ' ' . implode(' ', array_slice(array_unique($issues), 0, 2));
+    }
+
+    return $summary;
 }
 
 /**

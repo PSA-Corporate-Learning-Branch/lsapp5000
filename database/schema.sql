@@ -585,7 +585,7 @@ CREATE TABLE IF NOT EXISTS email_templates (
     subject TEXT NOT NULL,
     body_html TEXT,
     body_text TEXT,
-    recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic')),
+    recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic', 'superusers')),
     recipient_function_id INTEGER,
     from_email TEXT DEFAULT 'LearningHUB.Notification@gov.bc.ca',
     is_active INTEGER DEFAULT 1,
@@ -669,11 +669,11 @@ CREATE INDEX IF NOT EXISTS idx_audit_log_actor ON audit_log(actor);
 -- Seed default email templates
 INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
 ('partner-request-team-notify', 'partner.requested', 'Partner Request — Team Notification',
- 'Notifies the partnership management team when a new partner request is submitted.',
+ 'Notifies superusers when a new partner request is submitted.',
  'New Learning Partner Request: {{partner_name}}',
  '<h2>New Learning Partner Request</h2><p>A new learning partner request has been submitted.</p><p><strong>Partner:</strong> {{partner_name}}</p><p><strong>Contact:</strong> {{contact_name}} ({{contact_email}})</p><p><a href="{{admin_url}}">Review this request</a></p>',
  'New Learning Partner Request\n\nPartner: {{partner_name}}\nContact: {{contact_name}} ({{contact_email}})\n\nReview: {{admin_url}}',
- 'function', 'LearningHUB.Notification@gov.bc.ca'),
+ 'superusers', 'LearningHUB.Notification@gov.bc.ca'),
 
 ('partner-request-confirmation', 'partner.requested', 'Partner Request — Submitter Confirmation',
  'Confirms receipt of a partner request to the person who submitted it.',
@@ -683,11 +683,11 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'submitter', 'LearningHUB.Notification@gov.bc.ca'),
 
 ('partner-approved-team-notify', 'partner.approved', 'Partner Approved — Team Notification',
- 'Notifies the partnership management team when a partner is approved.',
+ 'Notifies superusers when a partner is approved.',
  'Learning Partner Approved: {{partner_name}}',
  '<h2>Partner Approved</h2><p><strong>{{partner_name}}</strong> has been approved as a Learning Partner by {{approved_by}}.</p><p><a href="{{dashboard_url}}">View partner details</a></p>',
  'Partner Approved: {{partner_name}}\nApproved by: {{approved_by}}\n\nView: {{dashboard_url}}',
- 'function', 'LearningHUB.Notification@gov.bc.ca'),
+ 'superusers', 'LearningHUB.Notification@gov.bc.ca'),
 
 ('partner-approved-welcome', 'partner.approved', 'Partner Approved — Welcome Email',
  'Sends a welcome email to the partner contacts after approval.',
@@ -1441,4 +1441,3 @@ CREATE TRIGGER audit_access_requests_del AFTER DELETE ON access_requests BEGIN
     VALUES ('access_request.deleted', 'access_requests', OLD.id, 'delete', audit_actor(), audit_ip(),
         json_object('idir', OLD.idir, 'name', OLD.name, 'status', OLD.status));
 END;
-

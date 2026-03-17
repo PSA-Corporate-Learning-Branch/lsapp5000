@@ -5,7 +5,7 @@ The email notification system sends templated emails when key events occur (e.g.
 ## Overview
 
 - **Templates** are stored in the database and editable through an admin UI
-- **Recipients** are resolved from function groups (people assigned to a function), the submitter, or a dynamic list provided by code
+- **Recipients** are resolved from function groups, active superusers, the submitter, or a dynamic list provided by code
 - **Logging** — every send attempt is recorded in `email_log` with status, recipients, and rendered content
 - **Graceful failure** — emails never block the action that triggered them; failures are logged, not propagated
 
@@ -22,7 +22,7 @@ Find active templates for event  -->  email_templates table
     |
     v
 For each template:
-  1. Resolve recipients (function group / submitter / dynamic)
+  1. Resolve recipients (function group / superusers / submitter / dynamic)
   2. Render subject + body with {{placeholder}} tokens
   3. Send via CHES API (or skip if not configured)
   4. Log result to email_log table
@@ -50,7 +50,7 @@ For each template:
 | `name`, `description` | Human-readable name and explanation |
 | `subject` | Email subject line (supports `{{placeholders}}`) |
 | `body_html`, `body_text` | Email body in HTML and plain text (supports `{{placeholders}}`) |
-| `recipient_type` | `function` (from function groups), `submitter` (from context), or `dynamic` (from code) |
+| `recipient_type` | `function` (from function groups), `superusers` (all active superusers), `submitter` (from context), or `dynamic` (from code) |
 | `recipient_function_id` | FK to `functions` table — used when `recipient_type = function` |
 | `from_email` | Sender address |
 | `is_active` | Whether the template is active |
@@ -114,9 +114,9 @@ The migration seeds four templates for partner lifecycle events:
 
 | Slug | Event | Recipients | Purpose |
 |------|-------|------------|---------|
-| `partner-request-team-notify` | `partner.requested` | Function group | Notify the partnership team of a new request |
+| `partner-request-team-notify` | `partner.requested` | Superusers | Notify admins of a new request |
 | `partner-request-confirmation` | `partner.requested` | Submitter | Confirm receipt to the person who submitted |
-| `partner-approved-team-notify` | `partner.approved` | Function group | Notify the team that a partner was approved |
+| `partner-approved-team-notify` | `partner.approved` | Superusers | Notify admins that a partner was approved |
 | `partner-approved-welcome` | `partner.approved` | Dynamic (partner contacts) | Welcome email to the approved partner's contacts |
 
 ## Admin UI

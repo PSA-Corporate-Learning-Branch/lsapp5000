@@ -29,13 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         $authUser = getCurrentUser();
         $userName = $authUser['Name'] ?? $authUser['IDIR'] ?? 'Admin';
         $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/';
-        triggerEmailEvent('partner.approved', [
+        $emailResults = triggerEmailEvent('partner.approved', [
             'partner_name' => $approvedPartner['name'] ?? '',
             'dashboard_url' => $dashboardUrl,
             'approved_by' => $userName,
         ], $contactEmails);
 
-        $message = 'Partner request approved.';
+        $message = 'Partner request approved. ' . summarizeEmailTriggerResults($emailResults);
         $messageType = 'success';
     } elseif ($action === 'reject' && $id) {
         $db->prepare("UPDATE partners SET status = 'rejected' WHERE id = ?")->execute([$id]);
