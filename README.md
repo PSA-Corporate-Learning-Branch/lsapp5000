@@ -53,6 +53,7 @@ Strategic assessments and migration plans are in [docs/assessments/](docs/assess
 - **People Management**: Track instructors, developers, and staff
 - **Change Request System**: Structured workflow for course modifications
 - **Email Notifications**: Templated emails via CHES with admin UI and audit log
+- **Resource Reviews**: Evaluate learning resources against BCPS learning principles
 - **Data Sync**: Import and synchronize with external learning systems
 - **Learning Hub Integration**: Partner and platform tracking
 
@@ -62,7 +63,9 @@ Strategic assessments and migration plans are in [docs/assessments/](docs/assess
 lsapp5000/
 ├── *.php                   # App views (index, courses, people, etc.)
 ├── course-changes/         # Change request workflow
+├── resource-review/        # Resource review tool (BCPS principle alignment)
 ├── sync/                   # Data synchronization
+├── learninghub/            # Partner portal (LearningHUB)
 ├── includes/               # Shared components (auth, config, db)
 ├── database/               # Database schema
 ├── tools/                  # Utility/maintenance scripts

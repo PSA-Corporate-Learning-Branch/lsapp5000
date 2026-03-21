@@ -22,6 +22,11 @@ parameters:
         # $db is defined in db_connection.php which is included
         - '#Variable \$db might not be defined#'
 
+        # Variables set by parent file before including a partial
+        -
+            message: '#Variable \$(review|formAction|reviewBase|courses|topics|audiences|partners) might not be defined#'
+            path: resource-review/includes/form.php
+
         # Constants defined in config.php / config.local.php
         - '#Constant APP_ENCRYPTION_KEY not found#'
         - '#Constant NEWSLETTER_DB_PATH not found#'
@@ -35,6 +40,7 @@ parameters:
 
         # Parsedown is excluded but still referenced
         - '#class Parsedown#'
+        - '#invalid type Parsedown#'
 
         # Comparison always true/false patterns
         - '#will always evaluate to (true|false)#'

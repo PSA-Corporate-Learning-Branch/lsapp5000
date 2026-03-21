@@ -50,7 +50,10 @@ echo "DEV_REMOTE_USER=IDIR\\yourusername" > .env
 php -S localhost:8000
 ```
 
-Access the application at `http://localhost:8383` (or `:8000`).
+Access the application at:
+- `http://localhost:8383/lsapp/` — main application
+- `http://localhost:8383/learninghub/` — partner portal
+- `http://localhost:8383/resource-review/` — resource review tool
 
 ### Simulating Different Users
 

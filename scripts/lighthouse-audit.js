@@ -82,6 +82,10 @@ const PAGES = [
     { path: '/course-changes/create.php?courseid=COURSE001', name: 'Create Change Request' },
     { path: '/course-changes/view.php?id=CHG-TEST-001', name: 'View Change Request' },
     { path: '/course-changes/edit.php?id=CHG-TEST-001', name: 'Edit Change Request' },
+
+    // Resource Review system (served at /resource-review/, not /lsapp/)
+    { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
+    { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },
 ];
 
 async function runLighthouse(url, chrome)
@@ -119,7 +123,7 @@ async function main()
     let hasFailures = false;
 
     for (const page of PAGES) {
-        const url = `${BASE_URL}${BASE_PATH}${page.path}`;
+        const url = `${BASE_URL}${page.basePath || BASE_PATH}${page.path}`;
         console.log(`Auditing: ${page.name} (${url})`);
 
         try {

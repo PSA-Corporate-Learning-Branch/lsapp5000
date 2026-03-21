@@ -322,15 +322,37 @@ try {
         echo "\n\n";
     }
 
+    // Import legacy resource reviews (JSON files)
+    echo "=== Importing Resource Reviews ===\n\n";
+
+    $reviewDir = $dataDir . 'reviews';
+    if (is_dir($reviewDir)) {
+        $reviewFiles = glob($reviewDir . '/*.json');
+        if (!empty($reviewFiles)) {
+            // Inline the essential import logic (reuse migrate script functions)
+            require_once __DIR__ . '/migrate_resource_reviews.php';
+            // The migration script handles table creation and import.
+            // If it's already been imported above, the INSERT OR IGNORE will skip duplicates.
+        } else {
+            echo "No review JSON files found in $reviewDir.\n\n";
+        }
+    } else {
+        echo "No legacy-data/reviews/ directory found, skipping.\n\n";
+    }
+
     // Re-enable foreign keys
     $db->exec("PRAGMA foreign_keys = ON");
 
     // Display summary
     echo "=== Import Summary ===\n";
     $tables = array_merge(array_values($jsonFiles), array_values($csvFiles));
+    $tables[] = 'resource_reviews';
     foreach ($tables as $table) {
-        $count = $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
-        echo sprintf("%-20s: %d records\n", $table, $count);
+        $exists = $db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='$table'")->fetchColumn();
+        if ($exists) {
+            $count = $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+            echo sprintf("%-25s: %d records\n", $table, $count);
+        }
     }
 
     echo "\n✓ Import completed successfully!\n";
