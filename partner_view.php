@@ -41,6 +41,7 @@ $activeCourses = array_filter($courses, fn($c) => $c['Status'] === 'Active');
 $inactiveCourses = array_filter($courses, fn($c) => $c['Status'] !== 'Active');
 
 $parsedown = new Parsedown();
+$parsedown->setSafeMode(true);
 
 $page_title = htmlspecialchars($partner['name']);
 include 'includes/header.php';

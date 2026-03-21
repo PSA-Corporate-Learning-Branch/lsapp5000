@@ -50,7 +50,7 @@ function joinPaths(string ...$parts): string
 // Project root directory (parent of includes/)
 define('PROJECT_ROOT', dirname(__DIR__) . DIRECTORY_SEPARATOR);
 
-// Load local configuration overrides if they exist (in project root)
+// Load local configuration overrides (paths, base URL — not secrets)
 $localConfig = PROJECT_ROOT . 'config.local.php';
 if (file_exists($localConfig)) {
     require_once $localConfig;
@@ -103,6 +103,20 @@ if (!defined('RESOURCE_REVIEW_BASE_PATH')) {
  */
 if (!defined('STORAGE_DIR')) {
     define('STORAGE_DIR', PROJECT_ROOT . 'storage' . DIRECTORY_SEPARATOR);
+}
+
+/**
+ * Load secrets from STORAGE_DIR (below web root in production).
+ *
+ * Secrets like APP_ENCRYPTION_KEY should be defined in secrets.php rather
+ * than config.local.php so they live outside the web root. On Windows/IIS,
+ * restrict the NTFS ACL on this file to the App Pool identity only.
+ *
+ * Falls back to config.local.php definitions (for development convenience).
+ */
+$secretsFile = STORAGE_DIR . 'secrets.php';
+if (file_exists($secretsFile)) {
+    require_once $secretsFile;
 }
 
 /**
