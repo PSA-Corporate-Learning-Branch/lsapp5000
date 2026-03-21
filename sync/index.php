@@ -2,7 +2,7 @@
 
 /**
  * Synchronization Interface
- * Two tabs: Course Sync (LearningHUB catalog) and Enrolment Sync (ELM class numbers)
+ * Two modes: Course Sync (LearningHUB catalog) and Enrolment Sync (ELM class numbers)
  */
 
 require_once __DIR__ . '/../includes/auth.php';
@@ -100,141 +100,232 @@ $enrolmentExists = file_exists($enrolmentCsvPath);
 $enrolmentSize = $enrolmentExists ? formatBytes(filesize($enrolmentCsvPath)) : 'N/A';
 $enrolmentDate = $enrolmentExists ? date('Y-m-d H:i:s', filemtime($enrolmentCsvPath)) : 'N/A';
 
+// ── Recent sync runs ──────────────────────────────────────────────────
+$recentRuns = $db->query("
+    SELECT sync_id, started_at, completed_at, status,
+           new_courses, updated_courses, reactivated_courses, removed_from_hub
+    FROM sync_runs
+    ORDER BY started_at DESC
+    LIMIT 5
+")->fetchAll(PDO::FETCH_ASSOC);
+
 include __DIR__ . '/../includes/header.php';
 ?>
 
+<style>
+.collapse-horizontal {
+    transition: none !important;
+}
+#mainContent {
+    transition: none !important;
+}
+@media (max-width: 768px) {
+    #filterSidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        z-index: 1050;
+        width: 300px !important;
+    }
+    #mainContent {
+        margin-left: 0 !important;
+        width: 100% !important;
+    }
+}
+</style>
+
 <div class="container-fluid">
     <div class="row">
-        <div class="col-12">
+        <!-- Collapsible Sidebar -->
+        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
+
+            <!-- Sync Type Navigation -->
+            <h2 class="h5 mb-3">Sync Type</h2>
+            <div class="list-group mb-4">
+                <a href="?tab=courses" class="list-group-item list-group-item-action <?= $activeTab === 'courses' ? 'active' : '' ?>">
+                    Course Catalog Sync
+                </a>
+                <a href="?tab=enrolment" class="list-group-item list-group-item-action <?= $activeTab === 'enrolment' ? 'active' : '' ?>">
+                    Enrolment Number Sync
+                </a>
+            </div>
+
+            <!-- File Status -->
+            <h2 class="h5 mb-3">File Status</h2>
+
+            <?php if ($activeTab === 'courses') : ?>
+            <div class="table-responsive mb-4">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <td class="small">Keywords CSV</td>
+                            <td>
+                                <?php if ($keywordsExists) : ?>
+                                    <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
+                                <?php else : ?>
+                                    <span class="badge bg-danger-subtle text-danger-emphasis">Missing</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" class="small text-body-secondary pt-0"><?= $keywordsSize ?> &middot; <?= $keywordsDate ?></td>
+                        </tr>
+                        <tr>
+                            <td class="small">Catalog CSV</td>
+                            <td>
+                                <?php if ($catalogExists) : ?>
+                                    <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
+                                <?php else : ?>
+                                    <span class="badge bg-danger-subtle text-danger-emphasis">Missing</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" class="small text-body-secondary pt-0"><?= $catalogSize ?> &middot; <?= $catalogDate ?></td>
+                        </tr>
+                        <tr>
+                            <td class="small">Intermediate CSV</td>
+                            <td>
+                                <?php if ($intermediateExists) : ?>
+                                    <span class="badge bg-info-subtle text-info-emphasis">Generated</span>
+                                <?php else : ?>
+                                    <span class="badge bg-secondary-subtle text-body-emphasis">Pending</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" class="small text-body-secondary pt-0"><?= $intermediateSize ?> &middot; <?= $intermediateDate ?></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <?php else : ?>
+            <div class="table-responsive mb-4">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <td class="small">GBC_CURRENT_COURSE_INFO.csv</td>
+                            <td>
+                                <?php if ($enrolmentExists) : ?>
+                                    <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
+                                <?php else : ?>
+                                    <span class="badge bg-secondary-subtle text-body-emphasis">Not uploaded</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" class="small text-body-secondary pt-0"><?= $enrolmentSize ?> &middot; <?= $enrolmentDate ?></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <?php endif; ?>
+
+            <!-- Recent Sync Runs -->
+            <?php if (!empty($recentRuns)) : ?>
+            <h2 class="h5 mb-3">Recent Runs</h2>
+            <?php foreach ($recentRuns as $run) : ?>
+            <div class="mb-2 small">
+                <?php
+                $runStatusClass = match ($run['status']) {
+                    'completed' => 'bg-success-subtle text-success-emphasis',
+                    'error' => 'bg-danger-subtle text-danger-emphasis',
+                    'running' => 'bg-warning-subtle text-warning-emphasis',
+                    default => 'bg-secondary-subtle text-body-emphasis'
+                };
+                ?>
+                <span class="badge <?= $runStatusClass ?>"><?= htmlspecialchars(ucfirst($run['status'])) ?></span>
+                <span class="text-body-secondary"><?= htmlspecialchars($run['started_at']) ?></span>
+                <?php
+                $changes = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
+                         + ($run['reactivated_courses'] ?? 0) + ($run['removed_from_hub'] ?? 0);
+                if ($changes > 0) : ?>
+                    <br><span class="text-body-secondary ms-4"><?= $changes ?> change<?= $changes !== 1 ? 's' : '' ?></span>
+                <?php endif; ?>
+            </div>
+            <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col p-4" id="mainContent">
             <!-- Header -->
-            <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                <h1 class="mb-2">Synchronize</h1>
-                <p class="text-body-secondary mb-0">Upload CSV exports from the Learning System and synchronize with the database.</p>
+            <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <!-- Sidebar Toggle -->
+                        <button class="btn btn-outline-secondary me-3" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                                aria-expanded="true" aria-controls="filterSidebar">
+                            Filters
+                        </button>
+                        <div>
+                            <h1 class="mb-2">Synchronize</h1>
+                            <p class="text-body-secondary mb-0">
+                                <?php if ($activeTab === 'courses') : ?>
+                                    Upload LearningHUB catalog exports and sync courses to the database
+                                <?php else : ?>
+                                    Upload ELM enrolment exports and update class numbers
+                                <?php endif; ?>
+                            </p>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Messages -->
             <?php if ($message) : ?>
-            <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible fade show" role="alert">
+            <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible fade show mt-3" role="alert">
                 <?= nl2br(htmlspecialchars($message)) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
             <?php endif; ?>
 
-            <!-- Tabs -->
-            <ul class="nav nav-tabs mb-4">
-                <li class="nav-item">
-                    <a class="nav-link <?= $activeTab === 'courses' ? 'active' : '' ?>"
-                       href="?tab=courses">Course Catalog Sync</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link <?= $activeTab === 'enrolment' ? 'active' : '' ?>"
-                       href="?tab=enrolment">Enrolment Number Sync</a>
-                </li>
-            </ul>
-
             <?php if ($activeTab === 'courses') : ?>
             <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- COURSE CATALOG SYNC TAB                                    -->
+            <!-- COURSE CATALOG SYNC                                        -->
             <!-- ═══════════════════════════════════════════════════════════ -->
 
-            <div class="row">
-                <!-- File Upload Section -->
-                <div class="col-lg-6">
-                    <div class="card mb-4">
-                        <div class="card-header">
-                            <h2 class="h5 mb-0">File Upload</h2>
-                        </div>
-                        <div class="card-body">
-                            <form method="post" enctype="multipart/form-data">
-                                <input type="hidden" name="action" value="upload">
-                                <?= csrfField() ?>
+            <!-- File Upload -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Upload CSV Files</h2>
+                </div>
+                <div class="card-body">
+                    <form method="post" enctype="multipart/form-data">
+                        <input type="hidden" name="action" value="upload">
+                        <?= csrfField() ?>
 
+                        <div class="row">
+                            <div class="col-md-5">
                                 <div class="mb-3">
                                     <label for="keywords_file" class="form-label">Keywords File</label>
                                     <input type="file" class="form-control" id="keywords_file" name="keywords_file"
                                            accept=".csv" required>
-                                    <div class="form-text">Upload GBC_ATWORK_CATALOG_KEYWORDS.csv</div>
+                                    <div class="form-text">GBC_ATWORK_CATALOG_KEYWORDS.csv</div>
                                 </div>
-
+                            </div>
+                            <div class="col-md-5">
                                 <div class="mb-3">
                                     <label for="catalog_file" class="form-label">Catalog File</label>
                                     <input type="file" class="form-control" id="catalog_file" name="catalog_file"
                                            accept=".csv" required>
-                                    <div class="form-text">Upload GBC_LEARNINGHUB_SYNC2.csv</div>
+                                    <div class="form-text">GBC_LEARNINGHUB_SYNC2.csv</div>
                                 </div>
-
-                                <button type="submit" class="btn btn-primary">
-                                    Upload &amp; Process Files
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary mb-3 w-100">
+                                    Upload &amp; Process
                                 </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- File Status Section -->
-                <div class="col-lg-6">
-                    <div class="card mb-4">
-                        <div class="card-header">
-                            <h2 class="h5 mb-0">File Status</h2>
-                        </div>
-                        <div class="card-body">
-                            <div class="table-responsive">
-                                <table class="table table-sm">
-                                    <thead>
-                                        <tr>
-                                            <th>File</th>
-                                            <th>Status</th>
-                                            <th>Size</th>
-                                            <th>Modified</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td><small>Keywords CSV</small></td>
-                                            <td>
-                                                <?php if ($keywordsExists) : ?>
-                                                    <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
-                                                <?php else : ?>
-                                                    <span class="badge bg-danger-subtle text-danger-emphasis">Missing</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td><small><?= $keywordsSize ?></small></td>
-                                            <td><small><?= $keywordsDate ?></small></td>
-                                        </tr>
-                                        <tr>
-                                            <td><small>Catalog CSV</small></td>
-                                            <td>
-                                                <?php if ($catalogExists) : ?>
-                                                    <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
-                                                <?php else : ?>
-                                                    <span class="badge bg-danger-subtle text-danger-emphasis">Missing</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td><small><?= $catalogSize ?></small></td>
-                                            <td><small><?= $catalogDate ?></small></td>
-                                        </tr>
-                                        <tr>
-                                            <td><small>Intermediate CSV</small></td>
-                                            <td>
-                                                <?php if ($intermediateExists) : ?>
-                                                    <span class="badge bg-info-subtle text-info-emphasis">Generated</span>
-                                                <?php else : ?>
-                                                    <span class="badge bg-secondary text-white">Pending</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td><small><?= $intermediateSize ?></small></td>
-                                            <td><small><?= $intermediateDate ?></small></td>
-                                        </tr>
-                                    </tbody>
-                                </table>
                             </div>
                         </div>
-                    </div>
+                    </form>
                 </div>
             </div>
 
             <!-- Manual Processing Workflow -->
-            <div class="card mb-4">
+            <div class="card mt-3">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Manual Processing</h2>
                     <small class="text-body-secondary">Upload automatically runs the complete workflow. Use these for manual re-runs only.</small>
@@ -242,7 +333,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-4">
-                            <div class="card bg-body-tertiary h-100">
+                            <div class="card bg-body-tertiary-subtle h-100">
                                 <div class="card-body text-center">
                                     <h3 class="h6 card-title">Stage 1: Process CSV Files</h3>
                                     <p class="card-text small">
@@ -266,7 +357,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
 
                         <div class="col-md-4">
-                            <div class="card bg-body-tertiary h-100">
+                            <div class="card bg-body-tertiary-subtle h-100">
                                 <div class="card-body text-center">
                                     <h3 class="h6 card-title">Stage 2: Synchronize Database</h3>
                                     <p class="card-text small">
@@ -290,7 +381,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
 
                         <div class="col-md-4">
-                            <div class="card bg-body-tertiary h-100">
+                            <div class="card bg-body-tertiary-subtle h-100">
                                 <div class="card-body text-center">
                                     <h3 class="h6 card-title">Complete Workflow</h3>
                                     <p class="card-text small">
@@ -317,36 +408,49 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Course Sync Log Files -->
-            <div class="card">
+            <div class="card bg-body-tertiary-subtle mt-3">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Recent Log Files</h2>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-0">
                     <?php
                     $logFiles = glob(SYNC_LOGS_DIR . 'sync_log_*.txt');
                     rsort($logFiles);
-                    $logFiles = array_slice($logFiles, 0, 5);
+                    $logFiles = array_slice($logFiles, 0, 10);
 
                     if (empty($logFiles)) : ?>
-                        <p class="text-body-secondary">No log files found.</p>
+                        <p class="text-body-secondary text-center py-4 mb-0">No log files found.</p>
                     <?php else : ?>
-                        <div class="list-group">
-                            <?php foreach ($logFiles as $logFile) : ?>
-                                <?php
-                                $filename = basename($logFile);
-                                $filesize = formatBytes(filesize($logFile));
-                                $filemtime = date('Y-m-d H:i:s', filemtime($logFile));
-                                ?>
-                                <div class="list-group-item d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <strong><?= htmlspecialchars($filename) ?></strong>
-                                        <br><small class="text-body-secondary"><?= $filemtime ?> — <?= $filesize ?></small>
-                                    </div>
-                                    <a href="view_log.php?file=<?= urlencode($filename) ?>" class="btn btn-sm btn-outline-secondary" target="_blank">
-                                        View Log
-                                    </a>
-                                </div>
-                            <?php endforeach; ?>
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0 table-striped align-middle">
+                                <thead class="table-dark-subtle">
+                                    <tr>
+                                        <th scope="col">Log File</th>
+                                        <th scope="col">Date</th>
+                                        <th scope="col">Size</th>
+                                        <th scope="col">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($logFiles as $logFile) : ?>
+                                    <?php
+                                    $filename = basename($logFile);
+                                    $filesize = formatBytes(filesize($logFile));
+                                    $filemtime = date('M j, Y H:i', filemtime($logFile));
+                                    ?>
+                                    <tr>
+                                        <td><code class="text-body-emphasis"><?= htmlspecialchars($filename) ?></code></td>
+                                        <td><?= $filemtime ?></td>
+                                        <td><?= $filesize ?></td>
+                                        <td>
+                                            <a href="view_log.php?file=<?= urlencode($filename) ?>" class="btn btn-sm btn-outline-primary" target="_blank">
+                                                View Log
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -354,13 +458,13 @@ include __DIR__ . '/../includes/header.php';
 
             <?php else : ?>
             <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- ENROLMENT NUMBER SYNC TAB                                  -->
+            <!-- ENROLMENT NUMBER SYNC                                      -->
             <!-- ═══════════════════════════════════════════════════════════ -->
 
-            <div class="row">
-                <!-- Description -->
+            <!-- Description & Upload -->
+            <div class="row mt-3">
                 <div class="col-lg-6">
-                    <div class="card mb-4">
+                    <div class="card h-100">
                         <div class="card-header">
                             <h2 class="h5 mb-0">ELM Enrolment Sync</h2>
                         </div>
@@ -383,9 +487,8 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
 
-                <!-- Upload -->
                 <div class="col-lg-6">
-                    <div class="card mb-4">
+                    <div class="card h-100">
                         <div class="card-header">
                             <h2 class="h5 mb-0">Upload &amp; Sync</h2>
                         </div>
@@ -406,37 +509,9 @@ include __DIR__ . '/../includes/header.php';
                                 </button>
                             </form>
 
-                            <hr>
-
-                            <div class="table-responsive">
-                                <table class="table table-sm mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th>File</th>
-                                            <th>Status</th>
-                                            <th>Size</th>
-                                            <th>Modified</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td><small>GBC_CURRENT_COURSE_INFO.csv</small></td>
-                                            <td>
-                                                <?php if ($enrolmentExists) : ?>
-                                                    <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
-                                                <?php else : ?>
-                                                    <span class="badge bg-secondary text-white">Not uploaded</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td><small><?= $enrolmentSize ?></small></td>
-                                            <td><small><?= $enrolmentDate ?></small></td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-
                             <?php if ($enrolmentExists) : ?>
-                                <form method="post" class="mt-3">
+                                <hr>
+                                <form method="post">
                                     <input type="hidden" name="action" value="run_enrolment">
                                     <?= csrfField() ?>
                                     <button type="submit" class="btn btn-sm btn-outline-primary">
@@ -450,36 +525,49 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Enrolment Sync Log Files -->
-            <div class="card">
+            <div class="card bg-body-tertiary-subtle mt-3">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Recent Enrolment Sync Logs</h2>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-0">
                     <?php
                     $enrolmentLogs = glob(SYNC_LOGS_DIR . 'enrolment_sync_*.txt');
                     rsort($enrolmentLogs);
-                    $enrolmentLogs = array_slice($enrolmentLogs, 0, 5);
+                    $enrolmentLogs = array_slice($enrolmentLogs, 0, 10);
 
                     if (empty($enrolmentLogs)) : ?>
-                        <p class="text-body-secondary">No enrolment sync logs found.</p>
+                        <p class="text-body-secondary text-center py-4 mb-0">No enrolment sync logs found.</p>
                     <?php else : ?>
-                        <div class="list-group">
-                            <?php foreach ($enrolmentLogs as $logFile) : ?>
-                                <?php
-                                $filename = basename($logFile);
-                                $filesize = formatBytes(filesize($logFile));
-                                $filemtime = date('Y-m-d H:i:s', filemtime($logFile));
-                                ?>
-                                <div class="list-group-item d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <strong><?= htmlspecialchars($filename) ?></strong>
-                                        <br><small class="text-body-secondary"><?= $filemtime ?> — <?= $filesize ?></small>
-                                    </div>
-                                    <a href="view_log.php?file=<?= urlencode($filename) ?>" class="btn btn-sm btn-outline-secondary" target="_blank">
-                                        View Log
-                                    </a>
-                                </div>
-                            <?php endforeach; ?>
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0 table-striped align-middle">
+                                <thead class="table-dark-subtle">
+                                    <tr>
+                                        <th scope="col">Log File</th>
+                                        <th scope="col">Date</th>
+                                        <th scope="col">Size</th>
+                                        <th scope="col">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($enrolmentLogs as $logFile) : ?>
+                                    <?php
+                                    $filename = basename($logFile);
+                                    $filesize = formatBytes(filesize($logFile));
+                                    $filemtime = date('M j, Y H:i', filemtime($logFile));
+                                    ?>
+                                    <tr>
+                                        <td><code class="text-body-emphasis"><?= htmlspecialchars($filename) ?></code></td>
+                                        <td><?= $filemtime ?></td>
+                                        <td><?= $filesize ?></td>
+                                        <td>
+                                            <a href="view_log.php?file=<?= urlencode($filename) ?>" class="btn btn-sm btn-outline-primary" target="_blank">
+                                                View Log
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -489,6 +577,52 @@ include __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </div>
+
+<script>
+// Sidebar collapse state persistence
+document.addEventListener('DOMContentLoaded', function() {
+    var sidebar = document.getElementById('filterSidebar');
+    var mainContent = document.getElementById('mainContent');
+    var toggleButton = document.querySelector('[data-bs-target="#filterSidebar"]');
+    var SIDEBAR_KEY = 'sync_sidebarVisible';
+
+    function saveSidebarState(isVisible) {
+        localStorage.setItem(SIDEBAR_KEY, isVisible ? 'true' : 'false');
+    }
+
+    function updateLayout(sidebarVisible) {
+        if (window.innerWidth >= 768) {
+            if (sidebarVisible) {
+                mainContent.classList.remove('col-12');
+                mainContent.classList.add('col');
+            } else {
+                mainContent.classList.remove('col');
+                mainContent.classList.add('col-12');
+            }
+        }
+    }
+
+    var saved = localStorage.getItem(SIDEBAR_KEY);
+    if (saved === 'false') {
+        sidebar.classList.remove('show');
+        updateLayout(false);
+        toggleButton.setAttribute('aria-expanded', 'false');
+    } else {
+        updateLayout(true);
+    }
+
+    sidebar.addEventListener('shown.bs.collapse', function() {
+        updateLayout(true);
+        toggleButton.setAttribute('aria-expanded', 'true');
+        saveSidebarState(true);
+    });
+    sidebar.addEventListener('hidden.bs.collapse', function() {
+        updateLayout(false);
+        toggleButton.setAttribute('aria-expanded', 'false');
+        saveSidebarState(false);
+    });
+});
+</script>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>
 

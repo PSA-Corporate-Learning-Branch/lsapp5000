@@ -84,9 +84,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Get all guidance categories
-$stmt = $db->prepare("SELECT * FROM courses_changes_categories ORDER BY sort_order, category");
-$stmt->execute();
+// Get filter parameters
+$search = $_GET['search'] ?? '';
+$statusFilter = $_GET['status'] ?? '';
+$sortOrder = $_GET['sort'] ?? 'order';
+
+// Build query conditions
+$conditions = [];
+$params = [];
+
+if ($search) {
+    $conditions[] = "(ccc.category LIKE :search OR ccc.guidance LIKE :search)";
+    $params[':search'] = '%' . $search . '%';
+}
+
+if ($statusFilter === 'active') {
+    $conditions[] = "ccc.active = 1";
+} elseif ($statusFilter === 'inactive') {
+    $conditions[] = "ccc.active = 0";
+}
+
+$whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
+
+// Sorting
+$orderBy = match ($sortOrder) {
+    'alpha' => 'ccc.category ASC',
+    'status' => 'ccc.active DESC, ccc.sort_order ASC, ccc.category ASC',
+    default => 'ccc.sort_order ASC, ccc.category ASC'
+};
+
+$query = "
+    SELECT
+        ccc.*,
+        (SELECT COUNT(*) FROM courses_changes cc WHERE cc.category = ccc.category) AS usage_count
+    FROM courses_changes_categories ccc
+    $whereClause
+    ORDER BY $orderBy
+";
+
+$stmt = $db->prepare($query);
+$stmt->execute($params);
 $categories = $stmt->fetchAll();
 
 // Get category for editing if edit parameter is present
@@ -105,31 +142,140 @@ $page_title = 'Guidance Management';
 include __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="index.php" class="text-decoration-none">Change Requests</a></li>
-            <li class="breadcrumb-item active" aria-current="page">Guidance Management</li>
-        </ol>
-    </nav>
+<style>
+.collapse-horizontal {
+    transition: none !important;
+}
+#mainContent {
+    transition: none !important;
+}
+@media (max-width: 768px) {
+    #filterSidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        z-index: 1050;
+        width: 300px !important;
+    }
+    #mainContent {
+        margin-left: 0 !important;
+        width: 100% !important;
+    }
+}
+</style>
 
+<div class="container-fluid">
     <div class="row">
-        <div class="col-lg-8">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <div>
-                    <h1>Guidance Management</h1>
-                    <p class="text-body-secondary mb-0">Manage guidance content for change request categories</p>
+        <!-- Collapsible Sidebar -->
+        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
+            <h2 class="h5 mb-4">Filters</h2>
+
+            <form method="get" action="">
+                <!-- Search -->
+                <div class="mb-4">
+                    <label for="search-guidance" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Search</label>
+                    <input type="text" class="form-control form-control-lg mb-3"
+                           id="search-guidance" name="search" value="<?= htmlspecialchars($search) ?>"
+                           placeholder="Category name, content...">
                 </div>
-                <?php if (!$editCategory) : ?>
-                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createModal">
-                        Add New Category
-                    </button>
-                <?php endif; ?>
+
+                <!-- Status -->
+                <div class="mb-4">
+                    <label for="status-filter" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Status</label>
+                    <select class="form-select" id="status-filter" name="status">
+                        <option value="">All</option>
+                        <option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active</option>
+                        <option value="inactive" <?= $statusFilter === 'inactive' ? 'selected' : '' ?>>Inactive</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
+                <a href="guidance.php" class="btn btn-outline-secondary w-100">Clear All</a>
+            </form>
+
+            <!-- Markdown Reference -->
+            <hr class="my-4">
+            <h2 class="h5 mb-3">Markdown Reference</h2>
+            <table class="table table-sm">
+                <tbody>
+                    <tr><td><code>**bold**</code></td><td><strong>bold</strong></td></tr>
+                    <tr><td><code>*italic*</code></td><td><em>italic</em></td></tr>
+                    <tr><td><code>`code`</code></td><td><code>code</code></td></tr>
+                    <tr><td><code>[link](url)</code></td><td><a href="#">link</a></td></tr>
+                </tbody>
+            </table>
+            <p class="small text-body-secondary mb-1">
+                <code>-</code> or <code>*</code> for bullet points
+            </p>
+            <p class="small text-body-secondary mb-1">
+                <code>1.</code> for numbered lists
+            </p>
+            <p class="small text-body-secondary mb-0">
+                <code># Heading</code>, <code>## Heading 2</code>, <code>### Heading 3</code>
+            </p>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col p-4" id="mainContent">
+            <?php if ($editCategory) : ?>
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="index.php" class="text-decoration-none">Change Requests</a></li>
+                    <li class="breadcrumb-item"><a href="guidance.php" class="text-decoration-none">Guidance</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Edit: <?= htmlspecialchars($editCategory['category']) ?></li>
+                </ol>
+            </nav>
+            <?php endif; ?>
+
+            <!-- Header -->
+            <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <!-- Sidebar Toggle -->
+                        <button class="btn btn-outline-secondary me-3" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                                aria-expanded="true" aria-controls="filterSidebar">
+                            Filters
+                        </button>
+                        <div>
+                            <h1 class="mb-2">Guidance Management</h1>
+                            <p class="text-body-secondary mb-0">Manage guidance content for change request categories</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="text-body-emphasis me-3">
+                            <strong><?= count($categories) ?></strong> categor<?= count($categories) !== 1 ? 'ies' : 'y' ?>
+                        </div>
+                        <form method="get" class="d-flex me-3">
+                            <?php foreach ($_GET as $key => $value) : ?>
+                                <?php if ($key !== 'sort') : ?>
+                                    <input type="hidden" name="<?= htmlspecialchars($key) ?>" value="<?= htmlspecialchars($value) ?>">
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                            <label for="sort-order" class="visually-hidden">Sort order</label>
+                            <select name="sort" id="sort-order" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                                <option value="order" <?= $sortOrder === 'order' ? 'selected' : '' ?>>Sort Order</option>
+                                <option value="alpha" <?= $sortOrder === 'alpha' ? 'selected' : '' ?>>Alphabetical</option>
+                                <option value="status" <?= $sortOrder === 'status' ? 'selected' : '' ?>>By Status</option>
+                            </select>
+                            <noscript><button type="submit" class="btn btn-sm btn-primary ms-1">Sort</button></noscript>
+                        </form>
+                        <div class="d-flex gap-2">
+                            <a href="index.php" class="btn btn-outline-primary btn-sm">Change Requests</a>
+                            <?php if (!$editCategory) : ?>
+                                <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">
+                                    Add Category
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Messages -->
             <?php if ($message) : ?>
-            <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible fade show" role="alert">
+            <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible fade show mt-3" role="alert">
                 <?= htmlspecialchars($message) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
@@ -137,7 +283,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Edit Form (shown when editing) -->
             <?php if ($editCategory) : ?>
-            <div class="card mb-4">
+            <div class="card mt-3">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Edit Category: <?= htmlspecialchars($editCategory['category']) ?></h2>
                 </div>
@@ -176,9 +322,6 @@ include __DIR__ . '/../includes/header.php';
                         <div class="mb-3">
                             <label for="guidance" class="form-label">Guidance Content <small class="text-body-secondary">(Markdown supported)</small></label>
                             <textarea class="form-control" id="guidance" name="guidance" rows="10"><?= htmlspecialchars($editCategory['guidance']) ?></textarea>
-                            <div class="form-text">
-                                Use Markdown syntax for formatting. Examples: **bold**, *italic*, `code`, [links](url), lists, etc.
-                            </div>
                         </div>
 
                         <div class="d-flex gap-2">
@@ -190,21 +333,17 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <?php endif; ?>
 
-            <!-- Categories List -->
-            <div class="card">
-                <div class="card-header">
-                    <h2 class="h5 mb-0">Guidance Categories</h2>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($categories)) : ?>
-                        <p class="text-body-secondary text-center py-4">No guidance categories found.</p>
-                    <?php else : ?>
+            <?php if (count($categories) > 0) : ?>
+                <div class="card bg-body-tertiary-subtle mt-3">
+                    <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table">
-                                <thead>
+                            <table class="table table-hover mb-0 table-striped align-middle">
+                                <thead class="table-dark-subtle">
                                     <tr>
                                         <th scope="col">Category</th>
-                                        <th scope="col">Sort Order</th>
+                                        <th scope="col">Guidance</th>
+                                        <th scope="col">Order</th>
+                                        <th scope="col">In Use</th>
                                         <th scope="col">Status</th>
                                         <th scope="col">Actions</th>
                                     </tr>
@@ -214,33 +353,48 @@ include __DIR__ . '/../includes/header.php';
                                     <tr>
                                         <td>
                                             <strong><?= htmlspecialchars($category['category']) ?></strong>
+                                        </td>
+                                        <td>
                                             <?php if ($category['guidance']) : ?>
-                                                <br><small class="text-body-secondary">Has guidance content</small>
+                                                <details>
+                                                    <summary class="text-primary" style="cursor: pointer;">Preview</summary>
+                                                    <div class="mt-2 p-2 bg-body-secondary-subtle rounded small">
+                                                        <?= $parsedown->text($category['guidance']) ?>
+                                                    </div>
+                                                </details>
                                             <?php else : ?>
-                                                <br><small class="text-warning">No guidance content</small>
+                                                <small class="text-warning-emphasis">No content</small>
                                             <?php endif; ?>
                                         </td>
                                         <td><?= $category['sort_order'] ?></td>
                                         <td>
-                                            <?php if ($category['active']) : ?>
-                                                <span class="badge bg-success">Active</span>
+                                            <?php if ($category['usage_count'] > 0) : ?>
+                                                <span class="badge bg-info-subtle text-info-emphasis"><?= $category['usage_count'] ?></span>
                                             <?php else : ?>
-                                                <span class="badge bg-secondary">Inactive</span>
+                                                <span class="text-body-secondary">0</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($category['active']) : ?>
+                                                <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+                                            <?php else : ?>
+                                                <span class="badge bg-secondary-subtle text-body-emphasis">Inactive</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <div class="btn-group" role="group" aria-label="Actions for <?= htmlspecialchars($category['category']) ?>">
-                                                <a href="guidance.php?edit=<?= $category['id'] ?>" class="btn btn-primary">Edit</a>
-                                                <button type="button" class="btn btn-outline-primary"
-                                                        data-bs-toggle="modal" data-bs-target="#previewModal"
-                                                        data-category="<?= htmlspecialchars($category['category']) ?>"
-                                                        data-guidance="<?= htmlspecialchars($category['guidance']) ?>">
-                                                    Preview
-                                                </button>
-                                                <button type="button" class="btn btn-danger"
-                                                        onclick="confirmDelete(<?= $category['id'] ?>, '<?= htmlspecialchars($category['category'], ENT_QUOTES) ?>')">
-                                                    Delete
-                                                </button>
+                                                <a href="guidance.php?edit=<?= $category['id'] ?>" class="btn btn-primary btn-sm">Edit</a>
+                                                <?php if ($category['usage_count'] === 0) : ?>
+                                                <form method="post" class="d-inline">
+                                                    <input type="hidden" name="action" value="delete">
+                                                    <input type="hidden" name="id" value="<?= $category['id'] ?>">
+                                                    <?= csrfField() ?>
+                                                    <button type="submit" class="btn btn-danger btn-sm"
+                                                            onclick="return confirm('Delete the &quot;<?= htmlspecialchars($category['category'], ENT_QUOTES) ?>&quot; category? This cannot be undone.')">
+                                                        Delete
+                                                    </button>
+                                                </form>
+                                                <?php endif; ?>
                                             </div>
                                         </td>
                                     </tr>
@@ -248,42 +402,17 @@ include __DIR__ . '/../includes/header.php';
                                 </tbody>
                             </table>
                         </div>
-                    <?php endif; ?>
+                    </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- Sidebar -->
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header">
-                    <h2 class="h5 mb-0">Markdown Reference</h2>
+            <?php else : ?>
+                <div class="card bg-body-tertiary-subtle mt-3">
+                    <div class="card-body text-center py-5">
+                        <p class="h5 text-body-secondary mb-3">No guidance categories found</p>
+                        <p class="text-body-secondary mb-3">Try adjusting your filters or add a new category.</p>
+                        <a href="guidance.php" class="btn btn-outline-secondary">Clear Filters</a>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <h3 class="h6">Common Formatting</h3>
-                    <table class="table table-sm">
-                        <tbody>
-                            <tr><td><code>**bold**</code></td><td><strong>bold</strong></td></tr>
-                            <tr><td><code>*italic*</code></td><td><em>italic</em></td></tr>
-                            <tr><td><code>`code`</code></td><td><code>code</code></td></tr>
-                            <tr><td><code>[link](url)</code></td><td><a href="#">link</a></td></tr>
-                        </tbody>
-                    </table>
-
-                    <h3 class="h6">Lists</h3>
-                    <p><small>
-                        Use <code>-</code> or <code>*</code> for bullet points<br>
-                        Use <code>1.</code> for numbered lists
-                    </small></p>
-
-                    <h3 class="h6">Headings</h3>
-                    <p><small>
-                        Use <code># Heading 1</code><br>
-                        Use <code>## Heading 2</code><br>
-                        Use <code>### Heading 3</code>
-                    </small></p>
-                </div>
-            </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -326,9 +455,6 @@ include __DIR__ . '/../includes/header.php';
                     <div class="mb-3">
                         <label for="new_guidance" class="form-label">Guidance Content <small class="text-body-secondary">(Markdown supported)</small></label>
                         <textarea class="form-control" id="new_guidance" name="guidance" rows="8"></textarea>
-                        <div class="form-text">
-                            Use Markdown syntax for formatting. Examples: **bold**, *italic*, `code`, [links](url), lists, etc.
-                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -340,70 +466,50 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<!-- Preview Modal -->
-<div class="modal fade" id="previewModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="h5 modal-title" id="previewModalTitle">Preview Guidance</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div id="previewContent"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Delete Form (hidden) -->
-<form id="deleteForm" method="post" style="display: none;">
-    <input type="hidden" name="action" value="delete">
-    <input type="hidden" name="id" id="deleteId">
-    <?= csrfField() ?>
-</form>
-
 <script>
+// Sidebar collapse state persistence
 document.addEventListener('DOMContentLoaded', function() {
-    // Preview modal functionality
-    const previewModal = document.getElementById('previewModal');
-    if (previewModal) {
-        previewModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const category = button.getAttribute('data-category');
-            const guidance = button.getAttribute('data-guidance');
+    var sidebar = document.getElementById('filterSidebar');
+    var mainContent = document.getElementById('mainContent');
+    var toggleButton = document.querySelector('[data-bs-target="#filterSidebar"]');
+    var SIDEBAR_KEY = 'guidance_sidebarVisible';
 
-            document.getElementById('previewModalTitle').textContent = 'Preview: ' + category;
+    function saveSidebarState(isVisible) {
+        localStorage.setItem(SIDEBAR_KEY, isVisible ? 'true' : 'false');
+    }
 
-            if (guidance && guidance.trim()) {
-                // Convert markdown to HTML on client side (basic conversion)
-                fetch('preview-guidance.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: 'guidance=' + encodeURIComponent(guidance) + '&csrf_token=' + encodeURIComponent(window.csrfToken)
-                })
-                .then(response => response.text())
-                .then(html => {
-                    document.getElementById('previewContent').innerHTML = html;
-                })
-                .catch(error => {
-                    document.getElementById('previewContent').innerHTML = '<p class="text-body-secondary">Error loading preview</p>';
-                });
+    function updateLayout(sidebarVisible) {
+        if (window.innerWidth >= 768) {
+            if (sidebarVisible) {
+                mainContent.classList.remove('col-12');
+                mainContent.classList.add('col');
             } else {
-                document.getElementById('previewContent').innerHTML = '<p class="text-body-secondary">No guidance content available.</p>';
+                mainContent.classList.remove('col');
+                mainContent.classList.add('col-12');
             }
-        });
+        }
     }
-});
 
-function confirmDelete(id, categoryName) {
-    if (confirm('Are you sure you want to delete the "' + categoryName + '" category? This action cannot be undone.')) {
-        document.getElementById('deleteId').value = id;
-        document.getElementById('deleteForm').submit();
+    var saved = localStorage.getItem(SIDEBAR_KEY);
+    if (saved === 'false') {
+        sidebar.classList.remove('show');
+        updateLayout(false);
+        toggleButton.setAttribute('aria-expanded', 'false');
+    } else {
+        updateLayout(true);
     }
-}
+
+    sidebar.addEventListener('shown.bs.collapse', function() {
+        updateLayout(true);
+        toggleButton.setAttribute('aria-expanded', 'true');
+        saveSidebarState(true);
+    });
+    sidebar.addEventListener('hidden.bs.collapse', function() {
+        updateLayout(false);
+        toggleButton.setAttribute('aria-expanded', 'false');
+        saveSidebarState(false);
+    });
+});
 </script>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>
