@@ -270,6 +270,73 @@ On any person's profile page, click **Refresh from Directory** to audit that one
 
 If the API returns no record for a person, their `audit_flag` is set to `not_found`. The flag is automatically cleared if the API returns data on a subsequent audit. Flagged records can be reviewed by filtering the people list or checking `last_audited_at` values.
 
+## Resource Reviews
+
+### Overview
+
+The resource review tool collects consistent data about learning resources across the catalogue and ensures they align with the [Corporate Learning Framework](https://learningcentre.gww.gov.bc.ca/learninghub/what-is-corp-learning-framework/) and its 7 BCPS learning principles.
+
+The tool is accessed at `/resource-review/` (separate from the main app, similar to the LearningHUB partner portal).
+
+### Creating a Review
+
+1. Navigate to **Resource Review** → **New Review** (or click "New Review" from the dashboard)
+2. Complete the four-part form:
+
+**Part 1 — Overview:**
+- Select the resource type (catalog course, external course, webinar, job aid, etc.)
+- Optionally link to a course from the catalog (auto-fills name, topic, audience, partner)
+- Provide resource name, topic, delivery method, audience, partner, and duration
+- Document overall learning outcomes and notes
+
+**Part 2 — Priorities and Impact:**
+- Learning metrics used to measure success
+- Measurable organizational outcomes
+- Current measurement baselines
+- Whether the resource supports changing workforce skills
+
+**Part 3 — BCPS Principle Alignment:**
+Evaluate the resource against each of the 7 BCPS learning principles:
+1. Place learners at the centre
+2. Aligned with business priorities
+3. Available and just-in-time
+4. Empower career growth
+5. Promote connectedness
+6. Anchor on established content
+7. Encourage active reflection
+
+For each principle, select Yes, No, or Yes & No and provide supporting context. Then set an overall alignment percentage (25%, 50%, 75%, or 100%).
+
+**Part 4 — Continuous Improvement:**
+- Accessibility standards compliance
+- Missing key content or competencies
+- Risk reduction value
+- Audience reach
+- Recommended improvements (Critical Updates or If Time Allows)
+- Alternative resources if the learning were discontinued
+
+3. Click **Save Draft** to save progress, or **Mark Complete** to finalize
+
+### Reviewing and Editing
+
+- **Dashboard**: Browse all reviews with filters for status, resource type, partner, and author
+- **View**: Read-only display of the full review with Markdown rendering
+- **Edit**: Modify a review (available to the author and super users)
+
+### Access Control
+
+- Any authenticated user can create reviews and view/edit their own
+- Super users can view and edit all reviews
+- The dashboard shows all reviews (not just the current user's)
+
+### Linking to Courses
+
+When creating a review, you can link it to a course from the catalog. Pass `?courseid=` in the URL to pre-fill the form with course data (name, topic, audience, delivery method, and partner).
+
+### Migration from Legacy System
+
+Legacy reviews were stored as individual JSON files. The migration script (`php tools/migrate_resource_reviews.php`) imports these into the `resource_reviews` database table. The import handles versioned backup files and normalizes field values.
+
 ## Change Request System
 
 ### Overview

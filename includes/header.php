@@ -159,10 +159,8 @@ $base = APP_BASE_PATH;
                                     <span class="badge bg-warning text-dark"><?= $pendingAccessCount ?> pending</span>
                                 <?php endif; ?>
                             </a></li>
-                            <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/teams.php">CLB Teams</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/partners/">Partners</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/partners/">Coporate Partners</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners-development/">Development Partners</a></li>
                         </ul>
                     </li>
@@ -174,7 +172,7 @@ $base = APP_BASE_PATH;
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="<?= $base ?>/function-map.php">Functions</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/newsletters/">Emailer</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/audits.php">Resource Reviews</a></li>
+                            <li><a class="dropdown-item" href="<?= RESOURCE_REVIEW_BASE_PATH ?>/">Resource Reviews</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/venues.php">Venues</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/snowplow.php">Snowplow (GDX) Analytics</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/video-embedding-guide.php">Video Embedding Guide</a></li>

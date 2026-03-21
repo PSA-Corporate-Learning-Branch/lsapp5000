@@ -1,0 +1,43 @@
+<?php
+
+/**
+ * JSON endpoint: look up course details for form auto-fill.
+ *
+ * GET /resource-review/course-lookup.php?id=COURSEID
+ *
+ * Returns: { name, topic, audience, delivery_method, partner }
+ * Progressive enhancement — the form works without this endpoint.
+ */
+
+require_once __DIR__ . '/includes/auth.php';
+reviewRequireAuth();
+
+header('Content-Type: application/json');
+
+$courseId = $_GET['id'] ?? '';
+if (!$courseId) {
+    echo json_encode(['error' => 'Missing course ID']);
+    exit;
+}
+
+$stmt = $db->prepare("
+    SELECT c.CourseName, c.Topics, c.Audience, c.Method, p.name AS partner
+    FROM courses c
+    LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    WHERE c.CourseID = ?
+");
+$stmt->execute([$courseId]);
+$course = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if (!$course) {
+    echo json_encode(['error' => 'Course not found']);
+    exit;
+}
+
+echo json_encode([
+    'name' => $course['CourseName'] ?? '',
+    'topic' => $course['Topics'] ?? '',
+    'audience' => $course['Audience'] ?? '',
+    'delivery_method' => $course['Method'] ?? '',
+    'partner' => $course['partner'] ?? '',
+]);

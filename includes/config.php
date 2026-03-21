@@ -79,6 +79,17 @@ if (!defined('LEARNINGHUB_BASE_PATH')) {
 }
 
 /**
+ * RESOURCE_REVIEW_BASE_PATH: URL base path for the resource review tool
+ *
+ * Like the LearningHUB, this lives outside the main app path in production
+ * (e.g., '/resource-review') but reads/writes to the main database.
+ * Must NOT have a trailing slash.
+ */
+if (!defined('RESOURCE_REVIEW_BASE_PATH')) {
+    define('RESOURCE_REVIEW_BASE_PATH', '/resource-review');
+}
+
+/**
  * STORAGE_DIR: Base directory for all application data
  *
  * This directory contains:

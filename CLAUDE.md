@@ -62,6 +62,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `upcoming_classes.php`: List upcoming classes
    - `onboarding.php`: New user onboarding and access request flow
    - `settings.php`: Superadmin settings for API credentials
+8. **Resource Review** (`resource-review/`): Standalone sub-app (like `learninghub/`) for learning resource alignment reviews against BCPS learning principles
 
 ### Database Schema
 
@@ -78,11 +79,13 @@ The SQLite database contains the following main tables:
 - `teams`: Team definitions with `level3_branch` API mapping and `parent_team_id` hierarchy
 - `access_requests`: User onboarding requests (Pending/Approved/Denied)
 - `app_settings`: Key-value store for application settings (API credentials stored encrypted)
+- `resource_reviews`: Learning resource alignment reviews against BCPS principles
 
 Foreign key relationships are enforced between:
 - `classes` → `courses` and `venues`
 - `classes_changes` and `classes_notes` → `classes`
 - `courses_people` → `courses` and `people`
+- `resource_reviews` → `courses` (optional link)
 
 ### Directory Structure
 
@@ -118,6 +121,7 @@ The setup script imports source data into the SQLite database for querying.
 - Notes system for classes
 - Featured courses
 - Learning Hub integration tracking
+- Resource review tool for BCPS learning principle alignment
 
 ### Onboarding and Access Requests
 
@@ -159,6 +163,32 @@ People are assigned to teams via the `people.Role` column, which references `tea
 **Migrations**:
 - `php tools/migrate_people_audit_columns.php` — adds `last_audited_at` and `audit_flag` to people
 - `php tools/migrate_team_branches.php` — adds `level3_branch` and `parent_team_id` to teams, `level3_branch` to people, and populates the team mappings
+
+### Resource Reviews
+
+The resource review tool lets staff evaluate learning resources against the 7 BCPS Corporate Learning Framework principles. It lives in the `resource-review/` directory and is served at `/resource-review/` (outside the main `/lsapp/` path, same pattern as `/learninghub/`).
+
+**Architecture**: Standalone sub-app with its own `includes/auth.php`, `includes/header.php`, and `includes/footer.php`. Uses the main app's database, config, and Bootstrap assets. Routed via `dev_router.php` in development and a separate virtual directory in production.
+
+**Review structure** (4 parts, stored in `resource_reviews` table):
+1. **Overview** — resource type, name, partner, delivery method, audience, topic, learning outcomes
+2. **Priorities and Impact** — learning metrics, organizational outcomes, changing skills
+3. **BCPS Principle Alignment** — 7 principles each with Yes/No/Yes & No rating and supporting text, plus overall alignment percentage (25/50/75/100%)
+4. **Continuous Improvement** — accessibility, missing content, risk reduction, audience reach, recommended updates, alternative resources
+
+**Key files**:
+- `resource-review/index.php` — dashboard with standard sidebar+filters layout
+- `resource-review/create.php` — new review form (supports `?courseid=` pre-fill from course catalog)
+- `resource-review/edit.php` — edit existing review (owner or admin)
+- `resource-review/view.php` — read-only view with Parsedown rendering
+- `resource-review/controller.php` — handles create/update POST actions
+- `resource-review/includes/form.php` — shared form partial used by create and edit
+
+**Access control**: Any authenticated user can create reviews and view/edit their own. Super users can view and edit all reviews.
+
+**Migration**: `php tools/migrate_resource_reviews.php` — creates `resource_reviews` table and imports legacy JSON files from `legacy-data/reviews/`. The import process handles versioned backup files (`-modified-` suffix) by importing the latest version of each review.
+
+**Config constant**: `RESOURCE_REVIEW_BASE_PATH` (default `/resource-review`) in `includes/config.php`.
 
 ### Guidance for writing code
 

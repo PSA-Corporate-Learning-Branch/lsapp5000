@@ -225,26 +225,26 @@ include __DIR__ . '/../includes/header.php';
             <!-- Recent Sync Runs -->
             <?php if (!empty($recentRuns)) : ?>
             <h2 class="h5 mb-3">Recent Runs</h2>
-            <?php foreach ($recentRuns as $run) : ?>
+                <?php foreach ($recentRuns as $run) : ?>
             <div class="mb-2 small">
-                <?php
-                $runStatusClass = match ($run['status']) {
-                    'completed' => 'bg-success-subtle text-success-emphasis',
-                    'error' => 'bg-danger-subtle text-danger-emphasis',
-                    'running' => 'bg-warning-subtle text-warning-emphasis',
-                    default => 'bg-secondary-subtle text-body-emphasis'
-                };
-                ?>
+                    <?php
+                    $runStatusClass = match ($run['status']) {
+                        'completed' => 'bg-success-subtle text-success-emphasis',
+                        'error' => 'bg-danger-subtle text-danger-emphasis',
+                        'running' => 'bg-warning-subtle text-warning-emphasis',
+                        default => 'bg-secondary-subtle text-body-emphasis'
+                    };
+    ?>
                 <span class="badge <?= $runStatusClass ?>"><?= htmlspecialchars(ucfirst($run['status'])) ?></span>
                 <span class="text-body-secondary"><?= htmlspecialchars($run['started_at']) ?></span>
-                <?php
-                $changes = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
+                    <?php
+                    $changes = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
                          + ($run['reactivated_courses'] ?? 0) + ($run['removed_from_hub'] ?? 0);
-                if ($changes > 0) : ?>
+                    if ($changes > 0) : ?>
                     <br><span class="text-body-secondary ms-4"><?= $changes ?> change<?= $changes !== 1 ? 's' : '' ?></span>
-                <?php endif; ?>
+                    <?php endif; ?>
             </div>
-            <?php endforeach; ?>
+                <?php endforeach; ?>
             <?php endif; ?>
         </div>
 
@@ -433,11 +433,11 @@ include __DIR__ . '/../includes/header.php';
                                 </thead>
                                 <tbody>
                                     <?php foreach ($logFiles as $logFile) : ?>
-                                    <?php
-                                    $filename = basename($logFile);
-                                    $filesize = formatBytes(filesize($logFile));
-                                    $filemtime = date('M j, Y H:i', filemtime($logFile));
-                                    ?>
+                                        <?php
+                                        $filename = basename($logFile);
+                                        $filesize = formatBytes(filesize($logFile));
+                                        $filemtime = date('M j, Y H:i', filemtime($logFile));
+                                        ?>
                                     <tr>
                                         <td><code class="text-body-emphasis"><?= htmlspecialchars($filename) ?></code></td>
                                         <td><?= $filemtime ?></td>
@@ -550,11 +550,11 @@ include __DIR__ . '/../includes/header.php';
                                 </thead>
                                 <tbody>
                                     <?php foreach ($enrolmentLogs as $logFile) : ?>
-                                    <?php
-                                    $filename = basename($logFile);
-                                    $filesize = formatBytes(filesize($logFile));
-                                    $filemtime = date('M j, Y H:i', filemtime($logFile));
-                                    ?>
+                                        <?php
+                                        $filename = basename($logFile);
+                                        $filesize = formatBytes(filesize($logFile));
+                                        $filemtime = date('M j, Y H:i', filemtime($logFile));
+                                        ?>
                                     <tr>
                                         <td><code class="text-body-emphasis"><?= htmlspecialchars($filename) ?></code></td>
                                         <td><?= $filemtime ?></td>

@@ -127,9 +127,9 @@ $recentClasses = $db->query("
     </div>
 
     <!-- People & Teams — full width -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+     <h2>Teams</h2>
+    
+            <!-- <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="d-flex align-items-center gap-2">
                     <a href="<?= $base ?>/people.php" class="card text-decoration-none" style="min-width: 120px;">
                         <div class="card-body text-center py-2 px-3">
@@ -144,8 +144,8 @@ $recentClasses = $db->query("
                         </div>
                     </a>
                 </div>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
+            </div> -->
+            <div class="d-flex flex-wrap gap-2 mb-3">
                 <?php foreach ($teamsList as $team) : ?>
                     <?php if ($team['id'] === 'ExecutiveDirector') {
                         continue;
@@ -159,10 +159,10 @@ $recentClasses = $db->query("
                     </a>
                 <?php endforeach; ?>
             </div>
-        </div>
-    </div>
+        
 
     <!-- Topics / Courses+Classes+Audiences+Delivery / Upcoming Classes -->
+    <h2>Courses</h2>
     <div class="row g-3 mb-4">
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">

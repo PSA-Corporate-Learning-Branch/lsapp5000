@@ -315,6 +315,17 @@ server {
 }
 ```
 
+## Sub-Applications
+
+The system includes two sub-applications served outside the main `/lsapp/` path:
+
+| Path | Directory | Description |
+|------|-----------|-------------|
+| `/learninghub/` | `learninghub/` | Partner portal for LearningHUB contacts |
+| `/resource-review/` | `resource-review/` | Learning resource alignment review tool |
+
+In development, `dev_router.php` handles routing for all three paths. In production (IIS/Apache/Nginx), configure each as a separate virtual directory or location block pointing to the corresponding subdirectory, with the same authentication and PHP handler as the main app. Both sub-apps share the main database and assets from `/lsapp/assets/`.
+
 ## Configuration Reference
 
 ### Default Paths by Environment

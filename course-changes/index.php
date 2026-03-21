@@ -159,7 +159,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php
                     $allProgress = ['Not Started', 'In Progress', 'In Review', 'Ready to Publish', 'Closed'];
                     foreach ($allProgress as $status) :
-                    ?>
+                        ?>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" name="progress[]"
                                value="<?= htmlspecialchars($status) ?>"
@@ -339,7 +339,7 @@ include __DIR__ . '/../includes/header.php';
                                                 'Major' => 'bg-danger-subtle text-danger-emphasis',
                                                 default => 'bg-secondary-subtle text-body-emphasis'
                                             };
-                                            ?>
+    ?>
                                             <span class="badge <?= $scopeClass ?>">
                                                 <?= htmlspecialchars($request['scope'] ?: 'Unknown') ?>
                                             </span>
@@ -353,7 +353,7 @@ include __DIR__ . '/../includes/header.php';
                                                 'Closed' => 'bg-success-subtle text-success-emphasis',
                                                 default => 'bg-secondary-subtle text-body-emphasis'
                                             };
-                                            ?>
+    ?>
                                             <span class="badge <?= $statusClass ?>">
                                                 <?= htmlspecialchars($request['progress'] ?: 'Not Started') ?>
                                             </span>

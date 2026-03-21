@@ -243,6 +243,18 @@ lsapp5000/
 │   ├── view.php              # View request details
 │   └── edit.php              # Edit existing request
 │
+├── resource-review/          # Resource review tool (served at /resource-review/)
+│   ├── index.php             # Review dashboard (standard layout)
+│   ├── create.php            # New review form
+│   ├── view.php              # Read-only review display
+│   ├── edit.php              # Edit existing review
+│   ├── controller.php        # Create/update POST handler
+│   └── includes/             # Sub-app auth, header, footer, form partial
+│
+├── learninghub/              # Partner portal (served at /learninghub/)
+│   ├── index.php             # Partner landing page
+│   └── partners/             # Partner dashboards
+│
 ├── sync/                     # Data synchronization
 │   ├── index.php             # Sync dashboard
 │   ├── process.php           # Process uploaded files
@@ -298,6 +310,7 @@ lsapp5000/
 | `people` | Instructors and staff |
 | `courses_people` | Course-instructor relationships |
 | `courses_changes` | Change request system |
+| `resource_reviews` | Learning resource alignment reviews |
 | `partners` | Learning hub partners |
 | `platforms` | Learning platforms |
 

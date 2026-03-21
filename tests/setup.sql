@@ -666,6 +666,67 @@ CREATE INDEX IF NOT EXISTS idx_links_changeid ON courses_changes_links(changeid)
 CREATE INDEX IF NOT EXISTS idx_files_changeid ON courses_changes_files(changeid);
 
 -- =====================================================
+-- RESOURCE REVIEW SYSTEM
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS resource_reviews (
+    review_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL DEFAULT 'Draft' CHECK(status IN ('Draft', 'Completed')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by TEXT NOT NULL,
+    updated_at TEXT,
+    updated_by TEXT,
+    resource_type TEXT NOT NULL,
+    course_id TEXT,
+    resource_name TEXT NOT NULL,
+    resource_owner TEXT,
+    delivery_method TEXT,
+    duration TEXT,
+    audience TEXT,
+    topic TEXT,
+    learning_outcomes TEXT,
+    notes TEXT,
+    measurable_outcomes TEXT,
+    organizational_baseline TEXT,
+    learning_metric TEXT,
+    support_changing_skills TEXT,
+    principle_learner_centre TEXT CHECK(principle_learner_centre IN ('Yes', 'No', 'Yes & No')),
+    principle_learner_centre_support TEXT,
+    principle_business_priority TEXT CHECK(principle_business_priority IN ('Yes', 'No', 'Yes & No')),
+    principle_business_priority_support TEXT,
+    principle_available_jit TEXT CHECK(principle_available_jit IN ('Yes', 'No', 'Yes & No')),
+    principle_available_jit_support TEXT,
+    principle_empower_growth TEXT CHECK(principle_empower_growth IN ('Yes', 'No', 'Yes & No')),
+    principle_empower_growth_support TEXT,
+    principle_promote_connectedness TEXT CHECK(principle_promote_connectedness IN ('Yes', 'No', 'Yes & No')),
+    principle_promote_connectedness_support TEXT,
+    principle_anchor_content TEXT CHECK(principle_anchor_content IN ('Yes', 'No', 'Yes & No')),
+    principle_anchor_content_support TEXT,
+    principle_encourage_reflection TEXT CHECK(principle_encourage_reflection IN ('Yes', 'No', 'Yes & No')),
+    principle_encourage_reflection_support TEXT,
+    principle_overall_percent INTEGER CHECK(principle_overall_percent IN (25, 50, 75, 100)),
+    meets_accessibility TEXT CHECK(meets_accessibility IN ('Yes', 'No')),
+    meets_accessibility_detail TEXT,
+    missing_content TEXT CHECK(missing_content IN ('Yes', 'No')),
+    missing_content_detail TEXT,
+    reduces_risk TEXT CHECK(reduces_risk IN ('Yes', 'No')),
+    reduces_risk_detail TEXT,
+    significant_reach TEXT CHECK(significant_reach IN ('Yes', 'No')),
+    significant_reach_detail TEXT,
+    recommended_updates TEXT CHECK(recommended_updates IN ('Critical Updates', 'If Time Allows')),
+    recommended_updates_detail TEXT,
+    uncompleted_update_risk TEXT,
+    resource_redirect TEXT CHECK(resource_redirect IN ('Yes', 'No')),
+    resource_redirect_detail TEXT,
+    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+);
+
+CREATE INDEX IF NOT EXISTS idx_reviews_status ON resource_reviews(status);
+CREATE INDEX IF NOT EXISTS idx_reviews_created_by ON resource_reviews(created_by);
+CREATE INDEX IF NOT EXISTS idx_reviews_course_id ON resource_reviews(course_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_resource_type ON resource_reviews(resource_type);
+
+-- =====================================================
 -- AUDIT TRIGGERS
 -- =====================================================
 -- Automatic audit logging via database triggers. Every INSERT, UPDATE, and
@@ -1403,4 +1464,33 @@ CREATE TRIGGER audit_access_requests_del AFTER DELETE ON access_requests BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('access_request.deleted', 'access_requests', OLD.id, 'delete', audit_actor(), audit_ip(),
         json_object('idir', OLD.idir, 'name', OLD.name, 'status', OLD.status));
+END;
+
+-- resource_reviews
+CREATE TRIGGER audit_resource_reviews_ins AFTER INSERT ON resource_reviews BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('resource_reviews.inserted', 'resource_reviews', NEW.review_id, 'insert',
+        audit_actor(), audit_ip(),
+        json_object('review_id', NEW.review_id, 'status', NEW.status, 'resource_type', NEW.resource_type,
+            'course_id', NEW.course_id, 'resource_name', NEW.resource_name, 'resource_owner', NEW.resource_owner,
+            'created_by', NEW.created_by, 'principle_overall_percent', NEW.principle_overall_percent));
+END;
+CREATE TRIGGER audit_resource_reviews_upd AFTER UPDATE ON resource_reviews BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('resource_reviews.updated', 'resource_reviews', NEW.review_id, 'update',
+        audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('review_id', OLD.review_id, 'status', OLD.status, 'resource_type', OLD.resource_type,
+                'course_id', OLD.course_id, 'resource_name', OLD.resource_name, 'resource_owner', OLD.resource_owner,
+                'updated_by', OLD.updated_by, 'principle_overall_percent', OLD.principle_overall_percent),
+            json_object('review_id', NEW.review_id, 'status', NEW.status, 'resource_type', NEW.resource_type,
+                'course_id', NEW.course_id, 'resource_name', NEW.resource_name, 'resource_owner', NEW.resource_owner,
+                'updated_by', NEW.updated_by, 'principle_overall_percent', NEW.principle_overall_percent)));
+END;
+CREATE TRIGGER audit_resource_reviews_del AFTER DELETE ON resource_reviews BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('resource_reviews.deleted', 'resource_reviews', OLD.review_id, 'delete',
+        audit_actor(), audit_ip(),
+        json_object('review_id', OLD.review_id, 'status', OLD.status, 'resource_type', OLD.resource_type,
+            'course_id', OLD.course_id, 'resource_name', OLD.resource_name, 'created_by', OLD.created_by));
 END;

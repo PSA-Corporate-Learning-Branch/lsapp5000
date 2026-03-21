@@ -337,6 +337,57 @@ erDiagram
         DATETIME created_at
     }
 
+    resource_reviews {
+        TEXT review_id PK
+        TEXT status
+        TEXT created_at
+        TEXT created_by
+        TEXT updated_at
+        TEXT updated_by
+        TEXT resource_type
+        TEXT course_id FK
+        TEXT resource_name
+        TEXT resource_owner
+        TEXT delivery_method
+        TEXT duration
+        TEXT audience
+        TEXT topic
+        TEXT learning_outcomes
+        TEXT notes
+        TEXT measurable_outcomes
+        TEXT organizational_baseline
+        TEXT learning_metric
+        TEXT support_changing_skills
+        TEXT principle_learner_centre
+        TEXT principle_learner_centre_support
+        TEXT principle_business_priority
+        TEXT principle_business_priority_support
+        TEXT principle_available_jit
+        TEXT principle_available_jit_support
+        TEXT principle_empower_growth
+        TEXT principle_empower_growth_support
+        TEXT principle_promote_connectedness
+        TEXT principle_promote_connectedness_support
+        TEXT principle_anchor_content
+        TEXT principle_anchor_content_support
+        TEXT principle_encourage_reflection
+        TEXT principle_encourage_reflection_support
+        INTEGER principle_overall_percent
+        TEXT meets_accessibility
+        TEXT meets_accessibility_detail
+        TEXT missing_content
+        TEXT missing_content_detail
+        TEXT reduces_risk
+        TEXT reduces_risk_detail
+        TEXT significant_reach
+        TEXT significant_reach_detail
+        TEXT recommended_updates
+        TEXT recommended_updates_detail
+        TEXT uncompleted_update_risk
+        TEXT resource_redirect
+        TEXT resource_redirect_detail
+    }
+
     topics ||--o{ courses : "topic_id"
     audiences ||--o{ courses : "audience_id"
     delivery_methods ||--o{ courses : "delivery_method_id"
@@ -355,4 +406,5 @@ erDiagram
     courses_changes ||--o{ courses_changes_files : "changeid"
     sync_runs ||--o{ course_changes : "sync_id"
     courses ||--o{ course_changes : "course_id"
+    courses ||--o{ resource_reviews : "course_id"
 ```

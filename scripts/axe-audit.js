@@ -80,13 +80,17 @@ const PAGES = [
     { path: '/course-changes/create.php?courseid=COURSE001', name: 'Create Change Request' },
     { path: '/course-changes/view.php?id=CHG-TEST-001', name: 'View Change Request' },
     { path: '/course-changes/edit.php?id=CHG-TEST-001', name: 'Edit Change Request' },
+
+    // Resource Review system (served at /resource-review/, not /lsapp/)
+    { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
+    { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },
 ];
 
 // Color modes to test — catches contrast issues in both themes
 const COLOR_MODES = ['light', 'dark'];
 
 async function auditPage(page, entry, mode) {
-    const url = `${BASE_URL}${BASE_PATH}${entry.path}`;
+    const url = `${BASE_URL}${entry.basePath || BASE_PATH}${entry.path}`;
 
     try {
         const response = await page.goto(url, { waitUntil: 'networkidle', timeout: 15000 });

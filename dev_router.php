@@ -22,6 +22,7 @@ $_SERVER['REMOTE_USER'] = $devUser;
 // Base paths (must match constants in config.php)
 $appBasePath = '/lsapp';
 $hubBasePath = '/learninghub';
+$reviewBasePath = '/resource-review';
 
 // Parse the request
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -37,6 +38,9 @@ if ($path === $appBasePath) {
 } elseif ($path === $hubBasePath) {
     header('Location: ' . $hubBasePath . '/');
     return true;
+} elseif ($path === $reviewBasePath) {
+    header('Location: ' . $reviewBasePath . '/');
+    return true;
 } elseif (strpos($path, $appBasePath . '/') === 0) {
     // /lsapp/* requests — strip prefix, serve from project root
     $activeBasePath = $appBasePath;
@@ -46,6 +50,11 @@ if ($path === $appBasePath) {
     $activeBasePath = $hubBasePath;
     $filePath = substr($path, strlen($hubBasePath));
     $documentRoot = __DIR__ . '/learninghub';
+} elseif (strpos($path, $reviewBasePath . '/') === 0) {
+    // /resource-review/* requests — strip prefix, serve from resource-review/ subdirectory
+    $activeBasePath = $reviewBasePath;
+    $filePath = substr($path, strlen($reviewBasePath));
+    $documentRoot = __DIR__ . '/resource-review';
 } elseif ($path === '/') {
     // Redirect root to /lsapp/
     header('Location: ' . $appBasePath . '/');
@@ -95,7 +104,7 @@ $extension = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
 if (in_array($extension, $staticExtensions)) {
     // For learninghub, try its own directory first, then fall back to project root (for shared assets)
     $fullPath = $documentRoot . $filePath;
-    if (!file_exists($fullPath) && $activeBasePath === $hubBasePath) { // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
+    if (!file_exists($fullPath) && in_array($activeBasePath, [$hubBasePath, $reviewBasePath], true)) { // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
         $fullPath = __DIR__ . $filePath;
     }
     if (file_exists($fullPath)) { // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
