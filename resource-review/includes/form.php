@@ -81,6 +81,11 @@ $principles = [
                         <option value="">Not linked to a catalog course</option>
                         <?php foreach ($courses as $course) : ?>
                         <option value="<?= htmlspecialchars($course['CourseID']) ?>"
+                                data-name="<?= htmlspecialchars($course['CourseName'] ?? '') ?>"
+                                data-topic="<?= htmlspecialchars($course['Topics'] ?? '') ?>"
+                                data-audience="<?= htmlspecialchars($course['Audience'] ?? '') ?>"
+                                data-method="<?= htmlspecialchars($course['Method'] ?? '') ?>"
+                                data-partner="<?= htmlspecialchars($course['PartnerName'] ?? '') ?>"
                                 <?= ($review['course_id'] ?? '') === $course['CourseID'] ? 'selected' : '' ?>>
                             <?= htmlspecialchars($course['CourseName']) ?>
                         </option>
@@ -341,3 +346,129 @@ $principles = [
         <a href="<?= $reviewBase ?>/" class="btn btn-outline-secondary btn-lg">Cancel</a>
     </div>
 </form>
+
+<!--
+    Progressive enhancement: when a catalog course is selected, populate
+    overview fields from the course data and lock them. Unlocks when the
+    user switches back to "Not linked to a catalog course".
+    Gracefully degrades — the form works without JS via server-side
+    pre-fill (?courseid=) and the controller's fallback lookup.
+-->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var courseSelect = document.getElementById('course_id');
+    if (!courseSelect) return;
+
+    // Fields that get populated and locked when a course is linked
+    var managedFields = {
+        resource_name:    { el: document.getElementById('resource_name'),    attr: 'name' },
+        resource_type:    { el: document.getElementById('resource_type'),    attr: null },
+        topic:            { el: document.getElementById('topic'),            attr: 'topic' },
+        delivery_method:  { el: document.getElementById('delivery_method'),  attr: 'method' },
+        audience:         { el: document.getElementById('audience'),         attr: 'audience' },
+        resource_owner:   { el: document.getElementById('resource_owner'),   attr: 'partner' }
+    };
+
+    // Store the original user-entered values so we can restore on unlink
+    var savedValues = {};
+
+    function lockField(el) {
+        if (!el) return;
+        el.setAttribute('readonly', '');
+        // <select> doesn't support readonly, so we disable + add a hidden input
+        if (el.tagName === 'SELECT') {
+            el.disabled = true;
+            // Create a hidden input so the value still submits
+            var hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = el.name;
+            hidden.value = el.value;
+            hidden.className = 'course-link-hidden';
+            el.parentNode.insertBefore(hidden, el.nextSibling);
+        }
+        el.classList.add('bg-body-secondary');
+    }
+
+    function unlockField(el) {
+        if (!el) return;
+        el.removeAttribute('readonly');
+        if (el.tagName === 'SELECT') {
+            el.disabled = false;
+            // Remove the companion hidden input
+            var hidden = el.parentNode.querySelector('.course-link-hidden');
+            if (hidden) hidden.remove();
+        }
+        el.classList.remove('bg-body-secondary');
+    }
+
+    function setSelectValue(el, value) {
+        if (!el || !value) return;
+        // Try exact match first
+        for (var i = 0; i < el.options.length; i++) {
+            if (el.options[i].value === value) {
+                el.selectedIndex = i;
+                return;
+            }
+        }
+    }
+
+    function applyCourseLinking() {
+        var opt = courseSelect.options[courseSelect.selectedIndex];
+        var isLinked = courseSelect.value !== '';
+
+        if (isLinked) {
+            // Save current user values before overwriting
+            for (var key in managedFields) {
+                var f = managedFields[key];
+                if (f.el && !(key in savedValues)) {
+                    savedValues[key] = f.el.value;
+                }
+            }
+
+            // Populate from data attributes
+            var nameEl = managedFields.resource_name.el;
+            if (nameEl && opt.dataset.name) {
+                nameEl.value = opt.dataset.name;
+            }
+
+            // Set resource type to "Corporate catalog course"
+            setSelectValue(managedFields.resource_type.el, 'Corporate catalog course');
+
+            if (opt.dataset.topic) setSelectValue(managedFields.topic.el, opt.dataset.topic);
+            if (opt.dataset.method) setSelectValue(managedFields.delivery_method.el, opt.dataset.method);
+            if (opt.dataset.audience) setSelectValue(managedFields.audience.el, opt.dataset.audience);
+            if (opt.dataset.partner) setSelectValue(managedFields.resource_owner.el, opt.dataset.partner);
+
+            // Lock all managed fields
+            for (var k in managedFields) {
+                lockField(managedFields[k].el);
+            }
+        } else {
+            // Unlock all managed fields
+            for (var k2 in managedFields) {
+                unlockField(managedFields[k2].el);
+            }
+
+            // Restore saved values
+            for (var k3 in savedValues) {
+                var field = managedFields[k3];
+                if (field && field.el) {
+                    if (field.el.tagName === 'SELECT') {
+                        setSelectValue(field.el, savedValues[k3]);
+                    } else {
+                        field.el.value = savedValues[k3];
+                    }
+                }
+            }
+            savedValues = {};
+        }
+    }
+
+    courseSelect.addEventListener('change', applyCourseLinking);
+
+    // Apply on page load if a course is already selected (edit page or ?courseid= pre-fill)
+    if (courseSelect.value !== '') {
+        applyCourseLinking();
+    }
+});
+</script>

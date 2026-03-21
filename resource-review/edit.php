@@ -26,7 +26,11 @@ if (!reviewCanEdit($review['created_by'])) {
 }
 
 // Load form options
-$courses = $db->query("SELECT CourseID, CourseName FROM courses WHERE Status = 'Active' ORDER BY CourseName")->fetchAll(PDO::FETCH_ASSOC);
+$courses = $db->query("
+    SELECT c.CourseID, c.CourseName, c.Topics, c.Audience, c.Method, p.name AS PartnerName
+    FROM courses c LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    WHERE c.Status = 'Active' ORDER BY c.CourseName
+")->fetchAll(PDO::FETCH_ASSOC);
 $topics = $db->query("SELECT name FROM topics ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);
 $audiences = $db->query("SELECT name FROM audiences ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);
 $partners = $db->query("SELECT name FROM partners WHERE status = 'active' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
