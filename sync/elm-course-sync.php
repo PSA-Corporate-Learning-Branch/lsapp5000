@@ -28,6 +28,25 @@ try {
     die("Database connection failed: " . $e->getMessage() . "\n");
 }
 
+// Register custom SQLite functions required by audit triggers
+$db->sqliteCreateFunction('audit_actor', fn () => 'elm-course-sync', 0);
+$db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
+$db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
+    if ($oldJson === null || $newJson === null) {
+        return null;
+    }
+    $old = json_decode($oldJson, true) ?? [];
+    $new = json_decode($newJson, true) ?? [];
+    $diff = [];
+    foreach ($old as $key => $val) {
+        $newVal = $new[$key] ?? null;
+        if ((string)($val ?? '') !== (string)($newVal ?? '')) {
+            $diff[$key] = ['old' => $val, 'new' => $newVal];
+        }
+    }
+    return empty($diff) ? null : json_encode($diff);
+}, 2);
+
 // Partner name to ID mapping
 $partnerMapping = [
     'EMCR' => 'Emergency Management and Climate Readiness',
