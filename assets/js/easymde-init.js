@@ -8,6 +8,7 @@
  *   data-easymde-max-height="500px"   (default: none)
  *   data-easymde-placeholder="..."    (default: textarea's placeholder)
  *
+ * Uses Bootstrap Icons (already loaded globally) instead of Font Awesome.
  * Gracefully degrades: without JS, the plain textarea works fine.
  */
 document.addEventListener('DOMContentLoaded', function () {
@@ -31,12 +32,58 @@ document.addEventListener('DOMContentLoaded', function () {
             placeholder: textarea.getAttribute('data-easymde-placeholder') || textarea.placeholder || '',
             autoDownloadFontAwesome: false,
             toolbar: [
-                'bold', 'italic', 'heading', '|',
-                'unordered-list', 'ordered-list', '|',
-                'link', '|',
-                'preview', 'guide'
+                {
+                    name: 'bold',
+                    action: EasyMDE.toggleBold,
+                    className: 'bi bi-type-bold',
+                    title: 'Bold'
+                },
+                {
+                    name: 'italic',
+                    action: EasyMDE.toggleItalic,
+                    className: 'bi bi-type-italic',
+                    title: 'Italic'
+                },
+                {
+                    name: 'heading',
+                    action: EasyMDE.toggleHeadingSmaller,
+                    className: 'bi bi-type-h2',
+                    title: 'Heading'
+                },
+                '|',
+                {
+                    name: 'unordered-list',
+                    action: EasyMDE.toggleUnorderedList,
+                    className: 'bi bi-list-ul',
+                    title: 'Bullet List'
+                },
+                {
+                    name: 'ordered-list',
+                    action: EasyMDE.toggleOrderedList,
+                    className: 'bi bi-list-ol',
+                    title: 'Numbered List'
+                },
+                '|',
+                {
+                    name: 'link',
+                    action: EasyMDE.drawLink,
+                    className: 'bi bi-link-45deg',
+                    title: 'Insert Link'
+                },
+                '|',
+                {
+                    name: 'preview',
+                    action: EasyMDE.togglePreview,
+                    className: 'bi bi-eye no-disable',
+                    title: 'Preview'
+                },
+                {
+                    name: 'guide',
+                    action: 'https://www.markdownguide.org/basic-syntax/',
+                    className: 'bi bi-question-circle',
+                    title: 'Markdown Guide'
+                }
             ],
-            // Respect color mode
             renderingConfig: {
                 singleLineBreaks: false
             }
