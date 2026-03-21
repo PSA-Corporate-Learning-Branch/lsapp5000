@@ -6,8 +6,7 @@
  * Provides encrypted storage for sensitive configuration values (API tokens, etc.)
  * using the app_settings table. Encryption uses libsodium (XSalsa20-Poly1305).
  *
- * Requires APP_ENCRYPTION_KEY constant in config.local.php:
- *   define('APP_ENCRYPTION_KEY', 'base64-encoded-32-byte-key');
+ * Requires the LSAPP_ENCRYPTION_KEY environment variable (base64-encoded 32-byte key).
  *
  * Generate a key with:
  *   php -r "echo base64_encode(random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES));"
@@ -34,7 +33,7 @@ function isEncryptionConfigured(): bool
 function encryptValue(string $plaintext): string
 {
     if (!isEncryptionConfigured()) {
-        throw new RuntimeException('APP_ENCRYPTION_KEY is not configured in config.local.php');
+        throw new RuntimeException('LSAPP_ENCRYPTION_KEY environment variable is not set');
     }
 
     $key = base64_decode(APP_ENCRYPTION_KEY);

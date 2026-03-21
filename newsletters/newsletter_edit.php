@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $encryptedPassword = null;
         if ($apiPassword) {
             if (!isEncryptionConfigured()) {
-                throw new Exception('Cannot save API password: APP_ENCRYPTION_KEY is not configured in config.local.php.');
+                throw new Exception('Cannot save API password: LSAPP_ENCRYPTION_KEY environment variable is not set.');
             }
             $encryptedPassword = encryptValue($apiPassword);
         } elseif ($newsletterId && !$apiPassword && $hasAnyApi) {
@@ -186,7 +186,7 @@ include __DIR__ . '/../includes/header.php';
 
     <?php if (!isEncryptionConfigured()) : ?>
         <div class="alert alert-warning" role="alert">
-            <strong>Encryption not configured.</strong> API passwords cannot be saved without an <code>APP_ENCRYPTION_KEY</code> in <code>config.local.php</code>.
+            <strong>Encryption not configured.</strong> Set the <code>LSAPP_ENCRYPTION_KEY</code> environment variable to store API passwords securely.
         </div>
     <?php endif; ?>
 
@@ -248,7 +248,7 @@ include __DIR__ . '/../includes/header.php';
                                        placeholder="API key for Basic Authentication" autocomplete="new-password"
                                        <?= !isEncryptionConfigured() ? 'disabled' : '' ?>>
                             <?php endif; ?>
-                            <div class="form-text">Stored encrypted. Requires APP_ENCRYPTION_KEY in config.local.php.</div>
+                            <div class="form-text">Stored encrypted. Requires LSAPP_ENCRYPTION_KEY environment variable.</div>
                         </div>
 
                         <div class="mb-3">

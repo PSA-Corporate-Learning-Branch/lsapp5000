@@ -19,6 +19,11 @@ $devUser = getenv('DEV_USER') ?: 'IDIR\\ahaggett';  // Change default user here
 // Set REMOTE_USER in $_SERVER for authentication
 $_SERVER['REMOTE_USER'] = $devUser;
 
+// Set development encryption key if not already in environment
+if (!getenv('LSAPP_ENCRYPTION_KEY')) {
+    putenv('LSAPP_ENCRYPTION_KEY=viU7KbDH08d6cuvtN9ZW7xcxk8ETjE53BzwbZOgY0Cw=');
+}
+
 // Base paths (must match constants in config.php)
 $appBasePath = '/lsapp';
 $hubBasePath = '/learninghub';

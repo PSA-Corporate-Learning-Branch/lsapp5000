@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $chesApiBase = trim($_POST['ches_api_base'] ?? '');
 
         if (!isEncryptionConfigured()) {
-            $message = 'Cannot save CHES credentials: APP_ENCRYPTION_KEY is not configured in config.local.php.';
+            $message = 'Cannot save CHES credentials: LSAPP_ENCRYPTION_KEY environment variable is not set.';
             $messageType = 'danger';
         } else {
             if ($chesClientId) {
@@ -111,8 +111,8 @@ include __DIR__ . '/../includes/header.php';
 
                 <?php if (!isEncryptionConfigured()) : ?>
                     <div class="alert alert-warning" role="alert">
-                        <strong>Encryption not configured.</strong> To store API credentials securely, add an <code>APP_ENCRYPTION_KEY</code> constant to your <code>config.local.php</code>. Generate one by running:
-                        <pre class="mt-2 mb-0"><code>php tools/migrate_access_requests.php</code></pre>
+                        <strong>Encryption not configured.</strong> Set the <code>LSAPP_ENCRYPTION_KEY</code> environment variable. Generate a key with:
+                        <pre class="mt-2 mb-0"><code>php -r "echo base64_encode(random_bytes(32));"</code></pre>
                     </div>
                 <?php endif; ?>
 

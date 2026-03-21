@@ -106,17 +106,21 @@ if (!defined('STORAGE_DIR')) {
 }
 
 /**
- * Load secrets from STORAGE_DIR (below web root in production).
+ * APP_ENCRYPTION_KEY: Loaded from the LSAPP_ENCRYPTION_KEY environment variable.
  *
- * Secrets like APP_ENCRYPTION_KEY should be defined in secrets.php rather
- * than config.local.php so they live outside the web root. On Windows/IIS,
- * restrict the NTFS ACL on this file to the App Pool identity only.
+ * Used by libsodium to encrypt/decrypt sensitive settings (API tokens, etc.)
+ * stored in the app_settings table. Must be a base64-encoded 32-byte key.
  *
- * Falls back to config.local.php definitions (for development convenience).
+ * Generate with:  php -r "echo base64_encode(random_bytes(32));"
+ *
+ * Set in production via IIS Application Pool environment variables or
+ * the system environment. For local dev, dev_router.php sets a default.
  */
-$secretsFile = STORAGE_DIR . 'secrets.php';
-if (file_exists($secretsFile)) {
-    require_once $secretsFile;
+if (!defined('APP_ENCRYPTION_KEY')) {
+    $envKey = getenv('LSAPP_ENCRYPTION_KEY');
+    if ($envKey !== false && $envKey !== '') {
+        define('APP_ENCRYPTION_KEY', $envKey);
+    }
 }
 
 /**
