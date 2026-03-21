@@ -559,7 +559,7 @@ The demographic API connection is used for onboarding and people audit. Configur
 1. **API URL** — the base URL of the PSA Analytics employee demographic endpoint
 2. **API Token** — the `x-cdata-authtoken` value for authentication
 
-The token is stored encrypted in the database using libsodium. Encryption requires an `APP_ENCRYPTION_KEY` constant in `config.local.php`. If the key is not configured, the settings page will display a warning with instructions.
+The token is stored encrypted in the database using libsodium. Encryption requires the `LSAPP_ENCRYPTION_KEY` environment variable to be set. If it is not configured, the settings page will display a warning with instructions.
 
 **Test Connection** allows you to verify the API is working by looking up a known IDIR.
 

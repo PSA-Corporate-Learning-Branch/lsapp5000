@@ -168,7 +168,15 @@ Create `config.local.php` in the application root:
 define('STORAGE_DIR', 'D:\\inetpub\\data\\lsapp\\');
 ```
 
-#### 4. Set Directory Permissions
+#### 4. Set Encryption Key
+
+Set the `LSAPP_ENCRYPTION_KEY` environment variable on the Application Pool. This key encrypts API tokens stored in the database (demographic API, CHES email service).
+
+Generate a key: `php -r "echo base64_encode(random_bytes(32));"`
+
+In IIS Manager: Application Pools > your pool > Advanced Settings > Environment Variables > Add `LSAPP_ENCRYPTION_KEY`.
+
+#### 5. Set Directory Permissions
 
 Grant the IIS application pool identity full control over:
 - Storage directory: `D:\inetpub\data\lsapp\`

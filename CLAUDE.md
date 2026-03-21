@@ -104,10 +104,9 @@ In production, the storage directory should be placed below the web root for sec
 ```php
 <?php
 define('STORAGE_DIR', '/var/www/data/lsapp/');
-define('APP_ENCRYPTION_KEY', 'base64-encoded-32-byte-key'); // required for encrypted settings
 ```
 
-Generate an encryption key with: `php -r "echo base64_encode(random_bytes(32));"`
+The encryption key for API tokens is loaded from the `LSAPP_ENCRYPTION_KEY` environment variable (not stored in config files). Generate one with: `php -r "echo base64_encode(random_bytes(32));"`. In development, `dev_router.php` sets a default automatically.
 
 The setup script imports source data into the SQLite database for querying.
 
