@@ -788,6 +788,63 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 -- PostgreSQL migration: replace with a single generic trigger function
 -- using row_to_json(OLD/NEW) and current_setting() for actor/IP.
 
+-- topics
+CREATE TRIGGER audit_topics_ins AFTER INSERT ON topics BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('topics.inserted', 'topics', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order));
+END;
+CREATE TRIGGER audit_topics_upd AFTER UPDATE ON topics BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('topics.updated', 'topics', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'slug', OLD.slug, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order)));
+END;
+CREATE TRIGGER audit_topics_del AFTER DELETE ON topics BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('topics.deleted', 'topics', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
+-- audiences
+CREATE TRIGGER audit_audiences_ins AFTER INSERT ON audiences BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('audiences.inserted', 'audiences', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order));
+END;
+CREATE TRIGGER audit_audiences_upd AFTER UPDATE ON audiences BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('audiences.updated', 'audiences', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'slug', OLD.slug, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order)));
+END;
+CREATE TRIGGER audit_audiences_del AFTER DELETE ON audiences BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('audiences.deleted', 'audiences', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
+-- delivery_methods
+CREATE TRIGGER audit_delivery_methods_ins AFTER INSERT ON delivery_methods BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('delivery_methods.inserted', 'delivery_methods', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order));
+END;
+CREATE TRIGGER audit_delivery_methods_upd AFTER UPDATE ON delivery_methods BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('delivery_methods.updated', 'delivery_methods', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'slug', OLD.slug, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order)));
+END;
+CREATE TRIGGER audit_delivery_methods_del AFTER DELETE ON delivery_methods BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('delivery_methods.deleted', 'delivery_methods', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
 -- people
 CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)

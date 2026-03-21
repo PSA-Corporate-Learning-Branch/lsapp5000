@@ -1,0 +1,409 @@
+<?php
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/db_connection.php';
+
+// Superadmin only
+requireAuth(true);
+
+$base = APP_BASE_PATH;
+
+// Which taxonomy are we managing? Default to topics
+$activeTab = $_GET['tab'] ?? 'topics';
+if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods'], true)) {
+    $activeTab = 'topics';
+}
+
+$tableConfig = [
+    'topics' => ['label' => 'Topics', 'singular' => 'Topic'],
+    'audiences' => ['label' => 'Audiences', 'singular' => 'Audience'],
+    'delivery_methods' => ['label' => 'Delivery Methods', 'singular' => 'Delivery Method'],
+];
+
+$config = $tableConfig[$activeTab];
+$message = '';
+$messageType = '';
+
+// Handle CRUD POST actions
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    requireCSRFToken();
+    $action = $_POST['action'] ?? '';
+
+    if ($action === 'create') {
+        $name = trim($_POST['name'] ?? '');
+        $slug = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
+        $displayOrder = (int)($_POST['display_order'] ?? 0);
+
+        if (empty($name)) {
+            $message = 'Name is required.';
+            $messageType = 'danger';
+        } else {
+            try {
+                $stmt = $db->prepare("INSERT INTO {$activeTab} (name, slug, display_order) VALUES (?, ?, ?)");
+                $stmt->execute([$name, $slug, $displayOrder]);
+                $message = "{$config['singular']} created.";
+                $messageType = 'success';
+            } catch (\PDOException $e) {
+                if (strpos($e->getMessage(), 'UNIQUE constraint') !== false) {
+                    $message = "A {$config['singular']} with this name already exists.";
+                } else {
+                    $message = 'Error: ' . $e->getMessage();
+                }
+                $messageType = 'danger';
+            }
+        }
+    } elseif ($action === 'update') {
+        $id = (int)($_POST['id'] ?? 0);
+        $name = trim($_POST['name'] ?? '');
+        $slug = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
+        $displayOrder = (int)($_POST['display_order'] ?? 0);
+
+        if (empty($name)) {
+            $message = 'Name is required.';
+            $messageType = 'danger';
+        } else {
+            try {
+                $stmt = $db->prepare("UPDATE {$activeTab} SET name = ?, slug = ?, display_order = ? WHERE id = ?");
+                $stmt->execute([$name, $slug, $displayOrder, $id]);
+                $message = "{$config['singular']} updated.";
+                $messageType = 'success';
+            } catch (\PDOException $e) {
+                if (strpos($e->getMessage(), 'UNIQUE constraint') !== false) {
+                    $message = "A {$config['singular']} with this name already exists.";
+                } else {
+                    $message = 'Error: ' . $e->getMessage();
+                }
+                $messageType = 'danger';
+            }
+        }
+    } elseif ($action === 'delete') {
+        $id = (int)($_POST['id'] ?? 0);
+
+        // Check usage: count courses referencing this taxonomy item
+        $fkColumn = match ($activeTab) {
+            'topics' => 'topic_id',
+            'audiences' => 'audience_id',
+            'delivery_methods' => 'delivery_method_id',
+        };
+        $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE {$fkColumn} = ?");
+        $usageStmt->execute([$id]);
+        $usageCount = (int)$usageStmt->fetchColumn();
+
+        if ($usageCount > 0) {
+            $message = "Cannot delete: {$usageCount} course(s) are using this {$config['singular']}.";
+            $messageType = 'danger';
+        } else {
+            $stmt = $db->prepare("DELETE FROM {$activeTab} WHERE id = ?");
+            $stmt->execute([$id]);
+            $message = "{$config['singular']} deleted.";
+            $messageType = 'success';
+        }
+    }
+}
+
+// Flash messages from query params
+if (isset($_GET['created'])) {
+    $message = "{$config['singular']} created.";
+    $messageType = 'success';
+}
+
+// Get filter params
+$search = $_GET['search'] ?? '';
+$sortOrder = $_GET['sort'] ?? 'order';
+
+// Build query
+$conditions = [];
+$params = [];
+
+if ($search) {
+    $conditions[] = "t.name LIKE :search";
+    $params[':search'] = '%' . $search . '%';
+}
+
+$whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
+
+$fkColumn = match ($activeTab) {
+    'topics' => 'topic_id',
+    'audiences' => 'audience_id',
+    'delivery_methods' => 'delivery_method_id',
+};
+
+$orderBy = match ($sortOrder) {
+    'alpha' => 't.name ASC',
+    'usage' => 'course_count DESC, t.display_order ASC',
+    default => 't.display_order ASC, t.name ASC'
+};
+
+$query = "
+    SELECT t.*,
+        (SELECT COUNT(*) FROM courses c WHERE c.{$fkColumn} = t.id) AS course_count
+    FROM {$activeTab} t
+    {$whereClause}
+    ORDER BY {$orderBy}
+";
+
+$stmt = $db->prepare($query);
+$stmt->execute($params);
+$items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Get item for editing
+$editItem = null;
+if (isset($_GET['edit'])) {
+    $editId = (int)$_GET['edit'];
+    $editStmt = $db->prepare("SELECT * FROM {$activeTab} WHERE id = ?");
+    $editStmt->execute([$editId]);
+    $editItem = $editStmt->fetch(PDO::FETCH_ASSOC);
+}
+
+$page_title = 'Taxonomy: ' . $config['label'];
+include 'includes/header.php';
+?>
+
+<style>
+.collapse-horizontal { transition: none !important; }
+#mainContent { transition: none !important; }
+@media (max-width: 768px) {
+    #filterSidebar { position: fixed; top: 0; left: 0; height: 100vh; z-index: 1050; width: 300px !important; }
+    #mainContent { margin-left: 0 !important; width: 100% !important; }
+}
+</style>
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
+
+            <!-- Taxonomy Navigation -->
+            <h2 class="h5 mb-3">Taxonomy</h2>
+            <div class="list-group mb-4">
+                <?php foreach ($tableConfig as $key => $cfg) : ?>
+                <a href="?tab=<?= $key ?>" class="list-group-item list-group-item-action <?= $activeTab === $key ? 'active' : '' ?>">
+                    <?= $cfg['label'] ?>
+                </a>
+                <?php endforeach; ?>
+            </div>
+
+            <!-- Filters -->
+            <h2 class="h5 mb-3">Filters</h2>
+            <form method="get" action="">
+                <input type="hidden" name="tab" value="<?= htmlspecialchars($activeTab) ?>">
+
+                <div class="mb-4">
+                    <label for="search-taxonomy" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Search</label>
+                    <input type="text" class="form-control form-control-lg mb-3"
+                           id="search-taxonomy" name="search" value="<?= htmlspecialchars($search) ?>"
+                           placeholder="Name...">
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
+                <a href="?tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-outline-secondary w-100">Clear All</a>
+            </form>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col p-4" id="mainContent">
+            <?php if ($editItem) : ?>
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="?tab=<?= htmlspecialchars($activeTab) ?>" class="text-decoration-none"><?= $config['label'] ?></a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Edit: <?= htmlspecialchars($editItem['name']) ?></li>
+                </ol>
+            </nav>
+            <?php endif; ?>
+
+            <!-- Header -->
+            <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <button class="btn btn-outline-secondary me-3" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                                aria-expanded="true" aria-controls="filterSidebar">
+                            Filters
+                        </button>
+                        <div>
+                            <h1 class="mb-2"><?= $config['label'] ?></h1>
+                            <p class="text-body-secondary mb-0">Manage <?= strtolower($config['label']) ?> used to categorize courses</p>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="text-body-emphasis me-3">
+                            <strong><?= count($items) ?></strong> <?= strtolower(count($items) !== 1 ? $config['label'] : $config['singular']) ?>
+                        </div>
+                        <form method="get" class="d-flex me-3">
+                            <input type="hidden" name="tab" value="<?= htmlspecialchars($activeTab) ?>">
+                            <?php if ($search) : ?>
+                                <input type="hidden" name="search" value="<?= htmlspecialchars($search) ?>">
+                            <?php endif; ?>
+                            <label for="sort-order" class="visually-hidden">Sort order</label>
+                            <select name="sort" id="sort-order" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                                <option value="order" <?= $sortOrder === 'order' ? 'selected' : '' ?>>Display Order</option>
+                                <option value="alpha" <?= $sortOrder === 'alpha' ? 'selected' : '' ?>>Alphabetical</option>
+                                <option value="usage" <?= $sortOrder === 'usage' ? 'selected' : '' ?>>By Usage</option>
+                            </select>
+                            <noscript><button type="submit" class="btn btn-sm btn-primary ms-1">Sort</button></noscript>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <?php if ($message) : ?>
+                <div class="alert alert-<?= htmlspecialchars($messageType) ?> mt-3"><?= htmlspecialchars($message) ?></div>
+            <?php endif; ?>
+
+            <!-- Edit Form -->
+            <?php if ($editItem) : ?>
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Edit <?= $config['singular'] ?></h2>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        <input type="hidden" name="action" value="update">
+                        <input type="hidden" name="id" value="<?= $editItem['id'] ?>">
+                        <?= csrfField() ?>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="edit_name" class="form-label">Name</label>
+                                    <input type="text" class="form-control" id="edit_name" name="name"
+                                           value="<?= htmlspecialchars($editItem['name']) ?>" required>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="mb-3">
+                                    <label for="edit_slug" class="form-label">Slug <small class="text-body-secondary">(auto-generated if blank)</small></label>
+                                    <input type="text" class="form-control" id="edit_slug" name="slug"
+                                           value="<?= htmlspecialchars($editItem['slug'] ?? '') ?>">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="mb-3">
+                                    <label for="edit_order" class="form-label">Display Order</label>
+                                    <input type="number" class="form-control" id="edit_order" name="display_order"
+                                           value="<?= (int)$editItem['display_order'] ?>">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">Update</button>
+                            <a href="?tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Add New (inline, always visible unless editing) -->
+            <?php if (!$editItem) : ?>
+            <div class="card mt-3">
+                <div class="card-body">
+                    <form method="post" class="row align-items-end">
+                        <input type="hidden" name="action" value="create">
+                        <?= csrfField() ?>
+                        <div class="col-md-5">
+                            <label for="new_name" class="form-label fw-semibold">Add <?= $config['singular'] ?></label>
+                            <input type="text" class="form-control" id="new_name" name="name" placeholder="Name" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="new_slug" class="form-label">Slug <small class="text-body-secondary">(optional)</small></label>
+                            <input type="text" class="form-control" id="new_slug" name="slug" placeholder="auto-generated">
+                        </div>
+                        <div class="col-md-2">
+                            <label for="new_order" class="form-label">Order</label>
+                            <input type="number" class="form-control" id="new_order" name="display_order" value="0">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-primary w-100">Add</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Items Table -->
+            <?php if (count($items) > 0) : ?>
+            <div class="card bg-body-tertiary-subtle mt-3">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0 table-striped align-middle">
+                            <thead class="table-dark-subtle">
+                                <tr>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Slug</th>
+                                    <th scope="col">Order</th>
+                                    <th scope="col" class="text-center">Courses</th>
+                                    <th scope="col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($items as $item) : ?>
+                                <tr>
+                                    <td><strong><?= htmlspecialchars($item['name']) ?></strong></td>
+                                    <td><code class="text-body-secondary"><?= htmlspecialchars($item['slug'] ?? '') ?></code></td>
+                                    <td><?= (int)$item['display_order'] ?></td>
+                                    <td class="text-center">
+                                        <?php if ($item['course_count'] > 0) : ?>
+                                            <a href="<?= $base ?>/courses.php?<?= urlencode(strtolower($config['label'])) ?>[]=<?= urlencode($item['name']) ?>">
+                                                <?= $item['course_count'] ?>
+                                            </a>
+                                        <?php else : ?>
+                                            <span class="text-body-secondary">0</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <a href="?tab=<?= htmlspecialchars($activeTab) ?>&edit=<?= $item['id'] ?>"
+                                               class="btn btn-primary btn-sm">Edit</a>
+                                            <?php if ((int)$item['course_count'] === 0) : ?>
+                                            <form method="post" class="d-inline">
+                                                <input type="hidden" name="action" value="delete">
+                                                <input type="hidden" name="id" value="<?= $item['id'] ?>">
+                                                <?= csrfField() ?>
+                                                <button type="submit" class="btn btn-danger btn-sm"
+                                                        onclick="return confirm('Delete &quot;<?= htmlspecialchars($item['name'], ENT_QUOTES) ?>&quot;? This cannot be undone.')">
+                                                    Delete
+                                                </button>
+                                            </form>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <?php else : ?>
+            <div class="card bg-body-tertiary-subtle mt-3">
+                <div class="card-body text-center py-5">
+                    <p class="h5 text-body-secondary mb-3">No <?= strtolower($config['label']) ?> found</p>
+                    <p class="text-body-secondary">Try adjusting your search or add a new <?= strtolower($config['singular']) ?> above.</p>
+                </div>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var sidebar = document.getElementById('filterSidebar');
+    var mainContent = document.getElementById('mainContent');
+    var toggleButton = document.querySelector('[data-bs-target="#filterSidebar"]');
+    var SIDEBAR_KEY = 'taxonomy_sidebarVisible';
+    function saveSidebarState(v) { localStorage.setItem(SIDEBAR_KEY, v ? 'true' : 'false'); }
+    function updateLayout(v) {
+        if (window.innerWidth >= 768) {
+            mainContent.classList.toggle('col-12', !v);
+            mainContent.classList.toggle('col', v);
+        }
+    }
+    var saved = localStorage.getItem(SIDEBAR_KEY);
+    if (saved === 'false') { sidebar.classList.remove('show'); updateLayout(false); toggleButton.setAttribute('aria-expanded', 'false'); }
+    else { updateLayout(true); }
+    sidebar.addEventListener('shown.bs.collapse', function() { updateLayout(true); toggleButton.setAttribute('aria-expanded', 'true'); saveSidebarState(true); });
+    sidebar.addEventListener('hidden.bs.collapse', function() { updateLayout(false); toggleButton.setAttribute('aria-expanded', 'false'); saveSidebarState(false); });
+});
+</script>
+
+<?php include 'includes/footer.php'; ?>
