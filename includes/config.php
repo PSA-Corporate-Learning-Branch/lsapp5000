@@ -138,6 +138,20 @@ if (!defined('UPLOADS_DIR')) {
 }
 
 /**
+ * PUBLISH_DIR: Directory for published JSON feed files
+ *
+ * Feed files (courses, partners) are written here after sync. In production,
+ * the public web server creates a symlink to this directory to serve the files
+ * across IIS App Pool boundaries.
+ *
+ * Override in config.local.php for production:
+ *   define('PUBLISH_DIR', 'E:/WebSites/lsapp-data/');
+ */
+if (!defined('PUBLISH_DIR')) {
+    define('PUBLISH_DIR', normalizePath(STORAGE_DIR . 'publish' . DIRECTORY_SEPARATOR));
+}
+
+/**
  * NEWSLETTER_DB_PATH: Full path to the newsletter SQLite database file
  *
  * Kept separate from the main database to avoid lock contention

@@ -56,6 +56,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'sync') {
         $message = runSynchronization();
         $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
+    } elseif ($action === 'publish') {
+        $message = runFeedPublish();
+        $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
     } elseif ($action === 'complete') {
         $message = runCompleteWorkflow();
         $messageType = strpos($message, 'Error') === false ? 'success' : 'danger';
@@ -332,12 +335,12 @@ include __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="card-body">
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="card bg-body-tertiary-subtle h-100">
                                 <div class="card-body text-center">
-                                    <h3 class="h6 card-title">Stage 1: Process CSV Files</h3>
+                                    <h3 class="h6 card-title">Stage 1: Process CSV</h3>
                                     <p class="card-text small">
-                                        Merge keywords and catalog data, filter courses, create intermediate CSV
+                                        Merge keywords and catalog, create intermediate CSV
                                     </p>
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="action" value="process">
@@ -356,10 +359,10 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="card bg-body-tertiary-subtle h-100">
                                 <div class="card-body text-center">
-                                    <h3 class="h6 card-title">Stage 2: Synchronize Database</h3>
+                                    <h3 class="h6 card-title">Stage 2: Sync Database</h3>
                                     <p class="card-text small">
                                         Update course database with new and modified courses
                                     </p>
@@ -380,12 +383,30 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-3">
+                            <div class="card bg-body-tertiary-subtle h-100">
+                                <div class="card-body text-center">
+                                    <h3 class="h6 card-title">Stage 3: Publish Feeds</h3>
+                                    <p class="card-text small">
+                                        Generate JSON feeds for LearningHUB website
+                                    </p>
+                                    <form method="post" class="d-inline">
+                                        <input type="hidden" name="action" value="publish">
+                                        <?= csrfField() ?>
+                                        <button type="submit" class="btn btn-outline-primary">
+                                            Publish Feeds
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
                             <div class="card bg-body-tertiary-subtle h-100">
                                 <div class="card-body text-center">
                                     <h3 class="h6 card-title">Complete Workflow</h3>
                                     <p class="card-text small">
-                                        Run both stages sequentially in one operation
+                                        Run all stages sequentially in one operation
                                     </p>
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="action" value="complete">
@@ -738,7 +759,17 @@ function runCompleteWorkflow()
     $stage2OK = strpos($syncResult, 'Error') === false;
 
     if ($stage1OK && $stage2OK) {
-        $messages[] = "\nComplete workflow finished successfully!";
+        // Stage 3: Publish JSON feeds
+        $messages[] = "\n=== Stage 3: Publishing JSON Feeds ===";
+        $publishResult = runFeedPublish();
+        $messages[] = $publishResult;
+
+        $stage3OK = strpos($publishResult, 'Error') === false;
+        if ($stage3OK) {
+            $messages[] = "\nComplete workflow finished successfully!";
+        } else {
+            $messages[] = "\nSync succeeded but feed publish had errors. Check details above.";
+        }
     } else {
         $messages[] = "\nWorkflow completed with errors. Check details above.";
     }
@@ -758,6 +789,20 @@ function runEnrolmentSync()
     }
 
     return "Error: Enrolment sync failed:\n" . implode("\n", $output);
+}
+
+function runFeedPublish()
+{
+    $output = [];
+    $returnCode = 0;
+    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php feed-publish.php 2>&1';
+    exec($command, $output, $returnCode);
+
+    if ($returnCode === 0) {
+        return "Feed publish completed successfully:\n" . implode("\n", $output);
+    }
+
+    return "Error: Feed publish failed:\n" . implode("\n", $output);
 }
 
 function formatBytes($size)
