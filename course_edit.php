@@ -473,14 +473,14 @@ include 'includes/header.php';
                                     
                                     <div class="mb-3">
                                         <label for="course_description" class="form-label">Course Description</label>
-                                        <textarea class="form-control" id="course_description" name="course_description" 
-                                                  rows="4"><?= htmlspecialchars($course['CourseDescription'] ?? '') ?></textarea>
+                                        <textarea class="form-control" id="course_description" name="course_description"
+                                                  rows="4" data-easymde><?= htmlspecialchars($course['CourseDescription'] ?? '') ?></textarea>
                                     </div>
                                     
                                     <div class="mb-3">
                                         <label for="course_abstract" class="form-label">Course Abstract</label>
-                                        <textarea class="form-control" id="course_abstract" name="course_abstract" 
-                                                  rows="3"><?= htmlspecialchars($course['CourseAbstract'] ?? '') ?></textarea>
+                                        <textarea class="form-control" id="course_abstract" name="course_abstract"
+                                                  rows="3" data-easymde><?= htmlspecialchars($course['CourseAbstract'] ?? '') ?></textarea>
                                     </div>
                                     
                                     <div class="mb-3">
@@ -676,4 +676,5 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
+<?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>

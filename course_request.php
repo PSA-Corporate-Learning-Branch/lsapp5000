@@ -355,15 +355,15 @@ include 'includes/header.php';
                                 <div class="card-body">
                                     <div class="mb-3">
                                         <label for="course_description" class="form-label">Course Description <span class="text-danger">*</span></label>
-                                        <textarea class="form-control" id="course_description" name="course_description" 
-                                                  rows="4" required><?= htmlspecialchars($_POST['course_description'] ?? '') ?></textarea>
+                                        <textarea class="form-control" id="course_description" name="course_description"
+                                                  rows="4" required data-easymde><?= htmlspecialchars($_POST['course_description'] ?? '') ?></textarea>
                                         <div class="form-text">Detailed description of the course content and objectives</div>
                                     </div>
                                     
                                     <div class="mb-3">
                                         <label for="course_abstract" class="form-label">Course Abstract</label>
-                                        <textarea class="form-control" id="course_abstract" name="course_abstract" 
-                                                  rows="3"><?= htmlspecialchars($_POST['course_abstract'] ?? '') ?></textarea>
+                                        <textarea class="form-control" id="course_abstract" name="course_abstract"
+                                                  rows="3" data-easymde><?= htmlspecialchars($_POST['course_abstract'] ?? '') ?></textarea>
                                         <div class="form-text">Brief summary or overview</div>
                                     </div>
                                     
@@ -437,4 +437,5 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
+<?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>

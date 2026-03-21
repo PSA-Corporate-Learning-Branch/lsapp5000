@@ -321,7 +321,7 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="mb-3">
                             <label for="guidance" class="form-label">Guidance Content <small class="text-body-secondary">(Markdown supported)</small></label>
-                            <textarea class="form-control" id="guidance" name="guidance" rows="10"><?= htmlspecialchars($editCategory['guidance']) ?></textarea>
+                            <textarea class="form-control" id="guidance" name="guidance" rows="10" data-easymde><?= htmlspecialchars($editCategory['guidance']) ?></textarea>
                         </div>
 
                         <div class="d-flex gap-2">
@@ -454,7 +454,7 @@ include __DIR__ . '/../includes/header.php';
 
                     <div class="mb-3">
                         <label for="new_guidance" class="form-label">Guidance Content <small class="text-body-secondary">(Markdown supported)</small></label>
-                        <textarea class="form-control" id="new_guidance" name="guidance" rows="8"></textarea>
+                        <textarea class="form-control" id="new_guidance" name="guidance" rows="8" data-easymde></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -512,4 +512,5 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<?php include __DIR__ . '/../includes/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

@@ -155,13 +155,13 @@ $principles = [
             <div class="mb-3">
                 <label for="learning_outcomes" class="form-label fw-semibold">Overall Learning Outcomes</label>
                 <div class="form-text mb-1">Top-level learning outcomes or competencies (max 7). Markdown supported.</div>
-                <textarea name="learning_outcomes" id="learning_outcomes" class="form-control" rows="4"><?= $val('learning_outcomes') ?></textarea>
+                <textarea name="learning_outcomes" id="learning_outcomes" class="form-control" rows="4" data-easymde><?= $val('learning_outcomes') ?></textarea>
             </div>
 
             <div class="mb-0">
                 <label for="notes" class="form-label fw-semibold">Notes</label>
                 <div class="form-text mb-1">Expand on the outcomes with objectives learners will meet. Useful for overlap analysis.</div>
-                <textarea name="notes" id="notes" class="form-control" rows="4"><?= $val('notes') ?></textarea>
+                <textarea name="notes" id="notes" class="form-control" rows="4" data-easymde><?= $val('notes') ?></textarea>
             </div>
         </div>
     </div>
@@ -174,13 +174,13 @@ $principles = [
             <div class="mb-3">
                 <label for="learning_metric" class="form-label fw-semibold">What is the learning metric?</label>
                 <div class="form-text mb-1">Specific metrics used to measure success of this learning.</div>
-                <textarea name="learning_metric" id="learning_metric" class="form-control" rows="3"><?= $val('learning_metric') ?></textarea>
+                <textarea name="learning_metric" id="learning_metric" class="form-control" rows="3" data-easymde><?= $val('learning_metric') ?></textarea>
             </div>
 
             <div class="mb-3">
                 <label for="measurable_outcomes" class="form-label fw-semibold">Measurable outcomes for the organization</label>
                 <div class="form-text mb-1">Organizational outcomes from the corporate plan or other priorities (not learning outcomes).</div>
-                <textarea name="measurable_outcomes" id="measurable_outcomes" class="form-control" rows="3"><?= $val('measurable_outcomes') ?></textarea>
+                <textarea name="measurable_outcomes" id="measurable_outcomes" class="form-control" rows="3" data-easymde><?= $val('measurable_outcomes') ?></textarea>
             </div>
 
             <div class="mb-3">

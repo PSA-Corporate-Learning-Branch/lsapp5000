@@ -62,4 +62,5 @@ include __DIR__ . '/includes/header.php';
     <?php include __DIR__ . '/includes/form.php'; ?>
 </div>
 
+<?php include __DIR__ . '/../includes/easymde.php'; ?>
 <?php include __DIR__ . '/includes/footer.php'; ?>

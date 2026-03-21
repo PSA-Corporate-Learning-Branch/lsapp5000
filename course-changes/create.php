@@ -118,8 +118,8 @@ include __DIR__ . '/../includes/header.php';
                                     <button type="button" class="btn btn-outline-secondary" onclick="applyLink()">Link</button>
                                 </div>
                             </div>
-                            <textarea class="form-control" id="description" name="description" rows="6" required
-                                      placeholder="Detailed description of the change request. You can use Markdown formatting."></textarea>
+                            <textarea class="form-control" id="description" name="description" rows="6" required data-easymde
+                                      placeholder="Detailed description of the change request."></textarea>
                             <div class="form-text">Provide as much detail as possible. You can use Markdown formatting.</div>
                         </div>
 
@@ -267,4 +267,5 @@ document.getElementById('change-request-form').addEventListener('submit', functi
 });
 </script>
 
+<?php include __DIR__ . '/../includes/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

@@ -147,8 +147,7 @@ include __DIR__ . '/../includes/header.php';
                                     <button type="button" class="btn btn-outline-secondary" onclick="applyLink()">Link</button>
                                 </div>
                             </div>
-                            <textarea class="form-control" id="description" name="description" rows="6" required><?= htmlspecialchars($request['description'] ?? '') ?></textarea>
-                            <div class="form-text">You can use Markdown formatting.</div>
+                            <textarea class="form-control" id="description" name="description" rows="6" required data-easymde><?= htmlspecialchars($request['description'] ?? '') ?></textarea>
                         </div>
 
                         <!-- Assignment and CRM Ticket -->
@@ -370,4 +369,5 @@ document.getElementById('edit-request-form').addEventListener('submit', function
 });
 </script>
 
+<?php include __DIR__ . '/../includes/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
