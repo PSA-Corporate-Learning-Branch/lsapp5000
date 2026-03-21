@@ -75,10 +75,14 @@ $principles = [
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-8">
-                    <label for="course_id" class="form-label fw-semibold">Link to Catalog Course <small class="fw-normal text-body-secondary">(optional)</small></label>
-                    <select name="course_id" id="course_id" class="form-select">
-                        <option value="">Not linked to a catalog course</option>
+                <div class="col-md-8" id="course_id_wrapper"
+                     <?php if (($review['resource_type'] ?? '') !== 'Corporate catalog course') :
+                            ?>style="display:none"<?php
+                     endif; ?>>
+                    <label for="course_id" class="form-label fw-semibold">Link to Catalog Course</label>
+                    <select name="course_id" id="course_id" class="form-select"
+                            <?= ($review['resource_type'] ?? '') === 'Corporate catalog course' ? 'required' : '' ?>>
+                        <option value="">Select a course&hellip;</option>
                         <?php foreach ($courses as $course) : ?>
                         <option value="<?= htmlspecialchars($course['CourseID']) ?>"
                                 data-name="<?= htmlspecialchars($course['CourseName'] ?? '') ?>"
@@ -348,37 +352,38 @@ $principles = [
 </form>
 
 <!--
-    Progressive enhancement: when a catalog course is selected, populate
-    overview fields from the course data and lock them. Unlocks when the
-    user switches back to "Not linked to a catalog course".
-    Gracefully degrades — the form works without JS via server-side
-    pre-fill (?courseid=) and the controller's fallback lookup.
+    Progressive enhancement:
+    1. Show/hide the "Link to Catalog Course" dropdown based on resource type.
+    2. When a course is selected, populate overview fields and lock them.
+    Gracefully degrades — without JS the course selector is always visible
+    (server-side hides it for non-CCC types) and the controller does a
+    DB fallback lookup for any linked course_id.
 -->
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var courseSelect = document.getElementById('course_id');
-    if (!courseSelect) return;
+    var courseWrapper = document.getElementById('course_id_wrapper');
+    var typeSelect = document.getElementById('resource_type');
+    if (!courseSelect || !courseWrapper || !typeSelect) return;
 
-    // Fields that get populated and locked when a course is linked
+    var CCC = 'Corporate catalog course';
+
+    // Fields populated and locked when a course is linked
     var managedFields = {
-        resource_name:    { el: document.getElementById('resource_name'),    attr: 'name' },
-        resource_type:    { el: document.getElementById('resource_type'),    attr: null },
-        topic:            { el: document.getElementById('topic'),            attr: 'topic' },
-        delivery_method:  { el: document.getElementById('delivery_method'),  attr: 'method' },
-        audience:         { el: document.getElementById('audience'),         attr: 'audience' },
-        resource_owner:   { el: document.getElementById('resource_owner'),   attr: 'partner' }
+        resource_name:    document.getElementById('resource_name'),
+        topic:            document.getElementById('topic'),
+        delivery_method:  document.getElementById('delivery_method'),
+        audience:         document.getElementById('audience'),
+        resource_owner:   document.getElementById('resource_owner')
     };
 
-    // Store the original user-entered values so we can restore on unlink
     var savedValues = {};
 
     function lockField(el) {
         if (!el) return;
         el.setAttribute('readonly', '');
-        // <select> doesn't support readonly, so we disable + add a hidden input
         if (el.tagName === 'SELECT') {
             el.disabled = true;
-            // Create a hidden input so the value still submits
             var hidden = document.createElement('input');
             hidden.type = 'hidden';
             hidden.name = el.name;
@@ -394,7 +399,6 @@ document.addEventListener('DOMContentLoaded', function () {
         el.removeAttribute('readonly');
         if (el.tagName === 'SELECT') {
             el.disabled = false;
-            // Remove the companion hidden input
             var hidden = el.parentNode.querySelector('.course-link-hidden');
             if (hidden) hidden.remove();
         }
@@ -403,7 +407,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function setSelectValue(el, value) {
         if (!el || !value) return;
-        // Try exact match first
         for (var i = 0; i < el.options.length; i++) {
             if (el.options[i].value === value) {
                 el.selectedIndex = i;
@@ -412,51 +415,68 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    // --- Resource type change: show/hide course selector ---
+
+    function applyResourceType() {
+        var isCCC = typeSelect.value === CCC;
+
+        if (isCCC) {
+            courseWrapper.style.display = '';
+            courseSelect.setAttribute('required', '');
+        } else {
+            courseWrapper.style.display = 'none';
+            courseSelect.removeAttribute('required');
+
+            // If a course was linked, unlink it
+            if (courseSelect.value !== '') {
+                courseSelect.value = '';
+                applyCourseLinking();
+            }
+        }
+    }
+
+    typeSelect.addEventListener('change', applyResourceType);
+
+    // --- Course selection: populate and lock fields ---
+
     function applyCourseLinking() {
         var opt = courseSelect.options[courseSelect.selectedIndex];
         var isLinked = courseSelect.value !== '';
 
         if (isLinked) {
-            // Save current user values before overwriting
+            // Save current values before overwriting
             for (var key in managedFields) {
-                var f = managedFields[key];
-                if (f.el && !(key in savedValues)) {
-                    savedValues[key] = f.el.value;
+                if (managedFields[key] && !(key in savedValues)) {
+                    savedValues[key] = managedFields[key].value;
                 }
             }
 
             // Populate from data attributes
-            var nameEl = managedFields.resource_name.el;
-            if (nameEl && opt.dataset.name) {
-                nameEl.value = opt.dataset.name;
+            if (managedFields.resource_name && opt.dataset.name) {
+                managedFields.resource_name.value = opt.dataset.name;
             }
-
-            // Set resource type to "Corporate catalog course"
-            setSelectValue(managedFields.resource_type.el, 'Corporate catalog course');
-
-            if (opt.dataset.topic) setSelectValue(managedFields.topic.el, opt.dataset.topic);
-            if (opt.dataset.method) setSelectValue(managedFields.delivery_method.el, opt.dataset.method);
-            if (opt.dataset.audience) setSelectValue(managedFields.audience.el, opt.dataset.audience);
-            if (opt.dataset.partner) setSelectValue(managedFields.resource_owner.el, opt.dataset.partner);
+            if (opt.dataset.topic) setSelectValue(managedFields.topic, opt.dataset.topic);
+            if (opt.dataset.method) setSelectValue(managedFields.delivery_method, opt.dataset.method);
+            if (opt.dataset.audience) setSelectValue(managedFields.audience, opt.dataset.audience);
+            if (opt.dataset.partner) setSelectValue(managedFields.resource_owner, opt.dataset.partner);
 
             // Lock all managed fields
             for (var k in managedFields) {
-                lockField(managedFields[k].el);
+                lockField(managedFields[k]);
             }
         } else {
             // Unlock all managed fields
             for (var k2 in managedFields) {
-                unlockField(managedFields[k2].el);
+                unlockField(managedFields[k2]);
             }
 
             // Restore saved values
             for (var k3 in savedValues) {
-                var field = managedFields[k3];
-                if (field && field.el) {
-                    if (field.el.tagName === 'SELECT') {
-                        setSelectValue(field.el, savedValues[k3]);
+                if (managedFields[k3]) {
+                    if (managedFields[k3].tagName === 'SELECT') {
+                        setSelectValue(managedFields[k3], savedValues[k3]);
                     } else {
-                        field.el.value = savedValues[k3];
+                        managedFields[k3].value = savedValues[k3];
                     }
                 }
             }
@@ -466,7 +486,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     courseSelect.addEventListener('change', applyCourseLinking);
 
-    // Apply on page load if a course is already selected (edit page or ?courseid= pre-fill)
+    // Apply initial state on page load
+    applyResourceType();
     if (courseSelect.value !== '') {
         applyCourseLinking();
     }
