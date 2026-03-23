@@ -141,7 +141,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="container-fluid">
     <div class="row">
         <!-- Collapsible Sidebar -->
-        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
+        <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
 
             <!-- Sync Type Navigation -->
             <h2 class="h5 mb-3">Sync Type</h2>
@@ -504,7 +504,7 @@ include __DIR__ . '/../includes/header.php';
                                class="btn btn-success mb-2">
                                 Run GBC_CURRENT_COURSE_INFO on ELM
                             </a>
-                            <div class="alert alert-warning-subtle small mb-0 p-2">
+                            <div class="alert alert-warning small mb-0 p-2">
                                 Make sure the date format is YYYY/MM/DD. Choose "CSV Text File" and save.
                             </div>
                         </div>

@@ -161,7 +161,7 @@ $openChangesStmt = $db->prepare("
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.CourseID
     WHERE cc.assign_to = ?
-    AND cc.progress != 'Completed'
+    AND cc.progress != 'Closed'
     ORDER BY cc.urgent DESC, cc.date_created DESC
 ");
 $openChangesStmt->execute([$idir]);

@@ -127,8 +127,8 @@ include __DIR__ . '/../includes/header.php';
                 <!-- Change Type -->
                 <?php if (!empty($changeTypes)) : ?>
                 <div class="mb-4">
-                    <h3 class="h6 text-body-emphasis fw-semibold mb-3">Change Type</h3>
-                    <select class="form-select" name="change_type">
+                    <label for="change_type" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Change Type</label>
+                    <select class="form-select" id="change_type" name="change_type">
                         <option value="">All Types</option>
                         <?php foreach ($changeTypes as $type) : ?>
                         <option value="<?= htmlspecialchars($type) ?>"
@@ -143,8 +143,8 @@ include __DIR__ . '/../includes/header.php';
                 <!-- Sync Run -->
                 <?php if (!empty($syncRuns)) : ?>
                 <div class="mb-4">
-                    <h3 class="h6 text-body-emphasis fw-semibold mb-3">Sync Run</h3>
-                    <select class="form-select" name="sync_id">
+                    <label for="sync_id" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Sync Run</label>
+                    <select class="form-select" id="sync_id" name="sync_id">
                         <option value="">All Runs</option>
                         <?php foreach ($syncRuns as $run) : ?>
                         <option value="<?= htmlspecialchars($run['sync_id']) ?>"
@@ -230,7 +230,7 @@ include __DIR__ . '/../includes/header.php';
                                     <th class="text-center">Reactivated</th>
                                     <th class="text-center">Unchanged</th>
                                     <th class="text-center">Removed</th>
-                                    <th></th>
+                                    <th><span class="visually-hidden">Actions</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -289,10 +289,10 @@ include __DIR__ . '/../includes/header.php';
                                         $currentSyncId = $change['sync_id'];
                                         ?>
                                 <tr>
-                                    <td colspan="7" class="bg-body-secondary-subtle">
-                                        <strong>Sync Run #<?= htmlspecialchars($change['sync_id']) ?></strong> &mdash;
+                                    <th colspan="7" scope="colgroup" class="bg-body-secondary-subtle">
+                                        Sync Run #<?= htmlspecialchars($change['sync_id']) ?> &mdash;
                                         <?= date('M j, Y g:i A', strtotime($change['sync_date'])) ?>
-                                    </td>
+                                    </th>
                                 </tr>
                                         <?php
                                     }
