@@ -50,6 +50,9 @@ function joinPaths(string ...$parts): string
 // Project root directory (parent of includes/)
 define('PROJECT_ROOT', dirname(__DIR__) . DIRECTORY_SEPARATOR);
 
+// Text sanitizer — normalizes Word/Outlook paste artifacts
+require_once __DIR__ . '/text_sanitizer.php';
+
 // Load local configuration overrides (paths, base URL — not secrets)
 $localConfig = PROJECT_ROOT . 'config.local.php';
 if (file_exists($localConfig)) {

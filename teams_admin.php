@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'create') {
         $id = trim($_POST['id'] ?? '');
-        $name = trim($_POST['name'] ?? '');
+        $name = sanitizeText($_POST['name'] ?? '');
         $isBranch = isset($_POST['is_branch']) ? 1 : 0;
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
 
@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($action === 'update') {
         $id = $_POST['id'] ?? '';
-        $name = trim($_POST['name'] ?? '');
+        $name = sanitizeText($_POST['name'] ?? '');
         $isBranch = isset($_POST['is_branch']) ? 1 : 0;
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
 

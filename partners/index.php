@@ -42,11 +42,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         $message = 'Partner request rejected.';
         $messageType = 'success';
     } elseif ($action === 'create') {
-        $name = trim($_POST['name'] ?? '');
+        $name = sanitizeText($_POST['name'] ?? '');
         $slug = trim($_POST['slug'] ?? '');
-        $description = trim($_POST['description'] ?? '');
+        $description = sanitizeText($_POST['description'] ?? '');
         $link = trim($_POST['link'] ?? '');
-        $employeeContact = trim($_POST['employee_facing_contact'] ?? '');
+        $employeeContact = sanitizeText($_POST['employee_facing_contact'] ?? '');
         $status = $_POST['status'] ?? 'active';
 
         if (empty($name)) {
@@ -64,11 +64,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             exit;
         }
     } elseif ($action === 'update' && $id) {
-        $name = trim($_POST['name'] ?? '');
+        $name = sanitizeText($_POST['name'] ?? '');
         $slug = trim($_POST['slug'] ?? '');
-        $description = trim($_POST['description'] ?? '');
+        $description = sanitizeText($_POST['description'] ?? '');
         $link = trim($_POST['link'] ?? '');
-        $employeeContact = trim($_POST['employee_facing_contact'] ?? '');
+        $employeeContact = sanitizeText($_POST['employee_facing_contact'] ?? '');
         $status = $_POST['status'] ?? 'active';
 
         if (empty($name)) {
@@ -100,10 +100,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         }
     } elseif ($action === 'add_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
-        $contactName = trim($_POST['contact_name'] ?? '');
+        $contactName = sanitizeText($_POST['contact_name'] ?? '');
         $contactEmail = trim($_POST['contact_email'] ?? '');
-        $contactTitle = trim($_POST['contact_title'] ?? '');
-        $contactRole = trim($_POST['contact_role'] ?? '');
+        $contactTitle = sanitizeText($_POST['contact_title'] ?? '');
+        $contactRole = sanitizeText($_POST['contact_role'] ?? '');
         $contactIdir = trim($_POST['contact_idir'] ?? '');
 
         if (empty($contactName)) {

@@ -154,11 +154,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'create':
             $courseid = $_POST['courseid'] ?? '';
             $category = $_POST['category'] ?? '';
-            $description = $_POST['description'] ?? '';
+            $description = sanitizeText($_POST['description'] ?? '');
             $scope = $_POST['scope'] ?? '';
             $urgent = isset($_POST['urgent']) ? 1 : 0;
             $assignTo = $_POST['assign_to'] ?? '';
-            $crmTicket = $_POST['crm_ticket_reference'] ?? '';
+            $crmTicket = sanitizeText($_POST['crm_ticket_reference'] ?? '');
             $approvalStatus = $_POST['approval_status'] ?? '';
 
             // Validation
@@ -203,7 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Add initial comment if provided
                 if (!empty($_POST['initial_comment'])) {
                     $commentId = uniqid();
-                    addTimelineEntry($changeId, 'comment', null, $_POST['initial_comment'], $changedBy);
+                    addTimelineEntry($changeId, 'comment', null, sanitizeText($_POST['initial_comment']), $changedBy);
                 }
 
                 $db->commit();
@@ -243,9 +243,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Prepare new data
             $newData = [
                 'assign_to' => $_POST['assign_to'] ?? '',
-                'crm_ticket_reference' => $_POST['crm_ticket_reference'] ?? '',
+                'crm_ticket_reference' => sanitizeText($_POST['crm_ticket_reference'] ?? ''),
                 'category' => $_POST['category'] ?? '',
-                'description' => $_POST['description'] ?? '',
+                'description' => sanitizeText($_POST['description'] ?? ''),
                 'scope' => $_POST['scope'] ?? '',
                 'approval_status' => $_POST['approval_status'] ?? '',
                 'urgent' => isset($_POST['urgent']) ? 1 : 0,
@@ -284,7 +284,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Add comment if provided
                 if (!empty($_POST['new_comment'])) {
-                    addTimelineEntry($changeId, 'comment', null, $_POST['new_comment'], $changedBy);
+                    addTimelineEntry($changeId, 'comment', null, sanitizeText($_POST['new_comment']), $changedBy);
                 }
 
                 $db->commit();

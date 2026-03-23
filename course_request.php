@@ -13,16 +13,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Verify CSRF token
     requireCSRFToken();
     // Get form data
-    $courseName = trim($_POST['course_name'] ?? '');
-    $courseShort = trim($_POST['course_short'] ?? '');
-    $courseDescription = trim($_POST['course_description'] ?? '');
-    $courseAbstract = trim($_POST['course_abstract'] ?? '');
+    $courseName = sanitizeText($_POST['course_name'] ?? '');
+    $courseShort = sanitizeText($_POST['course_short'] ?? '');
+    $courseDescription = sanitizeText($_POST['course_description'] ?? '');
+    $courseAbstract = sanitizeText($_POST['course_abstract'] ?? '');
     $topicId = $_POST['topic_id'] ?? '';
     $audienceId = $_POST['audience_id'] ?? '';
     $deliveryMethodId = $_POST['delivery_method_id'] ?? '';
-    $prerequisites = trim($_POST['prerequisites'] ?? '');
-    $keywords = trim($_POST['keywords'] ?? '');
-    $requestedBy = trim($_POST['requested_by'] ?? '');
+    $prerequisites = sanitizeText($_POST['prerequisites'] ?? '');
+    $keywords = sanitizeText($_POST['keywords'] ?? '');
+    $requestedBy = sanitizeText($_POST['requested_by'] ?? '');
     $courseStewardId = $_POST['course_steward_id'] ?? '';
     $developerId = $_POST['developer_id'] ?? '';
     $minEnroll = (int)($_POST['min_enroll'] ?? 0);
@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $classDays = (int)($_POST['class_days'] ?? 1);
     $startTime = trim($_POST['start_time'] ?? '');
     $endTime = trim($_POST['end_time'] ?? '');
-    $notes = trim($_POST['notes'] ?? '');
+    $notes = sanitizeText($_POST['notes'] ?? '');
     $platformId = $_POST['platform_id'] ?? '';
     $partnerId = $_POST['partner_id'] ?? '';
 

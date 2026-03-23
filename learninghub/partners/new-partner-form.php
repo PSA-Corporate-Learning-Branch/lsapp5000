@@ -10,14 +10,14 @@ $messageType = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     hubRequireCSRF();
 
-    $name = trim($_POST['name'] ?? '');
-    $description = trim($_POST['description'] ?? '');
+    $name = sanitizeText($_POST['name'] ?? '');
+    $description = sanitizeText($_POST['description'] ?? '');
     $link = trim($_POST['link'] ?? '');
-    $employeeContact = trim($_POST['employee_facing_contact'] ?? '');
-    $contactName = trim($_POST['contact_name'] ?? '');
+    $employeeContact = sanitizeText($_POST['employee_facing_contact'] ?? '');
+    $contactName = sanitizeText($_POST['contact_name'] ?? '');
     $contactEmail = trim($_POST['contact_email'] ?? '');
     $contactIdir = trim($_POST['contact_idir'] ?? '');
-    $contactTitle = trim($_POST['contact_title'] ?? '');
+    $contactTitle = sanitizeText($_POST['contact_title'] ?? '');
 
     // Validation
     $errors = [];

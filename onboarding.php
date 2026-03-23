@@ -41,13 +41,13 @@ $apiRecord = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
     requireCSRFToken();
 
-    $name = trim($_POST['name'] ?? '');
+    $name = sanitizeText($_POST['name'] ?? '');
     $email = trim($_POST['email'] ?? '');
-    $title = trim($_POST['title'] ?? '');
+    $title = sanitizeText($_POST['title'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
-    $department = trim($_POST['department'] ?? '');
-    $division = trim($_POST['division'] ?? '');
-    $branch = trim($_POST['branch'] ?? '');
+    $department = sanitizeText($_POST['department'] ?? '');
+    $division = sanitizeText($_POST['division'] ?? '');
+    $branch = sanitizeText($_POST['branch'] ?? '');
     $apiJson = $_POST['api_response_json'] ?? '';
 
     // Auto-approve for Corporate Learning
@@ -65,8 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
             $stmt->execute([
                 ':idir' => $username,
                 ':name' => $name,
-                ':first_name' => trim($_POST['first_name'] ?? ''),
-                ':last_name' => trim($_POST['last_name'] ?? ''),
+                ':first_name' => sanitizeText($_POST['first_name'] ?? ''),
+                ':last_name' => sanitizeText($_POST['last_name'] ?? ''),
                 ':email' => $email,
                 ':title' => $title,
                 ':role' => $resolvedRole,

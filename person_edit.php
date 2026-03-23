@@ -27,15 +27,15 @@ $teams = $db->query("SELECT id, name FROM teams ORDER BY sort_order")->fetchAll(
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
 
-    $name = trim($_POST['name'] ?? '');
-    $preferredName = trim($_POST['preferred_name'] ?? '');
+    $name = sanitizeText($_POST['name'] ?? '');
+    $preferredName = sanitizeText($_POST['preferred_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
-    $title = trim($_POST['title'] ?? '');
+    $title = sanitizeText($_POST['title'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
-    $pronouns = trim($_POST['pronouns'] ?? '');
+    $pronouns = sanitizeText($_POST['pronouns'] ?? '');
     $status = $_POST['status'] ?? 'Active';
     $role = $_POST['role'] ?? '';
-    $director = trim($_POST['director'] ?? '');
+    $director = sanitizeText($_POST['director'] ?? '');
     $super = $_POST['super'] ?? '0';
 
     // Non-superadmins can't change status, role, director, or super

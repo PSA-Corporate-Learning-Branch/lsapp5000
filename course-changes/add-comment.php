@@ -42,7 +42,7 @@ try {
         $changeid,
         'comment',
         null,
-        trim($comment),
+        sanitizeText($comment),
         $changedBy,
         time()
     ]);

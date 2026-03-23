@@ -29,7 +29,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'create') {
-        $name = trim($_POST['name'] ?? '');
+        $name = sanitizeText($_POST['name'] ?? '');
         $slug = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
         $displayOrder = (int)($_POST['display_order'] ?? 0);
 
@@ -53,7 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     } elseif ($action === 'update') {
         $id = (int)($_POST['id'] ?? 0);
-        $name = trim($_POST['name'] ?? '');
+        $name = sanitizeText($_POST['name'] ?? '');
         $slug = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
         $displayOrder = (int)($_POST['display_order'] ?? 0);
 

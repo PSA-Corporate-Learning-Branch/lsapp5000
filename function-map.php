@@ -47,9 +47,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: $base/function-map.php?id=$functionId");
         exit;
     } elseif ($action === 'create_function' && isSuperUser()) {
-        $category = trim($_POST['category'] ?? '');
-        $name = trim($_POST['name'] ?? '');
-        $description = trim($_POST['description'] ?? '');
+        $category = sanitizeText($_POST['category'] ?? '');
+        $name = sanitizeText($_POST['name'] ?? '');
+        $description = sanitizeText($_POST['description'] ?? '');
 
         if ($category && $name) {
             $stmt = $db->prepare("INSERT INTO functions (category, name, description) VALUES (?, ?, ?)");
@@ -59,9 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($action === 'update_function' && isSuperUser()) {
         $id = (int)($_POST['id'] ?? 0);
-        $category = trim($_POST['category'] ?? '');
-        $name = trim($_POST['name'] ?? '');
-        $description = trim($_POST['description'] ?? '');
+        $category = sanitizeText($_POST['category'] ?? '');
+        $name = sanitizeText($_POST['name'] ?? '');
+        $description = sanitizeText($_POST['description'] ?? '');
 
         if ($id && $category && $name) {
             $stmt = $db->prepare("UPDATE functions SET category = ?, name = ?, description = ? WHERE id = ?");

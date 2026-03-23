@@ -10,12 +10,12 @@ $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
 
-    $name = trim($_POST['name'] ?? '');
+    $name = sanitizeText($_POST['name'] ?? '');
     $status = $_POST['status'] ?? 'active';
     $type = $_POST['type'] ?? 'development';
-    $description = trim($_POST['description'] ?? '');
+    $description = sanitizeText($_POST['description'] ?? '');
     $url = trim($_POST['url'] ?? '');
-    $contactName = trim($_POST['contact_name'] ?? '');
+    $contactName = sanitizeText($_POST['contact_name'] ?? '');
     $contactEmail = trim($_POST['contact_email'] ?? '');
 
     if (!$name) {

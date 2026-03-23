@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 
     if ($action === 'create_sr') {
         $requestType = $_POST['RequestType'] ?? '';
-        $request = trim($_POST['Request'] ?? '');
+        $request = sanitizeText($_POST['Request'] ?? '');
         $scheduled = $_POST['Scheduled'] ?? '';
         $allowedTypes = ['Cancel', 'Date', 'Venue', 'Other'];
 
@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             }
         }
     } elseif ($action === 'create_note') {
-        $noteText = trim($_POST['Note'] ?? '');
+        $noteText = sanitizeText($_POST['Note'] ?? '');
 
         if ($noteText) {
             $noteId = $userIdir . '-' . date('Ymd-His');
@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
         }
     } elseif ($action === 'complete_sr' && isSuperUser()) {
         $reqId = $_POST['reqID'] ?? '';
-        $response = trim($_POST['Response'] ?? '');
+        $response = sanitizeText($_POST['Response'] ?? '');
         if ($reqId) {
             $stmt = $db->prepare("
                 UPDATE classes_changes

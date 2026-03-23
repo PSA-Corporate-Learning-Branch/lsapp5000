@@ -70,8 +70,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
 
     try {
-        $name = trim($_POST['name'] ?? '');
-        $description = trim($_POST['description'] ?? '');
+        $name = sanitizeText($_POST['name'] ?? '');
+        $description = sanitizeText($_POST['description'] ?? '');
         $formId = trim($_POST['form_id'] ?? '') ?: null;
         $apiUsername = trim($_POST['api_username'] ?? '') ?: null;
         $apiPassword = trim($_POST['api_password'] ?? '') ?: null;

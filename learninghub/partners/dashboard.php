@@ -78,14 +78,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
             }
 
             $updateStmt->execute([
-                ':CourseName' => trim($_POST['CourseName'] ?? ''),
-                ':CourseDescription' => trim($_POST['CourseDescription'] ?? ''),
+                ':CourseName' => sanitizeText($_POST['CourseName'] ?? ''),
+                ':CourseDescription' => sanitizeText($_POST['CourseDescription'] ?? ''),
                 ':Method' => $_POST['Method'] ?? '',
                 ':Platform' => $_POST['Platform'] ?? '',
                 ':RegistrationLink' => trim($_POST['RegistrationLink'] ?? ''),
                 ':Audience' => $_POST['Audience'] ?? '',
                 ':Topics' => $_POST['Topics'] ?? '',
-                ':Keywords' => trim($_POST['Keywords'] ?? ''),
+                ':Keywords' => sanitizeText($_POST['Keywords'] ?? ''),
                 ':HubExpirationDate' => $_POST['HubExpirationDate'] ?? '',
                 ':Status' => $newStatus,
                 ':Modified' => date('Y-m-d H:i:s'),

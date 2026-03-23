@@ -15,18 +15,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
 
     // Get form data
-    $courseName = trim($_POST['course_name'] ?? '');
-    $courseShort = trim($_POST['course_short'] ?? '');
+    $courseName = sanitizeText($_POST['course_name'] ?? '');
+    $courseShort = sanitizeText($_POST['course_short'] ?? '');
     $itemCode = trim($_POST['item_code'] ?? '');
     $status = $_POST['status'] ?? '';
-    $courseDescription = trim($_POST['course_description'] ?? '');
-    $courseAbstract = trim($_POST['course_abstract'] ?? '');
+    $courseDescription = sanitizeText($_POST['course_description'] ?? '');
+    $courseAbstract = sanitizeText($_POST['course_abstract'] ?? '');
     $topicId = $_POST['topic_id'] ?? '';
     $audienceId = $_POST['audience_id'] ?? '';
     $deliveryMethodId = $_POST['delivery_method_id'] ?? '';
-    $prerequisites = trim($_POST['prerequisites'] ?? '');
-    $keywords = trim($_POST['keywords'] ?? '');
-    $category = trim($_POST['category'] ?? '');
+    $prerequisites = sanitizeText($_POST['prerequisites'] ?? '');
+    $keywords = sanitizeText($_POST['keywords'] ?? '');
+    $category = sanitizeText($_POST['category'] ?? '');
     $platform = trim($_POST['platform'] ?? '');
     $courseStewardId = $_POST['course_steward_id'] ?? '';
     $developerId = $_POST['developer_id'] ?? '';
@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $featured = $_POST['featured'] ?? '';
     $hubInclude = $_POST['hub_include'] ?? '';
     $registrationLink = trim($_POST['registration_link'] ?? '');
-    $courseNotes = trim($_POST['course_notes'] ?? '');
+    $courseNotes = sanitizeText($_POST['course_notes'] ?? '');
     $evaluationsLink = trim($_POST['evaluations_link'] ?? '');
     $color = trim($_POST['color'] ?? '');
 

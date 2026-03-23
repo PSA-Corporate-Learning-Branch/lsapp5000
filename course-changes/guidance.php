@@ -14,8 +14,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'create') {
-        $category = trim($_POST['category'] ?? '');
-        $guidance = trim($_POST['guidance'] ?? '');
+        $category = sanitizeText($_POST['category'] ?? '');
+        $guidance = sanitizeText($_POST['guidance'] ?? '');
         $sort_order = (int)($_POST['sort_order'] ?? 0);
         $active = isset($_POST['active']) ? 1 : 0;
 
@@ -40,8 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($action === 'update') {
         $id = (int)($_POST['id'] ?? 0);
-        $category = trim($_POST['category'] ?? '');
-        $guidance = trim($_POST['guidance'] ?? '');
+        $category = sanitizeText($_POST['category'] ?? '');
+        $guidance = sanitizeText($_POST['guidance'] ?? '');
         $sort_order = (int)($_POST['sort_order'] ?? 0);
         $active = isset($_POST['active']) ? 1 : 0;
 

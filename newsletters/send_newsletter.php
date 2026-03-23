@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         $action = $_POST['action'] ?? '';
-        $subject = trim($_POST['subject'] ?? '');
+        $subject = sanitizeText($_POST['subject'] ?? '');
         $htmlBody = trim($_POST['html_body'] ?? '');
         $fromEmail = trim($_POST['from_email'] ?? 'LearningHUB.Notification@gov.bc.ca');
 

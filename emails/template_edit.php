@@ -50,9 +50,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             WHERE slug = ?
         ");
         $stmt->execute([
-            trim($_POST['name'] ?? ''),
-            trim($_POST['description'] ?? ''),
-            trim($_POST['subject'] ?? ''),
+            sanitizeText($_POST['name'] ?? ''),
+            sanitizeText($_POST['description'] ?? ''),
+            sanitizeText($_POST['subject'] ?? ''),
             $_POST['body_html'] ?? '',
             $_POST['body_text'] ?? '',
             $recipientType,

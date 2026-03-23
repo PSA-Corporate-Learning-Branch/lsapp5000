@@ -65,8 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             $maxEnroll = (int)($_POST['MaxEnroll'][$i] ?? ($course['MaxEnroll'] ?: 1000));
             $dedicated = ($_POST['Dedicated'][$i] ?? '') === 'Dedicated' ? 'Dedicated' : 'ELM';
             $webinarLink = trim($_POST['WebinarLink'][$i] ?? '');
-            $venueCity = trim($_POST['VenueCity'][$i] ?? '');
-            $requestNotes = trim($_POST['RequestNotes'][$i] ?? '');
+            $venueCity = sanitizeText($_POST['VenueCity'][$i] ?? '');
+            $requestNotes = sanitizeText($_POST['RequestNotes'][$i] ?? '');
 
             // Facilitators: combine hidden Facilitating[] and visible AddFacilitating[]
             $facilitatorsClean = '';
