@@ -13,12 +13,12 @@ If your account does not exist in the system yet, you will be directed to an onb
 ### Dashboard
 
 The dashboard (`/index.php`) provides an overview of:
-- Total courses, classes, venues, and people
-- Upcoming classes in the next 30 days
-- Past classes
-- Featured courses
-- Active courses (with upcoming classes)
-- Courses without scheduled classes
+- **Teams**: Member counts per team
+- **Classes**: Upcoming classes, recent classes, and a 12-month enrolment bar chart
+- **Courses**: Active/inactive counts, topics, delivery methods, audiences
+- **Partners and Platforms**: With course counts
+
+There is also a presentation-style analytics dashboard at `/bythenumbers.php` with scroll-snap slides showing statistics, team breakdowns, enrolment trends, and word clouds for topics, delivery, audiences, partners, and platforms.
 
 ## Course Management
 
@@ -562,6 +562,30 @@ The demographic API connection is used for onboarding and people audit. Configur
 The token is stored encrypted in the database using libsodium. Encryption requires the `LSAPP_ENCRYPTION_KEY` environment variable to be set. If it is not configured, the settings page will display a warning with instructions.
 
 **Test Connection** allows you to verify the API is working by looking up a known IDIR.
+
+## Search
+
+The global search (`/search.php`) uses SQLite FTS5 full-text search to find results across courses, people, and classes. Access it from the search bar on the dashboard or by navigating directly. Results are ranked by BM25 relevance.
+
+## Taxonomy Management (Superadmin)
+
+Superadmins can manage the three taxonomies — **Topics**, **Audiences**, and **Delivery Methods** — via `/taxonomy.php`. Each term has a name, description, slug, and display order. These taxonomies are used for course categorization and filtering throughout the application.
+
+## Organizational Functions
+
+The function map (`/function-map.php`) assigns people to organizational functions (e.g., specific operational roles). This is separate from team membership and is used for role-based notifications and reporting.
+
+## Development Partners
+
+Development partners (`/partners-development/`) are organizations that develop course content. These are distinct from LearningHUB delivery partners. Each development partner has contact details and can be linked to courses via the course edit page.
+
+## Audit Log
+
+All database changes are automatically tracked. Superadmins can view the audit log at `/audit/` with filtering by entity type, actor, and date range. The log captures INSERT, UPDATE, and DELETE operations on all business tables.
+
+## Analytics Dashboard
+
+The presentation dashboard (`/bythenumbers.php`) provides a scroll-through view of system statistics including course counts, class enrolment trends, team breakdowns, and word clouds for topics, delivery methods, audiences, partners, and platforms. Each term in the word clouds links to its filtered course catalog view.
 
 ## Getting Help
 

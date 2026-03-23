@@ -48,30 +48,38 @@ Strategic assessments and migration plans are in [docs/assessments/](docs/assess
 
 ## Key Features
 
-- **Course Catalog**: Browse, search, and filter courses with full-text search
-- **Class Scheduling**: Manage scheduled course instances with venue and enrollment tracking
-- **People Management**: Track instructors, developers, and staff
-- **Change Request System**: Structured workflow for course modifications
+- **Course Catalog**: Browse, search, and filter courses with full-text search (FTS5)
+- **Class Scheduling**: Manage scheduled course instances with venue and enrolment tracking
+- **People Management**: Track instructors, developers, and staff with demographic API audit
+- **Change Request System**: Structured workflow for course modifications with comments, files, and timeline
 - **Email Notifications**: Templated emails via CHES with admin UI and audit log
 - **Resource Reviews**: Evaluate learning resources against BCPS learning principles
-- **Data Sync**: Import and synchronize with external learning systems
-- **Learning Hub Integration**: Partner and platform tracking
+- **Data Sync**: Import and synchronize with ELM/PeopleSoft, JSON feed publishing
+- **Learning Hub Integration**: Partner portal, course publishing, development partners
+- **Taxonomy Management**: Topics, audiences, and delivery methods with descriptions
+- **Analytics Dashboard**: Presentation-style stats view (`bythenumbers.php`)
+- **Audit Log**: Automatic change tracking via SQLite triggers on all business tables
+- **Newsletter System**: Campaign management with separate database
 
 ## Project Structure
 
 ```
 lsapp5000/
-├── *.php                   # App views (index, courses, people, etc.)
-├── course-changes/         # Change request workflow
+├── *.php                   # App views (index, courses, people, teams, etc.)
+├── course-changes/         # Course change request workflow
 ├── resource-review/        # Resource review tool (BCPS principle alignment)
-├── sync/                   # Data synchronization
+├── sync/                   # Data sync dashboard, ELM import, feed publishing
 ├── learninghub/            # Partner portal (LearningHUB)
-├── includes/               # Shared components (auth, config, db)
+├── emails/                 # Email template management and send log
+├── newsletters/            # Newsletter/campaign management
+├── settings/               # App settings hub (API credentials, CHES config)
+├── partners-development/   # Development partners management
+├── audit/                  # Audit log viewer
+├── includes/               # Shared components (auth, config, db, services)
 ├── database/               # Database schema
-├── tools/                  # Utility/maintenance scripts
+├── tools/                  # Utility and migration scripts
 ├── scripts/                # Development/CI scripts
 ├── storage/                # Runtime data (gitignored)
-├── emails/                 # Email template admin UI
 ├── docs/                   # Documentation
 ├── reports/                # Audit output (gitignored)
 └── tests/                  # PHPUnit tests

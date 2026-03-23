@@ -55,36 +55,113 @@ The application follows a traditional PHP architecture with direct database quer
 5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding, auditing, and team assignment
 6. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
 7. **UI Pages**: Individual PHP files in root for different views:
-   - `courses.php`: Browse and search courses
+   - `index.php`: Dashboard — teams, classes (upcoming/recent/enrolment chart), courses, partners, platforms
+   - `courses.php`: Browse and search courses with sidebar filters (topic, audience, delivery, partner, platform)
    - `course.php`: View individual course details
    - `course_edit.php`: Edit course information
-   - `class.php`: View class details
+   - `course_request.php`: Request a new course
+   - `requested_courses.php`: List courses in "Requested" status
+   - `classes.php`: Browse/filter all classes
+   - `class.php`: View class details with enrolment breakdown
+   - `class_edit.php`: Edit class information (superadmin)
+   - `class-bulk-insert.php`: Bulk insert new class dates for a course
    - `upcoming_classes.php`: List upcoming classes
+   - `people.php`: Browse staff/instructors with batch audit button
+   - `person_view.php`: View person details with audit and team assignment
+   - `person_edit.php`: Edit person information
+   - `venues.php`: Browse training venues
+   - `venue.php`: View venue details and associated classes
+   - `teams.php`: View team membership and hierarchy
+   - `teams_admin.php`: Create and manage teams (superadmin)
+   - `taxonomy.php`: Manage topics, audiences, and delivery methods (superadmin)
+   - `function-map.php`: Organizational functions — assign people to functional roles
+   - `search.php`: Global full-text search (FTS5) across courses, people, and classes
+   - `partner_view.php`: View learning partner details with associated courses
+   - `admin.php`: Superadmin dashboard — requested classes, pending changes, unassigned classes
    - `onboarding.php`: New user onboarding and access request flow
-   - `settings.php`: Superadmin settings for API credentials
-8. **Resource Review** (`resource-review/`): Standalone sub-app (like `learninghub/`) for learning resource alignment reviews against BCPS learning principles
+   - `requests.php`: Service requests routing (course changes, class bulk insert)
+   - `bythenumbers.php`: Presentation-style analytics dashboard with scroll-snap slides
+   - `kepler.php`: Kepler server access info and designee management
+   - `snowplow.php`: Snowplow/GDX Analytics information page
+   - `video-embedding-guide.php`: Help page for embedding videos
+8. **Sub-Applications** (standalone directories with own auth/header/footer):
+   - `resource-review/`: Learning resource alignment reviews against BCPS learning principles
+   - `learninghub/`: Partner portal for LearningHUB course management
+   - `course-changes/`: Course change request workflow (categories, comments, files, timeline)
+   - `emails/`: Email template management and send log viewer
+   - `newsletters/`: Newsletter/campaign management (separate SQLite database: `newsletters.db`)
+   - `settings/`: Settings hub — demographic API and CHES email configuration
+   - `partners-development/`: Development partners CRUD (distinct from LearningHUB partners)
+   - `sync/`: Sync dashboard, file upload, history, and log viewer
+   - `audit/`: Audit log viewer with entity/actor/date filtering
+9. **Helper Libraries** (`includes/`):
+   - `audit_service.php`: Audit logging service
+   - `ches_client.php`: CHES email service client
+   - `email_service.php`: Email sending and template rendering
+   - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
+   - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
+   - `runtime_guard.php`: CLI-only enforcement for backend scripts
 
 ### Database Schema
 
 The SQLite database contains the following main tables:
+
+**Core entities:**
 - `people`: Staff and instructors
 - `venues`: Training locations
-- `courses`: Course definitions
-- `classes`: Scheduled course instances
-- `classes_changes`: Change request tracking
-- `classes_notes`: Notes on classes
-- `courses_people`: Junction table linking courses to people
-- `partners`: Learning hub partners (from JSON)
-- `platforms`: Learning platforms (from JSON)
+- `courses`: Course definitions with LearningHUB and taxonomy fields
+- `classes`: Scheduled course instances with enrolment tracking
+- `courses_people`: Junction table linking courses to people (instructors, developers)
+
+**Taxonomies:**
+- `topics`: Learning topics with `description`, `slug`, `display_order`
+- `audiences`: Learner audiences with `description`, `slug`, `display_order`
+- `delivery_methods`: Delivery methods with `description`, `slug`, `display_order`
+
+**Partners and platforms:**
+- `partners`: LearningHUB partners (from JSON seed data)
+- `partner_contacts`: Normalized contacts for partners
+- `platforms`: Learning platforms (from JSON seed data)
+- `development_partners`: Development partners (distinct from LearningHUB partners)
+- `courses_development_partners`: Junction table linking courses to development partners
+
+**Teams and functions:**
 - `teams`: Team definitions with `level3_branch` API mapping and `parent_team_id` hierarchy
+- `functions`: Organizational functions for role mapping
+- `functions_people`: Junction table assigning people to functions
+
+**Change requests:**
+- `classes_changes`: Class-level change request tracking
+- `classes_notes`: Notes on classes
+- `courses_changes`: Course-level change requests (categories, scope, CRM ticket)
+- `courses_changes_categories`: Categories for course change requests
+- `courses_changes_comments`: Comments on course change requests
+- `courses_changes_timeline`: Field-level change history for course changes
+- `courses_changes_links`: URLs associated with course change requests
+- `courses_changes_files`: File attachments on course change requests
+
+**Access and settings:**
 - `access_requests`: User onboarding requests (Pending/Approved/Denied)
 - `app_settings`: Key-value store for application settings (API credentials stored encrypted)
+
+**Sync and audit:**
+- `sync_runs`: Sync execution tracking (date, status, counts)
+- `course_changes`: Detailed log of field-level changes during sync runs
+- `audit_log`: Comprehensive audit trail of all database changes (auto-populated by triggers)
+
+**Email:**
+- `email_templates`: Editable email notification templates with placeholder tokens
+- `email_log`: Audit trail of every email send attempt
+
+**Reviews:**
 - `resource_reviews`: Learning resource alignment reviews against BCPS principles
 
 Foreign key relationships are enforced between:
 - `classes` → `courses` and `venues`
 - `classes_changes` and `classes_notes` → `classes`
 - `courses_people` → `courses` and `people`
+- `courses_changes` → `courses_changes_categories`
+- `courses_development_partners` → `courses` and `development_partners`
 - `resource_reviews` → `courses` (optional link)
 
 ### Directory Structure
@@ -112,15 +189,22 @@ The setup script imports source data into the SQLite database for querying.
 
 ## Key Features
 
-- Course catalog with search and filtering
-- Class scheduling with venue management
-- People management (instructors, staff)
+- Course catalog with full-text search (FTS5) and sidebar filtering
+- Class scheduling with venue management and enrolment tracking
+- People management (instructors, staff) with demographic API audit
 - User onboarding with demographic API lookup and access request workflow
-- Change request tracking
-- Notes system for classes
-- Featured courses
-- Learning Hub integration tracking
+- Course change request system (categories, comments, files, timeline)
+- Class change request tracking and notes system
+- Email notifications via CHES with editable templates and send log
+- Taxonomy management (topics, audiences, delivery methods) with descriptions
+- Data sync from ELM with history, logging, and JSON feed publishing
+- Learning Hub integration — partner portal, course publishing
+- Development partners management (distinct from LearningHUB partners)
+- Organizational function mapping
 - Resource review tool for BCPS learning principle alignment
+- Analytics presentation dashboard (`bythenumbers.php`)
+- Audit log with automatic SQLite triggers on all business tables
+- XLSX export (zero-dependency writer)
 
 ### Onboarding and Access Requests
 
@@ -188,6 +272,53 @@ The resource review tool lets staff evaluate learning resources against the 7 BC
 **Migration**: `php tools/migrate_resource_reviews.php` — creates `resource_reviews` table and imports legacy JSON files from `legacy-data/reviews/`. The import process handles versioned backup files (`-modified-` suffix) by importing the latest version of each review.
 
 **Config constant**: `RESOURCE_REVIEW_BASE_PATH` (default `/resource-review`) in `includes/config.php`.
+
+### Course Change Requests
+
+The course change request system (`course-changes/`) manages structured modification requests for courses. This is distinct from `classes_changes` which tracks class-level changes.
+
+**Key files**: `index.php` (list), `create.php`, `edit.php`, `view.php`, `controller.php`, `guidance.php` (category guidance content), `add-comment.php`, `update-status.php`, `update-progress.php`, `update-claim.php`, `download-file.php`.
+
+**Features**: Categories with guidance text, scope levels (Minor/Moderate/Major), progress tracking, file attachments, comments, timeline of field changes, CRM ticket reference.
+
+**Tables**: `courses_changes`, `courses_changes_categories`, `courses_changes_comments`, `courses_changes_timeline`, `courses_changes_links`, `courses_changes_files`.
+
+### Data Sync and Feed Publishing
+
+The sync system (`sync/`) imports course and enrolment data from external learning systems (ELM/PeopleSoft) and publishes a JSON feed for consumption by the LearningHUB.
+
+**Stages**:
+1. **Course Sync** (`elm-course-sync.php`): Imports/updates courses from ELM export CSV
+2. **Enrolment Sync** (`elm-enrolment-sync.php`): Updates class enrolment numbers from ELM export
+3. **Feed Publish** (`feed-publish.php`): Generates JSON feed of active HUB courses
+
+**UI**: `index.php` (dashboard/upload), `history.php` (run history), `view_log.php` (detailed logs).
+
+**Tables**: `sync_runs` (execution tracking), `course_changes` (field-level change log per sync).
+
+### Email Notifications
+
+The system sends templated email notifications via CHES (Common Hosted Email Service).
+
+**Key files**: `includes/ches_client.php` (CHES API client), `includes/email_service.php` (template rendering and sending), `emails/index.php` (template dashboard/log), `emails/template_edit.php` (edit templates).
+
+**Tables**: `email_templates` (editable templates with `{{placeholder}}` tokens), `email_log` (audit trail of sends).
+
+**Configuration**: CHES credentials stored encrypted in `app_settings`. Configured via `settings/ches-email.php`. Email redirect for dev/testing via `config.local.php`.
+
+### Taxonomy System
+
+Topics, audiences, and delivery methods are managed as taxonomies with `name`, `description`, `slug`, and `display_order` columns. Superadmins manage them via `taxonomy.php`.
+
+**Tables**: `topics`, `audiences`, `delivery_methods`. All have audit triggers.
+
+**Migration**: `php tools/migrate_taxonomy_descriptions.php` — adds `description` column and populates baseline descriptions.
+
+### Audit Log
+
+All database changes are automatically logged via SQLite triggers on business tables (INSERT/UPDATE/DELETE). The `audit_log` table records event type, entity, actor, IP, and a JSON diff of changes.
+
+**Viewer**: `audit/index.php` — filterable by entity type, actor, and date range.
 
 ### Guidance for writing code
 
