@@ -152,6 +152,9 @@ include __DIR__ . '/../includes/header.php';
                 <a href="?tab=enrolment" class="list-group-item list-group-item-action <?= $activeTab === 'enrolment' ? 'active' : '' ?>">
                     Enrolment Number Sync
                 </a>
+                <a href="history.php" class="list-group-item list-group-item-action">
+                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i> History
+                </a>
             </div>
 
             <!-- File Status -->

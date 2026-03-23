@@ -4,238 +4,399 @@ require_once __DIR__ . '/../includes/db_connection.php';
 
 requireAuth(true);
 
-$pageTitle = 'Sync History';
-$courseId = $_GET['course_id'] ?? null;
+$base = APP_BASE_PATH;
+
+// Filter parameters
+$courseId = $_GET['course_id'] ?? '';
+$changeType = $_GET['change_type'] ?? '';
+$syncId = $_GET['sync_id'] ?? '';
+
+// Get filter options
+$changeTypes = $db->query("
+    SELECT DISTINCT change_type FROM course_changes ORDER BY change_type
+")->fetchAll(PDO::FETCH_COLUMN);
+
+$syncRuns = $db->query("
+    SELECT sync_id, started_at, status,
+           new_courses, updated_courses, reactivated_courses,
+           unchanged_courses, removed_from_hub
+    FROM sync_runs
+    ORDER BY started_at DESC
+    LIMIT 20
+")->fetchAll();
+
+// Build query for course changes
+$conditions = [];
+$params = [];
+
+if ($courseId) {
+    $conditions[] = 'cc.course_id = :course_id';
+    $params[':course_id'] = $courseId;
+}
+if ($changeType) {
+    $conditions[] = 'cc.change_type = :change_type';
+    $params[':change_type'] = $changeType;
+}
+if ($syncId) {
+    $conditions[] = 'cc.sync_id = :sync_id';
+    $params[':sync_id'] = $syncId;
+}
+
+$whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
+
+$changesStmt = $db->prepare("
+    SELECT cc.*, sr.started_at as sync_date
+    FROM course_changes cc
+    JOIN sync_runs sr ON cc.sync_id = sr.sync_id
+    $whereClause
+    ORDER BY cc.created_at DESC, cc.course_id, cc.change_id
+    LIMIT 200
+");
+$changesStmt->execute($params);
+$changes = $changesStmt->fetchAll();
+
+// Count results
+$totalChanges = count($changes);
+
+// Get course name for filtered view
+$filteredCourseName = '';
+if ($courseId) {
+    $stmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
+    $stmt->execute([$courseId]);
+    $row = $stmt->fetch();
+    $filteredCourseName = $row['CourseName'] ?? $courseId;
+}
+
+$page_title = 'Sync History';
+include __DIR__ . '/../includes/header.php';
 ?>
 
-<!DOCTYPE html>
-<html lang="en" data-bs-theme="auto">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($pageTitle) ?></title>
-    <link href="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
-    <link href="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-</head>
-<body>
-    <?php include __DIR__ . '/../includes/nav.php'; ?>
+<style>
+.collapse-horizontal {
+    transition: none !important;
+}
+#mainContent {
+    transition: none !important;
+}
+@media (max-width: 768px) {
+    #filterSidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        z-index: 1050;
+        width: 300px !important;
+    }
+    #mainContent {
+        margin-left: 0 !important;
+        width: 100% !important;
+    }
+}
+</style>
 
-    <main id="main-content">
-    <div class="container-fluid mt-4">
-        <div class="row">
-            <div class="col-12">
-                <h1 class="mb-4">
-                    <i class="bi bi-clock-history me-2"></i>
-                    Synchronization History
-                </h1>
+<div class="container-fluid">
+    <div class="row">
+        <!-- Collapsible Sidebar -->
+        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
 
-                <?php if ($courseId) : ?>
-                    <?php
-                    // Get course details
-                    $stmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
-                    $stmt->execute([$courseId]);
-                    $course = $stmt->fetch();
-                    ?>
-                    <div class="alert alert-info">
-                        <i class="bi bi-info-circle me-2"></i>
-                        Showing changes for course: <strong><?= htmlspecialchars($course['CourseName'] ?? $courseId) ?></strong>
-                        <a href="history.php" class="btn btn-sm btn-outline-secondary ms-2">View All</a>
-                    </div>
+            <!-- Sync Type Navigation -->
+            <h2 class="h5 mb-3">Sync Type</h2>
+            <div class="list-group mb-4">
+                <a href="<?= $base ?>/sync/?tab=courses" class="list-group-item list-group-item-action">
+                    Course Catalog Sync
+                </a>
+                <a href="<?= $base ?>/sync/?tab=enrolment" class="list-group-item list-group-item-action">
+                    Enrolment Number Sync
+                </a>
+                <a href="<?= $base ?>/sync/history.php" class="list-group-item list-group-item-action active">
+                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i> Sync History
+                </a>
+            </div>
+
+            <h2 class="h5 mb-4">Filters</h2>
+
+            <form method="get" action="">
+                <!-- Course search -->
+                <div class="mb-4">
+                    <label for="course_id" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Course ID</label>
+                    <input type="text" class="form-control" id="course_id" name="course_id"
+                           value="<?= htmlspecialchars($courseId) ?>"
+                           placeholder="e.g. COURSE001">
+                </div>
+
+                <!-- Change Type -->
+                <?php if (!empty($changeTypes)) : ?>
+                <div class="mb-4">
+                    <h3 class="h6 text-body-emphasis fw-semibold mb-3">Change Type</h3>
+                    <select class="form-select" name="change_type">
+                        <option value="">All Types</option>
+                        <?php foreach ($changeTypes as $type) : ?>
+                        <option value="<?= htmlspecialchars($type) ?>"
+                                <?= $changeType === $type ? 'selected' : '' ?>>
+                            <?= ucfirst(str_replace('_', ' ', htmlspecialchars($type))) ?>
+                        </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
                 <?php endif; ?>
 
-                <!-- Recent Sync Runs -->
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h2 class="h5 mb-0">Recent Sync Runs</h2>
-                    </div>
-                    <div class="card-body">
-                        <?php
-                        $syncStmt = $db->query("
-                            SELECT
-                                sync_id,
-                                started_at,
-                                completed_at,
-                                status,
-                                feed_courses_processed,
-                                database_courses_checked,
-                                new_courses,
-                                updated_courses,
-                                reactivated_courses,
-                                unchanged_courses,
-                                removed_from_hub
-                            FROM sync_runs
-                            ORDER BY started_at DESC
-                            LIMIT 10
-                        ");
-                        $syncRuns = $syncStmt->fetchAll();
-                        ?>
+                <!-- Sync Run -->
+                <?php if (!empty($syncRuns)) : ?>
+                <div class="mb-4">
+                    <h3 class="h6 text-body-emphasis fw-semibold mb-3">Sync Run</h3>
+                    <select class="form-select" name="sync_id">
+                        <option value="">All Runs</option>
+                        <?php foreach ($syncRuns as $run) : ?>
+                        <option value="<?= htmlspecialchars($run['sync_id']) ?>"
+                                <?= $syncId === (string)$run['sync_id'] ? 'selected' : '' ?>>
+                            <?= date('M j, Y g:i A', strtotime($run['started_at'])) ?>
+                        </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
 
-                        <div class="table-responsive">
-                            <table class="table table-sm">
-                                <thead>
-                                    <tr>
-                                        <th>Sync ID</th>
-                                        <th>Started</th>
-                                        <th>Status</th>
-                                        <th class="text-center">New</th>
-                                        <th class="text-center">Updated</th>
-                                        <th class="text-center">Reactivated</th>
-                                        <th class="text-center">Unchanged</th>
-                                        <th class="text-center">Removed</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($syncRuns as $run) : ?>
-                                        <tr>
-                                            <td><code><?= $run['sync_id'] ?></code></td>
-                                            <td><?= date('M j, Y g:i A', strtotime($run['started_at'])) ?></td>
-                                            <td>
-                                                <span class="badge bg-<?= $run['status'] === 'completed' ? 'success' : 'warning text-dark' ?>">
-                                                    <?= ucfirst($run['status']) ?>
-                                                </span>
-                                            </td>
-                                            <td class="text-center"><?= $run['new_courses'] ?></td>
-                                            <td class="text-center"><?= $run['updated_courses'] ?></td>
-                                            <td class="text-center"><?= $run['reactivated_courses'] ?></td>
-                                            <td class="text-center"><?= $run['unchanged_courses'] ?></td>
-                                            <td class="text-center"><?= $run['removed_from_hub'] ?></td>
-                                            <td>
-                                                <a href="#sync-<?= $run['sync_id'] ?>" class="btn btn-sm btn-outline-primary">View Changes</a>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
+                <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
+                <a href="history.php" class="btn btn-outline-secondary w-100 mb-4">Clear All</a>
+            </form>
+
+            <!-- Recent Sync Runs summary -->
+            <?php if (!empty($syncRuns)) : ?>
+            <h2 class="h5 mb-3 mt-4">Recent Runs</h2>
+                <?php foreach (array_slice($syncRuns, 0, 5) as $run) :
+                    $runStatusClass = match ($run['status']) {
+                        'completed' => 'bg-success-subtle text-success-emphasis',
+                        'error' => 'bg-danger-subtle text-danger-emphasis',
+                        'running' => 'bg-warning-subtle text-warning-emphasis',
+                        default => 'bg-secondary-subtle text-body-emphasis'
+                    };
+                $runChanges = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
+                     + ($run['reactivated_courses'] ?? 0) + ($run['removed_from_hub'] ?? 0);
+    ?>
+            <div class="mb-2 small">
+                <span class="badge <?= $runStatusClass ?>"><?= ucfirst(htmlspecialchars($run['status'])) ?></span>
+                <span class="text-body-secondary"><?= date('M j g:i A', strtotime($run['started_at'])) ?></span>
+                    <?php if ($runChanges > 0) : ?>
+                <br><a href="?sync_id=<?= urlencode($run['sync_id']) ?>" class="text-body-secondary ms-4"><?= $runChanges ?> change<?= $runChanges !== 1 ? 's' : '' ?></a>
+                    <?php endif; ?>
+            </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col p-4" id="mainContent">
+            <!-- Header -->
+            <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <button class="btn btn-outline-secondary me-3" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                                aria-expanded="true" aria-controls="filterSidebar">
+                            Filters
+                        </button>
+                        <div>
+                            <h1 class="mb-2">Sync History</h1>
+                            <p class="text-body-secondary mb-0">
+                                <?php if ($filteredCourseName) : ?>
+                                    Changes for <strong><?= htmlspecialchars($filteredCourseName) ?></strong>
+                                <?php else : ?>
+                                    Course catalog synchronization changes
+                                <?php endif; ?>
+                                — <?= number_format($totalChanges) ?> result<?= $totalChanges !== 1 ? 's' : '' ?>
+                            </p>
                         </div>
                     </div>
                 </div>
+            </div>
 
-                <!-- Course Changes -->
-                <div class="card">
-                    <div class="card-header">
-                        <h2 class="h5 mb-0">Course Changes</h2>
+            <!-- Sync Runs Table -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Sync Runs</h2>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($syncRuns)) : ?>
+                        <p class="text-body-secondary mb-0">No sync runs recorded yet.</p>
+                    <?php else : ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Started</th>
+                                    <th>Status</th>
+                                    <th class="text-center">New</th>
+                                    <th class="text-center">Updated</th>
+                                    <th class="text-center">Reactivated</th>
+                                    <th class="text-center">Unchanged</th>
+                                    <th class="text-center">Removed</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($syncRuns as $run) : ?>
+                                <tr>
+                                    <td><?= date('M j, Y g:i A', strtotime($run['started_at'])) ?></td>
+                                    <td>
+                                        <span class="badge bg-<?= $run['status'] === 'completed' ? 'success' : 'warning text-dark' ?>">
+                                            <?= ucfirst(htmlspecialchars($run['status'])) ?>
+                                        </span>
+                                    </td>
+                                    <td class="text-center"><?= (int)$run['new_courses'] ?></td>
+                                    <td class="text-center"><?= (int)$run['updated_courses'] ?></td>
+                                    <td class="text-center"><?= (int)$run['reactivated_courses'] ?></td>
+                                    <td class="text-center"><?= (int)$run['unchanged_courses'] ?></td>
+                                    <td class="text-center"><?= (int)$run['removed_from_hub'] ?></td>
+                                    <td>
+                                        <a href="?sync_id=<?= urlencode($run['sync_id']) ?>" class="btn btn-sm btn-outline-primary">View Changes</a>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
                     </div>
-                    <div class="card-body">
-                        <?php
-                        $whereClause = '';
-                        $params = [];
+                    <?php endif; ?>
+                </div>
+            </div>
 
-                        if ($courseId) {
-                            $whereClause = 'WHERE cc.course_id = ?';
-                            $params[] = $courseId;
-                        }
-
-                        $changesStmt = $db->prepare("
-                            SELECT
-                                cc.*,
-                                sr.started_at as sync_date
-                            FROM course_changes cc
-                            JOIN sync_runs sr ON cc.sync_id = sr.sync_id
-                            $whereClause
-                            ORDER BY cc.created_at DESC, cc.course_id, cc.change_id
-                            LIMIT 100
-                        ");
-                        $changesStmt->execute($params);
-                        $changes = $changesStmt->fetchAll();
-                        ?>
-
-                        <?php if (empty($changes)) : ?>
-                            <div class="alert alert-info">
-                                <i class="bi bi-info-circle me-2"></i>
-                                No course changes found.
-                            </div>
-                        <?php else : ?>
-                            <div class="table-responsive">
-                                <table class="table table-sm">
-                                    <thead>
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Course</th>
-                                            <th>Change Type</th>
-                                            <th>Field</th>
-                                            <th>Old Value</th>
-                                            <th>New Value</th>
-                                            <th>Reason</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
+            <!-- Course Changes Table -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Course Changes</h2>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($changes)) : ?>
+                        <p class="text-body-secondary mb-0">No course changes found.</p>
+                    <?php else : ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Course</th>
+                                    <th>Change Type</th>
+                                    <th>Field</th>
+                                    <th>Old Value</th>
+                                    <th>New Value</th>
+                                    <th>Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php
+                                $currentSyncId = null;
+                                foreach ($changes as $change) :
+                                    if ($currentSyncId !== $change['sync_id']) {
+                                        $currentSyncId = $change['sync_id'];
+                                        ?>
+                                <tr>
+                                    <td colspan="7" class="bg-body-secondary-subtle">
+                                        <strong>Sync Run #<?= htmlspecialchars($change['sync_id']) ?></strong> &mdash;
+                                        <?= date('M j, Y g:i A', strtotime($change['sync_date'])) ?>
+                                    </td>
+                                </tr>
                                         <?php
-                                        $currentSyncId = null;
-                                        foreach ($changes as $change) :
-                                            if ($currentSyncId !== $change['sync_id']) {
-                                                $currentSyncId = $change['sync_id'];
-                                                ?>
-                                                <tr id="sync-<?= $change['sync_id'] ?>">
-                                                    <td colspan="7" class="bg-light-subtle">
-                                                        <strong>Sync Run #<?= $change['sync_id'] ?></strong> -
-                                                        <?= date('M j, Y g:i A', strtotime($change['sync_date'])) ?>
-                                                    </td>
-                                                </tr>
-                                                <?php
-                                            }
-                                            ?>
-                                        <tr>
-                                            <td><?= date('M j g:i A', strtotime($change['created_at'])) ?></td>
-                                            <td>
-                                                <a href="../course.php?id=<?= urlencode($change['course_id']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($change['course_name']) ?>
-                                                </a>
-                                                <br>
-                                                <small class="text-body-secondary"><?= htmlspecialchars($change['course_id']) ?></small>
-                                            </td>
-                                            <td>
-                                                <?php
-                                                $badgeClass = match ($change['change_type']) {
-                                                    'new' => 'bg-success',
-                                                    'updated' => 'bg-primary',
-                                                    'reactivated' => 'bg-info',
-                                                    'removed_from_hub' => 'bg-warning text-dark',
-                                                    'persisted_inactive' => 'bg-secondary',
-                                                    default => 'bg-light'
-                                                };
-                                            ?>
-                                                <span class="badge <?= $badgeClass ?>">
-                                                    <?= ucfirst(str_replace('_', ' ', $change['change_type'])) ?>
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <?php if ($change['field_name']) : ?>
-                                                    <code><?= htmlspecialchars($change['field_name']) ?></code>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td>
-                                                <?php if ($change['old_value']) : ?>
-                                                    <span class="text-body-secondary" title="<?= htmlspecialchars($change['old_value']) ?>">
-                                                        <?= htmlspecialchars(strlen($change['old_value']) > 50 ? substr($change['old_value'], 0, 47) . '...' : $change['old_value']) ?>
-                                                    </span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td>
-                                                <?php if ($change['new_value']) : ?>
-                                                    <span title="<?= htmlspecialchars($change['new_value']) ?>">
-                                                        <?= htmlspecialchars(strlen($change['new_value']) > 50 ? substr($change['new_value'], 0, 47) . '...' : $change['new_value']) ?>
-                                                    </span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td>
-                                                <?php if ($change['change_reason']) : ?>
-                                                    <small class="text-body-secondary"><?= htmlspecialchars($change['change_reason']) ?></small>
-                                                <?php endif; ?>
-                                            </td>
-                                        </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                        <?php endif; ?>
+                                    }
+                                    $badgeClass = match ($change['change_type']) {
+                                        'new' => 'bg-success',
+                                        'updated' => 'bg-primary',
+                                        'reactivated' => 'bg-info',
+                                        'removed_from_hub' => 'bg-warning text-dark',
+                                        'persisted_inactive' => 'bg-secondary',
+                                        default => 'bg-secondary-subtle text-body-emphasis'
+                                    };
+                                    ?>
+                                <tr>
+                                    <td class="text-nowrap"><?= date('M j g:i A', strtotime($change['created_at'])) ?></td>
+                                    <td>
+                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($change['course_id']) ?>" class="text-decoration-none">
+                                            <?= htmlspecialchars($change['course_name']) ?>
+                                        </a>
+                                        <br><small class="text-body-secondary"><?= htmlspecialchars($change['course_id']) ?></small>
+                                    </td>
+                                    <td>
+                                        <span class="badge <?= $badgeClass ?>">
+                                            <?= ucfirst(str_replace('_', ' ', htmlspecialchars($change['change_type']))) ?>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <?php if ($change['field_name']) : ?>
+                                            <code><?= htmlspecialchars($change['field_name']) ?></code>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($change['old_value']) : ?>
+                                            <span class="text-body-secondary" title="<?= htmlspecialchars($change['old_value']) ?>">
+                                                <?= htmlspecialchars(mb_strlen($change['old_value']) > 50 ? mb_substr($change['old_value'], 0, 47) . '...' : $change['old_value']) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($change['new_value']) : ?>
+                                            <span title="<?= htmlspecialchars($change['new_value']) ?>">
+                                                <?= htmlspecialchars(mb_strlen($change['new_value']) > 50 ? mb_substr($change['new_value'], 0, 47) . '...' : $change['new_value']) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($change['change_reason']) : ?>
+                                            <small class="text-body-secondary"><?= htmlspecialchars($change['change_reason']) ?></small>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
                     </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
     </div>
+</div>
 
-    </main>
-</body>
-</html>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var sidebar = document.getElementById('filterSidebar');
+    var mainContent = document.getElementById('mainContent');
+    var toggleButton = document.querySelector('[data-bs-target="#filterSidebar"]');
+    var SIDEBAR_KEY = 'syncHistory_sidebarVisible';
+
+    function saveSidebarState(isVisible) {
+        localStorage.setItem(SIDEBAR_KEY, isVisible ? 'true' : 'false');
+    }
+
+    function updateLayout(sidebarVisible) {
+        if (window.innerWidth >= 768) {
+            if (sidebarVisible) {
+                mainContent.classList.remove('col-12');
+                mainContent.classList.add('col');
+            } else {
+                mainContent.classList.remove('col');
+                mainContent.classList.add('col-12');
+            }
+        }
+    }
+
+    var saved = localStorage.getItem(SIDEBAR_KEY);
+    if (saved === 'false') {
+        sidebar.classList.remove('show');
+        updateLayout(false);
+        toggleButton.setAttribute('aria-expanded', 'false');
+    } else {
+        updateLayout(true);
+    }
+
+    sidebar.addEventListener('shown.bs.collapse', function() {
+        updateLayout(true);
+        toggleButton.setAttribute('aria-expanded', 'true');
+        saveSidebarState(true);
+    });
+    sidebar.addEventListener('hidden.bs.collapse', function() {
+        updateLayout(false);
+        toggleButton.setAttribute('aria-expanded', 'false');
+        saveSidebarState(false);
+    });
+});
+</script>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>
