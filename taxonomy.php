@@ -30,6 +30,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
     if ($action === 'create') {
         $name = sanitizeText($_POST['name'] ?? '');
+        $description = sanitizeText($_POST['description'] ?? '');
         $slug = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
         $displayOrder = (int)($_POST['display_order'] ?? 0);
 
@@ -38,8 +39,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $messageType = 'danger';
         } else {
             try {
-                $stmt = $db->prepare("INSERT INTO {$activeTab} (name, slug, display_order) VALUES (?, ?, ?)");
-                $stmt->execute([$name, $slug, $displayOrder]);
+                $stmt = $db->prepare("INSERT INTO {$activeTab} (name, description, slug, display_order) VALUES (?, ?, ?, ?)");
+                $stmt->execute([$name, $description, $slug, $displayOrder]);
                 $message = "{$config['singular']} created.";
                 $messageType = 'success';
             } catch (\PDOException $e) {
@@ -54,6 +55,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } elseif ($action === 'update') {
         $id = (int)($_POST['id'] ?? 0);
         $name = sanitizeText($_POST['name'] ?? '');
+        $description = sanitizeText($_POST['description'] ?? '');
         $slug = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
         $displayOrder = (int)($_POST['display_order'] ?? 0);
 
@@ -62,8 +64,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $messageType = 'danger';
         } else {
             try {
-                $stmt = $db->prepare("UPDATE {$activeTab} SET name = ?, slug = ?, display_order = ? WHERE id = ?");
-                $stmt->execute([$name, $slug, $displayOrder, $id]);
+                $stmt = $db->prepare("UPDATE {$activeTab} SET name = ?, description = ?, slug = ?, display_order = ? WHERE id = ?");
+                $stmt->execute([$name, $description, $slug, $displayOrder, $id]);
                 $message = "{$config['singular']} updated.";
                 $messageType = 'success';
             } catch (\PDOException $e) {
@@ -283,6 +285,10 @@ include 'includes/header.php';
                                 </div>
                             </div>
                         </div>
+                        <div class="mb-3">
+                            <label for="edit_description" class="form-label">Description</label>
+                            <textarea class="form-control" id="edit_description" name="description" rows="3"><?= htmlspecialchars($editItem['description'] ?? '') ?></textarea>
+                        </div>
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Update</button>
                             <a href="?tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-secondary">Cancel</a>
@@ -296,23 +302,29 @@ include 'includes/header.php';
             <?php if (!$editItem) : ?>
             <div class="card mt-3">
                 <div class="card-body">
-                    <form method="post" class="row align-items-end">
+                    <form method="post">
                         <input type="hidden" name="action" value="create">
                         <?= csrfField() ?>
-                        <div class="col-md-5">
-                            <label for="new_name" class="form-label fw-semibold">Add <?= $config['singular'] ?></label>
-                            <input type="text" class="form-control" id="new_name" name="name" placeholder="Name" required>
+                        <div class="row align-items-end">
+                            <div class="col-md-5">
+                                <label for="new_name" class="form-label fw-semibold">Add <?= $config['singular'] ?></label>
+                                <input type="text" class="form-control" id="new_name" name="name" placeholder="Name" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="new_slug" class="form-label">Slug <small class="text-body-secondary">(optional)</small></label>
+                                <input type="text" class="form-control" id="new_slug" name="slug" placeholder="auto-generated">
+                            </div>
+                            <div class="col-md-2">
+                                <label for="new_order" class="form-label">Order</label>
+                                <input type="number" class="form-control" id="new_order" name="display_order" value="0">
+                            </div>
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-primary w-100">Add</button>
+                            </div>
                         </div>
-                        <div class="col-md-3">
-                            <label for="new_slug" class="form-label">Slug <small class="text-body-secondary">(optional)</small></label>
-                            <input type="text" class="form-control" id="new_slug" name="slug" placeholder="auto-generated">
-                        </div>
-                        <div class="col-md-2">
-                            <label for="new_order" class="form-label">Order</label>
-                            <input type="number" class="form-control" id="new_order" name="display_order" value="0">
-                        </div>
-                        <div class="col-md-2">
-                            <button type="submit" class="btn btn-primary w-100">Add</button>
+                        <div class="mt-3">
+                            <label for="new_description" class="form-label">Description <small class="text-body-secondary">(optional)</small></label>
+                            <textarea class="form-control" id="new_description" name="description" rows="2" placeholder="Brief description of this <?= strtolower($config['singular']) ?>"></textarea>
                         </div>
                     </form>
                 </div>
@@ -337,7 +349,12 @@ include 'includes/header.php';
                             <tbody>
                                 <?php foreach ($items as $item) : ?>
                                 <tr>
-                                    <td><strong><?= htmlspecialchars($item['name']) ?></strong></td>
+                                    <td>
+                                        <strong><?= htmlspecialchars($item['name']) ?></strong>
+                                        <?php if (!empty($item['description'])) : ?>
+                                            <br><small class="text-body-secondary"><?= htmlspecialchars($item['description']) ?></small>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><code class="text-body-secondary"><?= htmlspecialchars($item['slug'] ?? '') ?></code></td>
                                     <td><?= (int)$item['display_order'] ?></td>
                                     <td class="text-center">
