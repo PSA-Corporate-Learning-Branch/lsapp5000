@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var minHeight = textarea.getAttribute('data-easymde-min-height') || '150px';
         var maxHeight = textarea.getAttribute('data-easymde-max-height') || undefined;
 
-        new EasyMDE({
+        var editor = new EasyMDE({
             element: textarea,
             spellChecker: false,
             status: false,
@@ -87,6 +87,15 @@ document.addEventListener('DOMContentLoaded', function () {
             renderingConfig: {
                 singleLineBreaks: false
             }
+        });
+
+        // Mark CodeMirror's internal hidden textareas as aria-hidden
+        // so axe-core does not flag them as unlabelled form elements.
+        var wrapper = editor.codemirror.getWrapperElement();
+        var hiddenTextareas = wrapper.querySelectorAll('textarea[tabindex="0"][style*="position: absolute"]');
+        hiddenTextareas.forEach(function (ta) {
+            ta.setAttribute('aria-hidden', 'true');
+            ta.setAttribute('tabindex', '-1');
         });
     });
 });

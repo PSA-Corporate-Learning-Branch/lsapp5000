@@ -92,7 +92,7 @@ $courseId = $_GET['course_id'] ?? null;
                                             <td><code><?= $run['sync_id'] ?></code></td>
                                             <td><?= date('M j, Y g:i A', strtotime($run['started_at'])) ?></td>
                                             <td>
-                                                <span class="badge bg-<?= $run['status'] === 'completed' ? 'success' : 'warning' ?>">
+                                                <span class="badge bg-<?= $run['status'] === 'completed' ? 'success' : 'warning text-dark' ?>">
                                                     <?= ucfirst($run['status']) ?>
                                                 </span>
                                             </td>
@@ -191,7 +191,7 @@ $courseId = $_GET['course_id'] ?? null;
                                                     'new' => 'bg-success',
                                                     'updated' => 'bg-primary',
                                                     'reactivated' => 'bg-info',
-                                                    'removed_from_hub' => 'bg-warning',
+                                                    'removed_from_hub' => 'bg-warning text-dark',
                                                     'persisted_inactive' => 'bg-secondary',
                                                     default => 'bg-light'
                                                 };

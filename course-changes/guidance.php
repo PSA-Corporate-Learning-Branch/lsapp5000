@@ -357,7 +357,7 @@ include __DIR__ . '/../includes/header.php';
                                         <td>
                                             <?php if ($category['guidance']) : ?>
                                                 <details>
-                                                    <summary class="text-primary" style="cursor: pointer;">Preview</summary>
+                                                    <summary class="text-primary-emphasis" style="cursor: pointer;">Preview</summary>
                                                     <div class="mt-2 p-2 bg-body-secondary-subtle rounded small">
                                                         <?= $parsedown->text($category['guidance']) ?>
                                                     </div>
