@@ -260,8 +260,12 @@ $recentClasses = $db->query("
                     <?php if (array_sum($enrolmentValues) === 0) : ?>
                         <p class="text-body-secondary mb-0">No enrolment data available</p>
                     <?php else :
-                        $cW = 400; $cH = 180;
-                        $mL = 40; $mR = 5; $mT = 16; $mB = 34;
+                        $cW = 400;
+                        $cH = 180;
+                        $mL = 40;
+                        $mR = 5;
+                        $mT = 16;
+                        $mB = 34;
                         $svgW = $cW + $mL + $mR;
                         $svgH = $cH + $mT + $mB;
                         $barCount = count($enrolmentValues);
@@ -269,13 +273,13 @@ $recentClasses = $db->query("
                         $barW = $barGroupW * 0.6;
                         $barPad = ($barGroupW - $barW) / 2;
                         $totalEnrolment = array_sum($enrolmentValues);
-                    ?>
+                        ?>
                     <svg viewBox="0 0 <?= $svgW ?> <?= $svgH ?>" class="w-100"
                          role="img" aria-label="Bar chart of class enrolment over the past 12 months. Total: <?= number_format($totalEnrolment) ?> enrolments.">
                         <?php for ($g = 0; $g <= 4; $g++) :
                             $yVal = ($enrolmentNiceMax / 4) * $g;
                             $yPos = $mT + $cH - ($cH * ($yVal / $enrolmentNiceMax));
-                        ?>
+                            ?>
                             <line x1="<?= $mL ?>" y1="<?= $yPos ?>"
                                   x2="<?= $mL + $cW ?>" y2="<?= $yPos ?>"
                                   stroke="currentColor" stroke-opacity="0.1" />
@@ -291,7 +295,7 @@ $recentClasses = $db->query("
                             $y = $mT + $cH - $barH;
                             $monthLabel = date('M', strtotime($enrolmentMonths[$idx] . '-01'));
                             $isCurrentMonth = ($enrolmentMonths[$idx] === date('Y-m'));
-                        ?>
+                            ?>
                             <rect x="<?= $x ?>" y="<?= $y ?>"
                                   width="<?= $barW ?>" height="<?= max($barH, 0) ?>"
                                   fill="var(--bs-primary)" opacity="<?= $isCurrentMonth ? '0.9' : '0.6' ?>" rx="2" />

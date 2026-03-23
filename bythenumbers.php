@@ -72,7 +72,7 @@ $audiencesList = $db->query("
 ")->fetchAll();
 
 $partnersList = $db->query("
-    SELECT p.name, COUNT(c.CourseID) as course_count
+    SELECT p.id, p.name, COUNT(c.CourseID) as course_count
     FROM partners p
     LEFT JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active'
     WHERE p.status = 'active' AND p.name != 'Unknown'
@@ -123,7 +123,7 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Corporate Learning — Presentation</title>
+    <title>PSA Corporate Learning — Presentation</title>
     <link href="<?= $base ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= $base ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <style>
@@ -281,28 +281,36 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
             margin-top: 0.25rem;
         }
 
-        /* --- Team pills --- */
-        .team-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.75rem;
+        /* --- Team cards --- */
+        .team-card {
             background: var(--slide-bg);
             border: 1px solid rgba(128,128,128,0.1);
-            border-radius: 50px;
-            padding: 1rem 1.75rem;
-            box-shadow: var(--shadow-sm);
-            white-space: nowrap;
+            border-radius: 16px;
+            padding: 1.5rem 2rem;
+            box-shadow: var(--shadow-md);
+            text-align: center;
+            min-width: 160px;
         }
 
-        .team-pill-count {
-            font-size: 1.5rem;
-            font-weight: 700;
+        .team-card-count {
+            font-size: 2.8rem;
+            font-weight: 800;
+            line-height: 1;
             color: var(--accent);
         }
 
-        .team-pill-name {
+        .team-card-suffix {
             font-size: 1rem;
+            font-weight: 400;
+            color: var(--text-muted);
+            margin-left: 0.2em;
+        }
+
+        .team-card-name {
+            font-size: 1.15rem;
+            font-weight: 600;
             color: var(--text-primary);
+            margin-top: 0.5rem;
         }
 
         /* --- List cards --- */
@@ -438,6 +446,11 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
             background: var(--accent-light);
         }
 
+        a.word-cloud-item {
+            text-decoration: none;
+            color: inherit;
+        }
+
         .word-cloud-label {
             font-weight: 600;
             color: var(--text-primary);
@@ -459,7 +472,7 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
 <section class="slide">
     <div class="slide-inner text-center">
         <div class="reveal">
-            <p class="hero-title">Corporate Learning</p>
+            <p class="hero-title">PSA Corporate Learning</p>
         </div>
         <div class="reveal reveal-delay-2">
             <p class="hero-subtitle">By the numbers</p>
@@ -522,14 +535,16 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
             <p class="slide-title">Our Teams</p>
             <p class="slide-subtitle"><?= number_format($teamPeopleCount) ?> team members across <?= $teamCount ?> teams</p>
         </div>
-        <div class="d-flex flex-wrap gap-3 justify-content-center">
+        <div class="d-flex flex-wrap gap-4 justify-content-center">
             <?php $delay = 0; foreach ($teamsList as $team) :
-                if ($team['id'] === 'ExecutiveDirector') continue;
+                if ($team['id'] === 'ExecutiveDirector') {
+                    continue;
+                }
                 $delay++;
-            ?>
-                <div class="team-pill reveal reveal-delay-<?= min($delay, 6) ?>">
-                    <span class="team-pill-count"><?= $team['member_count'] ?></span>
-                    <span class="team-pill-name"><?= htmlspecialchars($team['name']) ?></span>
+                ?>
+                <div class="team-card reveal reveal-delay-<?= min($delay, 6) ?>">
+                    <p class="team-card-count"><?= $team['member_count'] ?><span class="team-card-suffix">colleagues</span></p>
+                    <p class="team-card-name"><?= htmlspecialchars($team['name']) ?></p>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -540,28 +555,32 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
 <section class="slide">
     <div class="slide-inner">
         <div class="text-center mb-5 reveal">
-            <p class="slide-title">Enrolment</p>
-            <p class="slide-subtitle"><?= number_format($totalEnrolment) ?> enrolments in the last 12 months</p>
+            <p class="slide-title">Enrolment*</p>
+            <p class="slide-subtitle">These numbers are not 100% accurate but are decent ballpark numbers.</p>
         </div>
         <div class="chart-card reveal reveal-delay-2">
             <?php if ($totalEnrolment === 0) : ?>
                 <p class="text-center" style="color: var(--text-muted);">No enrolment data available</p>
             <?php else :
-                $cW = 860; $cH = 260;
-                $mL = 55; $mR = 10; $mT = 24; $mB = 40;
+                $cW = 860;
+                $cH = 260;
+                $mL = 55;
+                $mR = 10;
+                $mT = 24;
+                $mB = 40;
                 $svgW = $cW + $mL + $mR;
                 $svgH = $cH + $mT + $mB;
                 $barCount = count($enrolmentValues);
                 $barGroupW = $cW / $barCount;
                 $barW = $barGroupW * 0.55;
                 $barPad = ($barGroupW - $barW) / 2;
-            ?>
+                ?>
             <svg viewBox="0 0 <?= $svgW ?> <?= $svgH ?>" class="w-100" style="max-height: 340px;"
                  role="img" aria-label="Bar chart of class enrolment. Total: <?= number_format($totalEnrolment) ?>.">
                 <?php for ($g = 0; $g <= 4; $g++) :
                     $yVal = ($enrolmentNiceMax / 4) * $g;
                     $yPos = $mT + $cH - ($cH * ($yVal / $enrolmentNiceMax));
-                ?>
+                    ?>
                     <line x1="<?= $mL ?>" y1="<?= $yPos ?>"
                           x2="<?= $mL + $cW ?>" y2="<?= $yPos ?>"
                           stroke="currentColor" stroke-opacity="0.08" />
@@ -577,7 +596,7 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
                     $y = $mT + $cH - $barH;
                     $monthLabel = date('M', strtotime($enrolmentMonths[$idx] . '-01'));
                     $isCurrentMonth = ($enrolmentMonths[$idx] === date('Y-m'));
-                ?>
+                    ?>
                     <rect x="<?= $x ?>" y="<?= $y ?>"
                           width="<?= $barW ?>" height="<?= max($barH, 0) ?>"
                           fill="var(--accent, #4361ee)" opacity="<?= $isCurrentMonth ? '0.9' : '0.55' ?>" rx="4" />
@@ -625,11 +644,11 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
                 $ratio = $maxCount > 0 ? $topic['course_count'] / $maxCount : 0;
                 $size = round($minSize + ($maxSize - $minSize) * $ratio, 2);
                 $countSize = round($size * 0.55, 2);
-            ?>
-            <span class="word-cloud-item">
+                ?>
+            <a href="<?= $base ?>/courses.php?status[]=Active&amp;topics[]=<?= urlencode($topic['name']) ?>" class="word-cloud-item">
                 <span class="word-cloud-label" style="font-size: <?= $size ?>rem;"><?= htmlspecialchars($topic['name']) ?></span>
                 <span class="word-cloud-count" style="font-size: <?= $countSize ?>rem;"><?= $topic['course_count'] ?></span>
-            </span>
+            </a>
             <?php endforeach; ?>
         </div>
     </div>
@@ -651,11 +670,11 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
                 $ratio = $maxDM > 0 ? $dm['course_count'] / $maxDM : 0;
                 $size = round(1.2 + 2.5 * $ratio, 2);
                 $countSize = round($size * 0.55, 2);
-            ?>
-            <span class="word-cloud-item">
+                ?>
+            <a href="<?= $base ?>/courses.php?status[]=Active&amp;delivery[]=<?= urlencode($dm['name']) ?>" class="word-cloud-item">
                 <span class="word-cloud-label" style="font-size: <?= $size ?>rem;"><?= htmlspecialchars($dm['name']) ?></span>
                 <span class="word-cloud-count" style="font-size: <?= $countSize ?>rem;"><?= $dm['course_count'] ?></span>
-            </span>
+            </a>
             <?php endforeach; ?>
         </div>
     </div>
@@ -677,11 +696,11 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
                 $ratio = $maxAud > 0 ? $audience['course_count'] / $maxAud : 0;
                 $size = round(1.2 + 2.5 * $ratio, 2);
                 $countSize = round($size * 0.55, 2);
-            ?>
-            <span class="word-cloud-item">
+                ?>
+            <a href="<?= $base ?>/courses.php?status[]=Active&amp;audiences[]=<?= urlencode($audience['name']) ?>" class="word-cloud-item">
                 <span class="word-cloud-label" style="font-size: <?= $size ?>rem;"><?= htmlspecialchars($audience['name']) ?></span>
                 <span class="word-cloud-count" style="font-size: <?= $countSize ?>rem;"><?= $audience['course_count'] ?></span>
-            </span>
+            </a>
             <?php endforeach; ?>
         </div>
     </div>
@@ -703,13 +722,13 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
                 $ratio = $maxPartner > 0 ? $partner['course_count'] / $maxPartner : 0;
                 $size = round(1 + 2.2 * $ratio, 2);
                 $countSize = round($size * 0.55, 2);
-            ?>
-            <span class="word-cloud-item">
+                ?>
+            <a href="<?= $base ?>/courses.php?status[]=Active&amp;partners[]=<?= (int)$partner['id'] ?>" class="word-cloud-item">
                 <span class="word-cloud-label" style="font-size: <?= $size ?>rem;"><?= htmlspecialchars($partner['name']) ?></span>
                 <?php if ($partner['course_count'] > 0) : ?>
                 <span class="word-cloud-count" style="font-size: <?= $countSize ?>rem;"><?= $partner['course_count'] ?></span>
                 <?php endif; ?>
-            </span>
+            </a>
             <?php endforeach; ?>
         </div>
     </div>
@@ -731,11 +750,11 @@ $teamCount = count(array_filter($teamsList, fn($t) => $t['id'] !== 'ExecutiveDir
                 $ratio = $maxPlatform > 0 ? $platform['course_count'] / $maxPlatform : 0;
                 $size = round(1 + 2.2 * $ratio, 2);
                 $countSize = round($size * 0.55, 2);
-            ?>
-            <span class="word-cloud-item">
+                ?>
+            <a href="<?= $base ?>/courses.php?status[]=Active&amp;platforms[]=<?= urlencode($platform['name']) ?>" class="word-cloud-item">
                 <span class="word-cloud-label" style="font-size: <?= $size ?>rem;"><?= htmlspecialchars($platform['name']) ?></span>
                 <span class="word-cloud-count" style="font-size: <?= $countSize ?>rem;"><?= $platform['course_count'] ?></span>
-            </span>
+            </a>
             <?php endforeach; ?>
         </div>
     </div>
