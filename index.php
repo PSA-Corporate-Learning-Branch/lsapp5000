@@ -84,6 +84,33 @@ $platformsList = $db->query("
     ORDER BY course_count DESC, p.name
 ")->fetchAll();
 
+// Enrolment over time — last 12 months (including current month)
+$enrolmentRaw = $db->query("
+    SELECT strftime('%Y-%m', StartDate) as month,
+           SUM(COALESCE(Enrolled, 0)) as total_enrolled,
+           COUNT(*) as class_count
+    FROM classes
+    WHERE StartDate >= date('now', '-11 months', 'start of month')
+      AND StartDate < date('now', '+1 month', 'start of month')
+    GROUP BY strftime('%Y-%m', StartDate)
+    ORDER BY month
+")->fetchAll();
+
+$enrolmentByMonth = [];
+for ($i = -11; $i <= 0; $i++) {
+    $m = date('Y-m', strtotime("first day of $i months"));
+    $enrolmentByMonth[$m] = 0;
+}
+foreach ($enrolmentRaw as $row) {
+    if (isset($enrolmentByMonth[$row['month']])) {
+        $enrolmentByMonth[$row['month']] = (int)$row['total_enrolled'];
+    }
+}
+$enrolmentMonths = array_keys($enrolmentByMonth);
+$enrolmentValues = array_values($enrolmentByMonth);
+$enrolmentMax = max(1, max($enrolmentValues));
+$enrolmentNiceMax = ceil($enrolmentMax / 10) * 10;
+
 // Upcoming classes list (next 2 days, extending over weekends)
 $dayOfWeek = date('w');
 $daysToAdd = 2;
@@ -161,27 +188,143 @@ $recentClasses = $db->query("
             </div>
         
 
-    <!-- Topics / Courses+Classes+Audiences+Delivery / Upcoming Classes -->
-    <h2>Courses</h2>
+    <!-- Classes — Upcoming / Recent / Enrolment chart -->
+    <h2>Classes</h2>
     <div class="row g-3 mb-4">
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
-                <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-diagram-3-fill" aria-hidden="true"></i> Topics</h2>
+                <div class="card-header bg-success-subtle">
+                    <h2 class="h6 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Upcoming Classes</h2>
                 </div>
-                <div class="list-group list-group-flush">
-                    <?php foreach ($topicsList as $topic) : ?>
-                    <a href="<?= $base ?>/courses.php?topics[]=<?= urlencode($topic['name']) ?>"
-                       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-1">
-                        <span class="small"><?= htmlspecialchars($topic['name']) ?></span>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= $topic['course_count'] ?></span>
-                    </a>
-                    <?php endforeach; ?>
+                <div class="card-body">
+                    <?php if (empty($upcomingClasses)) : ?>
+                        <p class="text-body-secondary">No classes in the next few days</p>
+                    <?php else : ?>
+                        <div class="list-group list-group-flush">
+                            <?php foreach ($upcomingClasses as $class) : ?>
+                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h3 class="h6 mb-1"><?= htmlspecialchars($class['CourseName'] ?? 'Unknown Course') ?></h3>
+                                    <small class="text-body-secondary"><?= !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD' ?></small>
+                                </div>
+                                <small class="text-body-secondary">
+                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> <?= htmlspecialchars($class['VenueName'] ?: ($class['VenueCity'] ?: 'TBD')) ?>
+                                    <?php if (!empty($class['StartTime'])) : ?>
+                                        | <i class="bi bi-clock" aria-hidden="true"></i> <?= htmlspecialchars($class['StartTime']) ?>
+                                    <?php endif; ?>
+                                </small>
+                            </a>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
 
         <div class="col-lg-4 col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-info-subtle">
+                    <h2 class="h6 mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Classes (Last 7 Days)</h2>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($recentClasses)) : ?>
+                        <p class="text-body-secondary">No classes in the last 7 days</p>
+                    <?php else : ?>
+                        <div class="list-group list-group-flush">
+                            <?php foreach ($recentClasses as $class) : ?>
+                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h3 class="h6 mb-1"><?= htmlspecialchars($class['CourseName'] ?? 'Unknown Course') ?></h3>
+                                    <small class="text-body-secondary"><?= !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD' ?></small>
+                                </div>
+                                <small class="text-body-secondary">
+                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> <?= htmlspecialchars($class['VenueName'] ?: ($class['VenueCity'] ?: 'TBD')) ?>
+                                    <?php if (!empty($class['StartTime'])) : ?>
+                                        | <i class="bi bi-clock" aria-hidden="true"></i> <?= htmlspecialchars($class['StartTime']) ?>
+                                    <?php endif; ?>
+                                </small>
+                            </a>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 col-md-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h2 class="h6 mb-0"><i class="bi bi-graph-up" aria-hidden="true"></i> Enrolment — Last 12 Months</h2>
+                </div>
+                <div class="card-body">
+                    <?php if (array_sum($enrolmentValues) === 0) : ?>
+                        <p class="text-body-secondary mb-0">No enrolment data available</p>
+                    <?php else :
+                        $cW = 400; $cH = 180;
+                        $mL = 40; $mR = 5; $mT = 16; $mB = 34;
+                        $svgW = $cW + $mL + $mR;
+                        $svgH = $cH + $mT + $mB;
+                        $barCount = count($enrolmentValues);
+                        $barGroupW = $cW / $barCount;
+                        $barW = $barGroupW * 0.6;
+                        $barPad = ($barGroupW - $barW) / 2;
+                        $totalEnrolment = array_sum($enrolmentValues);
+                    ?>
+                    <svg viewBox="0 0 <?= $svgW ?> <?= $svgH ?>" class="w-100"
+                         role="img" aria-label="Bar chart of class enrolment over the past 12 months. Total: <?= number_format($totalEnrolment) ?> enrolments.">
+                        <?php for ($g = 0; $g <= 4; $g++) :
+                            $yVal = ($enrolmentNiceMax / 4) * $g;
+                            $yPos = $mT + $cH - ($cH * ($yVal / $enrolmentNiceMax));
+                        ?>
+                            <line x1="<?= $mL ?>" y1="<?= $yPos ?>"
+                                  x2="<?= $mL + $cW ?>" y2="<?= $yPos ?>"
+                                  stroke="currentColor" stroke-opacity="0.1" />
+                            <text x="<?= $mL - 4 ?>" y="<?= $yPos + 4 ?>"
+                                  text-anchor="end" fill="currentColor" font-size="10" opacity="0.5">
+                                <?= number_format($yVal) ?>
+                            </text>
+                        <?php endfor; ?>
+
+                        <?php foreach ($enrolmentValues as $idx => $val) :
+                            $barH = $enrolmentNiceMax > 0 ? ($val / $enrolmentNiceMax) * $cH : 0;
+                            $x = $mL + $idx * $barGroupW + $barPad;
+                            $y = $mT + $cH - $barH;
+                            $monthLabel = date('M', strtotime($enrolmentMonths[$idx] . '-01'));
+                            $isCurrentMonth = ($enrolmentMonths[$idx] === date('Y-m'));
+                        ?>
+                            <rect x="<?= $x ?>" y="<?= $y ?>"
+                                  width="<?= $barW ?>" height="<?= max($barH, 0) ?>"
+                                  fill="var(--bs-primary)" opacity="<?= $isCurrentMonth ? '0.9' : '0.6' ?>" rx="2" />
+                            <?php if ($val > 0) : ?>
+                            <text x="<?= $x + $barW / 2 ?>" y="<?= $y - 3 ?>"
+                                  text-anchor="middle" fill="currentColor" font-size="9" opacity="0.7">
+                                <?= number_format($val) ?>
+                            </text>
+                            <?php endif; ?>
+                            <text x="<?= $x + $barW / 2 ?>" y="<?= $mT + $cH + 12 ?>"
+                                  text-anchor="middle" fill="currentColor" font-size="9"
+                                  opacity="<?= $isCurrentMonth ? '0.9' : '0.5' ?>"
+                                  font-weight="<?= $isCurrentMonth ? 'bold' : 'normal' ?>">
+                                <?= substr($monthLabel, 0, 1) ?>
+                            </text>
+                            <?php if ($idx === 0 || date('Y', strtotime($enrolmentMonths[$idx] . '-01')) !== date('Y', strtotime($enrolmentMonths[$idx - 1] . '-01'))) : ?>
+                            <text x="<?= $x + $barW / 2 ?>" y="<?= $mT + $cH + 24 ?>"
+                                  text-anchor="middle" fill="currentColor" font-size="9" opacity="0.4">
+                                <?= date('Y', strtotime($enrolmentMonths[$idx] . '-01')) ?>
+                            </text>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </svg>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Topics / Courses+Classes+Audiences+Delivery -->
+    <h2>Courses</h2>
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6 col-md-6">
             <!-- Courses & Classes stats -->
             <div class="row g-2 mb-4">
                 <div class="col-6">
@@ -235,40 +378,28 @@ $recentClasses = $db->query("
             </div>
         </div>
 
-        <div class="col-lg-4 col-md-6">
+        <div class="col-lg-6 col-md-6">
             <div class="card h-100">
-                <div class="card-header bg-success-subtle">
-                    <h2 class="h6 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Upcoming Classes</h2>
+                <div class="card-header">
+                    <h2 class="h6 mb-0"><i class="bi bi-diagram-3-fill" aria-hidden="true"></i> Topics</h2>
                 </div>
-                <div class="card-body">
-                    <?php if (empty($upcomingClasses)) : ?>
-                        <p class="text-body-secondary">No classes in the next few days</p>
-                    <?php else : ?>
-                        <div class="list-group list-group-flush">
-                            <?php foreach ($upcomingClasses as $class) : ?>
-                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="list-group-item list-group-item-action">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <h3 class="h6 mb-1"><?= htmlspecialchars($class['CourseName'] ?? 'Unknown Course') ?></h3>
-                                    <small class="text-body-secondary"><?= !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD' ?></small>
-                                </div>
-                                <small class="text-body-secondary">
-                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> <?= htmlspecialchars($class['VenueName'] ?: ($class['VenueCity'] ?: 'TBD')) ?>
-                                    <?php if (!empty($class['StartTime'])) : ?>
-                                        | <i class="bi bi-clock" aria-hidden="true"></i> <?= htmlspecialchars($class['StartTime']) ?>
-                                    <?php endif; ?>
-                                </small>
-                            </a>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
+                <div class="list-group list-group-flush">
+                    <?php foreach ($topicsList as $topic) : ?>
+                    <a href="<?= $base ?>/courses.php?topics[]=<?= urlencode($topic['name']) ?>"
+                       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-1">
+                        <span class="small"><?= htmlspecialchars($topic['name']) ?></span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= $topic['course_count'] ?></span>
+                    </a>
+                    <?php endforeach; ?>
                 </div>
             </div>
         </div>
+
     </div>
 
-    <!-- Partners / Platforms / Recent Classes — three-up -->
+    <!-- Partners / Platforms — two-up -->
     <div class="row g-3">
-        <div class="col-lg-4 col-md-6">
+        <div class="col-lg-6 col-md-6">
             <div class="card h-100">
                 <div class="card-header">
                     <h2 class="h6 mb-0"><i class="bi bi-building" aria-hidden="true"></i> Partners <span class="text-body-secondary fw-normal">(<?= count($partnersList) ?>)</span></h2>
@@ -287,7 +418,7 @@ $recentClasses = $db->query("
             </div>
         </div>
 
-        <div class="col-lg-4 col-md-6">
+        <div class="col-lg-6 col-md-6">
             <div class="card h-100">
                 <div class="card-header">
                     <h2 class="h6 mb-0"><i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> Platforms <span class="text-body-secondary fw-normal">(<?= count($platformsList) ?>)</span></h2>
@@ -306,35 +437,6 @@ $recentClasses = $db->query("
             </div>
         </div>
 
-        <div class="col-lg-4 col-md-6">
-            <div class="card h-100">
-                <div class="card-header bg-info-subtle">
-                    <h2 class="h6 mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Classes (Last 7 Days)</h2>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($recentClasses)) : ?>
-                        <p class="text-body-secondary">No classes in the last 7 days</p>
-                    <?php else : ?>
-                        <div class="list-group list-group-flush">
-                            <?php foreach ($recentClasses as $class) : ?>
-                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="list-group-item list-group-item-action">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <h3 class="h6 mb-1"><?= htmlspecialchars($class['CourseName'] ?? 'Unknown Course') ?></h3>
-                                    <small class="text-body-secondary"><?= !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD' ?></small>
-                                </div>
-                                <small class="text-body-secondary">
-                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> <?= htmlspecialchars($class['VenueName'] ?: ($class['VenueCity'] ?: 'TBD')) ?>
-                                    <?php if (!empty($class['StartTime'])) : ?>
-                                        | <i class="bi bi-clock" aria-hidden="true"></i> <?= htmlspecialchars($class['StartTime']) ?>
-                                    <?php endif; ?>
-                                </small>
-                            </a>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
     </div>
 </div>
 
