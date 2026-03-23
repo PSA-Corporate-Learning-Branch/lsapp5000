@@ -101,6 +101,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
    - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
    - `runtime_guard.php`: CLI-only enforcement for backend scripts
+   - `text_sanitizer.php`: Normalizes Word/Outlook paste artifacts (smart quotes, em dashes, zero-width chars, non-breaking spaces)
 
 ### Database Schema
 
@@ -325,3 +326,4 @@ All database changes are automatically logged via SQLite triggers on business ta
 - Do **NOT** use Javascript for anything. Anything at all. If you **MUST** use Javascript to accomplish the task, clearly explain why.
 - Use Bootstrtap 5.3+ paying special attention to use -subtle class variations and avoid bg-light classes that do not support color modes.
 - **Audit triggers must be updated with schema changes.** When adding, renaming, or removing columns on any table that has audit triggers, update the corresponding triggers in `database/schema.sql`, `tests/setup.sql`, and create a migration script to drop/recreate them on existing databases. The triggers use explicit `json_object()` column lists — new columns are silently missed otherwise.
+- **Use `sanitizeText()` on all user-supplied text** before storing to the database. This normalizes Word/Outlook paste artifacts (smart quotes, em dashes, zero-width characters, non-breaking spaces). Apply to human-readable text fields (names, descriptions, notes, comments). Keep `trim()` for URLs, emails, codes, IDs, and other structured values that should not have character normalization. The function is auto-loaded via `includes/config.php`.

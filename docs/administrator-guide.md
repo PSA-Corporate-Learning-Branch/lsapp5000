@@ -526,6 +526,10 @@ ORDER BY courses DESC;
 - Try broader search terms
 - Clear filters and try again
 
+### Pasting from Word/Outlook
+
+Text pasted from Microsoft Word or Outlook is automatically cleaned when saved. The system normalizes smart quotes ("curly quotes") to straight quotes, em dashes to hyphens, and removes invisible characters that can cause display or search issues. You do not need to do anything special — just paste and save as normal.
+
 ### Data Sync Issues
 
 - Verify file format matches expected structure

@@ -342,6 +342,7 @@ podman exec -it <container_name> sqlite3 /var/www/data/course_management.db ".ta
 - Avoid `bg-light` classes (don't support color modes)
 - Use PDO with prepared statements for all database queries
 - Escape all output with `htmlspecialchars()`
+- Use `sanitizeText()` on all user-supplied text before storing (normalizes Word/Outlook paste artifacts — smart quotes, em dashes, non-breaking spaces, zero-width chars). Use `trim()` for URLs, emails, and structured values
 
 ### File Organization
 
