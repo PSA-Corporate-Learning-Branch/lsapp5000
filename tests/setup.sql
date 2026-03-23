@@ -53,62 +53,65 @@ CREATE TABLE venues (
 CREATE TABLE topics (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
+    description TEXT,
     slug TEXT,
     display_order INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Populate topics
-INSERT INTO topics (id, name, slug, display_order) VALUES
-(1, 'Being a Public Service Employee', 'being-a-public-service-employee', 0),
-(2, 'Communication and Facilitation', 'communication-and-facilitation', 10),
-(3, 'Equity, Diversity and Inclusion', 'equity-diversity-and-inclusion', 20),
-(4, 'Ethics and Integrity', 'ethics-and-integrity', 30),
-(5, 'Finance and Accounting', 'finance-and-accounting', 40),
-(6, 'Health, Safety and Well-Being', 'health-safety-and-well-being', 50),
-(8, 'Human Resources Management', 'human-resources-management', 60),
-(9, 'IT and Digital', 'it-and-digital', 70),
-(10, 'Indigenous Learning', 'indigenous-learning', 80),
-(11, 'Information Management', 'information-management', 90),
-(12, 'Innovation', 'innovation', 100),
-(13, 'Leadership', 'leadership', 110),
-(14, 'Policy and Regulation', 'policy-and-regulation', 120),
-(15, 'Procurement and Contract Management', 'procurement-and-contract-management', 130),
-(16, 'Project Management', 'project-management', 140),
-(17, 'Respectful Workplaces', 'respectful-workplaces', 150);
+INSERT INTO topics (id, name, description, slug, display_order) VALUES
+(1, 'Being a Public Service Employee', 'Unique to the public service or public service context. Might not be found outside of the PS. Might address our responsibilities & expectations as BCPS employees.', 'being-a-public-service-employee', 0),
+(2, 'Communication and Facilitation', 'Skills and techniques for effective communication, presentation, and facilitation in the workplace.', 'communication-and-facilitation', 10),
+(3, 'Equity, Diversity and Inclusion', 'Equity, diversity, accessibility, anti-racism, and inclusion. Does not include courses where Indigenous learning is the primary focus.', 'equity-diversity-and-inclusion', 20),
+(4, 'Ethics and Integrity', 'Conceptual approach to ethical principles, practices, and procedures.', 'ethics-and-integrity', 30),
+(5, 'Finance and Accounting', 'The recording and summarizing of business and financial transactions including analyzing, forecasting, verifying, and reporting the results.', 'finance-and-accounting', 40),
+(6, 'Health, Safety and Well-Being', 'The legislative, contractual, and operational requirements around safety and health, as well as our overall physical, mental and social well-being.', 'health-safety-and-well-being', 50),
+(8, 'Human Resources Management', 'Day-to-day management of operational and administrative aspects of HR such as managing and processing STIIP, Time & Leave, performance development, labour relations, etc.', 'human-resources-management', 60),
+(9, 'IT and Digital', 'Digital ways of working in the BCPS including how to use and work with tech tools.', 'it-and-digital', 70),
+(10, 'Indigenous Learning', 'Supports government commitments to reconciliation.', 'indigenous-learning', 80),
+(11, 'Information Management', 'Modernized information use and management in the BC public service context. Familiarizing yourself with the integrated legislation and policy surrounding information management.', 'information-management', 90),
+(12, 'Innovation', 'Learning that promotes innovative ways of working in the BCPS.', 'innovation', 100),
+(13, 'Leadership', 'Fosters the desired organizational culture within the BCPS, including practicing leadership skills regardless of position.', 'leadership', 110),
+(14, 'Policy and Regulation', 'How to write, develop, and implement policy and key government documents such as briefing notes, business cases, and treasury board and cabinet operation submissions.', 'policy-and-regulation', 120),
+(15, 'Procurement and Contract Management', 'Legislative requirements and conceptual approach to procurement and contract management principles, practices, and procedures.', 'procurement-and-contract-management', 130),
+(16, 'Project Management', 'Design, communication, execution, and evaluation of projects, including Agile, Lean and Change Management.', 'project-management', 140),
+(17, 'Respectful Workplaces', 'Creating and maintaining respectful, inclusive, and psychologically safe workplace environments.', 'respectful-workplaces', 150);
 
 -- Audiences lookup table
 CREATE TABLE audiences (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
+    description TEXT,
     slug TEXT,
     display_order INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Populate audiences
-INSERT INTO audiences (id, name, slug, display_order) VALUES
-(1, 'All Employees', 'all-employees', 0),
-(2, 'Executive', 'executive', 10),
-(4, 'People Leaders', 'people-leaders', 20),
-(6, 'Senior Leaders', 'senior-leaders', 30);
+INSERT INTO audiences (id, name, description, slug, display_order) VALUES
+(1, 'All Employees', 'All BCPS employees (whether they supervise or not).', 'all-employees', 0),
+(2, 'Executive', 'ADMs, DMs, Executive Leads.', 'executive', 10),
+(4, 'People Leaders', 'Any BCPS member with direct reports.', 'people-leaders', 20),
+(6, 'Senior Leaders', 'Directors, Bands 4-6.', 'senior-leaders', 30);
 
 -- Delivery Methods lookup table
 CREATE TABLE delivery_methods (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
+    description TEXT,
     slug TEXT,
     display_order INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Populate delivery methods
-INSERT INTO delivery_methods (id, name, slug, display_order) VALUES
-(1, 'Blended', 'blended', 0),
-(3, 'Classroom', 'classroom', 10),
-(4, 'Curated Pathway', 'curated-pathway', 20),
-(5, 'Webinar', 'webinar', 30),
-(6, 'eLearning', 'elearning', 40);
+INSERT INTO delivery_methods (id, name, description, slug, display_order) VALUES
+(1, 'Blended', 'An offering with any combination of self-paced learning plus live virtual or classroom sessions.', 'blended', 0),
+(3, 'Classroom', 'Learning that takes place in a physical location with in-person presence required.', 'classroom', 10),
+(4, 'Curated Pathway', 'These eLearning items step you through to a specific learning goal with a collection of readings, courses, activities and media chosen by BC Public Service subject-matter experts.', 'curated-pathway', 20),
+(5, 'Webinar', 'A live presentation that includes interaction with learners via Q & As, polls, or other engagement techniques.', 'webinar', 30),
+(6, 'eLearning', 'Broadly refers to all formal online learning. This includes live sessions and self-paced courses.', 'elearning', 40);
 
 -- Courses table
 CREATE TABLE courses (
@@ -746,14 +749,14 @@ CREATE INDEX IF NOT EXISTS idx_reviews_resource_type ON resource_reviews(resourc
 CREATE TRIGGER audit_topics_ins AFTER INSERT ON topics BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('topics.inserted', 'topics', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order));
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'display_order', NEW.display_order));
 END;
 CREATE TRIGGER audit_topics_upd AFTER UPDATE ON topics BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('topics.updated', 'topics', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'name', OLD.name, 'slug', OLD.slug, 'display_order', OLD.display_order),
-            json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order)));
+            json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description, 'slug', OLD.slug, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'display_order', NEW.display_order)));
 END;
 CREATE TRIGGER audit_topics_del AFTER DELETE ON topics BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -765,14 +768,14 @@ END;
 CREATE TRIGGER audit_audiences_ins AFTER INSERT ON audiences BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('audiences.inserted', 'audiences', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order));
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'display_order', NEW.display_order));
 END;
 CREATE TRIGGER audit_audiences_upd AFTER UPDATE ON audiences BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('audiences.updated', 'audiences', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'name', OLD.name, 'slug', OLD.slug, 'display_order', OLD.display_order),
-            json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order)));
+            json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description, 'slug', OLD.slug, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'display_order', NEW.display_order)));
 END;
 CREATE TRIGGER audit_audiences_del AFTER DELETE ON audiences BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -784,14 +787,14 @@ END;
 CREATE TRIGGER audit_delivery_methods_ins AFTER INSERT ON delivery_methods BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('delivery_methods.inserted', 'delivery_methods', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order));
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'display_order', NEW.display_order));
 END;
 CREATE TRIGGER audit_delivery_methods_upd AFTER UPDATE ON delivery_methods BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('delivery_methods.updated', 'delivery_methods', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'name', OLD.name, 'slug', OLD.slug, 'display_order', OLD.display_order),
-            json_object('id', NEW.id, 'name', NEW.name, 'slug', NEW.slug, 'display_order', NEW.display_order)));
+            json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description, 'slug', OLD.slug, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'display_order', NEW.display_order)));
 END;
 CREATE TRIGGER audit_delivery_methods_del AFTER DELETE ON delivery_methods BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
