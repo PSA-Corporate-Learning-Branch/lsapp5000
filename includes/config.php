@@ -183,6 +183,33 @@ if (!defined('NEWSLETTER_DB_PATH')) {
 }
 
 /**
+ * LEARNING_INVENTORY_DB_PATH: Full path to the learning inventory SQLite database
+ *
+ * Stores file metadata for the /Learning folder on the production server.
+ * Kept separate from the main database as it holds 200K+ rows of file data.
+ */
+if (!defined('LEARNING_INVENTORY_DB_PATH')) {
+    define('LEARNING_INVENTORY_DB_PATH', normalizePath(STORAGE_DIR . 'learning_inventory.db'));
+}
+
+/**
+ * LEARNING_INVENTORY_SCAN_ROOT: Filesystem path to scan for the learning inventory
+ *
+ * Set in config.local.php on the production server:
+ *   define('LEARNING_INVENTORY_SCAN_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning');
+ */
+if (!defined('LEARNING_INVENTORY_SCAN_ROOT')) {
+    define('LEARNING_INVENTORY_SCAN_ROOT', '');
+}
+
+/**
+ * LEARNING_INVENTORY_BASE_URL: Public URL prefix for files in the learning folder
+ */
+if (!defined('LEARNING_INVENTORY_BASE_URL')) {
+    define('LEARNING_INVENTORY_BASE_URL', 'https://gww.bcpublicservice.gov.bc.ca/learning/');
+}
+
+/**
  * IMPORT_DATA_DIR: Directory containing source CSV/JSON files for initial database import
  *
  * This is typically within the project directory and contains the seed data.
