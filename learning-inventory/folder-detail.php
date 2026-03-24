@@ -1,0 +1,298 @@
+<?php
+
+/**
+ * Learning Folder Inventory — Folder Detail
+ *
+ * Drill-down view showing subdirectories and files within a specific folder.
+ */
+
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/learning_inventory_db.php';
+
+requireAuth(true);
+
+$base = APP_BASE_PATH;
+$liDb = getLearningInventoryDb();
+$baseUrl = LEARNING_INVENTORY_BASE_URL;
+$scanRoot = LEARNING_INVENTORY_SCAN_ROOT ?: 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
+
+/**
+ * Format bytes to human-readable size.
+ */
+function formatSizeHuman(int $bytes): string
+{
+    if ($bytes >= 1073741824) {
+        return number_format($bytes / 1073741824, 1) . ' GB';
+    }
+    if ($bytes >= 1048576) {
+        return number_format($bytes / 1048576, 1) . ' MB';
+    }
+    if ($bytes >= 1024) {
+        return number_format($bytes / 1024, 1) . ' KB';
+    }
+    return $bytes . ' B';
+}
+
+$path = trim($_GET['path'] ?? '');
+if ($path === '') {
+    header('Location: ' . $base . '/learning-inventory/');
+    exit;
+}
+
+// Normalize scan root for matching
+$normalizedRoot = rtrim(str_replace('\\', '/', $scanRoot), '/');
+
+// Build the full directory path pattern for this folder
+// If path is just a root folder name (e.g., "learning"), match on root_folder
+// If path contains slashes, it's a deeper directory path
+$isRootFolder = (strpos($path, '/') === false && strpos($path, '\\') === false);
+
+if ($isRootFolder) {
+    // Top-level folder view — show subdirectories and files
+    $dirPrefix = $normalizedRoot . '/' . $path;
+
+    // Get total stats for this folder
+    $totals = $liDb->prepare("SELECT COUNT(*) as files, SUM(size_bytes) as bytes FROM files WHERE root_folder = ?");
+    $totals->execute([$path]);
+    $totals = $totals->fetch();
+
+    // Get subdirectories (one level down)
+    // Group by the next directory segment after the root folder
+    $subdirsStmt = $liDb->prepare("
+        SELECT
+            CASE
+                WHEN replace(replace(directory, ?, ''), '\\', '/') LIKE '/%/%'
+                THEN substr(
+                    replace(replace(directory, ?, ''), '\\', '/'),
+                    2,
+                    instr(substr(replace(replace(directory, ?, ''), '\\', '/'), 2), '/') - 1
+                )
+                ELSE replace(replace(replace(directory, ?, ''), '\\', '/'), '/', '')
+            END AS subfolder,
+            COUNT(*) AS file_count,
+            SUM(size_bytes) AS total_size_bytes
+        FROM files
+        WHERE root_folder = ?
+          AND directory != ?
+        GROUP BY subfolder
+        HAVING subfolder != ''
+        ORDER BY total_size_bytes DESC
+    ");
+    $subdirsStmt->execute([$dirPrefix, $dirPrefix, $dirPrefix, $dirPrefix, $path, $dirPrefix]);
+    $subdirs = $subdirsStmt->fetchAll();
+
+    // Get files directly in this folder (not in subdirectories)
+    $normalizedDirPrefix = str_replace('/', '\\', $dirPrefix);
+    $filesStmt = $liDb->prepare("
+        SELECT * FROM files
+        WHERE root_folder = ?
+          AND (directory = ? OR directory = ?)
+        ORDER BY size_bytes DESC
+        LIMIT 200
+    ");
+    $filesStmt->execute([$path, $dirPrefix, $normalizedDirPrefix]);
+    $directFiles = $filesStmt->fetchAll();
+
+    // Extension breakdown for this folder
+    $extBreakdown = $liDb->prepare("
+        SELECT extension, COUNT(*) as file_count, SUM(size_bytes) as total_size_bytes
+        FROM files WHERE root_folder = ?
+        GROUP BY extension ORDER BY total_size_bytes DESC LIMIT 15
+    ");
+    $extBreakdown->execute([$path]);
+    $extensions = $extBreakdown->fetchAll();
+
+    // Dead tech count for this folder
+    $deadTech = $liDb->prepare("SELECT COUNT(*) as files, SUM(size_bytes) as bytes FROM files WHERE root_folder = ? AND is_dead_tech = 1");
+    $deadTech->execute([$path]);
+    $deadTech = $deadTech->fetch();
+} else {
+    // Deeper folder — redirect to files.php with folder filter for now
+    header('Location: ' . $base . '/learning-inventory/files.php?folder=' . urlencode($path));
+    exit;
+}
+
+$page_title = htmlspecialchars($path) . ' — Learning Inventory';
+include __DIR__ . '/../includes/header.php';
+?>
+
+<style>
+.collapse-horizontal { transition: none !important; }
+#mainContent { transition: none !important; }
+@media (max-width: 768px) {
+    #filterSidebar { position: fixed; top: 0; left: 0; height: 100vh; z-index: 1050; width: 300px !important; }
+    #mainContent { margin-left: 0 !important; width: 100% !important; }
+}
+.size-bar { display: inline-block; height: 10px; border-radius: 2px; vertical-align: middle; }
+</style>
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
+
+            <h2 class="h5 mb-3">Navigation</h2>
+            <div class="list-group mb-4">
+                <a href="<?= $base ?>/learning-inventory/" class="list-group-item list-group-item-action">
+                    <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i> Dashboard
+                </a>
+                <a href="<?= $base ?>/learning-inventory/files.php" class="list-group-item list-group-item-action">
+                    <i class="bi bi-file-earmark me-1" aria-hidden="true"></i> Browse Files
+                </a>
+            </div>
+
+            <!-- Folder stats -->
+            <h2 class="h6 mb-3">Folder Summary</h2>
+            <ul class="list-unstyled small text-body-secondary mb-4">
+                <li class="mb-1"><strong><?= number_format($totals['files']) ?></strong> files</li>
+                <li class="mb-1"><strong><?= formatSizeHuman($totals['bytes']) ?></strong> total size</li>
+                <li class="mb-1"><strong><?= count($subdirs) ?></strong> subdirectories</li>
+                <?php if ($deadTech['files'] > 0) : ?>
+                <li class="mb-1">
+                    <span class="badge bg-warning-subtle text-warning-emphasis"><?= number_format($deadTech['files']) ?> dead tech files</span>
+                    (<?= formatSizeHuman($deadTech['bytes']) ?>)
+                </li>
+                <?php endif; ?>
+            </ul>
+
+            <!-- Extension breakdown -->
+            <?php if (!empty($extensions)) : ?>
+            <h2 class="h6 mb-3">File Types</h2>
+            <ul class="list-unstyled small">
+                <?php foreach ($extensions as $ext) : ?>
+                <li class="d-flex justify-content-between mb-1">
+                    <span>
+                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= urlencode($path) ?>&extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">
+                            <code><?= htmlspecialchars($ext['extension'] ?: '(none)') ?></code>
+                        </a>
+                        <span class="text-body-secondary">(<?= $ext['file_count'] ?>)</span>
+                    </span>
+                    <span class="text-body-secondary"><?= formatSizeHuman($ext['total_size_bytes']) ?></span>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+            <?php endif; ?>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col p-4" id="mainContent">
+            <!-- Header -->
+            <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
+                <div class="d-flex align-items-center">
+                    <button class="btn btn-outline-secondary me-3" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                            aria-expanded="true" aria-controls="filterSidebar">
+                        <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                    </button>
+                    <div>
+                        <nav aria-label="Breadcrumb">
+                            <ol class="breadcrumb mb-1">
+                                <li class="breadcrumb-item"><a href="<?= $base ?>/learning-inventory/">Inventory</a></li>
+                                <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($path) ?></li>
+                            </ol>
+                        </nav>
+                        <h1 class="mb-0"><i class="bi bi-folder me-2" aria-hidden="true"></i><?= htmlspecialchars($path) ?></h1>
+                        <p class="text-body-secondary mb-0 mt-1">
+                            <?= number_format($totals['files']) ?> files &middot; <?= formatSizeHuman($totals['bytes']) ?>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Subdirectories -->
+            <?php if (!empty($subdirs)) : ?>
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Subdirectories (<?= count($subdirs) ?>)</h2>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-3">Folder</th>
+                                    <th class="text-end">Files</th>
+                                    <th class="text-end">Size</th>
+                                    <th style="width: 25%;"><span class="visually-hidden">Size bar</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php
+                                $maxSubdirSize = $subdirs ? max(array_column($subdirs, 'total_size_bytes')) : 1;
+                                foreach ($subdirs as $sub) :
+                                    $barPct = $maxSubdirSize > 0 ? ($sub['total_size_bytes'] / $maxSubdirSize) * 100 : 0;
+                                ?>
+                                <tr>
+                                    <td class="ps-3">
+                                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= urlencode($path) ?>&search=<?= urlencode($sub['subfolder']) ?>" class="text-decoration-none">
+                                            <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($sub['subfolder']) ?>
+                                        </a>
+                                    </td>
+                                    <td class="text-end"><?= number_format($sub['file_count']) ?></td>
+                                    <td class="text-end text-nowrap"><?= formatSizeHuman($sub['total_size_bytes']) ?></td>
+                                    <td>
+                                        <span class="size-bar bg-primary-subtle" style="width: <?= number_format($barPct, 1) ?>%;"></span>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Direct files in this folder -->
+            <?php if (!empty($directFiles)) : ?>
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Files in Root (<?= count($directFiles) ?>)</h2>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-3">Name</th>
+                                    <th class="text-end">Size</th>
+                                    <th>Modified</th>
+                                    <th>Flags</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($directFiles as $file) : ?>
+                                <tr>
+                                    <td class="ps-3">
+                                        <?= htmlspecialchars($file['name']) ?>
+                                        <code class="small text-body-secondary ms-1"><?= htmlspecialchars($file['extension']) ?></code>
+                                    </td>
+                                    <td class="text-end text-nowrap"><?= formatSizeHuman($file['size_bytes']) ?></td>
+                                    <td class="small text-nowrap"><?= $file['modified_at'] ? date('M j, Y', strtotime($file['modified_at'])) : '—' ?></td>
+                                    <td>
+                                        <?php if ($file['is_dead_tech']) : ?>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis">dead tech</span>
+                                        <?php endif; ?>
+                                        <?php if ($file['is_junk']) : ?>
+                                            <span class="badge bg-secondary-subtle text-body-emphasis">junk</span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Link to full file list -->
+            <div class="mt-3 text-center">
+                <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= urlencode($path) ?>" class="btn btn-outline-primary">
+                    <i class="bi bi-list me-1" aria-hidden="true"></i> View all <?= number_format($totals['files']) ?> files in <?= htmlspecialchars($path) ?>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>

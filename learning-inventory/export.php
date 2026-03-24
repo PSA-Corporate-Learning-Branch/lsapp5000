@@ -1,0 +1,88 @@
+<?php
+
+/**
+ * Learning Folder Inventory — CSV Export
+ *
+ * Exports filtered file data as CSV. Accepts the same filter parameters as files.php.
+ */
+
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/learning_inventory_db.php';
+
+requireAuth(true);
+
+$liDb = getLearningInventoryDb();
+
+// ----- Filter parameters (same as files.php) -----
+$minSize = isset($_GET['min_size']) ? max(0, (int)$_GET['min_size']) : 0;
+$extension = trim($_GET['extension'] ?? '');
+$folder = trim($_GET['folder'] ?? '');
+$filter = trim($_GET['filter'] ?? '');
+$search = trim($_GET['search'] ?? '');
+
+$conditions = [];
+$params = [];
+
+if ($minSize > 0) {
+    $conditions[] = 'size_bytes >= :min_size';
+    $params[':min_size'] = $minSize;
+}
+if ($extension !== '') {
+    $conditions[] = 'extension = :extension';
+    $params[':extension'] = $extension;
+}
+if ($folder !== '') {
+    $conditions[] = 'root_folder = :folder';
+    $params[':folder'] = $folder;
+}
+if ($filter === 'junk') {
+    $conditions[] = 'is_junk = 1';
+} elseif ($filter === 'dead_tech') {
+    $conditions[] = 'is_dead_tech = 1';
+}
+if ($search !== '') {
+    $conditions[] = 'name LIKE :search';
+    $params[':search'] = '%' . $search . '%';
+}
+
+$whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
+
+$stmt = $liDb->prepare("SELECT full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, is_junk, is_dead_tech FROM files $whereClause ORDER BY size_bytes DESC");
+$stmt->execute($params);
+
+// Build filename
+$parts = ['learning-inventory'];
+if ($folder) {
+    $parts[] = $folder;
+}
+if ($filter) {
+    $parts[] = $filter;
+}
+$filename = implode('-', $parts) . '-' . date('Y-m-d') . '.csv';
+
+header('Content-Type: text/csv; charset=utf-8');
+header('Content-Disposition: attachment; filename="' . $filename . '"');
+
+$out = fopen('php://output', 'w');
+// UTF-8 BOM for Excel
+fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+fputcsv($out, ['Full Path', 'Directory', 'Name', 'Extension', 'Size (bytes)', 'Created', 'Modified', 'Accessed', 'Root Folder', 'Junk', 'Dead Tech'], ',', '"', '');
+
+while ($row = $stmt->fetch()) {
+    fputcsv($out, [
+        $row['full_path'],
+        $row['directory'],
+        $row['name'],
+        $row['extension'],
+        $row['size_bytes'],
+        $row['created_at'],
+        $row['modified_at'],
+        $row['accessed_at'],
+        $row['root_folder'],
+        $row['is_junk'] ? 'Yes' : '',
+        $row['is_dead_tech'] ? 'Yes' : '',
+    ], ',', '"', '');
+}
+
+fclose($out);

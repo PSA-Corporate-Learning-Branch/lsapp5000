@@ -1,0 +1,376 @@
+<?php
+
+/**
+ * Learning Folder Inventory — File Browser
+ *
+ * Filterable, paginated file listing. Replaces the old kepler-large-file-finder.php.
+ */
+
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/learning_inventory_db.php';
+
+requireAuth(true);
+
+$base = APP_BASE_PATH;
+$liDb = getLearningInventoryDb();
+$baseUrl = LEARNING_INVENTORY_BASE_URL;
+$scanRoot = LEARNING_INVENTORY_SCAN_ROOT ?: 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
+
+/**
+ * Format bytes to human-readable size.
+ */
+function formatSizeHuman(int $bytes): string
+{
+    if ($bytes >= 1073741824) {
+        return number_format($bytes / 1073741824, 1) . ' GB';
+    }
+    if ($bytes >= 1048576) {
+        return number_format($bytes / 1048576, 1) . ' MB';
+    }
+    if ($bytes >= 1024) {
+        return number_format($bytes / 1024, 1) . ' KB';
+    }
+    return $bytes . ' B';
+}
+
+// ----- Filter parameters -----
+$minSize = isset($_GET['min_size']) ? max(0, (int)$_GET['min_size']) : 0;
+$extension = trim($_GET['extension'] ?? '');
+$folder = trim($_GET['folder'] ?? '');
+$filter = trim($_GET['filter'] ?? ''); // 'junk' or 'dead_tech'
+$search = trim($_GET['search'] ?? '');
+$sort = $_GET['sort'] ?? 'size_desc';
+$page = max(1, (int)($_GET['page'] ?? 1));
+$perPage = 50;
+
+// Preset size thresholds
+$sizePresets = [
+    0 => 'Any size',
+    1048576 => '1 MB+',
+    10485760 => '10 MB+',
+    52428800 => '50 MB+',
+    104857600 => '100 MB+',
+    524288000 => '500 MB+',
+    1073741824 => '1 GB+',
+];
+
+// Build query
+$conditions = [];
+$params = [];
+
+if ($minSize > 0) {
+    $conditions[] = 'f.size_bytes >= :min_size';
+    $params[':min_size'] = $minSize;
+}
+if ($extension !== '') {
+    $conditions[] = 'f.extension = :extension';
+    $params[':extension'] = $extension;
+}
+if ($folder !== '') {
+    $conditions[] = 'f.root_folder = :folder';
+    $params[':folder'] = $folder;
+}
+if ($filter === 'junk') {
+    $conditions[] = 'f.is_junk = 1';
+} elseif ($filter === 'dead_tech') {
+    $conditions[] = 'f.is_dead_tech = 1';
+}
+if ($search !== '') {
+    $conditions[] = 'f.name LIKE :search';
+    $params[':search'] = '%' . $search . '%';
+}
+
+$whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
+
+$orderBy = match ($sort) {
+    'name_asc' => 'f.name ASC',
+    'modified_desc' => 'f.modified_at DESC',
+    'modified_asc' => 'f.modified_at ASC',
+    'size_asc' => 'f.size_bytes ASC',
+    default => 'f.size_bytes DESC',
+};
+
+// Count total matching
+$countStmt = $liDb->prepare("SELECT COUNT(*) FROM files f $whereClause");
+$countStmt->execute($params);
+$totalResults = (int)$countStmt->fetchColumn();
+
+// Sum total size of matching
+$sumStmt = $liDb->prepare("SELECT COALESCE(SUM(f.size_bytes), 0) FROM files f $whereClause");
+$sumStmt->execute($params);
+$totalMatchingSize = (int)$sumStmt->fetchColumn();
+
+$totalPages = max(1, (int)ceil($totalResults / $perPage));
+$page = min($page, $totalPages);
+$offset = ($page - 1) * $perPage;
+
+$stmt = $liDb->prepare("SELECT f.* FROM files f $whereClause ORDER BY $orderBy LIMIT :limit OFFSET :offset");
+foreach ($params as $k => $v) {
+    $stmt->bindValue($k, $v);
+}
+$stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$stmt->execute();
+$files = $stmt->fetchAll();
+
+// Dropdown data
+$allExtensions = $liDb->query("SELECT extension FROM summary_by_extension ORDER BY total_size_bytes DESC")->fetchAll(PDO::FETCH_COLUMN);
+$allFolders = $liDb->query("SELECT root_folder FROM summary_by_folder ORDER BY total_size_bytes DESC")->fetchAll(PDO::FETCH_COLUMN);
+
+// Build current query string for pagination
+function buildQueryString(array $overrides = []): string
+{
+    $params = $_GET;
+    foreach ($overrides as $k => $v) {
+        if ($v === null || $v === '' || $v === 0) {
+            unset($params[$k]);
+        } else {
+            $params[$k] = $v;
+        }
+    }
+    unset($params['page']); // page is added by pagination links
+    return http_build_query($params);
+}
+
+/**
+ * Convert a full Windows path to a relative URL.
+ */
+function fileToUrl(string $fullPath, string $scanRoot, string $baseUrl): string
+{
+    $normalized = str_replace('\\', '/', $fullPath);
+    $normalizedRoot = rtrim(str_replace('\\', '/', $scanRoot), '/') . '/';
+    if (stripos($normalized, $normalizedRoot) === 0) {
+        $relative = substr($normalized, strlen($normalizedRoot));
+        return rtrim($baseUrl, '/') . '/' . $relative;
+    }
+    return '#';
+}
+
+$page_title = 'Browse Files — Learning Inventory';
+include __DIR__ . '/../includes/header.php';
+?>
+
+<style>
+.collapse-horizontal { transition: none !important; }
+#mainContent { transition: none !important; }
+@media (max-width: 768px) {
+    #filterSidebar { position: fixed; top: 0; left: 0; height: 100vh; z-index: 1050; width: 300px !important; }
+    #mainContent { margin-left: 0 !important; width: 100% !important; }
+}
+</style>
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
+
+            <h2 class="h5 mb-3">Navigation</h2>
+            <div class="list-group mb-4">
+                <a href="<?= $base ?>/learning-inventory/" class="list-group-item list-group-item-action">
+                    <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i> Dashboard
+                </a>
+                <a href="<?= $base ?>/learning-inventory/files.php" class="list-group-item list-group-item-action active">
+                    <i class="bi bi-file-earmark me-1" aria-hidden="true"></i> Browse Files
+                </a>
+            </div>
+
+            <h2 class="h5 mb-3">Filters</h2>
+            <form method="get">
+                <!-- Search -->
+                <div class="mb-3">
+                    <label for="search" class="form-label fw-semibold">File name</label>
+                    <input type="text" class="form-control" id="search" name="search"
+                           value="<?= htmlspecialchars($search) ?>" placeholder="Search filenames...">
+                </div>
+
+                <!-- Size threshold -->
+                <div class="mb-3">
+                    <label for="min_size" class="form-label fw-semibold">Minimum size</label>
+                    <select class="form-select" id="min_size" name="min_size">
+                        <?php foreach ($sizePresets as $val => $label) : ?>
+                        <option value="<?= $val ?>" <?= $minSize === $val ? 'selected' : '' ?>><?= $label ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <!-- Extension -->
+                <div class="mb-3">
+                    <label for="extension" class="form-label fw-semibold">File type</label>
+                    <select class="form-select" id="extension" name="extension">
+                        <option value="">All types</option>
+                        <?php foreach ($allExtensions as $ext) : ?>
+                        <option value="<?= htmlspecialchars($ext) ?>" <?= $extension === $ext ? 'selected' : '' ?>><?= htmlspecialchars($ext) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <!-- Folder -->
+                <div class="mb-3">
+                    <label for="folder" class="form-label fw-semibold">Root folder</label>
+                    <select class="form-select" id="folder" name="folder">
+                        <option value="">All folders</option>
+                        <?php foreach ($allFolders as $f) : ?>
+                        <option value="<?= htmlspecialchars($f) ?>" <?= $folder === $f ? 'selected' : '' ?>><?= htmlspecialchars($f) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <!-- Quick filters -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Category</label>
+                    <select class="form-select" name="filter">
+                        <option value="">All files</option>
+                        <option value="junk" <?= $filter === 'junk' ? 'selected' : '' ?>>Junk files only</option>
+                        <option value="dead_tech" <?= $filter === 'dead_tech' ? 'selected' : '' ?>>Dead technology only</option>
+                    </select>
+                </div>
+
+                <!-- Sort -->
+                <div class="mb-3">
+                    <label for="sort" class="form-label fw-semibold">Sort by</label>
+                    <select class="form-select" id="sort" name="sort">
+                        <option value="size_desc" <?= $sort === 'size_desc' ? 'selected' : '' ?>>Largest first</option>
+                        <option value="size_asc" <?= $sort === 'size_asc' ? 'selected' : '' ?>>Smallest first</option>
+                        <option value="modified_desc" <?= $sort === 'modified_desc' ? 'selected' : '' ?>>Newest modified</option>
+                        <option value="modified_asc" <?= $sort === 'modified_asc' ? 'selected' : '' ?>>Oldest modified</option>
+                        <option value="name_asc" <?= $sort === 'name_asc' ? 'selected' : '' ?>>Name A-Z</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
+                <a href="<?= $base ?>/learning-inventory/files.php" class="btn btn-outline-secondary w-100">Clear All</a>
+            </form>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col p-4" id="mainContent">
+            <!-- Header -->
+            <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <button class="btn btn-outline-secondary me-3" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                                aria-expanded="true" aria-controls="filterSidebar">
+                            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                        </button>
+                        <div>
+                            <h1 class="mb-2">Browse Files</h1>
+                            <p class="text-body-secondary mb-0">
+                                <?= number_format($totalResults) ?> file<?= $totalResults !== 1 ? 's' : '' ?>
+                                &middot; <?= formatSizeHuman($totalMatchingSize) ?> total
+                                <?php if ($filter === 'junk') : ?> &middot; <span class="badge bg-secondary-subtle text-body-emphasis">Junk files</span><?php endif; ?>
+                                <?php if ($filter === 'dead_tech') : ?> &middot; <span class="badge bg-warning-subtle text-warning-emphasis">Dead technology</span><?php endif; ?>
+                                <?php if ($extension) : ?> &middot; <code><?= htmlspecialchars($extension) ?></code><?php endif; ?>
+                                <?php if ($folder) : ?> &middot; <i class="bi bi-folder"></i> <?= htmlspecialchars($folder) ?><?php endif; ?>
+                            </p>
+                        </div>
+                    </div>
+                    <div>
+                        <a href="<?= $base ?>/learning-inventory/export.php?<?= buildQueryString() ?>" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Table -->
+            <div class="card mt-3">
+                <div class="card-body p-0">
+                    <?php if (empty($files)) : ?>
+                        <div class="text-center text-body-secondary py-5">
+                            <i class="bi bi-search fs-1 d-block mb-3" aria-hidden="true"></i>
+                            <p class="mb-0">No files match the current filters.</p>
+                        </div>
+                    <?php else : ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-3">Name</th>
+                                    <th>Folder</th>
+                                    <th class="text-end">Size</th>
+                                    <th>Modified</th>
+                                    <th>Flags</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($files as $file) :
+                                    $url = fileToUrl($file['full_path'], $scanRoot, $baseUrl);
+                                ?>
+                                <tr>
+                                    <td class="ps-3">
+                                        <a href="<?= htmlspecialchars($url) ?>" target="_blank" rel="noopener" class="text-decoration-none" title="<?= htmlspecialchars($file['full_path']) ?>">
+                                            <?= htmlspecialchars($file['name']) ?>
+                                        </a>
+                                        <br><code class="small text-body-secondary"><?= htmlspecialchars($file['extension']) ?></code>
+                                    </td>
+                                    <td class="small">
+                                        <a href="<?= $base ?>/learning-inventory/folder-detail.php?path=<?= urlencode($file['root_folder']) ?>" class="text-decoration-none text-body-secondary">
+                                            <?= htmlspecialchars($file['root_folder']) ?>
+                                        </a>
+                                    </td>
+                                    <td class="text-end text-nowrap"><?= formatSizeHuman($file['size_bytes']) ?></td>
+                                    <td class="small text-nowrap"><?= $file['modified_at'] ? date('M j, Y', strtotime($file['modified_at'])) : '—' ?></td>
+                                    <td>
+                                        <?php if ($file['is_dead_tech']) : ?>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis">dead tech</span>
+                                        <?php endif; ?>
+                                        <?php if ($file['is_junk']) : ?>
+                                            <span class="badge bg-secondary-subtle text-body-emphasis">junk</span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
+                <?php if ($totalPages > 1) : ?>
+                <div class="card-footer">
+                    <nav aria-label="File list pagination">
+                        <ul class="pagination pagination-sm justify-content-center mb-0">
+                            <?php if ($page > 1) : ?>
+                            <li class="page-item">
+                                <a class="page-link" href="?<?= buildQueryString() ?>&page=<?= $page - 1 ?>">Previous</a>
+                            </li>
+                            <?php endif; ?>
+
+                            <?php
+                            $startPage = max(1, $page - 3);
+                            $endPage = min($totalPages, $page + 3);
+                            if ($startPage > 1) : ?>
+                                <li class="page-item"><a class="page-link" href="?<?= buildQueryString() ?>&page=1">1</a></li>
+                                <?php if ($startPage > 2) : ?><li class="page-item disabled"><span class="page-link">&hellip;</span></li><?php endif; ?>
+                            <?php endif; ?>
+
+                            <?php for ($i = $startPage; $i <= $endPage; $i++) : ?>
+                            <li class="page-item <?= $i === $page ? 'active' : '' ?>">
+                                <a class="page-link" href="?<?= buildQueryString() ?>&page=<?= $i ?>"><?= $i ?></a>
+                            </li>
+                            <?php endfor; ?>
+
+                            <?php if ($endPage < $totalPages) : ?>
+                                <?php if ($endPage < $totalPages - 1) : ?><li class="page-item disabled"><span class="page-link">&hellip;</span></li><?php endif; ?>
+                                <li class="page-item"><a class="page-link" href="?<?= buildQueryString() ?>&page=<?= $totalPages ?>"><?= $totalPages ?></a></li>
+                            <?php endif; ?>
+
+                            <?php if ($page < $totalPages) : ?>
+                            <li class="page-item">
+                                <a class="page-link" href="?<?= buildQueryString() ?>&page=<?= $page + 1 ?>">Next</a>
+                            </li>
+                            <?php endif; ?>
+                        </ul>
+                    </nav>
+                    <p class="text-center text-body-secondary small mt-2 mb-0">
+                        Page <?= $page ?> of <?= number_format($totalPages) ?> (<?= number_format($totalResults) ?> files)
+                    </p>
+                </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>
