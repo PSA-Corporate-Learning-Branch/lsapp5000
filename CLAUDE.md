@@ -307,6 +307,20 @@ The system sends templated email notifications via CHES (Common Hosted Email Ser
 
 **Configuration**: CHES credentials stored encrypted in `app_settings`. Configured via `settings/ches-email.php`. Email redirect for dev/testing via `config.local.php`.
 
+### Newsletter Subscriber Audit
+
+Newsletter subscriber email addresses are periodically verified against the PSA demographic API to ensure they belong to active government employees. Only `@gov.bc.ca` addresses on type='newsletter' lists are audited; one-off email lists and non-government addresses are skipped.
+
+**How it works**: The tool queries the demographic API with `email eq 'address@gov.bc.ca'` using the same OData endpoint and credentials as the people audit. It checks the `EMPL_STATUS` field — only `'A'` (Active) passes. Any other status or a missing record results in automatic unsubscription.
+
+**CLI tool** (`tools/newsletter-subscriber-audit.php`): Designed for hourly cron. Processes 15 emails per run with 300ms delays between API requests. Configurable via `--batch`, `--delay`, `--stale-days`, `--dry-run` flags.
+
+**Cron example**: `0 * * * * cd /path/to/lsapp5000 && php tools/newsletter-subscriber-audit.php >> storage/sync/logs/subscriber-audit.log 2>&1`
+
+**Columns** (on `subscriptions` table in newsletters.db): `last_audited_at`, `audit_flag` (null = clean, `'not_found'`, or the `EMPL_STATUS` value like `'I'`, `'T'`).
+
+**Migration**: `php tools/migrate_newsletter_subscriber_audit.php` — adds audit columns and index to subscriptions.
+
 ### Taxonomy System
 
 Topics, audiences, and delivery methods are managed as taxonomies with `name`, `description`, `slug`, and `display_order` columns. Superadmins manage them via `taxonomy.php`.
