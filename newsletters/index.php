@@ -15,6 +15,7 @@ $nlDb = getNewsletterDb();
 
 $message = '';
 $messageType = '';
+$auditResults = null; // populated after inline audit run
 
 // Handle POST actions (superadmin only)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isSuperUser()) {
@@ -23,7 +24,94 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isSuperUser()) {
     $action = $_POST['action'] ?? '';
 
     try {
-        if ($action === 'toggle_active') {
+        if ($action === 'run_subscriber_audit') {
+            require_once __DIR__ . '/../includes/demographic_client.php';
+
+            $batchSize = 5;
+            $delaySeconds = 0.3;
+            $staleDays = 30;
+            $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
+
+            // Check API is configured
+            $apiUrl = getAppSetting('demographic_api_url');
+            $apiToken = getAppSetting('demographic_api_token_encrypted');
+            if (!$apiUrl || !$apiToken) {
+                throw new Exception('Demographic API not configured. Set URL and token in Settings.');
+            }
+
+            // Check audit columns exist
+            $columns = $nlDb->query("PRAGMA table_info(subscriptions)")->fetchAll(PDO::FETCH_ASSOC);
+            $columnNames = array_column($columns, 'name');
+            if (!in_array('last_audited_at', $columnNames)) {
+                throw new Exception('Audit columns missing. Run: php tools/migrate_newsletter_subscriber_audit.php');
+            }
+
+            // Select batch: active @gov.bc.ca on type=newsletter, oldest first
+            $batchStmt = $nlDb->prepare("
+                SELECT s.id, s.email, s.newsletter_id, s.audit_flag, n.name AS newsletter_name
+                FROM subscriptions s
+                JOIN newsletters n ON n.id = s.newsletter_id
+                WHERE s.status = 'active' AND n.type = 'newsletter'
+                  AND s.email LIKE '%@gov.bc.ca'
+                  AND (s.last_audited_at IS NULL OR s.last_audited_at < :cutoff)
+                ORDER BY CASE WHEN s.last_audited_at IS NULL THEN 0 ELSE 1 END, s.last_audited_at ASC
+                LIMIT :limit
+            ");
+            $batchStmt->bindValue(':cutoff', $cutoff, PDO::PARAM_STR);
+            $batchStmt->bindValue(':limit', $batchSize, PDO::PARAM_INT);
+            $batchStmt->execute();
+            $batch = $batchStmt->fetchAll(PDO::FETCH_ASSOC);
+
+            $auditResults = ['active' => [], 'unsubscribed' => [], 'total' => count($batch)];
+
+            $updateAuditStmt = $nlDb->prepare("
+                UPDATE subscriptions SET last_audited_at = datetime('now'), audit_flag = :flag WHERE id = :id
+            ");
+            $unsubStmt = $nlDb->prepare("
+                UPDATE subscriptions SET status = 'unsubscribed', audit_flag = :flag,
+                    last_audited_at = datetime('now'), updated_at = datetime('now') WHERE id = :id
+            ");
+            $historyStmt = $nlDb->prepare("
+                INSERT INTO subscription_history (email, newsletter_id, action, timestamp, submission_id, raw_data)
+                VALUES (:email, :nid, 'unsubscribe', datetime('now'), 'email-audit', :raw_data)
+            ");
+
+            foreach ($batch as $idx => $sub) {
+                $record = queryDemographicAPIByEmail($sub['email']);
+
+                if ($record === null) {
+                    $unsubStmt->execute([':id' => $sub['id'], ':flag' => 'not_found']);
+                    $historyStmt->execute([
+                        ':email' => $sub['email'], ':nid' => $sub['newsletter_id'],
+                        ':raw_data' => json_encode(['reason' => 'No record found in demographic API', 'actor' => getAuthenticatedUser()]),
+                    ]);
+                    $auditResults['unsubscribed'][] = $sub['email'] . ' (not found)';
+                } else {
+                    $emplStatus = $record['EMPL_STATUS'] ?? null;
+                    if ($emplStatus === 'A') {
+                        $updateAuditStmt->execute([':id' => $sub['id'], ':flag' => null]);
+                        $auditResults['active'][] = $sub['email'];
+                    } else {
+                        $flag = $emplStatus ?? 'unknown_status';
+                        $label = match ($emplStatus) {
+                            'I' => 'Inactive', 'T' => 'Terminated', 'D' => 'Deceased',
+                            'R' => 'Retired', 'L' => 'Leave', 'S' => 'Suspended',
+                            default => $flag,
+                        };
+                        $unsubStmt->execute([':id' => $sub['id'], ':flag' => $flag]);
+                        $historyStmt->execute([
+                            ':email' => $sub['email'], ':nid' => $sub['newsletter_id'],
+                            ':raw_data' => json_encode(['reason' => "EMPL_STATUS: $label", 'EMPL_STATUS' => $emplStatus, 'actor' => getAuthenticatedUser()]),
+                        ]);
+                        $auditResults['unsubscribed'][] = $sub['email'] . " ($label)";
+                    }
+                }
+
+                if ($idx < count($batch) - 1) {
+                    usleep((int)($delaySeconds * 1_000_000));
+                }
+            }
+        } elseif ($action === 'toggle_active') {
             $id = (int)$_POST['newsletter_id'];
             $nlDb->prepare("UPDATE newsletters SET is_active = NOT is_active, updated_at = datetime('now') WHERE id = ?")->execute([$id]);
             $message = 'Status updated.';
@@ -95,6 +183,30 @@ if ($search) {
 $newsletterCount = count(array_filter($all, fn($n) => ($n['type'] ?? 'newsletter') === 'newsletter'));
 $oneOffCount = count(array_filter($all, fn($n) => ($n['type'] ?? 'newsletter') === 'one-off'));
 
+// Audit stats for sidebar
+$auditStats = $nlDb->query("
+    SELECT
+        SUM(CASE WHEN s.audit_flag IS NOT NULL AND s.status = 'unsubscribed' THEN 1 ELSE 0 END) as flagged_count,
+        SUM(CASE WHEN s.last_audited_at IS NOT NULL AND s.status = 'active' THEN 1 ELSE 0 END) as audited_active_count,
+        SUM(CASE WHEN s.status = 'active' AND s.email LIKE '%@gov.bc.ca' THEN 1 ELSE 0 END) as total_auditable
+    FROM subscriptions s
+    JOIN newsletters n ON n.id = s.newsletter_id
+    WHERE n.type = 'newsletter'
+")->fetch(PDO::FETCH_ASSOC) ?: ['flagged_count' => 0, 'audited_active_count' => 0, 'total_auditable' => 0];
+
+// Recent audit removals (last 20)
+// Only show removals where the subscription is still unsubscribed
+$recentAuditRemovals = $nlDb->query("
+    SELECT sh.email, sh.timestamp, sh.raw_data, n.name AS newsletter_name
+    FROM subscription_history sh
+    JOIN newsletters n ON n.id = sh.newsletter_id
+    JOIN subscriptions s ON s.email = sh.email AND s.newsletter_id = sh.newsletter_id
+    WHERE sh.submission_id = 'email-audit'
+      AND s.status = 'unsubscribed'
+    ORDER BY sh.timestamp DESC
+    LIMIT 20
+")->fetchAll(PDO::FETCH_ASSOC);
+
 $page_title = 'Emailer';
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -148,6 +260,46 @@ include __DIR__ . '/../includes/header.php';
                         <i class="bi bi-send"></i> One-off Email
                     </a>
                 </div>
+
+                <hr>
+                <h2 class="h6 mb-3">Subscriber Audit</h2>
+                <p class="small text-body-secondary mb-2">
+                    Verify newsletter emails against the employee directory.
+                </p>
+                <form method="post" class="mb-3">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="run_subscriber_audit">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
+                        <i class="bi bi-shield-check"></i> Run Audit Batch
+                    </button>
+                </form>
+                <ul class="list-group list-group-flush small mb-3">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Audited <span class="badge bg-success-subtle text-success-emphasis rounded-pill"><?= (int)$auditStats['audited_active_count'] ?> / <?= (int)$auditStats['total_auditable'] ?></span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Removed by audit <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill"><?= (int)$auditStats['flagged_count'] ?></span>
+                    </li>
+                </ul>
+                <?php if (!empty($recentAuditRemovals)) : ?>
+                    <p class="small text-body-secondary mb-1"><strong>Recent removals</strong></p>
+                    <ul class="list-unstyled small">
+                        <?php foreach ($recentAuditRemovals as $removal) :
+                            $reason = '';
+                            $rawData = json_decode($removal['raw_data'] ?? '{}', true);
+                            if (isset($rawData['reason'])) {
+                                $reason = $rawData['reason'];
+                            }
+                        ?>
+                            <li class="mb-1 text-body-secondary">
+                                <?= htmlspecialchars($removal['email']) ?>
+                                <?php if ($reason) : ?>
+                                    <br><span class="text-danger" style="font-size: 0.75rem;"><?= htmlspecialchars($reason) ?></span>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
                 <?php endif; ?>
             </div>
 
@@ -169,6 +321,39 @@ include __DIR__ . '/../includes/header.php';
                     <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible" role="alert">
                         <?= htmlspecialchars($message) ?>
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($auditResults !== null) : ?>
+                    <div class="card mb-4">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h2 class="h6 mb-0"><i class="bi bi-shield-check"></i> Subscriber Audit Results</h2>
+                            <span class="badge bg-success-subtle text-success-emphasis">Checked <?= $auditResults['total'] ?></span>
+                        </div>
+                        <div class="card-body">
+                            <?php if ($auditResults['total'] === 0) : ?>
+                                <p class="text-body-secondary mb-0">All newsletter subscribers have been audited within the last 30 days.</p>
+                            <?php else : ?>
+                                <div class="row text-center mb-3">
+                                    <div class="col">
+                                        <div class="fs-4 fw-bold text-success"><?= count($auditResults['active']) ?></div>
+                                        <small class="text-body-secondary">Active</small>
+                                    </div>
+                                    <div class="col">
+                                        <div class="fs-4 fw-bold text-danger"><?= count($auditResults['unsubscribed']) ?></div>
+                                        <small class="text-body-secondary">Removed</small>
+                                    </div>
+                                </div>
+                                <?php if (!empty($auditResults['active'])) : ?>
+                                    <p class="small mb-1"><strong>Confirmed active:</strong></p>
+                                    <p class="small text-body-secondary mb-2"><?= htmlspecialchars(implode(', ', $auditResults['active'])) ?></p>
+                                <?php endif; ?>
+                                <?php if (!empty($auditResults['unsubscribed'])) : ?>
+                                    <p class="small mb-1"><strong>Removed:</strong></p>
+                                    <p class="small text-danger mb-0"><?= htmlspecialchars(implode(', ', $auditResults['unsubscribed'])) ?></p>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 <?php endif; ?>
 

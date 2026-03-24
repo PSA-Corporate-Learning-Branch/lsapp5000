@@ -75,6 +75,74 @@ function queryDemographicAPI(string $idir): ?array
 }
 
 /**
+ * Query the demographic API for an employee by email address.
+ *
+ * Uses the same OData endpoint as the IDIR lookup but filters on the email
+ * field instead. Only processes @gov.bc.ca addresses.
+ *
+ * @param string $email The email address to look up
+ * @return array|null The first matching employee record, or null on failure/no match
+ */
+function queryDemographicAPIByEmail(string $email): ?array
+{
+    $email = strtolower(trim($email));
+
+    if (!str_ends_with($email, '@gov.bc.ca')) {
+        return null;
+    }
+
+    $apiUrl = getAppSetting('demographic_api_url');
+    $apiToken = getAppSetting('demographic_api_token_encrypted');
+
+    if (!$apiUrl || !$apiToken) {
+        error_log("Demographic API not configured (missing URL or token)");
+        return null;
+    }
+
+    $url = rtrim($apiUrl, '/') . '?' . http_build_query([
+        '$filter' => "email eq '$email'"
+    ]);
+
+    $ch = curl_init();
+    curl_setopt_array($ch, [
+        CURLOPT_URL => $url,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_HTTPHEADER => [
+            'x-cdata-authtoken: ' . $apiToken,
+            'Accept: application/json',
+        ],
+    ]);
+
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+    if (curl_errno($ch)) {
+        error_log("Demographic API request failed (email lookup $email): " . curl_error($ch));
+        curl_close($ch);
+        return null;
+    }
+    curl_close($ch);
+
+    if ($httpCode !== 200) {
+        error_log("Demographic API returned HTTP $httpCode (email lookup $email): $response");
+        return null;
+    }
+
+    $data = json_decode($response, true);
+    if (!is_array($data)) {
+        error_log("Demographic API returned invalid JSON (email lookup $email)");
+        return null;
+    }
+
+    if (isset($data['value']) && is_array($data['value'])) {
+        $data = $data['value'];
+    }
+
+    return $data[0] ?? null;
+}
+
+/**
  * Extract a display-friendly name from the API response
  *
  * Uses first_name/last_name fields if available, otherwise falls back

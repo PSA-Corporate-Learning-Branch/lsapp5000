@@ -45,7 +45,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
         $exportSearch = str_replace(['%', '_'], ['\\%', '\\_'], $exportSearch);
     }
 
-    $q = "SELECT email, status, created_at, updated_at FROM subscriptions WHERE newsletter_id = :nid";
+    $q = "SELECT email, status, created_at, updated_at, last_audited_at, audit_flag FROM subscriptions WHERE newsletter_id = :nid";
     $p = [':nid' => $newsletterId];
     if ($exportStatus !== 'all') {
         $q .= " AND status = :status";
@@ -66,9 +66,9 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
     $out = fopen('php://output', 'w');
     fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
-    fputcsv($out, ['Email', 'Status', 'Subscribed Date', 'Last Updated'], ',', '"', '');
+    fputcsv($out, ['Email', 'Status', 'Subscribed Date', 'Last Updated', 'Last Audited', 'Audit Flag'], ',', '"', '');
     while ($row = $rows->fetch()) {
-        fputcsv($out, [$row['email'], $row['status'], $row['created_at'], $row['updated_at']], ',', '"', '');
+        fputcsv($out, [$row['email'], $row['status'], $row['created_at'], $row['updated_at'], $row['last_audited_at'] ?? '', $row['audit_flag'] ?? ''], ',', '"', '');
     }
     fclose($out);
     exit;
@@ -155,7 +155,7 @@ if (!empty($searchQuery)) {
 }
 
 // Build query
-$q = "SELECT email, status, created_at, updated_at FROM subscriptions WHERE newsletter_id = :nid";
+$q = "SELECT email, status, created_at, updated_at, last_audited_at, audit_flag FROM subscriptions WHERE newsletter_id = :nid";
 $p = [':nid' => $newsletterId];
 if ($statusFilter !== 'all') {
     $q .= " AND status = :status";
@@ -372,18 +372,39 @@ include __DIR__ . '/../includes/header.php';
                                         <th scope="col">Email</th>
                                         <th scope="col">Status</th>
                                         <th scope="col">Added</th>
+                                        <?php if (!$isOneOff) : ?><th scope="col">Audit</th><?php endif; ?>
                                         <th scope="col">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <?php if (empty($subscriptions)) : ?>
-                                        <tr><td colspan="4" class="text-center text-body-secondary py-4">No <?= strtolower($recipientLabel) ?> found</td></tr>
+                                        <tr><td colspan="<?= $isOneOff ? 4 : 5 ?>" class="text-center text-body-secondary py-4">No <?= strtolower($recipientLabel) ?> found</td></tr>
                                     <?php else : ?>
                                         <?php foreach ($subscriptions as $sub) : ?>
                                         <tr>
                                             <td><?= htmlspecialchars($sub['email']) ?></td>
-                                            <td><span class="badge bg-<?= $sub['status'] === 'active' ? 'success' : 'secondary' ?>"><?= ucfirst($sub['status']) ?></span></td>
+                                            <td>
+                                                <span class="badge bg-<?= $sub['status'] === 'active' ? 'success' : 'secondary' ?>"><?= ucfirst($sub['status']) ?></span>
+                                                <?php if ($sub['audit_flag'] ?? null) : ?>
+                                                    <?php
+                                                    $flagLabel = match ($sub['audit_flag']) {
+                                                        'not_found' => 'Not found',
+                                                        'I' => 'Inactive',
+                                                        'T' => 'Terminated',
+                                                        'D' => 'Deceased',
+                                                        'R' => 'Retired',
+                                                        'L' => 'Leave',
+                                                        'S' => 'Suspended',
+                                                        default => $sub['audit_flag'],
+                                                    };
+                                                    ?>
+                                                    <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($flagLabel) ?></span>
+                                                <?php endif; ?>
+                                            </td>
                                             <td class="small"><?= date('M j, Y', strtotime($sub['created_at'])) ?></td>
+                                            <?php if (!$isOneOff) : ?>
+                                            <td class="small text-body-secondary"><?= ($sub['last_audited_at'] ?? null) ? date('M j', strtotime($sub['last_audited_at'])) : '—' ?></td>
+                                            <?php endif; ?>
                                             <td>
                                                 <?php if ($sub['status'] === 'active') : ?>
                                                     <form method="post" class="d-inline">
