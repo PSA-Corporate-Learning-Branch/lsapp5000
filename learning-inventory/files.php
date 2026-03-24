@@ -259,10 +259,18 @@ include __DIR__ . '/../includes/header.php';
                             <p class="text-body-secondary mb-0">
                                 <?= number_format($totalResults) ?> file<?= $totalResults !== 1 ? 's' : '' ?>
                                 &middot; <?= formatSizeHuman($totalMatchingSize) ?> total
-                                <?php if ($filter === 'junk') : ?> &middot; <span class="badge bg-secondary-subtle text-body-emphasis">Junk files</span><?php endif; ?>
-                                <?php if ($filter === 'dead_tech') : ?> &middot; <span class="badge bg-warning-subtle text-warning-emphasis">Dead technology</span><?php endif; ?>
-                                <?php if ($extension) : ?> &middot; <code><?= htmlspecialchars($extension) ?></code><?php endif; ?>
-                                <?php if ($folder) : ?> &middot; <i class="bi bi-folder"></i> <?= htmlspecialchars($folder) ?><?php endif; ?>
+                                <?php if ($filter === 'junk') :
+                                    ?> &middot; <span class="badge bg-secondary-subtle text-body-emphasis">Junk files</span><?php
+                                endif; ?>
+                                <?php if ($filter === 'dead_tech') :
+                                    ?> &middot; <span class="badge bg-warning-subtle text-warning-emphasis">Dead technology</span><?php
+                                endif; ?>
+                                <?php if ($extension) :
+                                    ?> &middot; <code><?= htmlspecialchars($extension) ?></code><?php
+                                endif; ?>
+                                <?php if ($folder) :
+                                    ?> &middot; <i class="bi bi-folder"></i> <?= htmlspecialchars($folder) ?><?php
+                                endif; ?>
                             </p>
                         </div>
                     </div>
@@ -297,7 +305,7 @@ include __DIR__ . '/../includes/header.php';
                             <tbody>
                                 <?php foreach ($files as $file) :
                                     $url = fileToUrl($file['full_path'], $scanRoot, $baseUrl);
-                                ?>
+                                    ?>
                                 <tr>
                                     <td class="ps-3">
                                         <a href="<?= htmlspecialchars($url) ?>" target="_blank" rel="noopener" class="text-decoration-none" title="<?= htmlspecialchars($file['full_path']) ?>">
@@ -343,7 +351,9 @@ include __DIR__ . '/../includes/header.php';
                             $endPage = min($totalPages, $page + 3);
                             if ($startPage > 1) : ?>
                                 <li class="page-item"><a class="page-link" href="?<?= buildQueryString() ?>&page=1">1</a></li>
-                                <?php if ($startPage > 2) : ?><li class="page-item disabled"><span class="page-link">&hellip;</span></li><?php endif; ?>
+                                <?php if ($startPage > 2) :
+                                    ?><li class="page-item disabled"><span class="page-link">&hellip;</span></li><?php
+                                endif; ?>
                             <?php endif; ?>
 
                             <?php for ($i = $startPage; $i <= $endPage; $i++) : ?>
@@ -353,7 +363,9 @@ include __DIR__ . '/../includes/header.php';
                             <?php endfor; ?>
 
                             <?php if ($endPage < $totalPages) : ?>
-                                <?php if ($endPage < $totalPages - 1) : ?><li class="page-item disabled"><span class="page-link">&hellip;</span></li><?php endif; ?>
+                                <?php if ($endPage < $totalPages - 1) :
+                                    ?><li class="page-item disabled"><span class="page-link">&hellip;</span></li><?php
+                                endif; ?>
                                 <li class="page-item"><a class="page-link" href="?<?= buildQueryString() ?>&page=<?= $totalPages ?>"><?= $totalPages ?></a></li>
                             <?php endif; ?>
 

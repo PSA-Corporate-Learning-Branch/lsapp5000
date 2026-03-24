@@ -372,7 +372,9 @@ include __DIR__ . '/../includes/header.php';
                                         <th scope="col">Email</th>
                                         <th scope="col">Status</th>
                                         <th scope="col">Added</th>
-                                        <?php if (!$isOneOff) : ?><th scope="col">Audit</th><?php endif; ?>
+                                        <?php if (!$isOneOff) : ?>
+                                        <th scope="col">Audit</th>
+                                        <?php endif; ?>
                                         <th scope="col">Actions</th>
                                     </tr>
                                 </thead>
@@ -397,6 +399,7 @@ include __DIR__ . '/../includes/header.php';
                                                         'S' => 'Suspended',
                                                         default => $sub['audit_flag'],
                                                     };
+                                                    // phpcs:ignore -- closing tag aligns with template HTML
                                                     ?>
                                                     <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($flagLabel) ?></span>
                                                 <?php endif; ?>

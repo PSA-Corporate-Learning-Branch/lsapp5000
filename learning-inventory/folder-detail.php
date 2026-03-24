@@ -222,7 +222,7 @@ include __DIR__ . '/../includes/header.php';
                                 $maxSubdirSize = $subdirs ? max(array_column($subdirs, 'total_size_bytes')) : 1;
                                 foreach ($subdirs as $sub) :
                                     $barPct = $maxSubdirSize > 0 ? ($sub['total_size_bytes'] / $maxSubdirSize) * 100 : 0;
-                                ?>
+                                    ?>
                                 <tr>
                                     <td class="ps-3">
                                         <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&search=<?= urlencode($sub['subfolder']) ?>" class="text-decoration-none">

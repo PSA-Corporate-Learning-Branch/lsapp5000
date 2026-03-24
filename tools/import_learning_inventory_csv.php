@@ -238,7 +238,8 @@ if (!$dryRun) {
 fclose($handle);
 $elapsed = microtime(true) - $startTime;
 
-echo sprintf("\n  Imported %s files (%.1f GB) in %.1f seconds\n\n",
+echo sprintf(
+    "\n  Imported %s files (%.1f GB) in %.1f seconds\n\n",
     number_format($count),
     $totalSize / 1024 / 1024 / 1024,
     $elapsed

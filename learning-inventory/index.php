@@ -233,7 +233,7 @@ include __DIR__ . '/../includes/header.php';
                                 <?php foreach ($folders as $folder) :
                                     $pct = $totals['bytes'] > 0 ? ($folder['total_size_bytes'] / $totals['bytes']) * 100 : 0;
                                     $barPct = $maxFolderSize > 0 ? ($folder['total_size_bytes'] / $maxFolderSize) * 100 : 0;
-                                ?>
+                                    ?>
                                 <tr>
                                     <td class="ps-3">
                                         <a href="<?= $base ?>/learning-inventory/folder-detail.php?path=<?= urlencode($folder['root_folder']) ?>" class="text-decoration-none">
@@ -275,7 +275,7 @@ include __DIR__ . '/../includes/header.php';
                                     $pct = $totals['bytes'] > 0 ? ($ext['total_size_bytes'] / $totals['bytes']) * 100 : 0;
                                     $barPct = $maxExtSize > 0 ? ($ext['total_size_bytes'] / $maxExtSize) * 100 : 0;
                                     $isDeadTech = in_array($ext['extension'], ['.swf', '.flv', '.fla', '.dcr', '.dir']);
-                                ?>
+                                    ?>
                                 <tr>
                                     <td class="ps-3">
                                         <a href="<?= $base ?>/learning-inventory/files.php?extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">

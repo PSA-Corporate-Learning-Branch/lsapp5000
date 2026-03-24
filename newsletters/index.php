@@ -281,7 +281,7 @@ include __DIR__ . '/../includes/header.php';
                         Removed by audit <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill"><?= (int)$auditStats['flagged_count'] ?></span>
                     </li>
                 </ul>
-                <?php if (!empty($recentAuditRemovals)) : ?>
+                    <?php if (!empty($recentAuditRemovals)) : ?>
                     <p class="small text-body-secondary mb-1"><strong>Recent removals</strong></p>
                     <ul class="list-unstyled small">
                         <?php foreach ($recentAuditRemovals as $removal) :
@@ -290,7 +290,7 @@ include __DIR__ . '/../includes/header.php';
                             if (isset($rawData['reason'])) {
                                 $reason = $rawData['reason'];
                             }
-                        ?>
+                            ?>
                             <li class="mb-1 text-body-secondary">
                                 <?= htmlspecialchars($removal['email']) ?>
                                 <?php if ($reason) : ?>
@@ -299,7 +299,7 @@ include __DIR__ . '/../includes/header.php';
                             </li>
                         <?php endforeach; ?>
                     </ul>
-                <?php endif; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
 

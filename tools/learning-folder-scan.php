@@ -242,8 +242,13 @@ try {
             }
             $elapsed = microtime(true) - $startTime;
             $rate = $stats['scanned'] / $elapsed;
-            echo sprintf("  %s files scanned (+%d ~%d) %.0f/sec\r",
-                number_format($stats['scanned']), $stats['added'], $stats['updated'], $rate);
+            echo sprintf(
+                "  %s files scanned (+%d ~%d) %.0f/sec\r",
+                number_format($stats['scanned']),
+                $stats['added'],
+                $stats['updated'],
+                $rate
+            );
 
             if ($delayMs > 0) {
                 usleep($delayMs * 1000);
@@ -265,8 +270,11 @@ try {
 }
 
 $elapsed = microtime(true) - $startTime;
-echo sprintf("\n  Scanned %s files in %.1f seconds\n",
-    number_format($stats['scanned']), $elapsed);
+echo sprintf(
+    "\n  Scanned %s files in %.1f seconds\n",
+    number_format($stats['scanned']),
+    $elapsed
+);
 
 // ----- Remove orphaned files (deleted from filesystem) -----
 $removedCount = 0;
