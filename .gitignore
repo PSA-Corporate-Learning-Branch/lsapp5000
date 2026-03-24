@@ -25,3 +25,7 @@ reports/
 # OS files
 .DS_Store
 .claude/settings.local.json
+
+# Learning folder inventory (analysis artifacts)
+learning_inventory.csv
+learning_inventory.db
