@@ -217,8 +217,8 @@ include __DIR__ . '/../includes/header.php';
 
                 <!-- Quick filters -->
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Category</label>
-                    <select class="form-select" name="filter">
+                    <label for="filter" class="form-label fw-semibold">Category</label>
+                    <select class="form-select" id="filter" name="filter">
                         <option value="">All files</option>
                         <option value="junk" <?= $filter === 'junk' ? 'selected' : '' ?>>Junk files only</option>
                         <option value="dead_tech" <?= $filter === 'dead_tech' ? 'selected' : '' ?>>Dead technology only</option>
@@ -250,7 +250,8 @@ include __DIR__ . '/../includes/header.php';
                     <div class="d-flex align-items-center">
                         <button class="btn btn-outline-secondary me-3" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#filterSidebar"
-                                aria-expanded="true" aria-controls="filterSidebar">
+                                aria-expanded="true" aria-controls="filterSidebar"
+                                aria-label="Toggle sidebar">
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>

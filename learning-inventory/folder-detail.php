@@ -108,7 +108,7 @@ if ($isRootFolder) {
     $deadTech = $deadTech->fetch();
 } else {
     // Deeper folder — redirect to files.php with folder filter for now
-    header('Location: ' . $base . '/learning-inventory/files.php?folder=' . urlencode($path));
+    header('Location: ' . $base . '/learning-inventory/files.php?folder=' . htmlspecialchars(urlencode($path)));
     exit;
 }
 
@@ -162,7 +162,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php foreach ($extensions as $ext) : ?>
                 <li class="d-flex justify-content-between mb-1">
                     <span>
-                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= urlencode($path) ?>&extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">
+                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">
                             <code><?= htmlspecialchars($ext['extension'] ?: '(none)') ?></code>
                         </a>
                         <span class="text-body-secondary">(<?= $ext['file_count'] ?>)</span>
@@ -181,7 +181,8 @@ include __DIR__ . '/../includes/header.php';
                 <div class="d-flex align-items-center">
                     <button class="btn btn-outline-secondary me-3" type="button"
                             data-bs-toggle="collapse" data-bs-target="#filterSidebar"
-                            aria-expanded="true" aria-controls="filterSidebar">
+                            aria-expanded="true" aria-controls="filterSidebar"
+                            aria-label="Toggle sidebar">
                         <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                     </button>
                     <div>
@@ -224,7 +225,7 @@ include __DIR__ . '/../includes/header.php';
                                 ?>
                                 <tr>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= urlencode($path) ?>&search=<?= urlencode($sub['subfolder']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&search=<?= urlencode($sub['subfolder']) ?>" class="text-decoration-none">
                                             <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($sub['subfolder']) ?>
                                         </a>
                                     </td>
@@ -287,7 +288,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Link to full file list -->
             <div class="mt-3 text-center">
-                <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= urlencode($path) ?>" class="btn btn-outline-primary">
+                <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>" class="btn btn-outline-primary">
                     <i class="bi bi-list me-1" aria-hidden="true"></i> View all <?= number_format($totals['files']) ?> files in <?= htmlspecialchars($path) ?>
                 </a>
             </div>

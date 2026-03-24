@@ -152,7 +152,8 @@ include __DIR__ . '/../includes/header.php';
                     <div class="d-flex align-items-center">
                         <button class="btn btn-outline-secondary me-3" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#filterSidebar"
-                                aria-expanded="true" aria-controls="filterSidebar">
+                                aria-expanded="true" aria-controls="filterSidebar"
+                                aria-label="Toggle sidebar">
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
@@ -188,7 +189,7 @@ include __DIR__ . '/../includes/header.php';
                         <div class="card-body text-center">
                             <div class="fs-3 fw-bold text-warning-emphasis"><?= number_format($deadTechTotals['files']) ?></div>
                             <div class="small text-body-secondary">Dead Technology</div>
-                            <div class="fs-6 text-danger"><?= formatSizeHuman($deadTechTotals['bytes']) ?></div>
+                            <div class="fs-6 text-danger-emphasis"><?= formatSizeHuman($deadTechTotals['bytes']) ?></div>
                         </div>
                     </div>
                 </div>

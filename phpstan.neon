@@ -37,6 +37,9 @@ parameters:
         - '#Constant SYNC_ARCHIVE_DIR not found#'
         - '#Constant UPLOADS_DIR not found#'
         - '#Constant DATA_DIR not found#'
+        - '#Constant LEARNING_INVENTORY_DB_PATH not found#'
+        - '#Constant LEARNING_INVENTORY_SCAN_ROOT not found#'
+        - '#Constant LEARNING_INVENTORY_BASE_URL not found#'
 
         # Parsedown is excluded but still referenced
         - '#class Parsedown#'
