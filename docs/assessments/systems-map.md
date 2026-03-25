@@ -36,7 +36,7 @@ graph TB
     subgraph Kepler["🖥️ Kepler"]
         direction TB
         KInfo["Windows/IIS VM — Kamloops DC — Support: CLB + ADSL"]
-        style KInfo fill:none,stroke:none,color:#ccc
+        style KInfo fill:none,stroke:none,color:#333
         PublicSite["<b>Public Site</b><br/>learn.bcpublicservice.gov.bc.ca<br/>Open access content"]:::clb
         Content["<b>/learning/</b><br/>IDIR-protected content<br/>48GB, 260K+ files"]:::clb
         LSApp["<b>LSApp</b> &lpar;lsapp5000&rpar;<br/>Course management, ETL<br/>API, newsletters, reviews"]:::clb
@@ -59,7 +59,7 @@ graph TB
     %% ── Connections ──
     Users -->|"register for courses"| ELM
     Users -->|"take courses"| Moodle
-    Users -->|"browse catalog"| Hub
+    Users <-->|"browse catalog"| Hub
     Users -->|"access protected content"| Content
     Users -->|"access public content"| PublicSite
 
