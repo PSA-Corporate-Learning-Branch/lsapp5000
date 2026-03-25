@@ -86,6 +86,7 @@ const PAGES = [
     { path: '/learning-inventory/files.php', name: 'Learning Inventory Files' },
     { path: '/learning-inventory/files.php?filter=dead_tech', name: 'Learning Inventory Dead Tech' },
     { path: '/learning-inventory/folder-detail.php?path=learning', name: 'Learning Inventory Folder Detail' },
+    { path: '/learning-inventory/queue.php', name: 'Learning Inventory Queue' },
 
     // Resource Review system (served at /resource-review/, not /lsapp/)
     { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },

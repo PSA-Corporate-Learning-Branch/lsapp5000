@@ -26,6 +26,9 @@ parameters:
         -
             message: '#Variable \$(review|formAction|reviewBase|courses|topics|audiences|partners) might not be defined#'
             path: resource-review/includes/form.php
+        -
+            message: '#Variable \$(liDb|activePage|base) might not be defined#'
+            path: learning-inventory/includes/sidebar_nav.php
 
         # Constants defined in config.php / config.local.php
         - '#Constant APP_ENCRYPTION_KEY not found#'
@@ -40,6 +43,12 @@ parameters:
         - '#Constant LEARNING_INVENTORY_DB_PATH not found#'
         - '#Constant LEARNING_INVENTORY_SCAN_ROOT not found#'
         - '#Constant LEARNING_INVENTORY_BASE_URL not found#'
+        - '#Constant LEARNING_INVENTORY_TRASH_ROOT not found#'
+
+        # CLI tools check config constants that default to empty — PHPStan sees them as always-empty
+        -
+            message: '#Unreachable statement#'
+            path: tools/learning-inventory-trash.php
 
         # Parsedown is excluded but still referenced
         - '#class Parsedown#'
