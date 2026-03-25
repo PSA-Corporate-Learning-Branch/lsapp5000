@@ -18,7 +18,7 @@ if (strlen($q) >= 2) {
     $stmt = $db->prepare("
         SELECT IDIR, Name, Email, Title, Role, Status
         FROM people
-        WHERE Name LIKE :q OR Email LIKE :q OR IDIR LIKE :q OR Title LIKE :q
+        WHERE Name LIKE :q OR preferred_name LIKE :q OR Email LIKE :q OR IDIR LIKE :q OR Title LIKE :q
         ORDER BY CASE WHEN Status = 'Active' THEN 0 ELSE 1 END, Name
         LIMIT :lim
     ");

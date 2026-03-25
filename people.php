@@ -230,7 +230,7 @@ $params = [];
 
 // Search filter
 if ($search) {
-    $conditions[] = "(Name LIKE :search OR Email LIKE :search OR IDIR LIKE :search OR Title LIKE :search OR Role LIKE :search)";
+    $conditions[] = "(Name LIKE :search OR preferred_name LIKE :search OR Email LIKE :search OR IDIR LIKE :search OR Title LIKE :search OR Role LIKE :search)";
     $params[':search'] = '%' . $search . '%';
 }
 
