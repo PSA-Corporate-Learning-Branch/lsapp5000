@@ -127,6 +127,19 @@ if (!$dryRun) {
     $scanRunId = $db->lastInsertId();
 }
 
+// Load paths in the deletion pipeline — skip these during scan
+$trashedPaths = [];
+$trashedTable = $db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='deletion_queue'")->fetchColumn();
+if ($trashedTable) {
+    $trashedStmt = $db->query("SELECT original_path FROM deletion_queue WHERE status IN ('approved', 'completed')");
+    while ($row = $trashedStmt->fetch()) {
+        $trashedPaths[$row['original_path']] = true;
+    }
+    if (!empty($trashedPaths)) {
+        echo "Excluding " . number_format(count($trashedPaths)) . " files in deletion pipeline.\n";
+    }
+}
+
 // For incremental: load existing paths and their modified times
 $existingFiles = [];
 if (!$fullScan) {
@@ -140,10 +153,10 @@ if (!$fullScan) {
     echo "Loaded " . number_format(count($existingFiles)) . " existing file records for comparison.\n";
 }
 
-// For full scan: clear and re-insert
+// For full scan: clear non-queued files and re-insert
 if ($fullScan && !$dryRun) {
-    $db->exec("DELETE FROM files");
-    echo "Cleared existing file records for full re-scan.\n";
+    $db->exec("DELETE FROM files WHERE queue_status IS NULL");
+    echo "Cleared existing file records for full re-scan (preserved queued files).\n";
 }
 
 // ----- Prepare statements -----
@@ -175,6 +188,12 @@ try {
         }
 
         $fullPath = $file->getPathname();
+
+        // Skip files in the deletion pipeline
+        if (isset($trashedPaths[$fullPath])) {
+            continue;
+        }
+
         $seenPaths[$fullPath] = true;
 
         $name = $file->getFilename();
@@ -280,8 +299,8 @@ echo sprintf(
 $removedCount = 0;
 if (!$fullScan && !$dryRun) {
     echo "Checking for removed files...\n";
-    // Files in DB that we didn't see during this scan
-    $orphanStmt = $db->prepare("DELETE FROM files WHERE last_scanned_at < ?");
+    // Files in DB that we didn't see during this scan (preserve queued files)
+    $orphanStmt = $db->prepare("DELETE FROM files WHERE last_scanned_at < ? AND queue_status IS NULL");
     $orphanStmt->execute([$timestamp]);
     $removedCount = $orphanStmt->rowCount();
     if ($removedCount > 0) {
