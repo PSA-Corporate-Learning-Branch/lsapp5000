@@ -38,18 +38,16 @@ $tableCategories = [
                 $columns = $schema[$tableName];
                 ?>
             <details class="px-2">
-                <summary class="d-flex justify-content-between align-items-center">
-                    <span>
-                        <code class="text-primary"><?= htmlspecialchars($tableName) ?></code>
-                        <span class="text-body-secondary small">(<?= count($columns) ?>)</span>
-                    </span>
-                    <span>
-                        <a href="<?= htmlspecialchars($snippetUrlFn('select_all', ['table' => $tableName])) ?>"
-                           class="snippet-link text-success-emphasis" title="Insert SELECT * FROM <?= htmlspecialchars($tableName) ?>">
-                            SELECT *
-                        </a>
-                    </span>
+                <summary>
+                    <code class="text-primary-emphasis"><?= htmlspecialchars($tableName) ?></code>
+                    <span class="text-body-secondary small">(<?= count($columns) ?>)</span>
                 </summary>
+                <div class="mb-1">
+                    <a href="<?= htmlspecialchars($snippetUrlFn('select_all', ['table' => $tableName])) ?>"
+                       class="snippet-link text-success-emphasis" title="Insert SELECT * FROM <?= htmlspecialchars($tableName) ?>">
+                        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>SELECT * FROM <?= htmlspecialchars($tableName) ?>
+                    </a>
+                </div>
                 <table class="col-list w-100 mb-2">
                     <?php foreach ($columns as $col) :
                         $isPk = (int)$col['pk'] === 1;
@@ -82,18 +80,16 @@ $tableCategories = [
                 $columns = $schema[$tableName];
                 ?>
             <details class="px-2">
-                <summary class="d-flex justify-content-between align-items-center">
-                    <span>
-                        <code class="text-primary"><?= htmlspecialchars($tableName) ?></code>
-                        <span class="text-body-secondary small">(<?= count($columns) ?>)</span>
-                    </span>
-                    <span>
-                        <a href="<?= htmlspecialchars($snippetUrlFn('select_all', ['table' => $tableName])) ?>"
-                           class="snippet-link text-success-emphasis" title="Insert SELECT *">
-                            SELECT *
-                        </a>
-                    </span>
+                <summary>
+                    <code class="text-primary-emphasis"><?= htmlspecialchars($tableName) ?></code>
+                    <span class="text-body-secondary small">(<?= count($columns) ?>)</span>
                 </summary>
+                <div class="mb-1">
+                    <a href="<?= htmlspecialchars($snippetUrlFn('select_all', ['table' => $tableName])) ?>"
+                       class="snippet-link text-success-emphasis" title="Insert SELECT *">
+                        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>SELECT * FROM <?= htmlspecialchars($tableName) ?>
+                    </a>
+                </div>
                 <table class="col-list w-100 mb-2">
                     <?php foreach ($columns as $col) :
                         $isPk = (int)$col['pk'] === 1;
