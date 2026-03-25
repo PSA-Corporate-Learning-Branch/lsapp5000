@@ -1,0 +1,149 @@
+<?php
+
+/**
+ * Create Saved Query
+ * Form for writing a new SQL SELECT query with parameter configuration.
+ */
+
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/includes/query_helpers.php';
+
+requireAuth(true);
+
+$base = APP_BASE_PATH;
+
+// Flash message and form data from failed validation
+$flash = $_SESSION['sq_flash'] ?? null;
+unset($_SESSION['sq_flash']);
+$form = $_SESSION['sq_form'] ?? [];
+unset($_SESSION['sq_form']);
+
+$name = $form['name'] ?? '';
+$description = $form['description'] ?? '';
+$sqlText = $form['sql_text'] ?? '';
+
+// Detect parameters if SQL is present
+$paramNames = $sqlText ? extractParameters($sqlText) : [];
+$paramDefs = buildParameterDefinitions($paramNames);
+
+// Restore param config from form data if available
+foreach ($paramDefs as &$def) {
+    $pName = $def['name'];
+    if (isset($form['param_label_' . $pName])) {
+        $def['label'] = $form['param_label_' . $pName];
+        $def['type'] = $form['param_type_' . $pName] ?? 'text';
+        $def['default'] = $form['param_default_' . $pName] ?? '';
+        $def['options'] = $form['param_options_' . $pName] ?? '';
+    }
+}
+unset($def);
+
+$page_title = 'New Query';
+include __DIR__ . '/../includes/header.php';
+?>
+
+<div class="container-fluid mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+
+            <?php if ($flash) : ?>
+                <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>" role="alert">
+                    <?= htmlspecialchars($flash['message']) ?>
+                </div>
+            <?php endif; ?>
+
+            <nav aria-label="Breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="<?= $base ?>/queries/">Saved Queries</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">New Query</li>
+                </ol>
+            </nav>
+
+            <h1 class="mb-4">New Query</h1>
+
+            <form method="post" action="<?= $base ?>/queries/controller.php">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="create">
+
+                <div class="mb-3">
+                    <label for="name" class="form-label fw-semibold">Name</label>
+                    <input type="text" class="form-control" id="name" name="name" required
+                           value="<?= htmlspecialchars($name) ?>" placeholder="e.g., Active People by Team">
+                </div>
+
+                <div class="mb-3">
+                    <label for="description" class="form-label fw-semibold">Description</label>
+                    <input type="text" class="form-control" id="description" name="description"
+                           value="<?= htmlspecialchars($description) ?>" placeholder="What does this query return?">
+                </div>
+
+                <div class="mb-3">
+                    <label for="sql_text" class="form-label fw-semibold">SQL Query</label>
+                    <p class="form-text mb-2">
+                        SELECT queries only. Use <code>{param_name}</code> for parameters that can be filled in at run time.
+                    </p>
+                    <textarea class="form-control font-monospace" id="sql_text" name="sql_text" rows="12" required
+                              placeholder="SELECT Name, Email, Role FROM people WHERE Status = {status}"><?= htmlspecialchars($sqlText) ?></textarea>
+                </div>
+
+                <?php if (!empty($paramDefs)) : ?>
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h2 class="h6 mb-0">Parameters (<?= count($paramDefs) ?>)</h2>
+                    </div>
+                    <div class="card-body">
+                        <p class="form-text mb-3">Configure how each parameter appears when running the query.</p>
+                        <?php foreach ($paramDefs as $def) : ?>
+                        <div class="row mb-3 align-items-end">
+                            <div class="col-md-2">
+                                <label class="form-label small fw-semibold"><code>{<?= htmlspecialchars($def['name']) ?>}</code></label>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="param_label_<?= htmlspecialchars($def['name']) ?>" class="form-label small">Label</label>
+                                <input type="text" class="form-control form-control-sm"
+                                       id="param_label_<?= htmlspecialchars($def['name']) ?>"
+                                       name="param_label_<?= htmlspecialchars($def['name']) ?>"
+                                       value="<?= htmlspecialchars($def['label']) ?>">
+                            </div>
+                            <div class="col-md-2">
+                                <label for="param_type_<?= htmlspecialchars($def['name']) ?>" class="form-label small">Type</label>
+                                <select class="form-select form-select-sm"
+                                        id="param_type_<?= htmlspecialchars($def['name']) ?>"
+                                        name="param_type_<?= htmlspecialchars($def['name']) ?>">
+                                    <option value="text" <?= $def['type'] === 'text' ? 'selected' : '' ?>>Text</option>
+                                    <option value="select" <?= $def['type'] === 'select' ? 'selected' : '' ?>>Dropdown</option>
+                                    <option value="date" <?= $def['type'] === 'date' ? 'selected' : '' ?>>Date</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="param_default_<?= htmlspecialchars($def['name']) ?>" class="form-label small">Default</label>
+                                <input type="text" class="form-control form-control-sm"
+                                       id="param_default_<?= htmlspecialchars($def['name']) ?>"
+                                       name="param_default_<?= htmlspecialchars($def['name']) ?>"
+                                       value="<?= htmlspecialchars($def['default']) ?>">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="param_options_<?= htmlspecialchars($def['name']) ?>" class="form-label small">Options <span class="text-body-secondary">(for dropdown, one per line)</span></label>
+                                <textarea class="form-control form-control-sm" rows="2"
+                                          id="param_options_<?= htmlspecialchars($def['name']) ?>"
+                                          name="param_options_<?= htmlspecialchars($def['name']) ?>"><?= htmlspecialchars($def['options']) ?></textarea>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Save Query
+                    </button>
+                    <a href="<?= $base ?>/queries/" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>
