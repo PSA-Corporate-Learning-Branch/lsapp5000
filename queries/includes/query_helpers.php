@@ -1,0 +1,221 @@
+<?php
+
+/**
+ * Saved Query Helper Functions
+ *
+ * Provides read-only database connections, SQL validation, parameter
+ * extraction, and query execution for the saved query interface.
+ */
+
+require_once __DIR__ . '/../../includes/config.php';
+
+/**
+ * Get a read-only PDO connection to the main database.
+ *
+ * Uses SQLite's URI filename with ?mode=ro to enforce read-only at the engine level.
+ * Falls back to PRAGMA query_only if URI mode is not supported.
+ *
+ * @return PDO
+ */
+function getReadOnlyDb(): PDO
+{
+    static $roDb = null;
+
+    if ($roDb === null) {
+        $dbPath = (defined('TEST_MODE') && TEST_MODE && defined('TEST_DB_PATH'))
+            ? TEST_DB_PATH
+            : DATABASE_PATH;
+
+        try {
+            $roDb = new PDO('sqlite:file:' . $dbPath . '?mode=ro');
+        } catch (PDOException $e) {
+            // Fallback: open normally and set query_only pragma
+            $roDb = new PDO('sqlite:' . $dbPath);
+            $roDb->exec('PRAGMA query_only = ON');
+        }
+        $roDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $roDb->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    }
+
+    return $roDb;
+}
+
+/**
+ * Validate that a SQL string is SELECT-only.
+ *
+ * Rejects statements containing write operations, multiple statements,
+ * or PRAGMA commands. Allows SELECT and WITH (CTEs).
+ *
+ * @param string $sql The SQL to validate
+ * @return string|null Error message, or null if valid
+ */
+function validateSelectOnly(string $sql): ?string
+{
+    $trimmed = trim($sql);
+
+    if ($trimmed === '') {
+        return 'SQL query is empty.';
+    }
+
+    // Reject multiple statements
+    // Remove string literals first to avoid false positives on semicolons in strings
+    $noStrings = preg_replace("/'[^']*'/", '', $trimmed);
+    $noStrings = preg_replace('/"[^"]*"/', '', $noStrings);
+    if (substr_count($noStrings, ';') > 1 || (substr_count($noStrings, ';') === 1 && !str_ends_with(rtrim($noStrings), ';'))) {
+        return 'Multiple SQL statements are not allowed.';
+    }
+
+    // Must start with SELECT or WITH (for CTEs)
+    $upper = strtoupper($trimmed);
+    if (!preg_match('/^\s*(SELECT|WITH)\s/i', $trimmed)) {
+        return 'Only SELECT queries are allowed. Query must start with SELECT or WITH.';
+    }
+
+    // Reject write operations (even inside CTEs or subqueries)
+    $writeKeywords = ['INSERT', 'UPDATE', 'DELETE', 'DROP', 'ALTER', 'CREATE', 'REPLACE', 'ATTACH', 'DETACH', 'REINDEX', 'VACUUM', 'PRAGMA'];
+    foreach ($writeKeywords as $keyword) {
+        if (preg_match('/\b' . $keyword . '\b/i', $noStrings)) {
+            return "Write operation '$keyword' is not allowed in saved queries.";
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Extract parameter names from a SQL template.
+ *
+ * Parameters use {name} syntax where name is [a-zA-Z_][a-zA-Z0-9_]*
+ *
+ * @param string $sql The SQL template
+ * @return array Unique parameter names in order of first appearance
+ */
+function extractParameters(string $sql): array
+{
+    preg_match_all('/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/', $sql, $matches);
+    return array_values(array_unique($matches[1]));
+}
+
+/**
+ * Build parameter definitions from extracted names and optional existing config.
+ *
+ * @param array $names Parameter names
+ * @param array|null $existing Existing parameter definitions (from saved query)
+ * @return array Array of parameter definition objects
+ */
+function buildParameterDefinitions(array $names, ?array $existing = null): array
+{
+    $existingByName = [];
+    if ($existing) {
+        foreach ($existing as $def) {
+            $existingByName[$def['name']] = $def;
+        }
+    }
+
+    $defs = [];
+    foreach ($names as $name) {
+        if (isset($existingByName[$name])) {
+            $defs[] = $existingByName[$name];
+        } else {
+            $defs[] = [
+                'name' => $name,
+                'label' => ucfirst(str_replace('_', ' ', $name)),
+                'type' => 'text',
+                'default' => '',
+                'options' => '',
+            ];
+        }
+    }
+    return $defs;
+}
+
+/**
+ * Prepare and execute a parameterized query on a read-only connection.
+ *
+ * Converts {name} placeholders to :name PDO parameters, binds values, and executes.
+ *
+ * @param PDO $roDb Read-only database connection
+ * @param string $sqlTemplate SQL with {name} placeholders
+ * @param array $paramValues Associative array of parameter values
+ * @param int $limit Maximum rows to return (0 = unlimited)
+ * @return PDOStatement Executed statement
+ */
+function executeQuery(PDO $roDb, string $sqlTemplate, array $paramValues, int $limit = 0): PDOStatement
+{
+    // Convert {name} to :name
+    $sql = preg_replace_callback('/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/', function ($m) {
+        return ':' . $m[1];
+    }, $sqlTemplate);
+
+    // Add LIMIT if requested and not already present
+    if ($limit > 0 && !preg_match('/\bLIMIT\s+\d/i', $sql)) {
+        $sql = rtrim($sql, " \t\n\r;") . " LIMIT $limit";
+    }
+
+    $stmt = $roDb->prepare($sql);
+
+    foreach ($paramValues as $name => $value) {
+        $stmt->bindValue(':' . ltrim($name, ':'), $value, PDO::PARAM_STR);
+    }
+
+    $stmt->execute();
+    return $stmt;
+}
+
+/**
+ * Stream query results as CSV to the output buffer.
+ *
+ * @param PDOStatement $stmt Executed statement
+ * @param string $filename Filename for the Content-Disposition header
+ */
+function streamCSV(PDOStatement $stmt, string $filename): void
+{
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+
+    $out = fopen('php://output', 'w');
+    // UTF-8 BOM for Excel
+    fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+    $headerWritten = false;
+    while ($row = $stmt->fetch()) {
+        if (!$headerWritten) {
+            fputcsv($out, array_keys($row), ',', '"', '');
+            $headerWritten = true;
+        }
+        fputcsv($out, $row, ',', '"', '');
+    }
+
+    if (!$headerWritten) {
+        fputcsv($out, ['No results'], ',', '"', '');
+    }
+
+    fclose($out);
+}
+
+/**
+ * Generate CSV content as a string (for email attachments).
+ *
+ * @param PDOStatement $stmt Executed statement
+ * @return string CSV content
+ */
+function generateCSVString(PDOStatement $stmt): string
+{
+    $out = fopen('php://temp', 'w+');
+    // UTF-8 BOM
+    fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+    $headerWritten = false;
+    while ($row = $stmt->fetch()) {
+        if (!$headerWritten) {
+            fputcsv($out, array_keys($row), ',', '"', '');
+            $headerWritten = true;
+        }
+        fputcsv($out, $row, ',', '"', '');
+    }
+
+    rewind($out);
+    $content = stream_get_contents($out);
+    fclose($out);
+    return $content;
+}
