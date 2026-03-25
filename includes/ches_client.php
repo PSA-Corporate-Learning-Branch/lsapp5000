@@ -86,12 +86,22 @@ class CHESClient
      * @param string $fromEmail Sender address
      * @return array API response including txId
      */
+    /**
+     * @param array  $to          Recipient email addresses
+     * @param string $subject     Email subject
+     * @param string $bodyText    Plain text body
+     * @param string $bodyHtml    HTML body (optional)
+     * @param string $fromEmail   Sender address
+     * @param array  $attachments CHES attachments [{content, contentType, encoding, filename}]
+     * @return array API response including txId
+     */
     public function sendEmail(
         array $to,
         string $subject,
         string $bodyText,
         string $bodyHtml = '',
-        string $fromEmail = 'LearningHUB.Notification@gov.bc.ca'
+        string $fromEmail = 'LearningHUB.Notification@gov.bc.ca',
+        array $attachments = []
     ): array {
         $accessToken = $this->getAccessToken();
 
@@ -103,6 +113,10 @@ class CHESClient
             'to'       => $to,
             'priority' => 'normal',
         ];
+
+        if (!empty($attachments)) {
+            $payload['attachments'] = $attachments;
+        }
 
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $this->apiBase . '/email');

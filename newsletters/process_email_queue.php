@@ -71,12 +71,23 @@ $failed = 0;
 
 foreach ($pending as $email) {
     try {
+        $attachments = [];
+        if (!empty($email['attachment_filename']) && !empty($email['attachment_base64'])) {
+            $attachments[] = [
+                'content' => $email['attachment_base64'],
+                'contentType' => 'text/csv',
+                'encoding' => 'base64',
+                'filename' => $email['attachment_filename'],
+            ];
+        }
+
         $result = $chesClient->sendEmail(
             [$email['recipient_email']],
             $email['subject'],
             $email['text_body'] ?? '',
             $email['html_body'],
-            $email['from_email']
+            $email['from_email'],
+            $attachments
         );
 
         $txId = $result['txId'] ?? $result['messages'][0]['txId'] ?? '';

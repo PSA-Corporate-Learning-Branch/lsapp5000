@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/newsletter_db.php';
 
 requireAuth();
@@ -51,6 +52,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $textBody = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($htmlBody))));
 
+        // Handle query attachment
+        $attachQueryId = (int)($_POST['attach_query_id'] ?? 0);
+        $attachmentFilename = null;
+        $attachmentBase64 = null;
+        $attachmentCsv = null;
+
+        if ($attachQueryId > 0) {
+            require_once __DIR__ . '/../queries/includes/query_helpers.php';
+            $aq = $db->prepare("SELECT * FROM saved_queries WHERE id = ?");
+            $aq->execute([$attachQueryId]);
+            $aq = $aq->fetch();
+
+            if ($aq) {
+                $aqParamDefs = json_decode($aq['parameters_json'] ?? '[]', true) ?: [];
+                $aqParamValues = [];
+                foreach ($aqParamDefs as $apd) {
+                    $aqParamValues[$apd['name']] = $_POST['aq_' . $apd['name']] ?? $apd['default'] ?? '';
+                }
+
+                $roDb = getReadOnlyDb();
+                $aqStmt = executeQuery($roDb, $aq['sql_text'], $aqParamValues);
+                $attachmentCsv = generateCSVString($aqStmt);
+                $attachmentBase64 = base64_encode($attachmentCsv);
+                $attachmentFilename = preg_replace('/[^a-zA-Z0-9_-]/', '_', $aq['name']) . '_' . date('Y-m-d') . '.csv';
+            }
+        }
+
         // Get active subscribers
         $subStmt = $nlDb->prepare("SELECT email FROM subscriptions WHERE status = 'active' AND newsletter_id = ? ORDER BY email");
         $subStmt->execute([$newsletterId]);
@@ -65,8 +93,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'from_email' => $fromEmail,
                 'recipient_count' => count($activeSubscribers),
                 'recipients' => $activeSubscribers,
+                'attachment_filename' => $attachmentFilename,
+                'attachment_size' => $attachmentCsv ? strlen($attachmentCsv) : 0,
             ];
             $message = count($activeSubscribers) . ' active subscribers will receive this email.';
+            if ($attachmentFilename) {
+                $message .= ' Attachment: ' . $attachmentFilename;
+            }
             $messageType = 'success';
         } elseif ($action === 'send') {
             if (empty($activeSubscribers)) {
@@ -77,18 +110,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Create campaign
             $campStmt = $nlDb->prepare("
-                INSERT INTO email_campaigns (newsletter_id, subject, html_body, text_body, from_email, sent_to_count, sent_at, processing_status, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'queued', ?)
+                INSERT INTO email_campaigns (newsletter_id, subject, html_body, text_body, from_email, sent_to_count, sent_at, processing_status, status, created_at, query_id, query_params_json, attachment_filename, attachment_csv)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'queued', ?, ?, ?, ?, ?)
             ");
-            $campStmt->execute([$newsletterId, $subject, $htmlBody, $textBody, $fromEmail, count($activeSubscribers), $now, $now]);
+            $campStmt->execute([
+                $newsletterId, $subject, $htmlBody, $textBody, $fromEmail,
+                count($activeSubscribers), $now, $now,
+                $attachQueryId ?: null,
+                $attachQueryId ? json_encode($aqParamValues ?? []) : null,
+                $attachmentFilename,
+                $attachmentCsv,
+            ]);
             $campaignId = $nlDb->lastInsertId();
 
             // Queue individual emails
             $nlDb->beginTransaction();
             try {
                 $qStmt = $nlDb->prepare("
-                    INSERT INTO email_queue (campaign_id, recipient_email, subject, html_body, text_body, from_email, status, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
+                    INSERT INTO email_queue (campaign_id, recipient_email, subject, html_body, text_body, from_email, status, created_at, attachment_filename, attachment_base64)
+                    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
                 ");
 
                 $trackingUrl = $newsletter['tracking_url'] ?? '';
@@ -104,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         }
                     }
 
-                    $qStmt->execute([$campaignId, $email, $subject, $bodyForRecipient, $textBody, $fromEmail, $now]);
+                    $qStmt->execute([$campaignId, $email, $subject, $bodyForRecipient, $textBody, $fromEmail, $now, $attachmentFilename, $attachmentBase64]);
                 }
 
                 $nlDb->commit();
@@ -141,6 +181,21 @@ $incompleteStmt = $nlDb->prepare("
 ");
 $incompleteStmt->execute([$newsletterId]);
 $incompleteCampaigns = $incompleteStmt->fetchAll();
+
+// Load saved queries for attachment selector
+$savedQueries = $db->query("SELECT id, name, description, parameters_json FROM saved_queries ORDER BY name")->fetchAll();
+
+// If a query was selected, load its param defs for the form
+$selectedQueryId = (int)($_POST['attach_query_id'] ?? 0);
+$selectedQueryDefs = [];
+if ($selectedQueryId > 0) {
+    foreach ($savedQueries as $sq) {
+        if ((int)$sq['id'] === $selectedQueryId) {
+            $selectedQueryDefs = json_decode($sq['parameters_json'] ?? '[]', true) ?: [];
+            break;
+        }
+    }
+}
 
 $page_title = 'Send ' . htmlspecialchars($newsletter['name']);
 include __DIR__ . '/../includes/header.php';
@@ -264,6 +319,61 @@ include __DIR__ . '/../includes/header.php';
                               rows="15" required><?= htmlspecialchars($htmlBody ?? '') ?></textarea>
                     <div class="form-text">Enter HTML markup. A plain text version is generated automatically.</div>
                 </div>
+
+                <?php if (!empty($savedQueries)) : ?>
+                <div class="mb-3">
+                    <label for="attach_query_id" class="form-label">Attach Query Results (CSV)</label>
+                    <select class="form-select" id="attach_query_id" name="attach_query_id">
+                        <option value="0">No attachment</option>
+                        <?php foreach ($savedQueries as $sq) : ?>
+                        <option value="<?= $sq['id'] ?>" <?= $selectedQueryId === (int)$sq['id'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($sq['name']) ?>
+                            <?php if ($sq['description']) :
+                                ?> — <?= htmlspecialchars($sq['description']) ?><?php
+                            endif; ?>
+                        </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div class="form-text">The query will run at send time and the CSV results will be attached to each email.</div>
+                </div>
+
+                    <?php if (!empty($selectedQueryDefs)) : ?>
+                <div class="card mb-3 border-info-subtle">
+                    <div class="card-header bg-info-subtle">
+                        <h3 class="h6 mb-0">Attachment Query Parameters</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <?php foreach ($selectedQueryDefs as $apd) :
+                                $aqVal = $_POST['aq_' . $apd['name']] ?? $apd['default'] ?? '';
+                                ?>
+                            <div class="col-md-4">
+                                <label for="aq_<?= htmlspecialchars($apd['name']) ?>" class="form-label small fw-semibold">
+                                    <?= htmlspecialchars($apd['label']) ?>
+                                </label>
+                                <?php if ($apd['type'] === 'select' && ($apd['options'] ?? '')) :
+                                    $opts = array_filter(array_map('trim', explode("\n", $apd['options'])));
+                                    ?>
+                                <select class="form-select form-select-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>" name="aq_<?= htmlspecialchars($apd['name']) ?>">
+                                    <option value="">— Select —</option>
+                                    <?php foreach ($opts as $opt) : ?>
+                                    <option value="<?= htmlspecialchars($opt) ?>" <?= $aqVal === $opt ? 'selected' : '' ?>><?= htmlspecialchars($opt) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <?php elseif ($apd['type'] === 'date') : ?>
+                                <input type="date" class="form-control form-control-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>"
+                                       name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($aqVal) ?>">
+                                <?php else : ?>
+                                <input type="text" class="form-control form-control-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>"
+                                       name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($aqVal) ?>">
+                                <?php endif; ?>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+                    <?php endif; ?>
+                <?php endif; ?>
 
                 <div class="d-flex gap-2">
                     <button type="submit" name="action" value="preview" class="btn btn-primary">
