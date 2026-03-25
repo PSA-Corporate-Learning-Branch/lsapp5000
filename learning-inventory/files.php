@@ -113,6 +113,11 @@ $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 $stmt->execute();
 $files = $stmt->fetchAll();
 
+// Flash message from controller
+$flashMessage = $_SESSION['li_flash_message'] ?? '';
+$flashType = $_SESSION['li_flash_type'] ?? 'info';
+unset($_SESSION['li_flash_message'], $_SESSION['li_flash_type']);
+
 // Dropdown data
 $allExtensions = $liDb->query("SELECT extension FROM summary_by_extension ORDER BY total_size_bytes DESC")->fetchAll(PDO::FETCH_COLUMN);
 $allFolders = $liDb->query("SELECT root_folder FROM summary_by_folder ORDER BY total_size_bytes DESC")->fetchAll(PDO::FETCH_COLUMN);
@@ -164,15 +169,8 @@ include __DIR__ . '/../includes/header.php';
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
 
-            <h2 class="h5 mb-3">Navigation</h2>
-            <div class="list-group mb-4">
-                <a href="<?= $base ?>/learning-inventory/" class="list-group-item list-group-item-action">
-                    <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i> Dashboard
-                </a>
-                <a href="<?= $base ?>/learning-inventory/files.php" class="list-group-item list-group-item-action active">
-                    <i class="bi bi-file-earmark me-1" aria-hidden="true"></i> Browse Files
-                </a>
-            </div>
+            <?php $activePage = 'files';
+            include __DIR__ . '/includes/sidebar_nav.php'; ?>
 
             <h2 class="h5 mb-3">Filters</h2>
             <form method="get">
@@ -282,7 +280,18 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
+            <?php if ($flashMessage) : ?>
+                <div class="alert alert-<?= htmlspecialchars($flashType) ?> alert-dismissible mt-3" role="alert">
+                    <?= htmlspecialchars($flashMessage) ?>
+                </div>
+            <?php endif; ?>
+
             <!-- Results Table -->
+            <form id="flag-form" method="post" action="<?= $base ?>/learning-inventory/controller.php">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="flag_files">
+                <input type="hidden" name="return_url" value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>">
+
             <div class="card mt-3">
                 <div class="card-body p-0">
                     <?php if (empty($files)) : ?>
@@ -295,7 +304,8 @@ include __DIR__ . '/../includes/header.php';
                         <table class="table table-sm table-hover align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th class="ps-3">Name</th>
+                                    <th class="ps-3" style="width: 2rem;"><span class="visually-hidden">Select</span></th>
+                                    <th>Name</th>
                                     <th>Folder</th>
                                     <th class="text-end">Size</th>
                                     <th>Modified</th>
@@ -305,9 +315,16 @@ include __DIR__ . '/../includes/header.php';
                             <tbody>
                                 <?php foreach ($files as $file) :
                                     $url = fileToUrl($file['full_path'], $scanRoot, $baseUrl);
+                                    $queued = $file['queue_status'] ?? null;
                                     ?>
                                 <tr>
                                     <td class="ps-3">
+                                        <input type="checkbox" name="file_ids[]" value="<?= $file['id'] ?>"
+                                               class="form-check-input"
+                                               <?= $queued ? 'disabled' : '' ?>
+                                               aria-label="Select <?= htmlspecialchars($file['name']) ?>">
+                                    </td>
+                                    <td>
                                         <a href="<?= htmlspecialchars($url) ?>" target="_blank" rel="noopener" class="text-decoration-none" title="<?= htmlspecialchars($file['full_path']) ?>">
                                             <?= htmlspecialchars($file['name']) ?>
                                         </a>
@@ -321,6 +338,13 @@ include __DIR__ . '/../includes/header.php';
                                     <td class="text-end text-nowrap"><?= formatSizeHuman($file['size_bytes']) ?></td>
                                     <td class="small text-nowrap"><?= $file['modified_at'] ? date('M j, Y', strtotime($file['modified_at'])) : '—' ?></td>
                                     <td>
+                                        <?php if ($queued === 'pending') : ?>
+                                            <span class="badge bg-info-subtle text-info-emphasis">queued</span>
+                                        <?php elseif ($queued === 'approved') : ?>
+                                            <span class="badge bg-danger-subtle text-danger-emphasis">approved</span>
+                                        <?php elseif ($queued === 'completed') : ?>
+                                            <span class="badge bg-secondary-subtle text-body-emphasis">trashed</span>
+                                        <?php endif; ?>
                                         <?php if ($file['is_dead_tech']) : ?>
                                             <span class="badge bg-warning-subtle text-warning-emphasis">dead tech</span>
                                         <?php endif; ?>
@@ -381,7 +405,19 @@ include __DIR__ . '/../includes/header.php';
                     </p>
                 </div>
                 <?php endif; ?>
+
+                <?php if (!empty($files)) : ?>
+                <div class="card-footer d-flex align-items-center gap-3">
+                    <label for="flag-reason" class="form-label mb-0 text-nowrap fw-semibold">Reason:</label>
+                    <input type="text" id="flag-reason" name="reason" class="form-control form-control-sm"
+                           placeholder="e.g., Obsolete Flash content">
+                    <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap">
+                        <i class="bi bi-flag me-1" aria-hidden="true"></i> Flag Selected
+                    </button>
+                </div>
+                <?php endif; ?>
             </div>
+            </form>
         </div>
     </div>
 </div>

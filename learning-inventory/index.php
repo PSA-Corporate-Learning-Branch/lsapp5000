@@ -95,14 +95,10 @@ include __DIR__ . '/../includes/header.php';
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
 
-            <h2 class="h5 mb-3">Navigation</h2>
+            <?php $activePage = 'dashboard';
+            include __DIR__ . '/includes/sidebar_nav.php'; ?>
+
             <div class="list-group mb-4">
-                <a href="<?= $base ?>/learning-inventory/" class="list-group-item list-group-item-action active">
-                    <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i> Dashboard
-                </a>
-                <a href="<?= $base ?>/learning-inventory/files.php" class="list-group-item list-group-item-action">
-                    <i class="bi bi-file-earmark me-1" aria-hidden="true"></i> Browse Files
-                </a>
                 <a href="<?= $base ?>/learning-inventory/files.php?min_size=104857600" class="list-group-item list-group-item-action">
                     <i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i> Large Files (100MB+)
                 </a>
