@@ -210,6 +210,17 @@ if (!defined('LEARNING_INVENTORY_BASE_URL')) {
 }
 
 /**
+ * LEARNING_INVENTORY_TRASH_ROOT: Filesystem path for the trash staging folder.
+ *
+ * Files approved for deletion are moved here preserving directory structure.
+ * Set in config.local.php on the production server:
+ *   define('LEARNING_INVENTORY_TRASH_ROOT', 'E:\\Learning\\_trash');
+ */
+if (!defined('LEARNING_INVENTORY_TRASH_ROOT')) {
+    define('LEARNING_INVENTORY_TRASH_ROOT', '');
+}
+
+/**
  * IMPORT_DATA_DIR: Directory containing source CSV/JSON files for initial database import
  *
  * This is typically within the project directory and contains the seed data.
