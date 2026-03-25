@@ -262,7 +262,7 @@ include __DIR__ . '/../includes/header.php';
                                     ?>
                                 <tr>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&dir=<?= urlencode($dirPrefixBS . $sub['subfolder']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&dir=<?= htmlspecialchars(urlencode($dirPrefixBS . $sub['subfolder'])) ?>" class="text-decoration-none">
                                             <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($sub['subfolder']) ?>
                                         </a>
                                     </td>

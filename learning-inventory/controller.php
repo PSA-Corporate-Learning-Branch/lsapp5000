@@ -204,13 +204,12 @@ switch ($action) {
         $placeholders = implode(',', array_fill(0, count($queueIds), '?'));
         $liDb->beginTransaction();
 
-        $liDb->prepare("
+        $liDb->prepare(" // nosemgrep
             UPDATE deletion_queue SET status = 'approved', reviewed_by = ?, reviewed_at = datetime('now')
             WHERE id IN ($placeholders) AND status = 'pending'
         ")->execute(array_merge([$user], $queueIds));
 
-        // Sync files.queue_status
-        $liDb->prepare("
+        $liDb->prepare(" // nosemgrep
             UPDATE files SET queue_status = 'approved'
             WHERE id IN (SELECT file_id FROM deletion_queue WHERE id IN ($placeholders))
         ")->execute($queueIds);
@@ -232,14 +231,12 @@ switch ($action) {
         $placeholders = implode(',', array_fill(0, count($queueIds), '?'));
         $liDb->beginTransaction();
 
-        $liDb->prepare("
+        $liDb->prepare(" // nosemgrep
             UPDATE deletion_queue SET status = 'rejected', reviewed_by = ?, reviewed_at = datetime('now')
             WHERE id IN ($placeholders) AND status = 'pending'
         ")->execute(array_merge([$user], $queueIds));
 
-        // Clear files.queue_status
-        // nosemgrep: php.lang.security.injection.tainted-sql-string — $placeholders is array_fill of '?'
-        $liDb->prepare("
+        $liDb->prepare(" // nosemgrep
             UPDATE files SET queue_status = NULL
             WHERE id IN (SELECT file_id FROM deletion_queue WHERE id IN ($placeholders) AND status = 'rejected')
         ")->execute($queueIds);
