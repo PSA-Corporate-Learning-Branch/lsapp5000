@@ -139,7 +139,7 @@ foreach ($subscriptions as $i => $sub) {
     $label = $sub['newsletter_name'] ? "[{$sub['newsletter_name']}]" : "[#{$sub['newsletter_id']}]";
     echo sprintf("  [%d/%d] %s %s... ", $i + 1, count($subscriptions), $email, $label);
 
-    $record = queryDemographicAPIByEmail($email);
+    $record = queryDemographicAPIByEmailWithFallback($email, $db);
 
     if ($record === null) {
         if (!$dryRun) {

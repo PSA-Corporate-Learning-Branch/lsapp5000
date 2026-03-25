@@ -143,6 +143,64 @@ function queryDemographicAPIByEmail(string $email): ?array
 }
 
 /**
+ * Query the demographic API by email, with alias fallback.
+ *
+ * Government employees often use preferred-name email aliases
+ * (e.g., claire.lan@gov.bc.ca instead of wan-tzu.lan@gov.bc.ca).
+ * When the initial lookup fails, this function checks the people table
+ * for a matching record and retries with the canonical email.
+ *
+ * @param string $email The email address to look up
+ * @param PDO|null $db Optional database connection for alias resolution
+ * @return array|null The matching employee record, or null
+ */
+function queryDemographicAPIByEmailWithFallback(string $email, ?PDO $db = null): ?array
+{
+    // Try direct lookup first
+    $record = queryDemographicAPIByEmail($email);
+    if ($record !== null) {
+        return $record;
+    }
+
+    // No result — try to find a canonical email in the people table
+    if ($db === null) {
+        return null;
+    }
+
+    $email = strtolower(trim($email));
+    // Extract last name from email: "claire.lan@gov.bc.ca" → "lan"
+    $localPart = explode('@', $email)[0];
+    $nameParts = preg_split('/[.\-_]/', $localPart);
+    if (count($nameParts) < 2) {
+        return null;
+    }
+    $lastName = end($nameParts);
+
+    // Find people whose last name matches and whose email differs from the subscription
+    $stmt = $db->prepare("
+        SELECT Email FROM people
+        WHERE lower(Email) <> :sub_email
+          AND lower(Name) LIKE :last_pattern
+          AND Email LIKE '%@gov.bc.ca'
+          AND Status = 'Active'
+        LIMIT 1
+    ");
+    $stmt->execute([
+        ':sub_email' => $email,
+        ':last_pattern' => '% ' . $lastName,
+    ]);
+    $canonicalEmail = $stmt->fetchColumn();
+
+    if (!$canonicalEmail) {
+        return null;
+    }
+
+    // Retry with the canonical email
+    error_log("Email alias fallback: $email → $canonicalEmail");
+    return queryDemographicAPIByEmail($canonicalEmail);
+}
+
+/**
  * Extract a display-friendly name from the API response
  *
  * Uses first_name/last_name fields if available, otherwise falls back

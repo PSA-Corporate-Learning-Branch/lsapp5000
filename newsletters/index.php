@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isSuperUser()) {
             ");
 
             foreach ($batch as $idx => $sub) {
-                $record = queryDemographicAPIByEmail($sub['email']);
+                $record = queryDemographicAPIByEmailWithFallback($sub['email'], $db);
 
                 if ($record === null) {
                     $unsubStmt->execute([':id' => $sub['id'], ':flag' => 'not_found']);
