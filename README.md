@@ -42,6 +42,7 @@ Full documentation index: **[docs/README.md](docs/README.md)**
 | [Deployment](docs/deployment.md) | Container, Windows/IIS, Apache/Nginx deployment |
 | [Administrator Guide](docs/administrator-guide.md) | Using the application, managing courses and change requests |
 | [Email Notifications](docs/email-notifications.md) | CHES email integration, templates, admin UI |
+| [Learning Inventory](docs/learning-inventory.md) | Production /Learning folder inventory and cleanup tools |
 | [Testing](docs/testing.md) | PHPUnit setup, test structure, CI/CD |
 
 Strategic assessments and migration plans are in [docs/assessments/](docs/assessments/).
@@ -60,6 +61,7 @@ Strategic assessments and migration plans are in [docs/assessments/](docs/assess
 - **Analytics Dashboard**: Presentation-style stats view (`bythenumbers.php`)
 - **Audit Log**: Automatic change tracking via SQLite triggers on all business tables
 - **Newsletter System**: Campaign management with separate database
+- **Learning Inventory**: Production folder analysis, file browser, and soft-delete cleanup pipeline
 
 ## Project Structure
 
@@ -75,6 +77,7 @@ lsapp5000/
 ├── settings/               # App settings hub (API credentials, CHES config)
 ├── partners-development/   # Development partners management
 ├── audit/                  # Audit log viewer
+├── learning-inventory/     # Production folder inventory and cleanup
 ├── includes/               # Shared components (auth, config, db, services)
 ├── database/               # Database schema
 ├── tools/                  # Utility and migration scripts
