@@ -49,48 +49,63 @@ $isRootFolder = (strpos($path, '/') === false && strpos($path, '\\') === false);
 
 if ($isRootFolder) {
     // Top-level folder view — show subdirectories and files
-    $dirPrefix = $normalizedRoot . '/' . $path;
 
     // Get total stats for this folder
     $totals = $liDb->prepare("SELECT COUNT(*) as files, SUM(size_bytes) as bytes FROM files WHERE root_folder = ?");
     $totals->execute([$path]);
     $totals = $totals->fetch();
 
-    // Get subdirectories (one level down)
-    // Group by the next directory segment after the root folder
+    // Derive the directory prefix from actual DB data (handles both dev CSV import and production scan)
+    $sampleDir = $liDb->prepare("SELECT directory FROM files WHERE root_folder = ? LIMIT 1");
+    $sampleDir->execute([$path]);
+    $sampleDirVal = $sampleDir->fetchColumn();
+    // The directory for root-level files will be the prefix itself; for deeper files, strip after root_folder
+    $sep = str_contains($sampleDirVal ?: '', '\\') ? '\\' : '/';
+    $prefixEnd = strpos($sampleDirVal ?: '', $sep . $path . $sep);
+    $dirPrefixBS = $prefixEnd !== false
+        ? substr($sampleDirVal, 0, $prefixEnd + strlen($sep . $path . $sep))
+        : $sampleDirVal . $sep;
+    $prefixLen = strlen($dirPrefixBS);
+    $substrStart = $prefixLen + 1; // SQLite substr is 1-based
+
+    // char(92) = backslash — avoids PDO escaping issues with literal backslash in SQL
+    // Use positional params — named params don't bind reliably in complex SQLite expressions
     $subdirsStmt = $liDb->prepare("
         SELECT
             CASE
-                WHEN replace(replace(directory, ?, ''), '\\', '/') LIKE '/%/%'
-                THEN substr(
-                    replace(replace(directory, ?, ''), '\\', '/'),
-                    2,
-                    instr(substr(replace(replace(directory, ?, ''), '\\', '/'), 2), '/') - 1
-                )
-                ELSE replace(replace(replace(directory, ?, ''), '\\', '/'), '/', '')
+                WHEN instr(substr(directory, ?), char(92)) > 0
+                THEN substr(directory, ?, instr(substr(directory, ?), char(92)) - 1)
+                ELSE substr(directory, ?)
             END AS subfolder,
             COUNT(*) AS file_count,
             SUM(size_bytes) AS total_size_bytes
         FROM files
         WHERE root_folder = ?
-          AND directory != ?
+          AND length(directory) > ?
         GROUP BY subfolder
         HAVING subfolder != ''
         ORDER BY total_size_bytes DESC
     ");
-    $subdirsStmt->execute([$dirPrefix, $dirPrefix, $dirPrefix, $dirPrefix, $path, $dirPrefix]);
+    $subdirsStmt->bindValue(1, $substrStart, PDO::PARAM_INT);
+    $subdirsStmt->bindValue(2, $substrStart, PDO::PARAM_INT);
+    $subdirsStmt->bindValue(3, $substrStart, PDO::PARAM_INT);
+    $subdirsStmt->bindValue(4, $substrStart, PDO::PARAM_INT);
+    $subdirsStmt->bindValue(5, $path, PDO::PARAM_STR);
+    $subdirsStmt->bindValue(6, $prefixLen, PDO::PARAM_INT);
+    $subdirsStmt->execute();
     $subdirs = $subdirsStmt->fetchAll();
 
     // Get files directly in this folder (not in subdirectories)
-    $normalizedDirPrefix = str_replace('/', '\\', $dirPrefix);
+    // Match directory = prefix without trailing separator
+    $dirPrefixNoTrail = rtrim($dirPrefixBS, '\\/');
     $filesStmt = $liDb->prepare("
         SELECT * FROM files
         WHERE root_folder = ?
-          AND (directory = ? OR directory = ?)
+          AND directory = ?
         ORDER BY size_bytes DESC
         LIMIT 200
     ");
-    $filesStmt->execute([$path, $dirPrefix, $normalizedDirPrefix]);
+    $filesStmt->execute([$path, $dirPrefixNoTrail]);
     $directFiles = $filesStmt->fetchAll();
 
     // Extension breakdown for this folder
