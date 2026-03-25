@@ -36,7 +36,7 @@ graph TB
     subgraph Kepler["🖥️ Kepler"]
         direction TB
         KInfo["Windows/IIS VM — Kamloops DC — Support: CLB + ADSL"]
-        style KInfo fill:none,stroke:none,color:#888
+        style KInfo fill:#475569,stroke:none,color:#f8fafc,border-radius:4px
         PublicSite["<b>Public Site</b><br/>learn.bcpublicservice.gov.bc.ca<br/>Open access content"]:::clb
         Content["<b>/learning/</b><br/>IDIR-protected content<br/>48GB, 260K+ files"]:::clb
         LSApp["<b>LSApp</b> &lpar;lsapp5000&rpar;<br/>Course management, ETL<br/>API, newsletters, reviews"]:::clb
