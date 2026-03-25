@@ -39,6 +39,7 @@ $extension = trim($_GET['extension'] ?? '');
 $folder = trim($_GET['folder'] ?? '');
 $filter = trim($_GET['filter'] ?? ''); // 'junk' or 'dead_tech'
 $search = trim($_GET['search'] ?? '');
+$subdir = trim($_GET['subdir'] ?? ''); // subdirectory name within a root folder
 $sort = $_GET['sort'] ?? 'size_desc';
 $page = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 50;
@@ -78,6 +79,11 @@ if ($filter === 'junk') {
 if ($search !== '') {
     $conditions[] = 'f.name LIKE :search';
     $params[':search'] = '%' . $search . '%';
+}
+if ($subdir !== '') {
+    // Match files whose directory contains this subfolder segment
+    $conditions[] = 'f.directory LIKE :subdir';
+    $params[':subdir'] = '%' . chr(92) . $subdir . '%'; // chr(92) = backslash
 }
 
 $whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
@@ -268,6 +274,9 @@ include __DIR__ . '/../includes/header.php';
                                 endif; ?>
                                 <?php if ($folder) :
                                     ?> &middot; <i class="bi bi-folder"></i> <?= htmlspecialchars($folder) ?><?php
+                                endif; ?>
+                                <?php if ($subdir) :
+                                    ?> &middot; <i class="bi bi-folder2-open"></i> <?= htmlspecialchars($subdir) ?><?php
                                 endif; ?>
                             </p>
                         </div>
