@@ -90,6 +90,10 @@ const PAGES = [
     { path: '/learning-inventory/folder-detail.php?path=learning', name: 'Learning Inventory Folder Detail' },
     { path: '/learning-inventory/queue.php', name: 'Learning Inventory Queue' },
 
+    // Saved Queries (admin)
+    { path: '/queries/', name: 'Saved Queries List' },
+    { path: '/queries/create.php', name: 'Saved Query Create' },
+
     // Resource Review system (served at /resource-review/, not /lsapp/)
     { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
     { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },

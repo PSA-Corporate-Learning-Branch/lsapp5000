@@ -95,6 +95,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `sync/`: Sync dashboard, file upload, history, and log viewer
    - `audit/`: Audit log viewer with entity/actor/date filtering
    - `learning-inventory/`: Production /Learning folder inventory, file browser, and soft-delete pipeline (separate SQLite database: `learning_inventory.db`)
+   - `queries/`: Saved SQL query editor, runner, and CSV exporter with newsletter attachment integration (superadmin only)
 9. **Helper Libraries** (`includes/`):
    - `audit_service.php`: Audit logging service
    - `ches_client.php`: CHES email service client
@@ -159,6 +160,9 @@ The SQLite database contains the following main tables:
 **Reviews:**
 - `resource_reviews`: Learning resource alignment reviews against BCPS principles
 
+**Saved queries:**
+- `saved_queries`: Named SQL SELECT queries with `{param}` placeholders, parameter definitions (JSON), and audit triggers
+
 Foreign key relationships are enforced between:
 - `classes` → `courses` and `venues`
 - `classes_changes` and `classes_notes` → `classes`
@@ -208,6 +212,7 @@ The setup script imports source data into the SQLite database for querying.
 - Analytics presentation dashboard (`bythenumbers.php`)
 - Audit log with automatic SQLite triggers on all business tables
 - Learning folder inventory with filesystem scanning, soft-delete pipeline, and cleanup tools
+- Saved SQL query editor with parameterized execution, CSV export, and newsletter attachment integration
 - XLSX export (zero-dependency writer)
 
 ### Onboarding and Access Requests
@@ -323,6 +328,28 @@ Newsletter subscriber email addresses are periodically verified against the PSA 
 **Columns** (on `subscriptions` table in newsletters.db): `last_audited_at`, `audit_flag` (null = clean, `'not_found'`, or the `EMPL_STATUS` value like `'I'`, `'T'`).
 
 **Migration**: `php tools/migrate_newsletter_subscriber_audit.php` — adds audit columns and index to subscriptions.
+
+### Saved Queries
+
+The saved queries sub-app (`queries/`) provides a superadmin-only interface for writing, saving, and running SQL SELECT queries against the main database with parameterized inputs and CSV export.
+
+**Security**: Queries execute against a **read-only** PDO connection (`SQLite ?mode=ro`). A server-side validator rejects any non-SELECT statement (INSERT, UPDATE, DELETE, DROP, PRAGMA, etc.) and blocks multiple statements. Access is restricted to superadmins via `requireAuth(true)`.
+
+**Parameters**: Queries can include `{param_name}` placeholders that become form fields at run time. Parameters are configured with a label, type (text/select/date), default value, and dropdown options. At execution time, `{param_name}` is converted to `:param_name` and bound via PDO prepared statements.
+
+**Key files**:
+- `queries/index.php` — list saved queries with search
+- `queries/create.php` / `queries/edit.php` — editor with auto-detected parameter configuration
+- `queries/run.php` — execute with parameter form, results table (1000 row cap), CSV export link
+- `queries/export_csv.php` — stream query results as CSV download
+- `queries/controller.php` — CRUD POST handler (validates SQL, test-runs before saving)
+- `queries/includes/query_helpers.php` — read-only DB connection, validation, param extraction, execution, CSV generation
+
+**Newsletter integration**: When composing a newsletter send, users can optionally attach a saved query's CSV output. The query runs at send-time for fresh data, and the CSV is base64-encoded and sent as a CHES API attachment on each outgoing email.
+
+**Table**: `saved_queries` with audit triggers. Columns: `name`, `description`, `sql_text`, `parameters_json`, `created_by`, `updated_by`, timestamps.
+
+**Migration**: `php tools/migrate_saved_queries.php` — creates the table, audit triggers, and adds attachment columns to the newsletter DB.
 
 ### Learning Folder Inventory
 

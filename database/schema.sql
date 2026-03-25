@@ -1643,3 +1643,43 @@ CREATE TRIGGER audit_resource_reviews_del AFTER DELETE ON resource_reviews BEGIN
         json_object('review_id', OLD.review_id, 'status', OLD.status, 'resource_type', OLD.resource_type,
             'course_id', OLD.course_id, 'resource_name', OLD.resource_name, 'created_by', OLD.created_by));
 END;
+
+-- Saved Queries
+CREATE TABLE IF NOT EXISTS saved_queries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT,
+    sql_text TEXT NOT NULL,
+    parameters_json TEXT,
+    created_by TEXT NOT NULL,
+    updated_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_saved_queries_name ON saved_queries(name);
+
+CREATE TRIGGER audit_saved_queries_ins AFTER INSERT ON saved_queries BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('saved_queries.inserted', 'saved_queries', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description,
+                     'sql_text', NEW.sql_text, 'parameters_json', NEW.parameters_json,
+                     'created_by', NEW.created_by));
+END;
+CREATE TRIGGER audit_saved_queries_upd AFTER UPDATE ON saved_queries BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('saved_queries.updated', 'saved_queries', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('name', OLD.name, 'description', OLD.description,
+                         'sql_text', OLD.sql_text, 'parameters_json', OLD.parameters_json,
+                         'updated_by', OLD.updated_by),
+            json_object('name', NEW.name, 'description', NEW.description,
+                         'sql_text', NEW.sql_text, 'parameters_json', NEW.parameters_json,
+                         'updated_by', NEW.updated_by)
+        ));
+END;
+CREATE TRIGGER audit_saved_queries_del AFTER DELETE ON saved_queries BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('saved_queries.deleted', 'saved_queries', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description,
+                     'sql_text', OLD.sql_text, 'created_by', OLD.created_by));
+END;
