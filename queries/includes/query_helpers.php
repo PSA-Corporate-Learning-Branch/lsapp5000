@@ -10,6 +10,35 @@
 require_once __DIR__ . '/../../includes/config.php';
 
 /**
+ * Get the database schema — tables and their columns.
+ *
+ * Returns an associative array: table_name => [columns].
+ * Excludes internal SQLite tables, FTS tables, and audit_log.
+ *
+ * @param PDO $db Database connection
+ * @return array Table name => array of column info arrays
+ */
+function getDatabaseSchema(PDO $db): array
+{
+    $tables = $db->query("
+        SELECT name FROM sqlite_master
+        WHERE type='table'
+          AND name NOT LIKE 'sqlite%'
+          AND name NOT LIKE '%_fts%'
+          AND name NOT LIKE '%fts_%'
+          AND name <> 'audit_log'
+        ORDER BY name
+    ")->fetchAll(PDO::FETCH_COLUMN);
+
+    $schema = [];
+    foreach ($tables as $table) {
+        $columns = $db->query("PRAGMA table_info('$table')")->fetchAll(PDO::FETCH_ASSOC);
+        $schema[$table] = $columns;
+    }
+    return $schema;
+}
+
+/**
  * Get a read-only PDO connection to the main database.
  *
  * Uses SQLite's URI filename with ?mode=ro to enforce read-only at the engine level.

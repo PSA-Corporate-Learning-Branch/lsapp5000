@@ -2,6 +2,7 @@
 
 /**
  * Edit Saved Query
+ * Form with schema browser for editing an existing SQL query.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
@@ -36,11 +37,31 @@ $name = $form['name'] ?? $query['name'];
 $description = $form['description'] ?? $query['description'];
 $sqlText = $form['sql_text'] ?? $query['sql_text'];
 
+// Handle snippet insertion
+$insertAction = $_GET['insert'] ?? '';
+if ($insertAction && isset($_GET['sql_text'])) {
+    $sqlText = $_GET['sql_text'];
+    $name = $_GET['name'] ?? $name;
+    $description = $_GET['description'] ?? $description;
+
+    $snipTable = preg_replace('/[^a-zA-Z0-9_]/', '', $_GET['table'] ?? '');
+    $snipCol = preg_replace('/[^a-zA-Z0-9_]/', '', $_GET['col'] ?? '');
+
+    $snippet = match ($insertAction) {
+        'select_all' => "SELECT * FROM $snipTable\n",
+        'column' => $snipCol,
+        default => '',
+    };
+
+    if ($snippet) {
+        $sqlText = rtrim($sqlText) . ($sqlText ? "\n" : '') . $snippet;
+    }
+}
+
 $existingDefs = json_decode($query['parameters_json'] ?? '[]', true) ?: [];
 $paramNames = extractParameters($sqlText);
 $paramDefs = buildParameterDefinitions($paramNames, $existingDefs);
 
-// Restore param config from form data if available
 foreach ($paramDefs as &$def) {
     $pName = $def['name'];
     if (isset($form['param_label_' . $pName])) {
@@ -52,13 +73,39 @@ foreach ($paramDefs as &$def) {
 }
 unset($def);
 
+// Load schema for the browser
+$schema = getDatabaseSchema($db);
+
+// Build snippet URL preserving current form state
+$snippetUrlFn = function (string $action, array $extra = []) use ($base, $id, $sqlText, $name, $description): string {
+    $params = array_merge([
+        'id' => $id,
+        'insert' => $action,
+        'sql_text' => $sqlText,
+        'name' => $name,
+        'description' => $description,
+    ], $extra);
+    return $base . '/queries/edit.php?' . http_build_query($params);
+};
+
 $page_title = 'Edit: ' . $query['name'];
 include __DIR__ . '/../includes/header.php';
 ?>
 
+<style>
+.schema-browser { max-height: calc(100vh - 200px); overflow-y: auto; }
+.schema-browser details summary { cursor: pointer; padding: 0.25rem 0; }
+.schema-browser .col-list { font-size: 0.8rem; }
+.schema-browser .col-list td { padding: 0.15rem 0.5rem; }
+.schema-browser .col-type { color: var(--bs-secondary-color); font-style: italic; }
+.schema-browser .col-pk { font-weight: bold; }
+.snippet-link { font-size: 0.75rem; text-decoration: none; }
+</style>
+
 <div class="container-fluid mt-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-10">
+    <div class="row">
+        <!-- Main Form -->
+        <div class="col-lg-8">
 
             <?php if ($flash) : ?>
                 <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>" role="alert">
@@ -78,26 +125,28 @@ include __DIR__ . '/../includes/header.php';
             <form method="post" action="<?= $base ?>/queries/controller.php">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="update">
-                <input type="hidden" name="id" value="<?= htmlspecialchars((string)$id) ?>"> <?php // nosemgrep ?>
+                <input type="hidden" name="id" value="<?= htmlspecialchars((string)$id) ?>">
 
-                <div class="mb-3">
-                    <label for="name" class="form-label fw-semibold">Name</label>
-                    <input type="text" class="form-control" id="name" name="name" required
-                           value="<?= htmlspecialchars($name) ?>">
-                </div>
-
-                <div class="mb-3">
-                    <label for="description" class="form-label fw-semibold">Description</label>
-                    <input type="text" class="form-control" id="description" name="description"
-                           value="<?= htmlspecialchars($description) ?>">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="name" class="form-label fw-semibold">Name</label>
+                        <input type="text" class="form-control" id="name" name="name" required
+                               value="<?= htmlspecialchars($name) ?>">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="description" class="form-label fw-semibold">Description</label>
+                        <input type="text" class="form-control" id="description" name="description"
+                               value="<?= htmlspecialchars($description) ?>">
+                    </div>
                 </div>
 
                 <div class="mb-3">
                     <label for="sql_text" class="form-label fw-semibold">SQL Query</label>
                     <p class="form-text mb-2">
                         SELECT queries only. Use <code>{param_name}</code> for parameters.
+                        Click table and column names in the schema browser to insert snippets.
                     </p>
-                    <textarea class="form-control font-monospace" id="sql_text" name="sql_text" rows="12" required><?= htmlspecialchars($sqlText) ?></textarea>
+                    <textarea class="form-control font-monospace" id="sql_text" name="sql_text" rows="15" required><?= htmlspecialchars($sqlText) ?></textarea>
                 </div>
 
                 <?php if (!empty($paramDefs)) : ?>
@@ -154,6 +203,11 @@ include __DIR__ . '/../includes/header.php';
                     <a href="<?= $base ?>/queries/run.php?id=<?= htmlspecialchars((string)$id) ?>" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
+        </div>
+
+        <!-- Schema Browser Sidebar -->
+        <div class="col-lg-4">
+            <?php include __DIR__ . '/includes/schema_browser.php'; ?>
         </div>
     </div>
 </div>
