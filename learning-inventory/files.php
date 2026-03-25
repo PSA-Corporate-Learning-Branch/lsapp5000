@@ -39,7 +39,7 @@ $extension = trim($_GET['extension'] ?? '');
 $folder = trim($_GET['folder'] ?? '');
 $filter = trim($_GET['filter'] ?? ''); // 'junk' or 'dead_tech'
 $search = trim($_GET['search'] ?? '');
-$subdir = trim($_GET['subdir'] ?? ''); // subdirectory name within a root folder
+$dir = trim($_GET['dir'] ?? ''); // full directory prefix filter (Windows path)
 $sort = $_GET['sort'] ?? 'size_desc';
 $page = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 50;
@@ -80,10 +80,10 @@ if ($search !== '') {
     $conditions[] = 'f.name LIKE :search';
     $params[':search'] = '%' . $search . '%';
 }
-if ($subdir !== '') {
-    // Match files whose directory contains this subfolder segment
-    $conditions[] = 'f.directory LIKE :subdir';
-    $params[':subdir'] = '%' . chr(92) . $subdir . '%'; // chr(92) = backslash
+if ($dir !== '') {
+    // Match files whose directory starts with this prefix (supports any depth)
+    $conditions[] = 'f.directory LIKE :dir';
+    $params[':dir'] = $dir . '%';
 }
 
 $whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
@@ -123,6 +123,46 @@ $files = $stmt->fetchAll();
 $flashMessage = $_SESSION['li_flash_message'] ?? '';
 $flashType = $_SESSION['li_flash_type'] ?? 'info';
 unset($_SESSION['li_flash_message'], $_SESSION['li_flash_type']);
+
+// Build breadcrumb segments from the dir param
+$breadcrumbs = [];
+if ($dir !== '') {
+    // Extract path segments after the scan root prefix
+    $normalizedDir = str_replace('\\', '/', rtrim($dir, '\\/'));
+    // Find the root folder name in the path to start breadcrumbs from there
+    $scanRootPrefix = LEARNING_INVENTORY_SCAN_ROOT ?: '';
+    if ($scanRootPrefix === '' && $folder !== '') {
+        // Derive from the dir param — find the folder name and work from there
+        $folderPos = strpos($normalizedDir, '/' . $folder);
+        if ($folderPos !== false) {
+            $relativePath = substr($normalizedDir, $folderPos + 1);
+        } else {
+            $relativePath = $normalizedDir;
+        }
+    } else {
+        $normalizedPrefix = rtrim(str_replace('\\', '/', $scanRootPrefix), '/');
+        $relativePath = $normalizedPrefix ? substr($normalizedDir, strlen($normalizedPrefix) + 1) : $normalizedDir;
+    }
+
+    $segments = explode('/', $relativePath);
+    $cumulativePath = '';
+    foreach ($segments as $i => $segment) {
+        if ($segment === '') {
+            continue;
+        }
+        // Rebuild the Windows path incrementally for the dir param
+        $cumulativePath .= ($cumulativePath !== '' ? '\\' : '') . $segment;
+        // Build the full dir prefix from the original dir param up to this segment
+        $segEndPos = strpos($dir, $segment) + strlen($segment);
+        $dirUpToHere = substr($dir, 0, $segEndPos);
+
+        $breadcrumbs[] = [
+            'label' => $segment,
+            'dir' => $dirUpToHere,
+            'is_root' => ($i === 0),
+        ];
+    }
+}
 
 // Dropdown data
 $allExtensions = $liDb->query("SELECT extension FROM summary_by_extension ORDER BY total_size_bytes DESC")->fetchAll(PDO::FETCH_COLUMN);
@@ -259,6 +299,34 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
+                            <?php if (!empty($breadcrumbs)) : ?>
+                            <nav aria-label="Breadcrumb">
+                                <ol class="breadcrumb mb-1">
+                                    <li class="breadcrumb-item"><a href="<?= $base ?>/learning-inventory/">Inventory</a></li>
+                                    <?php foreach ($breadcrumbs as $i => $bc) :
+                                        $isLast = ($i === count($breadcrumbs) - 1);
+                                        if ($bc['is_root']) :
+                                            ?>
+                                    <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>">
+                                            <?php if (!$isLast) : ?>
+                                        <a href="<?= $base ?>/learning-inventory/folder-detail.php?path=<?= urlencode($bc['label']) ?>"><?= htmlspecialchars($bc['label']) ?></a>
+                                            <?php else : ?>
+                                                <?= htmlspecialchars($bc['label']) ?>
+                                            <?php endif; ?>
+                                    </li>
+                                        <?php else : ?>
+                                    <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>">
+                                            <?php if (!$isLast) : ?>
+                                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= urlencode($folder) ?>&dir=<?= urlencode($bc['dir']) ?>"><?= htmlspecialchars($bc['label']) ?></a>
+                                            <?php else : ?>
+                                                <?= htmlspecialchars($bc['label']) ?>
+                                            <?php endif; ?>
+                                    </li>
+                                        <?php endif; ?>
+                                    <?php endforeach; ?>
+                                </ol>
+                            </nav>
+                            <?php endif; ?>
                             <h1 class="mb-2">Browse Files</h1>
                             <p class="text-body-secondary mb-0">
                                 <?= number_format($totalResults) ?> file<?= $totalResults !== 1 ? 's' : '' ?>
@@ -271,12 +339,6 @@ include __DIR__ . '/../includes/header.php';
                                 endif; ?>
                                 <?php if ($extension) :
                                     ?> &middot; <code><?= htmlspecialchars($extension) ?></code><?php
-                                endif; ?>
-                                <?php if ($folder) :
-                                    ?> &middot; <i class="bi bi-folder"></i> <?= htmlspecialchars($folder) ?><?php
-                                endif; ?>
-                                <?php if ($subdir) :
-                                    ?> &middot; <i class="bi bi-folder2-open"></i> <?= htmlspecialchars($subdir) ?><?php
                                 endif; ?>
                             </p>
                         </div>
