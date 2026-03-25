@@ -86,6 +86,28 @@ class LearningInventoryTest extends TestCase
         $this->db->exec("CREATE TABLE summary_by_accessed_year (
             accessed_year TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
         )");
+
+        // Deletion queue tables
+        $this->db->exec("ALTER TABLE files ADD COLUMN queue_status TEXT");
+
+        $this->db->exec("CREATE TABLE deletion_queue (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            file_id INTEGER NOT NULL,
+            original_path TEXT NOT NULL,
+            trash_path TEXT,
+            size_bytes INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending','approved','rejected','completed','failed')),
+            reason TEXT,
+            flagged_by TEXT NOT NULL,
+            flagged_at TEXT NOT NULL DEFAULT (datetime('now')),
+            reviewed_by TEXT,
+            reviewed_at TEXT,
+            completed_at TEXT,
+            error_message TEXT,
+            batch_id TEXT,
+            FOREIGN KEY (file_id) REFERENCES files(id)
+        )");
     }
 
     private function insertFile(array $overrides = []): void
@@ -315,5 +337,179 @@ class LearningInventoryTest extends TestCase
     public function testLearningInventoryDbPathContainsDbFile(): void
     {
         $this->assertStringEndsWith('learning_inventory.db', LEARNING_INVENTORY_DB_PATH);
+    }
+
+    // ----- Deletion Queue Tests -----
+
+    public function testDeletionQueueTableExists(): void
+    {
+        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='deletion_queue'")->fetchColumn();
+        $this->assertEquals('deletion_queue', $table);
+    }
+
+    public function testQueueStatusColumnExists(): void
+    {
+        $columns = $this->db->query("PRAGMA table_info(files)")->fetchAll();
+        $columnNames = array_column($columns, 'name');
+        $this->assertContains('queue_status', $columnNames);
+    }
+
+    public function testFlagFileForDeletion(): void
+    {
+        $this->insertFile();
+        $fileId = (int)$this->db->lastInsertId();
+
+        $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id) VALUES (?, ?, ?, ?, ?, ?)")
+            ->execute([$fileId, 'E:\\Learning\\test\\file.txt', 1024, 'Obsolete content', 'testuser', 'DEL20260324_ABC123']);
+
+        $this->db->prepare("UPDATE files SET queue_status = 'pending' WHERE id = ?")->execute([$fileId]);
+
+        $queue = $this->db->query("SELECT * FROM deletion_queue WHERE file_id = $fileId")->fetch();
+        $this->assertEquals('pending', $queue['status']);
+        $this->assertEquals('Obsolete content', $queue['reason']);
+        $this->assertEquals('testuser', $queue['flagged_by']);
+        $this->assertEquals('DEL20260324_ABC123', $queue['batch_id']);
+
+        $file = $this->db->query("SELECT queue_status FROM files WHERE id = $fileId")->fetch();
+        $this->assertEquals('pending', $file['queue_status']);
+    }
+
+    public function testApproveQueueItem(): void
+    {
+        $this->insertFile();
+        $fileId = (int)$this->db->lastInsertId();
+
+        $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by) VALUES (?, ?, ?, ?, ?)")
+            ->execute([$fileId, 'E:\\Learning\\test\\file.txt', 1024, 'Test', 'flagger']);
+
+        $queueId = (int)$this->db->lastInsertId();
+
+        $this->db->prepare("UPDATE deletion_queue SET status = 'approved', reviewed_by = 'reviewer', reviewed_at = datetime('now') WHERE id = ?")
+            ->execute([$queueId]);
+        $this->db->prepare("UPDATE files SET queue_status = 'approved' WHERE id = ?")->execute([$fileId]);
+
+        $queue = $this->db->query("SELECT * FROM deletion_queue WHERE id = $queueId")->fetch();
+        $this->assertEquals('approved', $queue['status']);
+        $this->assertEquals('reviewer', $queue['reviewed_by']);
+        $this->assertNotNull($queue['reviewed_at']);
+    }
+
+    public function testRejectQueueItemClearsFileStatus(): void
+    {
+        $this->insertFile();
+        $fileId = (int)$this->db->lastInsertId();
+
+        $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by) VALUES (?, ?, ?, ?, ?)")
+            ->execute([$fileId, 'E:\\Learning\\test\\file.txt', 1024, 'Test', 'flagger']);
+        $this->db->prepare("UPDATE files SET queue_status = 'pending' WHERE id = ?")->execute([$fileId]);
+
+        $queueId = (int)$this->db->lastInsertId();
+
+        // Reject
+        $this->db->prepare("UPDATE deletion_queue SET status = 'rejected', reviewed_by = 'reviewer', reviewed_at = datetime('now') WHERE id = ?")
+            ->execute([$queueId]);
+        $this->db->prepare("UPDATE files SET queue_status = NULL WHERE id = ?")->execute([$fileId]);
+
+        $file = $this->db->query("SELECT queue_status FROM files WHERE id = $fileId")->fetch();
+        $this->assertNull($file['queue_status']);
+    }
+
+    public function testCompleteQueueItemWithTrashPath(): void
+    {
+        $this->insertFile();
+        $fileId = (int)$this->db->lastInsertId();
+
+        $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, status) VALUES (?, ?, ?, ?, ?, 'approved')")
+            ->execute([$fileId, 'E:\\Learning\\test\\file.txt', 1024, 'Test', 'flagger']);
+
+        $queueId = (int)$this->db->lastInsertId();
+        $trashPath = 'E:\\Learning\\_trash\\2026-03-24\\test\\file.txt';
+
+        $this->db->prepare("UPDATE deletion_queue SET status = 'completed', trash_path = ?, completed_at = datetime('now') WHERE id = ?")
+            ->execute([$trashPath, $queueId]);
+        $this->db->prepare("UPDATE files SET queue_status = 'completed' WHERE id = ?")->execute([$fileId]);
+
+        $queue = $this->db->query("SELECT * FROM deletion_queue WHERE id = $queueId")->fetch();
+        $this->assertEquals('completed', $queue['status']);
+        $this->assertEquals($trashPath, $queue['trash_path']);
+        $this->assertNotNull($queue['completed_at']);
+    }
+
+    public function testStatusCheckConstraint(): void
+    {
+        $this->insertFile();
+        $fileId = (int)$this->db->lastInsertId();
+
+        $this->expectException(\PDOException::class);
+        $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, status) VALUES (?, ?, ?, ?, ?, 'invalid_status')")
+            ->execute([$fileId, 'E:\\Learning\\test\\file.txt', 1024, 'Test', 'user']);
+    }
+
+    public function testBatchGrouping(): void
+    {
+        $this->insertFile(['full_path' => 'E:\\Learning\\a.txt', 'name' => 'a.txt']);
+        $id1 = (int)$this->db->lastInsertId();
+        $this->insertFile(['full_path' => 'E:\\Learning\\b.txt', 'name' => 'b.txt']);
+        $id2 = (int)$this->db->lastInsertId();
+        $this->insertFile(['full_path' => 'E:\\Learning\\c.txt', 'name' => 'c.txt']);
+        $id3 = (int)$this->db->lastInsertId();
+
+        $batchId = 'DEL20260324_TEST01';
+        foreach ([$id1, $id2] as $fid) {
+            $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id) VALUES (?, ?, 100, 'Batch test', 'user', ?)")
+                ->execute([$fid, "path_$fid", $batchId]);
+        }
+        // Third file in a different batch
+        $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id) VALUES (?, ?, 100, 'Other', 'user', 'DEL20260324_OTHER')")
+            ->execute([$id3, "path_$id3"]);
+
+        $count = (int)$this->db->prepare("SELECT COUNT(*) FROM deletion_queue WHERE batch_id = ?")->execute([$batchId]) ? $this->db->query("SELECT COUNT(*) FROM deletion_queue WHERE batch_id = '$batchId'")->fetchColumn() : 0;
+        $this->assertEquals(2, $count);
+    }
+
+    public function testQueueForeignKeyToFiles(): void
+    {
+        $this->expectException(\PDOException::class);
+        $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by) VALUES (?, ?, ?, ?, ?)")
+            ->execute([99999, 'nonexistent', 0, 'Test', 'user']);
+    }
+
+    public function testFilterFilesExcludesCompleted(): void
+    {
+        $this->insertFile(['full_path' => 'E:\\Learning\\active.txt', 'name' => 'active.txt']);
+        $this->insertFile(['full_path' => 'E:\\Learning\\queued.txt', 'name' => 'queued.txt']);
+        $this->db->exec("UPDATE files SET queue_status = 'pending' WHERE name = 'queued.txt'");
+        $this->insertFile(['full_path' => 'E:\\Learning\\trashed.txt', 'name' => 'trashed.txt']);
+        $this->db->exec("UPDATE files SET queue_status = 'completed' WHERE name = 'trashed.txt'");
+
+        // Query pattern used by files.php — files without completed status
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM files WHERE queue_status IS NULL")->fetchColumn();
+        $this->assertEquals(1, $count); // only active.txt
+
+        $allCount = (int)$this->db->query("SELECT COUNT(*) FROM files")->fetchColumn();
+        $this->assertEquals(3, $allCount);
+    }
+
+    public function testOrphanRemovalPreservesQueuedFiles(): void
+    {
+        $this->insertFile(['full_path' => 'E:\\Learning\\normal.txt', 'name' => 'normal.txt']);
+        $this->insertFile(['full_path' => 'E:\\Learning\\queued.txt', 'name' => 'queued.txt']);
+
+        // Set both to an old scan timestamp, then mark one as queued
+        $this->db->exec("UPDATE files SET last_scanned_at = '2020-01-01 00:00:00'");
+        $this->db->exec("UPDATE files SET queue_status = 'approved' WHERE name = 'queued.txt'");
+
+        // Simulate scanner orphan removal — cutoff after the scan timestamp
+        $this->db->prepare("DELETE FROM files WHERE last_scanned_at < ? AND queue_status IS NULL")
+            ->execute(['2026-01-01 00:00:00']);
+
+        $remaining = $this->db->query("SELECT name FROM files")->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertCount(1, $remaining);
+        $this->assertEquals('queued.txt', $remaining[0]);
+    }
+
+    public function testTrashRootConstantDefined(): void
+    {
+        $this->assertTrue(defined('LEARNING_INVENTORY_TRASH_ROOT'));
     }
 }
