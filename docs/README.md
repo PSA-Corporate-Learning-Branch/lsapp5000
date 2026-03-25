@@ -29,6 +29,7 @@ Strategic evaluations, migration plans, and architectural analyses. These docume
 | [PostgreSQL Migration](assessments/postgresql-migration.md) | Mar 2026 | SQLite to PostgreSQL migration assessment (optional) |
 | [Development Challenges](assessments/development-challenges.md) | Feb 2026 | Architectural tensions: Git vs CMS vs authoring tools |
 | [ELM XML Import Plan](assessments/elm-xml-import-plan.md) | Mar 2026 | PeopleSoft XML export feature plan (future) |
+| [Learning Inventory Content Indexing](assessments/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |
 
 ## Other
 
