@@ -2,7 +2,7 @@
 
 /**
  * Edit Saved Query
- * Form with schema browser for editing an existing SQL query.
+ * Standard layout with schema browser sidebar and query editor.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
@@ -76,7 +76,6 @@ unset($def);
 // Load schema for the browser
 $schema = getDatabaseSchema($db);
 
-// Build snippet URL preserving current form state
 $snippetUrlFn = function (string $action, array $extra = []) use ($base, $id, $sqlText, $name, $description): string {
     $params = array_merge([
         'id' => $id,
@@ -102,25 +101,30 @@ include __DIR__ . '/../includes/header.php';
 .snippet-link { font-size: 0.75rem; text-decoration: none; }
 </style>
 
-<div class="container-fluid mt-4">
+<div class="container-fluid">
     <div class="row">
-        <!-- Main Form -->
-        <div class="col-lg-8">
+        <!-- Schema Browser Sidebar -->
+        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+            <?php include __DIR__ . '/includes/schema_browser.php'; ?>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col p-4">
+            <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                <nav aria-label="Breadcrumb">
+                    <ol class="breadcrumb mb-1">
+                        <li class="breadcrumb-item"><a href="<?= $base ?>/queries/">Saved Queries</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Edit</li>
+                    </ol>
+                </nav>
+                <h1 class="mb-0">Edit Query</h1>
+            </div>
 
             <?php if ($flash) : ?>
                 <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>" role="alert">
                     <?= htmlspecialchars($flash['message']) ?>
                 </div>
             <?php endif; ?>
-
-            <nav aria-label="Breadcrumb">
-                <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="<?= $base ?>/queries/">Saved Queries</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Edit</li>
-                </ol>
-            </nav>
-
-            <h1 class="mb-4">Edit Query</h1>
 
             <form method="post" action="<?= $base ?>/queries/controller.php">
                 <?= csrfField() ?>
@@ -203,11 +207,6 @@ include __DIR__ . '/../includes/header.php';
                     <a href="<?= $base ?>/queries/run.php?id=<?= htmlspecialchars((string)$id) ?>" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
-        </div>
-
-        <!-- Schema Browser Sidebar -->
-        <div class="col-lg-4">
-            <?php include __DIR__ . '/includes/schema_browser.php'; ?>
         </div>
     </div>
 </div>

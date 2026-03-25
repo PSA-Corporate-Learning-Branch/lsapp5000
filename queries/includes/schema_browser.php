@@ -24,11 +24,8 @@ $tableCategories = [
     'Reviews' => ['resource_reviews'],
 ];
 ?>
-<div class="card sticky-top" style="top: 1rem;">
-    <div class="card-header">
-        <h2 class="h6 mb-0"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Schema Browser</h2>
-    </div>
-    <div class="card-body p-2 schema-browser">
+<h2 class="h5 mb-3"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Schema Browser</h2>
+<div class="schema-browser">
         <?php foreach ($tableCategories as $category => $tableNames) :
             $categoryTables = array_filter($tableNames, fn($t) => isset($schema[$t]));
             if (empty($categoryTables)) {
@@ -116,5 +113,4 @@ $tableCategories = [
             <?php endforeach; ?>
         </div>
         <?php endif; ?>
-    </div>
 </div>
