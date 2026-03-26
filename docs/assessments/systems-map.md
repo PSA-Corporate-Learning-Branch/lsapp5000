@@ -82,6 +82,7 @@ graph TB
     LSApp -->|"demographics API"| CData
 
     Content -.->|"assets referenced<br/>by Moodle courses"| Moodle
+    Moodle ~~~Content
     Moodle -->|"source control"| GitHub
 ```
 
