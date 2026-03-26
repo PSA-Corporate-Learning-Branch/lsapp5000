@@ -227,8 +227,16 @@ include __DIR__ . '/../includes/header.php';
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: 'action=send_batch&campaign_id=' + encodeURIComponent(campaignId)
         })
-            .then(function (r) { return r.json(); })
+            .then(function (r) {
+                if (!r.ok) addLog('Server error: HTTP ' + r.status, 'error');
+                return r.json();
+            })
             .then(function (data) {
+                if (data.error) {
+                    addLog('Error: ' + data.error, 'error');
+                    stopProcessing();
+                    return;
+                }
                 if (data.processed > 0) addLog('Batch: ' + data.processed + ' sent', 'success');
                 if (data.failed > 0) addLog('Batch: ' + data.failed + ' failed', 'error');
                 if (data.errors) data.errors.forEach(function (e) { addLog(e, 'error'); });
