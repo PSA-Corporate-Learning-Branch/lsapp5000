@@ -46,6 +46,12 @@ graph TB
     %% ── Data/API Layer ──
     CData["<b>CData / ODS / Datamart</b><br/>API Bridge &lpar;ELM ↔ Moodle ↔ LSApp&rpar;<br/><br/><i>Support: TES</i><br/><i>Host: OpenShift ❓</i>"]:::partner
 
+    %% ── Other PSA Systems ──
+    PDP["<b>Performance Development<br/>Platform &lpar;PDP&rpar;</b><br/>&lpar;architecture map separate&rpar;<br/><br/><i>Support: TES</i><br/><i>Host: OpenShift</i>"]:::partner
+
+    %% ── Developer Services ──
+    GitHub["<b>GitHub</b><br/>Source Control & CI/CD<br/><br/>PSA CLB org &lpar;43+ repos&rpar;<br/>bcgov org &lpar;public&rpar;<br/><br/><i>Support: Microsoft &lpar;SLA&rpar;</i>"]:::external
+
     %% ── Common Components ──
     subgraph CommonComponents["🔧 BC Gov Common Components — Shared Services"]
         direction LR
@@ -53,9 +59,6 @@ graph TB
         CHES["<b>CHES</b><br/>Email Service"]:::shared
         CHEFS["<b>CHEFS</b><br/>Forms Service"]:::shared
     end
-
-    %% ── Developer Services ──
-    GitHub["<b>GitHub</b><br/>Source Control & CI/CD<br/><br/>PSA CLB org &lpar;43+ repos&rpar;<br/>bcgov org &lpar;public&rpar;<br/><br/><i>Support: Microsoft &lpar;SLA&rpar;</i>"]:::external
 
     %% ── Connections ──
     Users -->|"register for courses"| ELM
@@ -75,7 +78,7 @@ graph TB
 
     LSApp -->|"JSON feed"| Hub
     LSApp -->|"email"| CHES
-    CHEFS -->|"form data"| LSApp
+    LSApp -->|"pulls form data"| CHEFS
     LSApp -->|"source control"| GitHub
     LSApp -->|"demographics API"| CData
 
@@ -106,6 +109,7 @@ graph TB
 | **Kepler** | Document server + LSApp | CLB + ADSL | Windows/IIS VM, Kamloops DC |
 | **LearningHUB** | Public learning catalog | PSA (not CLB) | BC Gov Private Cloud (OpenShift) |
 | **CData/ODS/Datamart** | API bridge Endpoints (ELM ↔ Moodle) | TES | OpenShift (?) |
+| **PDP** | Performance Development Platform | TES | BC Gov Private Cloud (OpenShift) |
 | **GitHub** | Source control, CI/CD | Microsoft (enterprise SLA) | GitHub Cloud |
 | **CHES** | Email sending service | Common Components team | BC Gov shared services |
 | **CHEFS** | Form builder (evals, signups) | Common Components team | BC Gov shared services |
@@ -189,7 +193,7 @@ graph TB
 | Responsibility Level | Systems |
 |---------------------|---------|
 | **CLB owns and operates** | LSApp, Kepler content, Moodle (admin/content) |
-| **CLB + partner support** | Moodle (TES for HA), Kepler (ADSL for infra), CData/ODS (TES) |
+| **CLB + partner support** | Moodle (TES for HA), Kepler (ADSL for infra), CData/ODS (TES), PDP (TES) |
 | **PSA but not CLB** | LearningHUB |
 | **External vendor** | PeopleSoft ELM (Oracle), GitHub (Microsoft) |
 | **BC Gov shared services** | CSS, CHES, CHEFS |
