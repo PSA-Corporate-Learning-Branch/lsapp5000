@@ -40,7 +40,7 @@ graph TB
         style KInfo fill:#475569,stroke:none,color:#f8fafc,border-radius:4px
         PublicSite["<b>Public Site</b><br/>learn.bcpublicservice.gov.bc.ca<br/>Open access content"]:::clb
         Content["<b>/learning/</b><br/>IDIR-protected content<br/>48GB, 260K+ files"]:::clb
-        LSApp["<b>LSApp</b> &lpar;lsapp5000&rpar;<br/>Course management, ETL<br/>API, newsletters, reviews"]:::clb
+        LSApp["<b>LSApp</b> &lpar;/lsapp/&rpar;<br/><br/>Course management<br/>ETL &amp; data sync<br/>API publishing<br/>Newsletters &amp; email<br/>Resource reviews<br/>Learning inventory"]:::clb
     end
 
     %% ── Data/API Layer ──
