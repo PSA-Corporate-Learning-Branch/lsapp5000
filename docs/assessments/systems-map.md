@@ -24,6 +24,9 @@ graph TB
     classDef users fill:#64748b,stroke:#475569,color:#fff,stroke-width:2px
     classDef keplerBox fill:#f1f5f9,stroke:#94a3b8,color:#334155,stroke-width:2px
 
+    %% ── Other PSA Systems (top-left) ──
+    PDP["<b>Performance Development<br/>Platform &lpar;PDP&rpar;</b><br/>&lpar;architecture map separate&rpar;<br/><br/><i>Support: TES</i><br/><i>Host: OpenShift</i><br/><i>⚠️ Bitnami Legacy Images</i>"]:::partner
+
     %% ── Users ──
     Users["👤 Learners & Staff<br/><i>BC Public Service employees</i>"]:::users
     ABCs["👥 ABCs<br/><i>Agencies, Boards & Commissions<br/>e.g. LDB &lpar;no IDIR&rpar;</i>"]:::users
@@ -45,9 +48,6 @@ graph TB
 
     %% ── Data/API Layer ──
     CData["<b>CData / ODS / Datamart</b><br/>API Bridge &lpar;ELM ↔ Moodle ↔ LSApp&rpar;<br/><br/><i>Support: TES</i><br/><i>Host: OpenShift ❓</i>"]:::partner
-
-    %% ── Other PSA Systems ──
-    PDP["<b>Performance Development<br/>Platform &lpar;PDP&rpar;</b><br/>&lpar;architecture map separate&rpar;<br/><br/><i>Support: TES</i><br/><i>Host: OpenShift</i>"]:::partner
 
     %% ── Developer Services ──
     GitHub["<b>GitHub</b><br/>Source Control & CI/CD<br/><br/>PSA CLB org &lpar;43+ repos&rpar;<br/>bcgov org &lpar;public&rpar;<br/><br/><i>Support: Microsoft &lpar;SLA&rpar;</i>"]:::external
@@ -109,7 +109,7 @@ graph TB
 | **Kepler** | Document server + LSApp | CLB + ADSL | Windows/IIS VM, Kamloops DC |
 | **LearningHUB** | Public learning catalog | PSA (not CLB) | BC Gov Private Cloud (OpenShift) |
 | **CData/ODS/Datamart** | API bridge Endpoints (ELM ↔ Moodle) | TES | OpenShift (?) |
-| **PDP** | Performance Development Platform | TES | BC Gov Private Cloud (OpenShift) |
+| **PDP** | Performance Development Platform | TES | BC Gov Private Cloud (OpenShift) — Bitnami legacy images |
 | **GitHub** | Source control, CI/CD | Microsoft (enterprise SLA) | GitHub Cloud |
 | **CHES** | Email sending service | Common Components team | BC Gov shared services |
 | **CHEFS** | Form builder (evals, signups) | Common Components team | BC Gov shared services |
