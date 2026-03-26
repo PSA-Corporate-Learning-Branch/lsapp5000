@@ -105,7 +105,7 @@ graph TB
 | **Moodle LMS** | Learning management system | CLB + TES (HA) | BC Gov Private Cloud (OpenShift) |
 | **Kepler** | Document server + LSApp | CLB + ADSL | Windows/IIS VM, Kamloops DC |
 | **LearningHUB** | Public learning catalog | PSA (not CLB) | BC Gov Private Cloud (OpenShift) |
-| **CData/ODS/Datamart** | API bridge (ELM ↔ Moodle) | TES | OpenShift (?) |
+| **CData/ODS/Datamart** | API bridge Endpoints (ELM ↔ Moodle) | TES | OpenShift (?) |
 | **GitHub** | Source control, CI/CD | Microsoft (enterprise SLA) | GitHub Cloud |
 | **CHES** | Email sending service | Common Components team | BC Gov shared services |
 | **CHEFS** | Form builder (evals, signups) | Common Components team | BC Gov shared services |
