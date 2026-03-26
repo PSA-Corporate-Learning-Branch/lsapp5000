@@ -154,20 +154,40 @@ if (!empty($searchQuery)) {
     $searchQuery = str_replace(['%', '_'], ['\\%', '\\_'], $searchQuery);
 }
 
+// Pagination
+$page = max(1, (int)($_GET['page'] ?? 1));
+$perPage = 50;
+
 // Build query
-$q = "SELECT email, status, created_at, updated_at, last_audited_at, audit_flag FROM subscriptions WHERE newsletter_id = :nid";
+$baseWhere = "WHERE newsletter_id = :nid";
 $p = [':nid' => $newsletterId];
 if ($statusFilter !== 'all') {
-    $q .= " AND status = :status";
+    $baseWhere .= " AND status = :status";
     $p[':status'] = $statusFilter;
 }
 if ($searchQuery) {
-    $q .= " AND email LIKE :search ESCAPE '\\'";
+    $baseWhere .= " AND email LIKE :search ESCAPE '\\'";
     $p[':search'] = "%$searchQuery%";
 }
-$q .= " ORDER BY created_at DESC";
+
+// Count total matching
+$countStmt = $nlDb->prepare("SELECT COUNT(*) FROM subscriptions $baseWhere");
+$countStmt->execute($p);
+$totalResults = (int)$countStmt->fetchColumn();
+
+$totalPages = max(1, (int)ceil($totalResults / $perPage));
+$page = min($page, $totalPages);
+$offset = ($page - 1) * $perPage;
+
+// Fetch page of results
+$q = "SELECT email, status, created_at, updated_at, last_audited_at, audit_flag FROM subscriptions $baseWhere ORDER BY created_at DESC LIMIT :limit OFFSET :offset";
 $subsStmt = $nlDb->prepare($q);
-$subsStmt->execute($p);
+foreach ($p as $k => $v) {
+    $subsStmt->bindValue($k, $v);
+}
+$subsStmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+$subsStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$subsStmt->execute();
 $subscriptions = $subsStmt->fetchAll();
 
 // Stats
@@ -440,6 +460,51 @@ include __DIR__ . '/../includes/header.php';
                             </table>
                         </div>
                     </div>
+                    <?php if ($totalPages > 1) : ?>
+                    <div class="card-footer">
+                        <nav aria-label="Subscriber list pagination">
+                            <ul class="pagination pagination-sm justify-content-center mb-0">
+                                <?php if ($page > 1) : ?>
+                                <li class="page-item">
+                                    <a class="page-link" href="?newsletter_id=<?= $newsletterId ?>&status=<?= urlencode($statusFilter) ?>&search=<?= urlencode($searchQuery) ?>&page=<?= $page - 1 ?>">Previous</a>
+                                </li>
+                                <?php endif; ?>
+
+                                <?php
+                                $startPage = max(1, $page - 3);
+                                $endPage = min($totalPages, $page + 3);
+                                if ($startPage > 1) : ?>
+                                    <li class="page-item"><a class="page-link" href="?newsletter_id=<?= $newsletterId ?>&status=<?= urlencode($statusFilter) ?>&search=<?= urlencode($searchQuery) ?>&page=1">1</a></li>
+                                    <?php if ($startPage > 2) : ?>
+                                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+
+                                <?php for ($i = $startPage; $i <= $endPage; $i++) : ?>
+                                <li class="page-item <?= $i === $page ? 'active' : '' ?>">
+                                    <a class="page-link" href="?newsletter_id=<?= $newsletterId ?>&status=<?= urlencode($statusFilter) ?>&search=<?= urlencode($searchQuery) ?>&page=<?= $i ?>"><?= $i ?></a>
+                                </li>
+                                <?php endfor; ?>
+
+                                <?php if ($endPage < $totalPages) : ?>
+                                    <?php if ($endPage < $totalPages - 1) : ?>
+                                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                    <?php endif; ?>
+                                    <li class="page-item"><a class="page-link" href="?newsletter_id=<?= $newsletterId ?>&status=<?= urlencode($statusFilter) ?>&search=<?= urlencode($searchQuery) ?>&page=<?= $totalPages ?>"><?= $totalPages ?></a></li>
+                                <?php endif; ?>
+
+                                <?php if ($page < $totalPages) : ?>
+                                <li class="page-item">
+                                    <a class="page-link" href="?newsletter_id=<?= $newsletterId ?>&status=<?= urlencode($statusFilter) ?>&search=<?= urlencode($searchQuery) ?>&page=<?= $page + 1 ?>">Next</a>
+                                </li>
+                                <?php endif; ?>
+                            </ul>
+                        </nav>
+                        <p class="text-center text-body-secondary small mt-2 mb-0">
+                            Page <?= $page ?> of <?= number_format($totalPages) ?> (<?= number_format($totalResults) ?> <?= strtolower($recipientLabel) ?>)
+                        </p>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
