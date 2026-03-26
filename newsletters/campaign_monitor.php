@@ -113,6 +113,7 @@ include __DIR__ . '/../includes/header.php';
         <button id="btn-retry" class="btn btn-outline-warning" style="display: none;"><i class="bi bi-arrow-counterclockwise"></i> Retry Failed</button>
         <button id="btn-cancel" class="btn btn-outline-danger" style="display: none;"><i class="bi bi-x-lg"></i> Cancel</button>
         <button id="btn-refresh" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+        <a href="<?= $base ?>/newsletters/campaign_view.php?campaign_id=<?= $campaignId ?>" class="btn btn-outline-secondary">Campaign Details</a>
         <a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= $campaign['newsletter_id'] ?>" class="btn btn-outline-secondary">Back to Dashboard</a>
     </div>
 

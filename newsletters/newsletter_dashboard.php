@@ -511,9 +511,11 @@ include __DIR__ . '/../includes/header.php';
                                         <td><?= $c['sent_to_count'] ?></td>
                                         <td><?= $c['sent_at'] ? date('M j, Y', strtotime($c['sent_at'])) : '—' ?></td>
                                         <td>
-                                            <a href="<?= $base ?>/newsletters/campaign_monitor.php?campaign_id=<?= $c['id'] ?>" class="btn btn-sm btn-outline-primary">
-                                                <?= in_array($pStatus, ['pending', 'processing', 'paused']) ? 'Monitor' : 'Details' ?>
-                                            </a>
+                                            <?php if (in_array($pStatus, ['pending', 'processing', 'paused'], true)) : ?>
+                                            <a href="<?= $base ?>/newsletters/campaign_monitor.php?campaign_id=<?= $c['id'] ?>" class="btn btn-sm btn-outline-primary">Monitor</a>
+                                            <?php else : ?>
+                                            <a href="<?= $base ?>/newsletters/campaign_view.php?campaign_id=<?= $c['id'] ?>" class="btn btn-sm btn-outline-primary">Details</a>
+                                            <?php endif; ?>
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>
