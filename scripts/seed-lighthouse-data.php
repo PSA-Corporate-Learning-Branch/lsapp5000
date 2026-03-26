@@ -199,6 +199,107 @@ echo "\nRebuilding full-text search index...\n";
 $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('rebuild')");
 echo "  FTS index rebuilt\n";
 
+// Create learning inventory database with sample data
+echo "\nCreating learning inventory database...\n";
+$liDbFile = $storageDir . '/learning_inventory.db';
+$liDb = new PDO("sqlite:$liDbFile");
+$liDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$liDb->exec('PRAGMA journal_mode = WAL');
+$liDb->exec('PRAGMA foreign_keys = ON');
+
+$liDb->exec("CREATE TABLE IF NOT EXISTS files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_path TEXT NOT NULL UNIQUE,
+    directory TEXT NOT NULL,
+    name TEXT NOT NULL,
+    extension TEXT,
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT,
+    modified_at TEXT,
+    accessed_at TEXT,
+    root_folder TEXT,
+    depth INTEGER NOT NULL DEFAULT 0,
+    is_junk INTEGER NOT NULL DEFAULT 0,
+    is_dead_tech INTEGER NOT NULL DEFAULT 0,
+    queue_status TEXT,
+    first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_scanned_at TEXT NOT NULL DEFAULT (datetime('now'))
+)");
+$liDb->exec("CREATE TABLE IF NOT EXISTS scan_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    scan_type TEXT NOT NULL DEFAULT 'incremental',
+    files_scanned INTEGER DEFAULT 0,
+    files_added INTEGER DEFAULT 0,
+    files_updated INTEGER DEFAULT 0,
+    files_removed INTEGER DEFAULT 0,
+    total_files INTEGER DEFAULT 0,
+    total_size_bytes INTEGER DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'running',
+    error_message TEXT,
+    scan_root TEXT
+)");
+$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_extension (
+    extension TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+)");
+$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_folder (
+    root_folder TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+)");
+$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_modified_year (
+    modified_year TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+)");
+$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_accessed_year (
+    accessed_year TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+)");
+$liDb->exec("CREATE TABLE IF NOT EXISTS deletion_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_id INTEGER NOT NULL,
+    original_path TEXT NOT NULL,
+    trash_path TEXT,
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK(status IN ('pending','approved','rejected','completed','failed')),
+    reason TEXT,
+    flagged_by TEXT NOT NULL,
+    flagged_at TEXT NOT NULL DEFAULT (datetime('now')),
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    completed_at TEXT,
+    error_message TEXT,
+    batch_id TEXT,
+    FOREIGN KEY (file_id) REFERENCES files(id)
+)");
+
+// Insert sample files
+$sampleFiles = [
+    ['E:\\Learning\\test-course\\index.html', 'E:\\Learning\\test-course', 'index.html', '.html', 15000, 'test-course', 0, 0],
+    ['E:\\Learning\\test-course\\style.css', 'E:\\Learning\\test-course', 'style.css', '.css', 3000, 'test-course', 0, 0],
+    ['E:\\Learning\\test-course\\video.mp4', 'E:\\Learning\\test-course', 'video.mp4', '.mp4', 50000000, 'test-course', 0, 0],
+    ['E:\\Learning\\old-flash\\course.swf', 'E:\\Learning\\old-flash', 'course.swf', '.swf', 2000000, 'old-flash', 0, 1],
+    ['E:\\Learning\\junk\\Thumbs.db', 'E:\\Learning\\junk', 'Thumbs.db', '.db', 8000, 'junk', 1, 0],
+];
+$insertFile = $liDb->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, is_junk, is_dead_tech) VALUES (?, ?, ?, ?, ?, '2024-01-15 10:00:00', '2024-06-20 14:30:00', '2025-01-10 09:00:00', ?, ?, ?)");
+foreach ($sampleFiles as $f) {
+    $insertFile->execute($f);
+}
+
+// Build summaries
+$liDb->exec("INSERT INTO summary_by_extension (extension, file_count, total_size_bytes)
+    SELECT COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY extension");
+$liDb->exec("INSERT INTO summary_by_folder (root_folder, file_count, total_size_bytes)
+    SELECT root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY root_folder");
+$liDb->exec("INSERT INTO summary_by_modified_year (modified_year, file_count, total_size_bytes)
+    SELECT substr(modified_at, 1, 4), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(modified_at, 1, 4)");
+$liDb->exec("INSERT INTO summary_by_accessed_year (accessed_year, file_count, total_size_bytes)
+    SELECT substr(accessed_at, 1, 4), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(accessed_at, 1, 4)");
+
+// Insert a scan run
+$liDb->exec("INSERT INTO scan_runs (started_at, completed_at, scan_type, files_scanned, files_added, total_files, total_size_bytes, status)
+    VALUES ('2026-03-24 22:00:00', '2026-03-24 22:01:00', 'csv_import', 5, 5, 5, 52026000, 'completed')");
+
+echo "  Created learning inventory DB with 5 sample files\n";
+
 echo "\n" . str_repeat('=', 60) . "\n";
 echo "Lighthouse database seeding complete!\n";
 echo "Database: $dbFile\n";
@@ -211,3 +312,4 @@ echo "  - 4 courses (3 active + 1 requested)\n";
 echo "  - 4 classes (3 upcoming, 1 past)\n";
 echo "  - 1 change request with comments\n";
 echo "  - 1 function with person assignment\n";
+echo "  - Learning inventory DB with 5 sample files\n";
