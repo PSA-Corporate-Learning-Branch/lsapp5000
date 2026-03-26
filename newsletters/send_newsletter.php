@@ -306,6 +306,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
     <?php endif; ?>
 
+    <?php if (!$isPreview) : ?>
     <div class="card">
         <div class="card-header">
             <h2 class="h5 mb-0">Compose Newsletter</h2>
@@ -414,7 +415,10 @@ include __DIR__ . '/../includes/header.php';
             </form>
         </div>
     </div>
+    <?php endif; ?>
 </div>
 
-<?php include __DIR__ . '/../includes/easymde.php'; ?>
+<?php if (!$isPreview) : ?>
+    <?php include __DIR__ . '/../includes/easymde.php'; ?>
+<?php endif; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
