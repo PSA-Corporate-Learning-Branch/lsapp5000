@@ -30,7 +30,7 @@ graph TB
 
     %% ── Core Learning Systems ──
     ELM["<b>PeopleSoft ELM</b><br/>Course Registration Portal<br/><br/><i>Support: TES, Oracle</i><br/><i>Host: Oracle Cloud</i>"]:::external
-    Moodle["<b>Moodle LMS</b><br/>Learning Management System<br/><br/><i>Support: CLB + TES</i><br/><i>Host: OpenShift</i>"]:::partner
+    Moodle["<b>Moodle LMS</b><br/>Learning Management System<br/><br/><i>Support: CLB + TES</i><br/><i>Host: OpenShift</i><br/><i>⚠️ Bitnami Legacy Images</i>"]:::partner
     Hub["<b>LearningHUB</b><br/>Public Learning Catalog<br/>&lpar;WordPress&rpar;<br/><br/><i>Support: PSA &lpar;not CLB&rpar;</i><br/><i>Host: OpenShift</i>"]:::external
 
     %% ── Kepler Server ──
@@ -75,7 +75,7 @@ graph TB
 
     LSApp -->|"JSON feed"| Hub
     LSApp -->|"email"| CHES
-    LSApp -->|"forms"| CHEFS
+    CHEFS -->|"form data"| LSApp
     LSApp -->|"source control"| GitHub
     LSApp -->|"demographics API"| CData
 
@@ -102,7 +102,7 @@ graph TB
 | System | Purpose | Supported By | Hosted On |
 |--------|---------|-------------|-----------|
 | **PeopleSoft ELM** | Course registration portal | TES, Oracle | Oracle Cloud (managed) |
-| **Moodle LMS** | Learning management system | CLB + TES (HA) | BC Gov Private Cloud (OpenShift) |
+| **Moodle LMS** | Learning management system | CLB + TES (HA) | BC Gov Private Cloud (OpenShift) — Bitnami legacy images |
 | **Kepler** | Document server + LSApp | CLB + ADSL | Windows/IIS VM, Kamloops DC |
 | **LearningHUB** | Public learning catalog | PSA (not CLB) | BC Gov Private Cloud (OpenShift) |
 | **CData/ODS/Datamart** | API bridge Endpoints (ELM ↔ Moodle) | TES | OpenShift (?) |
@@ -134,6 +134,7 @@ graph TB
 - **Authentication**: Common Single Sign-on (CSS)
 - **Key integration**: Custom plugin that bridges enrolments from ELM and sends completion information back to ELM
 - **Content dependencies**: Many courses utilize Kepler to serve common document assets (PDFs, videos, SCORM packages)
+- **Risk — Bitnami legacy images**: The Moodle deployment on OpenShift uses Bitnami container images that are no longer actively maintained. This creates a significant risk for security patching, PHP version updates, and long-term supportability
 
 ### Kepler (Windows/IIS VM)
 
