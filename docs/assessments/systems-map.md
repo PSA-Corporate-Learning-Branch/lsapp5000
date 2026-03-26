@@ -69,7 +69,6 @@ graph TB
     CData -->|"demographics &<br/>enrolments"| Moodle
     CData -->|"demographics &<br/>enrolments"| LSApp
 
-    Moodle <-->|"custom plugin:<br/>enrol ↔ complete"| ELM
     Moodle -->|"completions"| CData
     Moodle -->|"serves content from"| Content
     Moodle -.->|"auth"| CSS
