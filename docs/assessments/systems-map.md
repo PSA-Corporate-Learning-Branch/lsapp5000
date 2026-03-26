@@ -26,6 +26,7 @@ graph TB
 
     %% ── Users ──
     Users["👤 Learners & Staff<br/><i>BC Public Service employees</i>"]:::users
+    ABCs["👥 ABCs<br/><i>Agencies, Boards & Commissions<br/>e.g. LDB &lpar;no IDIR&rpar;</i>"]:::users
 
     %% ── Core Learning Systems ──
     ELM["<b>PeopleSoft ELM</b><br/>Course Registration Portal<br/><br/><i>Support: TES, Oracle</i><br/><i>Host: Oracle Cloud</i>"]:::external
@@ -43,7 +44,7 @@ graph TB
     end
 
     %% ── Data/API Layer ──
-    CData["<b>CData / ODS / Datamart</b><br/>API Bridge &lpar;ELM ↔ Moodle ↔ LSApp&rpar;<br/><br/><i>Support: ❓ Unknown</i><br/><i>Host: ❓ Unknown</i>"]:::unknown
+    CData["<b>CData / ODS / Datamart</b><br/>API Bridge &lpar;ELM ↔ Moodle ↔ LSApp&rpar;<br/><br/><i>Support: TES</i><br/><i>Host: OpenShift ❓</i>"]:::partner
 
     %% ── Common Components ──
     subgraph CommonComponents["🔧 BC Gov Common Components — Shared Services"]
@@ -62,6 +63,7 @@ graph TB
     Users <-->|"browse catalog"| Hub
     Users -->|"access protected content"| Content
     Users -->|"access public content"| PublicSite
+    ABCs -->|"public content only"| PublicSite
 
     ELM <-->|"enrolments &<br/>completions"| CData
     CData -->|"demographics &<br/>enrolments"| Moodle
@@ -103,7 +105,7 @@ graph TB
 | **Moodle LMS** | Learning management system | CLB + TES (HA) | BC Gov Private Cloud (OpenShift) |
 | **Kepler** | Document server + LSApp | CLB + ADSL | Windows/IIS VM, Kamloops DC |
 | **LearningHUB** | Public learning catalog | PSA (not CLB) | BC Gov Private Cloud (OpenShift) |
-| **CData/ODS/Datamart** | API bridge (ELM ↔ Moodle) | *Unknown* | *Unknown* |
+| **CData/ODS/Datamart** | API bridge (ELM ↔ Moodle) | TES | OpenShift (?) |
 | **GitHub** | Source control, CI/CD | Microsoft (enterprise SLA) | GitHub Cloud |
 | **CHES** | Email sending service | Common Components team | BC Gov shared services |
 | **CHEFS** | Form builder (evals, signups) | Common Components team | BC Gov shared services |
@@ -150,11 +152,11 @@ graph TB
 ### CData / ODS / Datamart API
 
 - **Role**: API connection between PeopleSoft ELM and downstream systems (Moodle, LSApp)
-- **Support**: *Unclear — needs clarification*
-- **Hosting**: *Unknown*
+- **Support**: TES
+- **Hosting**: OpenShift (unconfirmed)
 - **Provides**: Employee demographics, course enrolment data, completion data
 - **Consumers**: Moodle (via custom plugin), LSApp (people audit, team assignment, onboarding)
-- **Risk**: Support ownership and hosting location are not well documented
+- **Note**: Hosting platform not yet confirmed — believed to be OpenShift
 
 ### LearningHUB
 
@@ -186,16 +188,15 @@ graph TB
 | Responsibility Level | Systems |
 |---------------------|---------|
 | **CLB owns and operates** | LSApp, Kepler content, Moodle (admin/content) |
-| **CLB + partner support** | Moodle (TES for HA), Kepler (ADSL for infra) |
+| **CLB + partner support** | Moodle (TES for HA), Kepler (ADSL for infra), CData/ODS (TES) |
 | **PSA but not CLB** | LearningHUB |
 | **External vendor** | PeopleSoft ELM (Oracle), GitHub (Microsoft) |
 | **BC Gov shared services** | CSS, CHES, CHEFS |
-| **Ownership unclear** | CData/ODS/Datamart API |
 
 ---
 
 ## Open Questions
 
-1. **CData/ODS/Datamart**: Who owns this service? Where is it hosted? What is the support model? This is a critical integration point and a single point of failure for the ELM ↔ Moodle data flow.
+1. **CData/ODS/Datamart hosting**: Confirmed TES supports this service. Hosting believed to be OpenShift but not yet verified.
 2. **Kepler migration**: As Kepler moves to OpenShift, how do the `/learning/` folder dependencies (Moodle course links, direct browser access) get maintained?
 3. **LearningHUB coordination**: Since PSA supports LearningHUB but CLB publishes the JSON feed it consumes, who is the escalation path when data issues arise?
