@@ -43,6 +43,19 @@ if (!file_exists($configLocal)) {
     echo "Created config.local.php with APP_BASE_PATH=''\n";
 }
 
+// Safety check: refuse to wipe a database with real data outside CI
+if (file_exists($dbFile) && !getenv('CI') && !getenv('GITHUB_ACTIONS')) {
+    $checkDb = new PDO("sqlite:$dbFile");
+    $hasSettings = (int)$checkDb->query("SELECT COUNT(*) FROM app_settings")->fetchColumn();
+    $checkDb = null;
+    if ($hasSettings > 0) {
+        echo "ERROR: Database contains app_settings ($hasSettings rows). This looks like a real database.\n";
+        echo "This script is designed for CI only. It will DELETE and recreate the database.\n";
+        echo "To force: set CI=true environment variable.\n";
+        exit(1);
+    }
+}
+
 // Remove existing database
 if (file_exists($dbFile)) {
     unlink($dbFile);
