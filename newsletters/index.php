@@ -262,6 +262,12 @@ include __DIR__ . '/../includes/header.php';
                 </div>
 
                 <hr>
+                <h2 class="h6 mb-3">Email Templates</h2>
+                <a href="<?= $base ?>/newsletters/templates.php" class="btn btn-outline-secondary btn-sm w-100 mb-3">
+                    <i class="bi bi-palette me-1" aria-hidden="true"></i> Manage Templates
+                </a>
+
+                <hr>
                 <h2 class="h6 mb-3">Subscriber Audit</h2>
                 <p class="small text-body-secondary mb-2">
                     Verify newsletter emails against the employee directory.

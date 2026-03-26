@@ -77,6 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $apiPassword = trim($_POST['api_password'] ?? '') ?: null;
         $apiUrl = trim($_POST['api_url'] ?? '') ?: 'https://submit.digital.gov.bc.ca/app/api/v1/forms';
         $trackingUrl = trim($_POST['tracking_url'] ?? '') ?: null;
+        $featureImageUrl = trim($_POST['feature_image_url'] ?? '') ?: null;
+        $templateId = (int)($_POST['template_id'] ?? 0) ?: null;
 
         if (empty($name)) {
             throw new Exception('Newsletter name is required.');
@@ -107,10 +109,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($newsletterId) {
             $stmt = $nlDb->prepare("
                 UPDATE newsletters SET name = ?, description = ?, form_id = ?, api_username = ?,
-                    api_password = ?, api_url = ?, tracking_url = ?, updated_at = datetime('now')
+                    api_password = ?, api_url = ?, tracking_url = ?, feature_image_url = ?, template_id = ?, updated_at = datetime('now')
                 WHERE id = ?
             ");
-            $stmt->execute([$name, $description, $formId, $apiUsername, $encryptedPassword, $apiUrl, $trackingUrl, $newsletterId]);
+            $stmt->execute([$name, $description, $formId, $apiUsername, $encryptedPassword, $apiUrl, $trackingUrl, $featureImageUrl, $templateId, $newsletterId]);
             $message = 'Newsletter updated.';
         } else {
             if ($formId) {
@@ -122,10 +124,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $stmt = $nlDb->prepare("
-                INSERT INTO newsletters (name, description, form_id, api_username, api_password, api_url, tracking_url, type)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO newsletters (name, description, form_id, api_username, api_password, api_url, tracking_url, feature_image_url, template_id, type)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
-            $stmt->execute([$name, $description, $formId, $apiUsername, $encryptedPassword, $apiUrl, $trackingUrl, $type]);
+            $stmt->execute([$name, $description, $formId, $apiUsername, $encryptedPassword, $apiUrl, $trackingUrl, $featureImageUrl, $templateId, $type]);
             $newsletterId = $nlDb->lastInsertId();
             $message = ($isOneOff ? 'One-off email' : 'Newsletter') . ' created.';
         }
@@ -268,6 +270,36 @@ include __DIR__ . '/../includes/header.php';
                                    value="<?= htmlspecialchars($_POST['tracking_url'] ?? $newsletter['tracking_url'] ?? '') ?>"
                                    placeholder="https://your-server.com/track.php">
                             <div class="form-text">Leave blank to disable open tracking.</div>
+                        </div>
+
+                        <hr>
+                        <h2 class="h6">Email Template & Branding <span class="text-body-secondary">(optional)</span></h2>
+
+                        <div class="mb-3">
+                            <label for="template_id" class="form-label">Email Template</label>
+                            <select class="form-select" id="template_id" name="template_id">
+                                <option value="0">No template (raw HTML)</option>
+                                <?php
+                                $nlTemplates = $nlDb->query("SELECT id, name, is_default FROM newsletter_templates ORDER BY is_default DESC, name")->fetchAll();
+                                foreach ($nlTemplates as $tpl) :
+                                    $selected = ((int)($_POST['template_id'] ?? $newsletter['template_id'] ?? 0)) === (int)$tpl['id'];
+                                    ?>
+                                <option value="<?= $tpl['id'] ?>" <?= $selected ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($tpl['name']) ?><?= $tpl['is_default'] ? ' (default)' : '' ?>
+                                </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <div class="form-text">
+                                Template wraps around the email content. <a href="<?= $base ?>/newsletters/templates.php">Manage templates</a>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="feature_image_url" class="form-label">Feature Image URL</label>
+                            <input type="url" class="form-control" id="feature_image_url" name="feature_image_url"
+                                   value="<?= htmlspecialchars($_POST['feature_image_url'] ?? $newsletter['feature_image_url'] ?? '') ?>"
+                                   placeholder="https://example.com/images/banner.jpg">
+                            <div class="form-text">Displayed at the top of the email template, below the header. Leave blank for no image.</div>
                         </div>
 
                         <div class="d-flex gap-2">
