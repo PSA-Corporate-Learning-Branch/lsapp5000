@@ -284,6 +284,21 @@ include __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="subject" value="<?= htmlspecialchars($previewData['subject']) ?>">
                     <input type="hidden" name="markdown_body" value="<?= htmlspecialchars($previewData['markdown_body']) ?>">
                     <input type="hidden" name="from_email" value="<?= htmlspecialchars($previewData['from_email']) ?>">
+                    <?php if ($attachQueryId > 0) : ?>
+                    <input type="hidden" name="attach_query_id" value="<?= $attachQueryId ?>">
+                        <?php
+                        $aqParamDefs = [];
+                        foreach ($savedQueries as $sq) {
+                            if ((int)$sq['id'] === $attachQueryId) {
+                                $aqParamDefs = json_decode($sq['parameters_json'] ?? '[]', true) ?: [];
+                                break;
+                            }
+                        }
+                        foreach ($aqParamDefs as $apd) :
+                            ?>
+                    <input type="hidden" name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($_POST['aq_' . $apd['name']] ?? $apd['default'] ?? '') ?>">
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                     <button type="submit" class="btn btn-success me-2"><i class="bi bi-send"></i> Send Newsletter Now</button>
                     <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>" class="btn btn-outline-secondary">Cancel</a>
                 </form>
