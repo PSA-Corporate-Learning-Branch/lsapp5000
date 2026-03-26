@@ -34,6 +34,7 @@ $message = '';
 $messageType = '';
 $isPreview = false;
 $previewData = null;
+$attachQueryId = 0;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
@@ -285,7 +286,7 @@ include __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="subject" value="<?= htmlspecialchars($previewData['subject']) ?>">
                     <input type="hidden" name="markdown_body" value="<?= htmlspecialchars($previewData['markdown_body']) ?>">
                     <input type="hidden" name="from_email" value="<?= htmlspecialchars($previewData['from_email']) ?>">
-                    <input type="hidden" name="template_id" value="<?= (int)($previewData['template_id'] ?? 0) ?>">
+                    <input type="hidden" name="template_id" value="<?= (int)$previewData['template_id'] ?>">
                     <?php if ($attachQueryId > 0) : ?>
                     <input type="hidden" name="attach_query_id" value="<?= $attachQueryId ?>">
                         <?php
