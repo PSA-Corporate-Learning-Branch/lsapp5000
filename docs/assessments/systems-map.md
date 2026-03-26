@@ -32,7 +32,7 @@ graph TB
     ABCs["👥 ABCs<br/><i>Agencies, Boards & Commissions<br/>e.g. LDB &lpar;no IDIR&rpar;</i>"]:::users
 
     %% ── Core Learning Systems ──
-    ELM["<b>PeopleSoft ELM</b><br/>Course Registration Portal<br/><br/><i>Support: TES, Oracle</i><br/><i>Host: Oracle Cloud</i>"]:::external
+    ELM["<b>PeopleSoft ELM</b><br/>Course Registration Portal<br/><br/><i>Support: TES, Oracle</i><br/><i>Host: Oracle Cloud</i><br/><i>Some SCORM content stored on server</i>"]:::external
     Moodle["<b>Moodle LMS</b><br/>Learning Management System<br/><br/><i>Support: CLB + TES</i><br/><i>Host: OpenShift</i><br/><i>⚠️ Bitnami Legacy Images</i>"]:::partner
     Hub["<b>LearningHUB</b><br/>Public Learning Catalog<br/>&lpar;WordPress&rpar;<br/><br/><i>Support: PSA &lpar;not CLB&rpar;</i><br/><i>Host: OpenShift</i>"]:::external
 
