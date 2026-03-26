@@ -51,16 +51,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new Exception('Message content is required.');
         }
 
-        // Load the newsletter's template
+        // Load template — prefer send-time selection, fall back to newsletter config, then default
         $emailTemplate = null;
-        $templateId = (int)($newsletter['template_id'] ?? 0);
+        $sendTemplateId = (int)($_POST['template_id'] ?? 0);
+        $templateId = $sendTemplateId ?: (int)($newsletter['template_id'] ?? 0);
         if ($templateId > 0) {
             $tplStmt = $nlDb->prepare("SELECT * FROM newsletter_templates WHERE id = ?");
             $tplStmt->execute([$templateId]);
             $emailTemplate = $tplStmt->fetch();
         }
         if (!$emailTemplate) {
-            // Fall back to default template
             $emailTemplate = $nlDb->query("SELECT * FROM newsletter_templates WHERE is_default = 1 LIMIT 1")->fetch() ?: null;
         }
 
@@ -113,6 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'html_body' => $htmlBody,
                 'text_body' => $textBody,
                 'from_email' => $fromEmail,
+                'template_id' => $templateId,
                 'recipient_count' => count($activeSubscribers),
                 'recipients' => $activeSubscribers,
                 'attachment_filename' => $attachmentFilename,
@@ -284,6 +285,7 @@ include __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="subject" value="<?= htmlspecialchars($previewData['subject']) ?>">
                     <input type="hidden" name="markdown_body" value="<?= htmlspecialchars($previewData['markdown_body']) ?>">
                     <input type="hidden" name="from_email" value="<?= htmlspecialchars($previewData['from_email']) ?>">
+                    <input type="hidden" name="template_id" value="<?= (int)($previewData['template_id'] ?? 0) ?>">
                     <?php if ($attachQueryId > 0) : ?>
                     <input type="hidden" name="attach_query_id" value="<?= $attachQueryId ?>">
                         <?php
@@ -351,6 +353,27 @@ include __DIR__ . '/../includes/header.php';
                     <label for="subject" class="form-label">Subject <span class="text-danger">*</span></label>
                     <input type="text" class="form-control" id="subject" name="subject"
                            value="<?= htmlspecialchars($subject ?? '') ?>" required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="template_id" class="form-label">Email Template</label>
+                    <select class="form-select" id="template_id" name="template_id">
+                        <option value="0">No template (plain HTML)</option>
+                        <?php
+                        $nlTemplates = $nlDb->query("SELECT id, name, is_default FROM newsletter_templates ORDER BY is_default DESC, name")->fetchAll();
+                        $currentTemplateId = (int)($_POST['template_id'] ?? $newsletter['template_id'] ?? 0);
+                        foreach ($nlTemplates as $tpl) :
+                            $tplSelected = $currentTemplateId === (int)$tpl['id'];
+                            // Auto-select default if nothing is set
+                            if ($currentTemplateId === 0 && $tpl['is_default']) {
+                                $tplSelected = true;
+                            }
+                            ?>
+                        <option value="<?= $tpl['id'] ?>" <?= $tplSelected ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($tpl['name']) ?><?= $tpl['is_default'] ? ' (default)' : '' ?>
+                        </option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
 
                 <div class="mb-3">
