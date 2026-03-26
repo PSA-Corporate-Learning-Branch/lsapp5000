@@ -329,8 +329,8 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <details>
                         <summary class="fw-semibold mb-2">HTML Preview</summary>
-                        <div class="border rounded p-3 bg-body-tertiary mt-2" style="max-height: 500px; overflow-y: auto;">
-                            <?= $campaign['html_body'] ?>
+                        <div class="border rounded bg-white mt-2" style="max-height: 500px; overflow-y: auto;">
+                            <iframe srcdoc="<?= htmlspecialchars($campaign['html_body']) ?>" style="width: 100%; height: 450px; border: none;" title="Email HTML preview"></iframe>
                         </div>
                     </details>
 
