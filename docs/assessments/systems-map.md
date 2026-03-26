@@ -73,7 +73,6 @@ graph TB
     CData -->|"demographics &<br/>enrolments"| LSApp
 
     Moodle -->|"completions"| CData
-    Moodle -->|"serves content from"| Content
     Moodle -.->|"auth"| CSS
 
     LSApp -->|"JSON feed"| Hub
