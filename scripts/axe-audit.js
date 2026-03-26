@@ -85,7 +85,7 @@ const PAGES = [
     { path: '/learning-inventory/', name: 'Learning Inventory Dashboard' },
     { path: '/learning-inventory/files.php', name: 'Learning Inventory Files' },
     { path: '/learning-inventory/files.php?filter=dead_tech', name: 'Learning Inventory Dead Tech' },
-    { path: '/learning-inventory/folder-detail.php?path=learning', name: 'Learning Inventory Folder Detail' },
+    { path: '/learning-inventory/folder-detail.php?path=test-course', name: 'Learning Inventory Folder Detail' },
     { path: '/learning-inventory/queue.php', name: 'Learning Inventory Queue' },
 
     // Saved Queries (admin)
