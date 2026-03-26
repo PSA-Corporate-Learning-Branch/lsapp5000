@@ -8,6 +8,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/newsletter_db.php';
+require_once __DIR__ . '/includes/template_renderer.php';
 
 requireAuth();
 
@@ -40,17 +41,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $action = $_POST['action'] ?? '';
         $subject = sanitizeText($_POST['subject'] ?? '');
-        $htmlBody = trim($_POST['html_body'] ?? '');
+        $markdownBody = trim($_POST['markdown_body'] ?? '');
         $fromEmail = trim($_POST['from_email'] ?? 'LearningHUB.Notification@gov.bc.ca');
 
         if (empty($subject)) {
             throw new Exception('Subject is required.');
         }
-        if (empty($htmlBody)) {
+        if (empty($markdownBody)) {
             throw new Exception('Message content is required.');
         }
 
-        $textBody = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($htmlBody))));
+        // Load the newsletter's template
+        $emailTemplate = null;
+        $templateId = (int)($newsletter['template_id'] ?? 0);
+        if ($templateId > 0) {
+            $tplStmt = $nlDb->prepare("SELECT * FROM newsletter_templates WHERE id = ?");
+            $tplStmt->execute([$templateId]);
+            $emailTemplate = $tplStmt->fetch();
+        }
+        if (!$emailTemplate) {
+            // Fall back to default template
+            $emailTemplate = $nlDb->query("SELECT * FROM newsletter_templates WHERE is_default = 1 LIMIT 1")->fetch() ?: null;
+        }
+
+        // Render markdown to HTML via template
+        $templateVars = [
+            'newsletter_name' => $newsletter['name'] ?? '',
+            'subject' => $subject,
+            'feature_image' => $newsletter['feature_image_url'] ?? '',
+        ];
+        $htmlBody = renderNewsletterEmail($markdownBody, $emailTemplate, $templateVars);
+        $textBody = markdownToPlainText($markdownBody);
 
         // Handle query attachment
         $attachQueryId = (int)($_POST['attach_query_id'] ?? 0);
@@ -88,6 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $isPreview = true;
             $previewData = [
                 'subject' => $subject,
+                'markdown_body' => $markdownBody,
                 'html_body' => $htmlBody,
                 'text_body' => $textBody,
                 'from_email' => $fromEmail,
@@ -242,8 +264,10 @@ include __DIR__ . '/../includes/header.php';
                     <dd class="col-sm-10"><?= htmlspecialchars($previewData['from_email']) ?></dd>
                 </dl>
 
-                <h3 class="h6">HTML Content</h3>
-                <pre class="border p-3 mb-3 bg-body-secondary rounded" style="white-space: pre-wrap;"><?= htmlspecialchars($previewData['html_body']) ?></pre>
+                <h3 class="h6">Email Preview</h3>
+                <div class="border rounded bg-white p-0 mb-3" style="max-height: 500px; overflow-y: auto;">
+                    <iframe srcdoc="<?= htmlspecialchars($previewData['html_body']) ?>" style="width: 100%; height: 400px; border: none;" title="Email preview"></iframe>
+                </div>
 
                 <details>
                     <summary class="text-body-secondary small">View recipients (<?= htmlspecialchars((string)(int)count($previewData['recipients'])) ?>)</summary>
@@ -258,7 +282,7 @@ include __DIR__ . '/../includes/header.php';
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="send">
                     <input type="hidden" name="subject" value="<?= htmlspecialchars($previewData['subject']) ?>">
-                    <input type="hidden" name="html_body" value="<?= htmlspecialchars($previewData['html_body']) ?>">
+                    <input type="hidden" name="markdown_body" value="<?= htmlspecialchars($previewData['markdown_body']) ?>">
                     <input type="hidden" name="from_email" value="<?= htmlspecialchars($previewData['from_email']) ?>">
                     <button type="submit" class="btn btn-success me-2"><i class="bi bi-send"></i> Send Newsletter Now</button>
                     <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>" class="btn btn-outline-secondary">Cancel</a>
@@ -314,10 +338,10 @@ include __DIR__ . '/../includes/header.php';
                 </div>
 
                 <div class="mb-3">
-                    <label for="html_body" class="form-label">HTML Content <span class="text-danger">*</span></label>
-                    <textarea class="form-control font-monospace" id="html_body" name="html_body"
-                              rows="15" required><?= htmlspecialchars($htmlBody ?? '') ?></textarea>
-                    <div class="form-text">Enter HTML markup. A plain text version is generated automatically.</div>
+                    <label for="markdown_body" class="form-label">Content (Markdown) <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="markdown_body" name="markdown_body"
+                              rows="15" required data-easymde data-easymde-min-height="300px"><?= htmlspecialchars($markdownBody ?? '') ?></textarea>
+                    <div class="form-text">Write in Markdown. Content is rendered to HTML and wrapped in the newsletter's email template.</div>
                 </div>
 
                 <?php if (!empty($savedQueries)) : ?>
@@ -392,4 +416,5 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php include __DIR__ . '/../includes/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
