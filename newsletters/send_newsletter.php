@@ -341,7 +341,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="mb-3">
                     <label for="markdown_body" class="form-label">Content (Markdown) <span class="text-danger">*</span></label>
                     <textarea class="form-control" id="markdown_body" name="markdown_body"
-                              rows="15" required data-easymde data-easymde-min-height="300px"><?= htmlspecialchars($markdownBody ?? '') ?></textarea>
+                              rows="15" data-easymde data-easymde-min-height="300px"><?= htmlspecialchars($markdownBody ?? '') ?></textarea>
                     <div class="form-text">Write in Markdown. Content is rendered to HTML and wrapped in the newsletter's email template.</div>
                 </div>
 
