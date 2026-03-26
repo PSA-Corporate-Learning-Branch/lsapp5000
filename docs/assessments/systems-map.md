@@ -122,12 +122,12 @@ graph TB
 
 - **Role**: Primary course registration portal for all BC Public Service employees
 - **What it does**: Manages learner registrations, waitlists, completions, and learning history
-- **What it doesn't do**: Does not serve or manage course content*
+- **What it doesn't do**: Does not serve or manage most course content* — though some SCORM completion components are stored directly on the ELM server
 - **Support**: TES and Oracle
 - **Hosting**: Oracle Cloud (managed service)
 - **Integrations**: CData/ODS/Datamart API (enrolment and completion data flows to/from Moodle and LSApp)
 
-*\*Course content is served by Moodle, Kepler, or external platforms — ELM only handles the registration and tracking.*
+*\*Most course content is served by Moodle, Kepler, or external platforms — ELM primarily handles registration, tracking, and some SCORM completion components.*
 
 ### Moodle LMS
 
