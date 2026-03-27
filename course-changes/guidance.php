@@ -168,7 +168,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="container-fluid">
     <div class="row">
         <!-- Collapsible Sidebar -->
-        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
+        <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
             <h2 class="h5 mb-4">Filters</h2>
 
             <form method="get" action="">

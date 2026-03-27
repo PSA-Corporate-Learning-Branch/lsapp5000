@@ -222,7 +222,7 @@ include 'includes/header.php';
     <div class="container-fluid">
         <div class="row">
             <!-- Sidebar -->
-            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+            <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
                 <!-- Request Notes -->
                 <?php if ($class['RequestNotes']) : ?>
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Request Notes</h2>

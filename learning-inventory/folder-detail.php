@@ -149,7 +149,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="container-fluid">
     <div class="row">
         <!-- Sidebar -->
-        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
+        <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
 
             <?php $activePage = 'folders';
             include __DIR__ . '/includes/sidebar_nav.php'; ?>

@@ -104,7 +104,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="container-fluid">
     <div class="row">
         <!-- Schema Browser Sidebar -->
-        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+        <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
             <?php include __DIR__ . '/includes/schema_browser.php'; ?>
         </div>
 

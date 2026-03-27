@@ -115,7 +115,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="container-fluid">
     <div class="row">
         <!-- Sidebar -->
-        <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+        <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
             <h2 class="h5 mb-3">Audit Log</h2>
             <p class="text-body-secondary small mb-4">Event stream of every change made in the system.</p>
 

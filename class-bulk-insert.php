@@ -152,7 +152,7 @@ include 'includes/header.php';
     <div class="container-fluid">
         <div class="row">
             <!-- Sidebar — Upcoming Classes -->
-            <div class="col-md-3 bg-body-tertiary-subtle border-end p-4" style="min-height: 100vh;">
+            <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
                 <h2 class="h5 mb-3"><?= count($upcomingClasses) ?> Upcoming Classes</h2>
                 <p class="text-body-secondary small mb-3">Existing and requested classes for this course.</p>
                 <?php if (count($upcomingClasses) === 0) : ?>
