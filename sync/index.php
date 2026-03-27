@@ -401,7 +401,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- Manual Processing Workflow (collapsed) -->
             <div class="card mt-3">
                 <div class="card-header p-0">
-                    <button class="btn btn-link text-decoration-none w-100 text-start p-3 d-flex justify-content-between align-items-center"
+                    <button class="btn text-decoration-none w-100 text-start p-3 d-flex justify-content-between align-items-center"
                             type="button" data-bs-toggle="collapse" data-bs-target="#manualProcessing"
                             aria-expanded="false" aria-controls="manualProcessing">
                         <span>

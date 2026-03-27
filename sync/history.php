@@ -157,7 +157,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
 
                 <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                <a href="history.php" class="btn btn-outline-secondary w-100 mb-4">Clear All</a>
+                <a href="history.php" class="btn btn-secondary w-100 mb-4">Clear All</a>
             </form>
 
             <!-- Recent Sync Runs summary -->

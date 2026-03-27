@@ -197,7 +197,7 @@ include 'includes/header.php';
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                <a href="?tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-outline-secondary w-100">Clear All</a>
+                <a href="?tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-secondary w-100">Clear All</a>
             </form>
         </div>
 

@@ -235,7 +235,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
 
                 <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                <a href="index.php" class="btn btn-outline-secondary w-100">Clear All</a>
+                <a href="index.php" class="btn btn-secondary w-100">Clear All</a>
             </form>
         </div>
 
@@ -390,7 +390,7 @@ include __DIR__ . '/../includes/header.php';
                     <div class="card-body text-center py-5">
                         <p class="h5 text-body-secondary mb-3">No change requests found</p>
                         <p class="text-body-secondary mb-3">Try adjusting your filters or <a href="create.php">create a new request</a>.</p>
-                        <a href="index.php" class="btn btn-outline-secondary">Clear Filters</a>
+                        <a href="index.php" class="btn btn-secondary">Clear Filters</a>
                     </div>
                 </div>
             <?php endif; ?>

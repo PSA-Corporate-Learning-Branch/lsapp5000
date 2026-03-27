@@ -245,7 +245,7 @@ include __DIR__ . '/../includes/header.php';
 
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-primary">Apply Filters</button>
-                        <a href="<?= $base ?>/newsletters/" class="btn btn-outline-secondary">Clear All</a>
+                        <a href="<?= $base ?>/newsletters/" class="btn btn-secondary">Clear All</a>
                     </div>
                 </form>
 

@@ -131,7 +131,7 @@ include 'includes/header.php';
 
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-primary">Apply Filters</button>
-                        <a href="venues.php" class="btn btn-outline-secondary">Clear All</a>
+                        <a href="venues.php" class="btn btn-secondary">Clear All</a>
                     </div>
                 </form>
             </div>

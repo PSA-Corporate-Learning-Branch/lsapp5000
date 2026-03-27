@@ -51,9 +51,21 @@ if ($isRootFolder) {
     // Top-level folder view — show subdirectories and files
 
     // Get total stats for this folder
-    $totals = $liDb->prepare("SELECT COUNT(*) as files, SUM(size_bytes) as bytes FROM files WHERE root_folder = ?");
+    $totals = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE root_folder = ?");
     $totals->execute([$path]);
     $totals = $totals->fetch();
+
+    if ((int) $totals['files'] === 0) {
+        $page_title = 'Folder Not Found — Learning Inventory';
+        include __DIR__ . '/../includes/header.php';
+        echo '<div class="container py-5 text-center">';
+        echo '<h1>Folder Not Found</h1>';
+        echo '<p class="text-body-secondary">No files found for folder <code>' . htmlspecialchars($path) . '</code>.</p>';
+        echo '<a href="' . $base . '/learning-inventory/" class="btn btn-primary">Back to Inventory</a>';
+        echo '</div>';
+        include __DIR__ . '/../includes/footer.php';
+        exit;
+    }
 
     // Derive the directory prefix from actual DB data (handles both dev CSV import and production scan)
     $sampleDir = $liDb->prepare("SELECT directory FROM files WHERE root_folder = ? LIMIT 1");

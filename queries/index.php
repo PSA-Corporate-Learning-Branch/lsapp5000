@@ -62,7 +62,7 @@ include __DIR__ . '/../includes/header.php';
                            value="<?= htmlspecialchars($search) ?>" aria-label="Search queries">
                     <button type="submit" class="btn btn-outline-secondary">Search</button>
                     <?php if ($search) : ?>
-                        <a href="<?= $base ?>/queries/" class="btn btn-outline-secondary">Clear</a>
+                        <a href="<?= $base ?>/queries/" class="btn btn-secondary">Clear</a>
                     <?php endif; ?>
                 </div>
             </form>

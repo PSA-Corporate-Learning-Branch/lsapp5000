@@ -108,7 +108,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
         <div class="col-auto">
             <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-            <a href="<?= $base ?>/emails/log.php" class="btn btn-sm btn-outline-secondary">Clear</a>
+            <a href="<?= $base ?>/emails/log.php" class="btn btn-sm btn-secondary">Clear</a>
         </div>
     </form>
 

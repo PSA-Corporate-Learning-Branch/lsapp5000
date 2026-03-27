@@ -191,7 +191,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                <a href="guidance.php" class="btn btn-outline-secondary w-100">Clear All</a>
+                <a href="guidance.php" class="btn btn-secondary w-100">Clear All</a>
             </form>
 
             <!-- Markdown Reference -->
@@ -409,7 +409,7 @@ include __DIR__ . '/../includes/header.php';
                     <div class="card-body text-center py-5">
                         <p class="h5 text-body-secondary mb-3">No guidance categories found</p>
                         <p class="text-body-secondary mb-3">Try adjusting your filters or add a new category.</p>
-                        <a href="guidance.php" class="btn btn-outline-secondary">Clear Filters</a>
+                        <a href="guidance.php" class="btn btn-secondary">Clear Filters</a>
                     </div>
                 </div>
             <?php endif; ?>
