@@ -24,25 +24,61 @@ npm run screenshots
   - [Course Details](#course-details)
   - [Course Details (Dark Mode)](#course-details-dark-mode)
   - [Edit Course](#edit-course)
+  - [Requested Courses](#requested-courses)
+  - [Course Request Form](#course-request-form)
 - [Classes](#classes)
   - [Upcoming Classes](#upcoming-classes)
   - [Upcoming Classes (Dark Mode)](#upcoming-classes-dark-mode)
   - [Class Details](#class-details)
+  - [Request Class Dates](#request-class-dates)
 - [People](#people)
   - [People Directory](#people-directory)
   - [People Directory (Dark Mode)](#people-directory-dark-mode)
   - [Person Profile](#person-profile)
+  - [Edit Person](#edit-person)
+- [Teams](#teams)
+  - [Teams](#teams)
+  - [Teams (Dark Mode)](#teams-dark-mode)
+  - [Teams Admin](#teams-admin)
+  - [Function Map](#function-map)
 - [Partners](#partners)
   - [Partners List](#partners-list)
   - [Partner Details](#partner-details)
+  - [Development Partners](#development-partners)
+  - [Development Partner Details](#development-partner-details)
+- [Venues](#venues)
+  - [Venues](#venues)
 - [Change Requests](#change-requests)
   - [Change Requests List](#change-requests-list)
   - [Change Requests List (Dark Mode)](#change-requests-list-dark-mode)
   - [Create Change Request](#create-change-request)
+  - [View Change Request](#view-change-request)
   - [Change Request Guidance](#change-request-guidance)
+- [Email](#email)
+  - [Email Templates](#email-templates)
+  - [Edit Email Template](#edit-email-template)
+  - [Email Send Log](#email-send-log)
 - [Data Sync](#data-sync)
   - [Sync Dashboard](#sync-dashboard)
+  - [Enrolment Sync](#enrolment-sync)
   - [Sync History](#sync-history)
+- [Admin](#admin)
+  - [Admin Dashboard](#admin-dashboard)
+  - [Audit Log](#audit-log)
+  - [Taxonomy Management](#taxonomy-management)
+  - [Settings Hub](#settings-hub)
+- [Learning Inventory](#learning-inventory)
+  - [Learning Inventory Dashboard](#learning-inventory-dashboard)
+  - [Learning Inventory Files](#learning-inventory-files)
+  - [Learning Inventory Queue](#learning-inventory-queue)
+- [Saved Queries](#saved-queries)
+  - [Saved Queries](#saved-queries)
+  - [Create Saved Query](#create-saved-query)
+- [Resource Reviews](#resource-reviews)
+  - [Resource Reviews](#resource-reviews)
+  - [Create Resource Review](#create-resource-review)
+- [Search](#search)
+  - [Search Results](#search-results)
 
 ---
 
@@ -98,6 +134,18 @@ npm run screenshots
 
 ![Edit Course](course-edit.png)
 
+### Requested Courses
+
+**Path:** `/requested_courses.php`
+
+![Requested Courses](requested-courses.png)
+
+### Course Request Form
+
+**Path:** `/course_request.php`
+
+![Course Request Form](course-request.png)
+
 ## Classes
 
 ### Upcoming Classes
@@ -117,6 +165,12 @@ npm run screenshots
 **Path:** `/class.php?id=CLASS001`
 
 ![Class Details](class-detail.png)
+
+### Request Class Dates
+
+**Path:** `/class-bulk-insert.php?courseid=COURSE001`
+
+![Request Class Dates](class-bulk-insert.png)
 
 ## People
 
@@ -138,6 +192,38 @@ npm run screenshots
 
 ![Person Profile](person-view.png)
 
+### Edit Person
+
+**Path:** `/person_edit.php?id=jsmith`
+
+![Edit Person](person-edit.png)
+
+## Teams
+
+### Teams
+
+**Path:** `/teams.php?expand`
+
+![Teams](teams.png)
+
+### Teams (Dark Mode)
+
+**Path:** `/teams.php?expand`
+
+![Teams (Dark Mode)](teams-dark.png)
+
+### Teams Admin
+
+**Path:** `/teams_admin.php`
+
+![Teams Admin](teams-admin.png)
+
+### Function Map
+
+**Path:** `/function-map.php`
+
+![Function Map](function-map.png)
+
 ## Partners
 
 ### Partners List
@@ -151,6 +237,26 @@ npm run screenshots
 **Path:** `/partner_view.php?id=1`
 
 ![Partner Details](partner-view.png)
+
+### Development Partners
+
+**Path:** `/partners-development/`
+
+![Development Partners](dev-partners-list.png)
+
+### Development Partner Details
+
+**Path:** `/partners-development/view.php?id=1`
+
+![Development Partner Details](dev-partner-view.png)
+
+## Venues
+
+### Venues
+
+**Path:** `/venues.php`
+
+![Venues](venues-list.png)
 
 ## Change Requests
 
@@ -172,11 +278,37 @@ npm run screenshots
 
 ![Create Change Request](change-request-create.png)
 
+### View Change Request
+
+**Path:** `/course-changes/view.php?id=CHG-TEST-001`
+
+![View Change Request](change-request-view.png)
+
 ### Change Request Guidance
 
 **Path:** `/course-changes/guidance.php`
 
 ![Change Request Guidance](change-request-guidance.png)
+
+## Email
+
+### Email Templates
+
+**Path:** `/emails/`
+
+![Email Templates](email-templates.png)
+
+### Edit Email Template
+
+**Path:** `/emails/template_edit.php?slug=partner-request-team-notify`
+
+![Edit Email Template](email-template-edit.png)
+
+### Email Send Log
+
+**Path:** `/emails/log.php`
+
+![Email Send Log](email-log.png)
 
 ## Data Sync
 
@@ -186,9 +318,97 @@ npm run screenshots
 
 ![Sync Dashboard](sync-dashboard.png)
 
+### Enrolment Sync
+
+**Path:** `/sync/index.php?tab=enrolment`
+
+![Enrolment Sync](sync-enrolment.png)
+
 ### Sync History
 
 **Path:** `/sync/history.php`
 
 ![Sync History](sync-history.png)
+
+## Admin
+
+### Admin Dashboard
+
+**Path:** `/admin.php`
+
+![Admin Dashboard](admin-dashboard.png)
+
+### Audit Log
+
+**Path:** `/audit/`
+
+![Audit Log](audit-log.png)
+
+### Taxonomy Management
+
+**Path:** `/taxonomy.php`
+
+![Taxonomy Management](taxonomy.png)
+
+### Settings Hub
+
+**Path:** `/settings/`
+
+![Settings Hub](settings.png)
+
+## Learning Inventory
+
+### Learning Inventory Dashboard
+
+**Path:** `/learning-inventory/`
+
+![Learning Inventory Dashboard](learning-inventory.png)
+
+### Learning Inventory Files
+
+**Path:** `/learning-inventory/files.php`
+
+![Learning Inventory Files](learning-inventory-files.png)
+
+### Learning Inventory Queue
+
+**Path:** `/learning-inventory/queue.php`
+
+![Learning Inventory Queue](learning-inventory-queue.png)
+
+## Saved Queries
+
+### Saved Queries
+
+**Path:** `/queries/`
+
+![Saved Queries](saved-queries.png)
+
+### Create Saved Query
+
+**Path:** `/queries/create.php`
+
+![Create Saved Query](saved-query-create.png)
+
+## Resource Reviews
+
+### Resource Reviews
+
+**Path:** `/../resource-review/`
+
+![Resource Reviews](resource-reviews.png)
+
+### Create Resource Review
+
+**Path:** `/../resource-review/create.php`
+
+![Create Resource Review](resource-review-create.png)
+
+## Search
+
+### Search Results
+
+**Path:** `/search.php?q=leadership`
+
+![Search Results](search-results.png)
 

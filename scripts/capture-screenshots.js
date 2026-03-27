@@ -122,7 +122,30 @@ const pages = [
         path: '/class.php?id=CLASS001',
         description: 'Class Details',
         section: 'Classes',
-        waitFor: '.card'
+        waitFor: '.card',
+        maxHeight: 2000
+    },
+    {
+        name: 'class-bulk-insert',
+        path: '/class-bulk-insert.php?courseid=COURSE001',
+        description: 'Request Class Dates',
+        section: 'Classes',
+        waitFor: 'form'
+    },
+    {
+        name: 'requested-courses',
+        path: '/requested_courses.php',
+        description: 'Requested Courses',
+        section: 'Courses',
+        waitFor: '.container-fluid',
+        capture: 'viewport'
+    },
+    {
+        name: 'course-request',
+        path: '/course_request.php',
+        description: 'Course Request Form',
+        section: 'Courses',
+        waitFor: 'form'
     },
 
     // =========================================================================
@@ -152,6 +175,49 @@ const pages = [
         section: 'People',
         waitFor: '.card'
     },
+    {
+        name: 'person-edit',
+        path: '/person_edit.php?id=jsmith',
+        description: 'Edit Person',
+        section: 'People',
+        waitFor: 'form'
+    },
+
+    // =========================================================================
+    // TEAMS
+    // =========================================================================
+    {
+        name: 'teams',
+        path: '/teams.php?expand',
+        description: 'Teams',
+        section: 'Teams',
+        waitFor: 'details',
+        capture: 'viewport'
+    },
+    {
+        name: 'teams-dark',
+        path: '/teams.php?expand',
+        description: 'Teams (Dark Mode)',
+        section: 'Teams',
+        waitFor: 'details',
+        darkMode: true,
+        capture: 'viewport'
+    },
+    {
+        name: 'teams-admin',
+        path: '/teams_admin.php',
+        description: 'Teams Admin',
+        section: 'Teams',
+        waitFor: '.card'
+    },
+    {
+        name: 'function-map',
+        path: '/function-map.php',
+        description: 'Function Map',
+        section: 'Teams',
+        waitFor: '.container-fluid',
+        capture: 'viewport'
+    },
 
     // =========================================================================
     // PARTNERS
@@ -170,6 +236,33 @@ const pages = [
         description: 'Partner Details',
         section: 'Partners',
         waitFor: '.card'
+    },
+    {
+        name: 'dev-partners-list',
+        path: '/partners-development/',
+        description: 'Development Partners',
+        section: 'Partners',
+        waitFor: '.card',
+        capture: 'viewport'
+    },
+    {
+        name: 'dev-partner-view',
+        path: '/partners-development/view.php?id=1',
+        description: 'Development Partner Details',
+        section: 'Partners',
+        waitFor: '.card'
+    },
+
+    // =========================================================================
+    // VENUES
+    // =========================================================================
+    {
+        name: 'venues-list',
+        path: '/venues.php',
+        description: 'Venues',
+        section: 'Venues',
+        waitFor: '.container-fluid',
+        capture: 'viewport'
     },
 
     // =========================================================================
@@ -200,11 +293,45 @@ const pages = [
         waitFor: 'form'
     },
     {
+        name: 'change-request-view',
+        path: '/course-changes/view.php?id=CHG-TEST-001',
+        description: 'View Change Request',
+        section: 'Change Requests',
+        waitFor: '.card'
+    },
+    {
         name: 'change-request-guidance',
         path: '/course-changes/guidance.php',
         description: 'Change Request Guidance',
         section: 'Change Requests',
         waitFor: '.card'
+    },
+
+    // =========================================================================
+    // EMAIL
+    // =========================================================================
+    {
+        name: 'email-templates',
+        path: '/emails/',
+        description: 'Email Templates',
+        section: 'Email',
+        waitFor: '.card',
+        capture: 'viewport'
+    },
+    {
+        name: 'email-template-edit',
+        path: '/emails/template_edit.php?slug=partner-request-team-notify',
+        description: 'Edit Email Template',
+        section: 'Email',
+        waitFor: 'form'
+    },
+    {
+        name: 'email-log',
+        path: '/emails/log.php',
+        description: 'Email Send Log',
+        section: 'Email',
+        waitFor: '.container-fluid',
+        capture: 'viewport'
     },
 
     // =========================================================================
@@ -218,11 +345,131 @@ const pages = [
         waitFor: '.card'
     },
     {
+        name: 'sync-enrolment',
+        path: '/sync/index.php?tab=enrolment',
+        description: 'Enrolment Sync',
+        section: 'Data Sync',
+        waitFor: '.card'
+    },
+    {
         name: 'sync-history',
         path: '/sync/history.php',
         description: 'Sync History',
         section: 'Data Sync',
         waitFor: '.card'
+    },
+
+    // =========================================================================
+    // ADMIN & AUDIT
+    // =========================================================================
+    {
+        name: 'admin-dashboard',
+        path: '/admin.php',
+        description: 'Admin Dashboard',
+        section: 'Admin',
+        waitFor: '.card'
+    },
+    {
+        name: 'audit-log',
+        path: '/audit/',
+        description: 'Audit Log',
+        section: 'Admin',
+        waitFor: '.container-fluid',
+        capture: 'viewport'
+    },
+    {
+        name: 'taxonomy',
+        path: '/taxonomy.php',
+        description: 'Taxonomy Management',
+        section: 'Admin',
+        waitFor: '.card',
+        capture: 'viewport'
+    },
+    {
+        name: 'settings',
+        path: '/settings/',
+        description: 'Settings Hub',
+        section: 'Admin',
+        waitFor: '.card'
+    },
+
+    // =========================================================================
+    // LEARNING INVENTORY
+    // =========================================================================
+    {
+        name: 'learning-inventory',
+        path: '/learning-inventory/',
+        description: 'Learning Inventory Dashboard',
+        section: 'Learning Inventory',
+        waitFor: '.card',
+        capture: 'viewport'
+    },
+    {
+        name: 'learning-inventory-files',
+        path: '/learning-inventory/files.php',
+        description: 'Learning Inventory Files',
+        section: 'Learning Inventory',
+        waitFor: '.card',
+        capture: 'viewport'
+    },
+    {
+        name: 'learning-inventory-queue',
+        path: '/learning-inventory/queue.php',
+        description: 'Learning Inventory Queue',
+        section: 'Learning Inventory',
+        waitFor: '.card',
+        capture: 'viewport'
+    },
+
+    // =========================================================================
+    // SAVED QUERIES
+    // =========================================================================
+    {
+        name: 'saved-queries',
+        path: '/queries/',
+        description: 'Saved Queries',
+        section: 'Saved Queries',
+        waitFor: '.container-fluid',
+        capture: 'viewport'
+    },
+    {
+        name: 'saved-query-create',
+        path: '/queries/create.php',
+        description: 'Create Saved Query',
+        section: 'Saved Queries',
+        waitFor: 'form'
+    },
+
+    // =========================================================================
+    // RESOURCE REVIEWS
+    // =========================================================================
+    {
+        name: 'resource-reviews',
+        path: '/../resource-review/',
+        description: 'Resource Reviews',
+        section: 'Resource Reviews',
+        waitFor: '.card',
+        capture: 'viewport'
+    },
+    {
+        name: 'resource-review-create',
+        path: '/../resource-review/create.php',
+        description: 'Create Resource Review',
+        section: 'Resource Reviews',
+        waitFor: 'form',
+        maxHeight: 2000
+    },
+
+    // =========================================================================
+    // SEARCH
+    // =========================================================================
+    {
+        name: 'search-results',
+        path: '/search.php?q=leadership',
+        description: 'Search Results',
+        section: 'Search',
+        waitFor: '.container-fluid',
+        capture: 'viewport'
     }
 ];
 
