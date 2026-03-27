@@ -287,6 +287,19 @@ function updateCourse(?string $id): void
     }
 
     $body = apiJsonBody();
+    $allowedFields = [
+        'Status', 'CourseName', 'CourseShort', 'ItemCode', 'ClassTimes', 'ClassDays',
+        'ELM', 'PreWork', 'PostWork', 'CourseOwner', 'MinMax', 'CourseNotes', 'Requested',
+        'RequestedBy', 'EffectiveDate', 'CourseDescription', 'CourseAbstract', 'Prerequisites',
+        'Keywords', 'Category', 'Method', 'elearning', 'WeShip', 'ProjectNumber', 'Responsibility',
+        'ServiceLine', 'STOB', 'MinEnroll', 'MaxEnroll', 'StartTime', 'EndTime', 'Color',
+        'Featured', 'Developer', 'EvaluationsLink', 'LearningHubPartner', 'Alchemer', 'Topics',
+        'Audience', 'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
+        'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'PathTeams', 'isMoodle', 'TaxProcessed',
+        'TaxProcessedBy', 'ELMCourseID', 'Platform', 'HUBInclude', 'RegistrationLink',
+        'CourseNameSlug', 'HubExpirationDate', 'OpenAccessOptin', 'HubIncludeSync',
+        'HubIncludePersist', 'HubPersistMessage', 'HubIncludePersistState',
+    ];
     $textFields = [
         'CourseName', 'CourseShort', 'CourseNotes', 'CourseDescription', 'CourseAbstract',
         'Prerequisites', 'Keywords', 'PreWork', 'PostWork',
@@ -296,8 +309,8 @@ function updateCourse(?string $id): void
     $values = [':id' => $id];
 
     foreach ($body as $field => $val) {
-        if ($field === 'CourseID') {
-            continue; // Don't allow PK change
+        if (!in_array($field, $allowedFields, true)) {
+            continue;
         }
         $sets[] = "$field = :$field";
         if (is_string($val)) {

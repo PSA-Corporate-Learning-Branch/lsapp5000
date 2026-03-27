@@ -187,13 +187,18 @@ function updateVenue(?string $id): void
     }
 
     $body = apiJsonBody();
+    $allowedFields = [
+        'VenueName', 'ContactName', 'BusinessPhone', 'Address', 'City',
+        'StateProvince', 'ZIPPostal', 'email', 'CancellationPolicy',
+        'Active', 'UnionStatus', 'Region', 'Votes',
+    ];
     $textFields = ['VenueName', 'ContactName', 'CancellationPolicy'];
 
     $sets = [];
     $values = [':id' => $id];
 
     foreach ($body as $field => $val) {
-        if ($field === 'VenueID') {
+        if (!in_array($field, $allowedFields, true)) {
             continue;
         }
         $sets[] = "$field = :$field";

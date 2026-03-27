@@ -237,13 +237,24 @@ function updateClass(?string $id): void
     }
 
     $body = apiJsonBody();
+    $allowedFields = [
+        'Status', 'Requested', 'RequestedBy', 'Dedicated', 'CourseID', 'CourseName', 'ItemCode',
+        'StartDate', 'EndDate', 'Times', 'MinEnroll', 'MaxEnroll', 'ShipDate', 'Facilitating',
+        'WebinarLink', 'WebinarDate', 'CourseDays', 'Enrolled', 'ReservedSeats', 'PendingApproval',
+        'Waitlisted', 'Dropped', 'VenueID', 'VenueName', 'VenueCity', 'VenueAddress',
+        'VenuePostalCode', 'VenueContactName', 'VenuePhone', 'VenueEmail', 'VenueAttention',
+        'RequestNotes', 'Shipper', 'Boxes', 'Weight', 'Courier', 'TrackingOut', 'TrackingIn',
+        'AttendanceReturned', 'EvaluationsReturned', 'VenueNotified', 'Assigned',
+        'DeliveryMethod', 'CourseCategory', 'Region', 'CheckedBy', 'ShippingStatus', 'PickupIn',
+        'avAssigned', 'venueCost', 'venueBEO', 'StartTime', 'EndTime', 'CourseColor',
+    ];
     $textFields = ['RequestNotes', 'Facilitating'];
 
     $sets = [];
     $values = [':id' => $id];
 
     foreach ($body as $field => $val) {
-        if ($field === 'ClassID') {
+        if (!in_array($field, $allowedFields, true)) {
             continue;
         }
         $sets[] = "$field = :$field";

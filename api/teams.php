@@ -170,13 +170,14 @@ function updateTeam(?string $id): void
     }
 
     $body = apiJsonBody();
+    $allowedFields = ['name', 'description', 'is_branch', 'sort_order', 'level3_branch', 'parent_team_id'];
     $textFields = ['name', 'description'];
 
     $sets = [];
     $values = [':id' => $id];
 
     foreach ($body as $field => $val) {
-        if ($field === 'id') {
+        if (!in_array($field, $allowedFields, true)) {
             continue;
         }
         $sets[] = "$field = :$field";

@@ -226,6 +226,26 @@ function updateReview(?string $id): void
     }
 
     $body = apiJsonBody();
+    $allowedFields = [
+        'status', 'resource_type', 'course_id', 'resource_name', 'resource_owner',
+        'delivery_method', 'duration', 'audience', 'topic', 'learning_outcomes', 'notes',
+        'measurable_outcomes', 'organizational_baseline', 'learning_metric', 'support_changing_skills',
+        'principle_learner_centre', 'principle_learner_centre_support',
+        'principle_business_priority', 'principle_business_priority_support',
+        'principle_available_jit', 'principle_available_jit_support',
+        'principle_empower_growth', 'principle_empower_growth_support',
+        'principle_promote_connectedness', 'principle_promote_connectedness_support',
+        'principle_anchor_content', 'principle_anchor_content_support',
+        'principle_encourage_reflection', 'principle_encourage_reflection_support',
+        'principle_overall_percent',
+        'meets_accessibility', 'meets_accessibility_detail',
+        'missing_content', 'missing_content_detail',
+        'reduces_risk', 'reduces_risk_detail',
+        'significant_reach', 'significant_reach_detail',
+        'recommended_updates', 'recommended_updates_detail',
+        'uncompleted_update_risk',
+        'resource_redirect', 'resource_redirect_detail',
+    ];
     $textFields = [
         'resource_name', 'resource_owner', 'learning_outcomes', 'notes',
         'measurable_outcomes', 'organizational_baseline', 'learning_metric', 'support_changing_skills',
@@ -242,7 +262,7 @@ function updateReview(?string $id): void
     $values = [':id' => $id];
 
     foreach ($body as $field => $val) {
-        if ($field === 'review_id' || $field === 'created_by' || $field === 'created_at') {
+        if (!in_array($field, $allowedFields, true)) {
             continue;
         }
         $sets[] = "$field = :$field";

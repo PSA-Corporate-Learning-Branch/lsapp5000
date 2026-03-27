@@ -169,13 +169,14 @@ function updateDevPartner(?string $id): void
     }
 
     $body = apiJsonBody();
+    $allowedFields = ['name', 'description', 'status', 'type', 'url', 'contact_name', 'contact_email'];
     $textFields = ['name', 'description', 'contact_name'];
 
     $sets = [];
     $values = [':id' => $id];
 
     foreach ($body as $field => $val) {
-        if ($field === 'id') {
+        if (!in_array($field, $allowedFields, true)) {
             continue;
         }
         $sets[] = "$field = :$field";

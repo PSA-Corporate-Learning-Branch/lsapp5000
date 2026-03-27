@@ -16,6 +16,14 @@ require_once __DIR__ . '/../includes/db_connection.php';
 // ── JSON Response Helpers ───────────────────────────────────────────────────
 
 header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+}
 
 /**
  * Send a success response and exit.
@@ -149,13 +157,16 @@ function apiEnforceRateLimit(int $tokenId, int $limit): void
 {
     global $db;
 
-    // Check if api_rate_limits table exists (graceful degradation)
+    // Atomic rate limiting using BEGIN IMMEDIATE to prevent race conditions
     try {
         $windowStart = date('Y-m-d H:i:s', time() - 60);
 
-        // Clean old windows and count current
+        $db->exec('BEGIN IMMEDIATE');
+
+        // Clean old windows
         $db->prepare("DELETE FROM api_rate_limits WHERE window_start < ?")->execute([$windowStart]);
 
+        // Check current count
         $stmt = $db->prepare("SELECT request_count FROM api_rate_limits WHERE token_id = ? AND window_start >= ?");
         $stmt->execute([$tokenId, $windowStart]);
         $row = $stmt->fetch();
@@ -163,10 +174,12 @@ function apiEnforceRateLimit(int $tokenId, int $limit): void
         $currentCount = $row ? (int)$row['request_count'] : 0;
 
         if ($currentCount >= $limit) {
+            $db->exec('COMMIT');
             header('Retry-After: 60');
             apiError('Rate limit exceeded. Max ' . $limit . ' requests per minute.', 429);
         }
 
+        // Increment atomically within the transaction
         if ($row) {
             $db->prepare("UPDATE api_rate_limits SET request_count = request_count + 1 WHERE token_id = ? AND window_start >= ?")
                 ->execute([$tokenId, $windowStart]);
@@ -174,8 +187,14 @@ function apiEnforceRateLimit(int $tokenId, int $limit): void
             $db->prepare("INSERT INTO api_rate_limits (token_id, window_start, request_count) VALUES (?, datetime('now'), 1)")
                 ->execute([$tokenId]);
         }
+
+        $db->exec('COMMIT');
     } catch (PDOException) {
-        // Table may not exist yet — skip rate limiting gracefully
+        try {
+            $db->exec('ROLLBACK');
+        } catch (PDOException) {
+            // Already rolled back or table doesn't exist
+        }
     }
 }
 

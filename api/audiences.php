@@ -126,13 +126,14 @@ function updateAudience(?string $id): void
     }
 
     $body = apiJsonBody();
+    $allowedFields = ['name', 'description', 'slug', 'display_order'];
     $textFields = ['name', 'description'];
 
     $sets = [];
     $values = [':id' => $id];
 
     foreach ($body as $field => $val) {
-        if ($field === 'id' || $field === 'created_at') {
+        if (!in_array($field, $allowedFields, true)) {
             continue;
         }
         $sets[] = "$field = :$field";

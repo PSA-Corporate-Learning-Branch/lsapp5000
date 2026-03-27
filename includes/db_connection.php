@@ -29,6 +29,8 @@ try {
     $db = new PDO("sqlite:$dbFile");
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $db->exec('PRAGMA foreign_keys = ON');
+    $db->exec('PRAGMA journal_mode = WAL');
 } catch (PDOException $e) {
     error_log("Database connection failed: " . $e->getMessage());
     if (php_sapi_name() === 'cli') {
