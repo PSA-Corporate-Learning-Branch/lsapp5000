@@ -293,50 +293,126 @@ include __DIR__ . '/../includes/header.php';
             <!-- COURSE CATALOG SYNC                                        -->
             <!-- ═══════════════════════════════════════════════════════════ -->
 
-            <!-- File Upload -->
+            <!-- Step 1: Download from ELM -->
             <div class="card mt-3">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Upload CSV Files</h2>
+                    <h2 class="h5 mb-0">Step 1: Download from ELM</h2>
+                </div>
+                <div class="card-body">
+                    <p class="mb-3">Run both queries on ELM and save the results as CSV files.</p>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="card bg-body-tertiary h-100">
+                                <div class="card-body">
+                                    <h3 class="h6">Catalog Query</h3>
+                                    <p class="small text-body-secondary mb-2">Course data including status, partner, platform, and LearningHUB fields.</p>
+                                    <a href="https://learning.gov.bc.ca/psc/CHIPSPLM_3/EMPLOYEE/ELM/q/?ICAction=ICQryNameURL%3DPUBLIC.GBC_LEARNINGHUB_SYNC2"
+                                       target="_blank" rel="noopener"
+                                       class="btn btn-success">
+                                        Run GBC_LEARNINGHUB_SYNC2
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-body-tertiary h-100">
+                                <div class="card-body">
+                                    <h3 class="h6">Keywords Query</h3>
+                                    <p class="small text-body-secondary mb-2">Search keywords associated with each course.</p>
+                                    <a href="https://learning.gov.bc.ca/psc/CHIPSPLM_3/EMPLOYEE/ELM/q/?ICAction=ICQryNameURL%3DPUBLIC.GBC_ATWORK_CATALOG_KEYWORDS"
+                                       target="_blank" rel="noopener"
+                                       class="btn btn-success">
+                                        Run GBC_ATWORK_CATALOG_KEYWORDS
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="alert alert-warning small mb-0 mt-3 p-2">
+                        Choose "CSV Text File" format when downloading from ELM.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Upload & Process -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Step 2: Upload &amp; Process</h2>
                 </div>
                 <div class="card-body">
                     <form method="post" enctype="multipart/form-data">
                         <input type="hidden" name="action" value="upload">
                         <?= csrfField() ?>
 
-                        <div class="row">
-                            <div class="col-md-5">
-                                <div class="mb-3">
-                                    <label for="keywords_file" class="form-label">Keywords File</label>
-                                    <input type="file" class="form-control" id="keywords_file" name="keywords_file"
-                                           accept=".csv" required>
-                                    <div class="form-text">GBC_ATWORK_CATALOG_KEYWORDS.csv</div>
-                                </div>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="catalog_file" class="form-label">Catalog File</label>
+                                <input type="file" class="form-control" id="catalog_file" name="catalog_file"
+                                       accept=".csv" required>
+                                <div class="form-text">GBC_LEARNINGHUB_SYNC2.csv</div>
                             </div>
-                            <div class="col-md-5">
-                                <div class="mb-3">
-                                    <label for="catalog_file" class="form-label">Catalog File</label>
-                                    <input type="file" class="form-control" id="catalog_file" name="catalog_file"
-                                           accept=".csv" required>
-                                    <div class="form-text">GBC_LEARNINGHUB_SYNC2.csv</div>
-                                </div>
-                            </div>
-                            <div class="col-md-2 d-flex align-items-end">
-                                <button type="submit" class="btn btn-primary mb-3 w-100">
-                                    Upload &amp; Process
-                                </button>
+                            <div class="col-md-6">
+                                <label for="keywords_file" class="form-label">Keywords File</label>
+                                <input type="file" class="form-control" id="keywords_file" name="keywords_file"
+                                       accept=".csv" required>
+                                <div class="form-text">GBC_ATWORK_CATALOG_KEYWORDS.csv</div>
                             </div>
                         </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            Upload &amp; Process
+                        </button>
                     </form>
+
+                    <hr>
+
+                    <h3 class="h6">What happens when you click Upload &amp; Process</h3>
+                    <p class="small text-body-secondary mb-2">The complete workflow runs three stages automatically:</p>
+
+                    <dl class="small mb-0">
+                        <dt>Stage 1: Merge &amp; Filter</dt>
+                        <dd class="text-body-secondary mb-2">
+                            The two CSV files are combined into a single intermediate file. Keywords are grouped by course code,
+                            with partner codes extracted and mapped to partner names. Only courses available to all government
+                            learners are kept. Duplicate course entries are collapsed into one row per course, and delivery methods
+                            are normalized to standard values (Classroom, eLearning, Webinar, Blended, Curated Pathway).
+                        </dd>
+
+                        <dt>Stage 2: Sync to Database</dt>
+                        <dd class="text-body-secondary mb-2">
+                            Each course in the intermediate file is matched against the database by its ELM Course ID.
+                            Existing courses are updated if any fields have changed (name, description, method, keywords, topic, audience, partner).
+                            New courses are inserted. Courses that were in the database but are no longer in the feed are removed
+                            from the LearningHUB listing (unless flagged as persistent). Reactivated, new, updated, and removed
+                            courses are all logged to a sync log file and recorded in the audit trail.
+                        </dd>
+
+                        <dt>Stage 3: Publish JSON Feeds</dt>
+                        <dd class="text-body-secondary">
+                            Three JSON files are generated for the LearningHUB website: a course catalog feed with full metadata
+                            (description, delivery method, keywords, topic, audience, registration links, development partners),
+                            an active partners list, and a development partners list. These are written to the publish directory
+                            for the LearningHUB to consume.
+                        </dd>
+                    </dl>
                 </div>
             </div>
 
-            <!-- Manual Processing Workflow -->
+            <!-- Manual Processing Workflow (collapsed) -->
             <div class="card mt-3">
-                <div class="card-header">
-                    <h2 class="h5 mb-0">Manual Processing</h2>
-                    <small class="text-body-secondary">Upload automatically runs the complete workflow. Use these for manual re-runs only.</small>
+                <div class="card-header p-0">
+                    <button class="btn btn-link text-decoration-none w-100 text-start p-3 d-flex justify-content-between align-items-center"
+                            type="button" data-bs-toggle="collapse" data-bs-target="#manualProcessing"
+                            aria-expanded="false" aria-controls="manualProcessing">
+                        <span>
+                            <span class="h5 mb-0">Manual Processing</span>
+                            <br><small class="text-body-secondary">Re-run individual stages without re-uploading files</small>
+                        </span>
+                        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
                 </div>
-                <div class="card-body">
+                <div class="collapse" id="manualProcessing">
+                    <div class="card-body">
                     <div class="row">
                         <div class="col-md-3">
                             <div class="card bg-body-tertiary-subtle h-100">
@@ -428,6 +504,7 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
                     </div>
+                </div>
                 </div>
             </div>
 

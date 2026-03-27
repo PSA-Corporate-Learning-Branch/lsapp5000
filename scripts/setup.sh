@@ -147,6 +147,13 @@ echo "======================="
 php "$IMPORT_SCRIPT"
 
 if [ $? -eq 0 ]; then
+    # Backfill normalized FK columns (topic_id, audience_id, delivery_method_id)
+    # from the text columns populated by the CSV import
+    echo
+    echo "Normalizing taxonomy lookups..."
+    php tools/migrate_normalize_lookups.php
+    echo
+
     echo
     echo "✓ Setup completed successfully!"
     echo
