@@ -36,7 +36,11 @@ if (!headers_sent()) {
  */
 function reviewGetCurrentUser(): ?string
 {
-    $remoteUser = $_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? null;
+    $remoteUser = $_SERVER['REMOTE_USER'] ?? null;
+
+    if (!$remoteUser && (defined('TEST_MODE') || php_sapi_name() === 'cli-server')) {
+        $remoteUser = $_SERVER['PHP_AUTH_USER'] ?? null;
+    }
 
     if (!$remoteUser && isset($_SESSION['dev_remote_user'])) {
         $remoteUser = $_SESSION['dev_remote_user'];

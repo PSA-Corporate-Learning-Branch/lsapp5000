@@ -13,7 +13,7 @@
 require_once __DIR__ . '/bootstrap.php';
 
 apiRequireMethod('GET', 'PUT', 'PATCH');
-apiRequireAuth();
+apiRequireAuth(true);
 
 $method = apiMethod();
 $id = apiId();
@@ -27,11 +27,9 @@ switch ($method) {
         }
         break;
     case 'PUT':
-        apiRequireAuth(true);
         updateRequest($id);
         break;
     case 'PATCH':
-        apiRequireAuth(true);
         updateRequest($id);
         break;
 }

@@ -141,6 +141,10 @@ $search = $_GET['search'] ?? '';
 $sortOrder = $_GET['sort'] ?? 'name';
 $statusFilter = $_GET['status'] ?? 'active';
 
+if (!$isAdmin) {
+    $statusFilter = 'active';
+}
+
 // Build partner list query
 $conditions = ["p.status = :status"];
 $params = [':status' => $statusFilter];

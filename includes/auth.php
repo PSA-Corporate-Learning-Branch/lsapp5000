@@ -43,8 +43,13 @@ if (!headers_sent()) {
  */
 function getAuthenticatedUser()
 {
-    // Check for REMOTE_USER environment variable (set by web server basic auth)
-    $remoteUser = $_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? null;
+    // In production, trust only the web-server-provided REMOTE_USER.
+    $remoteUser = $_SERVER['REMOTE_USER'] ?? null;
+
+    // Allow PHP_AUTH_USER fallback only in explicit dev/test contexts.
+    if (!$remoteUser && (defined('TEST_MODE') || php_sapi_name() === 'cli-server')) {
+        $remoteUser = $_SERVER['PHP_AUTH_USER'] ?? null;
+    }
 
     // For development/testing, also check a session variable
     if (!$remoteUser && isset($_SESSION['dev_remote_user'])) {

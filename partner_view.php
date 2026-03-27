@@ -22,6 +22,11 @@ if (!$partner) {
     exit;
 }
 
+if (!isSuperUser() && ($partner['status'] ?? '') !== 'active') {
+    http_response_code(404);
+    exit('Partner not found');
+}
+
 // Get partner contacts
 $contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? ORDER BY name");
 $contactStmt->execute([$partner_id]);

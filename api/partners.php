@@ -42,6 +42,8 @@ function listPartners(): void
 {
     global $db;
 
+    $isSuper = isSuperUser();
+
     $pagination = apiPagination();
 
     $conditions = ['1=1'];
@@ -55,8 +57,15 @@ function listPartners(): void
 
     $status = $_GET['status'] ?? '';
     if ($status !== '') {
-        $conditions[] = "p.status = :status";
-        $params[':status'] = $status;
+        if ($isSuper) {
+            $conditions[] = "p.status = :status";
+            $params[':status'] = $status;
+        }
+    }
+
+    if (!$isSuper) {
+        $conditions[] = "p.status = :active_status";
+        $params[':active_status'] = 'active';
     }
 
     $whereSql = 'WHERE ' . implode(' AND ', $conditions);
@@ -97,6 +106,10 @@ function getPartner(string $id): void
     $partner = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$partner) {
+        apiError('Partner not found', 404);
+    }
+
+    if (!isSuperUser() && ($partner['status'] ?? '') !== 'active') {
         apiError('Partner not found', 404);
     }
 

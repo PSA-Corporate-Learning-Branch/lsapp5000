@@ -62,7 +62,7 @@ class AuthTest extends TestCase
         $this->assertEquals('plainuser', getAuthenticatedUser());
     }
 
-    public function testGetAuthenticatedUserFallsBackToPhpAuthUser(): void
+    public function testGetAuthenticatedUserFallsBackToPhpAuthUserInTestMode(): void
     {
         $_SERVER['PHP_AUTH_USER'] = 'IDIR\\fallbackuser';
         $this->assertEquals('fallbackuser', getAuthenticatedUser());

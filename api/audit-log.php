@@ -12,7 +12,7 @@
 require_once __DIR__ . '/bootstrap.php';
 
 apiRequireMethod('GET');
-apiRequireAuth();
+apiRequireAuth(true);
 
 listAuditLog();
 
