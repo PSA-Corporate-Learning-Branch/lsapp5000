@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'create') {
         $id = trim($_POST['id'] ?? '');
         $name = sanitizeText($_POST['name'] ?? '');
+        $description = sanitizeText($_POST['description'] ?? '');
         $isBranch = isset($_POST['is_branch']) ? 1 : 0;
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
 
@@ -27,8 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $messageType = 'danger';
         } else {
             try {
-                $stmt = $db->prepare("INSERT INTO teams (id, name, is_branch, sort_order) VALUES (:id, :name, :is_branch, :sort_order)");
-                $stmt->execute([':id' => $id, ':name' => $name, ':is_branch' => $isBranch, ':sort_order' => $sortOrder]);
+                $stmt = $db->prepare("INSERT INTO teams (id, name, description, is_branch, sort_order) VALUES (:id, :name, :description, :is_branch, :sort_order)");
+                $stmt->execute([':id' => $id, ':name' => $name, ':description' => $description ?: null, ':is_branch' => $isBranch, ':sort_order' => $sortOrder]);
                 $message = 'Team "' . htmlspecialchars($name) . '" created.';
                 $messageType = 'success';
             } catch (PDOException $e) {
@@ -43,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'update') {
         $id = $_POST['id'] ?? '';
         $name = sanitizeText($_POST['name'] ?? '');
+        $description = sanitizeText($_POST['description'] ?? '');
         $isBranch = isset($_POST['is_branch']) ? 1 : 0;
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
 
@@ -50,8 +52,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Team name is required.';
             $messageType = 'danger';
         } else {
-            $stmt = $db->prepare("UPDATE teams SET name = :name, is_branch = :is_branch, sort_order = :sort_order WHERE id = :id");
-            $stmt->execute([':name' => $name, ':is_branch' => $isBranch, ':sort_order' => $sortOrder, ':id' => $id]);
+            $stmt = $db->prepare("UPDATE teams SET name = :name, description = :description, is_branch = :is_branch, sort_order = :sort_order WHERE id = :id");
+            $stmt->execute([':name' => $name, ':description' => $description ?: null, ':is_branch' => $isBranch, ':sort_order' => $sortOrder, ':id' => $id]);
             $message = 'Team "' . htmlspecialchars($name) . '" updated.';
             $messageType = 'success';
         }
@@ -207,6 +209,12 @@ include 'includes/header.php';
                             <div class="mb-3">
                                 <label for="name" class="form-label">Display Name</label>
                                 <input type="text" class="form-control" id="name" name="name" value="<?= htmlspecialchars($editTeam['name']) ?>" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="description" class="form-label">Description</label>
+                                <textarea class="form-control" id="description" name="description" rows="2"><?= htmlspecialchars($editTeam['description'] ?? '') ?></textarea>
+                                <div class="form-text">Short description shown on the dashboard.</div>
                             </div>
 
                             <div class="mb-3">

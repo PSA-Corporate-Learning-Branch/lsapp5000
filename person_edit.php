@@ -23,6 +23,8 @@ $messageType = '';
 // Load teams for the Role dropdown
 $teams = $db->query("SELECT id, name FROM teams ORDER BY sort_order")->fetchAll(PDO::FETCH_ASSOC);
 
+$profileImageDir = UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR;
+
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
@@ -50,36 +52,163 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = 'Name is required.';
         $messageType = 'danger';
     } else {
-        $sql = "UPDATE people SET Name = :name, preferred_name = :preferred_name,
-                    Email = :email, Title = :title,
-                    Phone = :phone, Pronouns = :pronouns";
-        $params = [
-            ':idir' => $idir,
-            ':name' => $name,
-            ':preferred_name' => $preferredName ?: null,
-            ':email' => $email,
-            ':title' => $title,
-            ':phone' => $phone,
-            ':pronouns' => $pronouns,
-        ];
+        // Load current person for old profile_image
+        $oldStmt = $db->prepare("SELECT profile_image FROM people WHERE IDIR = ?");
+        $oldStmt->execute([$idir]);
+        $oldImage = $oldStmt->fetchColumn();
 
-        if (isSuperUser()) {
-            $sql .= ", Status = :status, Role = :role, Director = :director, Super = :super";
-            $params[':status'] = $status;
-            $params[':role'] = $role ?: null;
-            $params[':director'] = $director ?: null;
-            $params[':super'] = $super;
+        $newProfileImage = $oldImage; // default: keep existing
+
+        // Handle photo removal
+        if (isset($_POST['remove_photo']) && $_POST['remove_photo'] === '1') {
+            if ($oldImage) {
+                $oldPath = $profileImageDir . $oldImage;
+                if (is_file($oldPath)) {
+                    unlink($oldPath);
+                }
+            }
+            $newProfileImage = null;
         }
 
-        $sql .= " WHERE IDIR = :idir";
+        // Handle photo upload (overrides removal if both submitted)
+        if (isset($_FILES['profile_photo']) && $_FILES['profile_photo']['error'] === UPLOAD_ERR_OK) {
+            $uploadError = null;
+            $file = $_FILES['profile_photo'];
 
-        $stmt = $db->prepare($sql);
-        $stmt->execute($params);
+            // Validate size (5 MB)
+            if ($file['size'] > 5 * 1024 * 1024) {
+                $uploadError = 'Photo must be under 5 MB.';
+            }
 
-        $_SESSION['settings_message'] = 'Profile updated.';
-        $_SESSION['settings_message_type'] = 'success';
-        header('Location: ' . APP_BASE_PATH . '/person_view.php?id=' . urlencode($idir));
-        exit;
+            // Validate MIME type via finfo
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            $mime = $finfo->file($file['tmp_name']);
+            if (!$uploadError) {
+                $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+                if (!in_array($mime, $allowedMimes, true)) {
+                    $uploadError = 'Photo must be a JPEG, PNG, or WebP image.';
+                }
+            }
+
+            if (!$uploadError) {
+                // Load source image
+                $srcImage = match ($mime) {
+                    'image/jpeg' => imagecreatefromjpeg($file['tmp_name']),
+                    'image/png' => imagecreatefrompng($file['tmp_name']),
+                    'image/webp' => imagecreatefromwebp($file['tmp_name']),
+                    default => false,
+                };
+
+                if ($srcImage) {
+                    // Handle EXIF rotation for JPEG
+                    if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+                        $exif = @exif_read_data($file['tmp_name']);
+                        if ($exif && isset($exif['Orientation'])) {
+                            $srcImage = match ((int)$exif['Orientation']) {
+                                3 => imagerotate($srcImage, 180, 0),
+                                6 => imagerotate($srcImage, -90, 0),
+                                8 => imagerotate($srcImage, 90, 0),
+                                default => $srcImage,
+                            };
+                        }
+                    }
+
+                    $srcW = imagesx($srcImage);
+                    $srcH = imagesy($srcImage);
+
+                    // Read crop coordinates from POST (set by JS crop UI)
+                    $cropX = max(0, (int)($_POST['crop_x'] ?? 0));
+                    $cropY = max(0, (int)($_POST['crop_y'] ?? 0));
+                    $cropW = (int)($_POST['crop_w'] ?? 0);
+                    $cropH = (int)($_POST['crop_h'] ?? 0);
+
+                    // Fallback: center-crop the largest square if no valid crop
+                    if ($cropW <= 0 || $cropH <= 0) {
+                        $side = min($srcW, $srcH);
+                        $cropX = (int)(($srcW - $side) / 2);
+                        $cropY = (int)(($srcH - $side) / 2);
+                        $cropW = $side;
+                        $cropH = $side;
+                    }
+
+                    // Clamp crop to source bounds
+                    $cropX = min($cropX, $srcW - 1);
+                    $cropY = min($cropY, $srcH - 1);
+                    $cropW = min($cropW, $srcW - $cropX);
+                    $cropH = min($cropH, $srcH - $cropY);
+
+                    // Resize to 420x420
+                    $dest = imagecreatetruecolor(420, 420);
+                    imagecopyresampled($dest, $srcImage, 0, 0, $cropX, $cropY, 420, 420, $cropW, $cropH);
+
+                    // Save as JPEG
+                    $filename = strtoupper($idir) . '_' . bin2hex(random_bytes(8)) . '.jpg';
+                    ensureDirectoryExists($profileImageDir);
+                    imagejpeg($dest, $profileImageDir . $filename, 85);
+
+                    imagedestroy($srcImage);
+                    imagedestroy($dest);
+
+                    // Delete old photo
+                    if ($oldImage) {
+                        $oldPath = $profileImageDir . $oldImage;
+                        if (is_file($oldPath)) {
+                            unlink($oldPath);
+                        }
+                    }
+
+                    $newProfileImage = $filename;
+                } else {
+                    $uploadError = 'Could not read image file.';
+                }
+            }
+
+            if ($uploadError) {
+                $message = $uploadError;
+                $messageType = 'danger';
+            }
+        }
+
+        // Only proceed with DB update if no upload error
+        if (!$message) {
+            $sql = "UPDATE people SET Name = :name, preferred_name = :preferred_name,
+                        Email = :email, Title = :title,
+                        Phone = :phone, Pronouns = :pronouns,
+                        profile_image = :profile_image";
+            $params = [
+                ':idir' => $idir,
+                ':name' => $name,
+                ':preferred_name' => $preferredName ?: null,
+                ':email' => $email,
+                ':title' => $title,
+                ':phone' => $phone,
+                ':pronouns' => $pronouns,
+                ':profile_image' => $newProfileImage,
+            ];
+
+            if (isSuperUser()) {
+                $sql .= ", Status = :status, Role = :role, Director = :director, Super = :super";
+                $params[':status'] = $status;
+                $params[':role'] = $role ?: null;
+                $params[':director'] = $director ?: null;
+                $params[':super'] = $super;
+            }
+
+            $sql .= " WHERE IDIR = :idir";
+
+            $stmt = $db->prepare($sql);
+            $stmt->execute($params);
+
+            // Update session cache so header shows new photo immediately
+            if (isset($_SESSION['user_data']) && ($_SESSION['user_idir'] ?? '') === $idir) {
+                $_SESSION['user_data']['profile_image'] = $newProfileImage;
+            }
+
+            $_SESSION['settings_message'] = 'Profile updated.';
+            $_SESSION['settings_message_type'] = 'success';
+            header('Location: ' . APP_BASE_PATH . '/person_view.php?id=' . urlencode($idir));
+            exit;
+        }
     }
 }
 
@@ -120,8 +249,62 @@ $base = APP_BASE_PATH;
                         </div>
                     <?php endif; ?>
 
-                    <form method="post">
+                    <form method="post" enctype="multipart/form-data">
                         <?= csrfField() ?>
+
+                        <!-- Profile Photo -->
+                        <div class="mb-3">
+                            <label class="form-label">Profile Photo</label>
+                            <div class="row g-3">
+                                <div class="col-auto">
+                                    <?php if (!empty($person['profile_image'])) : ?>
+                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($idir) ?>"
+                                             alt="Current profile photo" class="rounded-circle"
+                                             width="80" height="80" style="object-fit: cover;"
+                                             id="currentPhoto">
+                                    <?php else : ?>
+                                        <?= profilePlaceholder(displayName($person), 80) ?>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="col">
+                                    <input type="file" class="form-control mb-2" id="profile_photo" name="profile_photo"
+                                           accept="image/jpeg,image/png,image/webp">
+                                    <div class="form-text">JPEG, PNG, or WebP. Max 5 MB. Will be cropped to a square and resized to 420 &times; 420.</div>
+                                    <?php if (!empty($person['profile_image'])) : ?>
+                                        <div class="form-check mt-1">
+                                            <input type="checkbox" class="form-check-input" id="remove_photo" name="remove_photo" value="1">
+                                            <label class="form-check-label small" for="remove_photo">Remove current photo</label>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            <!-- Crop UI (shown by JS after file selection) -->
+                            <div id="cropUI" class="mt-3 d-none">
+                                <div class="card bg-body-tertiary">
+                                    <div class="card-body">
+                                        <p class="small text-body-secondary mb-2">Drag to reposition. Scroll or use the slider to zoom.</p>
+                                        <div class="row g-3 align-items-start">
+                                            <div class="col">
+                                                <div id="cropContainer" style="position: relative; overflow: hidden; width: 100%; max-width: 400px; aspect-ratio: 1; border: 2px solid var(--bs-border-color); border-radius: var(--bs-border-radius); cursor: grab; touch-action: none;">
+                                                    <img id="cropSource" alt="Crop preview" style="position: absolute; user-select: none; -webkit-user-drag: none;">
+                                                </div>
+                                                <input type="range" class="form-range mt-2" id="cropZoom" min="100" max="300" value="100" style="max-width: 400px;" aria-label="Zoom">
+                                            </div>
+                                            <div class="col-auto text-center">
+                                                <canvas id="cropPreview" width="120" height="120" class="rounded-circle" style="border: 2px solid var(--bs-border-color);"></canvas>
+                                                <div class="small text-body-secondary mt-1">Preview</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <input type="hidden" name="crop_x" id="crop_x" value="0">
+                            <input type="hidden" name="crop_y" id="crop_y" value="0">
+                            <input type="hidden" name="crop_w" id="crop_w" value="0">
+                            <input type="hidden" name="crop_h" id="crop_h" value="0">
+                        </div>
 
                         <div class="mb-3">
                             <label class="form-label">IDIR</label>
@@ -219,5 +402,145 @@ $base = APP_BASE_PATH;
         </div>
     </div>
 </div>
+
+<!--
+    Profile photo crop UI.
+    JavaScript is required here because there is no HTML/CSS-only way to let a
+    user select and preview a crop region on an image. The implementation is
+    dependency-free vanilla JS using FileReader, <canvas>, and pointer events.
+-->
+<script>
+(function () {
+    var fileInput = document.getElementById('profile_photo');
+    var cropUI = document.getElementById('cropUI');
+    var container = document.getElementById('cropContainer');
+    var img = document.getElementById('cropSource');
+    var zoomSlider = document.getElementById('cropZoom');
+    var preview = document.getElementById('cropPreview');
+    var ctx = preview.getContext('2d');
+    var cropX = document.getElementById('crop_x');
+    var cropY = document.getElementById('crop_y');
+    var cropW = document.getElementById('crop_w');
+    var cropH = document.getElementById('crop_h');
+
+    var naturalW = 0, naturalH = 0;
+    var scale = 1, offsetX = 0, offsetY = 0;
+    var dragging = false, startPX = 0, startPY = 0, startOX = 0, startOY = 0;
+
+    fileInput.addEventListener('change', function () {
+        var file = this.files[0];
+        if (!file || !file.type.match(/^image\/(jpeg|png|webp)$/)) return;
+
+        var reader = new FileReader();
+        reader.onload = function (e) {
+            img.onload = function () {
+                naturalW = img.naturalWidth;
+                naturalH = img.naturalHeight;
+                scale = 1;
+                zoomSlider.value = 100;
+                offsetX = 0;
+                offsetY = 0;
+                fitImage();
+                cropUI.classList.remove('d-none');
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function fitImage() {
+        // The container is square. Fit so the shorter side fills the container.
+        var boxW = container.clientWidth;
+        var boxH = container.clientHeight;
+        var baseScale = Math.max(boxW / naturalW, boxH / naturalH);
+        var displayW = naturalW * baseScale * (scale / 100);
+        var displayH = naturalH * baseScale * (scale / 100);
+
+        // Clamp offset so image always covers the container
+        var maxOX = 0, minOX = boxW - displayW;
+        var maxOY = 0, minOY = boxH - displayH;
+        offsetX = Math.min(maxOX, Math.max(minOX, offsetX));
+        offsetY = Math.min(maxOY, Math.max(minOY, offsetY));
+
+        img.style.width = displayW + 'px';
+        img.style.height = displayH + 'px';
+        img.style.left = offsetX + 'px';
+        img.style.top = offsetY + 'px';
+
+        updateCropValues(boxW, boxH, displayW, displayH);
+        drawPreview();
+    }
+
+    function updateCropValues(boxW, boxH, displayW, displayH) {
+        // Map the visible container square back to source pixel coordinates
+        var scaleToNatural = naturalW / displayW;
+        var sx = (-offsetX) * scaleToNatural;
+        var sy = (-offsetY) * scaleToNatural;
+        var sw = boxW * scaleToNatural;
+        var sh = boxH * scaleToNatural;
+
+        cropX.value = Math.round(Math.max(0, sx));
+        cropY.value = Math.round(Math.max(0, sy));
+        cropW.value = Math.round(Math.min(sw, naturalW - sx));
+        cropH.value = Math.round(Math.min(sh, naturalH - sy));
+    }
+
+    function drawPreview() {
+        var cx = parseInt(cropX.value) || 0;
+        var cy = parseInt(cropY.value) || 0;
+        var cw = parseInt(cropW.value) || naturalW;
+        var ch = parseInt(cropH.value) || naturalH;
+        ctx.clearRect(0, 0, 120, 120);
+        if (img.complete && naturalW > 0) {
+            ctx.drawImage(img, cx, cy, cw, ch, 0, 0, 120, 120);
+        }
+    }
+
+    // Zoom
+    zoomSlider.addEventListener('input', function () {
+        var oldScale = scale;
+        scale = parseInt(this.value);
+        // Zoom towards center
+        var boxW = container.clientWidth;
+        var boxH = container.clientHeight;
+        var ratio = scale / oldScale;
+        offsetX = boxW / 2 - ratio * (boxW / 2 - offsetX);
+        offsetY = boxH / 2 - ratio * (boxH / 2 - offsetY);
+        fitImage();
+    });
+
+    // Mouse wheel zoom
+    container.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        var delta = e.deltaY > 0 ? -10 : 10;
+        var newVal = Math.min(300, Math.max(100, parseInt(zoomSlider.value) + delta));
+        zoomSlider.value = newVal;
+        zoomSlider.dispatchEvent(new Event('input'));
+    }, { passive: false });
+
+    // Drag
+    container.addEventListener('pointerdown', function (e) {
+        dragging = true;
+        startPX = e.clientX;
+        startPY = e.clientY;
+        startOX = offsetX;
+        startOY = offsetY;
+        container.setPointerCapture(e.pointerId);
+        container.style.cursor = 'grabbing';
+    });
+
+    container.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        offsetX = startOX + (e.clientX - startPX);
+        offsetY = startOY + (e.clientY - startPY);
+        fitImage();
+    });
+
+    container.addEventListener('pointerup', function () {
+        dragging = false;
+        container.style.cursor = 'grab';
+    });
+})();
+</script>
 
 <?php require_once 'includes/footer.php'; ?>

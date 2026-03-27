@@ -258,6 +258,7 @@ function initializeStorageDirectories(): array
         'sync_logs' => SYNC_LOGS_DIR,
         'uploads' => UPLOADS_DIR,
         'uploads_course_changes' => UPLOADS_DIR . 'course-changes' . DIRECTORY_SEPARATOR,
+        'uploads_profile_images' => UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR,
     ];
 
     $results = [];

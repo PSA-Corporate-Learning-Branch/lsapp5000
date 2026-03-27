@@ -199,7 +199,14 @@ require_once 'includes/header.php';
             <div class="card mb-4">
                 <div class="card-body">
                     <div class="text-center mb-3">
-                        <i class="bi bi-person-circle fs-1"></i>
+                        <?php if (!empty($person['profile_image'])) : ?>
+                            <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($idir) ?>"
+                                 alt="<?= htmlspecialchars(displayName($person)) ?>"
+                                 class="rounded-circle" width="120" height="120"
+                                 style="object-fit: cover;">
+                        <?php else : ?>
+                            <?= profilePlaceholder(displayName($person), 120) ?>
+                        <?php endif; ?>
                     </div>
                     <h2 class="card-title text-center"><?= htmlspecialchars(displayName($person)) ?></h2>
                     <?php if (!empty($person['preferred_name']) && $person['preferred_name'] !== $person['Name']) : ?>

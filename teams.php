@@ -114,6 +114,13 @@ include 'includes/header.php';
                         <?php $ed = $edMembers[0]; ?>
                         <div class="mt-3 pt-3 border-top">
                             <div class="d-flex align-items-center gap-3">
+                                <?php if (!empty($ed['profile_image'])) : ?>
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($ed['IDIR']) ?>"
+                                         alt="<?= htmlspecialchars(displayName($ed)) ?>"
+                                         class="rounded-circle" width="48" height="48" style="object-fit: cover;">
+                                <?php else : ?>
+                                    <?= profilePlaceholder(displayName($ed), 48) ?>
+                                <?php endif; ?>
                                 <div>
                                     <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($ed['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($ed)) ?></a></strong>
                                     <?php if ($ed['Director']) : ?>
@@ -145,23 +152,34 @@ include 'includes/header.php';
                             <div class="row g-2 mt-2 px-2">
                                 <?php foreach ($members as $person) : ?>
                                     <div class="col-xxl-4 col-xl-6 col-md-6">
-                                        <div class="p-3 bg-body-tertiary rounded-3 person-card">
-                                            <?php if ($person['Director']) : ?>
-                                                <span class="badge text-bg-success float-end"><?= htmlspecialchars($person['Director']) ?></span>
-                                            <?php endif; ?>
-
-                                            <div>
-                                                <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($person)) ?></a></strong>
-                                                <?php if ($person['Pronouns'] && $person['Pronouns'] !== 'Unspecified') : ?>
-                                                    <span class="text-body-secondary fst-italic small">(<?= htmlspecialchars(strtolower($person['Pronouns'])) ?>)</span>
+                                        <div class="p-3 bg-body-tertiary rounded-3 person-card d-flex gap-3 align-items-start">
+                                            <div class="flex-shrink-0">
+                                                <?php if (!empty($person['profile_image'])) : ?>
+                                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['IDIR']) ?>"
+                                                         alt="<?= htmlspecialchars(displayName($person)) ?>"
+                                                         class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                                                <?php else : ?>
+                                                    <?= profilePlaceholder(displayName($person), 40) ?>
                                                 <?php endif; ?>
                                             </div>
+                                            <div class="flex-grow-1 min-width-0">
+                                                <?php if ($person['Director']) : ?>
+                                                    <span class="badge text-bg-success float-end"><?= htmlspecialchars($person['Director']) ?></span>
+                                                <?php endif; ?>
 
-                                            <?php if ($person['Title']) : ?>
-                                                <div class="text-body-secondary small"><?= htmlspecialchars($person['Title']) ?></div>
-                                            <?php endif; ?>
+                                                <div>
+                                                    <strong><a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($person)) ?></a></strong>
+                                                    <?php if ($person['Pronouns'] && $person['Pronouns'] !== 'Unspecified') : ?>
+                                                        <span class="text-body-secondary fst-italic small">(<?= htmlspecialchars(strtolower($person['Pronouns'])) ?>)</span>
+                                                    <?php endif; ?>
+                                                </div>
 
-                                            <?php renderInsightsBar($person['Colors'] ?? ''); ?>
+                                                <?php if ($person['Title']) : ?>
+                                                    <div class="text-body-secondary small"><?= htmlspecialchars($person['Title']) ?></div>
+                                                <?php endif; ?>
+
+                                                <?php renderInsightsBar($person['Colors'] ?? ''); ?>
+                                            </div>
                                         </div>
                                     </div>
                                 <?php endforeach; ?>

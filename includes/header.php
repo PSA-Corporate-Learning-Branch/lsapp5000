@@ -97,6 +97,13 @@ $base = APP_BASE_PATH;
         [data-bs-theme="dark"] .btn-outline-danger { color: #ea868f; border-color: #ea868f; }
         [data-bs-theme="dark"] .btn-outline-warning { color: #ffda6a; border-color: #ffda6a; }
         [data-bs-theme="dark"] .btn-outline-info { color: #6edff6; border-color: #6edff6; }
+
+        /* Force tooltips to use a dark background in both color modes for legibility */
+        .tooltip-inner { background-color: #1a1a2e; color: #f8f9fa; }
+        .tooltip .tooltip-arrow::before { border-top-color: #1a1a2e; }
+        .bs-tooltip-bottom .tooltip-arrow::before { border-bottom-color: #1a1a2e; }
+        .bs-tooltip-start .tooltip-arrow::before { border-left-color: #1a1a2e; }
+        .bs-tooltip-end .tooltip-arrow::before { border-right-color: #1a1a2e; }
     </style>
 </head>
 <body>
@@ -211,7 +218,13 @@ $base = APP_BASE_PATH;
                 <div class="navbar-text ms-auto d-flex align-items-center gap-2">
                     <?php if ($authUser) : ?>
                         <span class="text-body-secondary">
-                            <i class="bi bi-person-circle"></i>
+                            <?php if (!empty($authUser['profile_image'])) : ?>
+                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($authUser['IDIR']) ?>"
+                                     alt="" class="rounded-circle me-1" width="24" height="24"
+                                     style="object-fit: cover; vertical-align: text-bottom;">
+                            <?php else : ?>
+                                <?= profilePlaceholder(displayName($authUser), 24) ?>
+                            <?php endif; ?>
                             <a href="<?= $base ?>/person_view.php?id=<?= urlencode($authUser['IDIR']) ?>"><?= htmlspecialchars(displayName($authUser)) ?></a>
                             <?php if (isSuperUser()) : ?>
                                 <span class="badge bg-warning text-dark ms-1">Admin</span>

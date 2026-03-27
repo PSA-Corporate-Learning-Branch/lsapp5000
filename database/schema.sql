@@ -28,7 +28,8 @@ CREATE TABLE people (
     preferred_name TEXT,
     first_name TEXT,
     last_name TEXT,
-    GUID TEXT
+    GUID TEXT,
+    profile_image TEXT
 );
 
 -- Venues table
@@ -365,6 +366,7 @@ CREATE TABLE platforms (
 CREATE TABLE teams (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
+    description TEXT,
     is_branch INTEGER DEFAULT 1,
     sort_order INTEGER DEFAULT 0,
     level3_branch TEXT,
@@ -858,7 +860,7 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'iStore', NEW.iStore, 'kepler', NEW.kepler,
             'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
             'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
-            'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag));
+            'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -870,14 +872,14 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'iStore', OLD.iStore, 'kepler', OLD.kepler,
                 'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
                 'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
-                'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag),
+                'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image),
             json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
                 'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
                 'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
                 'iStore', NEW.iStore, 'kepler', NEW.kepler,
                 'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
                 'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
-                'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag)));
+                'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -888,7 +890,7 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'iStore', OLD.iStore, 'kepler', OLD.kepler,
             'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
             'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
-            'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag));
+            'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image));
 END;
 
 -- venues
@@ -1380,27 +1382,27 @@ END;
 CREATE TRIGGER audit_teams_ins AFTER INSERT ON teams BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('teams.inserted', 'teams', NEW.id, 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'name', NEW.name, 'is_branch', NEW.is_branch,
-            'sort_order', NEW.sort_order, 'level3_branch', NEW.level3_branch,
-            'parent_team_id', NEW.parent_team_id));
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description,
+            'is_branch', NEW.is_branch, 'sort_order', NEW.sort_order,
+            'level3_branch', NEW.level3_branch, 'parent_team_id', NEW.parent_team_id));
 END;
 CREATE TRIGGER audit_teams_upd AFTER UPDATE ON teams BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('teams.updated', 'teams', NEW.id, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'name', OLD.name, 'is_branch', OLD.is_branch,
-                'sort_order', OLD.sort_order, 'level3_branch', OLD.level3_branch,
-                'parent_team_id', OLD.parent_team_id),
-            json_object('id', NEW.id, 'name', NEW.name, 'is_branch', NEW.is_branch,
-                'sort_order', NEW.sort_order, 'level3_branch', NEW.level3_branch,
-                'parent_team_id', NEW.parent_team_id)));
+            json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description,
+                'is_branch', OLD.is_branch, 'sort_order', OLD.sort_order,
+                'level3_branch', OLD.level3_branch, 'parent_team_id', OLD.parent_team_id),
+            json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description,
+                'is_branch', NEW.is_branch, 'sort_order', NEW.sort_order,
+                'level3_branch', NEW.level3_branch, 'parent_team_id', NEW.parent_team_id)));
 END;
 CREATE TRIGGER audit_teams_del AFTER DELETE ON teams BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('teams.deleted', 'teams', OLD.id, 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'name', OLD.name, 'is_branch', OLD.is_branch,
-            'sort_order', OLD.sort_order, 'level3_branch', OLD.level3_branch,
-            'parent_team_id', OLD.parent_team_id));
+        json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description,
+            'is_branch', OLD.is_branch, 'sort_order', OLD.sort_order,
+            'level3_branch', OLD.level3_branch, 'parent_team_id', OLD.parent_team_id));
 END;
 
 -- courses_changes (change request system)

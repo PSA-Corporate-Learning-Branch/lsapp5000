@@ -317,6 +317,38 @@ function displayName(array $person): string
 }
 
 /**
+ * Render an initials-based avatar placeholder for people without a profile image.
+ *
+ * Generates a coloured circle with the person's initials derived from their display name.
+ * The background hue is deterministic based on the name so the same person always gets
+ * the same colour.
+ */
+function profilePlaceholder(string $name, int $size = 40): string
+{
+    $parts = preg_split('/\s+/', trim($name));
+    $initials = '';
+    if (count($parts) >= 2) {
+        $initials = mb_strtoupper(mb_substr($parts[0], 0, 1) . mb_substr(end($parts), 0, 1));
+    } elseif ($name !== '') {
+        $initials = mb_strtoupper(mb_substr($name, 0, 2));
+    }
+
+    // Deterministic hue from name
+    $hue = crc32($name) % 360;
+    if ($hue < 0) {
+        $hue += 360;
+    }
+    $bg = "hsl({$hue}, 45%, 30%)";
+    $fontSize = round($size * 0.4);
+
+    return '<span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-semibold" '
+        . 'style="width: ' . $size . 'px; height: ' . $size . 'px; font-size: ' . $fontSize . 'px; background: ' . $bg . ';" '
+        . 'aria-hidden="true">'
+        . htmlspecialchars($initials)
+        . '</span>';
+}
+
+/**
  * Generate a CSRF token for the current session
  *
  * @return string The CSRF token

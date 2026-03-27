@@ -27,15 +27,28 @@ $upcomingClasses30 = $db->query("
 $peopleCount = $db->query("SELECT COUNT(*) FROM people WHERE Status = 'Active'")->fetchColumn();
 $instructorsCount = $db->query("SELECT COUNT(DISTINCT IDIR) FROM courses_people")->fetchColumn();
 
-// Teams with member counts
+// Teams with member counts and descriptions
 $teamsList = $db->query("
-    SELECT t.id, t.name, t.parent_team_id, COUNT(p.IDIR) as member_count
+    SELECT t.id, t.name, t.description, t.parent_team_id, COUNT(p.IDIR) as member_count
     FROM teams t
     LEFT JOIN people p ON p.Role = t.id AND p.Status = 'Active'
     WHERE t.is_branch = 1
     GROUP BY t.id
     ORDER BY t.sort_order
 ")->fetchAll();
+
+// Fetch team members with profile images for the dashboard avatar grid
+$teamMembersMap = [];
+$membersStmt = $db->query("
+    SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image, p.Role, p.Director
+    FROM people p
+    INNER JOIN teams t ON p.Role = t.id AND t.is_branch = 1
+    WHERE p.Status = 'Active'
+    ORDER BY p.Director DESC, p.Name ASC
+");
+foreach ($membersStmt as $member) {
+    $teamMembersMap[$member['Role']][] = $member;
+}
 
 // Topics with active course counts
 $topicsList = $db->query("
@@ -142,7 +155,7 @@ $recentClasses = $db->query("
 
 <div class="container-fluid mt-4">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
-        <h1 class="mb-0">Corporate Learning</h1>
+        <h1 class="mb-0">Corporate Learning Branch</h1>
         <form method="get" action="<?= $base ?>/search.php" role="search" class="flex-shrink-0" style="width: min(100%, 360px);">
             <div class="input-group">
                 <input type="search" name="q" class="form-control" placeholder="Search everything&hellip;" aria-label="Search">
@@ -153,39 +166,61 @@ $recentClasses = $db->query("
         </form>
     </div>
 
-    <!-- People & Teams — full width -->
-     <h2>Teams</h2>
-    
-            <!-- <div class="d-flex justify-content-between align-items-center mb-3">
-                <div class="d-flex align-items-center gap-2">
-                    <a href="<?= $base ?>/people.php" class="card text-decoration-none" style="min-width: 120px;">
-                        <div class="card-body text-center py-2 px-3">
-                            <p class="h4 mb-0"><?= number_format($peopleCount) ?></p>
-                            <p class="small text-body-secondary mb-0">People</p>
+    <!-- People & Teams -->
+    <?php
+    $totalMembers = 0;
+    $branchTeamCount = 0;
+    foreach ($teamsList as $t) {
+        if ($t['id'] === 'ExecutiveDirector') {
+            continue;
+        }
+        $totalMembers += $t['member_count'];
+        $branchTeamCount++;
+    }
+    ?>
+    <h2><span class="badge text-bg-secondary"><?= $totalMembers ?></span> People on <span class="badge text-bg-secondary"><?= $branchTeamCount ?></span> Teams</h2>
+    <div class="row g-3 mb-4">
+        <?php foreach ($teamsList as $team) : ?>
+            <?php if ($team['id'] === 'ExecutiveDirector') {
+                continue;
+            } ?>
+            <?php $members = $teamMembersMap[$team['id']] ?? []; ?>
+            <div class="col-xl-4 col-md-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <h3 class="h6 mb-0">
+                                <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
+                            </h3>
+                            <span class="badge text-bg-secondary"><?= $team['member_count'] ?></span>
                         </div>
-                    </a>
-                    <a href="<?= $base ?>/teams.php" class="card text-decoration-none" style="min-width: 120px;">
-                        <div class="card-body text-center py-2 px-3">
-                            <p class="h4 mb-0"><?= count($teamsList) - 1 ?></p>
-                            <p class="small text-body-secondary mb-0">Teams</p>
-                        </div>
-                    </a>
+                        <?php if (!empty($team['description'])) : ?>
+                            <p class="small text-body-secondary mb-2"><?= htmlspecialchars($team['description']) ?></p>
+                        <?php endif; ?>
+                        <?php if (!empty($members)) : ?>
+                            <div class="d-flex flex-wrap gap-1 mt-2">
+                                <?php foreach ($members as $m) : ?>
+                                    <a href="<?= $base ?>/person_view.php?id=<?= urlencode($m['IDIR']) ?>"
+                                       aria-label="<?= htmlspecialchars(displayName($m)) ?>"
+                                       data-bs-toggle="tooltip" data-bs-html="true"
+                                       title="<?= htmlspecialchars(displayName($m)) ?><?= !empty($m['Title']) ? ' — ' . htmlspecialchars($m['Title']) : '' ?>"
+                                       data-bs-title="<strong><?= htmlspecialchars(displayName($m)) ?></strong><?= !empty($m['Title']) ? '<br><span class=&quot;opacity-75&quot;>' . htmlspecialchars($m['Title']) . '</span>' : '' ?>"
+                                       style="position: relative; display: inline-block;">
+                                        <?= profilePlaceholder(displayName($m), 32) ?>
+                                        <?php if ($m['Director']) : ?>
+                                            <i class="bi bi-star-fill text-warning" style="position: absolute; bottom: -2px; right: -2px; font-size: 0.6rem;" aria-hidden="true"></i>
+                                        <?php endif; ?>
+                                    </a>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php else : ?>
+                            <p class="small text-body-secondary mb-0 mt-2">No active members</p>
+                        <?php endif; ?>
+                    </div>
                 </div>
-            </div> -->
-            <div class="d-flex flex-wrap gap-2 mb-3">
-                <?php foreach ($teamsList as $team) : ?>
-                    <?php if ($team['id'] === 'ExecutiveDirector') {
-                        continue;
-                    } ?>
-                    <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>"
-                       class="card text-decoration-none" style="min-width: 120px;">
-                        <div class="card-body text-center py-2 px-3">
-                            <p class="h4 mb-0"><?= $team['member_count'] ?></p>
-                            <p class="small text-body-secondary mb-0"><?= htmlspecialchars($team['name']) ?></p>
-                        </div>
-                    </a>
-                <?php endforeach; ?>
             </div>
+        <?php endforeach; ?>
+    </div>
         
 
     <!-- Classes — Upcoming / Recent / Enrolment chart -->
