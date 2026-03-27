@@ -600,6 +600,28 @@ CREATE INDEX IF NOT EXISTS idx_reviews_created_by ON resource_reviews(created_by
 CREATE INDEX IF NOT EXISTS idx_reviews_course_id ON resource_reviews(course_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_resource_type ON resource_reviews(resource_type);
 
+-- API tokens for programmatic access ----------------------------------------
+
+CREATE TABLE api_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT NOT NULL UNIQUE,
+    idir TEXT NOT NULL REFERENCES people(IDIR),
+    name TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME,
+    expires_at DATETIME,
+    rate_limit INTEGER DEFAULT 60
+);
+CREATE INDEX idx_api_tokens_hash ON api_tokens(token_hash);
+CREATE INDEX idx_api_tokens_idir ON api_tokens(idir);
+
+CREATE TABLE api_rate_limits (
+    token_id INTEGER NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,
+    window_start DATETIME NOT NULL,
+    request_count INTEGER DEFAULT 1,
+    PRIMARY KEY (token_id, window_start)
+);
+
 -- Sync logging tables -----------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS sync_runs (

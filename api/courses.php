@@ -1,0 +1,339 @@
+<?php
+
+/**
+ * Courses API Endpoint
+ *
+ * Full CRUD for courses with FTS5 search, taxonomy filters, and pagination.
+ *
+ * GET            — List courses (with ?search= FTS5, filters, pagination)
+ * GET ?id=X      — Single course with related people and development partners
+ * POST           — Create course (superadmin)
+ * PUT/PATCH ?id= — Update course (superadmin)
+ * DELETE ?id=    — Soft-delete: sets Status=Inactive (superadmin)
+ */
+
+require_once __DIR__ . '/bootstrap.php';
+
+apiRequireMethod('GET', 'POST', 'PUT', 'PATCH', 'DELETE');
+apiRequireAuth();
+
+$method = apiMethod();
+$id = apiId();
+
+switch ($method) {
+    case 'GET':
+        if ($id) {
+            getCourse($id);
+        } else {
+            listCourses();
+        }
+        break;
+    case 'POST':
+        apiRequireAuth(true);
+        createCourse();
+        break;
+    case 'PUT':
+        apiRequireAuth(true);
+        updateCourse($id);
+        break;
+    case 'PATCH':
+        apiRequireAuth(true);
+        updateCourse($id);
+        break;
+    case 'DELETE':
+        apiRequireAuth(true);
+        deleteCourse($id);
+        break;
+}
+
+// ── Handlers ────────────────────────────────────────────────────────────────
+
+function listCourses(): void
+{
+    global $db;
+
+    $search = trim($_GET['search'] ?? '');
+    $pagination = apiPagination();
+
+    $sortColumns = [
+        'name' => 'c.CourseName',
+        'status' => 'c.Status',
+        'course_id' => 'c.CourseID',
+        'modified' => 'c.Modified',
+    ];
+    $orderBy = apiSortClause($sortColumns, 'c.CourseName');
+
+    $conditions = ['1=1'];
+    $params = [];
+
+    // FTS5 search
+    $ftsJoin = '';
+    if ($search !== '') {
+        // Try FTS5 first, fall back to LIKE
+        $ftsJoin = "INNER JOIN courses_fts ON courses_fts.CourseID = c.CourseID";
+        $conditions[] = "courses_fts MATCH :search";
+        $params[':search'] = $search;
+    }
+
+    // Array filters
+    $arrayFilters = [
+        'status' => 'c.Status',
+        'topics' => 't.name',
+        'audiences' => 'a.name',
+        'delivery' => 'dm.name',
+        'partner' => 'p.name',
+        'platform' => 'c.Platform',
+    ];
+    foreach ($arrayFilters as $paramName => $column) {
+        $values = $_GET[$paramName] ?? null;
+        if ($values === null || $values === '') {
+            continue;
+        }
+        if (!is_array($values)) {
+            $values = [$values];
+        }
+        $placeholders = [];
+        foreach ($values as $i => $v) {
+            $key = ":{$paramName}_{$i}";
+            $placeholders[] = $key;
+            $params[$key] = $v;
+        }
+        $conditions[] = "$column IN (" . implode(', ', $placeholders) . ")";
+    }
+
+    // Boolean filter: hub_include
+    $hubInclude = $_GET['hub_include'] ?? null;
+    if ($hubInclude !== null && $hubInclude !== '') {
+        $conditions[] = "c.HUBInclude = :hub_include";
+        $params[':hub_include'] = $hubInclude;
+    }
+
+    $whereSql = 'WHERE ' . implode(' AND ', $conditions);
+
+    $joins = "
+        LEFT JOIN topics t ON t.id = c.topic_id
+        LEFT JOIN audiences a ON a.id = c.audience_id
+        LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
+        LEFT JOIN partners p ON p.id = c.LearningHubPartner
+    ";
+
+    // Count
+    $countSql = "SELECT COUNT(DISTINCT c.CourseID) FROM courses c $ftsJoin $joins $whereSql";
+    $countStmt = $db->prepare($countSql);
+    $countStmt->execute($params);
+    $total = (int) $countStmt->fetchColumn();
+
+    // Data
+    $sql = "
+        SELECT DISTINCT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.ItemCode,
+               c.Platform, c.HUBInclude, c.Modified, c.CourseOwner, c.ELMCourseID,
+               t.name AS topic_name, a.name AS audience_name,
+               dm.name AS delivery_method_name, p.name AS partner_name
+        FROM courses c
+        $ftsJoin
+        $joins
+        $whereSql
+        $orderBy
+        LIMIT :limit OFFSET :offset
+    ";
+    $stmt = $db->prepare($sql);
+    foreach ($params as $k => $v) {
+        $stmt->bindValue($k, $v);
+    }
+    $stmt->bindValue(':limit', $pagination['limit'], PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $pagination['offset'], PDO::PARAM_INT);
+    $stmt->execute();
+
+    apiList($stmt->fetchAll(PDO::FETCH_ASSOC), $total, $pagination['page'], $pagination['per_page']);
+}
+
+function getCourse(string $id): void
+{
+    global $db;
+
+    $stmt = $db->prepare("
+        SELECT c.*,
+               t.name AS topic_name, a.name AS audience_name,
+               dm.name AS delivery_method_name, p.name AS partner_name
+        FROM courses c
+        LEFT JOIN topics t ON t.id = c.topic_id
+        LEFT JOIN audiences a ON a.id = c.audience_id
+        LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
+        LEFT JOIN partners p ON p.id = c.LearningHubPartner
+        WHERE c.CourseID = :id
+    ");
+    $stmt->execute([':id' => $id]);
+    $course = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$course) {
+        apiError('Course not found', 404);
+    }
+
+    // Related people
+    $peopleStmt = $db->prepare("
+        SELECT cp.Role, cp.Date, p.IDIR, p.Name, p.Email, p.Title
+        FROM courses_people cp
+        JOIN people p ON p.IDIR = cp.IDIR
+        WHERE cp.CourseID = :id
+        ORDER BY cp.Role, p.Name
+    ");
+    $peopleStmt->execute([':id' => $id]);
+    $course['people'] = $peopleStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Development partners
+    $dpStmt = $db->prepare("
+        SELECT dp.id, dp.name, dp.type, dp.url
+        FROM development_partners dp
+        JOIN courses_development_partners cdp ON cdp.development_partner_id = dp.id
+        WHERE cdp.course_id = :id
+        ORDER BY dp.name
+    ");
+    $dpStmt->execute([':id' => $id]);
+    $course['development_partners'] = $dpStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    apiSuccess($course);
+}
+
+function createCourse(): void
+{
+    global $db, $apiAuthUser;
+
+    $body = apiJsonBody();
+    $courseId = trim($body['CourseID'] ?? '');
+    $courseName = sanitizeText($body['CourseName'] ?? '');
+
+    if ($courseId === '' || $courseName === '') {
+        apiError('CourseID and CourseName are required', 422);
+    }
+
+    // Check for duplicate
+    $exists = $db->prepare("SELECT 1 FROM courses WHERE CourseID = :id");
+    $exists->execute([':id' => $courseId]);
+    if ($exists->fetch()) {
+        apiError('CourseID already exists', 409);
+    }
+
+    $fields = [
+        'CourseID', 'Status', 'CourseName', 'CourseShort', 'ItemCode', 'ClassTimes', 'ClassDays',
+        'ELM', 'PreWork', 'PostWork', 'CourseOwner', 'MinMax', 'CourseNotes', 'Requested',
+        'RequestedBy', 'EffectiveDate', 'CourseDescription', 'CourseAbstract', 'Prerequisites',
+        'Keywords', 'Category', 'Method', 'elearning', 'WeShip', 'ProjectNumber', 'Responsibility',
+        'ServiceLine', 'STOB', 'MinEnroll', 'MaxEnroll', 'StartTime', 'EndTime', 'Color',
+        'Featured', 'Developer', 'EvaluationsLink', 'LearningHubPartner', 'Alchemer', 'Topics',
+        'Audience', 'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
+        'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'PathTeams', 'isMoodle', 'ELMCourseID',
+        'Platform', 'HUBInclude', 'RegistrationLink', 'CourseNameSlug',
+        'HubExpirationDate', 'OpenAccessOptin',
+    ];
+
+    $textFields = [
+        'CourseName', 'CourseShort', 'CourseNotes', 'CourseDescription', 'CourseAbstract',
+        'Prerequisites', 'Keywords', 'PreWork', 'PostWork',
+    ];
+
+    $insertFields = [];
+    $placeholders = [];
+    $values = [];
+
+    foreach ($fields as $field) {
+        if (array_key_exists($field, $body)) {
+            $insertFields[] = $field;
+            $placeholders[] = ":$field";
+            $val = $body[$field];
+            if (is_string($val)) {
+                $val = in_array($field, $textFields, true) ? sanitizeText($val) : trim($val);
+            }
+            $values[":$field"] = $val;
+        }
+    }
+
+    // Ensure required fields
+    if (!in_array('CourseID', $insertFields, true)) {
+        $insertFields[] = 'CourseID';
+        $placeholders[] = ':CourseID';
+        $values[':CourseID'] = $courseId;
+    }
+    if (!in_array('CourseName', $insertFields, true)) {
+        $insertFields[] = 'CourseName';
+        $placeholders[] = ':CourseName';
+        $values[':CourseName'] = $courseName;
+    }
+
+    // Set Modified timestamp
+    if (!in_array('Modified', $insertFields, true)) {
+        $insertFields[] = 'Modified';
+        $placeholders[] = ':Modified';
+        $values[':Modified'] = date('Y-m-d H:i:s');
+    }
+
+    $sql = "INSERT INTO courses (" . implode(', ', $insertFields) . ") VALUES (" . implode(', ', $placeholders) . ")";
+    $db->prepare($sql)->execute($values);
+
+    getCourse($courseId);
+}
+
+function updateCourse(?string $id): void
+{
+    global $db;
+
+    if (!$id) {
+        apiError('Course id is required (?id=X)', 422);
+    }
+
+    $exists = $db->prepare("SELECT 1 FROM courses WHERE CourseID = :id");
+    $exists->execute([':id' => $id]);
+    if (!$exists->fetch()) {
+        apiError('Course not found', 404);
+    }
+
+    $body = apiJsonBody();
+    $textFields = [
+        'CourseName', 'CourseShort', 'CourseNotes', 'CourseDescription', 'CourseAbstract',
+        'Prerequisites', 'Keywords', 'PreWork', 'PostWork',
+    ];
+
+    $sets = [];
+    $values = [':id' => $id];
+
+    foreach ($body as $field => $val) {
+        if ($field === 'CourseID') {
+            continue; // Don't allow PK change
+        }
+        $sets[] = "$field = :$field";
+        if (is_string($val)) {
+            $val = in_array($field, $textFields, true) ? sanitizeText($val) : trim($val);
+        }
+        $values[":$field"] = $val;
+    }
+
+    if (empty($sets)) {
+        apiError('No fields to update', 422);
+    }
+
+    // Always update Modified
+    $sets[] = "Modified = :_modified";
+    $values[':_modified'] = date('Y-m-d H:i:s');
+
+    $sql = "UPDATE courses SET " . implode(', ', $sets) . " WHERE CourseID = :id";
+    $db->prepare($sql)->execute($values);
+
+    getCourse($id);
+}
+
+function deleteCourse(?string $id): void
+{
+    global $db;
+
+    if (!$id) {
+        apiError('Course id is required (?id=X)', 422);
+    }
+
+    $stmt = $db->prepare("UPDATE courses SET Status = 'Inactive', Modified = :modified WHERE CourseID = :id");
+    $stmt->execute([':id' => $id, ':modified' => date('Y-m-d H:i:s')]);
+
+    if ($stmt->rowCount() === 0) {
+        apiError('Course not found', 404);
+    }
+
+    apiSuccess(['message' => 'Course set to Inactive', 'CourseID' => $id]);
+}

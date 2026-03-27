@@ -32,6 +32,13 @@
         <exclude name="PSR12.ControlStructures.ControlStructureSpacing"/>
     </rule>
 
+    <!-- API endpoints use switch/case where every branch exits via never-return functions
+         (apiSuccess/apiError). PHPCS cannot detect never return types and reports false
+         positives for fall-through. -->
+    <rule ref="PSR2.ControlStructures.SwitchDeclaration.TerminatingComment">
+        <exclude-pattern>api/*</exclude-pattern>
+    </rule>
+
     <!-- Line length - allow longer lines for HTML/templates -->
     <rule ref="Generic.Files.LineLength">
         <properties>
