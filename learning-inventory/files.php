@@ -282,7 +282,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                <a href="<?= $base ?>/learning-inventory/files.php" class="btn btn-outline-secondary w-100">Clear All</a>
+                <a href="<?= $base ?>/learning-inventory/files.php" class="btn btn-secondary w-100">Clear All</a>
             </form>
         </div>
 

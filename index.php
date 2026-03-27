@@ -189,7 +189,7 @@ $recentClasses = $db->query("
         
 
     <!-- Classes — Upcoming / Recent / Enrolment chart -->
-    <h2>Classes</h2>
+    <h2>Webinars and In-person Classes</h2>
     <div class="row g-3 mb-4">
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
