@@ -77,7 +77,8 @@ const pages = [
         path: '/course.php?id=COURSE001',
         description: 'Course Details',
         section: 'Courses',
-        waitFor: '.card'
+        waitFor: '.card',
+        maxHeight: 2000
     },
     {
         name: 'course-view-dark',
@@ -85,7 +86,8 @@ const pages = [
         description: 'Course Details (Dark Mode)',
         section: 'Courses',
         waitFor: '.card',
-        darkMode: true
+        darkMode: true,
+        maxHeight: 2000
     },
     {
         name: 'course-edit',
@@ -145,7 +147,7 @@ const pages = [
     },
     {
         name: 'person-view',
-        path: '/person_view.php?idir=jsmith',
+        path: '/person_view.php?id=jsmith',
         description: 'Person Profile',
         section: 'People',
         waitFor: '.card'
@@ -302,12 +304,19 @@ async function captureScreenshots()
             // Small delay for animations to settle
             await browserPage.waitForTimeout(500);
 
-            // Take screenshot (full page unless capture: 'viewport')
-            const fullPage = page.capture !== 'viewport';
-            await browserPage.screenshot({
-                path: filepath,
-                fullPage: fullPage
-            });
+            // Take screenshot (full page unless capture: 'viewport' or maxHeight set)
+            if (page.maxHeight) {
+                await browserPage.screenshot({
+                    path: filepath,
+                    clip: { x: 0, y: 0, width: 1280, height: page.maxHeight }
+                });
+            } else {
+                const fullPage = page.capture !== 'viewport';
+                await browserPage.screenshot({
+                    path: filepath,
+                    fullPage: fullPage
+                });
+            }
 
             console.log(`  Saved: ${filename}`);
             results.push({ name: page.name, success: true, file: filename, page });
