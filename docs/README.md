@@ -15,6 +15,7 @@ LSApp Course Management System documentation.
 | [Logging Architecture](logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), overlap analysis, rationale |
 | [Learning Inventory](learning-inventory.md) | Developers, admins | Production /Learning folder inventory, file browser, soft-delete pipeline, scanner setup |
 | [Saved Queries](saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
+| [API Reference](api.md) | Developers | REST API: 22 endpoints, authentication, pagination, filtering, examples |
 
 ## Assessments and Reports
 
@@ -31,6 +32,8 @@ Strategic evaluations, migration plans, and architectural analyses. These docume
 | [Development Challenges](assessments/development-challenges.md) | Feb 2026 | Architectural tensions: Git vs CMS vs authoring tools |
 | [ELM XML Import Plan](assessments/elm-xml-import-plan.md) | Mar 2026 | PeopleSoft XML export feature plan (future) |
 | [Learning Inventory Content Indexing](assessments/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |
+| [API Architecture](assessments/api-architecture.md) | Mar 2026 | REST API design: 3 approaches evaluated, per-entity files selected |
+| [Systems Map](assessments/systems-map.md) | Mar 2026 | System integration diagram and data flow |
 
 ## Other
 

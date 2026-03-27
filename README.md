@@ -44,6 +44,7 @@ Full documentation index: **[docs/README.md](docs/README.md)**
 | [Email Notifications](docs/email-notifications.md) | CHES email integration, templates, admin UI |
 | [Learning Inventory](docs/learning-inventory.md) | Production /Learning folder inventory and cleanup tools |
 | [Saved Queries](docs/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
+| [API Reference](docs/api.md) | REST API: 22 endpoints, token auth, rate limiting |
 | [Testing](docs/testing.md) | PHPUnit setup, test structure, CI/CD |
 
 Strategic assessments and migration plans are in [docs/assessments/](docs/assessments/).
@@ -64,6 +65,8 @@ Strategic assessments and migration plans are in [docs/assessments/](docs/assess
 - **Newsletter System**: Campaign management with separate database
 - **Learning Inventory**: Production folder analysis, file browser, and soft-delete cleanup pipeline
 - **Saved Queries**: SQL query editor with parameters, CSV export, and newsletter attachment
+- **REST API**: 22 endpoints with dual auth (browser session + Bearer token), rate limiting, pagination
+- **Profile Images**: Photo upload with crop UI, initials-based avatar placeholders
 
 ## Project Structure
 
@@ -81,6 +84,7 @@ lsapp5000/
 ├── audit/                  # Audit log viewer
 ├── learning-inventory/     # Production folder inventory and cleanup
 ├── queries/                # Saved SQL query editor and runner
+├── api/                    # REST API (22 endpoints, token auth)
 ├── includes/               # Shared components (auth, config, db, services)
 ├── database/               # Database schema
 ├── tools/                  # Utility and migration scripts
