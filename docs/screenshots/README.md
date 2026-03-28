@@ -51,9 +51,12 @@ npm run screenshots
 - [Change Requests](#change-requests)
   - [Change Requests List](#change-requests-list)
   - [Change Requests List (Dark Mode)](#change-requests-list-dark-mode)
-  - [Create Change Request — Category Selection](#create-change-request-category-selection)
   - [View Change Request](#view-change-request)
   - [Change Request Guidance](#change-request-guidance)
+  - [Wizard Step 1 — Category](#wizard-step-1-category)
+- [Course Team Roles](#course-team-roles)
+  - [Course Team Roles Overview](#course-team-roles-overview)
+  - [Course Team Roles — Stewards](#course-team-roles-stewards)
 - [Email](#email)
   - [Email Templates](#email-templates)
   - [Edit Email Template](#edit-email-template)
@@ -272,12 +275,6 @@ npm run screenshots
 
 ![Change Requests List (Dark Mode)](change-requests-list-dark.png)
 
-### Create Change Request — Category Selection
-
-**Path:** `/course-changes/create.php?courseid=COURSE001`
-
-![Create Change Request — Category Selection](change-request-create.png)
-
 ### View Change Request
 
 **Path:** `/course-changes/view.php?id=CHG-TEST-001`
@@ -289,6 +286,26 @@ npm run screenshots
 **Path:** `/course-changes/guidance.php`
 
 ![Change Request Guidance](change-request-guidance.png)
+
+### Wizard Step 1 — Category
+
+**Path:** `/course-changes/create.php?courseid=COURSE001&step=1`
+
+![Wizard Step 1 — Category](wizard-step1-category.png)
+
+## Course Team Roles
+
+### Course Team Roles Overview
+
+**Path:** `/course_roles.php`
+
+![Course Team Roles Overview](course-roles-overview.png)
+
+### Course Team Roles — Stewards
+
+**Path:** `/course_roles.php?role=steward`
+
+![Course Team Roles — Stewards](course-roles-steward.png)
 
 ## Email
 

@@ -646,7 +646,14 @@ async function captureScreenshots()
         // Step 1: Load category selection (GET)
         const step1Url = `${BASE_URL}/course-changes/create.php?courseid=COURSE001`;
         await wizPage.goto(step1Url, { waitUntil: 'networkidle', timeout: 60000 });
-        await wizPage.waitForSelector('.card', { timeout: 10000 });
+
+        // Verify we didn't get redirected (course must exist in seeded data)
+        const currentUrl = wizPage.url();
+        if (!currentUrl.includes('create.php')) {
+            throw new Error(`Redirected to ${currentUrl} — COURSE001 may not exist in the database. Ensure seed-lighthouse-data.php has been run.`);
+        }
+
+        await wizPage.waitForSelector('.stepper', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
         const step1File = path.join(SCREENSHOT_DIR, 'wizard-step1-category.png');
         await wizPage.screenshot({ path: step1File, fullPage: true });
