@@ -152,6 +152,9 @@ if [ $? -eq 0 ]; then
     echo
     echo "Normalizing taxonomy lookups..."
     php tools/migrate_normalize_lookups.php
+
+    echo "Migrating course links to normalized table..."
+    php tools/migrate_existing_links.php
     echo
 
     echo
