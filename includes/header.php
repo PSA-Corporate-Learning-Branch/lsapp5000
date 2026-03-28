@@ -177,6 +177,7 @@ $base = APP_BASE_PATH;
                             More
                         </a>
                         <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="<?= $base ?>/course_roles.php">Course Team Roles</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/function-map.php">Functions</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/newsletters/">Emailer</a></li>
                             <li><a class="dropdown-item" href="<?= RESOURCE_REVIEW_BASE_PATH ?>/">Resource Reviews</a></li>
