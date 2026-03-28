@@ -340,25 +340,23 @@ include 'includes/header.php';
             <!-- Scheduling -->
             <?php if ($course['ClassDays'] || $course['StartTime'] || $course['EndTime'] || $course['MinEnroll'] || $course['MaxEnroll']) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Scheduling</h2>
-            <table class="table table-sm table-borderless mb-0">
-                <tbody>
-                    <?php if ($course['ClassDays']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Duration</th><td class="small"><?= htmlspecialchars($course['ClassDays']) ?> day(s)</td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['StartTime'] || $course['EndTime']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Times</th><td class="small"><?= htmlspecialchars($course['StartTime'] ?? '') ?> &ndash; <?= htmlspecialchars($course['EndTime'] ?? '') ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['ClassTimes'] && $course['ClassTimes'] !== ($course['StartTime'] . ' - ' . $course['EndTime'])) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Class Times</th><td class="small"><?= htmlspecialchars($course['ClassTimes']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['MinEnroll'] || $course['MaxEnroll']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Enrollment</th><td class="small"><?= (int)($course['MinEnroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['MaxEnroll'] ?? 0) ?: '?' ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['MinMax'] && $course['MinMax'] !== ($course['MinEnroll'] . '/' . $course['MaxEnroll'])) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Min/Max</th><td class="small"><?= htmlspecialchars($course['MinMax']) ?></td></tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
+            <div class="p-2 bg-body-secondary rounded small">
+                <?php if ($course['ClassDays']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Duration</span><span><?= htmlspecialchars($course['ClassDays']) ?> day(s)</span></div>
+                <?php endif; ?>
+                <?php if ($course['StartTime'] || $course['EndTime']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Times</span><span><?= htmlspecialchars($course['StartTime'] ?? '') ?> &ndash; <?= htmlspecialchars($course['EndTime'] ?? '') ?></span></div>
+                <?php endif; ?>
+                <?php if ($course['ClassTimes'] && $course['ClassTimes'] !== ($course['StartTime'] . ' - ' . $course['EndTime'])) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Class Times</span><span><?= htmlspecialchars($course['ClassTimes']) ?></span></div>
+                <?php endif; ?>
+                <?php if ($course['MinEnroll'] || $course['MaxEnroll']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Enrollment</span><span><?= (int)($course['MinEnroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['MaxEnroll'] ?? 0) ?: '?' ?></span></div>
+                <?php endif; ?>
+                <?php if ($course['MinMax'] && $course['MinMax'] !== ($course['MinEnroll'] . '/' . $course['MaxEnroll'])) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Min/Max</span><span><?= htmlspecialchars($course['MinMax']) ?></span></div>
+                <?php endif; ?>
+            </div>
             <?php endif; ?>
 
             <!-- Course Team -->
@@ -616,28 +614,26 @@ include 'includes/header.php';
             <!-- History (at bottom of sidebar) -->
             <?php if ($course['Responsibility'] || $course['ServiceLine'] || $course['Requested'] || $course['RequestedBy'] || $course['EffectiveDate'] || $course['Modified']) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
-            <table class="table table-sm table-borderless mb-0">
-                <tbody>
-                    <?php if ($course['Requested']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Created</th><td class="small"><?= htmlspecialchars($course['Requested']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['RequestedBy']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Requested By</th><td class="small"><?= htmlspecialchars($course['RequestedBy']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['EffectiveDate']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Effective</th><td class="small"><?= htmlspecialchars($course['EffectiveDate']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['Modified']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Modified</th><td class="small"><?= htmlspecialchars($course['Modified']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['Responsibility']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Responsibility</th><td class="small"><?= htmlspecialchars($course['Responsibility']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['ServiceLine']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Service Line</th><td class="small"><?= htmlspecialchars($course['ServiceLine']) ?></td></tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
+            <div class="p-2 bg-body-secondary rounded small">
+                <?php if ($course['Requested']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Created</span><span><?= htmlspecialchars($course['Requested']) ?></span></div>
+                <?php endif; ?>
+                <?php if ($course['RequestedBy']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Requested By</span><span><?= htmlspecialchars($course['RequestedBy']) ?></span></div>
+                <?php endif; ?>
+                <?php if ($course['EffectiveDate']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Effective</span><span><?= htmlspecialchars($course['EffectiveDate']) ?></span></div>
+                <?php endif; ?>
+                <?php if ($course['Modified']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Modified</span><span><?= htmlspecialchars($course['Modified']) ?></span></div>
+                <?php endif; ?>
+                <?php if ($course['Responsibility']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Responsibility</span><span><?= htmlspecialchars($course['Responsibility']) ?></span></div>
+                <?php endif; ?>
+                <?php if ($course['ServiceLine']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Service Line</span><span><?= htmlspecialchars($course['ServiceLine']) ?></span></div>
+                <?php endif; ?>
+            </div>
             <?php endif; ?>
 
         </div>
