@@ -482,6 +482,68 @@ include 'includes/header.php';
                 <?php endif; ?>
             <?php endif; ?>
 
+            <!-- LearningHUB Status -->
+            <?php
+            $hubInclude = strtolower($course['HUBInclude'] ?? 'no') === 'yes';
+            $hubPersist = strtolower($course['HubIncludePersist'] ?? '') === 'yes';
+            $hubSync = strtolower($course['HubIncludeSync'] ?? '') === 'yes';
+            ?>
+            <?php if (isSuperUser()) : ?>
+            <div class="mt-4 p-2 bg-body-secondary rounded">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-semibold small">LearningHUB</span>
+                    <?php if ($hubInclude) : ?>
+                        <span class="badge bg-success-subtle text-success-emphasis">Published</span>
+                    <?php else : ?>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Published</span>
+                    <?php endif; ?>
+                </div>
+                <div class="small text-body-secondary">
+                    <?php if ($hubSync) : ?>
+                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Managed by sync
+                    <?php else : ?>
+                        <i class="bi bi-hand-index me-1" aria-hidden="true"></i>Manually managed
+                    <?php endif; ?>
+                    <?php if ($hubPersist) : ?>
+                        <span class="ms-2"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Persistent</span>
+                    <?php endif; ?>
+                </div>
+                <?php if ($course['HubIncludePersistState']) : ?>
+                    <div class="small text-body-secondary mt-1">
+                        Persist state: <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['HubIncludePersistState']) ?></span>
+                    </div>
+                <?php endif; ?>
+                <?php if ($course['HubPersistMessage']) : ?>
+                    <div class="small text-body-secondary mt-1 fst-italic"><?= htmlspecialchars($course['HubPersistMessage']) ?></div>
+                <?php endif; ?>
+                <?php if ($course['HubExpirationDate']) : ?>
+                    <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['HubExpirationDate']) ?></div>
+                <?php endif; ?>
+                <?php if ($hubInclude && $course['CourseNameSlug']) : ?>
+                    <div class="small mt-1">
+                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['CourseNameSlug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
+                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View on LearningHUB
+                        </a>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Open Access -->
+            <?php
+            $openAccess = in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true'], true);
+            ?>
+            <div class="mt-2 p-2 bg-body-secondary rounded">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold small">Open Access</span>
+                    <?php if ($openAccess) : ?>
+                        <span class="badge bg-primary-subtle text-primary-emphasis">Opted In</span>
+                    <?php else : ?>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Opted In</span>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <!-- Links -->
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2" id="links">Links
                 <?php if (count($courseLinks) > 0) : ?>
@@ -548,68 +610,6 @@ include 'includes/header.php';
                     </form>
                 </div>
             </details>
-
-            <!-- LearningHUB Status -->
-            <?php
-            $hubInclude = strtolower($course['HUBInclude'] ?? 'no') === 'yes';
-            $hubPersist = strtolower($course['HubIncludePersist'] ?? '') === 'yes';
-            $hubSync = strtolower($course['HubIncludeSync'] ?? '') === 'yes';
-            ?>
-            <?php if (isSuperUser()) : ?>
-            <div class="mt-4 p-2 bg-body-secondary rounded">
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-semibold small">LearningHUB</span>
-                    <?php if ($hubInclude) : ?>
-                        <span class="badge bg-success-subtle text-success-emphasis">Published</span>
-                    <?php else : ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Published</span>
-                    <?php endif; ?>
-                </div>
-                <div class="small text-body-secondary">
-                    <?php if ($hubSync) : ?>
-                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Managed by sync
-                    <?php else : ?>
-                        <i class="bi bi-hand-index me-1" aria-hidden="true"></i>Manually managed
-                    <?php endif; ?>
-                    <?php if ($hubPersist) : ?>
-                        <span class="ms-2"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Persistent</span>
-                    <?php endif; ?>
-                </div>
-                <?php if ($course['HubIncludePersistState']) : ?>
-                    <div class="small text-body-secondary mt-1">
-                        Persist state: <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['HubIncludePersistState']) ?></span>
-                    </div>
-                <?php endif; ?>
-                <?php if ($course['HubPersistMessage']) : ?>
-                    <div class="small text-body-secondary mt-1 fst-italic"><?= htmlspecialchars($course['HubPersistMessage']) ?></div>
-                <?php endif; ?>
-                <?php if ($course['HubExpirationDate']) : ?>
-                    <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['HubExpirationDate']) ?></div>
-                <?php endif; ?>
-                <?php if ($hubInclude && $course['CourseNameSlug']) : ?>
-                    <div class="small mt-1">
-                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['CourseNameSlug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
-                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View on LearningHUB
-                        </a>
-                    </div>
-                <?php endif; ?>
-            </div>
-
-            <!-- Open Access -->
-            <?php
-            $openAccess = in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true'], true);
-            ?>
-            <div class="mt-2 p-2 bg-body-secondary rounded">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold small">Open Access</span>
-                    <?php if ($openAccess) : ?>
-                        <span class="badge bg-primary-subtle text-primary-emphasis">Opted In</span>
-                    <?php else : ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Opted In</span>
-                    <?php endif; ?>
-                </div>
-            </div>
-            <?php endif; ?>
 
             <!-- History (at bottom of sidebar) -->
             <?php if ($course['Responsibility'] || $course['ServiceLine'] || $course['Requested'] || $course['RequestedBy'] || $course['EffectiveDate'] || $course['Modified']) : ?>
