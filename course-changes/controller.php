@@ -320,6 +320,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     triggerEmailEvent('course.change.created', $emailContext, $dynamicRecipients);
                 }
 
+                // Create GitHub issue if the course has a linked repository
+                try {
+                    $repoStmt = $db->prepare("SELECT repository_url FROM courses WHERE CourseID = ?");
+                    $repoStmt->execute([$courseid]);
+                    $repoUrl = $repoStmt->fetchColumn();
+
+                    if ($repoUrl) {
+                        require_once __DIR__ . '/../includes/github_client.php';
+                        $repoParts = parseGitHubRepoUrl($repoUrl);
+                        if ($repoParts && getGitHubConfig()) {
+                            $courseNameForIssue = $courseNameForEmail ?? $courseid;
+                            $issueTitle = '[' . $changeId . '] ' . $category . ': ' . mb_substr(strip_tags($description), 0, 80);
+                            $viewUrl = APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId);
+
+                            $issueBody = "## Course Change Request\n\n"
+                                . "**Course:** $courseNameForIssue\n"
+                                . "**Category:** $category\n"
+                                . "**Scope:** $scope\n"
+                                . "**Created by:** $changedBy\n"
+                                . ($assignTo ? "**Assigned to:** $assignTo\n" : '')
+                                . ($urgent ? "**Priority:** Urgent\n" : '')
+                                . "\n---\n\n"
+                                . "### Description\n\n" . $description . "\n\n"
+                                . "---\n\n"
+                                . "*This issue was automatically created by LSApp. "
+                                . "View the full request: " . $viewUrl . "*";
+
+                            $issue = createGitHubIssue($repoParts['owner'], $repoParts['repo'], $issueTitle, $issueBody);
+                            if ($issue) {
+                                $ghStmt = $db->prepare("UPDATE courses_changes SET github_issue_number = ?, github_issue_url = ? WHERE changeid = ?");
+                                $ghStmt->execute([$issue['number'], $issue['html_url'], $changeId]);
+                                addTimelineEntry($changeId, 'github_issue', null, 'Issue #' . $issue['number'] . ' created', $changedBy);
+                            }
+                        }
+                    }
+                } catch (Exception $e) {
+                    // GitHub issue creation is best-effort — don't fail the request
+                    error_log("GitHub issue creation failed for $changeId: " . $e->getMessage());
+                }
+
                 // Clean up session data
                 unset($_SESSION['pending_change_request'], $_SESSION['pending_change_files'], $_SESSION['change_request_draft']);
 

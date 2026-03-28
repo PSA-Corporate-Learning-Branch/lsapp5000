@@ -144,6 +144,97 @@ function parseGitHubRepoUrl(string $url): ?array
 }
 
 /**
+ * Make an authenticated POST or PATCH request to the GitHub REST API.
+ *
+ * @param string $endpoint e.g. '/repos/owner/repo/issues'
+ * @param array  $data     Request body (will be JSON-encoded)
+ * @param string $method   HTTP method ('POST' or 'PATCH')
+ * @return array|null Decoded JSON response or null on failure
+ */
+function githubApiWrite(string $endpoint, array $data, string $method = 'POST'): ?array
+{
+    $config = getGitHubConfig();
+    if (!$config) {
+        return null;
+    }
+
+    $url = 'https://api.github.com' . $endpoint;
+    $jsonBody = json_encode($data);
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_POSTFIELDS => $jsonBody,
+        CURLOPT_HTTPHEADER => [
+            'Authorization: Bearer ' . $config['token'],
+            'Accept: application/vnd.github+json',
+            'X-GitHub-Api-Version: 2022-11-28',
+            'Content-Type: application/json',
+            'User-Agent: LSApp/1.0',
+        ],
+        CURLOPT_TIMEOUT => 15,
+    ]);
+
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($httpCode < 200 || $httpCode >= 300 || !$response) {
+        error_log("GitHub API $method $endpoint returned HTTP $httpCode: " . ($response ?: '(empty)'));
+        return null;
+    }
+
+    return json_decode($response, true);
+}
+
+/**
+ * Create a GitHub issue on a repository.
+ *
+ * @param string $owner  Repository owner
+ * @param string $repo   Repository name
+ * @param string $title  Issue title
+ * @param string $body   Issue body (Markdown)
+ * @param array  $labels Optional labels
+ * @return array|null ['number' => int, 'html_url' => string] or null
+ */
+function createGitHubIssue(string $owner, string $repo, string $title, string $body, array $labels = []): ?array
+{
+    $payload = ['title' => $title, 'body' => $body];
+    if ($labels) {
+        $payload['labels'] = $labels;
+    }
+
+    $result = githubApiWrite('/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/issues', $payload);
+    if (!$result || !isset($result['number'])) {
+        return null;
+    }
+
+    return [
+        'number' => $result['number'],
+        'html_url' => $result['html_url'],
+    ];
+}
+
+/**
+ * Close a GitHub issue.
+ *
+ * @param string $owner       Repository owner
+ * @param string $repo        Repository name
+ * @param int    $issueNumber Issue number
+ * @return bool True on success
+ */
+function closeGitHubIssue(string $owner, string $repo, int $issueNumber): bool
+{
+    $result = githubApiWrite(
+        '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/issues/' . $issueNumber,
+        ['state' => 'closed'],
+        'PATCH'
+    );
+    return $result !== null && ($result['state'] ?? '') === 'closed';
+}
+
+/**
  * Test the GitHub API connection by fetching org info.
  *
  * @return array ['success' => bool, 'message' => string]

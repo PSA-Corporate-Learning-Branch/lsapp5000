@@ -114,7 +114,14 @@ include __DIR__ . '/../includes/header.php';
                                 <?php endif; ?>
                             </h1>
                             <h2 class="mb-2"><?= htmlspecialchars($request['category']) ?> Request</h2>
-                            <p class="text-body-secondary mb-0">ID: <code><?= htmlspecialchars($request['changeid']) ?></code></p>
+                            <p class="text-body-secondary mb-0">
+                                ID: <code><?= htmlspecialchars($request['changeid']) ?></code>
+                                <?php if (!empty($request['github_issue_url'])) : ?>
+                                    <a href="<?= htmlspecialchars($request['github_issue_url']) ?>" target="_blank" rel="noopener" class="ms-2">
+                                        <i class="bi bi-github"></i> #<?= (int)$request['github_issue_number'] ?>
+                                    </a>
+                                <?php endif; ?>
+                            </p>
                         </div>
                         <div class="d-flex gap-2">
                             <?php if ($request['urgent']) : ?>

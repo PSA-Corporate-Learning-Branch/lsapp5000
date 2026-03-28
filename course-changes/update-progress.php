@@ -69,6 +69,25 @@ try {
 
     $db->commit();
 
+    // Close GitHub issue when request is closed
+    if ($progress === 'Closed') {
+        try {
+            $ghStmt = $db->prepare("SELECT cc.github_issue_number, c.repository_url FROM courses_changes cc JOIN courses c ON cc.courseid = c.CourseID WHERE cc.changeid = ?");
+            $ghStmt->execute([$changeid]);
+            $ghData = $ghStmt->fetch();
+
+            if ($ghData && $ghData['github_issue_number'] && $ghData['repository_url']) {
+                require_once __DIR__ . '/../includes/github_client.php';
+                $repoParts = parseGitHubRepoUrl($ghData['repository_url']);
+                if ($repoParts && getGitHubConfig()) {
+                    closeGitHubIssue($repoParts['owner'], $repoParts['repo'], (int)$ghData['github_issue_number']);
+                }
+            }
+        } catch (Exception $e) {
+            error_log("GitHub issue close failed for $changeid: " . $e->getMessage());
+        }
+    }
+
     // Send notifications
     $changeStmt = $db->prepare("SELECT cc.*, c.CourseName FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.CourseID WHERE cc.changeid = ?");
     $changeStmt->execute([$changeid]);

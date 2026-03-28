@@ -162,6 +162,9 @@ if [ $? -eq 0 ]; then
     echo "Seeding onboarding email templates..."
     php tools/migrate_onboarding_email_templates.php
     php tools/migrate_onboarding_emails_v2.php
+
+    echo "Adding GitHub issue tracking to change requests..."
+    php tools/migrate_change_request_github.php
     echo
 
     echo
