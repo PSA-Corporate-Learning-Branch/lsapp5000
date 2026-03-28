@@ -14,6 +14,66 @@ if (!$courseId) {
     exit;
 }
 
+// Handle note actions
+$noteMessage = '';
+$noteMessageType = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCSRFToken();
+    $action = $_POST['action'] ?? '';
+    $currentUser = getAuthenticatedUser();
+
+    if ($action === 'add_note') {
+        $noteText = sanitizeText($_POST['note'] ?? '');
+        if ($noteText) {
+            $stmt = $db->prepare("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES (?, ?, ?)");
+            $stmt->execute([$courseId, $noteText, $currentUser]);
+            $_SESSION['course_flash'] = 'Note added.';
+            $_SESSION['course_flash_type'] = 'success';
+            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
+            exit;
+        }
+    } elseif ($action === 'edit_note') {
+        $noteId = (int)($_POST['note_id'] ?? 0);
+        $noteText = sanitizeText($_POST['note'] ?? '');
+        if ($noteId && $noteText) {
+            // Only the author or superadmin can edit
+            $ownerStmt = $db->prepare("SELECT created_by FROM courses_notes WHERE id = ?");
+            $ownerStmt->execute([$noteId]);
+            $owner = $ownerStmt->fetchColumn();
+            if ($owner === $currentUser || isSuperUser()) {
+                $stmt = $db->prepare("UPDATE courses_notes SET Note = ?, updated_at = datetime('now') WHERE id = ?");
+                $stmt->execute([$noteText, $noteId]);
+                $_SESSION['course_flash'] = 'Note updated.';
+                $_SESSION['course_flash_type'] = 'success';
+            }
+            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
+            exit;
+        }
+    } elseif ($action === 'delete_note') {
+        $noteId = (int)($_POST['note_id'] ?? 0);
+        if ($noteId) {
+            $ownerStmt = $db->prepare("SELECT created_by FROM courses_notes WHERE id = ?");
+            $ownerStmt->execute([$noteId]);
+            $owner = $ownerStmt->fetchColumn();
+            if ($owner === $currentUser || isSuperUser()) {
+                $stmt = $db->prepare("DELETE FROM courses_notes WHERE id = ?");
+                $stmt->execute([$noteId]);
+                $_SESSION['course_flash'] = 'Note deleted.';
+                $_SESSION['course_flash_type'] = 'warning';
+            }
+            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
+            exit;
+        }
+    }
+}
+
+// Pick up flash message
+if (isset($_SESSION['course_flash'])) {
+    $noteMessage = $_SESSION['course_flash'];
+    $noteMessageType = $_SESSION['course_flash_type'] ?? 'info';
+    unset($_SESSION['course_flash'], $_SESSION['course_flash_type']);
+}
+
 // Get course details with partner name
 $courseStmt = $db->prepare("
     SELECT c.*, p.name AS partner_name, p.slug AS partner_slug,
@@ -136,6 +196,17 @@ $activityStmt = $db->prepare("
 ");
 $activityStmt->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $courseId]);
 $activityTimeline = $activityStmt->fetchAll();
+
+// Get course notes
+$notesStmt = $db->prepare("
+    SELECT cn.*, p.Name AS author_name, p.preferred_name, p.last_name
+    FROM courses_notes cn
+    LEFT JOIN people p ON cn.created_by = p.IDIR
+    WHERE cn.CourseID = ?
+    ORDER BY cn.created_at DESC
+");
+$notesStmt->execute([$courseId]);
+$courseNotes = $notesStmt->fetchAll();
 
 // Sync history for this course
 $syncStmt = $db->prepare("
@@ -579,6 +650,92 @@ include 'includes/header.php';
                 <div class="card-body"><?= $parsedown->text($course['CourseNotes']) ?></div>
             </div>
             <?php endif; ?>
+
+            <!-- Notes -->
+            <div class="card mb-3" id="notes">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="h6 mb-0">Notes
+                        <?php if (count($courseNotes) > 0) : ?>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($courseNotes) ?></span>
+                        <?php endif; ?>
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <?php if ($noteMessage) : ?>
+                        <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
+                            <?= htmlspecialchars($noteMessage) ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <details class="mb-3">
+                        <summary class="btn btn-sm btn-outline-success">Add a note</summary>
+                        <div class="p-2 mt-2 border rounded">
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="add_note">
+                                <div class="mb-2">
+                                    <textarea name="note" class="form-control form-control-sm" rows="3" required placeholder="Write a note..."></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-success">Add Note</button>
+                            </form>
+                        </div>
+                    </details>
+
+                    <?php foreach ($courseNotes as $note) :
+                        $authorDisplay = '';
+                        if ($note['preferred_name'] && $note['last_name']) {
+                            $authorDisplay = $note['preferred_name'] . ' ' . $note['last_name'];
+                        } elseif ($note['author_name']) {
+                            $authorDisplay = $note['author_name'];
+                        } else {
+                            $authorDisplay = $note['created_by'] ?: 'Unknown';
+                        }
+                        $isOwner = ($note['created_by'] === getAuthenticatedUser());
+                        $editId = 'edit-note-' . $note['id'];
+                        ?>
+                        <div class="mb-2 p-2 bg-body-secondary rounded small">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong><?= htmlspecialchars($authorDisplay) ?></strong>
+                                <div class="d-flex gap-1">
+                                    <span class="text-body-tertiary" style="font-size: 0.75rem;">
+                                        <?= date('M j, Y g:ia', strtotime($note['created_at'])) ?>
+                                        <?= $note['updated_at'] ? ' (edited)' : '' ?>
+                                    </span>
+                                    <?php if ($isOwner || isSuperUser()) : ?>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0"
+                                                onclick="document.getElementById('<?= $editId ?>').classList.toggle('d-none')"
+                                                aria-label="Edit note"><i class="bi bi-pencil"></i></button>
+                                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="delete_note">
+                                            <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0"
+                                                    aria-label="Delete note"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="text-body-secondary"><?= nl2br(htmlspecialchars($note['Note'])) ?></div>
+
+                            <?php if ($isOwner || isSuperUser()) : ?>
+                                <div id="<?= $editId ?>" class="d-none mt-2">
+                                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="edit_note">
+                                        <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
+                                        <textarea name="note" class="form-control form-control-sm mb-1" rows="2" required><?= htmlspecialchars($note['Note']) ?></textarea>
+                                        <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                    </form>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+
+                    <?php if (empty($courseNotes)) : ?>
+                        <p class="text-body-secondary small mb-0">No notes yet.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
 
             <!-- Recent & Upcoming Classes -->
             <div class="card mb-3">
