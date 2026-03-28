@@ -1,0 +1,757 @@
+# Database Schema
+
+SQLite database schema for LSApp. The main database is `course_management.db`. Newsletters use a separate `newsletters.db` and learning inventory uses `learning_inventory.db`.
+
+## Entity Relationship Overview
+
+```
+people ──────┬── courses_people ── courses
+             ├── functions_people ── functions
+             ├── teams (via Role)
+             ├── api_tokens
+             └── access_requests
+
+courses ─────┬── classes ── venues
+             ├── courses_people ── people
+             ├── courses_development_partners ── development_partners
+             ├── courses_changes ─┬── courses_changes_comments
+             │                    ├── courses_changes_timeline
+             │                    ├── courses_changes_links
+             │                    └── courses_changes_files
+             ├── resource_reviews
+             ├── topics (via topic_id)
+             ├── audiences (via audience_id)
+             ├── delivery_methods (via delivery_method_id)
+             └── partners (via LearningHubPartner)
+
+partners ──── partner_contacts
+
+email_templates ── email_log
+```
+
+---
+
+## Core Entities
+
+### people
+
+Staff, instructors, and application users.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| IDIR | TEXT | **PK**. Windows login identifier |
+| Role | TEXT | FK to teams.id — team assignment |
+| Name | TEXT | Official name from employee directory |
+| preferred_name | TEXT | User-chosen display name |
+| first_name | TEXT | From demographic API |
+| last_name | TEXT | From demographic API |
+| Email | TEXT | |
+| Status | TEXT | Active, Inactive, Requested |
+| Phone | TEXT | |
+| Title | TEXT | Job title |
+| Super | TEXT | "1" or "Yes" = superadmin |
+| Director | TEXT | Director designation label |
+| Pronouns | TEXT | |
+| Colors | TEXT | Insights Discovery scores (enabled\|blue\|green\|yellow\|red) |
+| iStore | TEXT | iStore access info |
+| kepler | TEXT | Kepler server access |
+| level1_program | TEXT | Org hierarchy from demographic API |
+| level2_division | TEXT | Org hierarchy from demographic API |
+| level3_branch | TEXT | Branch from demographic API — used for team auto-assignment |
+| jobcode_desc | TEXT | Classification from demographic API |
+| GUID | TEXT | Employee GUID from demographic API |
+| last_audited_at | TEXT | Last demographic API sync timestamp |
+| audit_flag | TEXT | null = clean, "not_found" = API lookup failed |
+| profile_image | TEXT | Filename of cropped profile photo (in storage/uploads/profile-images/) |
+
+### courses
+
+Course definitions with LearningHUB publishing fields.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| CourseID | TEXT | **PK** |
+| Status | TEXT | Active, Inactive, Requested |
+| CourseName | TEXT | |
+| CourseShort | TEXT | Short display name |
+| ItemCode | TEXT | ELM item code |
+| CourseDescription | TEXT | Full description |
+| CourseAbstract | TEXT | Short abstract |
+| Prerequisites | TEXT | |
+| Keywords | TEXT | Search keywords |
+| Category | TEXT | Course categories (comma-separated) |
+| Method | TEXT | Legacy text delivery method |
+| Topics | TEXT | Legacy text topic name |
+| Audience | TEXT | Legacy text audience name |
+| topic_id | INTEGER | FK to topics.id — normalized |
+| audience_id | INTEGER | FK to audiences.id — normalized |
+| delivery_method_id | INTEGER | FK to delivery_methods.id — normalized |
+| LearningHubPartner | INTEGER | FK to partners.id |
+| Platform | TEXT | Learning platform name |
+| ELMCourseID | TEXT | PeopleSoft/ELM course identifier |
+| HUBInclude | TEXT | Yes/No — include in LearningHUB feed |
+| HubIncludeSync | TEXT | Yes/No — managed by sync process |
+| HubIncludePersist | TEXT | Yes — keep in HUB even when removed from feed |
+| HubPersistMessage | TEXT | Message shown when course is persisted |
+| HubIncludePersistState | TEXT | Inactive — persistence state when feed-removed |
+| RegistrationLink | TEXT | Custom registration URL |
+| CourseNameSlug | TEXT | URL-safe slug |
+| Featured | TEXT | Yes/1 = featured course |
+| Color | TEXT | Display color |
+| MinEnroll | INTEGER | |
+| MaxEnroll | INTEGER | |
+| Modified | TEXT | Last modified date |
+| Requested | TEXT | Request date |
+| RequestedBy | TEXT | Person who requested |
+| EvaluationsLink | TEXT | Link to evaluations |
+| Developer | TEXT | Course developer |
+| elearning | TEXT | eLearning path info |
+| ClassTimes | TEXT | Default class times |
+| ClassDays | TEXT | Default class days |
+| StartTime | TEXT | Default start time |
+| EndTime | TEXT | Default end time |
+| ELM | TEXT | ELM reference |
+| PreWork | TEXT | Pre-work materials |
+| PostWork | TEXT | Post-work materials |
+| CourseOwner | TEXT | |
+| MinMax | TEXT | |
+| CourseNotes | TEXT | Internal notes |
+| EffectiveDate | TEXT | |
+| WeShip | TEXT | Shipping required |
+| ProjectNumber | TEXT | |
+| Responsibility | TEXT | |
+| ServiceLine | TEXT | |
+| STOB | TEXT | Financial coding |
+| Alchemer | TEXT | Survey link |
+| Levels | TEXT | |
+| Reporting | TEXT | |
+| PathLAN | TEXT | Network file paths |
+| PathStaging | TEXT | |
+| PathLive | TEXT | |
+| PathNIK | TEXT | |
+| PathTeams | TEXT | |
+| isMoodle | TEXT | |
+| TaxProcessed | TEXT | |
+| TaxProcessedBy | TEXT | |
+| HubExpirationDate | TEXT | |
+| OpenAccessOptin | TEXT | |
+
+**Foreign keys:** LearningHubPartner -> partners(id), topic_id -> topics(id), audience_id -> audiences(id), delivery_method_id -> delivery_methods(id)
+
+### classes
+
+Scheduled course instances with enrolment tracking and logistics.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| ClassID | TEXT | **PK** |
+| CourseID | TEXT | FK to courses |
+| Status | TEXT | Confirmed, Tentative, Cancelled |
+| StartDate | TEXT | |
+| EndDate | TEXT | |
+| StartTime | TEXT | |
+| EndTime | TEXT | |
+| DeliveryMethod | TEXT | Classroom, Webinar, etc. |
+| Enrolled | INTEGER | Current enrolment count |
+| ReservedSeats | INTEGER | |
+| PendingApproval | INTEGER | |
+| Waitlisted | INTEGER | |
+| Dropped | INTEGER | |
+| MinEnroll | INTEGER | |
+| MaxEnroll | INTEGER | |
+| VenueID | INTEGER | FK to venues |
+| VenueName | TEXT | Denormalized venue name |
+| VenueCity | TEXT | Denormalized venue city |
+| Facilitating | TEXT | Facilitator name(s) |
+| Assigned | TEXT | Assigned staff |
+| WebinarLink | TEXT | |
+| RequestNotes | TEXT | |
+| ItemCode | TEXT | |
+| Requested | TEXT | Request date |
+| RequestedBy | TEXT | |
+| ShipDate | TEXT | Material shipping |
+| Shipper | TEXT | |
+| Boxes | INTEGER | |
+| Weight | REAL | |
+| Courier | TEXT | |
+| TrackingOut | TEXT | |
+| TrackingIn | TEXT | |
+| AttendanceReturned | TEXT | |
+| EvaluationsReturned | TEXT | |
+| Modified | TEXT | |
+| ModifiedBy | TEXT | |
+
+**Foreign keys:** CourseID -> courses(CourseID), VenueID -> venues(VenueID)
+
+### venues
+
+Training locations.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| VenueID | INTEGER | **PK** (auto) |
+| VenueName | TEXT | |
+| ContactName | TEXT | |
+| BusinessPhone | TEXT | |
+| Address | TEXT | |
+| City | TEXT | |
+| StateProvince | TEXT | |
+| ZIPPostal | TEXT | |
+| email | TEXT | |
+| CancellationPolicy | TEXT | |
+| Active | TEXT | Yes/No |
+| UnionStatus | TEXT | |
+| Region | TEXT | |
+| Votes | INTEGER | |
+
+---
+
+## Teams & Functions
+
+### teams
+
+Team definitions with demographic API branch mapping and hierarchy.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | TEXT | **PK**. e.g., Operations, Leaders, Coaching |
+| name | TEXT | Display name |
+| description | TEXT | Short description shown on dashboard |
+| is_branch | INTEGER | 1 = branch team (shown in UI), 0 = internal/external |
+| sort_order | INTEGER | Display order |
+| level3_branch | TEXT | Maps to demographic API level3_branch value for auto-assignment |
+| parent_team_id | TEXT | FK to teams(id) — hierarchy (e.g., Coaching -> Leaders) |
+
+### functions
+
+Organizational function definitions for role mapping.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| category | TEXT | Function category |
+| name | TEXT | Function name |
+| description | TEXT | |
+
+### functions_people
+
+Junction table assigning people to organizational functions.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| function_id | INTEGER | FK to functions(id), cascade delete |
+| person_id | TEXT | FK to people(IDIR) |
+
+**PK:** (function_id, person_id)
+
+---
+
+## Taxonomies
+
+### topics
+
+Learning topic taxonomy with course counts.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| name | TEXT | Unique |
+| description | TEXT | |
+| slug | TEXT | URL-safe identifier |
+| display_order | INTEGER | Sort order |
+| created_at | DATETIME | |
+
+### audiences
+
+Learner audience taxonomy. Same structure as topics.
+
+### delivery_methods
+
+Delivery method taxonomy. Same structure as topics.
+
+---
+
+## Partners
+
+### partners
+
+LearningHUB learning partners (from JSON seed data).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** |
+| name | TEXT | |
+| slug | TEXT | |
+| description | TEXT | |
+| link | TEXT | |
+| employee_facing_contact | TEXT | |
+| admin_contact_name | TEXT | Internal admin contact |
+| admin_contact_email | TEXT | |
+| admin_contact_phone | TEXT | |
+| status | TEXT | active/inactive |
+
+### partner_contacts
+
+Normalized contacts for partners.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| partner_id | INTEGER | FK to partners(id) |
+| idir | TEXT | |
+| email | TEXT | |
+| name | TEXT | |
+| title | TEXT | |
+| role | TEXT | |
+| added_at | TEXT | |
+
+### development_partners
+
+Development partners (distinct from LearningHUB partners).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| status | TEXT | active/inactive |
+| type | TEXT | Partner type |
+| name | TEXT | |
+| description | TEXT | |
+| url | TEXT | |
+| contact_name | TEXT | |
+| contact_email | TEXT | |
+
+### courses_development_partners
+
+Junction table linking courses to development partners.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| course_id | TEXT | FK to courses(CourseID) |
+| development_partner_id | INTEGER | FK to development_partners(id), cascade delete |
+
+---
+
+## Junction Tables
+
+### courses_people
+
+Links courses to people (instructors, developers).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| CourseID | TEXT | FK to courses |
+| IDIR | TEXT | FK to people |
+| Role | TEXT | Person's role on the course |
+| Date | TEXT | Association date |
+
+**PK:** (CourseID, IDIR, Role, Date)
+
+### classes_changes
+
+Class-level change request tracking.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| creqID | TEXT | **PK** |
+| ClassID | TEXT | FK to classes |
+| CourseName | TEXT | |
+| Field | TEXT | Changed field name |
+| ChangeFrom | TEXT | Old value |
+| ChangeTo | TEXT | New value |
+| ReasonForChange | TEXT | |
+| ChangeMadeBy | TEXT | |
+| DateOfChange | TEXT | |
+
+### classes_notes
+
+Notes on classes.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| creqID | TEXT | **PK** |
+| ClassID | TEXT | FK to classes |
+| Note | TEXT | |
+
+---
+
+## Course Change Requests
+
+### courses_changes
+
+Structured course modification requests.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| changeid | TEXT | **PK** (CHG-...) |
+| courseid | TEXT | FK to courses |
+| category | TEXT | FK to courses_changes_categories |
+| description | TEXT | |
+| scope | TEXT | Minor, Moderate, Major (CHECK) |
+| urgent | INTEGER | 0 or 1 |
+| progress | TEXT | Not Started, In Progress, etc. |
+| approval_status | TEXT | |
+| assign_to | TEXT | IDIR of assignee |
+| crm_ticket_reference | TEXT | |
+| date_created | INTEGER | Unix timestamp |
+| date_modified | INTEGER | Unix timestamp |
+| created_by | TEXT | |
+| modified_by | TEXT | |
+
+### courses_changes_categories
+
+Predefined categories for change requests.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| category | TEXT | Unique name |
+| guidance | TEXT | Help text for the category |
+| active | INTEGER | 1 = active |
+| sort_order | INTEGER | |
+
+### courses_changes_comments
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| changeid | TEXT | FK to courses_changes, cascade delete |
+| comment | TEXT | |
+| created_by | TEXT | |
+| created_at | INTEGER | Unix timestamp |
+
+### courses_changes_timeline
+
+Field-level change history.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| changeid | TEXT | FK to courses_changes, cascade delete |
+| field | TEXT | |
+| previous_value | TEXT | |
+| new_value | TEXT | |
+| changed_by | TEXT | |
+| changed_at | INTEGER | Unix timestamp |
+
+### courses_changes_links
+
+URLs associated with change requests.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| changeid | TEXT | FK to courses_changes, cascade delete |
+| url | TEXT | |
+| description | TEXT | |
+| created_at | INTEGER | Unix timestamp |
+
+### courses_changes_files
+
+File attachments on change requests.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| changeid | TEXT | FK to courses_changes, cascade delete |
+| filename | TEXT | Stored filename |
+| original_filename | TEXT | Original upload name |
+| uploaded_at | INTEGER | Unix timestamp |
+| uploaded_by | TEXT | |
+
+---
+
+## Resource Reviews
+
+### resource_reviews
+
+Learning resource alignment reviews against BCPS learning principles.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| review_id | TEXT | **PK** (REV-...) |
+| status | TEXT | Draft, Completed (CHECK) |
+| created_at | TEXT | |
+| created_by | TEXT | |
+| updated_at | TEXT | |
+| updated_by | TEXT | |
+| resource_type | TEXT | |
+| course_id | TEXT | FK to courses (optional) |
+| resource_name | TEXT | |
+| resource_owner | TEXT | |
+| delivery_method | TEXT | |
+| duration | TEXT | |
+| audience | TEXT | |
+| topic | TEXT | |
+| learning_outcomes | TEXT | |
+| notes | TEXT | |
+| measurable_outcomes | TEXT | |
+| organizational_baseline | TEXT | |
+| learning_metric | TEXT | |
+| support_changing_skills | TEXT | |
+| principle_learner_centre | TEXT | Yes, No, Yes & No (CHECK) |
+| principle_learner_centre_support | TEXT | |
+| principle_business_priority | TEXT | Yes, No, Yes & No (CHECK) |
+| principle_business_priority_support | TEXT | |
+| principle_available_jit | TEXT | Yes, No, Yes & No (CHECK) |
+| principle_available_jit_support | TEXT | |
+| principle_empower_growth | TEXT | Yes, No, Yes & No (CHECK) |
+| principle_empower_growth_support | TEXT | |
+| principle_promote_connectedness | TEXT | Yes, No, Yes & No (CHECK) |
+| principle_promote_connectedness_support | TEXT | |
+| principle_anchor_content | TEXT | Yes, No, Yes & No (CHECK) |
+| principle_anchor_content_support | TEXT | |
+| principle_encourage_reflection | TEXT | Yes, No, Yes & No (CHECK) |
+| principle_encourage_reflection_support | TEXT | |
+| principle_overall_percent | INTEGER | 25, 50, 75, 100 (CHECK) |
+| meets_accessibility | TEXT | Yes, No (CHECK) |
+| meets_accessibility_detail | TEXT | |
+| missing_content | TEXT | Yes, No (CHECK) |
+| missing_content_detail | TEXT | |
+| reduces_risk | TEXT | Yes, No (CHECK) |
+| reduces_risk_detail | TEXT | |
+| significant_reach | TEXT | Yes, No (CHECK) |
+| significant_reach_detail | TEXT | |
+| recommended_updates | TEXT | Critical Updates, If Time Allows (CHECK) |
+| recommended_updates_detail | TEXT | |
+| uncompleted_update_risk | TEXT | |
+| resource_redirect | TEXT | Yes, No (CHECK) |
+| resource_redirect_detail | TEXT | |
+
+---
+
+## Saved Queries
+
+### saved_queries
+
+Superadmin SQL query editor with parameterized execution.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| name | TEXT | |
+| description | TEXT | |
+| sql_text | TEXT | SELECT-only SQL with {param} placeholders |
+| parameters_json | TEXT | JSON array of parameter definitions |
+| created_by | TEXT | |
+| updated_by | TEXT | |
+| created_at | TEXT | |
+| updated_at | TEXT | |
+
+---
+
+## API Tokens
+
+### api_tokens
+
+Bearer tokens for programmatic API access. Stored as SHA-256 hashes.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| token_hash | TEXT | SHA-256 hash of plaintext token (UNIQUE) |
+| idir | TEXT | FK to people(IDIR) |
+| name | TEXT | User-friendly token name |
+| created_at | DATETIME | |
+| last_used_at | DATETIME | Updated on each API request |
+| expires_at | DATETIME | Optional expiry |
+| rate_limit | INTEGER | Requests per minute (default 60) |
+
+### api_rate_limits
+
+Sliding-window rate limiting for API tokens.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| token_id | INTEGER | FK to api_tokens(id), cascade delete |
+| window_start | DATETIME | |
+| request_count | INTEGER | Default 1 |
+
+**PK:** (token_id, window_start)
+
+---
+
+## Sync & Audit
+
+### sync_runs
+
+Execution log for ELM data sync operations.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| sync_id | INTEGER | **PK** (auto) |
+| started_at | DATETIME | |
+| completed_at | DATETIME | |
+| status | TEXT | running, completed, error |
+| feed_courses_processed | INTEGER | |
+| database_courses_checked | INTEGER | |
+| new_courses | INTEGER | |
+| updated_courses | INTEGER | |
+| reactivated_courses | INTEGER | |
+| unchanged_courses | INTEGER | |
+| removed_from_hub | INTEGER | |
+| error_message | TEXT | |
+| log_file_path | TEXT | |
+| created_at | DATETIME | |
+
+### course_changes
+
+Field-level change log from sync operations (distinct from courses_changes).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| change_id | INTEGER | **PK** (auto) |
+| sync_id | INTEGER | FK to sync_runs |
+| course_id | TEXT | FK to courses |
+| elm_course_id | TEXT | |
+| course_name | TEXT | |
+| change_type | TEXT | new, updated, reactivated, removed |
+| field_name | TEXT | |
+| old_value | TEXT | |
+| new_value | TEXT | |
+| change_reason | TEXT | |
+| created_at | DATETIME | |
+
+### audit_log
+
+Automatic change tracking via SQLite triggers on all business tables.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| event_type | TEXT | e.g., people.updated, courses.inserted |
+| entity_type | TEXT | Table name |
+| entity_id | TEXT | Primary key of changed row |
+| action | TEXT | insert, update, delete |
+| actor | TEXT | IDIR of user or "cli"/"system" |
+| ip_address | TEXT | |
+| changes_json | TEXT | JSON diff for updates (old/new values) |
+| context_json | TEXT | Full row snapshot for inserts/deletes |
+| created_at | TEXT | |
+
+**Triggers exist on:** people, venues, courses, classes, topics, audiences, delivery_methods, teams, partners, partner_contacts, development_partners, courses_changes, resource_reviews, saved_queries
+
+---
+
+## Email
+
+### email_templates
+
+Editable email notification templates with placeholder tokens.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| slug | TEXT | Unique identifier |
+| event_trigger | TEXT | e.g., partner.requested |
+| name | TEXT | |
+| description | TEXT | |
+| subject | TEXT | Supports {{placeholder}} tokens |
+| body_html | TEXT | |
+| body_text | TEXT | |
+| recipient_type | TEXT | function, submitter, dynamic, superusers (CHECK) |
+| recipient_function_id | INTEGER | FK to functions(id) |
+| from_email | TEXT | Default: LearningHUB.Notification@gov.bc.ca |
+| is_active | INTEGER | 1 = active |
+| created_at | DATETIME | |
+| updated_at | DATETIME | |
+
+### email_log
+
+Audit trail of every email send attempt.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| template_id | INTEGER | FK to email_templates |
+| template_slug | TEXT | |
+| event_trigger | TEXT | |
+| recipients | TEXT | |
+| subject | TEXT | |
+| body_preview | TEXT | |
+| status | TEXT | sent, failed, skipped (CHECK) |
+| ches_tx_id | TEXT | CHES transaction ID |
+| error_message | TEXT | |
+| context_json | TEXT | |
+| sent_by | TEXT | |
+| sent_at | DATETIME | |
+
+---
+
+## Access Control
+
+### access_requests
+
+User onboarding access requests.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| idir | TEXT | Unique — one request per IDIR |
+| name | TEXT | |
+| email | TEXT | |
+| title | TEXT | |
+| phone | TEXT | |
+| department | TEXT | |
+| division | TEXT | |
+| branch | TEXT | |
+| api_response_json | TEXT | Demographic API response stored for reference |
+| status | TEXT | Pending, Approved, Denied (CHECK) |
+| reviewed_by | TEXT | |
+| reviewed_at | TEXT | |
+| created_at | TEXT | |
+
+### app_settings
+
+Key-value store for application settings. Values ending in `_encrypted` are encrypted with libsodium.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| key | TEXT | **PK** |
+| value | TEXT | Plaintext or encrypted (base64 nonce+ciphertext) |
+
+---
+
+## Reference Tables
+
+### platforms
+
+Learning platforms (from JSON seed data).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | TEXT | **PK** |
+| name | TEXT | |
+| link | TEXT | |
+
+---
+
+## Full-Text Search
+
+### courses_fts (FTS5 Virtual Table)
+
+Full-text search index for courses. Auto-maintained by triggers on the courses table.
+
+**Indexed columns:** CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Keywords, Prerequisites
+
+**Triggers:** courses_fts_insert (AFTER INSERT), courses_fts_update (AFTER UPDATE), courses_fts_delete (AFTER DELETE)
+
+---
+
+## Separate Databases
+
+### newsletters.db
+
+Newsletter and campaign management (separate database to avoid lock contention).
+
+**Tables:** newsletters, subscriptions, subscription_history, email_campaigns, email_queue, newsletter_templates, last_sync
+
+See `includes/newsletter_db.php` for connection.
+
+### learning_inventory.db
+
+Production /Learning folder inventory (separate database for scanner writes).
+
+**Tables:** files, deletion_queue, scan_runs, summary_by_extension, summary_by_folder, summary_by_modified_year, summary_by_accessed_year
+
+See `includes/learning_inventory_db.php` for connection.

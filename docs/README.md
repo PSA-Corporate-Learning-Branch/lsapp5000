@@ -15,6 +15,7 @@ LSApp Course Management System documentation.
 | [Logging Architecture](logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), overlap analysis, rationale |
 | [Learning Inventory](learning-inventory.md) | Developers, admins | Production /Learning folder inventory, file browser, soft-delete pipeline, scanner setup |
 | [Saved Queries](saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
+| [Database Schema](schema.md) | Developers | Complete schema reference: all tables, columns, relationships, and separate databases |
 | [API Reference](api.md) | Developers | REST API: 22 endpoints, authentication, pagination, filtering, examples |
 
 ## Assessments and Reports
