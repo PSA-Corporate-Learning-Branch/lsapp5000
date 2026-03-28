@@ -2,6 +2,7 @@
 
 **Date:** 2026-03-27
 **Context:** Meeting follow-up from Jeff's Intro to Facilitation scenario, process doc review, and system audit
+**Follow-up:** [Implementation results and process doc alignment analysis](course-change-process-followup.md)
 
 ## Current State
 
