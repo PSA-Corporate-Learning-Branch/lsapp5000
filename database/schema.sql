@@ -1753,3 +1753,35 @@ CREATE TRIGGER audit_saved_queries_del AFTER DELETE ON saved_queries BEGIN
         json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description,
                      'sql_text', OLD.sql_text, 'created_by', OLD.created_by));
 END;
+
+-- api_tokens (security-sensitive: track creation and revocation)
+CREATE TRIGGER audit_api_tokens_ins AFTER INSERT ON api_tokens BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('api_tokens.inserted', 'api_tokens', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'idir', NEW.idir, 'name', NEW.name,
+            'expires_at', NEW.expires_at, 'rate_limit', NEW.rate_limit));
+END;
+CREATE TRIGGER audit_api_tokens_del AFTER DELETE ON api_tokens BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('api_tokens.deleted', 'api_tokens', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'idir', OLD.idir, 'name', OLD.name));
+END;
+
+-- platforms (reference data)
+CREATE TRIGGER audit_platforms_ins AFTER INSERT ON platforms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('platforms.inserted', 'platforms', NEW.id, 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'link', NEW.link));
+END;
+CREATE TRIGGER audit_platforms_upd AFTER UPDATE ON platforms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('platforms.updated', 'platforms', NEW.id, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'link', OLD.link),
+            json_object('id', NEW.id, 'name', NEW.name, 'link', NEW.link)));
+END;
+CREATE TRIGGER audit_platforms_del AFTER DELETE ON platforms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('platforms.deleted', 'platforms', OLD.id, 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name, 'link', OLD.link));
+END;
