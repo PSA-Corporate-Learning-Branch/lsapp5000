@@ -85,6 +85,9 @@ include __DIR__ . '/../includes/header.php';
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/ches-email.php">CHES Email</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/github.php">GitHub</a>
+                    </li>
                 </ul>
                 <hr>
                 <a href="<?= $base ?>/settings/" class="btn btn-sm btn-outline-secondary w-100">

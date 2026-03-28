@@ -259,6 +259,7 @@ function initializeStorageDirectories(): array
         'uploads' => UPLOADS_DIR,
         'uploads_course_changes' => UPLOADS_DIR . 'course-changes' . DIRECTORY_SEPARATOR,
         'uploads_profile_images' => UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR,
+        'cache_github' => STORAGE_DIR . 'cache' . DIRECTORY_SEPARATOR . 'github' . DIRECTORY_SEPARATOR,
     ];
 
     $results = [];

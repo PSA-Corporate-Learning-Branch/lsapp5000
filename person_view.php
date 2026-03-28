@@ -278,6 +278,15 @@ require_once 'includes/header.php';
                         </dd>
                         <?php endif; ?>
 
+                        <?php if (!empty($person['github_handle'])) : ?>
+                        <dt class="col-sm-4">GitHub</dt>
+                        <dd class="col-sm-8">
+                            <a href="https://github.com/<?= htmlspecialchars($person['github_handle']) ?>" target="_blank" rel="noopener">
+                                <i class="bi bi-github me-1" aria-hidden="true"></i>@<?= htmlspecialchars($person['github_handle']) ?>
+                            </a>
+                        </dd>
+                        <?php endif; ?>
+
                         <?php if (!empty($person['Status'])) : ?>
                         <dt class="col-sm-4">Status</dt>
                         <dd class="col-sm-8">

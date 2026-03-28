@@ -29,7 +29,8 @@ CREATE TABLE people (
     first_name TEXT,
     last_name TEXT,
     GUID TEXT,
-    profile_image TEXT
+    profile_image TEXT,
+    github_handle TEXT
 );
 
 -- Venues table
@@ -181,6 +182,7 @@ CREATE TABLE courses (
     HubIncludePersist TEXT,
     HubPersistMessage TEXT,
     HubIncludePersistState TEXT,
+    repository_url TEXT,
     FOREIGN KEY (LearningHubPartner) REFERENCES partners(id),
     FOREIGN KEY (topic_id) REFERENCES topics(id),
     FOREIGN KEY (audience_id) REFERENCES audiences(id),
@@ -906,7 +908,8 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'iStore', NEW.iStore, 'kepler', NEW.kepler,
             'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
             'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
-            'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image));
+            'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
+            'github_handle', NEW.github_handle));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -918,14 +921,16 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'iStore', OLD.iStore, 'kepler', OLD.kepler,
                 'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
                 'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
-                'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image),
+                'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
+                'github_handle', OLD.github_handle),
             json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
                 'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
                 'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
                 'iStore', NEW.iStore, 'kepler', NEW.kepler,
                 'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
                 'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
-                'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image)));
+                'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
+                'github_handle', NEW.github_handle)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -936,7 +941,8 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'iStore', OLD.iStore, 'kepler', OLD.kepler,
             'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
             'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
-            'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image));
+            'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
+            'github_handle', OLD.github_handle));
 END;
 
 -- venues
@@ -1005,7 +1011,8 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'HubExpirationDate', NEW.HubExpirationDate, 'OpenAccessOptin', NEW.OpenAccessOptin,
                 'HubIncludeSync', NEW.HubIncludeSync, 'HubIncludePersist', NEW.HubIncludePersist,
                 'HubPersistMessage', NEW.HubPersistMessage,
-                'HubIncludePersistState', NEW.HubIncludePersistState)));
+                'HubIncludePersistState', NEW.HubIncludePersistState,
+                'repository_url', NEW.repository_url)));
 END;
 CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1038,7 +1045,8 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'HubExpirationDate', OLD.HubExpirationDate, 'OpenAccessOptin', OLD.OpenAccessOptin,
                     'HubIncludeSync', OLD.HubIncludeSync, 'HubIncludePersist', OLD.HubIncludePersist,
                     'HubPersistMessage', OLD.HubPersistMessage,
-                    'HubIncludePersistState', OLD.HubIncludePersistState)),
+                    'HubIncludePersistState', OLD.HubIncludePersistState,
+                    'repository_url', OLD.repository_url)),
             json_patch(json_patch(
                 json_object('CourseID', NEW.CourseID, 'Status', NEW.Status, 'CourseName', NEW.CourseName,
                     'CourseShort', NEW.CourseShort, 'ItemCode', NEW.ItemCode, 'ClassTimes', NEW.ClassTimes,
@@ -1066,7 +1074,8 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'HubExpirationDate', NEW.HubExpirationDate, 'OpenAccessOptin', NEW.OpenAccessOptin,
                     'HubIncludeSync', NEW.HubIncludeSync, 'HubIncludePersist', NEW.HubIncludePersist,
                     'HubPersistMessage', NEW.HubPersistMessage,
-                    'HubIncludePersistState', NEW.HubIncludePersistState))));
+                    'HubIncludePersistState', NEW.HubIncludePersistState,
+                    'repository_url', NEW.repository_url))));
 END;
 CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1098,7 +1107,8 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'HubExpirationDate', OLD.HubExpirationDate, 'OpenAccessOptin', OLD.OpenAccessOptin,
                 'HubIncludeSync', OLD.HubIncludeSync, 'HubIncludePersist', OLD.HubIncludePersist,
                 'HubPersistMessage', OLD.HubPersistMessage,
-                'HubIncludePersistState', OLD.HubIncludePersistState)));
+                'HubIncludePersistState', OLD.HubIncludePersistState,
+                'repository_url', OLD.repository_url)));
 END;
 
 -- classes (split json_object into batches via json_patch to stay under 100-arg limit)

@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $title = sanitizeText($_POST['title'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
     $pronouns = sanitizeText($_POST['pronouns'] ?? '');
+    $githubHandle = trim($_POST['github_handle'] ?? '');
     $status = $_POST['status'] ?? 'Active';
     $role = $_POST['role'] ?? '';
     $director = sanitizeText($_POST['director'] ?? '');
@@ -174,7 +175,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sql = "UPDATE people SET Name = :name, preferred_name = :preferred_name,
                         Email = :email, Title = :title,
                         Phone = :phone, Pronouns = :pronouns,
-                        profile_image = :profile_image";
+                        profile_image = :profile_image,
+                        github_handle = :github_handle";
             $params = [
                 ':idir' => $idir,
                 ':name' => $name,
@@ -184,6 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':phone' => $phone,
                 ':pronouns' => $pronouns,
                 ':profile_image' => $newProfileImage,
+                ':github_handle' => $githubHandle ?: null,
             ];
 
             if (isSuperUser()) {
@@ -202,6 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Update session cache so header shows new photo immediately
             if (isset($_SESSION['user_data']) && ($_SESSION['user_idir'] ?? '') === $idir) {
                 $_SESSION['user_data']['profile_image'] = $newProfileImage;
+                $_SESSION['user_data']['github_handle'] = $githubHandle ?: null;
             }
 
             $_SESSION['settings_message'] = 'Profile updated.';
@@ -348,6 +352,17 @@ $base = APP_BASE_PATH;
                             <label for="pronouns" class="form-label">Pronouns</label>
                             <input type="text" class="form-control" id="pronouns" name="pronouns"
                                    value="<?= htmlspecialchars($person['Pronouns'] ?? '') ?>">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="github_handle" class="form-label">GitHub</label>
+                            <div class="input-group">
+                                <span class="input-group-text">@</span>
+                                <input type="text" class="form-control" id="github_handle" name="github_handle"
+                                       value="<?= htmlspecialchars($person['github_handle'] ?? '') ?>"
+                                       placeholder="username">
+                            </div>
+                            <div class="form-text">Your GitHub username. Shown on your profile with a link to your GitHub page.</div>
                         </div>
 
                         <?php if (isSuperUser()) : ?>

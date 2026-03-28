@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/Parsedown.php';
+require_once __DIR__ . '/includes/github_client.php';
 
 requireAuth();
 
@@ -165,6 +166,15 @@ if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
 
 // Determine the display platform name
 $platformDisplay = $course['platform_name'] ?? $course['Platform'] ?? null;
+
+// Fetch GitHub repo stats if repository_url is set
+$repoStats = null;
+if (!empty($course['repository_url'])) {
+    $repoParts = parseGitHubRepoUrl($course['repository_url']);
+    if ($repoParts) {
+        $repoStats = getCachedRepoStats($repoParts['owner'], $repoParts['repo']);
+    }
+}
 
 $page_title = $course['CourseName'];
 include 'includes/header.php';
@@ -478,6 +488,47 @@ include 'includes/header.php';
                 <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">Request Change</a>
                 <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
             </div>
+
+            <!-- Repository -->
+            <?php if (!empty($course['repository_url'])) : ?>
+            <div class="card mb-3">
+                <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-github" aria-hidden="true"></i> Repository</h2></div>
+                <div class="card-body">
+                    <?php if ($repoStats) : ?>
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <a href="<?= htmlspecialchars($repoStats['html_url']) ?>" target="_blank" rel="noopener" class="fw-semibold text-decoration-none">
+                                    <?= htmlspecialchars($repoStats['full_name']) ?>
+                                </a>
+                                <?php if ($repoStats['visibility'] !== 'public') : ?>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($repoStats['visibility']) ?></span>
+                                <?php endif; ?>
+                                <?php if ($repoStats['description']) : ?>
+                                    <div class="text-body-secondary small mt-1"><?= htmlspecialchars($repoStats['description']) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="d-flex gap-3 small text-body-secondary">
+                            <?php if ($repoStats['language']) : ?>
+                                <span><i class="bi bi-circle-fill" style="font-size: 0.5rem;" aria-hidden="true"></i> <?= htmlspecialchars($repoStats['language']) ?></span>
+                            <?php endif; ?>
+                            <span><i class="bi bi-star" aria-hidden="true"></i> <?= number_format($repoStats['stargazers_count']) ?></span>
+                            <span><i class="bi bi-diagram-2" aria-hidden="true"></i> <?= number_format($repoStats['forks_count']) ?></span>
+                            <?php if ($repoStats['open_issues_count']) : ?>
+                                <span><i class="bi bi-circle-half" aria-hidden="true"></i> <?= number_format($repoStats['open_issues_count']) ?> issues</span>
+                            <?php endif; ?>
+                            <?php if ($repoStats['pushed_at']) : ?>
+                                <span>Updated <?= date('M j, Y', strtotime($repoStats['pushed_at'])) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    <?php else : ?>
+                        <a href="<?= htmlspecialchars($course['repository_url']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-github" aria-hidden="true"></i> View Repository
+                        </a>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endif; ?>
 
             <!-- Description -->
             <?php if ($course['CourseDescription']) : ?>

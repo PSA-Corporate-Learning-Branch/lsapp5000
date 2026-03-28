@@ -40,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $registrationLink = trim($_POST['registration_link'] ?? '');
     $courseNotes = sanitizeText($_POST['course_notes'] ?? '');
     $evaluationsLink = trim($_POST['evaluations_link'] ?? '');
+    $repositoryUrl = trim($_POST['repository_url'] ?? '');
     $color = trim($_POST['color'] ?? '');
 
     // Validation
@@ -117,6 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         RegistrationLink = :registration_link,
                         CourseNotes = :course_notes,
                         EvaluationsLink = :evaluations_link,
+                        repository_url = :repository_url,
                         Color = :color,
                         Modified = datetime('now')
                     WHERE CourseID = :course_id
@@ -149,6 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':registration_link' => $registrationLink ?: null,
                     ':course_notes' => $courseNotes ?: null,
                     ':evaluations_link' => $evaluationsLink ?: null,
+                    ':repository_url' => $repositoryUrl ?: null,
                     ':color' => $color ?: null,
                     ':course_id' => $courseId
                 ]);
@@ -162,13 +165,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         topic_id, audience_id, delivery_method_id, Topics, Audience, Method,
                         Prerequisites, Keywords, Category, Platform, MinEnroll, MaxEnroll, ClassDays,
                         StartTime, EndTime, Featured, HUBInclude, RegistrationLink, CourseNotes,
-                        EvaluationsLink, Color, Requested, Modified
+                        EvaluationsLink, repository_url, Color, Requested, Modified
                     ) VALUES (
                         :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id, :topics, :audience, :method,
                         :prerequisites, :keywords, :category, :platform, :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, :featured, :hub_include, :registration_link, :course_notes,
-                        :evaluations_link, :color, datetime('now'), datetime('now')
+                        :evaluations_link, :repository_url, :color, datetime('now'), datetime('now')
                     )
                 ");
 
@@ -200,6 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':registration_link' => $registrationLink ?: null,
                     ':course_notes' => $courseNotes ?: null,
                     ':evaluations_link' => $evaluationsLink ?: null,
+                    ':repository_url' => $repositoryUrl ?: null,
                     ':color' => $color ?: null
                 ]);
 
@@ -630,10 +634,18 @@ include 'includes/header.php';
                                     
                                     <div class="mb-3">
                                         <label for="evaluations_link" class="form-label">Evaluations Link</label>
-                                        <input type="url" class="form-control" id="evaluations_link" name="evaluations_link" 
+                                        <input type="url" class="form-control" id="evaluations_link" name="evaluations_link"
                                                value="<?= htmlspecialchars($course['EvaluationsLink'] ?? '') ?>">
                                     </div>
-                                    
+
+                                    <div class="mb-3">
+                                        <label for="repository_url" class="form-label"><i class="bi bi-github" aria-hidden="true"></i> Repository</label>
+                                        <input type="url" class="form-control" id="repository_url" name="repository_url"
+                                               value="<?= htmlspecialchars($course['repository_url'] ?? '') ?>"
+                                               placeholder="https://github.com/org/repo">
+                                        <div class="form-text">GitHub repository for course materials or eLearning source code.</div>
+                                    </div>
+
                                     <div class="mb-0">
                                         <label for="color" class="form-label">Course Color</label>
                                         <input type="color" class="form-control form-control-color" id="color" name="color" 

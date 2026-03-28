@@ -16,6 +16,9 @@ $chesHasSecret = getAppSetting('ches_client_secret_encrypted') !== null;
 $chesTokenEndpoint = getAppSetting('ches_token_endpoint') ?? '';
 $chesConfigured = $chesClientId && $chesHasSecret && $chesTokenEndpoint;
 
+$githubHasToken = getAppSetting('github_api_token_encrypted') !== null;
+$githubOrg = getAppSetting('github_org') ?? '';
+
 $page_title = 'Settings';
 include __DIR__ . '/../includes/header.php';
 $base = APP_BASE_PATH;
@@ -31,6 +34,9 @@ $base = APP_BASE_PATH;
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/ches-email.php">CHES Email</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/github.php">GitHub</a>
                     </li>
                 </ul>
             </div>
@@ -96,6 +102,32 @@ $base = APP_BASE_PATH;
                             </div>
                             <div class="card-footer">
                                 <a href="<?= $base ?>/settings/ches-email.php" class="btn btn-sm btn-outline-primary">
+                                    Configure
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- GitHub Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-github"></i> GitHub</h2>
+                                <p class="card-text text-body-secondary">
+                                    GitHub API for repository stats and profile linking.
+                                </p>
+                                <div class="mb-3">
+                                    <?php if ($githubHasToken) : ?>
+                                        <span class="badge bg-success">Configured</span>
+                                        <?php if ($githubOrg) : ?>
+                                            <span class="text-body-secondary small ms-1"><?= htmlspecialchars($githubOrg) ?></span>
+                                        <?php endif; ?>
+                                    <?php else : ?>
+                                        <span class="badge bg-secondary">Not Configured</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/github.php" class="btn btn-sm btn-outline-primary">
                                     Configure
                                 </a>
                             </div>
