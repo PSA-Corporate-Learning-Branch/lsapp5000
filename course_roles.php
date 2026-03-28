@@ -19,17 +19,53 @@ $base = APP_BASE_PATH;
 $search = trim($_GET['search'] ?? '');
 $selectedRole = trim($_GET['role'] ?? '');
 $selectedPerson = trim($_GET['person'] ?? '');
+$showUnassigned = !empty($_GET['unassigned']);
 $sort = $_GET['sort'] ?? 'name';
 
 // All distinct roles
 $rolesStmt = $db->query("
-    SELECT DISTINCT cp.Role, COUNT(DISTINCT cp.IDIR) AS people_count, COUNT(DISTINCT cp.CourseID) AS course_count
+    SELECT cp.Role,
+           COUNT(DISTINCT cp.IDIR) AS people_count,
+           COUNT(DISTINCT cp.CourseID) AS course_count,
+           COUNT(DISTINCT CASE WHEN c.Status = 'Active' THEN cp.CourseID END) AS active_count,
+           COUNT(DISTINCT CASE WHEN c.Status != 'Active' THEN cp.CourseID END) AS inactive_count
     FROM courses_people cp
     JOIN people p ON p.IDIR = cp.IDIR
+    JOIN courses c ON c.CourseID = cp.CourseID
     GROUP BY cp.Role
     ORDER BY cp.Role
 ");
 $allRoles = $rolesStmt->fetchAll();
+
+// Count courses with no assignment for each role
+$unassignedByRole = [];
+foreach ($allRoles as $r) {
+    $uStmt = $db->prepare("
+        SELECT COUNT(CASE WHEN c.Status = 'Active' THEN 1 END) AS active,
+               COUNT(CASE WHEN c.Status != 'Active' THEN 1 END) AS inactive
+        FROM courses c
+        LEFT JOIN courses_people cp ON cp.CourseID = c.CourseID AND cp.Role = ?
+        WHERE cp.CourseID IS NULL
+    ");
+    $uStmt->execute([$r['Role']]);
+    $unassignedByRole[$r['Role']] = $uStmt->fetch();
+}
+
+// ── Unassigned courses for a role ─────────────────────────────────────
+
+$unassignedCourses = [];
+if ($showUnassigned && $selectedRole) {
+    $statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active';
+    $ucStmt = $db->prepare("
+        SELECT c.CourseID, c.CourseName, c.Status
+        FROM courses c
+        LEFT JOIN courses_people cp ON cp.CourseID = c.CourseID AND cp.Role = ?
+        WHERE cp.CourseID IS NULL AND c.Status = ?
+        ORDER BY c.CourseName
+    ");
+    $ucStmt->execute([$selectedRole, $statusFilter]);
+    $unassignedCourses = $ucStmt->fetchAll();
+}
 
 // ── Drill-down: person → their courses in the selected role ──────────
 
@@ -66,83 +102,25 @@ if ($selectedRole && !$selectedPerson) {
 
     $whereClause = implode(' AND ', $conditions);
 
-    // Most-recent-per-course logic: for each person, count only courses
-    // where they are the current holder of this role (most recent Date)
     $orderBy = match ($sort) {
-        'courses' => 'current_course_count DESC, p.Name ASC',
+        'courses' => 'course_count DESC, p.Name ASC',
         default => 'p.Name ASC',
     };
 
     $rpStmt = $db->prepare("
         SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Email, p.Title, p.Status,
-               COUNT(DISTINCT cp.CourseID) AS total_assignments,
-               SUM(CASE WHEN cp.is_current = 1 THEN 1 ELSE 0 END) AS current_course_count
+               COUNT(DISTINCT cp.CourseID) AS course_count,
+               SUM(CASE WHEN c.Status = 'Active' THEN 1 ELSE 0 END) AS active_courses,
+               SUM(CASE WHEN c.Status != 'Active' OR c.Status IS NULL THEN 1 ELSE 0 END) AS inactive_courses
         FROM courses_people cp
         JOIN people p ON p.IDIR = cp.IDIR
-        LEFT JOIN (
-            SELECT CourseID, Role, MAX(Date) AS max_date
-            FROM courses_people
-            GROUP BY CourseID, Role
-        ) latest ON latest.CourseID = cp.CourseID AND latest.Role = cp.Role AND latest.max_date = cp.Date
+        JOIN courses c ON c.CourseID = cp.CourseID
         WHERE $whereClause
         GROUP BY p.IDIR
         ORDER BY $orderBy
     ");
-    // The subquery approach is complex; let's simplify with a post-processing approach
-    $rpStmt = null;
-
-    // Simpler approach: get all assignments for this role, then compute current in PHP
-    $rpStmt = $db->prepare("
-        SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Email, p.Title, p.Status,
-               cp.CourseID, cp.Date
-        FROM courses_people cp
-        JOIN people p ON p.IDIR = cp.IDIR
-        WHERE $whereClause
-        ORDER BY cp.CourseID, cp.Date DESC
-    ");
     $rpStmt->execute($params);
-    $allAssignments = $rpStmt->fetchAll();
-
-    // Determine current holder per course (most recent Date wins)
-    $currentByCourse = [];
-    foreach ($allAssignments as $row) {
-        $cid = $row['CourseID'];
-        if (!isset($currentByCourse[$cid])) {
-            $currentByCourse[$cid] = $row['IDIR'];
-        }
-    }
-
-    // Aggregate per person
-    $peopleMap = [];
-    foreach ($allAssignments as $row) {
-        $idir = $row['IDIR'];
-        if (!isset($peopleMap[$idir])) {
-            $peopleMap[$idir] = [
-                'IDIR' => $idir,
-                'Name' => $row['Name'],
-                'preferred_name' => $row['preferred_name'],
-                'last_name' => $row['last_name'],
-                'Email' => $row['Email'],
-                'Title' => $row['Title'],
-                'Status' => $row['Status'],
-                'current_courses' => 0,
-                'previous_courses' => 0,
-            ];
-        }
-        if ($currentByCourse[$row['CourseID']] === $idir) {
-            $peopleMap[$idir]['current_courses']++;
-        } else {
-            $peopleMap[$idir]['previous_courses']++;
-        }
-    }
-
-    // Sort
-    $rolePeople = array_values($peopleMap);
-    if ($sort === 'courses') {
-        usort($rolePeople, fn($a, $b) => $b['current_courses'] <=> $a['current_courses'] ?: strcmp($a['Name'], $b['Name']));
-    } else {
-        usort($rolePeople, fn($a, $b) => strcmp(displayName($a), displayName($b)));
-    }
+    $rolePeople = $rpStmt->fetchAll();
 }
 
 $page_title = 'Course Team Roles';
@@ -193,7 +171,10 @@ include 'includes/header.php';
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="course_roles.php">Course Team Roles</a></li>
                     <?php if ($selectedRole) : ?>
-                        <?php if ($selectedPerson) : ?>
+                        <?php if ($showUnassigned) : ?>
+                            <li class="breadcrumb-item"><a href="?role=<?= urlencode($selectedRole) ?>"><?= htmlspecialchars(ucfirst($selectedRole)) ?></a></li>
+                            <li class="breadcrumb-item active" aria-current="page">Unassigned</li>
+                        <?php elseif ($selectedPerson) : ?>
                             <li class="breadcrumb-item"><a href="?role=<?= urlencode($selectedRole) ?>"><?= htmlspecialchars(ucfirst($selectedRole)) ?></a></li>
                             <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($personName) ?></li>
                         <?php else : ?>
@@ -203,7 +184,54 @@ include 'includes/header.php';
                 </ol>
             </nav>
 
-            <?php if ($selectedPerson && $selectedRole) : ?>
+            <?php if ($showUnassigned && $selectedRole) : ?>
+            <!-- ═══════════════════════════════════════════════════════ -->
+            <!-- UNASSIGNED: Courses without this role                  -->
+            <!-- ═══════════════════════════════════════════════════════ -->
+
+            <?php $statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active'; ?>
+            <h1 class="mb-1">Courses Without a <?= htmlspecialchars(ucfirst($selectedRole)) ?></h1>
+            <p class="text-body-secondary mb-3"><?= count($unassignedCourses) ?> <?= htmlspecialchars(strtolower($statusFilter)) ?> course<?= count($unassignedCourses) !== 1 ? 's' : '' ?> with no <?= htmlspecialchars($selectedRole) ?> assigned.</p>
+
+            <div class="btn-group btn-group-sm mb-4">
+                <a href="?role=<?= urlencode($selectedRole) ?>&unassigned=1&status=Active"
+                   class="btn <?= $statusFilter === 'Active' ? 'btn-primary' : 'btn-outline-primary' ?>">Active</a>
+                <a href="?role=<?= urlencode($selectedRole) ?>&unassigned=1&status=Inactive"
+                   class="btn <?= $statusFilter === 'Inactive' ? 'btn-primary' : 'btn-outline-primary' ?>">Inactive</a>
+            </div>
+
+            <?php if (empty($unassignedCourses)) : ?>
+                <p class="text-body-secondary">All <?= htmlspecialchars(strtolower($statusFilter)) ?> courses have a <?= htmlspecialchars($selectedRole) ?> assigned.</p>
+            <?php else : ?>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Course</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($unassignedCourses as $uc) : ?>
+                                <tr>
+                                    <td><a href="course.php?id=<?= urlencode($uc['CourseID']) ?>"><?= htmlspecialchars($uc['CourseName']) ?></a></td>
+                                    <td>
+                                        <?php
+                                        $csClass = match ($uc['Status']) {
+                                            'Active' => 'bg-success-subtle text-success-emphasis',
+                                            default => 'bg-secondary-subtle text-secondary-emphasis',
+                                        };
+                                        ?>
+                                        <span class="badge <?= $csClass ?>"><?= htmlspecialchars($uc['Status']) ?></span>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+
+            <?php elseif ($selectedPerson && $selectedRole) : ?>
             <!-- ═══════════════════════════════════════════════════════ -->
             <!-- DRILL-DOWN: Person's courses for this role             -->
             <!-- ═══════════════════════════════════════════════════════ -->
@@ -264,6 +292,17 @@ include 'includes/header.php';
             <h1 class="mb-1"><?= htmlspecialchars(ucfirst($selectedRole)) ?>s</h1>
             <p class="text-body-secondary mb-4">People currently assigned to courses in this role.</p>
 
+            <?php
+            $unassigned = $unassignedByRole[$selectedRole] ?? null;
+            $unassignedActive = (int)($unassigned['active'] ?? 0);
+            $unassignedInactive = (int)($unassigned['inactive'] ?? 0);
+            if ($unassignedActive > 0) : ?>
+            <div class="alert bg-warning-subtle border-warning-subtle mb-4">
+                <a href="?role=<?= urlencode($selectedRole) ?>&unassigned=1" class="alert-link">
+                    <strong><?= $unassignedActive ?></strong> active course<?= $unassignedActive !== 1 ? 's' : '' ?> do not have a <?= htmlspecialchars($selectedRole) ?> assigned</a><?= $unassignedInactive > 0 ? " ($unassignedInactive inactive also unassigned)" : '' ?>.
+            </div>
+            <?php endif; ?>
+
                 <?php if (empty($rolePeople)) : ?>
                 <p class="text-body-secondary">No people found for this role.</p>
                 <?php else : ?>
@@ -273,8 +312,8 @@ include 'includes/header.php';
                             <tr>
                                 <th>Name</th>
                                 <th>Title</th>
-                                <th>Current Courses</th>
-                                <th>Previous</th>
+                                <th>Active</th>
+                                <th>Inactive</th>
                                 <th></th>
                             </tr>
                         </thead>
@@ -293,10 +332,10 @@ include 'includes/header.php';
                                     </td>
                                     <td class="text-body-secondary"><?= htmlspecialchars($rp['Title'] ?? '') ?></td>
                                     <td>
-                                        <span class="fw-semibold"><?= (int)$rp['current_courses'] ?></span>
+                                        <span class="fw-semibold"><?= (int)$rp['active_courses'] ?></span>
                                     </td>
                                     <td class="text-body-secondary">
-                                        <?= (int)$rp['previous_courses'] ?: '' ?>
+                                        <?= (int)$rp['inactive_courses'] ?: '' ?>
                                     </td>
                                     <td>
                                         <a href="person_view.php?id=<?= urlencode($rp['IDIR']) ?>" class="btn btn-sm btn-outline-secondary">Profile</a>
@@ -320,21 +359,38 @@ include 'includes/header.php';
             <div class="row">
                 <?php foreach ($allRoles as $r) : ?>
                     <div class="col-md-4 mb-3">
-                        <a href="?role=<?= urlencode($r['Role']) ?>" class="card text-decoration-none h-100">
+                        <div class="card h-100">
                             <div class="card-body">
-                                <h2 class="h5 mb-2"><?= htmlspecialchars(ucfirst($r['Role'])) ?></h2>
+                                <h2 class="h5 mb-2"><a href="?role=<?= urlencode($r['Role']) ?>" class="text-decoration-none"><?= htmlspecialchars(ucfirst($r['Role'])) ?></a></h2>
                                 <div class="d-flex gap-4">
                                     <div>
                                         <span class="fs-3 fw-bold"><?= (int)$r['people_count'] ?></span>
                                         <span class="text-body-secondary small d-block">people</span>
                                     </div>
                                     <div>
-                                        <span class="fs-3 fw-bold"><?= (int)$r['course_count'] ?></span>
-                                        <span class="text-body-secondary small d-block">courses</span>
+                                        <span class="fs-3 fw-bold"><?= (int)$r['active_count'] ?></span>
+                                        <span class="text-body-secondary small d-block">active courses</span>
                                     </div>
+                                    <?php if ((int)$r['inactive_count'] > 0) : ?>
+                                    <div>
+                                        <span class="fs-3 fw-bold text-body-secondary"><?= (int)$r['inactive_count'] ?></span>
+                                        <span class="text-body-secondary small d-block">inactive</span>
+                                    </div>
+                                    <?php endif; ?>
                                 </div>
+                                <?php
+                                $unassigned = $unassignedByRole[$r['Role']] ?? null;
+                                $unassignedActive = (int)($unassigned['active'] ?? 0);
+                                if ($unassignedActive > 0) : ?>
+                                <p class="mt-2 mb-0 small">
+                                    <a href="?role=<?= urlencode($r['Role']) ?>&unassigned=1" class="text-warning-emphasis text-decoration-none">
+                                        <i class="bi bi-exclamation-triangle"></i>
+                                        <?= $unassignedActive ?> active course<?= $unassignedActive !== 1 ? 's' : '' ?> without a <?= htmlspecialchars($r['Role']) ?>
+                                    </a>
+                                </p>
+                                <?php endif; ?>
                             </div>
-                        </a>
+                        </div>
                     </div>
                 <?php endforeach; ?>
             </div>
