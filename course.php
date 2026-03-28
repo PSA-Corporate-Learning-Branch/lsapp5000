@@ -603,13 +603,13 @@ include 'includes/header.php';
                         <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Opted In</span>
                     <?php endif; ?>
                 </div>
-                <div class="small text-body-secondary mt-1">
-                    <?php if ($openAccess) : ?>
-                        <i class="bi bi-unlock me-1" aria-hidden="true"></i>Available without IDIR authentication
-                    <?php else : ?>
-                        <i class="bi bi-lock me-1" aria-hidden="true"></i>Requires IDIR authentication
-                    <?php endif; ?>
-                </div>
+                <?php if ($openAccess && $course['CourseNameSlug']) : ?>
+                    <div class="small mt-1">
+                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['CourseNameSlug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
+                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View on LearningHUB
+                        </a>
+                    </div>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
 
