@@ -79,6 +79,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
             exit;
         }
+    } elseif ($action === 'add_team_member') {
+        $memberIdir = trim($_POST['member_idir'] ?? '');
+        $memberRole = sanitizeText($_POST['member_role'] ?? '');
+        if ($memberIdir && $memberRole) {
+            // Check person exists
+            $personCheck = $db->prepare("SELECT IDIR FROM people WHERE IDIR = ?");
+            $personCheck->execute([$memberIdir]);
+            if ($personCheck->fetchColumn()) {
+                $stmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, IDIR, Role, Date) VALUES (?, ?, ?, date('now'))");
+                $stmt->execute([$courseId, $memberIdir, $memberRole]);
+                $_SESSION['course_flash'] = htmlspecialchars($memberRole) . ' added.';
+                $_SESSION['course_flash_type'] = 'success';
+            } else {
+                $_SESSION['course_flash'] = 'Person not found.';
+                $_SESSION['course_flash_type'] = 'danger';
+            }
+            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
+            exit;
+        }
+    } elseif ($action === 'remove_team_member') {
+        $memberIdir = trim($_POST['member_idir'] ?? '');
+        $memberRole = trim($_POST['member_role'] ?? '');
+        $memberDate = trim($_POST['member_date'] ?? '');
+        if ($memberIdir && $memberRole) {
+            $stmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?");
+            $stmt->execute([$courseId, $memberIdir, $memberRole, $memberDate]);
+            $_SESSION['course_flash'] = 'Team member removed.';
+            $_SESSION['course_flash_type'] = 'warning';
+            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
+            exit;
+        }
     } elseif ($action === 'delete_link') {
         $linkId = (int)($_POST['link_id'] ?? 0);
         if ($linkId) {
@@ -353,19 +384,113 @@ include 'includes/header.php';
             </table>
             <?php endif; ?>
 
-            <!-- Ownership & History -->
-            <?php if ($course['CourseOwner'] || $course['Responsibility'] || $course['Developer'] || $course['ServiceLine'] || $course['Requested'] || $course['RequestedBy']) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Ownership</h2>
+            <!-- Course Team -->
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2" id="team">Course Team</h2>
+            <?php
+            // Get ALL people for this course (current and historical)
+            $allTeamStmt = $db->prepare("
+                SELECT cp.Role, cp.IDIR, cp.Date, p.Name, p.Email, p.preferred_name, p.last_name
+                FROM courses_people cp
+                JOIN people p ON cp.IDIR = p.IDIR
+                WHERE cp.CourseID = ?
+                ORDER BY cp.Role, cp.Date DESC
+            ");
+            $allTeamStmt->execute([$courseId]);
+            $allTeamMembers = $allTeamStmt->fetchAll();
+
+            // Group by role, first entry per role is "current"
+            $teamByRole = [];
+            foreach ($allTeamMembers as $m) {
+                $teamByRole[$m['Role']][] = $m;
+            }
+            ?>
+
+            <?php if (!empty($teamByRole)) : ?>
+                <?php foreach ($teamByRole as $role => $members) :
+                    $current = $members[0];
+                    $previous = array_slice($members, 1);
+                    ?>
+                    <div class="mb-2 pb-2 border-bottom">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
+                                <a href="<?= $base ?>/person_view.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
+                                <div class="small text-body-secondary">
+                                    Since <?= htmlspecialchars($current['Date']) ?>
+                                    <?php if ($current['Email']) : ?>
+                                        &middot; <a href="mailto:<?= htmlspecialchars($current['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($current['Email']) ?></a>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <?php if (isSuperUser()) : ?>
+                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="remove_team_member">
+                                    <input type="hidden" name="member_idir" value="<?= htmlspecialchars($current['IDIR']) ?>">
+                                    <input type="hidden" name="member_role" value="<?= htmlspecialchars($current['Role']) ?>">
+                                    <input type="hidden" name="member_date" value="<?= htmlspecialchars($current['Date']) ?>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!empty($previous)) : ?>
+                            <details class="mt-1">
+                                <summary class="text-body-tertiary small">Previous (<?= count($previous) ?>)</summary>
+                                <?php foreach ($previous as $prev) : ?>
+                                    <div class="small text-body-secondary ms-3">
+                                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
+                                        <span class="text-body-tertiary"><?= htmlspecialchars($prev['Date']) ?></span>
+                                    </div>
+                                <?php endforeach; ?>
+                            </details>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            <?php else : ?>
+                <p class="text-body-secondary small">No team members assigned.</p>
+            <?php endif; ?>
+
+            <details class="mb-3">
+                <summary class="btn btn-sm btn-outline-success w-100">Add team member</summary>
+                <div class="p-2 mt-2 border rounded">
+                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="add_team_member">
+                        <div class="mb-2">
+                            <input type="text" name="member_idir" class="form-control form-control-sm" placeholder="IDIR" required
+                                   list="people-list">
+                            <datalist id="people-list">
+                                <?php
+                                $pplList = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll();
+                                foreach ($pplList as $p) : ?>
+                                    <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars($p['Name']) ?></option>
+                                <?php endforeach; ?>
+                            </datalist>
+                        </div>
+                        <div class="mb-2">
+                            <input type="text" name="member_role" class="form-control form-control-sm" placeholder="Role (e.g. Course Steward, Developer, Facilitator)" required
+                                   list="role-list">
+                            <datalist id="role-list">
+                                <option value="Course Steward">
+                                <option value="Developer">
+                                <option value="Facilitator">
+                                <option value="Instructor">
+                                <option value="Subject Matter Expert">
+                                <option value="Program Lead">
+                            </datalist>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-success w-100">Add</button>
+                    </form>
+                </div>
+            </details>
+
+            <!-- History & Metadata -->
+            <?php if ($course['Responsibility'] || $course['ServiceLine'] || $course['Requested'] || $course['RequestedBy'] || $course['EffectiveDate'] || $course['Modified']) : ?>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
             <table class="table table-sm table-borderless mb-0">
                 <tbody>
-                    <?php if ($course['CourseOwner']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Steward</th><td class="small"><?= htmlspecialchars($course['CourseOwner']) ?></td></tr>
-                    <?php endif; ?>
                     <?php if ($course['Responsibility']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Responsibility</th><td class="small"><?= htmlspecialchars($course['Responsibility']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['Developer']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Developer</th><td class="small"><?= htmlspecialchars($course['Developer']) ?></td></tr>
+                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Responsibility</th><td class="small"><?= htmlspecialchars($course['Responsibility']) ?></td></tr>
                     <?php endif; ?>
                     <?php if ($course['ServiceLine']) : ?>
                         <tr><th scope="row" class="text-body-secondary ps-0">Service Line</th><td class="small"><?= htmlspecialchars($course['ServiceLine']) ?></td></tr>
@@ -402,44 +527,6 @@ include 'includes/header.php';
                     <?php endif; ?>
                 </tbody>
             </table>
-            <?php endif; ?>
-
-            <!-- Course Team -->
-            <?php if (count($currentPeople) > 0) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team</h2>
-                <?php foreach ($currentPeople as $role => $person) : ?>
-                <div class="<?= $role !== array_key_first($currentPeople) ? 'mt-2 pt-2 border-top' : '' ?>">
-                    <div class="text-body-secondary fw-semibold"><?= htmlspecialchars($role) ?></div>
-                    <div>
-                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($person['Name']) ?></a>
-                        <?php if ($person['Date']) : ?>
-                            <small class="text-body-secondary">(<?= htmlspecialchars($person['Date']) ?>)</small>
-                        <?php endif; ?>
-                    </div>
-                    <?php if ($person['Email']) : ?>
-                        <div><a href="mailto:<?= htmlspecialchars($person['Email']) ?>" class="small text-decoration-none"><?= htmlspecialchars($person['Email']) ?></a></div>
-                    <?php endif; ?>
-                </div>
-                <?php endforeach; ?>
-
-                <?php if (!empty($previousPeople)) : ?>
-                <details class="mt-2 pt-2 border-top">
-                    <summary class="text-body-secondary">Previous Team Members</summary>
-                    <div class="mt-1">
-                        <?php foreach ($previousPeople as $role => $rolePeople) : ?>
-                            <div class="text-body-secondary fw-semibold mt-1"><?= htmlspecialchars($role) ?></div>
-                            <?php foreach ($rolePeople as $person) : ?>
-                                <div class="small">
-                                    <a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars($person['Name']) ?></a>
-                                    <?php if ($person['Date']) : ?>
-                                        <span class="text-body-secondary">(<?= htmlspecialchars($person['Date']) ?>)</span>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php endforeach; ?>
-                    </div>
-                </details>
-                <?php endif; ?>
             <?php endif; ?>
 
             <!-- Partners -->
