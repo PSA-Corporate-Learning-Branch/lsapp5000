@@ -123,28 +123,51 @@ The email notification system ensures stakeholders are informed. The audit log c
 
 The new `legacy_content_folder` field on courses links each course to its content in the inventory, creating a bridge between the curriculum we manage and the files we serve. This is how we move from "a folder full of stuff" to "a governed content library."
 
-## Step 6: Review and Test KeplerLMS
+## Step 6: Review and Test KeplerLMS — Toward Turning Moodle Off
 
-**The vision:** LSApp manages the operational layer: courses, people, change requests, partners, analytics. Moodle manages the delivery layer: enrolments, content presentation, completion tracking. These are different concerns that should be different systems. But they need to be coordinated, and they need a shared identity.
+**The context:** Today we depend on three separate systems to do the work of one. LSApp manages operational concerns: the course catalog, people, change requests, partners, analytics. Moodle handles course delivery: enrolments, content presentation, completion tracking. WordPress powers the LearningHUB: the public-facing course catalog. Each system has its own database, its own authentication model, its own maintenance burden, and its own failure modes. Data flows between them through manual processes, fragile sync scripts, and institutional memory.
 
-KeplerLMS is the name for the integrated platform: LSApp's operational management layer combined with Moodle's delivery capabilities, presented as a unified service. This is not a rewrite. It is a naming and integration decision that acknowledges what we've built and where it's going.
+Moodle, in particular, is the heaviest dependency and the most fragile. Our development challenges assessment documents the structural problems: source of truth ambiguity between Git and Moodle production, instructional designers editing content directly in production without traceability, proprietary authoring tools embedded inside an LMS with conflicting runtime assumptions, and a system that implicitly encourages risk. Running Moodle on OpenShift would require a complex high-availability deployment: six or more containers, MariaDB, Redis, persistent volume claims, and nine GitHub workflows. It is an enormous infrastructure commitment for a platform we primarily use as a delivery shell for content authored elsewhere.
 
-**What this means in practice:** Course creation in LSApp provisions the corresponding Moodle course shell. Change requests in LSApp trigger content deployments to Moodle from GitHub. Enrolment data flows through documented, monitored pathways. The operational and delivery layers are distinct but connected, with LSApp as the control plane.
+**The opportunity:** KeplerLMS already exists. It is a lightweight, purpose-built learning management system built by the same team, on the same technology stack (PHP, SQLite, Bootstrap 5.3), running on the same server. It was designed from the ground up to solve the specific problems that Moodle creates for us:
+
+| Moodle Problem | KeplerLMS Solution |
+|---|---|
+| Source of truth ambiguity (Git vs. production) | Git is the only editing path. No production edits. Content syncs from GitHub repos to the `/learning/` folder. |
+| No enforced deployment process | Course content is versioned in GitHub and deployed through documented pipelines. |
+| Proprietary tool runtime mismatch | SCORM 1.2 and H5P content run standalone. KeplerLMS provides API shims for completion tracking without injecting itself into the content's runtime. |
+| Complex HA infrastructure | Single PHP application, one SQLite file, one content folder. No Redis, no MariaDB, no container orchestration needed. |
+| Unclear completion models | Three explicitly defined course models: Simple (self-paced), Advanced (requirements-based), and Cohort (facilitated sessions with attendance tracking). |
+| ELM integration through Moodle plugins | Direct CData API integration. Enrolments flow in, completions flow out. No middleware stack. |
+
+KeplerLMS already supports SCORM 1.2 (Articulate Rise, Storyline, Captivate, and any compliant authoring tool), H5P content via xAPI, cohort management with session attendance, an email queue integrated with CHES, and GitHub-based content sync.
+
+**The strategic proposal** (dated January 2026) documents a phased approach to merging LSApp and KeplerLMS into a single platform:
+
+- **Phase 1: Proof of concept.** Validate KeplerLMS as a Moodle replacement by routing one or two new courses through it instead of Moodle. Same ELM enrolment flow, same learner experience, dramatically simpler infrastructure.
+- **Phase 2: Expand course delivery.** Route all new course development to KeplerLMS. Moodle continues serving existing courses but receives no new content.
+- **Phase 3: LSApp integration.** Merge LSApp's rich course metadata (50+ fields per course), partner management, change request system, and operational tooling into KeplerLMS. LSApp becomes KeplerLMS. The course management and course delivery layers are unified in a single application.
+- **Phase 4: WordPress elimination.** Generate static LearningHUB pages directly from the KeplerLMS database. No more WordPress maintenance, no more plugin updates, no more separate hosting. The public catalog becomes a build artifact, not a running application.
+- **Phase 5: Moodle sunset.** Migrate remaining courses from Moodle to KeplerLMS. Keep Moodle in read-only mode for historical completion data access during a transition period. Then turn it off.
+
+**Being able to turn Moodle off** is a strongly desirable outcome. It eliminates our most complex dependency, our most fragile integration point, and our largest infrastructure commitment. It means one platform to maintain, one database to back up, one deployment pipeline to manage, and one system to migrate when the time comes to move to OpenShift. Not every course may be immediately suitable for KeplerLMS delivery, and Moodle may need to remain available for specific use cases during transition. But the direction is clear: every step we take should move us closer to the point where Moodle is a choice, not a necessity.
 
 ## Step 7: Commit to the Platform and Prepare for Transition
 
 **The destination:** The BC Gov Private Cloud (OpenShift) is where modern government applications run. It provides container orchestration, automated scaling, CI/CD pipelines, and the infrastructure standards that come with a platform team behind you. It is where we need to be.
 
-**Why we can't go there today:** The OpenShift migration assessment documents the challenge plainly. Our current environment is a Windows Server with IIS, Active Directory authentication at the server level, a shared filesystem coupling three web properties, and 100 GB of static content that can't be containerized. If we attempted this migration today, we would be containerizing chaos.
+**Why we can't go there today:** The OpenShift migration assessment documents the challenge plainly. Our current environment is a Windows Server 2016 with IIS, Active Directory authentication at the server level, a shared filesystem coupling three web properties, and 100 GB of static content. We currently depend on Moodle (which itself requires a multi-container OpenShift deployment), WordPress (another application stack to containerize), and a dozen undocumented integration points between them. If we attempted this migration today, we would be containerizing chaos.
 
 **Why we can go there after Steps 1 through 6:** Each preceding step removes a migration blocker:
 
 - **Step 1** (GitHub) means content is no longer trapped on a filesystem. It's in repositories that can be pulled into any environment.
-- **Step 2** (delivery models) means we know what patterns our container architecture needs to support, rather than discovering them mid-migration.
+- **Step 2** (delivery models) means we know exactly what patterns our container architecture needs to support, rather than discovering them mid-migration.
 - **Step 3** (guardrails) means processes are documented and enforced, not dependent on server-specific configuration and institutional memory.
 - **Step 4** (LSApp completion) means the management layer is a portable PHP application with a SQLite database (already tested against PostgreSQL migration paths), not a collection of scripts welded to a Windows share.
 - **Step 5** (inventory and cleanup) means the content we migrate is the content we need, not 48 GB of accumulated history including Flash animations from 2012.
-- **Step 6** (KeplerLMS integration) means we have a clear architecture to containerize: an operations layer, a delivery layer, and documented interfaces between them.
+- **Step 6** (KeplerLMS) is the most significant: if we have successfully merged LSApp and KeplerLMS and begun sunsetting Moodle, then what we're migrating to OpenShift is a *single PHP application with a single database and a folder of static content*. Not three applications, three databases, and a web of fragile integrations. The OpenShift deployment becomes straightforward because we did the hard architectural work first.
+
+The contrast is stark. Migrating today's infrastructure to OpenShift means deploying KeplerLMS containers, Moodle containers (PHP, Nginx, cron), MariaDB, Redis, a WordPress instance, shared persistent volumes, and hoping the filesystem coupling that holds everything together survives containerization. Migrating after Step 6 means deploying one PHP container, one database, and a CDN-servable content folder. The difference is the difference between moving a house and moving a suitcase.
 
 The transition to OpenShift is not the starting line. It is the destination that every preceding step is building toward. And when we get there, we arrive with a system that was designed to be migrated, not an accumulation that imploded under the attempt.
 
@@ -154,7 +177,9 @@ The transition to OpenShift is not the starting line. It is the destination that
 
 What makes this plan different from "buy a platform" or "hire a vendor" is that it meets us where we are. We are not waiting for a procurement cycle to deliver salvation. We are not adopting someone else's workflow and hoping it fits. We are studying our own trails, understanding where the traffic goes, and paving them with intention.
 
-LSApp is the tool. The steps are the plan. The OKRIs are the measure of success. And the destination: a stable, documented, governed, portable platform that serves the branch, the public service, and the learners who depend on us, is already taking shape.
+Every piece already exists. LSApp provides the operational backbone. KeplerLMS provides the delivery engine. GitHub provides the version control. The demographic API provides the people data. CHES provides the email infrastructure. CData provides the ELM bridge. The branch OKRIs provide the success criteria. The steps provide the sequence.
+
+The work is not to invent something new. The work is to connect what we have deliberately, document it thoroughly, enforce it consistently, and simplify relentlessly until what remains is a platform that is portable, governable, and sustainable.
 
 The mountain pass is beautiful. Let's make it safe.
 
