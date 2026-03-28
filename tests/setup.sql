@@ -605,7 +605,7 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     courseid TEXT NOT NULL,
     category TEXT NOT NULL,
     description TEXT,
-    scope TEXT CHECK(scope IN ('Minor', 'Moderate', 'Major')),
+    scope TEXT CHECK(scope IN ('Minor', 'Moderate', 'Major', 'Unknown')),
     urgent INTEGER DEFAULT 0,
     progress TEXT DEFAULT 'Not Started',
     approval_status TEXT,

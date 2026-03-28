@@ -181,7 +181,7 @@ include __DIR__ . '/../includes/header.php';
 
                     <?php if ($request['crm_ticket_reference']) : ?>
                         <div class="mb-3">
-                            <strong class="text-body-secondary">CRM Ticket Reference:</strong><br>
+                            <strong class="text-body-secondary">CRM Ticket / Resource Review Reference:</strong><br>
                             <a href="https://rightnow.gov.bc.ca" target="_blank" rel="noopener">
                                 <?= htmlspecialchars($request['crm_ticket_reference']) ?>
                             </a>

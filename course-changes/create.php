@@ -193,7 +193,7 @@ $parsedown->setSafeMode(true);
                     <h1 class="mb-0">Create Change Request</h1>
                 </div>
                 <div class="card-body">
-                    <form action="controller.php" method="post" enctype="multipart/form-data" id="change-request-form">
+                    <form action="review.php" method="post" enctype="multipart/form-data" id="change-request-form">
                         <input type="hidden" name="action" value="create">
                         <input type="hidden" name="category" value="<?= htmlspecialchars($selectedCategory['category']) ?>">
                         <?= csrfField() ?>
@@ -257,7 +257,7 @@ $parsedown->setSafeMode(true);
                                 <div class="form-text">Leave blank if unsure. Unassigned requests are reviewed weekly by leadership.</div>
                             </div>
                             <div class="col-md-6">
-                                <label for="crm_ticket_reference" class="form-label">CRM Ticket Reference</label>
+                                <label for="crm_ticket_reference" class="form-label">CRM Ticket / Resource Review Reference</label>
                                 <input type="text" class="form-control" id="crm_ticket_reference" name="crm_ticket_reference"
                                        placeholder="CRM ticket number">
                                 <div class="form-text">Reference number if this request originated from a support ticket.</div>
@@ -271,8 +271,10 @@ $parsedown->setSafeMode(true);
                                 <option value="Not Required">Not Required</option>
                                 <option value="Pending Approval">Pending Approval</option>
                                 <option value="Approved">Approved</option>
+                                <option value="On Hold">On Hold</option>
+                                <option value="Denied">Denied</option>
                             </select>
-                            <div class="form-text">Set to "Pending Approval" if leadership approval is needed before work begins. Use "Not Required" for minor changes within your scope.</div>
+                            <div class="form-text">Set to "Pending Approval" if leadership approval is needed before work begins. Use "Not Required" for minor changes within your scope. "On Hold" pauses work until further notice.</div>
                         </div>
 
                         <!-- Links Section -->

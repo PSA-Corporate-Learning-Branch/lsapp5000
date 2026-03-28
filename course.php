@@ -111,6 +111,31 @@ $completedChangesStmt = $db->prepare("
 $completedChangesStmt->execute([':courseId' => $courseId]);
 $completedChanges = $completedChangesStmt->fetchAll();
 
+// Course activity timeline — aggregates change request comments, class notes, and audit entries
+$activityStmt = $db->prepare("
+    SELECT 'comment' AS type, ct.changed_at AS timestamp, ct.changed_by AS actor,
+           ct.new_value AS detail, cc.changeid AS ref_id, cc.category AS ref_label
+    FROM courses_changes_timeline ct
+    JOIN courses_changes cc ON ct.changeid = cc.changeid
+    WHERE cc.courseid = :cid1 AND ct.field = 'comment'
+    UNION ALL
+    SELECT 'class_note' AS type, cn.creqID AS timestamp, '' AS actor,
+           cn.Note AS detail, cn.ClassID AS ref_id, 'Class Note' AS ref_label
+    FROM classes_notes cn
+    JOIN classes cl ON cn.ClassID = cl.ClassID
+    WHERE cl.CourseID = :cid2
+    UNION ALL
+    SELECT 'audit' AS type, al.created_at AS timestamp, al.actor AS actor,
+           COALESCE(al.changes_json, al.context_json) AS detail,
+           al.entity_id AS ref_id, al.action AS ref_label
+    FROM audit_log al
+    WHERE al.entity_type = 'courses' AND al.entity_id = :cid3
+    ORDER BY timestamp DESC
+    LIMIT 50
+");
+$activityStmt->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $courseId]);
+$activityTimeline = $activityStmt->fetchAll();
+
 // Sync history for this course
 $syncStmt = $db->prepare("
     SELECT cc.*, sr.started_at as sync_date
@@ -692,6 +717,69 @@ include 'includes/header.php';
                     </div>
                     <div class="card-footer text-end">
                         <a href="<?= $base ?>/sync/history.php?course_id=<?= urlencode($courseId) ?>" class="small">View full sync history</a>
+                    </div>
+                </div>
+            </details>
+            <?php endif; ?>
+
+            <!-- Course Activity Timeline -->
+            <?php if (!empty($activityTimeline)) : ?>
+            <details class="mb-3">
+                <summary class="btn btn-outline-secondary btn-sm">
+                    Activity Timeline (<?= count($activityTimeline) ?> recent)
+                </summary>
+                <div class="card mt-2">
+                    <div class="card-body p-0">
+                        <div class="list-group list-group-flush">
+                            <?php foreach ($activityTimeline as $event) :
+                                $icon = match ($event['type']) {
+                                    'comment' => 'bi-chat-text',
+                                    'class_note' => 'bi-journal-text',
+                                    'audit' => 'bi-shield-check',
+                                    default => 'bi-circle',
+                                };
+                                $label = match ($event['type']) {
+                                    'comment' => 'Comment on ' . htmlspecialchars($event['ref_label'] ?? ''),
+                                    'class_note' => 'Class note',
+                                    'audit' => ucfirst($event['ref_label'] ?? 'change'),
+                                    default => $event['type'],
+                                };
+                                // Parse timestamp — could be unix int or datetime string
+                                $ts = is_numeric($event['timestamp'])
+                                    ? (int)$event['timestamp']
+                                    : strtotime($event['timestamp']);
+                                $detail = $event['detail'] ?? '';
+                                // For audit entries, show a simplified version
+    if ($event['type'] === 'audit' && $detail && $detail[0] === '{') {
+        $changes = json_decode($detail, true);
+        if ($changes) {
+            $fields = array_keys($changes);
+            $detail = 'Changed: ' . implode(', ', array_slice($fields, 0, 5));
+            if (count($fields) > 5) {
+                $detail .= ' +' . (count($fields) - 5) . ' more';
+            }
+        }
+    }
+    ?>
+                                <div class="list-group-item px-3 py-2">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <i class="bi <?= $icon ?> text-body-secondary me-1" aria-hidden="true"></i>
+                                            <strong class="small"><?= $label ?></strong>
+                                            <?php if ($event['actor']) : ?>
+                                                <span class="text-body-secondary small">by <?= htmlspecialchars($event['actor']) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <small class="text-body-secondary text-nowrap"><?= $ts ? date('M j, Y g:ia', $ts) : '' ?></small>
+                                    </div>
+                                    <?php if ($detail && $event['type'] !== 'audit') : ?>
+                                        <div class="small text-body-secondary mt-1"><?= htmlspecialchars(mb_strimwidth($detail, 0, 200, '...')) ?></div>
+                                    <?php elseif ($detail && $event['type'] === 'audit') : ?>
+                                        <div class="small text-body-secondary mt-1"><?= htmlspecialchars($detail) ?></div>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
                 </div>
             </details>

@@ -11,6 +11,23 @@ function generateChangeId()
     return 'CHG' . date('Ymd') . '_' . strtoupper(substr(uniqid(), -6));
 }
 
+/**
+ * Get email addresses of Course Stewards for a given course.
+ * Looks up people linked to the course with Role = 'Course Steward' in courses_people.
+ */
+function getCourseStewardEmails(string $courseId): array
+{
+    global $db;
+    $stmt = $db->prepare("
+        SELECT p.Email FROM courses_people cp
+        JOIN people p ON p.IDIR = cp.IDIR
+        WHERE cp.CourseID = ? AND cp.Role = 'Course Steward'
+          AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
+    ");
+    $stmt->execute([$courseId]);
+    return array_column($stmt->fetchAll(), 'Email');
+}
+
 function addTimelineEntry($changeid, $field, $previousValue, $newValue, $changedBy)
 {
     global $db;
@@ -70,7 +87,7 @@ function processLinks($changeid, $postData, $existingLinks, $changedBy)
     }
 }
 
-function processFiles($changeid, $files, $changedBy)
+function processFiles($changeid, $files, $changedBy, $fromTempDir = false)
 {
     global $db;
     $uploadedFiles = [];
@@ -118,7 +135,8 @@ function processFiles($changeid, $files, $changedBy)
                 $safeFilename = $changeid . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
                 $targetPath = $uploadDir . $safeFilename;
 
-                if (move_uploaded_file($tempFile, $targetPath)) {
+                $moved = $fromTempDir ? rename($tempFile, $targetPath) : move_uploaded_file($tempFile, $targetPath);
+                if ($moved) {
                     $stmt = $db->prepare("
                         INSERT INTO courses_changes_files (changeid, filename, original_filename, uploaded_at, uploaded_by)
                         VALUES (?, ?, ?, ?, ?)
@@ -198,8 +216,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Process links
                 processLinks($changeId, $_POST, [], $changedBy);
 
-                // Process file uploads
-                processFiles($changeId, $_FILES, $changedBy);
+                // Process file uploads (from direct submit or from review page session)
+                if (!empty($_POST['from_review']) && !empty($_SESSION['pending_change_files'])) {
+                    // Files were stored in temp dir by review.php
+                    $sessionFiles = $_SESSION['pending_change_files'];
+                    $reconstructed = ['uploaded_files' => ['name' => [], 'tmp_name' => [], 'size' => [], 'error' => [], 'type' => []]];
+                    foreach ($sessionFiles as $sf) {
+                        if (is_file($sf['tmp_name'])) {
+                            $reconstructed['uploaded_files']['name'][] = $sf['name'];
+                            $reconstructed['uploaded_files']['tmp_name'][] = $sf['tmp_name'];
+                            $reconstructed['uploaded_files']['size'][] = $sf['size'];
+                            $reconstructed['uploaded_files']['error'][] = UPLOAD_ERR_OK;
+                            $reconstructed['uploaded_files']['type'][] = $sf['type'];
+                        }
+                    }
+                    processFiles($changeId, $reconstructed, $changedBy, true);
+                    unset($_SESSION['pending_change_files']);
+                } else {
+                    processFiles($changeId, $_FILES, $changedBy);
+                }
 
                 // Add initial comment if provided
                 if (!empty($_POST['initial_comment'])) {
@@ -209,34 +244,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $db->commit();
 
-                // Send email notifications
-                $courseNameStmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
-                $courseNameStmt->execute([$courseid]);
-                $courseNameForEmail = $courseNameStmt->fetchColumn() ?: $courseid;
+                // Send email notifications (unless skipped via review screen)
+                $skipNotifications = !empty($_POST['skip_notifications']);
 
-                $creatorEmail = $userData['Email'] ?? '';
-                $assigneeEmail = '';
-                if ($assignTo) {
-                    $assigneeStmt = $db->prepare("SELECT Email, Name FROM people WHERE IDIR = ?");
-                    $assigneeStmt->execute([$assignTo]);
-                    $assigneeData = $assigneeStmt->fetch();
-                    $assigneeEmail = $assigneeData['Email'] ?? '';
+                if (!$skipNotifications) {
+                    $courseNameStmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
+                    $courseNameStmt->execute([$courseid]);
+                    $courseNameForEmail = $courseNameStmt->fetchColumn() ?: $courseid;
+
+                    $creatorEmail = $userData['Email'] ?? '';
+                    $assigneeEmail = '';
+                    if ($assignTo) {
+                        $assigneeStmt = $db->prepare("SELECT Email, Name FROM people WHERE IDIR = ?");
+                        $assigneeStmt->execute([$assignTo]);
+                        $assigneeData = $assigneeStmt->fetch();
+                        $assigneeEmail = $assigneeData['Email'] ?? '';
+                    }
+
+                    $emailContext = [
+                        'changeid' => $changeId,
+                        'course_name' => $courseNameForEmail,
+                        'category' => $category,
+                        'description_preview' => mb_substr(strip_tags($description), 0, 200),
+                        'scope' => $scope,
+                        'creator_name' => $changedBy,
+                        'assignee_name' => $assignTo ?: 'Unassigned',
+                        'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId),
+                        'submitter_email' => $creatorEmail,
+                    ];
+
+                    $dynamicRecipients = $assigneeEmail ? [$assigneeEmail] : [];
+
+                    // Auto-include Course Stewards for this course
+                    $stewardEmails = getCourseStewardEmails($courseid);
+                    $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $stewardEmails));
+
+                    // If coming from review page, filter to only checked recipients
+                    if (!empty($_POST['from_review']) && isset($_POST['notify_emails'])) {
+                        $allowedEmails = $_POST['notify_emails'];
+                        // Override dynamic recipients to only include checked ones
+                        $dynamicRecipients = array_intersect($dynamicRecipients, $allowedEmails);
+                    }
+
+                    triggerEmailEvent('course.change.created', $emailContext, $dynamicRecipients);
                 }
 
-                $emailContext = [
-                    'changeid' => $changeId,
-                    'course_name' => $courseNameForEmail,
-                    'category' => $category,
-                    'description_preview' => mb_substr(strip_tags($description), 0, 200),
-                    'scope' => $scope,
-                    'creator_name' => $changedBy,
-                    'assignee_name' => $assignTo ?: 'Unassigned',
-                    'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId),
-                    'submitter_email' => $creatorEmail,
-                ];
-
-                $dynamicRecipients = $assigneeEmail ? [$assigneeEmail] : [];
-                triggerEmailEvent('course.change.created', $emailContext, $dynamicRecipients);
+                // Clean up review session data
+                unset($_SESSION['pending_change_request'], $_SESSION['pending_change_files']);
 
                 $_SESSION['success'] = 'Change request created successfully!';
                 header('Location: view.php?id=' . urlencode($changeId));

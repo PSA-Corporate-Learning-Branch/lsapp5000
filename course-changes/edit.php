@@ -152,7 +152,7 @@ include __DIR__ . '/../includes/header.php';
                                        placeholder="Person responsible for this request">
                             </div>
                             <div class="col-md-6">
-                                <label for="crm_ticket_reference" class="form-label">CRM Ticket Reference</label>
+                                <label for="crm_ticket_reference" class="form-label">CRM Ticket / Resource Review Reference</label>
                                 <input type="text" class="form-control" id="crm_ticket_reference" name="crm_ticket_reference"
                                        value="<?= htmlspecialchars($request['crm_ticket_reference'] ?? '') ?>"
                                        placeholder="CRM ticket number if applicable">
@@ -175,10 +175,11 @@ include __DIR__ . '/../includes/header.php';
                                 <label for="approval_status" class="form-label">Approval Status</label>
                                 <select class="form-select" id="approval_status" name="approval_status">
                                     <option value="">Select approval status...</option>
+                                    <option value="Not Required" <?= ($request['approval_status'] ?? '') === 'Not Required' ? 'selected' : '' ?>>Not Required</option>
                                     <option value="Pending Approval" <?= ($request['approval_status'] ?? '') === 'Pending Approval' ? 'selected' : '' ?>>Pending Approval</option>
                                     <option value="Approved" <?= ($request['approval_status'] ?? '') === 'Approved' ? 'selected' : '' ?>>Approved</option>
-                                    <option value="Rejected" <?= ($request['approval_status'] ?? '') === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
-                                    <option value="Not Required" <?= ($request['approval_status'] ?? '') === 'Not Required' ? 'selected' : '' ?>>Not Required</option>
+                                    <option value="On Hold" <?= ($request['approval_status'] ?? '') === 'On Hold' ? 'selected' : '' ?>>On Hold</option>
+                                    <option value="Denied" <?= in_array($request['approval_status'] ?? '', ['Denied', 'Rejected'], true) ? 'selected' : '' ?>>Denied</option>
                                 </select>
                             </div>
                         </div>
