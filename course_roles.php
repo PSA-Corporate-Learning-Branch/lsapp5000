@@ -189,7 +189,7 @@ include 'includes/header.php';
             <!-- UNASSIGNED: Courses without this role                  -->
             <!-- ═══════════════════════════════════════════════════════ -->
 
-            <?php $statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active'; ?>
+                <?php $statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active'; ?>
             <h1 class="mb-1">Courses Without a <?= htmlspecialchars(ucfirst($selectedRole)) ?></h1>
             <p class="text-body-secondary mb-3"><?= count($unassignedCourses) ?> <?= htmlspecialchars(strtolower($statusFilter)) ?> course<?= count($unassignedCourses) !== 1 ? 's' : '' ?> with no <?= htmlspecialchars($selectedRole) ?> assigned.</p>
 
@@ -200,9 +200,9 @@ include 'includes/header.php';
                    class="btn <?= $statusFilter === 'Inactive' ? 'btn-primary' : 'btn-outline-primary' ?>">Inactive</a>
             </div>
 
-            <?php if (empty($unassignedCourses)) : ?>
+                <?php if (empty($unassignedCourses)) : ?>
                 <p class="text-body-secondary">All <?= htmlspecialchars(strtolower($statusFilter)) ?> courses have a <?= htmlspecialchars($selectedRole) ?> assigned.</p>
-            <?php else : ?>
+                <?php else : ?>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle">
                         <thead>
@@ -221,7 +221,7 @@ include 'includes/header.php';
                                             'Active' => 'bg-success-subtle text-success-emphasis',
                                             default => 'bg-secondary-subtle text-secondary-emphasis',
                                         };
-                                        ?>
+    ?>
                                         <span class="badge <?= $csClass ?>"><?= htmlspecialchars($uc['Status']) ?></span>
                                     </td>
                                 </tr>
@@ -229,7 +229,7 @@ include 'includes/header.php';
                         </tbody>
                     </table>
                 </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <?php elseif ($selectedPerson && $selectedRole) : ?>
             <!-- ═══════════════════════════════════════════════════════ -->
@@ -292,16 +292,16 @@ include 'includes/header.php';
             <h1 class="mb-1"><?= htmlspecialchars(ucfirst($selectedRole)) ?>s</h1>
             <p class="text-body-secondary mb-4">People currently assigned to courses in this role.</p>
 
-            <?php
-            $unassigned = $unassignedByRole[$selectedRole] ?? null;
-            $unassignedActive = (int)($unassigned['active'] ?? 0);
-            $unassignedInactive = (int)($unassigned['inactive'] ?? 0);
-            if ($unassignedActive > 0) : ?>
+                <?php
+                $unassigned = $unassignedByRole[$selectedRole] ?? null;
+                $unassignedActive = (int)($unassigned['active'] ?? 0);
+                $unassignedInactive = (int)($unassigned['inactive'] ?? 0);
+                if ($unassignedActive > 0) : ?>
             <div class="alert bg-warning-subtle border-warning-subtle mb-4">
                 <a href="?role=<?= urlencode($selectedRole) ?>&unassigned=1" class="alert-link">
                     <strong><?= $unassignedActive ?></strong> active course<?= $unassignedActive !== 1 ? 's' : '' ?> do not have a <?= htmlspecialchars($selectedRole) ?> assigned</a><?= $unassignedInactive > 0 ? " ($unassignedInactive inactive also unassigned)" : '' ?>.
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
                 <?php if (empty($rolePeople)) : ?>
                 <p class="text-body-secondary">No people found for this role.</p>
