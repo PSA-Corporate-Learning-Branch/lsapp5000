@@ -217,7 +217,7 @@ include __DIR__ . '/../includes/header.php';
                             <?php foreach ($progressStatuses as $i => $status) :
                                 $isCompleted = $i < $currentProgressIndex;
                                 $isActive = $i === $currentProgressIndex;
-                            ?>
+                                ?>
                             <li class="stepper-step <?= $isCompleted ? 'completed' : '' ?> <?= $isActive ? 'active' : '' ?>"
                                 data-status="<?= htmlspecialchars($status) ?>">
                                 <span class="stepper-circle" aria-hidden="true"><?= $isCompleted ? '&#10003;' : ($i + 1) ?></span>
@@ -228,7 +228,7 @@ include __DIR__ . '/../includes/header.php';
                     </nav>
                     <?php if ($currentProgress !== 'Closed') :
                         $nextStatus = $progressStatuses[$currentProgressIndex + 1] ?? null;
-                    ?>
+                        ?>
                         <?php if ($nextStatus) : ?>
                             <div class="text-center mt-3">
                                 <button class="btn btn-success" id="progress-button"

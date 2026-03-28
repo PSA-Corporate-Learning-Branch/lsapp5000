@@ -487,7 +487,6 @@ include __DIR__ . '/../includes/header.php';
             <!-- STEP 1: CATEGORY                                           -->
             <!-- ═══════════════════════════════════════════════════════════ -->
             <?php if ($step === 1) : ?>
-
                 <div class="card">
                     <div class="card-header">
                         <h2 class="h5 mb-0">What type of change do you need?</h2>
@@ -537,7 +536,6 @@ include __DIR__ . '/../includes/header.php';
             <!-- STEP 2: SCOPE & URGENCY                                    -->
             <!-- ═══════════════════════════════════════════════════════════ -->
             <?php elseif ($step === 2) : ?>
-
                 <div class="card">
                     <div class="card-header">
                         <h2 class="h5 mb-0">How large is this change?</h2>
@@ -602,7 +600,6 @@ include __DIR__ . '/../includes/header.php';
             <!-- STEP 3: DESCRIBE                                           -->
             <!-- ═══════════════════════════════════════════════════════════ -->
             <?php elseif ($step === 3) : ?>
-
                 <div class="card">
                     <div class="card-header">
                         <h2 class="h5 mb-0">Describe the change</h2>
@@ -645,7 +642,6 @@ include __DIR__ . '/../includes/header.php';
             <!-- STEP 4: APPROVAL                                           -->
             <!-- ═══════════════════════════════════════════════════════════ -->
             <?php elseif ($step === 4) : ?>
-
                 <div class="card">
                     <div class="card-header">
                         <h2 class="h5 mb-0">Approval and references</h2>
@@ -708,7 +704,6 @@ include __DIR__ . '/../includes/header.php';
             <!-- STEP 5: ASSIGNMENT                                         -->
             <!-- ═══════════════════════════════════════════════════════════ -->
             <?php elseif ($step === 5) : ?>
-
                 <div class="card">
                     <div class="card-header">
                         <h2 class="h5 mb-0">Assignment</h2>
@@ -746,7 +741,6 @@ include __DIR__ . '/../includes/header.php';
             <!-- STEP 6: LINKS & FILES                                      -->
             <!-- ═══════════════════════════════════════════════════════════ -->
             <?php elseif ($step === 6) : ?>
-
                 <div class="card">
                     <div class="card-header">
                         <h2 class="h5 mb-0">Supporting materials</h2>
@@ -842,7 +836,6 @@ include __DIR__ . '/../includes/header.php';
             <!-- STEP 7: FINAL DIRECTIONS                                   -->
             <!-- ═══════════════════════════════════════════════════════════ -->
             <?php elseif ($step === 7) : ?>
-
                 <div class="card">
                     <div class="card-header">
                         <h2 class="h5 mb-0">Final directions</h2>
@@ -876,7 +869,6 @@ include __DIR__ . '/../includes/header.php';
             <!-- STEP 8: REVIEW & NOTIFY                                    -->
             <!-- ═══════════════════════════════════════════════════════════ -->
             <?php elseif ($step === 8) : ?>
-
                 <!-- Request Summary -->
                 <div class="card mb-4">
                     <div class="card-header">
@@ -1007,9 +999,9 @@ include __DIR__ . '/../includes/header.php';
                                     } else {
                                         $groupLabel = $groupKey;
                                     }
-                                ?>
+                                    ?>
 
-                                <?php if ($isSubmitter || count($emailList) === 1) : ?>
+                                    <?php if ($isSubmitter || count($emailList) === 1) : ?>
                                     <!-- Single recipient — shown inline -->
                                     <div class="mb-3">
                                         <?php $email = $emailList[0]; ?>
@@ -1026,7 +1018,7 @@ include __DIR__ . '/../includes/header.php';
                                             </label>
                                         </div>
                                     </div>
-                                <?php else : ?>
+                                    <?php else : ?>
                                     <!-- Multiple recipients — collapsed -->
                                     <div class="mb-3 p-3 bg-body-tertiary rounded">
                                         <details>
@@ -1053,7 +1045,7 @@ include __DIR__ . '/../includes/header.php';
                                             </div>
                                         </details>
                                     </div>
-                                <?php endif; ?>
+                                    <?php endif; ?>
 
                                 <?php endforeach; ?>
 
