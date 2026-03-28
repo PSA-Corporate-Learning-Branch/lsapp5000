@@ -337,29 +337,6 @@ include 'includes/header.php';
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
 
-            <!-- Course Identity -->
-            <h2 class="h6 text-body-secondary text-uppercase mb-2">Course Identity</h2>
-            <table class="table table-sm table-borderless mb-0">
-                <tbody>
-                    <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Course ID</th><td class="small"><code><?= htmlspecialchars($courseId) ?></code></td></tr>
-                    <?php if ($course['ItemCode']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Item Code</th><td class="small"><?= htmlspecialchars($course['ItemCode']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['ELMCourseID']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">ELM Course ID</th><td class="small"><code><?= htmlspecialchars($course['ELMCourseID']) ?></code></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['CourseNameSlug']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Slug</th><td class="small"><code><?= htmlspecialchars($course['CourseNameSlug']) ?></code></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['Category']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Category</th><td class="small"><?= htmlspecialchars($course['Category']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['Levels']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Level</th><td class="small"><?= htmlspecialchars($course['Levels']) ?></td></tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-
             <!-- Scheduling -->
             <?php if ($course['ClassDays'] || $course['StartTime'] || $course['EndTime'] || $course['MinEnroll'] || $course['MaxEnroll']) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Scheduling</h2>
@@ -484,51 +461,6 @@ include 'includes/header.php';
                 </div>
             </details>
 
-            <!-- History & Metadata -->
-            <?php if ($course['Responsibility'] || $course['ServiceLine'] || $course['Requested'] || $course['RequestedBy'] || $course['EffectiveDate'] || $course['Modified']) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
-            <table class="table table-sm table-borderless mb-0">
-                <tbody>
-                    <?php if ($course['Responsibility']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Responsibility</th><td class="small"><?= htmlspecialchars($course['Responsibility']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['ServiceLine']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Service Line</th><td class="small"><?= htmlspecialchars($course['ServiceLine']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['Requested']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Created</th><td class="small"><?= htmlspecialchars($course['Requested']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['RequestedBy']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Requested By</th><td class="small"><?= htmlspecialchars($course['RequestedBy']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['EffectiveDate']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Effective</th><td class="small"><?= htmlspecialchars($course['EffectiveDate']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['Modified']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Modified</th><td class="small"><?= htmlspecialchars($course['Modified']) ?></td></tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-            <?php endif; ?>
-
-            <!-- Financial -->
-            <?php if ($course['ProjectNumber'] || $course['STOB'] || $course['Reporting']) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Evaluation</h2>
-            <table class="table table-sm table-borderless mb-0">
-                <tbody>
-                    <?php if ($course['ProjectNumber']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Project #</th><td class="small"><?= htmlspecialchars($course['ProjectNumber']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['STOB']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">STOB</th><td class="small"><?= htmlspecialchars($course['STOB']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['Reporting']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Reporting</th><td class="small"><?= htmlspecialchars($course['Reporting']) ?></td></tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-            <?php endif; ?>
-
             <!-- Partners -->
             <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partners</h2>
@@ -549,24 +481,6 @@ include 'includes/header.php';
                     <?php endforeach; ?>
                 </div>
                 <?php endif; ?>
-            <?php endif; ?>
-
-            <!-- Materials -->
-            <?php if ($course['WeShip'] || $course['PreWork'] || $course['PostWork']) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Materials</h2>
-            <table class="table table-sm table-borderless mb-0">
-                <tbody>
-                    <?php if ($course['WeShip']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">We Ship?</th><td class="small"><?= htmlspecialchars($course['WeShip']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['PreWork']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Pre-Work</th><td class="small"><?= htmlspecialchars($course['PreWork']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['PostWork']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Post-Work</th><td class="small"><?= htmlspecialchars($course['PostWork']) ?></td></tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
             <?php endif; ?>
 
             <!-- LearningHUB Settings (admin) -->
@@ -661,6 +575,33 @@ include 'includes/header.php';
                     </form>
                 </div>
             </details>
+            <?php endif; ?>
+
+            <!-- History (at bottom of sidebar) -->
+            <?php if ($course['Responsibility'] || $course['ServiceLine'] || $course['Requested'] || $course['RequestedBy'] || $course['EffectiveDate'] || $course['Modified']) : ?>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
+            <table class="table table-sm table-borderless mb-0">
+                <tbody>
+                    <?php if ($course['Requested']) : ?>
+                        <tr><th scope="row" class="text-body-secondary ps-0" style="width:40%">Created</th><td class="small"><?= htmlspecialchars($course['Requested']) ?></td></tr>
+                    <?php endif; ?>
+                    <?php if ($course['RequestedBy']) : ?>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Requested By</th><td class="small"><?= htmlspecialchars($course['RequestedBy']) ?></td></tr>
+                    <?php endif; ?>
+                    <?php if ($course['EffectiveDate']) : ?>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Effective</th><td class="small"><?= htmlspecialchars($course['EffectiveDate']) ?></td></tr>
+                    <?php endif; ?>
+                    <?php if ($course['Modified']) : ?>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Modified</th><td class="small"><?= htmlspecialchars($course['Modified']) ?></td></tr>
+                    <?php endif; ?>
+                    <?php if ($course['Responsibility']) : ?>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Responsibility</th><td class="small"><?= htmlspecialchars($course['Responsibility']) ?></td></tr>
+                    <?php endif; ?>
+                    <?php if ($course['ServiceLine']) : ?>
+                        <tr><th scope="row" class="text-body-secondary ps-0">Service Line</th><td class="small"><?= htmlspecialchars($course['ServiceLine']) ?></td></tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
             <?php endif; ?>
 
         </div>
