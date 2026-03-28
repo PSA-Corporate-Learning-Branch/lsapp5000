@@ -463,10 +463,9 @@ include 'includes/header.php';
 
             <!-- Partners -->
             <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partners</h2>
                 <?php if ($course['partner_name']) : ?>
-                <div class="p-2 bg-body-secondary rounded mb-2">
-                    <div class="text-body-secondary fw-semibold">LearningHUB Partner</div>
+                <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
+                    <div class="text-body-secondary fw-semibold">Corporate Partner</div>
                     <div class="small">
                         <a href="<?= $base ?>/partners/" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
                     </div>
