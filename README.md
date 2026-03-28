@@ -37,15 +37,19 @@ Full documentation index: **[docs/README.md](docs/README.md)**
 
 | Guide | Description |
 |-------|-------------|
+| [Administrator Guide](docs/administrator-guide.md) | Using the app: courses, classes, people, teams, sync, analytics, newsletters |
 | [Development](docs/development.md) | Container-based dev setup, code quality tools, project structure |
 | [Development (Native)](docs/development-native.md) | Local PHP dev setup without containers |
 | [Deployment](docs/deployment.md) | Container, Windows/IIS, Apache/Nginx deployment |
-| [Administrator Guide](docs/administrator-guide.md) | Using the application, managing courses and change requests |
+| [CI/CD & Tooling](docs/ci-cd.md) | GitHub workflows, accessibility testing, security scanning, screenshots |
+| [API Reference](docs/api.md) | REST API: 22 endpoints, token auth, rate limiting |
+| [Database Schema](docs/schema.md) | All tables, columns, relationships, and separate databases |
+| [People Audit](docs/people-audit.md) | Demographic API sync, automatic team assignment, cron setup |
+| [Migration Runbook](docs/migrations.md) | All 30+ migration scripts with purpose, order, and dependencies |
 | [Email Notifications](docs/email-notifications.md) | CHES email integration, templates, admin UI |
 | [Learning Inventory](docs/learning-inventory.md) | Production /Learning folder inventory and cleanup tools |
 | [Saved Queries](docs/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
-| [API Reference](docs/api.md) | REST API: 22 endpoints, token auth, rate limiting |
-| [Testing](docs/testing.md) | PHPUnit setup, test structure, CI/CD |
+| [Testing](docs/testing.md) | PHPUnit setup, test structure |
 
 Strategic assessments and migration plans are in [docs/assessments/](docs/assessments/).
 

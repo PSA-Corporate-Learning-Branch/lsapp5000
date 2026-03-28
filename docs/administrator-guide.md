@@ -12,13 +12,14 @@ If your account does not exist in the system yet, you will be directed to an onb
 
 ### Dashboard
 
-The dashboard (`/index.php`) provides an overview of:
-- **Teams**: Member counts per team
+The dashboard (`/index.php`) provides an overview of the branch:
+
+- **Teams**: Card for each team showing name, description, member count, and a grid of profile avatars (initials-based, with photos where uploaded). Hovering an avatar shows the person's name and job title. Directors have a star indicator. Each card links to the full team view.
 - **Classes**: Upcoming classes, recent classes, and a 12-month enrolment bar chart
-- **Courses**: Active/inactive counts, topics, delivery methods, audiences
+- **Courses**: Active/inactive counts, upcoming class counts, topics with course counts, delivery methods, audiences
 - **Partners and Platforms**: With course counts
 
-There is also a presentation-style analytics dashboard at `/bythenumbers.php` with scroll-snap slides showing statistics, team breakdowns, enrolment trends, and word clouds for topics, delivery, audiences, partners, and platforms.
+A global search bar on the dashboard searches across courses, people, and classes using full-text search.
 
 ## Course Management
 
@@ -170,12 +171,29 @@ Navigate to **People** to see all instructors and staff.
 ### Person Details
 
 View individual profiles showing:
-- Name and contact information
-- Role (Instructor, Developer, Admin, etc.)
+- Profile photo (or coloured initials avatar)
+- Name, preferred name, and pronouns
+- Job title and classification
+- Team assignment and organizational hierarchy (branch, division, program)
 - Email and phone
-- Associated courses
+- IDIR and GUID (superadmin)
+- Associated courses and classes
+- Open change requests assigned to them
 - Super user status (admin privileges)
 - Last verified date and audit flag (if applicable)
+
+### Profile Photos
+
+People can upload a profile photo from the edit page. The upload process:
+
+1. Select a JPEG, PNG, or WebP image (max 5 MB)
+2. A crop UI appears — drag to reposition, scroll or use the slider to zoom
+3. The visible square area becomes the cropped photo
+4. On save, the photo is automatically resized to 420 x 420 pixels and converted to JPEG
+
+Profile photos appear on the person's profile page (120px), in the navigation bar (24px), on team cards on the dashboard and teams page, and anywhere the person's avatar is shown. People without a photo get a coloured circle with their initials — the colour is consistent per person.
+
+To remove a photo, check "Remove current photo" on the edit page and save.
 
 ### Refreshing a Profile from the Directory
 
@@ -403,84 +421,95 @@ The change request system tracks modifications to courses through a structured w
 
 ## Partners and Platforms
 
-### Learning Hub Partners
+### LearningHUB Partners
 
-View corporate learning partners integrated with the system:
-- Partner name and description
-- Contact information
-- Associated courses
+Navigate to **Partners** to view all learning partners. Each partner page shows:
+- Partner name, description, and website link
+- Employee-facing contact information
+- Admin contacts (superadmin only)
+- All associated courses with status and HUB inclusion flag
+
+Partners are imported from JSON seed data and linked to courses via the course edit page. The partner list is published as part of the JSON feed for the LearningHUB website.
+
+### Development Partners
+
+Development partners (`/partners-development/`) are organizations that develop course content. These are distinct from LearningHUB delivery partners.
+
+- Browse and search development partners with filters for status and type
+- View partner details with contact information and linked courses
+- Create, edit, and delete partners (superadmin)
+- Link partners to courses from the course edit page
+
+Development partners are included in the published JSON feed alongside course data.
 
 ### Platforms
 
-View available learning platforms:
-- PSA Learning System (ELM)
-- Moodle
-- External platforms
+Navigate to the dashboard to see learning platforms with course counts. Platforms include PSA Learning System (ELM), Moodle, and external platforms. Courses are assigned to platforms via the course edit page.
 
 ## Data Synchronization
 
-### Sync Dashboard
+The sync system (`/sync/`) imports course and enrolment data from the Enterprise Learning Management system (ELM/PeopleSoft) and publishes a JSON feed for the LearningHUB website.
 
-The sync dashboard (`/sync/`) manages data imports from external systems.
+### Course Catalog Sync
 
-**Capabilities:**
-- Upload course data files
-- Process and validate imports
-- View sync history
-- Review change logs
+The course sync is a two-step process:
 
-### ELM Course Sync
+**Step 1: Download from ELM.** Run both queries on the ELM system and save the results as CSV files:
+- **GBC_LEARNINGHUB_SYNC2** — course data including status, partner, platform, and LearningHUB fields
+- **GBC_ATWORK_CATALOG_KEYWORDS** — search keywords associated with each course
 
-Synchronize course data with the Enterprise Learning Management system:
-1. Upload the ELM export file
-2. Review matched and new courses
-3. Confirm changes
-4. View sync report
+Links to both queries are provided on the sync dashboard. Choose "CSV Text File" format when downloading.
+
+**Step 2: Upload and Process.** Upload both CSV files on the sync dashboard. The system runs three stages automatically:
+1. **Merge and Filter** — combines the two CSVs, groups keywords by course, maps partner codes, filters to government-accessible courses, normalizes delivery methods
+2. **Sync to Database** — matches courses by ELM Course ID, updates changed fields, inserts new courses, removes courses no longer in the feed from the LearningHUB listing (unless flagged as persistent)
+3. **Publish JSON Feeds** — generates three JSON files for the LearningHUB: course catalog, active partners, and development partners
+
+All changes are logged to a sync log file and recorded in the audit trail.
+
+### Enrolment Number Sync
+
+The enrolment sync updates class enrolment numbers (enrolled, reserved, pending approval, waitlisted, dropped) from a separate ELM query:
+- **GBC_CURRENT_COURSE_INFO** — all upcoming classes with enrolment numbers
+
+Upload the CSV on the Enrolment Sync tab. Classes are matched by Item Code.
 
 ### Sync History
 
-Track all synchronization runs:
-- Date and time
-- Records processed
-- Changes made
-- Errors encountered
+Navigate to **Sync > History** to review all sync runs with date, status, and change counts (new, updated, reactivated, unchanged, removed). Click a run to view its detailed log.
+
+### Manual Processing
+
+The manual processing panel (collapsed by default on the sync dashboard) allows re-running individual stages without re-uploading files — useful for debugging or re-publishing feeds after a data correction.
 
 ## Reports and Data
 
 ### Dashboard Metrics
 
-The dashboard provides real-time counts of:
-- Total courses by status
-- Classes (upcoming and past)
-- Active facilitators
-- Venues by region
+The dashboard provides real-time counts of team membership, active courses, upcoming classes, enrolment trends (12-month bar chart), topics with course counts, delivery methods, audiences, partners, and platforms.
 
-### Database Queries
+### Analytics Dashboard
 
-For advanced reporting, use direct database access:
+The presentation dashboard (`/bythenumbers.php`) provides a full-screen, scroll-snap view designed for sharing in meetings or presentations. Slides include:
 
-```sql
--- Courses by topic
-SELECT Topics, COUNT(*) as count
-FROM courses
-WHERE Status = 'Active'
-GROUP BY Topics;
+- Course and class totals with active/inactive breakdowns
+- Team member counts with initials avatars
+- 12-month enrolment trend chart
+- Word clouds for topics, delivery methods, audiences, partners, and platforms — each term links to the filtered course catalog
 
--- Upcoming classes with enrollment
-SELECT c.CourseName, cl.StartDate, cl.VenueName, cl.Enrolled, cl.MaxEnroll
-FROM classes cl
-JOIN courses c ON cl.CourseID = c.CourseID
-WHERE cl.StartDate >= date('now')
-ORDER BY cl.StartDate;
+Navigate between slides by scrolling or using keyboard arrows.
 
--- Instructors by course count
-SELECT p.Name, COUNT(cp.CourseID) as courses
-FROM people p
-JOIN courses_people cp ON p.IDIR = cp.IDIR
-WHERE cp.Role = 'Instructor'
-GROUP BY p.IDIR
-ORDER BY courses DESC;
-```
+### Saved Queries
+
+Superadmins can create, save, and run SQL queries against the database at `/queries/`. Queries execute against a **read-only** database connection for safety.
+
+- **Create** a query with a name, description, and SQL (only SELECT statements accepted)
+- **Parameters** — use `{param_name}` placeholders in SQL that become form fields at run time. Parameters can be text, date, or dropdown with predefined options.
+- **Run** a query with its parameter form and view results in a table (up to 1,000 rows)
+- **Export** results as CSV
+- **Newsletter attachment** — when composing a newsletter send, a saved query's CSV can be attached to each outgoing email (query runs at send time for fresh data)
+
+For details, see [Saved Queries](saved-queries.md).
 
 ## Best Practices
 
@@ -554,7 +583,7 @@ For technical details, see [Email Notifications](email-notifications.md).
 
 ## Application Settings (Superadmin)
 
-Navigate to **Admin > Settings** to configure system integrations.
+Navigate to **Admin > Settings** (`/settings/`) to configure system integrations. The settings hub links to each configuration area.
 
 ### Demographic API
 
@@ -567,6 +596,17 @@ The token is stored encrypted in the database using libsodium. Encryption requir
 
 **Test Connection** allows you to verify the API is working by looking up a known IDIR.
 
+### CHES Email
+
+The CHES (Common Hosted Email Service) connection is used for sending email notifications. Configuration requires:
+
+1. **Token Endpoint** — the OAuth2 token URL
+2. **API Base URL** — the CHES API base URL
+3. **Client ID** — the OAuth2 client ID
+4. **Client Secret** — stored encrypted
+
+**Test Connection** sends a test email to your address to verify the integration is working. For details on email templates and the notification system, see [Email Notifications](email-notifications.md).
+
 ## Search
 
 The global search (`/search.php`) uses SQLite FTS5 full-text search to find results across courses, people, and classes. Access it from the search bar on the dashboard or by navigating directly. Results are ranked by BM25 relevance.
@@ -577,19 +617,77 @@ Superadmins can manage the three taxonomies — **Topics**, **Audiences**, and *
 
 ## Organizational Functions
 
-The function map (`/function-map.php`) assigns people to organizational functions (e.g., specific operational roles). This is separate from team membership and is used for role-based notifications and reporting.
+The function map (`/function-map.php`) assigns people to operational roles independent of team membership. Functions are grouped by category (e.g., "Sync", "Facilities", "Communications") and each function can have multiple people assigned.
 
-## Development Partners
+- Browse functions by category in the sidebar
+- Assign people to functions using the IDIR lookup
+- Remove assignments
+- Create, edit, and delete function definitions (superadmin)
 
-Development partners (`/partners-development/`) are organizations that develop course content. These are distinct from LearningHUB delivery partners. Each development partner has contact details and can be linked to courses via the course edit page.
+Functions are used for role-based email notifications — when an event triggers an email, the system can route it to everyone assigned to a specific function rather than to named individuals.
 
 ## Audit Log
 
-All database changes are automatically tracked. Superadmins can view the audit log at `/audit/` with filtering by entity type, actor, and date range. The log captures INSERT, UPDATE, and DELETE operations on all business tables.
+All database changes are automatically tracked via SQLite triggers. Navigate to `/audit/` to browse the audit trail.
 
-## Analytics Dashboard
+**Filtering:**
+- **Entity type** — people, courses, classes, teams, partners, etc.
+- **Actor** — who made the change (IDIR)
+- **Date range** — from/to date
 
-The presentation dashboard (`/bythenumbers.php`) provides a scroll-through view of system statistics including course counts, class enrolment trends, team breakdowns, and word clouds for topics, delivery methods, audiences, partners, and platforms. Each term in the word clouds links to its filtered course catalog view.
+Each entry shows:
+- What changed (entity type and ID)
+- Who changed it and from what IP
+- For updates: a JSON diff showing old and new values for each changed field
+- For inserts/deletes: a full snapshot of the row
+
+The audit log is append-only and cannot be modified through the application.
+
+## Kepler Server
+
+The Kepler page (`/kepler.php`) provides reference information for the production KEPLER Windows server:
+
+- Server access details and connection instructions
+- List of people with Kepler access (from the `kepler` flag on people records)
+- List of iStore designees
+- Designee management (add/remove)
+
+## Snowplow Analytics
+
+The Snowplow page (`/snowplow.php`) documents the GDX Analytics integration:
+
+- What Snowplow tracks (page views, events)
+- How to access GDX dashboards
+- JavaScript snippet for implementing tracking on LearningHUB pages
+- Links to BC Government analytics resources
+
+## Video Embedding Guide
+
+The video embedding guide (`/video-embedding-guide.php`) provides step-by-step instructions for:
+
+- Hosting video files on the Kepler server
+- Embedding videos in course content
+- Adding caption/subtitle files (WebVTT format)
+- Setting poster frame images
+- Responsive video containers
+
+## Newsletters
+
+The newsletter system (`/newsletters/`) manages email campaigns with a separate SQLite database to avoid lock contention during sends.
+
+- **Newsletter management** — create newsletters with API credentials for subscriber form sync, toggle active/inactive
+- **Subscriber dashboard** — view, search, add, and remove subscribers. Import from CSV. Track subscription history.
+- **Email campaigns** — compose and send emails with HTML/text body, optional saved query CSV attachment. Campaign monitor shows real-time send progress with pause/resume/cancel.
+- **Subscriber audit** — automated verification of subscriber email addresses against the demographic API. Inactive/terminated employees are automatically unsubscribed. See [People Audit & Team Sync](people-audit.md) for details.
+
+## Service Requests
+
+The requests page (`/requests.php`) routes users to available service request forms based on context:
+
+- **Course change requests** — structured modification requests for existing courses
+- **Class date requests** — bulk insert new class dates for a course
+
+This page is linked from the navigation bar and serves as the entry point for all request workflows.
 
 ## Getting Help
 

@@ -1,0 +1,115 @@
+# Migration & Tools Runbook
+
+All scripts are in the `tools/` directory and are CLI-only (enforced by `runtime_guard.php`).
+
+## Fresh Setup
+
+For a new installation, `scripts/setup.sh` handles everything: creates the database from `database/schema.sql`, imports seed data, and runs the taxonomy normalization. No individual migrations needed.
+
+## Migration Scripts
+
+Migrations are idempotent — safe to run multiple times. Each checks whether its changes already exist before applying them. Run in roughly the order listed below when upgrading an existing database.
+
+### Core Schema Migrations
+
+These add columns and tables to the main database. Order matters where noted.
+
+| Script | Purpose | Dependencies |
+|--------|---------|-------------|
+| `migrate_audit_log.php` | Creates `audit_log` table and triggers on all business tables | Run first — other migrations depend on triggers |
+| `migrate_people_audit_columns.php` | Adds `last_audited_at` and `audit_flag` to people | |
+| `migrate_people_org_columns.php` | Adds `level1_program` and `level2_division` to people | |
+| `migrate_people_jobcode.php` | Adds `jobcode_desc` to people | |
+| `migrate_people_names.php` | Adds `first_name` and `last_name` to people | |
+| `migrate_people_guid.php` | Adds `GUID` to people | |
+| `migrate_people_preferred_name.php` | Adds `preferred_name` to people. Updates people audit triggers. | |
+| `migrate_profile_image.php` | Adds `profile_image` to people. Updates people audit triggers. Creates `storage/uploads/profile-images/`. | |
+| `migrate_team_branches.php` | Adds `level3_branch` and `parent_team_id` to teams, `level3_branch` to people. Populates team branch mappings. | |
+| `migrate_team_description.php` | Adds `description` to teams. Updates teams audit triggers. | |
+| `migrate_taxonomy_descriptions.php` | Adds `description` column to topics, audiences, delivery_methods. Populates baseline descriptions. | |
+| `migrate_taxonomy_triggers.php` | Adds audit triggers for topics, audiences, delivery_methods. | After taxonomy tables exist |
+| `migrate_normalize_lookups.php` | Backfills `topic_id`, `audience_id`, `delivery_method_id` from legacy text columns. | After taxonomy tables are populated |
+| `migrate_update_audit_triggers.php` | Updates audit triggers for people and teams to include newer columns. | Run after all column additions |
+
+### Feature Migrations
+
+Each creates tables for a specific feature. Independent of each other unless noted.
+
+| Script | Purpose | Dependencies |
+|--------|---------|-------------|
+| `migrate_access_requests.php` | Creates `access_requests` table for onboarding. Generates encryption key if missing. | Needs `LSAPP_ENCRYPTION_KEY` env var |
+| `migrate_email_tables.php` | Creates `email_templates` and `email_log` tables. Seeds default templates. | |
+| `migrate_onboarding_email_templates.php` | Seeds additional email templates for onboarding events. | After `migrate_email_tables.php` |
+| `migrate_audit_triggers_categories_timeline.php` | Adds audit triggers for `courses_changes_categories` and timeline tables. | After course changes tables exist |
+| `migrate_resource_reviews.php` | Creates `resource_reviews` table. Imports legacy JSON reviews from `legacy-data/reviews/`. | |
+| `migrate_saved_queries.php` | Creates `saved_queries` table with audit triggers. Adds attachment columns to newsletter DB. | |
+| `migrate_api_tokens.php` | Creates `api_tokens` and `api_rate_limits` tables for API auth. | |
+
+### Separate Database Migrations
+
+These operate on their own SQLite databases, not the main one.
+
+| Script | Purpose | Database |
+|--------|---------|----------|
+| `migrate_newsletter_db.php` | Creates newsletter database schema (newsletters, subscriptions, email_campaigns, email_queue, etc.) | `newsletters.db` |
+| `migrate_newsletter_templates.php` | Adds newsletter email templates and feature images | `newsletters.db` |
+| `migrate_newsletter_type.php` | Adds `type` column to newsletters table | `newsletters.db` |
+| `migrate_newsletter_subscriber_audit.php` | Adds `last_audited_at` and `audit_flag` to subscriptions | `newsletters.db` |
+| `migrate_learning_inventory.php` | Creates learning inventory database (files, scan_runs, summaries) | `learning_inventory.db` |
+| `migrate_learning_inventory_deletion_queue.php` | Adds `deletion_queue` table and `queue_status` column | `learning_inventory.db` |
+
+### Full-Text Search
+
+| Script | Purpose |
+|--------|---------|
+| `setup_fts.php` | Creates `courses_fts` FTS5 virtual table and insert/update/delete triggers. Populates the index from existing courses. |
+
+Run after the courses table is populated. Safe to re-run — drops and recreates the FTS table.
+
+## Data Import Scripts
+
+| Script | Purpose | When to Use |
+|--------|---------|-------------|
+| `clean_and_import.php` | Imports CSV and JSON seed data into an empty database. Called by `setup.sh`. | Fresh setup only |
+| `import_csv_data.php` | Older CSV import script (superseded by `clean_and_import.php`) | Legacy — not normally needed |
+| `import_change_requests.php` | Imports course change requests from JSON files in `legacy-data/` | One-time legacy import |
+| `import_learning_inventory_csv.php` | Seeds the learning inventory database from a PowerShell-generated CSV | Initial learning inventory setup |
+
+## Operational Tools
+
+These run on a schedule or on-demand for ongoing maintenance.
+
+| Script | Purpose | Typical Schedule |
+|--------|---------|-----------------|
+| `people-audit.php` | Syncs people records against demographic API. See [People Audit](people-audit.md). | Daily cron |
+| `newsletter-subscriber-audit.php` | Verifies newsletter subscriber emails against demographic API. | Hourly cron |
+| `learning-folder-scan.php` | Scans production /Learning folder and updates inventory database. | Nightly (Windows Task Scheduler) |
+| `learning-inventory-trash.php` | Moves approved deletion queue items to trash folder. | Daily (Windows Task Scheduler) |
+| `learning-inventory-purge.php` | Permanently deletes files in trash older than N days. | Weekly (Windows Task Scheduler) |
+
+## Utility Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `wipe_database.php` | Drops all data and recreates empty tables. **Destructive** — development/testing only. |
+
+## Running a Migration
+
+All migrations follow the same pattern:
+
+```bash
+cd /path/to/lsapp5000
+php tools/migrate_something.php
+```
+
+Output shows what was created or skipped (if already applied). Example:
+
+```
+Adding profile_image column to people...
+Updating people audit triggers...
+Created directory: storage/uploads/profile-images
+
+Migration complete.
+```
+
+No rollback mechanism — migrations only add columns, tables, and triggers. SQLite `ALTER TABLE ADD COLUMN` is non-destructive. If a migration fails midway, re-running it will skip completed steps and retry the rest.
