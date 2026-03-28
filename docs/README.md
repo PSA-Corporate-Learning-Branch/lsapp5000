@@ -12,6 +12,7 @@ LSApp Course Management System documentation.
 | [Development (Native)](development-native.md) | Developers | Local PHP dev setup without containers |
 | [Testing](testing.md) | Developers | PHPUnit setup, running tests, test structure, CI/CD |
 | [Email Notifications](email-notifications.md) | Developers, admins | CHES email integration, templates, admin UI, adding new events |
+| [People Audit & Team Sync](people-audit.md) | Developers, admins | Demographic API audit, automatic team assignment, subscriber verification, cron setup |
 | [Logging Architecture](logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), overlap analysis, rationale |
 | [Learning Inventory](learning-inventory.md) | Developers, admins | Production /Learning folder inventory, file browser, soft-delete pipeline, scanner setup |
 | [Saved Queries](saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
