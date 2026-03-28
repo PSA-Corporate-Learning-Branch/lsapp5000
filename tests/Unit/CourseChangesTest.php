@@ -203,4 +203,86 @@ class CourseChangesTest extends TestCase
             VALUES ('CHG-FK', 'NONEXISTENT', 'Content Update', 'Minor')
         ");
     }
+
+    public function testCategorySummaryColumn(): void
+    {
+        $columns = $this->db->query("PRAGMA table_info(courses_changes_categories)")->fetchAll();
+        $names = array_column($columns, 'name');
+        $this->assertContains('summary', $names);
+    }
+
+    public function testCategorySummaryStoredAndRetrieved(): void
+    {
+        $this->db->exec("
+            INSERT INTO courses_changes_categories (category, summary, guidance, sort_order)
+            VALUES ('Test Category', 'Short summary', 'Full guidance text', 99)
+        ");
+
+        $stmt = $this->db->prepare("SELECT summary FROM courses_changes_categories WHERE category = ?");
+        $stmt->execute(['Test Category']);
+        $this->assertEquals('Short summary', $stmt->fetchColumn());
+    }
+
+    public function testCategoryAuditTriggerIncludesSummary(): void
+    {
+        $this->db->exec("
+            INSERT INTO courses_changes_categories (category, summary, guidance, sort_order)
+            VALUES ('Audit Test', 'Test summary', 'Test guidance', 50)
+        ");
+
+        $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_changes_categories' ORDER BY id DESC LIMIT 1");
+        $context = json_decode($stmt->fetchColumn(), true);
+
+        $this->assertArrayHasKey('summary', $context);
+        $this->assertEquals('Test summary', $context['summary']);
+    }
+
+    public function testUnknownScopeAccepted(): void
+    {
+        $this->db->exec("
+            INSERT INTO courses_changes (changeid, courseid, category, scope)
+            VALUES ('CHG-UNK', 'COURSE001', 'Content Update', 'Unknown')
+        ");
+
+        $stmt = $this->db->prepare("SELECT scope FROM courses_changes WHERE changeid = ?");
+        $stmt->execute(['CHG-UNK']);
+        $this->assertEquals('Unknown', $stmt->fetchColumn());
+    }
+
+    public function testCourseStewardLookup(): void
+    {
+        // Add a person as Course Steward for a course
+        $this->db->exec("INSERT INTO people (IDIR, Name, Email, Status) VALUES ('steward1', 'Test Steward', 'steward@test.com', 'Active')");
+        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'steward1', 'Course Steward', '2026-01-01')");
+
+        $stmt = $this->db->prepare("
+            SELECT p.Email FROM courses_people cp
+            JOIN people p ON p.IDIR = cp.IDIR
+            WHERE cp.CourseID = ? AND cp.Role = 'Course Steward'
+              AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
+        ");
+        $stmt->execute(['COURSE001']);
+        $emails = array_column($stmt->fetchAll(), 'Email');
+
+        $this->assertContains('steward@test.com', $emails);
+    }
+
+    public function testTimelineEntryForComment(): void
+    {
+        $this->db->exec("
+            INSERT INTO courses_changes (changeid, courseid, category, scope)
+            VALUES ('CHG-TL', 'COURSE001', 'Content Update', 'Minor')
+        ");
+        $this->db->exec("
+            INSERT INTO courses_changes_timeline (changeid, field, new_value, changed_by, changed_at)
+            VALUES ('CHG-TL', 'comment', 'This is a comment', 'testuser', " . time() . ")
+        ");
+
+        $stmt = $this->db->prepare("SELECT * FROM courses_changes_timeline WHERE changeid = ? AND field = 'comment'");
+        $stmt->execute(['CHG-TL']);
+        $entry = $stmt->fetch();
+
+        $this->assertEquals('This is a comment', $entry['new_value']);
+        $this->assertEquals('testuser', $entry['changed_by']);
+    }
 }
