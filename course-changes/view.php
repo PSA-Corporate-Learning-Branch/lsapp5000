@@ -73,9 +73,21 @@ if (!empty($request['category'])) {
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
 
+$base = APP_BASE_PATH;
+$isNewRequest = ($_GET['new'] ?? '') === '1';
+
+// Progress statuses for the timeline
+$progressStatuses = ['Not Started', 'In Progress', 'In Review', 'Ready to Publish', 'Closed'];
+$currentProgress = $request['progress'] ?: 'Not Started';
+$currentProgressIndex = array_search($currentProgress, $progressStatuses);
+if ($currentProgressIndex === false) {
+    $currentProgressIndex = 0;
+}
+
 $page_title = 'Change Request: ' . htmlspecialchars($request['changeid']);
 include __DIR__ . '/../includes/header.php';
 ?>
+<link href="<?= $base ?>/assets/css/stepper.css" rel="stylesheet">
 
 <div class="container-fluid mt-4">
     <nav aria-label="breadcrumb" class="mb-3">
@@ -115,7 +127,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
 
                     <div class="row mb-3">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Scope:</strong><br>
                                 <?php
@@ -132,7 +144,7 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Assigned To:</strong><br>
                                 <?php if ($request['assign_to']) : ?>
@@ -144,31 +156,6 @@ include __DIR__ . '/../includes/header.php';
                                     <span class="text-body-secondary">Unassigned</span>
                                     <button class="btn btn-sm btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
                                         Claim
-                                    </button>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <strong class="text-body-secondary">Progress:</strong><br>
-                                <?php
-                                $statusClass = match ($request['progress']) {
-                                    'In Progress' => 'bg-warning-subtle text-warning-emphasis',
-                                    'In Review' => 'bg-info-subtle text-info-emphasis',
-                                    'Ready to Publish' => 'bg-primary-subtle text-primary-emphasis',
-                                    'Closed' => 'bg-success-subtle text-success-emphasis',
-                                    default => 'bg-secondary-subtle text-body-emphasis'
-                                };
-                                ?>
-                                <span id="progress-badge" class="badge <?= $statusClass ?>">
-                                    <?= htmlspecialchars($request['progress'] ?: 'Not Started') ?>
-                                </span>
-                                <?php if ($request['progress'] !== 'Closed') : ?>
-                                    <button class="btn btn-sm btn-success ms-2" id="progress-button"
-                                            data-changeid="<?= htmlspecialchars($request['changeid']) ?>"
-                                            data-progress="<?= htmlspecialchars($request['progress'] ?: 'Not Started') ?>">
-                                        Mark as In Progress
                                     </button>
                                 <?php endif; ?>
                             </div>
@@ -216,6 +203,42 @@ include __DIR__ . '/../includes/header.php';
                             Edit Request
                         </a>
                     </div>
+                </div>
+            </div>
+
+            <!-- Progress Timeline -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Progress</h2>
+                </div>
+                <div class="card-body">
+                    <nav aria-label="Request progress" class="stepper stepper--readonly">
+                        <ol class="stepper-list" id="progress-stepper">
+                            <?php foreach ($progressStatuses as $i => $status) :
+                                $isCompleted = $i < $currentProgressIndex;
+                                $isActive = $i === $currentProgressIndex;
+                            ?>
+                            <li class="stepper-step <?= $isCompleted ? 'completed' : '' ?> <?= $isActive ? 'active' : '' ?>"
+                                data-status="<?= htmlspecialchars($status) ?>">
+                                <span class="stepper-circle" aria-hidden="true"><?= $isCompleted ? '&#10003;' : ($i + 1) ?></span>
+                                <span class="stepper-label"><?= htmlspecialchars($status) ?></span>
+                            </li>
+                            <?php endforeach; ?>
+                        </ol>
+                    </nav>
+                    <?php if ($currentProgress !== 'Closed') :
+                        $nextStatus = $progressStatuses[$currentProgressIndex + 1] ?? null;
+                    ?>
+                        <?php if ($nextStatus) : ?>
+                            <div class="text-center mt-3">
+                                <button class="btn btn-success" id="progress-button"
+                                        data-changeid="<?= htmlspecialchars($request['changeid']) ?>"
+                                        data-progress="<?= htmlspecialchars($currentProgress) ?>">
+                                    Mark as <?= htmlspecialchars($nextStatus) ?>
+                                </button>
+                            </div>
+                        <?php endif; ?>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -370,68 +393,99 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php if ($isNewRequest) : ?>
+<!-- First-load modal: Bootstrap modals require JS to show — no CSS-only alternative exists -->
+<div class="modal fade" id="newRequestModal" tabindex="-1" aria-labelledby="newRequestModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success-subtle">
+                <h2 class="h5 modal-title" id="newRequestModalLabel"><i class="bi bi-check-circle"></i> Request Submitted</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Thank you for submitting your change request. Here's what happens next:</p>
+                <ul class="mb-3">
+                    <li><strong>Check your email</strong> for confirmation notifications about this request.</li>
+                    <li><strong>Do not reply to notification emails</strong> — they are not monitored for responses.</li>
+                    <li>If you have follow-up questions or updates, use the <strong>comment system</strong> on this page.</li>
+                </ul>
+                <p class="mb-0 text-body-secondary small">The team will review your request and update its progress. You'll be notified of status changes.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Got it</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>new bootstrap.Modal(document.getElementById('newRequestModal')).show();</script>
+<?php endif; ?>
+
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Progress button functionality
-    const progressButton = document.getElementById('progress-button');
-    const progressBadge = document.getElementById('progress-badge');
+    var progressButton = document.getElementById('progress-button');
+
+    var progressMap = {
+        'Not Started': 'In Progress',
+        'In Progress': 'In Review',
+        'In Review': 'Ready to Publish',
+        'Ready to Publish': 'Closed'
+    };
+
+    var statusOrder = ['Not Started', 'In Progress', 'In Review', 'Ready to Publish', 'Closed'];
+
+    function updateProgressStepper(newProgress) {
+        var newIndex = statusOrder.indexOf(newProgress);
+        var steps = document.querySelectorAll('#progress-stepper .stepper-step');
+
+        steps.forEach(function(step, i) {
+            step.classList.remove('completed', 'active');
+            var circle = step.querySelector('.stepper-circle');
+
+            if (i < newIndex) {
+                step.classList.add('completed');
+                circle.innerHTML = '&#10003;';
+            } else if (i === newIndex) {
+                step.classList.add('active');
+                circle.textContent = i + 1;
+            } else {
+                circle.textContent = i + 1;
+            }
+        });
+
+        if (progressButton) {
+            if (newProgress === 'Closed' || !progressMap[newProgress]) {
+                progressButton.remove();
+            } else {
+                progressButton.textContent = 'Mark as ' + progressMap[newProgress];
+            }
+        }
+    }
 
     if (progressButton) {
-        const progressMap = {
-            'Not Started': 'In Progress',
-            'In Progress': 'In Review',
-            'In Review': 'Ready to Publish',
-            'Ready to Publish': 'Closed'
-        };
-
-        function updateUI(newProgress) {
-            if (newProgress in progressMap) {
-                if (newProgress === 'Closed') {
-                    progressButton.remove();
-                } else {
-                    progressButton.textContent = 'Mark as ' + progressMap[newProgress];
-                }
-            }
-
-            progressBadge.textContent = newProgress;
-
-            // Update badge class
-            const statusClasses = {
-                'Not Started': 'bg-secondary-subtle text-body-emphasis',
-                'In Progress': 'bg-warning-subtle text-warning-emphasis',
-                'In Review': 'bg-info-subtle text-info-emphasis',
-                'Ready to Publish': 'bg-primary-subtle text-primary-emphasis',
-                'Closed': 'bg-success-subtle text-success-emphasis'
-            };
-
-            progressBadge.className = 'badge ' + (statusClasses[newProgress] || 'bg-secondary-subtle text-body-emphasis');
-        }
-
-        // Set initial button text
-        let currentProgress = progressButton.getAttribute('data-progress');
-        updateUI(currentProgress);
+        var currentProgress = progressButton.getAttribute('data-progress');
 
         progressButton.addEventListener('click', function() {
-            const changeid = this.getAttribute('data-changeid');
-            const nextProgress = progressMap[currentProgress];
+            var changeid = this.getAttribute('data-changeid');
+            var nextProgress = progressMap[currentProgress];
 
             if (!nextProgress) return;
 
             fetchWithCSRF('update-progress.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: `changeid=${encodeURIComponent(changeid)}&progress=${encodeURIComponent(nextProgress)}`
+                body: 'changeid=' + encodeURIComponent(changeid) + '&progress=' + encodeURIComponent(nextProgress)
             })
-            .then(response => response.json())
-            .then(data => {
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
                 if (data.success) {
                     currentProgress = nextProgress;
-                    updateUI(currentProgress);
+                    updateProgressStepper(currentProgress);
                 } else {
                     alert('Error: ' + (data.message || 'Unknown error'));
                 }
             })
-            .catch(error => {
+            .catch(function(error) {
                 console.error('Error:', error);
                 alert('Error updating progress. Please try again.');
             });
@@ -439,25 +493,25 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Claim button functionality
-    const claimButton = document.getElementById('claim-button');
+    var claimButton = document.getElementById('claim-button');
     if (claimButton) {
         claimButton.addEventListener('click', function() {
-            const changeid = this.getAttribute('data-changeid');
+            var changeid = this.getAttribute('data-changeid');
 
             fetchWithCSRF('update-claim.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: `changeid=${encodeURIComponent(changeid)}`
+                body: 'changeid=' + encodeURIComponent(changeid)
             })
-            .then(response => response.json())
-            .then(data => {
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
                 if (data.success) {
                     location.reload();
                 } else {
                     alert('Error: ' + (data.message || 'Unknown error'));
                 }
             })
-            .catch(error => {
+            .catch(function(error) {
                 console.error('Error:', error);
                 alert('Error claiming request. Please try again.');
             });

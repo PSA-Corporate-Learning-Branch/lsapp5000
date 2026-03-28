@@ -1,14 +1,16 @@
 <?php
 
 /**
- * Pre-Send Review Screen for Course Change Requests
+ * DEPRECATED: This page's functionality has been merged into create.php step 8.
  *
- * After filling the create form, the user lands here to:
- * - Review the request summary
- * - See who will be notified
- * - Add/remove notification recipients
- * - Skip notifications entirely
- * - Confirm and submit
+ * The wizard-based create flow now handles review and notification
+ * selection as its final step. This file is kept for backward
+ * compatibility but is no longer linked from the application.
+ *
+ * Original purpose:
+ * Pre-Send Review Screen for Course Change Requests — review the
+ * request summary, see who will be notified, add/remove notification
+ * recipients, skip notifications entirely, and confirm submission.
  */
 
 require_once __DIR__ . '/../includes/db_connection.php';

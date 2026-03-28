@@ -28,6 +28,33 @@ function getCourseStewardEmails(string $courseId): array
     return array_column($stmt->fetchAll(), 'Email');
 }
 
+/**
+ * Get email addresses of current course team members (most recent person per role).
+ * Matches the "current vs previous" logic in course.php.
+ */
+function getCourseTeamEmails(string $courseId): array
+{
+    global $db;
+    $stmt = $db->prepare("
+        SELECT p.Email, cp.Role FROM courses_people cp
+        JOIN people p ON p.IDIR = cp.IDIR
+        WHERE cp.CourseID = ?
+          AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
+        ORDER BY cp.Role, cp.Date DESC
+    ");
+    $stmt->execute([$courseId]);
+    $rows = $stmt->fetchAll();
+    $seenRoles = [];
+    $emails = [];
+    foreach ($rows as $row) {
+        if (!isset($seenRoles[$row['Role']])) {
+            $seenRoles[$row['Role']] = true;
+            $emails[] = $row['Email'];
+        }
+    }
+    return $emails;
+}
+
 function addTimelineEntry($changeid, $field, $previousValue, $newValue, $changedBy)
 {
     global $db;
@@ -216,10 +243,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Process links
                 processLinks($changeId, $_POST, [], $changedBy);
 
-                // Process file uploads (from direct submit or from review page session)
-                if (!empty($_POST['from_review']) && !empty($_SESSION['pending_change_files'])) {
-                    // Files were stored in temp dir by review.php
+                // Process file uploads (from wizard session, review page session, or direct)
+                $sessionFiles = [];
+                if (!empty($_POST['from_wizard']) && !empty($_SESSION['change_request_draft']['temp_files'])) {
+                    $sessionFiles = $_SESSION['change_request_draft']['temp_files'];
+                } elseif (!empty($_POST['from_review']) && !empty($_SESSION['pending_change_files'])) {
                     $sessionFiles = $_SESSION['pending_change_files'];
+                }
+
+                if (!empty($sessionFiles)) {
                     $reconstructed = ['uploaded_files' => ['name' => [], 'tmp_name' => [], 'size' => [], 'error' => [], 'type' => []]];
                     foreach ($sessionFiles as $sf) {
                         if (is_file($sf['tmp_name'])) {
@@ -231,7 +263,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         }
                     }
                     processFiles($changeId, $reconstructed, $changedBy, true);
-                    unset($_SESSION['pending_change_files']);
                 } else {
                     processFiles($changeId, $_FILES, $changedBy);
                 }
@@ -275,12 +306,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $dynamicRecipients = $assigneeEmail ? [$assigneeEmail] : [];
 
-                    // Auto-include Course Stewards for this course
-                    $stewardEmails = getCourseStewardEmails($courseid);
-                    $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $stewardEmails));
+                    // Auto-include all course team members (stewards, developers, etc.)
+                    $teamEmails = getCourseTeamEmails($courseid);
+                    $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $teamEmails));
 
-                    // If coming from review page, filter to only checked recipients
-                    if (!empty($_POST['from_review']) && isset($_POST['notify_emails'])) {
+                    // If coming from review page or wizard, filter to only checked recipients
+                    if ((!empty($_POST['from_review']) || !empty($_POST['from_wizard'])) && isset($_POST['notify_emails'])) {
                         $allowedEmails = $_POST['notify_emails'];
                         // Override dynamic recipients to only include checked ones
                         $dynamicRecipients = array_intersect($dynamicRecipients, $allowedEmails);
@@ -289,11 +320,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     triggerEmailEvent('course.change.created', $emailContext, $dynamicRecipients);
                 }
 
-                // Clean up review session data
-                unset($_SESSION['pending_change_request'], $_SESSION['pending_change_files']);
+                // Clean up session data
+                unset($_SESSION['pending_change_request'], $_SESSION['pending_change_files'], $_SESSION['change_request_draft']);
 
                 $_SESSION['success'] = 'Change request created successfully!';
-                header('Location: view.php?id=' . urlencode($changeId));
+                header('Location: view.php?id=' . urlencode($changeId) . '&new=1');
                 exit;
             } catch (Exception $e) {
                 $db->rollBack();

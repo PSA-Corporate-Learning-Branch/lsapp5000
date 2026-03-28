@@ -1,0 +1,128 @@
+/**
+ * Stepper Component
+ *
+ * Horizontal progress stepper with connected nodes. Two variants:
+ *   - Default: wizard navigation (create.php — 8 steps)
+ *   - .stepper--readonly: progress display (view.php — 5 statuses)
+ *
+ * Uses Bootstrap 5.3 CSS variables for automatic dark mode support.
+ */
+
+.stepper {
+    margin-bottom: 1.5rem;
+    overflow-x: auto;
+}
+
+.stepper-list {
+    display: flex;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    min-width: 500px;
+}
+
+.stepper-step {
+    flex: 1;
+    text-align: center;
+    position: relative;
+}
+
+/* Connecting line between steps */
+.stepper-step + .stepper-step::before {
+    content: '';
+    position: absolute;
+    top: 1.125rem;
+    left: calc(-50% + 1.125rem);
+    right: calc(50% + 1.125rem);
+    height: 2px;
+    background-color: var(--bs-border-color);
+    z-index: 0;
+}
+
+.stepper-step.completed + .stepper-step::before,
+.stepper-step.completed + .stepper-step.active::before {
+    background-color: var(--bs-success);
+}
+
+/* Circle node */
+.stepper-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    font-size: 0.875rem;
+    font-weight: 600;
+    position: relative;
+    z-index: 1;
+    background-color: var(--bs-body-bg);
+    border: 2px solid var(--bs-border-color);
+    color: var(--bs-secondary-color);
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.stepper-step.active .stepper-circle {
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary);
+    color: #fff;
+}
+
+.stepper-step.completed .stepper-circle {
+    background-color: var(--bs-success);
+    border-color: var(--bs-success);
+    color: #fff;
+}
+
+/* Label text */
+.stepper-label {
+    display: block;
+    font-size: 0.75rem;
+    margin-top: 0.375rem;
+    color: var(--bs-secondary-color);
+    white-space: nowrap;
+}
+
+.stepper-step.active .stepper-label {
+    color: var(--bs-body-color);
+    font-weight: 600;
+}
+
+.stepper-step.completed .stepper-label {
+    color: var(--bs-body-color);
+}
+
+/* Mobile: show "Step N of M" text instead of full stepper */
+.stepper-mobile-label {
+    display: none;
+    text-align: center;
+    font-weight: 600;
+    color: var(--bs-body-color);
+    margin-bottom: 0.5rem;
+}
+
+@media (max-width: 575.98px) {
+    .stepper-list {
+        min-width: 0;
+    }
+
+    .stepper-label {
+        display: none;
+    }
+
+    .stepper-circle {
+        width: 1.75rem;
+        height: 1.75rem;
+        font-size: 0.75rem;
+    }
+
+    .stepper-step + .stepper-step::before {
+        top: 0.875rem;
+        left: calc(-50% + 0.875rem);
+        right: calc(50% + 0.875rem);
+    }
+
+    .stepper-mobile-label {
+        display: block;
+    }
+}
