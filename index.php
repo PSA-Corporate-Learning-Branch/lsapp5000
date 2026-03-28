@@ -192,7 +192,6 @@ $recentClasses = $db->query("
                             <h3 class="h6 mb-0">
                                 <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
                             </h3>
-                            <span class="badge text-bg-secondary"><?= $team['member_count'] ?></span>
                         </div>
                         <?php if (!empty($team['description'])) : ?>
                             <p class="small text-body-secondary mb-2"><?= htmlspecialchars($team['description']) ?></p>
