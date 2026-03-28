@@ -197,22 +197,43 @@ $recentClasses = $db->query("
                         <?php if (!empty($team['description'])) : ?>
                             <p class="small text-body-secondary mb-2"><?= htmlspecialchars($team['description']) ?></p>
                         <?php endif; ?>
-                        <?php if (!empty($members)) : ?>
-                            <div class="d-flex flex-wrap gap-1 mt-2">
-                                <?php foreach ($members as $m) : ?>
-                                    <a href="<?= $base ?>/person_view.php?id=<?= urlencode($m['IDIR']) ?>"
-                                       aria-label="<?= htmlspecialchars(displayName($m)) ?>"
-                                       data-bs-toggle="tooltip" data-bs-html="true"
-                                       title="<?= htmlspecialchars(displayName($m)) ?><?= !empty($m['Title']) ? ' — ' . htmlspecialchars($m['Title']) : '' ?>"
-                                       data-bs-title="<strong><?= htmlspecialchars(displayName($m)) ?></strong><?= !empty($m['Title']) ? '<br><span class=&quot;opacity-75&quot;>' . htmlspecialchars($m['Title']) . '</span>' : '' ?>"
-                                       style="position: relative; display: inline-block;">
-                                        <?= profilePlaceholder(displayName($m), 32) ?>
-                                        <?php if ($m['Director']) : ?>
-                                            <i class="bi bi-star-fill text-warning" style="position: absolute; bottom: -2px; right: -2px; font-size: 0.6rem;" aria-hidden="true"></i>
+                        <?php if (!empty($members)) :
+                            $directors = array_filter($members, fn($m) => !empty($m['Director']));
+                            $others = array_filter($members, fn($m) => empty($m['Director']));
+                        ?>
+                            <?php foreach ($directors as $d) : ?>
+                                <div class="d-flex align-items-center gap-2 mt-2">
+                                    <a href="<?= $base ?>/person_view.php?id=<?= urlencode($d['IDIR']) ?>">
+                                        <?php if (!empty($d['profile_image'])) : ?>
+                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
+                                                 alt="<?= htmlspecialchars(displayName($d)) ?>"
+                                                 class="rounded-circle" width="44" height="44" style="object-fit: cover;">
+                                        <?php else : ?>
+                                            <?= profilePlaceholder(displayName($d), 44) ?>
                                         <?php endif; ?>
                                     </a>
-                                <?php endforeach; ?>
-                            </div>
+                                    <div>
+                                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($d['IDIR']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
+                                        <?php if (!empty($d['Title'])) : ?>
+                                            <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['Title']) ?></div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                            <?php if (!empty($others)) : ?>
+                                <div class="d-flex flex-wrap gap-1 mt-2">
+                                    <?php foreach ($others as $m) : ?>
+                                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($m['IDIR']) ?>"
+                                           aria-label="<?= htmlspecialchars(displayName($m)) ?>"
+                                           data-bs-toggle="tooltip" data-bs-html="true"
+                                           title="<?= htmlspecialchars(displayName($m)) ?><?= !empty($m['Title']) ? ' — ' . htmlspecialchars($m['Title']) : '' ?>"
+                                           data-bs-title="<strong><?= htmlspecialchars(displayName($m)) ?></strong><?= !empty($m['Title']) ? '<br><span class=&quot;opacity-75&quot;>' . htmlspecialchars($m['Title']) . '</span>' : '' ?>"
+                                           style="display: inline-block;">
+                                            <?= profilePlaceholder(displayName($m), 32) ?>
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
                         <?php else : ?>
                             <p class="small text-body-secondary mb-0 mt-2">No active members</p>
                         <?php endif; ?>
