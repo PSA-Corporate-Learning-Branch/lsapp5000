@@ -599,7 +599,7 @@ include 'includes/header.php';
 
             <!-- Open Access -->
             <?php
-            $openAccess = strtolower($course['OpenAccessOptin'] ?? '') === 'yes';
+            $openAccess = in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true'], true);
             ?>
             <div class="mt-2 p-2 bg-body-secondary rounded">
                 <div class="d-flex justify-content-between align-items-center">
