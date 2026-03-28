@@ -198,8 +198,8 @@ $recentClasses = $db->query("
                             <p class="small text-body-secondary mb-2"><?= htmlspecialchars($team['description']) ?></p>
                         <?php endif; ?>
                         <?php if (!empty($members)) :
-                            $directors = array_filter($members, fn($m) => !empty($m['Director']));
-                            $others = array_filter($members, fn($m) => empty($m['Director']));
+                            $directors = array_filter($members, fn($m) => !empty($m['Director']) && !str_starts_with($m['Director'], 'Expanded Leadership'));
+                            $others = array_filter($members, fn($m) => empty($m['Director']) || str_starts_with($m['Director'], 'Expanded Leadership'));
                         ?>
                             <?php foreach ($directors as $d) : ?>
                                 <div class="d-flex align-items-center gap-2 mt-2">
@@ -228,8 +228,11 @@ $recentClasses = $db->query("
                                            data-bs-toggle="tooltip" data-bs-html="true"
                                            title="<?= htmlspecialchars(displayName($m)) ?><?= !empty($m['Title']) ? ' — ' . htmlspecialchars($m['Title']) : '' ?>"
                                            data-bs-title="<strong><?= htmlspecialchars(displayName($m)) ?></strong><?= !empty($m['Title']) ? '<br><span class=&quot;opacity-75&quot;>' . htmlspecialchars($m['Title']) . '</span>' : '' ?>"
-                                           style="display: inline-block;">
+                                           style="position: relative; display: inline-block;">
                                             <?= profilePlaceholder(displayName($m), 32) ?>
+                                            <?php if (!empty($m['Director'])) : ?>
+                                                <i class="bi bi-star-fill text-warning" style="position: absolute; bottom: -2px; right: -2px; font-size: 0.6rem;" aria-hidden="true"></i>
+                                            <?php endif; ?>
                                         </a>
                                     <?php endforeach; ?>
                                 </div>
