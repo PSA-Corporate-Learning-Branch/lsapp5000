@@ -484,32 +484,6 @@ include 'includes/header.php';
                 <?php endif; ?>
             <?php endif; ?>
 
-            <!-- LearningHUB Settings (admin) -->
-            <?php if (isSuperUser()) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">LearningHUB</h2>
-            <table class="table table-sm table-borderless mb-0">
-                <tbody>
-                    <tr><th scope="row" class="text-body-secondary ps-0" style="width:45%">HUB Include</th><td class="small"><?= htmlspecialchars($course['HUBInclude'] ?? 'No') ?></td></tr>
-                    <tr><th scope="row" class="text-body-secondary ps-0">HUB Sync</th><td class="small"><?= htmlspecialchars($course['HubIncludeSync'] ?? '-') ?></td></tr>
-                    <tr><th scope="row" class="text-body-secondary ps-0">HUB Persist</th><td class="small"><?= htmlspecialchars($course['HubIncludePersist'] ?? '-') ?></td></tr>
-                    <?php if ($course['HubPersistMessage']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Persist Msg</th><td class="small"><?= htmlspecialchars($course['HubPersistMessage']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['HubIncludePersistState']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Persist State</th><td class="small"><?= htmlspecialchars($course['HubIncludePersistState']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['HubExpirationDate']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Expiration</th><td class="small"><?= htmlspecialchars($course['HubExpirationDate']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['OpenAccessOptin']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Open Access</th><td class="small"><?= htmlspecialchars($course['OpenAccessOptin']) ?></td></tr>
-                    <?php endif; ?>
-                    <?php if ($course['TaxProcessed']) : ?>
-                        <tr><th scope="row" class="text-body-secondary ps-0">Tax Processed</th><td class="small"><?= htmlspecialchars($course['TaxProcessed']) ?><?= $course['TaxProcessedBy'] ? ' by ' . htmlspecialchars($course['TaxProcessedBy']) : '' ?></td></tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-
             <!-- Links -->
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2" id="links">Links
                 <?php if (count($courseLinks) > 0) : ?>
@@ -576,6 +550,48 @@ include 'includes/header.php';
                     </form>
                 </div>
             </details>
+
+            <!-- LearningHUB Status -->
+            <?php
+            $hubInclude = strtolower($course['HUBInclude'] ?? 'no') === 'yes';
+            $hubPersist = strtolower($course['HubIncludePersist'] ?? '') === 'yes';
+            $hubSync = strtolower($course['HubIncludeSync'] ?? '') === 'yes';
+            ?>
+            <?php if (isSuperUser()) : ?>
+            <div class="mt-4 p-2 bg-body-secondary rounded">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-semibold small">LearningHUB</span>
+                    <?php if ($hubInclude) : ?>
+                        <span class="badge bg-success-subtle text-success-emphasis">Published</span>
+                    <?php else : ?>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Published</span>
+                    <?php endif; ?>
+                </div>
+                <div class="small text-body-secondary">
+                    <?php if ($hubSync) : ?>
+                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Managed by sync
+                    <?php else : ?>
+                        <i class="bi bi-hand-index me-1" aria-hidden="true"></i>Manually managed
+                    <?php endif; ?>
+                    <?php if ($hubPersist) : ?>
+                        <span class="ms-2"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Persistent</span>
+                    <?php endif; ?>
+                </div>
+                <?php if ($course['HubIncludePersistState']) : ?>
+                    <div class="small text-body-secondary mt-1">
+                        Persist state: <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['HubIncludePersistState']) ?></span>
+                    </div>
+                <?php endif; ?>
+                <?php if ($course['HubPersistMessage']) : ?>
+                    <div class="small text-body-secondary mt-1 fst-italic"><?= htmlspecialchars($course['HubPersistMessage']) ?></div>
+                <?php endif; ?>
+                <?php if ($course['HubExpirationDate']) : ?>
+                    <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['HubExpirationDate']) ?></div>
+                <?php endif; ?>
+                <?php if ($course['OpenAccessOptin']) : ?>
+                    <div class="small text-body-secondary mt-1">Open Access: <?= htmlspecialchars($course['OpenAccessOptin']) ?></div>
+                <?php endif; ?>
+            </div>
             <?php endif; ?>
 
             <!-- History (at bottom of sidebar) -->
