@@ -1543,30 +1543,7 @@ CREATE TRIGGER audit_changes_files_del AFTER DELETE ON courses_changes_files BEG
             'uploaded_by', OLD.uploaded_by));
 END;
 
--- courses_changes_categories (edited via guidance.php UI)
-CREATE TRIGGER audit_changes_categories_ins AFTER INSERT ON courses_changes_categories BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses_changes_categories.inserted', 'courses_changes_categories',
-        CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'category', NEW.category, 'guidance', NEW.guidance,
-            'active', NEW.active, 'sort_order', NEW.sort_order));
-END;
-CREATE TRIGGER audit_changes_categories_upd AFTER UPDATE ON courses_changes_categories BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('courses_changes_categories.updated', 'courses_changes_categories',
-        CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
-        audit_diff(
-            json_object('id', OLD.id, 'category', OLD.category, 'guidance', OLD.guidance,
-                'active', OLD.active, 'sort_order', OLD.sort_order),
-            json_object('id', NEW.id, 'category', NEW.category, 'guidance', NEW.guidance,
-                'active', NEW.active, 'sort_order', NEW.sort_order)));
-END;
-CREATE TRIGGER audit_changes_categories_del AFTER DELETE ON courses_changes_categories BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses_changes_categories.deleted', 'courses_changes_categories',
-        CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'category', OLD.category, 'active', OLD.active));
-END;
+-- courses_changes_categories triggers are defined earlier in the schema (near the table definition)
 
 -- courses_changes_timeline (append-only via UI; cascade-deleted with parent)
 CREATE TRIGGER audit_changes_timeline_ins AFTER INSERT ON courses_changes_timeline BEGIN
