@@ -187,8 +187,8 @@ $recentClasses = $db->query("
             <?php $members = $teamMembersMap[$team['id']] ?? []; ?>
             <div class="col-xl-4 col-md-6">
                 <div class="card h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start mb-1">
+                    <div class="card-body py-4 px-4">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
                             <h3 class="h6 mb-0">
                                 <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
                             </h3>
@@ -202,7 +202,7 @@ $recentClasses = $db->query("
                             $others = array_filter($members, fn($m) => empty($m['Director']));
                         ?>
                             <?php foreach ($directors as $d) : ?>
-                                <div class="d-flex align-items-center gap-2 mt-2">
+                                <div class="d-flex align-items-center gap-2 mt-3">
                                     <a href="<?= $base ?>/person_view.php?id=<?= urlencode($d['IDIR']) ?>">
                                         <?php if (!empty($d['profile_image'])) : ?>
                                             <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
@@ -221,7 +221,7 @@ $recentClasses = $db->query("
                                 </div>
                             <?php endforeach; ?>
                             <?php if (!empty($others)) : ?>
-                                <div class="d-flex flex-wrap gap-1 mt-2">
+                                <div class="d-flex flex-wrap gap-1 mt-3">
                                     <?php foreach ($others as $m) : ?>
                                         <a href="<?= $base ?>/person_view.php?id=<?= urlencode($m['IDIR']) ?>"
                                            aria-label="<?= htmlspecialchars(displayName($m)) ?>"
