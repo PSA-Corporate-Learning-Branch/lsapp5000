@@ -588,6 +588,13 @@ include 'includes/header.php';
                 <?php if ($course['HubExpirationDate']) : ?>
                     <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['HubExpirationDate']) ?></div>
                 <?php endif; ?>
+                <?php if ($hubInclude && $course['CourseNameSlug']) : ?>
+                    <div class="small mt-1">
+                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['CourseNameSlug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
+                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View on LearningHUB
+                        </a>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <!-- Open Access -->
@@ -603,13 +610,6 @@ include 'includes/header.php';
                         <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Opted In</span>
                     <?php endif; ?>
                 </div>
-                <?php if ($openAccess && $course['CourseNameSlug']) : ?>
-                    <div class="small mt-1">
-                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['CourseNameSlug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
-                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View on LearningHUB
-                        </a>
-                    </div>
-                <?php endif; ?>
             </div>
             <?php endif; ?>
 
