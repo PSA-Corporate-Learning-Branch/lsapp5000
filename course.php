@@ -588,9 +588,28 @@ include 'includes/header.php';
                 <?php if ($course['HubExpirationDate']) : ?>
                     <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['HubExpirationDate']) ?></div>
                 <?php endif; ?>
-                <?php if ($course['OpenAccessOptin']) : ?>
-                    <div class="small text-body-secondary mt-1">Open Access: <?= htmlspecialchars($course['OpenAccessOptin']) ?></div>
-                <?php endif; ?>
+            </div>
+
+            <!-- Open Access -->
+            <?php
+            $openAccess = strtolower($course['OpenAccessOptin'] ?? '') === 'yes';
+            ?>
+            <div class="mt-2 p-2 bg-body-secondary rounded">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold small">Open Access</span>
+                    <?php if ($openAccess) : ?>
+                        <span class="badge bg-primary-subtle text-primary-emphasis">Opted In</span>
+                    <?php else : ?>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Opted In</span>
+                    <?php endif; ?>
+                </div>
+                <div class="small text-body-secondary mt-1">
+                    <?php if ($openAccess) : ?>
+                        <i class="bi bi-unlock me-1" aria-hidden="true"></i>Available without IDIR authentication
+                    <?php else : ?>
+                        <i class="bi bi-lock me-1" aria-hidden="true"></i>Requires IDIR authentication
+                    <?php endif; ?>
+                </div>
             </div>
             <?php endif; ?>
 
