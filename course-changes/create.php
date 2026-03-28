@@ -288,6 +288,21 @@ if ($step === 8) {
     }
     $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $teamEmails));
 
+    // Urgent requests always notify directors of Employees and Leaders teams
+    $urgentDirectorEmails = [];
+    if (!empty($draft['urgent'])) {
+        $dirStmt = $db->prepare("
+            SELECT Email FROM people
+            WHERE Role IN ('Employees', 'Leaders')
+              AND Director = 'Director'
+              AND Email IS NOT NULL AND Email <> ''
+              AND Status = 'Active'
+        ");
+        $dirStmt->execute();
+        $urgentDirectorEmails = array_column($dirStmt->fetchAll(), 'Email');
+        $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $urgentDirectorEmails));
+    }
+
     // Template-based recipients — grouped by source for display
     // Groups: 'submitter' => [...], 'function:FunctionName' => [...], 'role:Steward' => [...]
     $recipientGroups = [];
@@ -358,6 +373,16 @@ if ($step === 8) {
         $dynamicEmails = array_keys($recipientGroups['dynamic']);
         unset($recipientGroups['dynamic']);
 
+        // Urgent directors get their own locked group
+        if ($urgentDirectorEmails) {
+            foreach ($urgentDirectorEmails as $dirEmail) {
+                if (in_array($dirEmail, $dynamicEmails, true)) {
+                    $recipientGroups['locked:Directors (Urgent)'][$dirEmail] = true;
+                    $dynamicEmails = array_diff($dynamicEmails, [$dirEmail]);
+                }
+            }
+        }
+
         // Assignee gets their own group
         if ($assigneeEmail && in_array($assigneeEmail, $dynamicEmails, true)) {
             $recipientGroups['role:Assignee'][$assigneeEmail] = true;
@@ -377,6 +402,12 @@ if ($step === 8) {
     if (isset($recipientGroups['submitter'])) {
         $orderedGroups['submitter'] = $recipientGroups['submitter'];
         unset($recipientGroups['submitter']);
+    }
+    // Locked groups (urgent directors — non-removable)
+    foreach ($recipientGroups as $key => $emails) {
+        if (str_starts_with($key, 'locked:')) {
+            $orderedGroups[$key] = $emails;
+        }
     }
     // Role-based groups (assignee, steward, dev, etc.)
     foreach ($recipientGroups as $key => $emails) {
@@ -582,7 +613,7 @@ include __DIR__ . '/../includes/header.php';
                                             <?= !empty($draft['urgent']) ? 'checked' : '' ?>>
                                         <label for="urgent" class="form-check-label fw-semibold">This change is urgent</label>
                                     </div>
-                                    <p class="small text-body-secondary mb-0 mt-1">Only mark as urgent if there is a regulatory, legal, or executive deadline within 5 business days. Urgent requests are flagged for immediate review.</p>
+                                    <p class="small text-body-secondary mb-0 mt-1">Only mark as urgent if there is a regulatory, legal, or executive deadline within 5 business days. Urgent requests are flagged for immediate review and will automatically notify the directors of Corp Learning All Employees and Corp Learning People Leaders.</p>
                                 </div>
                             </div>
 
@@ -987,9 +1018,12 @@ include __DIR__ . '/../includes/header.php';
                                     $emailList = array_keys($emails);
                                     $isSubmitter = $groupKey === 'submitter';
 
-                                    // Determine display label
+                                    // Determine display label and locked state
+                                    $isLocked = str_starts_with($groupKey, 'locked:');
                                     if ($isSubmitter) {
                                         $groupLabel = 'Submitter';
+                                    } elseif ($isLocked) {
+                                        $groupLabel = substr($groupKey, 7);
                                     } elseif (str_starts_with($groupKey, 'function:')) {
                                         $groupLabel = substr($groupKey, 9);
                                     } elseif (str_starts_with($groupKey, 'role:')) {
@@ -1005,16 +1039,23 @@ include __DIR__ . '/../includes/header.php';
                                     <!-- Single recipient — shown inline -->
                                     <div class="mb-3">
                                         <?php $email = $emailList[0]; ?>
+                                        <?php if ($isLocked) : ?>
+                                            <input type="hidden" name="notify_emails[]" value="<?= htmlspecialchars($email) ?>">
+                                        <?php endif; ?>
                                         <div class="form-check">
                                             <input class="form-check-input" type="checkbox"
-                                                   name="notify_emails[]" value="<?= htmlspecialchars($email) ?>"
-                                                   id="notify_<?= md5($email) ?>" checked>
+                                                   name="<?= $isLocked ? '' : 'notify_emails[]' ?>" value="<?= htmlspecialchars($email) ?>"
+                                                   id="notify_<?= md5($email) ?>" checked <?= $isLocked ? 'disabled' : '' ?>>
                                             <label class="form-check-label" for="notify_<?= md5($email) ?>">
                                                 <?php if (isset($recipientNames[$email])) : ?>
                                                     <strong><?= htmlspecialchars($recipientNames[$email]) ?></strong>
                                                 <?php endif; ?>
                                                 <span class="text-body-secondary">(<?= htmlspecialchars($email) ?>)</span>
-                                                <span class="badge bg-<?= $isSubmitter ? 'primary' : 'secondary' ?>-subtle text-<?= $isSubmitter ? 'primary' : 'secondary' ?>-emphasis ms-1"><?= $isSubmitter ? 'You' : htmlspecialchars($groupLabel) ?></span>
+                                                <?php if ($isLocked) : ?>
+                                                    <span class="badge bg-danger-subtle text-danger-emphasis ms-1"><?= htmlspecialchars($groupLabel) ?></span>
+                                                <?php else : ?>
+                                                    <span class="badge bg-<?= $isSubmitter ? 'primary' : 'secondary' ?>-subtle text-<?= $isSubmitter ? 'primary' : 'secondary' ?>-emphasis ms-1"><?= $isSubmitter ? 'You' : htmlspecialchars($groupLabel) ?></span>
+                                                <?php endif; ?>
                                             </label>
                                         </div>
                                     </div>
@@ -1028,10 +1069,13 @@ include __DIR__ . '/../includes/header.php';
                                             </summary>
                                             <div class="mt-2">
                                                 <?php foreach ($emailList as $email) : ?>
+                                                    <?php if ($isLocked) : ?>
+                                                        <input type="hidden" name="notify_emails[]" value="<?= htmlspecialchars($email) ?>">
+                                                    <?php endif; ?>
                                                     <div class="form-check">
                                                         <input class="form-check-input" type="checkbox"
-                                                               name="notify_emails[]" value="<?= htmlspecialchars($email) ?>"
-                                                               id="notify_<?= md5($email) ?>" checked>
+                                                               name="<?= $isLocked ? '' : 'notify_emails[]' ?>" value="<?= htmlspecialchars($email) ?>"
+                                                               id="notify_<?= md5($email) ?>" checked <?= $isLocked ? 'disabled' : '' ?>>
                                                         <label class="form-check-label" for="notify_<?= md5($email) ?>">
                                                             <?php if (isset($recipientNames[$email])) : ?>
                                                                 <strong><?= htmlspecialchars($recipientNames[$email]) ?></strong>

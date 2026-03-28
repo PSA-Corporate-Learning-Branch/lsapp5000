@@ -651,7 +651,7 @@ Editable email notification templates with placeholder tokens.
 | body_text | TEXT | |
 | recipient_type | TEXT | function, submitter, dynamic, superusers (CHECK) |
 | recipient_function_id | INTEGER | FK to functions(id) |
-| from_email | TEXT | Default: LearningHUB.Notification@gov.bc.ca |
+| from_email | TEXT | Default: Corporate.Learning.NoReply@gov.bc.ca |
 | is_active | INTEGER | 1 = active |
 | created_at | DATETIME | |
 | updated_at | DATETIME | |

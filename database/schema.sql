@@ -746,7 +746,7 @@ CREATE TABLE IF NOT EXISTS email_templates (
     body_text TEXT,
     recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic', 'superusers')),
     recipient_function_id INTEGER,
-    from_email TEXT DEFAULT 'LearningHUB.Notification@gov.bc.ca',
+    from_email TEXT DEFAULT 'Corporate.Learning.NoReply@gov.bc.ca',
     is_active INTEGER DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -832,28 +832,28 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'New Learning Partner Request: {{partner_name}}',
  '<h2>New Learning Partner Request</h2><p>A new learning partner request has been submitted.</p><p><strong>Partner:</strong> {{partner_name}}</p><p><strong>Contact:</strong> {{contact_name}} ({{contact_email}})</p><p><a href="{{admin_url}}">Review this request</a></p>',
  'New Learning Partner Request\n\nPartner: {{partner_name}}\nContact: {{contact_name}} ({{contact_email}})\n\nReview: {{admin_url}}',
- 'superusers', 'LearningHUB.Notification@gov.bc.ca'),
+ 'superusers', 'Corporate.Learning.NoReply@gov.bc.ca'),
 
 ('partner-request-confirmation', 'partner.requested', 'Partner Request — Submitter Confirmation',
  'Confirms receipt of a partner request to the person who submitted it.',
  'Your Learning Partner Request Has Been Received',
  '<h2>Thank You for Your Request</h2><p>We have received your request to become a Learning Partner for <strong>{{partner_name}}</strong>.</p><p>Our team will review your request and follow up with next steps.</p>',
  'Thank you for your request to become a Learning Partner for {{partner_name}}.\n\nOur team will review your request and follow up with next steps.',
- 'submitter', 'LearningHUB.Notification@gov.bc.ca'),
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
 
 ('partner-approved-team-notify', 'partner.approved', 'Partner Approved — Team Notification',
  'Notifies superusers when a partner is approved.',
  'Learning Partner Approved: {{partner_name}}',
  '<h2>Partner Approved</h2><p><strong>{{partner_name}}</strong> has been approved as a Learning Partner by {{approved_by}}.</p><p><a href="{{dashboard_url}}">View partner details</a></p>',
  'Partner Approved: {{partner_name}}\nApproved by: {{approved_by}}\n\nView: {{dashboard_url}}',
- 'superusers', 'LearningHUB.Notification@gov.bc.ca'),
+ 'superusers', 'Corporate.Learning.NoReply@gov.bc.ca'),
 
 ('partner-approved-welcome', 'partner.approved', 'Partner Approved — Welcome Email',
  'Sends a welcome email to the partner contacts after approval.',
  'Welcome to BC Public Service Learning Partners — {{partner_name}}',
  '<h2>Welcome to Learning Partners</h2><p>Congratulations! <strong>{{partner_name}}</strong> has been approved as a BC Public Service Learning Partner.</p><p>You can manage your courses and partnership details through the <a href="{{dashboard_url}}">Partner Dashboard</a>.</p>',
  'Welcome to Learning Partners!\n\n{{partner_name}} has been approved as a BC Public Service Learning Partner.\n\nPartner Dashboard: {{dashboard_url}}',
- 'dynamic', 'LearningHUB.Notification@gov.bc.ca');
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- =====================================================
 -- AUDIT TRIGGERS

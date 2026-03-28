@@ -317,22 +317,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $dynamicRecipients = array_intersect($dynamicRecipients, $allowedEmails);
                     }
 
+                    // Urgent requests always notify directors of Employees and Leaders teams
+                    if ($urgent) {
+                        $dirStmt = $db->prepare("
+                            SELECT Email FROM people
+                            WHERE Role IN ('Employees', 'Leaders')
+                              AND Director = 'Director'
+                              AND Email IS NOT NULL AND Email <> ''
+                              AND Status = 'Active'
+                        ");
+                        $dirStmt->execute();
+                        $directorEmails = array_column($dirStmt->fetchAll(), 'Email');
+                        $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $directorEmails));
+                    }
+
                     triggerEmailEvent('course.change.created', $emailContext, $dynamicRecipients);
                 }
 
                 // Create GitHub issue if the course has a linked repository
                 try {
-                    $repoStmt = $db->prepare("SELECT repository_url FROM courses WHERE CourseID = ?");
+                    $repoStmt = $db->prepare("SELECT repository_url, CourseName FROM courses WHERE CourseID = ?");
                     $repoStmt->execute([$courseid]);
-                    $repoUrl = $repoStmt->fetchColumn();
+                    $courseRow = $repoStmt->fetch();
+                    $repoUrl = $courseRow['repository_url'] ?? '';
 
                     if ($repoUrl) {
                         require_once __DIR__ . '/../includes/github_client.php';
                         $repoParts = parseGitHubRepoUrl($repoUrl);
                         if ($repoParts && getGitHubConfig()) {
-                            $courseNameForIssue = $courseNameForEmail ?? $courseid;
+                            $courseNameForIssue = $courseRow['CourseName'] ?: $courseid;
                             $issueTitle = '[' . $changeId . '] ' . $category . ': ' . mb_substr(strip_tags($description), 0, 80);
-                            $viewUrl = APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId);
+                            $viewUrl = appAbsoluteBaseUrl() . 'course-changes/view.php?id=' . urlencode($changeId);
 
                             $issueBody = "## Course Change Request\n\n"
                                 . "**Course:** $courseNameForIssue\n"

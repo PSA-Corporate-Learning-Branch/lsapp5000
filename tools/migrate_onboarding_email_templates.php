@@ -97,7 +97,7 @@ $templates = [
 $stmt = $db->prepare("
     INSERT OR IGNORE INTO email_templates
         (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'LearningHUB.Notification@gov.bc.ca')
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Corporate.Learning.NoReply@gov.bc.ca')
 ");
 
 foreach ($templates as $t) {

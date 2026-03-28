@@ -63,7 +63,7 @@ $db->exec("
         body_text TEXT,
         recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic', 'superusers')),
         recipient_function_id INTEGER,
-        from_email TEXT DEFAULT 'LearningHUB.Notification@gov.bc.ca',
+        from_email TEXT DEFAULT 'Corporate.Learning.NoReply@gov.bc.ca',
         is_active INTEGER DEFAULT 1,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -146,7 +146,7 @@ $templates = [
 $stmt = $db->prepare("
     INSERT OR IGNORE INTO email_templates
         (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'LearningHUB.Notification@gov.bc.ca')
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Corporate.Learning.NoReply@gov.bc.ca')
 ");
 
 foreach ($templates as $t) {

@@ -249,7 +249,7 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
         $subject  = renderTemplate($tpl['subject'], $context);
         $bodyHtml = $tpl['body_html'] ? renderTemplate($tpl['body_html'], $context) : '';
         $bodyText = $tpl['body_text'] ? renderTemplate($tpl['body_text'], $context) : strip_tags($bodyHtml);
-        $from     = $tpl['from_email'] ?: 'LearningHUB.Notification@gov.bc.ca';
+        $from     = $tpl['from_email'] ?: 'Corporate.Learning.NoReply@gov.bc.ca';
 
         if (!$ches) {
             logEmailSend($tpl, $recipients, $context, 'skipped', '', 'CHES not configured');

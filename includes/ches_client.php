@@ -100,7 +100,7 @@ class CHESClient
         string $subject,
         string $bodyText,
         string $bodyHtml = '',
-        string $fromEmail = 'LearningHUB.Notification@gov.bc.ca',
+        string $fromEmail = 'Corporate.Learning.NoReply@gov.bc.ca',
         array $attachments = []
     ): array {
         $accessToken = $this->getAccessToken();

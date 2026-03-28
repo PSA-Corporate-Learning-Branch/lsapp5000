@@ -55,7 +55,7 @@ class EmailServiceTest extends TestCase
             '',
             '',
             'function',
-            'LearningHUB.Notification@gov.bc.ca',
+            'Corporate.Learning.NoReply@gov.bc.ca',
         ]);
 
         repairDefaultEmailTemplates();

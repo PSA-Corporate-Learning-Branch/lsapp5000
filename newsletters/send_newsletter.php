@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = $_POST['action'] ?? '';
         $subject = sanitizeText($_POST['subject'] ?? '');
         $markdownBody = trim($_POST['markdown_body'] ?? '');
-        $fromEmail = trim($_POST['from_email'] ?? 'LearningHUB.Notification@gov.bc.ca');
+        $fromEmail = trim($_POST['from_email'] ?? 'Corporate.Learning.NoReply@gov.bc.ca');
 
         if (empty($subject)) {
             throw new Exception('Subject is required.');

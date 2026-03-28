@@ -72,6 +72,21 @@ try {
                 }
             }
         }
+        // Include current course team members (steward, dev, etc.)
+        $teamStmt = $db->prepare("
+            SELECT p.Email, cp.Role FROM courses_people cp
+            JOIN people p ON p.IDIR = cp.IDIR
+            WHERE cp.CourseID = ? AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
+            ORDER BY cp.Role, cp.Date DESC
+        ");
+        $teamStmt->execute([$changeData['courseid']]);
+        $seenRoles = [];
+        foreach ($teamStmt->fetchAll() as $row) {
+            if (!isset($seenRoles[$row['Role']])) {
+                $seenRoles[$row['Role']] = true;
+                $stakeholders[] = $row['Email'];
+            }
+        }
         // Don't notify the commenter about their own comment
         $myEmail = $userData['Email'] ?? '';
         $stakeholders = array_unique(array_filter($stakeholders, fn ($e) => $e !== $myEmail));
@@ -88,11 +103,18 @@ try {
         }
     }
 
-    echo json_encode([
-        'success' => true,
-        'message' => 'Comment added successfully'
-    ]);
+    // Redirect back to view page (or return JSON for AJAX)
+    if (!empty($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json')) {
+        echo json_encode(['success' => true, 'message' => 'Comment added successfully']);
+    } else {
+        header('Location: view.php?id=' . urlencode($changeid));
+    }
 } catch (Exception $e) {
     error_log('Course change add-comment failed: ' . $e->getMessage());
-    echo json_encode(['success' => false, 'message' => 'Unable to save comment right now.']);
+    if (!empty($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json')) {
+        echo json_encode(['success' => false, 'message' => 'Unable to save comment right now.']);
+    } else {
+        $_SESSION['error'] = 'Unable to save comment right now.';
+        header('Location: view.php?id=' . urlencode($changeid));
+    }
 }

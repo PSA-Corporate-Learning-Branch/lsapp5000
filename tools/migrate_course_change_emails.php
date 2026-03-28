@@ -117,7 +117,7 @@ $templates = [
 
 $insertStmt = $db->prepare("
     INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email)
-    VALUES (:slug, :trigger, :name, :desc, :subject, :html, :text, :type, :func_id, 'LearningHUB.Notification@gov.bc.ca')
+    VALUES (:slug, :trigger, :name, :desc, :subject, :html, :text, :type, :func_id, 'Corporate.Learning.NoReply@gov.bc.ca')
 ");
 
 $inserted = 0;

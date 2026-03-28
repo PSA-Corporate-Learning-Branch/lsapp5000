@@ -239,7 +239,7 @@ $templates = [
 $stmt = $db->prepare("
     INSERT INTO email_templates
         (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'LearningHUB.Notification@gov.bc.ca')
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Corporate.Learning.NoReply@gov.bc.ca')
     ON CONFLICT(slug) DO UPDATE SET
         name = excluded.name,
         description = excluded.description,

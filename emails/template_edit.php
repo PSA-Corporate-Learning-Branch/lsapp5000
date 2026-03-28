@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_POST['body_text'] ?? '',
             $recipientType,
             $recipientFunctionId,
-            trim($_POST['from_email'] ?? '') ?: 'LearningHUB.Notification@gov.bc.ca',
+            trim($_POST['from_email'] ?? '') ?: 'Corporate.Learning.NoReply@gov.bc.ca',
             isset($_POST['is_active']) ? 1 : 0,
             $slug,
         ]);

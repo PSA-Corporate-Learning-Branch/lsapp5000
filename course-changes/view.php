@@ -89,16 +89,67 @@ include __DIR__ . '/../includes/header.php';
 ?>
 <link href="<?= $base ?>/assets/css/stepper.css" rel="stylesheet">
 
-<div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="index.php" class="text-decoration-none">Change Requests</a></li>
-            <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($request['changeid']) ?></li>
-        </ol>
-    </nav>
-
+<div class="container-fluid">
     <div class="row">
-        <div class="col-lg-8">
+        <!-- Left Sidebar: Guidance -->
+        <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0">Guidance</h2>
+                <a href="guidance.php" class="btn btn-sm btn-outline-secondary">Manage</a>
+            </div>
+            <?php if (!empty($guidance)) : ?>
+                <details open>
+                    <summary class="fw-semibold small mb-2"><?= htmlspecialchars($request['category']) ?> guidance</summary>
+                    <?= $parsedown->text($guidance) ?>
+                </details>
+            <?php else : ?>
+                <p class="text-body-secondary">No guidance available for this category.</p>
+                <a href="guidance.php" class="btn btn-sm btn-primary">Add Guidance</a>
+            <?php endif; ?>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col-md-6 p-4">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="index.php" class="text-decoration-none">Change Requests</a></li>
+                    <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($request['changeid']) ?></li>
+                </ol>
+            </nav>
+
+            <!-- Progress Timeline -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <nav aria-label="Request progress" class="stepper stepper--readonly">
+                        <ol class="stepper-list" id="progress-stepper">
+                            <?php foreach ($progressStatuses as $i => $status) :
+                                $isCompleted = $i < $currentProgressIndex;
+                                $isActive = $i === $currentProgressIndex;
+                                ?>
+                            <li class="stepper-step <?= $isCompleted ? 'completed' : '' ?> <?= $isActive ? 'active' : '' ?>"
+                                data-status="<?= htmlspecialchars($status) ?>">
+                                <span class="stepper-circle" aria-hidden="true"><?= $isCompleted ? '&#10003;' : ($i + 1) ?></span>
+                                <span class="stepper-label"><?= htmlspecialchars($status) ?></span>
+                            </li>
+                            <?php endforeach; ?>
+                        </ol>
+                    </nav>
+                    <?php if ($currentProgress !== 'Closed') :
+                        $nextStatus = $progressStatuses[$currentProgressIndex + 1] ?? null;
+                        ?>
+                        <?php if ($nextStatus) : ?>
+                            <div class="text-center mt-3">
+                                <button class="btn btn-success" id="progress-button"
+                                        data-changeid="<?= htmlspecialchars($request['changeid']) ?>"
+                                        data-progress="<?= htmlspecialchars($currentProgress) ?>">
+                                    Mark as <?= htmlspecialchars($nextStatus) ?>
+                                </button>
+                            </div>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </div>
+            </div>
+
             <!-- Request Header -->
             <div class="card mb-4">
                 <div class="card-body">
@@ -213,42 +264,6 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
-            <!-- Progress Timeline -->
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h2 class="h5 mb-0">Progress</h2>
-                </div>
-                <div class="card-body">
-                    <nav aria-label="Request progress" class="stepper stepper--readonly">
-                        <ol class="stepper-list" id="progress-stepper">
-                            <?php foreach ($progressStatuses as $i => $status) :
-                                $isCompleted = $i < $currentProgressIndex;
-                                $isActive = $i === $currentProgressIndex;
-                                ?>
-                            <li class="stepper-step <?= $isCompleted ? 'completed' : '' ?> <?= $isActive ? 'active' : '' ?>"
-                                data-status="<?= htmlspecialchars($status) ?>">
-                                <span class="stepper-circle" aria-hidden="true"><?= $isCompleted ? '&#10003;' : ($i + 1) ?></span>
-                                <span class="stepper-label"><?= htmlspecialchars($status) ?></span>
-                            </li>
-                            <?php endforeach; ?>
-                        </ol>
-                    </nav>
-                    <?php if ($currentProgress !== 'Closed') :
-                        $nextStatus = $progressStatuses[$currentProgressIndex + 1] ?? null;
-                        ?>
-                        <?php if ($nextStatus) : ?>
-                            <div class="text-center mt-3">
-                                <button class="btn btn-success" id="progress-button"
-                                        data-changeid="<?= htmlspecialchars($request['changeid']) ?>"
-                                        data-progress="<?= htmlspecialchars($currentProgress) ?>">
-                                    Mark as <?= htmlspecialchars($nextStatus) ?>
-                                </button>
-                            </div>
-                        <?php endif; ?>
-                    <?php endif; ?>
-                </div>
-            </div>
-
             <!-- Links Section -->
             <?php if (!empty($links)) : ?>
                 <div class="card mb-4">
@@ -297,77 +312,10 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             <?php endif; ?>
-        </div>
-
-        <!-- Sidebar -->
-        <div class="col-lg-4">
-            <!-- Guidance -->
-            <?php if (!empty($guidance)) : ?>
-                <div class="card mb-3">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h5 mb-0">Guidance</h2>
-                        <a href="guidance.php" class="btn btn-sm btn-outline-secondary">Manage</a>
-                    </div>
-                    <div class="card-body">
-                        <?= $parsedown->text($guidance) ?>
-                    </div>
-                </div>
-            <?php else : ?>
-                <div class="card mb-3">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h5 mb-0">Guidance</h2>
-                        <a href="guidance.php" class="btn btn-sm btn-outline-secondary">Manage</a>
-                    </div>
-                    <div class="card-body">
-                        <p class="text-body-secondary">No guidance available for this category.</p>
-                        <a href="guidance.php" class="btn btn-sm btn-primary">Add Guidance</a>
-                    </div>
-                </div>
-            <?php endif; ?>
-
-            <!-- Comments Section -->
-            <div class="card mb-3">
-                <div class="card-header">
-                    <h2 class="h5 mb-0">Comments</h2>
-                </div>
-                <div class="card-body">
-                    <details>
-                        <summary class="mb-3">Add a comment</summary>
-                        <form action="add-comment.php" method="post" class="mb-3">
-                            <input type="hidden" name="changeid" value="<?= htmlspecialchars($request['changeid']) ?>">
-                            <?= csrfField() ?>
-                            <div class="mb-2">
-                                <textarea name="comment" class="form-control" rows="3" placeholder="Enter your comment..." required></textarea>
-                            </div>
-                            <button type="submit" class="btn btn-primary btn-sm">Add Comment</button>
-                        </form>
-                    </details>
-
-                    <!-- Display comments from timeline -->
-                    <?php
-                    $comments = array_filter($timeline, function ($entry) {
-                        return $entry['field'] === 'comment';
-                    });
-                    ?>
-                    <?php if (!empty($comments)) : ?>
-                        <div class="mt-3">
-                            <?php foreach ($comments as $comment) : ?>
-                                <div class="border-bottom pb-2 mb-2">
-                                    <strong><?= htmlspecialchars($comment['changed_by']) ?>:</strong>
-                                    <div class="mt-1"><?= nl2br(htmlspecialchars($comment['new_value'])) ?></div>
-                                    <small class="text-body-secondary">
-                                        <?= date('M j, Y g:i A', $comment['changed_at']) ?>
-                                    </small>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
 
             <!-- Timeline -->
             <?php if (!empty($timeline)) : ?>
-                <div class="card">
+                <div class="card mb-4">
                     <div class="card-header">
                         <h2 class="h5 mb-0">Timeline</h2>
                     </div>
@@ -396,6 +344,47 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             <?php endif; ?>
+        </div>
+
+        <!-- Right Sidebar: Comments -->
+        <div class="col-md-3 p-4">
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Comments</h2>
+                </div>
+                <div class="card-body">
+                    <details>
+                        <summary class="mb-3">Add a comment</summary>
+                        <form action="add-comment.php" method="post" class="mb-3">
+                            <input type="hidden" name="changeid" value="<?= htmlspecialchars($request['changeid']) ?>">
+                            <?= csrfField() ?>
+                            <div class="mb-2">
+                                <textarea name="comment" class="form-control" rows="3" data-easymde placeholder="Enter your comment..."></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm">Add Comment</button>
+                        </form>
+                    </details>
+                </div>
+            </div>
+
+            <!-- Display comments from timeline -->
+            <?php
+            $comments = array_filter($timeline, function ($entry) {
+                return $entry['field'] === 'comment';
+            });
+            $comments = array_reverse($comments);
+            ?>
+            <?php foreach ($comments as $comment) : ?>
+                <div class="card mb-2">
+                    <div class="card-body py-2 px-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong class="small"><?= htmlspecialchars($comment['changed_by']) ?></strong>
+                            <small class="text-body-secondary"><?= date('M j, Y g:i A', $comment['changed_at']) ?></small>
+                        </div>
+                        <div class="small"><?= $parsedown->text(htmlspecialchars($comment['new_value'])) ?></div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
         </div>
     </div>
 </div>
@@ -527,4 +516,5 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<?php include __DIR__ . '/../includes/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
