@@ -1,0 +1,183 @@
+# Courses and Classes
+
+This guide covers the course catalog, class scheduling, venue management, and requesting new courses. Courses are the core entity in the system -- each course can have many scheduled classes, and classes take place at venues.
+
+## Course Catalog
+
+### Browsing Courses
+
+Navigate to **Courses** from the main navigation to access the full catalog. The page uses a sidebar-and-table layout: filters on the left, course listings on the right.
+
+![Course catalog with sidebar filters](../screenshots/courses-list.png)
+
+The course list shows each course's name, status, delivery method, audience, topic, and platform. Active courses are displayed by default. Click any course row to expand an inline summary, or click the course name link to open its full detail page.
+
+### Filtering and Searching
+
+The sidebar provides several ways to narrow down the catalog:
+
+- **Search** -- full-text search across course names, descriptions, topics, and keywords. When a search term is active, results can be sorted by **Relevance** (BM25 ranking) in addition to the standard sort options.
+- **Status** -- Active, Inactive, or Requested. Most day-to-day work uses Active.
+- **LearningHUB** -- filter to courses that are published to the LearningHUB website.
+- **Delivery Method** -- Blended, Classroom, eLearning, Webinar, and others.
+- **Audience** -- All Employees, Executive, People Leaders, Senior Leaders.
+- **Topics** -- subject area categories managed via [Taxonomy](admin-and-settings.md).
+- **Partner** -- filter by the learning partner associated with the course.
+- **Platform** -- filter by hosting platform (ELM, Moodle, etc.).
+
+![Courses filtered by topic and delivery method](../screenshots/courses-filtered.png)
+
+Sorting options include **Recent First** (default, by last modification date), **Alphabetical**, and **Relevance** (when searching).
+
+**Tip:** Combine filters to find exactly what you need. For example, select "eLearning" delivery method and "All Employees" audience to find self-paced courses available to the whole organization.
+
+### Viewing Course Details
+
+Click a course name to open its full detail page. This shows all metadata associated with the course.
+
+![Course detail page showing metadata and associated classes](../screenshots/course-view.png)
+
+The course detail page includes:
+
+- **Course information** -- name, short name, status, description (with Markdown rendering), abstract, and prerequisites
+- **Categorization** -- topic, audience, delivery method
+- **Platform and partner** -- where the course is hosted and which partner delivers it
+- **Associated people** -- instructors, developers, and other roles linked to the course
+- **Scheduled classes** -- a list of all classes for this course, with dates, venues, and enrolment numbers
+- **Change requests** -- any open or recent change requests filed against the course
+- **Development partners** -- organizations involved in building the course content
+- **Launch button** -- links directly to the course registration page or content (when a launch URL is configured)
+
+### Editing Courses
+
+From the course detail page, click **Edit** to modify course information. The edit page provides form fields for all course metadata.
+
+![Course edit form](../screenshots/course-edit.png)
+
+Editable fields include:
+
+| Field | Description |
+|-------|-------------|
+| Course Name | Official title displayed everywhere |
+| Course Short | Abbreviated name used in compact views |
+| Status | Active, Inactive, or Requested |
+| Description | Full description (supports Markdown) |
+| Abstract | Brief summary for catalog listings |
+| Prerequisites | Required prior learning |
+| Topic | Subject area category |
+| Audience | Target learners |
+| Delivery Method | How the course is delivered |
+| Platform | Where the course is hosted |
+| Partner | Associated learning partner |
+| Development Partners | Organizations that developed the content |
+| Featured | Highlighted on the dashboard |
+| LearningHUB | Whether the course is published to the HUB |
+| Launch URL | Direct link to registration or content |
+
+Changes are saved immediately and recorded in the [Audit Log](admin-and-settings.md).
+
+### Requesting a New Course
+
+Users can submit a request for a new course to be added to the catalog. Navigate to **Requests > Course Request** or use the direct link.
+
+![Course request form](../screenshots/course-request.png)
+
+The request form captures the essential information needed to evaluate and set up a new course: name, description, delivery method, audience, topic, and any notes about the request. Submitted requests appear on the **Requested Courses** page and on the [Admin Dashboard](admin-and-settings.md).
+
+### Requested Courses
+
+Navigate to **Requested Courses** to see all courses with a status of "Requested". This page provides a focused view for reviewing and acting on course requests.
+
+![Requested courses list](../screenshots/requested-courses.png)
+
+From this page, superadmins can open a requested course and either approve it (changing status to Active) or edit it to add missing details before activation.
+
+## Class Management
+
+### Upcoming Classes
+
+Navigate to **Upcoming Classes** to see all scheduled course instances with future dates.
+
+![Upcoming classes list](../screenshots/upcoming-classes.png)
+
+The list shows:
+
+- Course name and class date
+- Venue name and location
+- Facilitator assignment
+- Enrolment numbers (enrolled, waitlisted, pending)
+- Class status
+
+Use the search field to find classes by course name or venue. Filter by date range to focus on a specific period.
+
+### Class Details
+
+Click a class to view its full details.
+
+![Class detail page with enrolment breakdown](../screenshots/class-detail.png)
+
+Each class record shows:
+
+| Field | Description |
+|-------|-------------|
+| Class ID | Unique identifier from ELM |
+| Course | Associated course (links to course detail) |
+| Start/End Date | When the class runs |
+| Venue | Training location (links to venue detail) |
+| Facilitator | Lead instructor |
+| Min/Max Enrollment | Capacity limits |
+| Enrolled | Current enrolment count |
+| Waitlisted | Overflow waitlist count |
+| Pending Approval | Enrolments awaiting approval |
+| Reserved | Reserved seats |
+| Dropped | Dropped enrolments |
+
+The enrolment breakdown is updated during [Data Sync](data-sync.md) from the ELM system.
+
+### Bulk Inserting Class Dates
+
+For courses that run on a regular schedule, use **Bulk Insert** to create multiple class dates at once rather than adding them one by one.
+
+![Bulk insert class dates form](../screenshots/class-bulk-insert.png)
+
+To bulk insert class dates:
+
+1. Select the course from the dropdown
+2. Choose the venue
+3. Assign a facilitator (optional)
+4. Enter the class dates -- one date per line, or use the date picker to add multiple dates
+5. Set capacity (min/max enrolment)
+6. Submit to create all classes at once
+
+This is accessible from the **Requests** page or directly at `/class-bulk-insert.php`.
+
+## Venue Management
+
+### Browsing Venues
+
+Navigate to **Venues** to see all training locations in the system.
+
+![Venues list](../screenshots/venues-list.png)
+
+Each venue record includes:
+
+- **Name** and **address** (street, city, region)
+- **Contact person** and **phone/email**
+- **Cancellation policy**
+- **Active status** -- inactive venues are hidden from class assignment dropdowns
+- **Region** -- geographic region for filtering
+- **Union status**
+
+Click a venue name to see its full details and a list of all classes that have been held or are scheduled at that location.
+
+### Venue and Class Relationship
+
+Venues are linked to classes, not directly to courses. When creating or editing a class, you select the venue from a dropdown of active venues. The venue's contact information is displayed on the class detail page for quick reference.
+
+## Cross-References
+
+- Course and class data is imported and updated via [Data Sync](data-sync.md)
+- Course modifications are tracked through [Change Requests](change-requests.md)
+- People associated with courses are managed in [People and Teams](people-and-teams.md)
+- Course taxonomy (topics, audiences, delivery methods) is managed in [Admin and Settings](admin-and-settings.md)
+- Dashboard metrics and enrolment charts are covered in [Analytics and Reports](analytics-and-reports.md)

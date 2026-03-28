@@ -2,14 +2,29 @@
 
 LSApp Course Management System documentation.
 
-## Guides
+## User Guides
+
+The [Administrator Guide](administrator-guide.md) is the starting point, with detailed guides for each area:
+
+| Guide | Description |
+|-------|-------------|
+| [Administrator Guide](administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
+| [Courses and Classes](guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
+| [People and Teams](guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
+| [Change Requests](guides/change-requests.md) | Course modification workflow, comments, files, timeline |
+| [Data Sync](guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
+| [Newsletters and Email](guides/newsletters-and-email.md) | Email templates, newsletters, campaigns, subscriber management |
+| [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
+| [Admin and Settings](guides/admin-and-settings.md) | Settings, taxonomy, audit log, saved queries, onboarding |
+| [Analytics and Reports](guides/analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
+
+## Developer Guides
 
 | Document | Audience | Description |
 |----------|----------|-------------|
-| [Administrator Guide](administrator-guide.md) | End users, admins | Using the app: dashboard, courses, classes, people, teams, onboarding, audit, change requests, resource reviews, analytics, sync, newsletters, settings |
-| [Deployment](deployment.md) | DevOps, sysadmins | Container, IIS, Apache, and Nginx deployment instructions |
 | [Development](development.md) | Developers | Container-based dev setup, code quality tools, project structure |
 | [Development (Native)](development-native.md) | Developers | Local PHP dev setup without containers |
+| [Deployment](deployment.md) | DevOps, sysadmins | Container, IIS, Apache, and Nginx deployment instructions |
 | [CI/CD & Developer Tooling](ci-cd.md) | Developers | GitHub workflows, accessibility testing, security scanning, screenshots |
 | [Testing](testing.md) | Developers | PHPUnit setup, running tests, test structure |
 | [Migration Runbook](migrations.md) | Developers, DevOps | All 30+ migration scripts: purpose, order, dependencies, operational tools |

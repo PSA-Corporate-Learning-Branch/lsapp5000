@@ -1,0 +1,166 @@
+# Data Sync
+
+This guide covers the data synchronization system -- importing course and enrolment data from the Enterprise Learning Management system (ELM/PeopleSoft) and publishing a JSON feed for the LearningHUB website. The sync system lives at `/sync/`.
+
+## Overview
+
+The sync system bridges the Course Management System with ELM (the BC Government's Enterprise Learning Management system built on PeopleSoft). It handles two types of imports:
+
+1. **Course Catalog Sync** -- imports and updates course data including status, partner, platform, delivery method, and LearningHUB fields
+2. **Enrolment Sync** -- updates class-level enrolment numbers (enrolled, reserved, pending, waitlisted, dropped)
+
+After importing, the system publishes JSON feeds that the LearningHUB website consumes.
+
+## Sync Dashboard
+
+Navigate to **Sync** from the main navigation to access the sync dashboard.
+
+![Sync dashboard with upload forms and processing controls](../screenshots/sync-dashboard.png)
+
+The dashboard has three sections:
+
+- **Course Catalog Sync** -- upload area for course data CSV files
+- **Enrolment Sync** -- upload area for enrolment data CSV
+- **Manual Processing** -- collapsed panel for re-running individual stages without re-uploading files
+
+## Course Catalog Sync
+
+The course sync is a two-step process: download from ELM, then upload to the sync dashboard.
+
+### Step 1: Download from ELM
+
+Run both queries on the ELM system and save the results as CSV files. Links to both queries are provided directly on the sync dashboard.
+
+**GBC_LEARNINGHUB_SYNC2** -- the primary course data query. This returns:
+
+- Course ID, name, short name, status
+- Description and abstract
+- Delivery method and audience
+- Partner codes
+- Platform information
+- LearningHUB publication flags
+- Active/inactive status
+
+**GBC_ATWORK_CATALOG_KEYWORDS** -- search keywords associated with each course. These are merged with the course data during processing.
+
+When downloading from ELM, choose **"CSV Text File"** format. Save both files to your local machine.
+
+**Tip:** Run both queries close together in time to ensure consistency. If the keyword query is run hours after the course query, new courses may not have their keywords included.
+
+### Step 2: Upload and Process
+
+On the sync dashboard:
+
+1. Select the course data CSV file (GBC_LEARNINGHUB_SYNC2)
+2. Select the keywords CSV file (GBC_ATWORK_CATALOG_KEYWORDS)
+3. Click **Upload and Process**
+
+The system runs three stages automatically:
+
+**Stage 1 -- Merge and Filter:**
+- Combines the two CSV files, matching keywords to courses
+- Groups keywords by course ID
+- Maps partner codes to partner records in the database
+- Filters to government-accessible courses
+- Normalizes delivery method values
+
+**Stage 2 -- Sync to Database:**
+- Matches courses by ELM Course ID
+- Updates changed fields on existing courses (each field change is logged)
+- Inserts new courses that do not yet exist
+- Removes courses no longer in the feed from the LearningHUB listing (unless flagged as persistent)
+- Reactivates previously deactivated courses if they reappear in the feed
+
+**Stage 3 -- Publish JSON Feeds:**
+- Generates three JSON files for the LearningHUB website:
+  - **Course catalog** -- all active HUB courses with full metadata
+  - **Active partners** -- partners with at least one active HUB course
+  - **Development partners** -- development partner data alongside course information
+
+All changes are logged to a sync log file and recorded in the audit trail. The log shows every field that changed, what it changed from and to, and whether each course was new, updated, reactivated, or unchanged.
+
+## Enrolment Sync
+
+The enrolment sync updates class-level numbers from a separate ELM query.
+
+![Enrolment sync upload form](../screenshots/sync-enrolment.png)
+
+### Running an Enrolment Sync
+
+1. Run the **GBC_CURRENT_COURSE_INFO** query on ELM -- this returns all upcoming classes with enrolment numbers
+2. Download as CSV
+3. On the sync dashboard, switch to the **Enrolment Sync** tab
+4. Upload the CSV file
+5. Click **Upload and Process**
+
+Classes are matched by Item Code (the ELM class identifier). For each matched class, the following numbers are updated:
+
+- **Enrolled** -- confirmed registrations
+- **Reserved** -- reserved seats
+- **Pending Approval** -- registrations awaiting manager approval
+- **Waitlisted** -- overflow waitlist
+- **Dropped** -- cancelled registrations
+
+Classes that exist in the CSV but not in the database are logged as skipped (they may belong to courses not yet synced). Classes in the database that are not in the CSV are left unchanged.
+
+## Sync History
+
+Navigate to **Sync > History** to review all past sync runs.
+
+![Sync history showing past runs with change counts](../screenshots/sync-history.png)
+
+The history page shows:
+
+- **Date and time** of each sync run
+- **Type** -- course sync or enrolment sync
+- **Status** -- completed, failed, or in progress
+- **Change counts:**
+  - New courses added
+  - Courses updated (with changed fields)
+  - Courses reactivated
+  - Courses unchanged
+  - Courses removed from HUB listing
+
+Click any run to view its detailed log, which shows every individual change that was made during that sync.
+
+## Manual Processing
+
+The manual processing panel is collapsed by default on the sync dashboard. Expand it to access controls for re-running individual stages.
+
+This is useful when:
+
+- A sync completed but you need to **re-publish the JSON feeds** after correcting data in the database
+- You want to **re-run the merge** step with different filtering logic
+- **Debugging** -- you can re-run a single stage to isolate where an issue occurred
+
+The panel shows the most recent uploaded files and allows you to re-process them through any combination of stages.
+
+## Sync Log Details
+
+Each sync run produces a detailed log that records:
+
+- Start and end timestamps
+- File names and sizes of uploaded CSVs
+- Number of rows read from each file
+- For each course: whether it was new, updated, unchanged, reactivated, or removed
+- For updated courses: the specific fields that changed with before/after values
+- Any errors or warnings encountered
+- Summary counts at the end
+
+Logs are stored in `storage/sync/logs/` and are also viewable through the sync history UI.
+
+## Tips
+
+- **Run syncs regularly** -- the course catalog sync should be run whenever significant changes are made in ELM. A weekly cadence works well for most teams. Enrolment syncs should be more frequent (daily or before any reporting).
+- **Check the log after each sync** -- review the summary counts and scan for unexpected changes.
+- **Use manual processing for corrections** -- if you fix a course directly in the database, re-publish the JSON feeds so the LearningHUB picks up the change.
+- **CSV encoding** -- use UTF-8 encoding when downloading from ELM. If you see garbled characters after a sync, the CSV may have encoding issues.
+- **Persistent courses** -- courses flagged as "persistent" in the database will not be removed from the HUB listing even if they disappear from the ELM feed. This is used for courses that are managed manually outside of ELM.
+
+## Cross-References
+
+- Course data imported by sync is displayed in the [Course Catalog](courses-and-classes.md)
+- Class enrolment numbers appear on the [Class Detail](courses-and-classes.md) page
+- Sync changes are recorded in the [Audit Log](admin-and-settings.md)
+- Published JSON feeds are consumed by the LearningHUB partner portal
+- Dashboard metrics reflect the latest sync data -- see [Analytics and Reports](analytics-and-reports.md)

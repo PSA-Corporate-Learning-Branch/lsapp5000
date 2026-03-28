@@ -1,0 +1,218 @@
+# People and Teams
+
+This guide covers the people directory, person profiles, profile photos, teams, branch mapping, sub-team preservation, and organizational functions. People are the staff and instructors who deliver, develop, and manage courses.
+
+## People Directory
+
+### Browsing the Directory
+
+Navigate to **People** from the main navigation to see all staff and instructors.
+
+![People directory with search and filters](../screenshots/people-list.png)
+
+The directory uses the standard sidebar-and-table layout. The table shows each person's name, photo (or initials avatar), title, team, email, and status.
+
+### Search and Filter
+
+The sidebar provides:
+
+- **Search** -- search by name or IDIR
+- **Team** -- filter by team assignment (Operations, Leaders, Governance, etc.)
+- **Status** -- Active or Inactive
+
+### Access Requests
+
+When new users complete the onboarding flow, their pending access requests appear as a card above the people table. Any authenticated user can:
+
+- **Approve** -- creates their account and profile
+- **Deny** -- records the denial with a reason
+
+Corporate Learning staff are auto-approved during onboarding and do not appear here.
+
+### Batch Audit
+
+Superadmins see an **Audit Batch** button in the page header. Clicking it runs a rate-limited batch of the people audit process from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Admin and Settings](admin-and-settings.md) for more on audit configuration.
+
+## Person Profiles
+
+### Viewing a Person
+
+Click a name in the directory to open their full profile.
+
+![Person profile page with details and associated courses](../screenshots/person-view.png)
+
+The profile page shows:
+
+- **Profile photo** (or coloured initials avatar) -- the colour is consistent per person
+- **Name, preferred name, and pronouns**
+- **Job title and classification** (from the demographic API)
+- **Team assignment** and organizational hierarchy (program, division, branch)
+- **Email and phone**
+- **IDIR and GUID** (visible to superadmins)
+- **Associated courses** -- courses where this person is listed as instructor, developer, or other role
+- **Associated classes** -- upcoming and recent classes
+- **Open change requests** -- change requests assigned to this person
+- **Super user status** -- whether the person has admin privileges
+- **Last verified date** -- when their profile was last checked against the demographic API
+- **Audit flag** -- if the person was not found in the API, a warning badge is displayed
+
+### Refreshing a Profile
+
+On any person's profile page, click **Refresh from Directory** to query the demographic API and update their name, email, title, phone, branch, and team assignment. This is available to all authenticated users, not just superadmins.
+
+If the person is not found in the API, their profile is flagged with a `not_found` warning. The flag is automatically cleared if a subsequent refresh finds them.
+
+### Editing a Person
+
+Click **Edit** on the profile page to modify a person's information.
+
+![Person edit form with profile fields](../screenshots/person-edit.png)
+
+Editable fields include:
+
+- **Preferred name** -- this is never overwritten by the audit process
+- **Pronouns**
+- **Phone** and **email** (though these are also updated by audit)
+- **Status** -- Active or Inactive
+- **Super user** -- grant or revoke admin privileges
+- **Team assignment** -- can be changed manually, though the audit process may reassign it based on branch data
+- **Profile photo** -- upload, crop, or remove (see below)
+
+### Profile Photos
+
+People can upload a profile photo from the edit page. The upload process:
+
+1. Select a JPEG, PNG, or WebP image (maximum 5 MB)
+2. A crop UI appears -- drag to reposition the image, scroll or use the slider to zoom in/out
+3. The visible square area becomes the cropped photo
+4. On save, the photo is automatically resized to 420 x 420 pixels and converted to JPEG
+
+Profile photos appear in several places:
+
+- **Person profile page** -- 120px display
+- **Navigation bar** -- 24px avatar for the logged-in user
+- **Team cards** on the dashboard and teams page -- small avatars in a grid
+- **Anywhere the person's avatar is shown** throughout the application
+
+People without a photo get a coloured circle with their initials. The colour is deterministic -- the same person always gets the same colour.
+
+To remove a photo, check "Remove current photo" on the edit page and save.
+
+## Teams
+
+### Viewing Teams
+
+Navigate to **Teams** to see all teams and their members.
+
+![Teams page showing team cards with member avatars](../screenshots/teams.png)
+
+Each team card shows:
+
+- Team name and description
+- Member count
+- A grid of profile avatars (photos or initials)
+- Hovering an avatar shows the person's name and job title
+- Directors have a star indicator
+
+Click a team card to see its full member list.
+
+### Branch Mapping
+
+Teams are mapped to `level3_branch` values from the PSA demographic API. This mapping allows the system to automatically assign people to teams during onboarding and audits.
+
+| Team | Display Name | API Branch Value |
+|------|-------------|-----------------|
+| Operations | Operations & Technology | Corp Learning - Ops & Tech |
+| Employees | Corp Learning All Employees | Corp Learning - All EEs |
+| Leaders | Corp Learning People Leaders | Corp Learning - People Leaders |
+| Governance | Planning, Evaluation & Governance | Corp Learning - Gov, Eval & Pl |
+| Coaching | Coaching Services | *(sub-team of Leaders)* |
+| LeadershipDev | Leadership Development | *(sub-team of Leaders)* |
+
+When the demographic API reports a person's `level3_branch`, the system looks up the matching team and assigns the person accordingly.
+
+### Sub-Team Preservation
+
+Coaching and LeadershipDev are child teams of Leaders (via the `parent_team_id` relationship). In the demographic API, staff in these sub-teams all appear as `level3_branch = "Corp Learning - People Leaders"` -- the same value as the parent Leaders team.
+
+When the system audits a person and the API reports "Corp Learning - People Leaders", it checks whether the person is already assigned to Coaching or LeadershipDev. If so, their sub-team assignment is preserved. If not (or if they are on a different team), they are assigned to the parent Leaders team.
+
+This means:
+
+- **Sub-team assignments must be set manually** by an administrator
+- The audit process will **never overwrite** a sub-team assignment with the parent team
+- New people or those transferring from other teams get assigned to Leaders, not a sub-team
+- A person on Coaching whose branch changes to something other than "Corp Learning - People Leaders" will be moved to the new matching team
+
+### Managing Teams (Superadmin)
+
+Navigate to **Admin > Manage Teams** to manage team definitions.
+
+![Teams admin page for creating and editing teams](../screenshots/teams-admin.png)
+
+From this page, superadmins can:
+
+- **View** all teams with their member counts
+- **Add** a new team with name, description, branch mapping, and parent team
+- **Edit** existing team details including the `level3_branch` mapping
+- **Delete** teams (only if they have no members)
+- **Reassign** people between teams
+- **Configure parent team relationships** for sub-team preservation
+
+## Organizational Functions
+
+### Function Map
+
+The function map at `/function-map.php` assigns people to operational roles independent of team membership. Functions represent responsibilities like "Sync coordinator", "Facilities contact", or "Communications lead".
+
+![Function map showing categories and assigned people](../screenshots/function-map.png)
+
+Functions are grouped by category in the sidebar. Each function can have multiple people assigned. This is distinct from team membership -- a person on the Operations team might also be assigned to a Communications function.
+
+### Working with Functions
+
+- Browse functions by category using the sidebar
+- Click a function to see who is assigned
+- **Assign people** using the IDIR lookup field
+- **Remove assignments** by clicking the remove button next to a person's name
+- **Create, edit, and delete** function definitions (superadmin only)
+
+### Functions and Email Routing
+
+Functions are used for role-based email notifications. When an event triggers an email (such as a new partner request), the system can route the notification to everyone assigned to a specific function rather than to named individuals. This means email routing updates automatically when function assignments change. See [Newsletters and Email](newsletters-and-email.md) for more on how email templates use function groups.
+
+## People Audit
+
+The people audit system periodically checks people records against the PSA employee directory to keep profiles current. It updates name, email, title, phone, branch, and team assignment, and flags records that are no longer found in the directory.
+
+### What Gets Updated
+
+| Field | Source |
+|-------|--------|
+| Name | API `name` field (formatted from "Last,First" to "First Last") |
+| Email | Constructed from name (`First.Last@gov.bc.ca`) |
+| Title | API `position_title` |
+| Phone | API `phone` |
+| Branch | API `level3_branch` (stored on people record) |
+| Team (Role) | Resolved from branch via team mapping |
+
+The `preferred_name` field is never touched by the audit -- it is user-managed.
+
+### Running an Audit
+
+There are three ways to trigger an audit:
+
+1. **Scheduled (CLI)** -- designed for daily cron. Each run processes 10 people with 1.5-second delays between API calls. At this rate, a team of 300 people is fully audited every 30 days.
+2. **Batch Audit (UI)** -- the button on the People page, available to superadmins.
+3. **Single Person Refresh (UI)** -- the "Refresh from Directory" button on any person's profile, available to all authenticated users.
+
+### Flagging
+
+People not found in the API are flagged with `not_found`. The flag is automatically cleared if the API returns data on a subsequent audit. Flagged records appear with a warning badge on the person's profile and in the People directory.
+
+## Cross-References
+
+- Team membership is displayed on the [Dashboard](analytics-and-reports.md)
+- People are linked to courses on the [Course Detail](courses-and-classes.md) page
+- The demographic API is configured in [Admin and Settings](admin-and-settings.md)
+- Newsletter subscriber audit (a related but separate process) is covered in [Newsletters and Email](newsletters-and-email.md)
