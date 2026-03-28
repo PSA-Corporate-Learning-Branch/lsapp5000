@@ -5,7 +5,7 @@ require_once __DIR__ . '/includes/db_connection.php';
 // Require super user authentication to edit courses
 requireAuth(true);
 
-$courseId = (int)($_GET['id'] ?? 0);
+$courseId = $_GET['id'] ?? '';
 $success = false;
 $errors = [];
 
