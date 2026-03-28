@@ -231,16 +231,16 @@ try {
             // Log the field changes if we have updates
             if ($hasChanges) {
                 // File logging (keeping for now)
-                logFieldChanges($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
-                logFieldChanges($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
-                logFieldChanges($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
-                logFieldChanges($log, $courseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
-                logFieldChanges($log, $courseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
-                logFieldChanges($log, $courseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
-                logFieldChanges($log, $courseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
-                logFieldChanges($log, $courseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
-                logFieldChanges($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
-                logFieldChanges($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
 
                 // Database logging for field changes (only if not reactivation)
                 if (!$wasInactive) {
@@ -581,7 +581,7 @@ function hasFieldChanged($oldValue, $newValue)
     return $oldValue !== $newValue;
 }
 
-function logFieldChanges($log, $courseId, $courseName, $fieldName, $oldValue, $newValue)
+function logSyncFieldChange($log, $courseId, $courseName, $fieldName, $oldValue, $newValue)
 {
     if ($oldValue !== $newValue) {
         $oldDisplay = $oldValue === null ? '(null)' : (strlen($oldValue) > 100 ? substr($oldValue, 0, 97) . '...' : $oldValue);
