@@ -288,9 +288,9 @@ const pages = [
     {
         name: 'change-request-create',
         path: '/course-changes/create.php?courseid=COURSE001',
-        description: 'Create Change Request',
+        description: 'Create Change Request — Category Selection',
         section: 'Change Requests',
-        waitFor: 'form'
+        waitFor: '.card'
     },
     {
         name: 'change-request-view',
