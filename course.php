@@ -387,7 +387,7 @@ include 'includes/header.php';
                     $current = $members[0];
                     $previous = array_slice($members, 1);
                     ?>
-                    <div class="mb-2 pb-2 border-bottom">
+                    <div class="mb-2 p-2 bg-body-secondary rounded">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
                                 <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
@@ -465,14 +465,16 @@ include 'includes/header.php';
             <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partners</h2>
                 <?php if ($course['partner_name']) : ?>
-                <div class="text-body-secondary fw-semibold">LearningHUB Partner</div>
-                <div class="small mb-1">
-                    <a href="<?= $base ?>/partners/" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
+                <div class="p-2 bg-body-secondary rounded mb-2">
+                    <div class="text-body-secondary fw-semibold">LearningHUB Partner</div>
+                    <div class="small">
+                        <a href="<?= $base ?>/partners/" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
+                    </div>
                 </div>
                 <?php endif; ?>
                 <?php if (!empty($devPartners)) : ?>
-                <div class="<?= $course['partner_name'] ? 'mt-2 pt-2 border-top' : '' ?>">
-                    <div class="text-body-secondary fw-semibold">Development Partners</div>
+                <div class="p-2 bg-body-secondary rounded">
+                    <div class="text-body-secondary fw-semibold mb-1">Development Partners</div>
                     <?php foreach ($devPartners as $dp) : ?>
                         <div class="small">
                             <a href="<?= $base ?>/partners-development/view.php?id=<?= urlencode($dp['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($dp['name']) ?></a>
@@ -520,7 +522,7 @@ include 'includes/header.php';
                     $isLinkOwner = ($link['created_by'] === getAuthenticatedUser());
                     $editLinkId = 'edit-link-' . $link['id'];
                     ?>
-                <div class="mb-2 pb-2 border-bottom">
+                <div class="mb-2 p-2 bg-body-secondary rounded">
                     <div class="d-flex justify-content-between align-items-start">
                         <div class="text-truncate">
                             <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold small"><?= htmlspecialchars($link['title']) ?></a>
