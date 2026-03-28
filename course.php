@@ -359,6 +359,31 @@ include 'includes/header.php';
             </div>
             <?php endif; ?>
 
+            <!-- Partners -->
+            <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
+                <?php if ($course['partner_name']) : ?>
+                <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
+                    <div class="text-body-secondary fw-semibold">Corporate Partner</div>
+                    <div class="small">
+                        <a href="<?= $base ?>/partners/" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
+                    </div>
+                </div>
+                <?php endif; ?>
+                <?php if (!empty($devPartners)) : ?>
+                <div class="p-2 bg-body-secondary rounded mb-2">
+                    <div class="text-body-secondary fw-semibold mb-1">Development Partners</div>
+                    <?php foreach ($devPartners as $dp) : ?>
+                        <div class="small">
+                            <a href="<?= $base ?>/partners-development/view.php?id=<?= urlencode($dp['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($dp['name']) ?></a>
+                            <?php if ($dp['status'] !== 'active') : ?>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars(ucfirst($dp['status'])) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+            <?php endif; ?>
+
             <!-- Course Team -->
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2" id="team">Course Team</h2>
             <?php
@@ -458,29 +483,6 @@ include 'includes/header.php';
                     </form>
                 </div>
             </details>
-
-            <!-- Partners -->
-            <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
-                <?php if ($course['partner_name']) : ?>
-                <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
-                    <div class="text-body-secondary fw-semibold">Corporate Partner</div>
-                    <div class="small">
-                        <a href="<?= $base ?>/partners/" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
-                    </div>
-                </div>
-                <?php endif; ?>
-                <?php if (!empty($devPartners)) : ?>
-                <div class="p-2 bg-body-secondary rounded">
-                    <div class="text-body-secondary fw-semibold mb-1">Development Partners</div>
-                    <?php foreach ($devPartners as $dp) : ?>
-                        <div class="small">
-                            <a href="<?= $base ?>/partners-development/view.php?id=<?= urlencode($dp['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($dp['name']) ?></a>
-                            <span class="badge bg-<?= $dp['status'] === 'active' ? 'success' : 'secondary' ?>-subtle text-<?= $dp['status'] === 'active' ? 'success' : 'secondary' ?>-emphasis"><?= htmlspecialchars(ucfirst($dp['status'])) ?></span>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
-            <?php endif; ?>
 
             <!-- LearningHUB Status -->
             <?php
