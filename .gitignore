@@ -26,6 +26,17 @@ reports/
 .DS_Store
 .claude/settings.local.json
 
+# Office temp files
+~$*
+
+# Stray SQLite databases and WAL/SHM files
+*.sqlite3
+*.db-shm
+*.db-wal
+
+# Temporary test scripts
+tools/_tmp_*
+
 # Learning folder inventory (analysis artifacts)
 learning_inventory.csv
 learning_inventory.db
