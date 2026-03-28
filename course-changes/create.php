@@ -122,7 +122,7 @@ $parsedown->setSafeMode(true);
                         </div>
                         <?php if ($cat['guidance']) : ?>
                             <details class="mt-2">
-                                <summary class="text-primary small">View full guidance</summary>
+                                <summary class="small">View full guidance</summary>
                                 <div class="mt-2 p-3 bg-body-tertiary rounded small">
                                     <?= $parsedown->text($cat['guidance']) ?>
                                 </div>
@@ -179,7 +179,7 @@ $parsedown->setSafeMode(true);
                     </div>
                     <?php if ($selectedCategory['guidance']) : ?>
                         <details class="mt-2">
-                            <summary class="text-primary small">View full guidance for this category</summary>
+                            <summary class="small">View full guidance for this category</summary>
                             <div class="mt-2 p-3 bg-body-tertiary rounded small">
                                 <?= $parsedown->text($selectedCategory['guidance']) ?>
                             </div>

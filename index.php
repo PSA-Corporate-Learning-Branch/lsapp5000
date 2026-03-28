@@ -199,10 +199,10 @@ $recentClasses = $db->query("
                         <?php if (!empty($members)) :
                             $directors = array_filter($members, fn($m) => !empty($m['Director']));
                             $others = array_filter($members, fn($m) => empty($m['Director']));
-                        ?>
+                            ?>
                             <?php foreach ($directors as $d) : ?>
                                 <div class="d-flex align-items-center gap-2 mt-3">
-                                    <a href="<?= $base ?>/person_view.php?id=<?= urlencode($d['IDIR']) ?>">
+                                    <a href="<?= $base ?>/person_view.php?id=<?= urlencode($d['IDIR']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
                                         <?php if (!empty($d['profile_image'])) : ?>
                                             <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
                                                  alt="<?= htmlspecialchars(displayName($d)) ?>"
