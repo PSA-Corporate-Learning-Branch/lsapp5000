@@ -17,16 +17,18 @@ This integration makes Moodle a **stateful, mission‑critical component** of a 
 
 ### Content Authoring Model
 - Static and interactive course content is authored primarily outside Moodle:
-  - Custom HTML/CSS/JavaScript
-  - Proprietary authoring tools (e.g., Articulate Rise / Storyline)
-- Source content is stored in **private GitHub repositories**
-- Updates are deployed to Moodle via **manual copy/paste**
-- Instructional Designers (IDs) can and do edit content **directly in production**
+  - Custom HTML/CSS/JavaScript.
+  - Proprietary authoring tools (e.g., Articulate Rise / Storyline).
+- A limited amount of recent source content is stored in **private GitHub repositories**.
+- Legacy course data has no version control at all, with sources files scattered across the LAN and beyond.
+- Updates are deployed to Moodle via **manual copy/paste** or "backup from test and restore into prod" process that is fragile.
+- Instructional Designers (IDs) can and do edit content **directly in production**.
 
 ### Moodle Usage Pattern
-- Moodle is often used as a **delivery shell**
-- Limited use of Moodle‑native activities (quizzes, lessons, completion logic)
-- External content is embedded as opaque units
+- Moodle is often used as a **delivery shell**.
+- Limited use of Moodle‑native activities (quizzes, lessons, completion logic).
+- External content is embedded as opaque units often in conflict with structural constraints e.g. overwritten global CSS.
+- Some nascent use of GitHub for version control but the approach is not properly structured or standardized.
 
 ---
 
