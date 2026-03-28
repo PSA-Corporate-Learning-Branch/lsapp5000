@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/email_service.php';
 
 requireAuth();
 
@@ -207,6 +208,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $db->commit();
+
+                // Send email notifications
+                $courseNameStmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
+                $courseNameStmt->execute([$courseid]);
+                $courseNameForEmail = $courseNameStmt->fetchColumn() ?: $courseid;
+
+                $creatorEmail = $userData['Email'] ?? '';
+                $assigneeEmail = '';
+                if ($assignTo) {
+                    $assigneeStmt = $db->prepare("SELECT Email, Name FROM people WHERE IDIR = ?");
+                    $assigneeStmt->execute([$assignTo]);
+                    $assigneeData = $assigneeStmt->fetch();
+                    $assigneeEmail = $assigneeData['Email'] ?? '';
+                }
+
+                $emailContext = [
+                    'changeid' => $changeId,
+                    'course_name' => $courseNameForEmail,
+                    'category' => $category,
+                    'description_preview' => mb_substr(strip_tags($description), 0, 200),
+                    'scope' => $scope,
+                    'creator_name' => $changedBy,
+                    'assignee_name' => $assignTo ?: 'Unassigned',
+                    'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId),
+                    'submitter_email' => $creatorEmail,
+                ];
+
+                $dynamicRecipients = $assigneeEmail ? [$assigneeEmail] : [];
+                triggerEmailEvent('course.change.created', $emailContext, $dynamicRecipients);
 
                 $_SESSION['success'] = 'Change request created successfully!';
                 header('Location: view.php?id=' . urlencode($changeId));

@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/email_service.php';
 
 requireAuth();
 
@@ -67,6 +68,44 @@ try {
     ]);
 
     $db->commit();
+
+    // Send notifications
+    $changeStmt = $db->prepare("SELECT cc.*, c.CourseName FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.CourseID WHERE cc.changeid = ?");
+    $changeStmt->execute([$changeid]);
+    $changeData = $changeStmt->fetch();
+    if ($changeData) {
+        $emailContext = [
+            'changeid' => $changeid,
+            'course_name' => $changeData['CourseName'] ?? $changeData['courseid'],
+            'category' => $changeData['category'],
+            'scope' => $changeData['scope'],
+            'progress' => $progress,
+            'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid),
+        ];
+
+        // Gather stakeholder emails (creator + assignee)
+        $stakeholders = [];
+        if ($changeData['created_by']) {
+            $creatorStmt = $db->prepare("SELECT Email FROM people WHERE Name = ? OR IDIR = ?");
+            $creatorStmt->execute([$changeData['created_by'], $changeData['created_by']]);
+            $creatorEmail = $creatorStmt->fetchColumn();
+            if ($creatorEmail) {
+                $stakeholders[] = $creatorEmail;
+            }
+        }
+        if ($changeData['assign_to']) {
+            $assignStmt = $db->prepare("SELECT Email FROM people WHERE Name = ? OR IDIR = ?");
+            $assignStmt->execute([$changeData['assign_to'], $changeData['assign_to']]);
+            $assignEmail = $assignStmt->fetchColumn();
+            if ($assignEmail) {
+                $stakeholders[] = $assignEmail;
+            }
+        }
+        $stakeholders = array_unique($stakeholders);
+
+        $eventTrigger = ($progress === 'Closed') ? 'course.change.closed' : 'course.change.progress';
+        triggerEmailEvent($eventTrigger, $emailContext, $stakeholders);
+    }
 
     echo json_encode([
         'success' => true,

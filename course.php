@@ -111,12 +111,6 @@ $completedChangesStmt = $db->prepare("
 $completedChangesStmt->execute([':courseId' => $courseId]);
 $completedChanges = $completedChangesStmt->fetchAll();
 
-// Load change request categories
-$categoriesStmt = $db->query("
-    SELECT category FROM courses_changes_categories WHERE active = 1 ORDER BY sort_order, category
-");
-$categories = $categoriesStmt->fetchAll(PDO::FETCH_COLUMN);
-
 // Sync history for this course
 $syncStmt = $db->prepare("
     SELECT cc.*, sr.started_at as sync_date
@@ -456,20 +450,7 @@ include 'includes/header.php';
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Launch Course
                     </a>
                 <?php endif; ?>
-                <?php if (!empty($categories)) : ?>
-                    <div class="dropdown">
-                        <button class="btn btn-success dropdown-toggle" type="button" data-bs-toggle="dropdown">Request Change</button>
-                        <ul class="dropdown-menu">
-                            <?php foreach ($categories as $category) : ?>
-                                <li><a class="dropdown-item" href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>&category=<?= urlencode($category) ?>"><?= htmlspecialchars($category) ?></a></li>
-                            <?php endforeach; ?>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>"><em>Other / General Request</em></a></li>
-                        </ul>
-                    </div>
-                <?php else : ?>
-                    <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">Request Change</a>
-                <?php endif; ?>
+                <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">Request Change</a>
                 <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
             </div>
 

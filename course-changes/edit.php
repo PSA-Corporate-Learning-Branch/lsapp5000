@@ -139,15 +139,8 @@ include __DIR__ . '/../includes/header.php';
                         <!-- Description -->
                         <div class="mb-3">
                             <label for="description" class="form-label">Description <span class="text-danger">*</span></label>
-                            <div class="btn-toolbar mb-2" role="toolbar">
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <button type="button" class="btn btn-outline-secondary" onclick="applyMarkdown('**', '**')">Bold</button>
-                                    <button type="button" class="btn btn-outline-secondary" onclick="applyMarkdown('*', '*')">Italic</button>
-                                    <button type="button" class="btn btn-outline-secondary" onclick="applyList()">List</button>
-                                    <button type="button" class="btn btn-outline-secondary" onclick="applyLink()">Link</button>
-                                </div>
-                            </div>
-                            <textarea class="form-control" id="description" name="description" rows="6" required data-easymde><?= htmlspecialchars($request['description'] ?? '') ?></textarea>
+                            <textarea class="form-control" id="description" name="description" rows="6" data-easymde><?= htmlspecialchars($request['description'] ?? '') ?></textarea>
+                            <div class="form-text">Describe what needs to change and why. Markdown formatting is supported.</div>
                         </div>
 
                         <!-- Assignment and CRM Ticket -->
@@ -299,39 +292,6 @@ include __DIR__ . '/../includes/header.php';
 </div>
 
 <script>
-// Markdown formatting functions
-function applyMarkdown(before, after) {
-    const textarea = document.getElementById('description');
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selectedText = textarea.value.slice(start, end);
-    const newText = before + selectedText + after;
-    textarea.setRangeText(newText);
-    textarea.setSelectionRange(start + before.length, end + before.length);
-    textarea.focus();
-}
-
-function applyList() {
-    const textarea = document.getElementById('description');
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selectedText = textarea.value.slice(start, end);
-    const lines = selectedText.split('\n');
-    const listText = lines.map(line => line.trim() ? '- ' + line.trim() : line).join('\n');
-    textarea.setRangeText(listText);
-    textarea.focus();
-}
-
-function applyLink() {
-    const textarea = document.getElementById('description');
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selectedText = textarea.value.slice(start, end) || 'Link text';
-    const linkText = `[${selectedText}](https://example.com)`;
-    textarea.setRangeText(linkText);
-    textarea.focus();
-}
-
 // Link management functions
 function addLink() {
     const container = document.getElementById('links-container');

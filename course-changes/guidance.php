@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'create') {
         $category = sanitizeText($_POST['category'] ?? '');
+        $summary = sanitizeText($_POST['summary'] ?? '');
         $guidance = sanitizeText($_POST['guidance'] ?? '');
         $sort_order = (int)($_POST['sort_order'] ?? 0);
         $active = isset($_POST['active']) ? 1 : 0;
@@ -24,8 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $messageType = 'danger';
         } else {
             try {
-                $stmt = $db->prepare("INSERT INTO courses_changes_categories (category, guidance, sort_order, active) VALUES (?, ?, ?, ?)");
-                $stmt->execute([$category, $guidance, $sort_order, $active]);
+                $stmt = $db->prepare("INSERT INTO courses_changes_categories (category, summary, guidance, sort_order, active) VALUES (?, ?, ?, ?, ?)");
+                $stmt->execute([$category, $summary ?: null, $guidance, $sort_order, $active]);
                 $message = 'Guidance category created successfully.';
                 $messageType = 'success';
             } catch (PDOException $e) {
@@ -41,6 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'update') {
         $id = (int)($_POST['id'] ?? 0);
         $category = sanitizeText($_POST['category'] ?? '');
+        $summary = sanitizeText($_POST['summary'] ?? '');
         $guidance = sanitizeText($_POST['guidance'] ?? '');
         $sort_order = (int)($_POST['sort_order'] ?? 0);
         $active = isset($_POST['active']) ? 1 : 0;
@@ -50,8 +52,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $messageType = 'danger';
         } else {
             try {
-                $stmt = $db->prepare("UPDATE courses_changes_categories SET category = ?, guidance = ?, sort_order = ?, active = ? WHERE id = ?");
-                $stmt->execute([$category, $guidance, $sort_order, $active, $id]);
+                $stmt = $db->prepare("UPDATE courses_changes_categories SET category = ?, summary = ?, guidance = ?, sort_order = ?, active = ? WHERE id = ?");
+                $stmt->execute([$category, $summary ?: null, $guidance, $sort_order, $active, $id]);
                 $message = 'Guidance category updated successfully.';
                 $messageType = 'success';
             } catch (PDOException $e) {
@@ -320,6 +322,14 @@ include __DIR__ . '/../includes/header.php';
                         </div>
 
                         <div class="mb-3">
+                            <label for="summary" class="form-label">Summary</label>
+                            <input type="text" class="form-control" id="summary" name="summary"
+                                   value="<?= htmlspecialchars($editCategory['summary'] ?? '') ?>"
+                                   placeholder="One-line description shown in the category selection step">
+                            <div class="form-text">Shown before the full guidance when choosing a category.</div>
+                        </div>
+
+                        <div class="mb-3">
                             <label for="guidance" class="form-label">Guidance Content <small class="text-body-secondary">(Markdown supported)</small></label>
                             <textarea class="form-control" id="guidance" name="guidance" rows="10" data-easymde><?= htmlspecialchars($editCategory['guidance']) ?></textarea>
                         </div>
@@ -450,6 +460,12 @@ include __DIR__ . '/../includes/header.php';
                                 </div>
                             </div>
                         </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="new_summary" class="form-label">Summary</label>
+                        <input type="text" class="form-control" id="new_summary" name="summary"
+                               placeholder="One-line description shown in the category selection step">
                     </div>
 
                     <div class="mb-3">

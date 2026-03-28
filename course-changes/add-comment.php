@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/email_service.php';
 
 requireAuth();
 
@@ -54,6 +55,38 @@ try {
         WHERE changeid = ?
     ");
     $updateStmt->execute([time(), $changeid]);
+
+    // Send comment notification
+    $changeStmt = $db->prepare("SELECT cc.*, c.CourseName FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.CourseID WHERE cc.changeid = ?");
+    $changeStmt->execute([$changeid]);
+    $changeData = $changeStmt->fetch();
+    if ($changeData) {
+        $stakeholders = [];
+        foreach (['created_by', 'assign_to'] as $field) {
+            if ($changeData[$field]) {
+                $emailStmt = $db->prepare("SELECT Email FROM people WHERE Name = ? OR IDIR = ?");
+                $emailStmt->execute([$changeData[$field], $changeData[$field]]);
+                $email = $emailStmt->fetchColumn();
+                if ($email) {
+                    $stakeholders[] = $email;
+                }
+            }
+        }
+        // Don't notify the commenter about their own comment
+        $myEmail = $userData['Email'] ?? '';
+        $stakeholders = array_unique(array_filter($stakeholders, fn ($e) => $e !== $myEmail));
+
+        if ($stakeholders) {
+            triggerEmailEvent('course.change.comment', [
+                'changeid' => $changeid,
+                'course_name' => $changeData['CourseName'] ?? $changeData['courseid'],
+                'category' => $changeData['category'],
+                'commenter_name' => $changedBy,
+                'comment_preview' => mb_substr(strip_tags($comment), 0, 200),
+                'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid),
+            ], $stakeholders);
+        }
+    }
 
     echo json_encode([
         'success' => true,
