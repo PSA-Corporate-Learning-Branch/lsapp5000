@@ -595,57 +595,72 @@ include 'includes/header.php';
                 </tbody>
             </table>
 
-            <!-- Links & Paths (admin) -->
-                <?php
-                $hasLinks = $course['ELM'] || $course['elearning'] || $course['RegistrationLink'] ||
-                        $course['PathLAN'] || $course['PathStaging'] || $course['PathLive'] ||
-                        $course['PathNIK'] || $course['PathTeams'] || $course['EvaluationsLink'] || $course['Alchemer'];
-                ?>
-                <?php if ($hasLinks) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Links & Paths</h2>
-            <dl class="mb-0">
-                    <?php if ($course['ELM']) : ?>
-                    <dt class="text-body-secondary">ELM</dt>
-                    <dd class="text-truncate mb-1"><a href="<?= htmlspecialchars($course['ELM']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($course['ELM']) ?></a></dd>
-                    <?php endif; ?>
-                    <?php if ($course['elearning']) : ?>
-                    <dt class="text-body-secondary">eLearning</dt>
-                    <dd class="text-truncate mb-1"><a href="<?= htmlspecialchars($course['elearning']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($course['elearning']) ?></a></dd>
-                    <?php endif; ?>
-                    <?php if ($course['RegistrationLink']) : ?>
-                    <dt class="text-body-secondary">Registration</dt>
-                    <dd class="text-truncate mb-1"><a href="<?= htmlspecialchars($course['RegistrationLink']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($course['RegistrationLink']) ?></a></dd>
-                    <?php endif; ?>
-                    <?php if ($course['EvaluationsLink']) : ?>
-                    <dt class="text-body-secondary">Evaluations</dt>
-                    <dd class="text-truncate mb-1"><a href="<?= htmlspecialchars($course['EvaluationsLink']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($course['EvaluationsLink']) ?></a></dd>
-                    <?php endif; ?>
-                    <?php if ($course['Alchemer']) : ?>
-                    <dt class="text-body-secondary">Alchemer</dt>
-                    <dd class="text-truncate mb-1"><?= htmlspecialchars($course['Alchemer']) ?></dd>
-                    <?php endif; ?>
-                    <?php if ($course['PathLAN']) : ?>
-                    <dt class="text-body-secondary">Path LAN</dt>
-                    <dd class="text-truncate mb-1"><code><?= htmlspecialchars($course['PathLAN']) ?></code></dd>
-                    <?php endif; ?>
-                    <?php if ($course['PathStaging']) : ?>
-                    <dt class="text-body-secondary">Path Staging</dt>
-                    <dd class="text-truncate mb-1"><code><?= htmlspecialchars($course['PathStaging']) ?></code></dd>
-                    <?php endif; ?>
-                    <?php if ($course['PathLive']) : ?>
-                    <dt class="text-body-secondary">Path Live</dt>
-                    <dd class="text-truncate mb-1"><a href="<?= htmlspecialchars($course['PathLive']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($course['PathLive']) ?></a></dd>
-                    <?php endif; ?>
-                    <?php if ($course['PathNIK']) : ?>
-                    <dt class="text-body-secondary">Path NIK</dt>
-                    <dd class="text-truncate mb-1"><code><?= htmlspecialchars($course['PathNIK']) ?></code></dd>
-                    <?php endif; ?>
-                    <?php if ($course['PathTeams']) : ?>
-                    <dt class="text-body-secondary">Path Teams</dt>
-                    <dd class="text-truncate mb-1"><code><?= htmlspecialchars($course['PathTeams']) ?></code></dd>
-                    <?php endif; ?>
-            </dl>
+            <!-- Links -->
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2" id="links">Links
+                <?php if (count($courseLinks) > 0) : ?>
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($courseLinks) ?></span>
                 <?php endif; ?>
+            </h2>
+
+                <?php foreach ($courseLinks as $link) :
+                    $isLinkOwner = ($link['created_by'] === getAuthenticatedUser());
+                    $editLinkId = 'edit-link-' . $link['id'];
+                    ?>
+                <div class="mb-2 pb-2 border-bottom">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="text-truncate">
+                            <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold small"><?= htmlspecialchars($link['title']) ?></a>
+                            <?php if ($link['description']) : ?>
+                                <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($link['description']) ?></div>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($isLinkOwner || isSuperUser()) : ?>
+                            <div class="d-flex gap-1 flex-shrink-0">
+                                <button type="button" class="btn btn-sm py-0 px-1 border-0 text-body-secondary"
+                                        onclick="document.getElementById('<?= $editLinkId ?>').classList.toggle('d-none')"
+                                        aria-label="Edit link"><i class="bi bi-pencil"></i></button>
+                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="delete_link">
+                                    <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
+                                    <button type="submit" class="btn btn-sm py-0 px-1 border-0 text-danger" aria-label="Delete link"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($isLinkOwner || isSuperUser()) : ?>
+                        <div id="<?= $editLinkId ?>" class="d-none mt-1">
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="edit_link">
+                                <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
+                                <input type="text" name="title" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['title']) ?>" required>
+                                <input type="url" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" required>
+                                <input type="text" name="description" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['description'] ?? '') ?>" placeholder="Description (optional)">
+                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                            </form>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <?php endforeach; ?>
+
+                <?php if (empty($courseLinks)) : ?>
+                <p class="text-body-secondary small">No links yet.</p>
+                <?php endif; ?>
+
+            <details>
+                <summary class="btn btn-sm btn-outline-success w-100">Add a link</summary>
+                <div class="p-2 mt-2 border rounded">
+                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="add_link">
+                        <input type="text" name="title" class="form-control form-control-sm mb-1" placeholder="Title" required>
+                        <input type="url" name="url" class="form-control form-control-sm mb-1" placeholder="https://..." required>
+                        <input type="text" name="description" class="form-control form-control-sm mb-1" placeholder="Description (optional)">
+                        <button type="submit" class="btn btn-sm btn-success w-100">Add Link</button>
+                    </form>
+                </div>
+            </details>
             <?php endif; ?>
 
         </div>
@@ -787,100 +802,6 @@ include 'includes/header.php';
                 <div class="card-body"><?= $parsedown->text($course['CourseNotes']) ?></div>
             </div>
             <?php endif; ?>
-
-            <!-- Links -->
-            <div class="card mb-3" id="links">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="h6 mb-0">Links
-                        <?php if (count($courseLinks) > 0) : ?>
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($courseLinks) ?></span>
-                        <?php endif; ?>
-                    </h2>
-                </div>
-                <div class="card-body">
-                    <details class="mb-3">
-                        <summary class="btn btn-sm btn-outline-success">Add a link</summary>
-                        <div class="p-2 mt-2 border rounded">
-                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="add_link">
-                                <div class="row g-2 mb-2">
-                                    <div class="col-md-6">
-                                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Title" required>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <input type="url" name="url" class="form-control form-control-sm" placeholder="https://..." required>
-                                    </div>
-                                </div>
-                                <div class="mb-2">
-                                    <input type="text" name="description" class="form-control form-control-sm" placeholder="Description (optional)">
-                                </div>
-                                <button type="submit" class="btn btn-sm btn-success">Add Link</button>
-                            </form>
-                        </div>
-                    </details>
-
-                    <?php if (!empty($courseLinks)) : ?>
-                        <div class="list-group list-group-flush">
-                            <?php foreach ($courseLinks as $link) :
-                                $isLinkOwner = ($link['created_by'] === getAuthenticatedUser());
-                                $editLinkId = 'edit-link-' . $link['id'];
-                                ?>
-                                <div class="list-group-item px-0 py-2">
-                                    <div class="d-flex justify-content-between align-items-start">
-                                        <div>
-                                            <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="fw-semibold text-decoration-none">
-                                                <?= htmlspecialchars($link['title']) ?>
-                                            </a>
-                                            <?php if ($link['description']) : ?>
-                                                <div class="text-body-secondary small"><?= htmlspecialchars($link['description']) ?></div>
-                                            <?php endif; ?>
-                                            <div class="text-body-tertiary" style="font-size: 0.7rem;"><?= htmlspecialchars($link['url']) ?></div>
-                                        </div>
-                                        <?php if ($isLinkOwner || isSuperUser()) : ?>
-                                            <div class="d-flex gap-1 flex-shrink-0 ms-2">
-                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0"
-                                                        onclick="document.getElementById('<?= $editLinkId ?>').classList.toggle('d-none')"
-                                                        aria-label="Edit link"><i class="bi bi-pencil"></i></button>
-                                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="delete_link">
-                                                    <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0"
-                                                            aria-label="Delete link"><i class="bi bi-trash"></i></button>
-                                                </form>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
-                                    <?php if ($isLinkOwner || isSuperUser()) : ?>
-                                        <div id="<?= $editLinkId ?>" class="d-none mt-2">
-                                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="edit_link">
-                                                <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
-                                                <div class="row g-2 mb-1">
-                                                    <div class="col-md-6">
-                                                        <input type="text" name="title" class="form-control form-control-sm" value="<?= htmlspecialchars($link['title']) ?>" required>
-                                                    </div>
-                                                    <div class="col-md-6">
-                                                        <input type="url" name="url" class="form-control form-control-sm" value="<?= htmlspecialchars($link['url']) ?>" required>
-                                                    </div>
-                                                </div>
-                                                <div class="mb-1">
-                                                    <input type="text" name="description" class="form-control form-control-sm" value="<?= htmlspecialchars($link['description'] ?? '') ?>" placeholder="Description (optional)">
-                                                </div>
-                                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                                            </form>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php else : ?>
-                        <p class="text-body-secondary small mb-0">No links yet.</p>
-                    <?php endif; ?>
-                </div>
-            </div>
 
             <!-- Notes -->
             <div class="card mb-3" id="notes">
