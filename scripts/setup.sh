@@ -158,6 +158,10 @@ if [ $? -eq 0 ]; then
 
     echo "Importing resource reviews from legacy JSON..."
     php tools/migrate_resource_reviews.php
+
+    echo "Seeding onboarding email templates..."
+    php tools/migrate_onboarding_email_templates.php
+    php tools/migrate_onboarding_emails_v2.php
     echo
 
     echo

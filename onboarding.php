@@ -154,6 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 'user_branch' => $branch,
                 'submitter_email' => $email,
                 'review_url' => $appUrl . 'people.php',
+                'app_url' => $appUrl,
             ], ['corporate.learning.admin@gov.bc.ca']);
 
             // Reload the existing request to show the pending state
@@ -194,6 +195,11 @@ if (!$existingRequest) {
                 <div class="text-center mb-4">
                     <span class="fw-bold fs-4">LSApp</span>
                     <p class="text-body-secondary mt-2">Corporate Learning Branch - Kepler</p>
+                </div>
+
+                <div class="mb-4">
+                    <p>LSApp is the Corporate Learning Branch's course management system &mdash; the central tool for managing BC Public Service learning programs, tracking class schedules and enrolments, coordinating with learning partners, and supporting the branch's operational workflows.</p>
+                    <p class="text-body-secondary small mb-0">Through LSApp, team members can browse the course catalog, view upcoming classes, manage people and teams, review learning resources, submit course change requests, and access analytics dashboards.</p>
                 </div>
 
                 <?php if ($message) : ?>
