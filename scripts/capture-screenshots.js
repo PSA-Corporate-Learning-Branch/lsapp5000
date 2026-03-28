@@ -285,13 +285,7 @@ const pages = [
         darkMode: true,
         capture: 'viewport'
     },
-    {
-        name: 'change-request-create',
-        path: '/course-changes/create.php?courseid=COURSE001',
-        description: 'Create Change Request — Category Selection',
-        section: 'Change Requests',
-        waitFor: '.card'
-    },
+    // Wizard steps 1-8 are captured separately via captureWizardSteps()
     {
         name: 'change-request-view',
         path: '/course-changes/view.php?id=CHG-TEST-001',
@@ -300,11 +294,41 @@ const pages = [
         waitFor: '.card'
     },
     {
+        name: 'change-request-view-new',
+        path: '/course-changes/view.php?id=CHG-TEST-001&new=1',
+        description: 'View Change Request (First Load Modal)',
+        section: 'Change Requests',
+        waitFor: '.modal',
+        maxHeight: 1200,
+        actions: [
+            { type: 'wait', ms: 1000 }
+        ]
+    },
+    {
         name: 'change-request-guidance',
         path: '/course-changes/guidance.php',
         description: 'Change Request Guidance',
         section: 'Change Requests',
         waitFor: '.card'
+    },
+
+    // =========================================================================
+    // COURSE TEAM ROLES
+    // =========================================================================
+    {
+        name: 'course-roles-overview',
+        path: '/course_roles.php',
+        description: 'Course Team Roles Overview',
+        section: 'Course Team Roles',
+        waitFor: '.card'
+    },
+    {
+        name: 'course-roles-steward',
+        path: '/course_roles.php?role=steward',
+        description: 'Course Team Roles — Stewards',
+        section: 'Course Team Roles',
+        waitFor: 'table',
+        capture: 'viewport'
     },
 
     // =========================================================================
@@ -484,7 +508,7 @@ async function captureScreenshots()
     console.log('='.repeat(50));
     console.log(`Base URL: ${BASE_URL}`);
     console.log(`Output directory: ${SCREENSHOT_DIR}`);
-    console.log(`Total pages: ${pages.length}`);
+    console.log(`Total pages: ${pages.length} + 8 wizard steps`);
     console.log('');
 
     const browser = await chromium.launch({
@@ -542,6 +566,9 @@ async function captureScreenshots()
                     } else if (action.type === 'select') {
                         await browserPage.selectOption(action.selector, action.value);
                         console.log(`  Action: selected ${action.value}`);
+                    } else if (action.type === 'wait') {
+                        await browserPage.waitForTimeout(action.ms || 500);
+                        console.log(`  Action: waited ${action.ms}ms`);
                     }
                 }
                 // Wait for UI updates after actions
@@ -591,6 +618,132 @@ async function captureScreenshots()
         await context.close();
     }
 
+    // =========================================================================
+    // WIZARD STEPS — needs a single browser context to maintain session
+    // =========================================================================
+    console.log('');
+    console.log('Capturing Change Request Wizard Steps...');
+
+    const wizardSteps = [
+        { step: 1, name: 'wizard-step1-category', description: 'Wizard Step 1 — Category' },
+        { step: 2, name: 'wizard-step2-scope', description: 'Wizard Step 2 — Scope & Urgency' },
+        { step: 3, name: 'wizard-step3-describe', description: 'Wizard Step 3 — Describe' },
+        { step: 4, name: 'wizard-step4-approval', description: 'Wizard Step 4 — Approval' },
+        { step: 5, name: 'wizard-step5-assignment', description: 'Wizard Step 5 — Assignment' },
+        { step: 6, name: 'wizard-step6-links-files', description: 'Wizard Step 6 — Links & Files' },
+        { step: 7, name: 'wizard-step7-directions', description: 'Wizard Step 7 — Final Directions' },
+        { step: 8, name: 'wizard-step8-review', description: 'Wizard Step 8 — Review & Notify' }
+    ];
+
+    try {
+        // Single context keeps session cookies across steps
+        const wizContext = await browser.newContext({
+            viewport: { width: 1280, height: 800 },
+            colorScheme: 'light'
+        });
+        const wizPage = await wizContext.newPage();
+
+        // Step 1: Load category selection (GET)
+        const step1Url = `${BASE_URL}/course-changes/create.php?courseid=COURSE001`;
+        await wizPage.goto(step1Url, { waitUntil: 'networkidle', timeout: 60000 });
+        await wizPage.waitForSelector('.card', { timeout: 10000 });
+        await wizPage.waitForTimeout(500);
+        const step1File = path.join(SCREENSHOT_DIR, 'wizard-step1-category.png');
+        await wizPage.screenshot({ path: step1File, fullPage: true });
+        console.log('  Captured: Step 1 — Category');
+        results.push({ name: 'wizard-step1-category', success: true, file: 'wizard-step1-category.png',
+            page: { description: 'Wizard Step 1 — Category', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=1' } });
+
+        // Submit step 1: click the first category's Select button
+        const firstCategoryBtn = await wizPage.locator('form button[type="submit"]').first();
+        await firstCategoryBtn.click();
+        await wizPage.waitForURL(/step=2/, { timeout: 15000 });
+        await wizPage.waitForSelector('.card', { timeout: 10000 });
+        await wizPage.waitForTimeout(500);
+        const step2File = path.join(SCREENSHOT_DIR, 'wizard-step2-scope.png');
+        await wizPage.screenshot({ path: step2File, fullPage: true });
+        console.log('  Captured: Step 2 — Scope & Urgency');
+        results.push({ name: 'wizard-step2-scope', success: true, file: 'wizard-step2-scope.png',
+            page: { description: 'Wizard Step 2 — Scope & Urgency', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=2' } });
+
+        // Submit step 2: select scope and continue
+        await wizPage.selectOption('#scope', 'Moderate');
+        await wizPage.click('button[type="submit"]');
+        await wizPage.waitForURL(/step=3/, { timeout: 10000 });
+        await wizPage.waitForSelector('.card', { timeout: 10000 });
+        await wizPage.waitForTimeout(500);
+        const step3File = path.join(SCREENSHOT_DIR, 'wizard-step3-describe.png');
+        await wizPage.screenshot({ path: step3File, fullPage: true });
+        console.log('  Captured: Step 3 — Describe');
+        results.push({ name: 'wizard-step3-describe', success: true, file: 'wizard-step3-describe.png',
+            page: { description: 'Wizard Step 3 — Describe', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=3' } });
+
+        // Submit step 3: fill description (EasyMDE hides the textarea, fill underlying element)
+        await wizPage.evaluate(() => {
+            const ta = document.querySelector('textarea[name="description"]');
+            if (ta) ta.value = 'Update the course materials to reflect the new accessibility guidelines published in Q1 2026. This includes revised slide content, updated facilitator notes, and new handout materials.';
+        });
+        await wizPage.click('button[type="submit"]');
+        await wizPage.waitForURL(/step=4/, { timeout: 10000 });
+        await wizPage.waitForSelector('.card', { timeout: 10000 });
+        await wizPage.waitForTimeout(500);
+        const step4File = path.join(SCREENSHOT_DIR, 'wizard-step4-approval.png');
+        await wizPage.screenshot({ path: step4File, fullPage: true });
+        console.log('  Captured: Step 4 — Approval');
+        results.push({ name: 'wizard-step4-approval', success: true, file: 'wizard-step4-approval.png',
+            page: { description: 'Wizard Step 4 — Approval', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=4' } });
+
+        // Submit step 4: continue with defaults
+        await wizPage.click('button[type="submit"]');
+        await wizPage.waitForURL(/step=5/, { timeout: 10000 });
+        await wizPage.waitForSelector('.card', { timeout: 10000 });
+        await wizPage.waitForTimeout(500);
+        const step5File = path.join(SCREENSHOT_DIR, 'wizard-step5-assignment.png');
+        await wizPage.screenshot({ path: step5File, fullPage: true });
+        console.log('  Captured: Step 5 — Assignment');
+        results.push({ name: 'wizard-step5-assignment', success: true, file: 'wizard-step5-assignment.png',
+            page: { description: 'Wizard Step 5 — Assignment', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=5' } });
+
+        // Submit step 5: continue
+        await wizPage.click('button[type="submit"]');
+        await wizPage.waitForURL(/step=6/, { timeout: 10000 });
+        await wizPage.waitForSelector('.card', { timeout: 10000 });
+        await wizPage.waitForTimeout(500);
+        const step6File = path.join(SCREENSHOT_DIR, 'wizard-step6-links-files.png');
+        await wizPage.screenshot({ path: step6File, fullPage: true });
+        console.log('  Captured: Step 6 — Links & Files');
+        results.push({ name: 'wizard-step6-links-files', success: true, file: 'wizard-step6-links-files.png',
+            page: { description: 'Wizard Step 6 — Links & Files', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=6' } });
+
+        // Submit step 6: continue
+        await wizPage.click('button[type="submit"]');
+        await wizPage.waitForURL(/step=7/, { timeout: 10000 });
+        await wizPage.waitForSelector('.card', { timeout: 10000 });
+        await wizPage.waitForTimeout(500);
+        const step7File = path.join(SCREENSHOT_DIR, 'wizard-step7-directions.png');
+        await wizPage.screenshot({ path: step7File, fullPage: true });
+        console.log('  Captured: Step 7 — Final Directions');
+        results.push({ name: 'wizard-step7-directions', success: true, file: 'wizard-step7-directions.png',
+            page: { description: 'Wizard Step 7 — Final Directions', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=7' } });
+
+        // Submit step 7: continue to review
+        await wizPage.click('button[type="submit"]');
+        await wizPage.waitForURL(/step=8/, { timeout: 10000 });
+        await wizPage.waitForSelector('.card', { timeout: 10000 });
+        await wizPage.waitForTimeout(500);
+        const step8File = path.join(SCREENSHOT_DIR, 'wizard-step8-review.png');
+        await wizPage.screenshot({ path: step8File, fullPage: true });
+        console.log('  Captured: Step 8 — Review & Notify');
+        results.push({ name: 'wizard-step8-review', success: true, file: 'wizard-step8-review.png',
+            page: { description: 'Wizard Step 8 — Review & Notify', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=8' } });
+
+        await wizContext.close();
+    } catch (error) {
+        console.error(`  Wizard capture error: ${error.message}`);
+        results.push({ name: 'wizard-steps', success: false, error: error.message,
+            page: { description: 'Change Request Wizard', section: 'Change Requests', path: '' } });
+    }
+
     await browser.close();
 
     // Summary
@@ -602,7 +755,7 @@ async function captureScreenshots()
     const successful = results.filter(r => r.success).length;
     const failed = results.filter(r => !r.success).length;
 
-    console.log(`Successful: ${successful}/${pages.length}`);
+    console.log(`Successful: ${successful}/${results.length}`);
     console.log(`Failed: ${failed}`);
     console.log(`Output directory: ${SCREENSHOT_DIR}`);
 

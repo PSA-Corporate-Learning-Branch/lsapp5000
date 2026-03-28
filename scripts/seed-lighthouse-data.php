@@ -169,6 +169,13 @@ $db->exec("INSERT INTO courses_people (CourseID, Role, IDIR, Date)
     VALUES ('COURSE002', 'Instructor', 'jsmith', '2024-02-01')");
 echo "  Created course-people associations\n";
 
+// Create change request categories for the wizard
+$db->exec("INSERT INTO courses_changes_categories (category, summary, guidance, active, sort_order) VALUES
+    ('Content Update', 'Updates to existing course content, slides, or materials.', 'Use this category when course content needs to be revised, corrected, or refreshed.', 1, 1),
+    ('New Development', 'Creation of new course materials or modules.', 'Use this for entirely new content that does not yet exist.', 1, 2),
+    ('Technical Issue', 'Bugs, broken links, or platform problems.', 'Use this for issues that prevent learners from accessing or completing a course.', 1, 3)");
+echo "  Created change request categories\n";
+
 // Create a change request (static ID for audit scripts)
 $changeId = 'CHG-TEST-001';
 $db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, date_created)
