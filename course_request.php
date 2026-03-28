@@ -115,7 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!empty($courseStewardId)) {
                 $stewardStmt = $db->prepare("
                     INSERT INTO courses_people (CourseID, Role, IDIR, Date) 
-                    VALUES (:course_id, 'steward', :idir, date('now'))
+                    VALUES (:course_id, 'Course Steward', :idir, date('now'))
                 ");
                 $stewardStmt->execute([
                     ':course_id' => $courseId,
@@ -127,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!empty($developerId)) {
                 $devStmt = $db->prepare("
                     INSERT INTO courses_people (CourseID, Role, IDIR, Date) 
-                    VALUES (:course_id, 'dev', :idir, date('now'))
+                    VALUES (:course_id, 'Developer', :idir, date('now'))
                 ");
                 $devStmt->execute([
                     ':course_id' => $courseId,

@@ -211,21 +211,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // Update course team relationships — only write when changed
-            $existingTeam = $db->prepare("SELECT Role, IDIR FROM courses_people WHERE CourseID = ? AND Role IN ('steward', 'dev')");
+            // Clean up steward/developer assignments — delete old-style AND new-style role names
+            $existingTeam = $db->prepare("SELECT Role, IDIR FROM courses_people WHERE CourseID = ? AND Role IN ('steward', 'dev', 'Course Steward', 'Developer')");
             $existingTeam->execute([$courseId]);
-            $existing = [];
+            // Normalize: map old names to new names for comparison
+            $existingSteward = '';
+            $existingDeveloper = '';
+            $existingRoles = []; // track actual role names for deletion
             foreach ($existingTeam->fetchAll() as $row) {
-                $existing[$row['Role']] = $row['IDIR'];
+                if ($row['Role'] === 'steward' || $row['Role'] === 'Course Steward') {
+                    $existingSteward = $row['IDIR'];
+                    $existingRoles['steward'] = $row['Role'];
+                } elseif ($row['Role'] === 'dev' || $row['Role'] === 'Developer') {
+                    $existingDeveloper = $row['IDIR'];
+                    $existingRoles['dev'] = $row['Role'];
+                }
             }
 
-            foreach (['steward' => $courseStewardId, 'dev' => $developerId] as $role => $newIdir) {
-                $oldIdir = $existing[$role] ?? '';
-                if ($oldIdir === $newIdir) {
+            foreach ([['Course Steward', $courseStewardId, $existingSteward, $existingRoles['steward'] ?? null], ['Developer', $developerId, $existingDeveloper, $existingRoles['dev'] ?? null]] as [$role, $newIdir, $oldIdir, $oldRole]) {
+                if ($oldIdir === $newIdir && $oldRole === $role) {
                     continue;
                 }
-                if ($oldIdir) {
+                if ($oldIdir && $oldRole) {
                     $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND Role = ? AND IDIR = ?")
-                        ->execute([$courseId, $role, $oldIdir]);
+                        ->execute([$courseId, $oldRole, $oldIdir]);
                 }
                 if ($newIdir) {
                     $db->prepare("INSERT INTO courses_people (CourseID, Role, IDIR, Date) VALUES (?, ?, ?, date('now'))")
@@ -303,16 +312,16 @@ if ($courseId) {
         SELECT cp.Role, cp.IDIR, p.Name 
         FROM courses_people cp 
         JOIN people p ON cp.IDIR = p.IDIR 
-        WHERE cp.CourseID = :course_id AND cp.Role IN ('steward', 'dev')
+        WHERE cp.CourseID = :course_id AND cp.Role IN ('steward', 'dev', 'Course Steward', 'Developer')
         ORDER BY cp.Date DESC
     ");
     $teamStmt->execute([':course_id' => $courseId]);
     $teamMembers = $teamStmt->fetchAll();
 
     foreach ($teamMembers as $member) {
-        if ($member['Role'] === 'steward') {
+        if ($member['Role'] === 'steward' || $member['Role'] === 'Course Steward') {
             $currentSteward = $member['IDIR'];
-        } elseif ($member['Role'] === 'dev') {
+        } elseif ($member['Role'] === 'dev' || $member['Role'] === 'Developer') {
             $currentDeveloper = $member['IDIR'];
         }
     }

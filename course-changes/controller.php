@@ -21,7 +21,7 @@ function getCourseStewardEmails(string $courseId): array
     $stmt = $db->prepare("
         SELECT p.Email FROM courses_people cp
         JOIN people p ON p.IDIR = cp.IDIR
-        WHERE cp.CourseID = ? AND cp.Role = 'Course Steward'
+        WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
           AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
     ");
     $stmt->execute([$courseId]);
