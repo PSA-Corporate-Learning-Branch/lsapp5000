@@ -46,6 +46,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header("Location: $base/function-map.php?id=$functionId");
         exit;
+    } elseif ($action === 'add_team') {
+        $functionId = (int)($_POST['function_id'] ?? 0);
+        $teamId = trim($_POST['team_id'] ?? '');
+
+        if ($functionId && $teamId) {
+            try {
+                $stmt = $db->prepare("INSERT OR IGNORE INTO functions_teams (function_id, team_id) VALUES (?, ?)");
+                $stmt->execute([$functionId, $teamId]);
+                if ($stmt->rowCount() > 0) {
+                    $message = 'Team added to function.';
+                    $messageType = 'success';
+                } else {
+                    $message = 'Team is already assigned to this function.';
+                    $messageType = 'warning';
+                }
+            } catch (PDOException $e) {
+                $message = 'Error: ' . htmlspecialchars($e->getMessage());
+                $messageType = 'danger';
+            }
+        }
+        header("Location: $base/function-map.php?id=$functionId" . ($message ? '&msg=' . urlencode($message) . '&mt=' . $messageType : ''));
+        exit;
+    } elseif ($action === 'remove_team') {
+        $functionId = (int)($_POST['function_id'] ?? 0);
+        $teamId = $_POST['team_id'] ?? '';
+
+        if ($functionId && $teamId) {
+            $stmt = $db->prepare("DELETE FROM functions_teams WHERE function_id = ? AND team_id = ?");
+            $stmt->execute([$functionId, $teamId]);
+        }
+        header("Location: $base/function-map.php?id=$functionId");
+        exit;
     } elseif ($action === 'create_function' && isSuperUser()) {
         $category = sanitizeText($_POST['category'] ?? '');
         $name = sanitizeText($_POST['name'] ?? '');
@@ -99,6 +131,7 @@ foreach ($functions as $fn) {
 $selectedId = (int)($_GET['id'] ?? 0);
 $selectedFunction = null;
 $assignedPeople = [];
+$assignedTeams = [];
 
 if ($selectedId) {
     $fnStmt = $db->prepare("SELECT * FROM functions WHERE id = ?");
@@ -115,6 +148,16 @@ if ($selectedId) {
         ");
         $peopleStmt->execute([$selectedId]);
         $assignedPeople = $peopleStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $teamsStmt = $db->prepare("
+            SELECT t.id, t.name, t.description
+            FROM functions_teams ft
+            JOIN teams t ON ft.team_id = t.id
+            WHERE ft.function_id = ?
+            ORDER BY t.sort_order, t.name
+        ");
+        $teamsStmt->execute([$selectedId]);
+        $assignedTeams = $teamsStmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
 
@@ -345,6 +388,55 @@ include 'includes/header.php';
                                             <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars($p['Name']) ?> — <?= htmlspecialchars($p['Title'] ?? '') ?></option>
                                         <?php endforeach; ?>
                                     </datalist>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Add</button>
+                            </form>
+
+                            <hr>
+
+                            <h3 class="h6 mb-3">Assigned Teams <span class="badge text-bg-secondary"><?= count($assignedTeams) ?></span></h3>
+
+                            <?php if (empty($assignedTeams)) : ?>
+                                <p class="text-body-secondary">No teams assigned to this function.</p>
+                            <?php else : ?>
+                                <div class="list-group list-group-flush mb-3">
+                                    <?php foreach ($assignedTeams as $team) : ?>
+                                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                            <div>
+                                                <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($team['name']) ?></a>
+                                                <?php if ($team['description']) : ?>
+                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($team['description']) ?></small>
+                                                <?php endif; ?>
+                                            </div>
+                                            <form method="post" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="remove_team">
+                                                <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
+                                                <input type="hidden" name="team_id" value="<?= htmlspecialchars($team['id']) ?>">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove team">
+                                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+
+                            <!-- Add team form -->
+                            <form method="post" class="d-flex gap-2 align-items-end">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="add_team">
+                                <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
+                                <div class="flex-grow-1">
+                                    <label for="team_id" class="form-label small">Add Team</label>
+                                    <select class="form-select" id="team_id" name="team_id" required>
+                                        <option value="">Select a team...</option>
+                                        <?php
+                                        $allTeams = $db->query("SELECT id, name FROM teams WHERE is_branch = 1 ORDER BY sort_order, name")->fetchAll();
+                                        foreach ($allTeams as $t) : ?>
+                                            <option value="<?= htmlspecialchars($t['id']) ?>"><?= htmlspecialchars($t['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
                                 </div>
                                 <button type="submit" class="btn btn-primary">Add</button>
                             </form>

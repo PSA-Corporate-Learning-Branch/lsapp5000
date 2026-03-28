@@ -382,6 +382,15 @@ CREATE TABLE functions_people (
     FOREIGN KEY (person_id) REFERENCES people(IDIR)
 );
 
+-- Functions-Teams junction table
+CREATE TABLE functions_teams (
+    function_id INTEGER NOT NULL,
+    team_id TEXT NOT NULL,
+    PRIMARY KEY (function_id, team_id),
+    FOREIGN KEY (function_id) REFERENCES functions(id) ON DELETE CASCADE,
+    FOREIGN KEY (team_id) REFERENCES teams(id)
+);
+
 -- Platforms table (from JSON)
 CREATE TABLE platforms (
     id TEXT PRIMARY KEY,
@@ -1505,6 +1514,20 @@ CREATE TRIGGER audit_functions_people_del AFTER DELETE ON functions_people BEGIN
     VALUES ('functions_people.deleted', 'functions_people',
         CAST(OLD.function_id AS TEXT) || ':' || OLD.person_id, 'delete', audit_actor(), audit_ip(),
         json_object('function_id', OLD.function_id, 'person_id', OLD.person_id));
+END;
+
+-- functions_teams
+CREATE TRIGGER audit_functions_teams_ins AFTER INSERT ON functions_teams BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('functions_teams.inserted', 'functions_teams', NEW.function_id || ':' || NEW.team_id, 'insert',
+        audit_actor(), audit_ip(),
+        json_object('function_id', NEW.function_id, 'team_id', NEW.team_id));
+END;
+CREATE TRIGGER audit_functions_teams_del AFTER DELETE ON functions_teams BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('functions_teams.deleted', 'functions_teams', OLD.function_id || ':' || OLD.team_id, 'delete',
+        audit_actor(), audit_ip(),
+        json_object('function_id', OLD.function_id, 'team_id', OLD.team_id));
 END;
 
 -- teams
