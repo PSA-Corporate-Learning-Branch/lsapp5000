@@ -726,6 +726,24 @@ include 'includes/header.php';
             </div>
             <?php endif; ?>
 
+            <!-- Legacy Content Folder -->
+            <?php if (!empty($course['legacy_content_folder'])) : ?>
+            <div class="card mb-3">
+                <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-folder" aria-hidden="true"></i> Legacy Content Folder</h2></div>
+                <div class="card-body">
+                    <p class="mb-2"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></p>
+                    <div class="d-flex gap-2">
+                        <a href="<?= $base ?>/learning-inventory/folder-detail.php?path=<?= urlencode($course['legacy_content_folder']) ?>" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-folder2-open" aria-hidden="true"></i> Browse in Inventory
+                        </a>
+                        <a href="<?= htmlspecialchars(LEARNING_INVENTORY_BASE_URL . $course['legacy_content_folder']) ?>/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open on Server
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <!-- Description -->
             <?php if ($course['CourseDescription']) : ?>
             <div class="card mb-3">

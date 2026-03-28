@@ -41,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $courseNotes = sanitizeText($_POST['course_notes'] ?? '');
     $evaluationsLink = trim($_POST['evaluations_link'] ?? '');
     $repositoryUrl = trim($_POST['repository_url'] ?? '');
+    $legacyContentFolder = trim($_POST['legacy_content_folder'] ?? '');
     $color = trim($_POST['color'] ?? '');
 
     // Validation
@@ -119,6 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         CourseNotes = :course_notes,
                         EvaluationsLink = :evaluations_link,
                         repository_url = :repository_url,
+                        legacy_content_folder = :legacy_content_folder,
                         Color = :color,
                         Modified = datetime('now')
                     WHERE CourseID = :course_id
@@ -152,6 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':course_notes' => $courseNotes ?: null,
                     ':evaluations_link' => $evaluationsLink ?: null,
                     ':repository_url' => $repositoryUrl ?: null,
+                    ':legacy_content_folder' => $legacyContentFolder ?: null,
                     ':color' => $color ?: null,
                     ':course_id' => $courseId
                 ]);
@@ -165,13 +168,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         topic_id, audience_id, delivery_method_id, Topics, Audience, Method,
                         Prerequisites, Keywords, Category, Platform, MinEnroll, MaxEnroll, ClassDays,
                         StartTime, EndTime, Featured, HUBInclude, RegistrationLink, CourseNotes,
-                        EvaluationsLink, repository_url, Color, Requested, Modified
+                        EvaluationsLink, repository_url, legacy_content_folder, Color, Requested, Modified
                     ) VALUES (
                         :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id, :topics, :audience, :method,
                         :prerequisites, :keywords, :category, :platform, :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, :featured, :hub_include, :registration_link, :course_notes,
-                        :evaluations_link, :repository_url, :color, datetime('now'), datetime('now')
+                        :evaluations_link, :repository_url, :legacy_content_folder, :color, datetime('now'), datetime('now')
                     )
                 ");
 
@@ -204,6 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':course_notes' => $courseNotes ?: null,
                     ':evaluations_link' => $evaluationsLink ?: null,
                     ':repository_url' => $repositoryUrl ?: null,
+                    ':legacy_content_folder' => $legacyContentFolder ?: null,
                     ':color' => $color ?: null
                 ]);
 
@@ -653,6 +657,14 @@ include 'includes/header.php';
                                                value="<?= htmlspecialchars($course['repository_url'] ?? '') ?>"
                                                placeholder="https://github.com/org/repo">
                                         <div class="form-text">GitHub repository for course materials or eLearning source code.</div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="legacy_content_folder" class="form-label"><i class="bi bi-folder" aria-hidden="true"></i> Legacy Content Folder</label>
+                                        <input type="text" class="form-control" id="legacy_content_folder" name="legacy_content_folder"
+                                               value="<?= htmlspecialchars($course['legacy_content_folder'] ?? '') ?>"
+                                               placeholder="e.g. BRIW or BRIW/Module1">
+                                        <div class="form-text">Folder path in the production /Learning directory. Links to the <a href="<?= $base ?>/learning-inventory/folder-detail.php">Learning Inventory</a>.</div>
                                     </div>
 
                                     <div class="mb-0">

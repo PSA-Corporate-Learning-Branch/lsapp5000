@@ -165,6 +165,9 @@ if [ $? -eq 0 ]; then
 
     echo "Adding GitHub issue tracking to change requests..."
     php tools/migrate_change_request_github.php
+
+    echo "Adding legacy content folder to courses..."
+    php tools/migrate_legacy_content_folder.php
     echo
 
     echo

@@ -42,6 +42,7 @@ Each creates tables for a specific feature. Independent of each other unless not
 | `migrate_onboarding_email_templates.php` | Seeds initial email templates for onboarding events. | After `migrate_email_tables.php` |
 | `migrate_onboarding_emails_v2.php` | Enriches onboarding templates with LSApp/CLB descriptions. Creates "Learning Branch Onboarding" function. Routes admin notifications to that function. | After `migrate_onboarding_email_templates.php` |
 | `migrate_change_request_github.php` | Adds `github_issue_number` and `github_issue_url` to `courses_changes` for GitHub issue tracking. | |
+| `migrate_legacy_content_folder.php` | Adds `legacy_content_folder` to `courses` for linking to production /Learning folder inventory. | |
 | `migrate_audit_triggers_categories_timeline.php` | Adds audit triggers for `courses_changes_categories` and timeline tables. | After course changes tables exist |
 | `migrate_resource_reviews.php` | Creates `resource_reviews` table. Imports legacy JSON reviews from `legacy-data/reviews/`. | |
 | `migrate_saved_queries.php` | Creates `saved_queries` table with audit triggers. Adds attachment columns to newsletter DB. | |
