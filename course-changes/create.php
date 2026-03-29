@@ -61,7 +61,7 @@ if (($_GET['action'] ?? '') === 'cancel') {
         @rmdir($tempDir);
     }
     unset($_SESSION['change_request_draft']);
-    header('Location: index.php');
+    header('Location: ' . APP_BASE_PATH . '/course.php?id=' . urlencode($courseid));
     exit;
 }
 

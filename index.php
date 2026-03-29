@@ -178,7 +178,7 @@ $recentClasses = $db->query("
         $branchTeamCount++;
     }
     ?>
-    <h2><span class="badge text-bg-secondary"><?= $totalMembers ?></span> People on <span class="badge text-bg-secondary"><?= $branchTeamCount ?></span> Teams</h2>
+    <h2 class="h3 text-uppercase"><strong><?= $totalMembers ?></strong> people on <strong><?= $branchTeamCount ?></strong> teams</h2>
     <div class="row g-3 mb-4">
         <?php foreach ($teamsList as $team) : ?>
             <?php if ($team['id'] === 'ExecutiveDirector') {
