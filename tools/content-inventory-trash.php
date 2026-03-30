@@ -28,31 +28,33 @@ $dryRun = isset($options['dry-run']);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
 
-$scanRoot = LEARNING_INVENTORY_SCAN_ROOT;
-$trashRoot = LEARNING_INVENTORY_TRASH_ROOT;
-
 $timestamp = date('Y-m-d H:i:s');
 echo "=== Content Inventory Trash Mover — $timestamp ===\n";
 echo $dryRun ? "DRY RUN\n" : "";
 
-if ($trashRoot === '') {
-    echo "ERROR: LEARNING_INVENTORY_TRASH_ROOT not configured.\n";
-    echo "Set it in config.local.php, e.g.:\n";
-    echo "  define('LEARNING_INVENTORY_TRASH_ROOT', 'E:\\\\Learning\\\\_trash');\n";
-    exit(1);
-}
-
-if ($scanRoot === '') {
-    echo "ERROR: LEARNING_INVENTORY_SCAN_ROOT not configured.\n";
-    exit(1);
-}
-
-if (!is_dir($trashRoot) && !$dryRun) {
-    if (!mkdir($trashRoot, 0755, true)) {
-        echo "ERROR: Could not create trash directory: $trashRoot\n";
-        exit(1);
+// Validate that at least one source has scan_root and trash_root configured
+$configuredSources = [];
+foreach (CONTENT_INVENTORY_SOURCES as $key => $cfg) {
+    if (($cfg['scan_root'] ?? '') !== '' && ($cfg['trash_root'] ?? '') !== '') {
+        $configuredSources[$key] = $cfg;
     }
-    echo "Created trash directory: $trashRoot\n";
+}
+
+if (empty($configuredSources)) {
+    echo "ERROR: No sources have both scan_root and trash_root configured.\n";
+    echo "Set them in config.local.php via CONTENT_INVENTORY_SOURCES.\n";
+    exit(1);
+}
+
+// Ensure trash directories exist
+foreach ($configuredSources as $key => $cfg) {
+    if (!is_dir($cfg['trash_root']) && !$dryRun) {
+        if (!mkdir($cfg['trash_root'], 0755, true)) {
+            echo "ERROR: Could not create trash directory for '$key': {$cfg['trash_root']}\n";
+            exit(1);
+        }
+        echo "Created trash directory for '$key': {$cfg['trash_root']}\n";
+    }
 }
 
 $db = getContentInventoryDb();
@@ -71,9 +73,6 @@ if (empty($items)) {
 
 echo "Processing " . count($items) . " approved items...\n\n";
 
-// Normalize scan root for path manipulation
-$normalizedScanRoot = rtrim(str_replace('\\', '/', $scanRoot), '/');
-
 $updateStmt = $db->prepare("
     UPDATE deletion_queue SET status = 'completed', trash_path = ?, completed_at = datetime('now')
     WHERE id = ?
@@ -89,17 +88,28 @@ $stats = ['moved' => 0, 'failed' => 0, 'skipped' => 0];
 foreach ($items as $item) {
     $originalPath = $item['original_path'];
     $normalizedOriginal = str_replace('\\', '/', $originalPath);
+    $itemSource = $item['source'] ?? 'learning';
+
+    // Look up scan_root and trash_root for this item's source
+    $srcCfg = $configuredSources[$itemSource] ?? null;
+    if ($srcCfg === null) {
+        echo sprintf("  [%d] SKIP — source '%s' not configured for trash\n", $item['id'], $itemSource);
+        $stats['skipped']++;
+        continue;
+    }
+    $itemScanRoot = rtrim(str_replace('\\', '/', $srcCfg['scan_root']), '/');
+    $itemTrashRoot = $srcCfg['trash_root'];
 
     // Compute relative path from scan root
-    if (stripos($normalizedOriginal, $normalizedScanRoot . '/') === 0) {
-        $relativePath = substr($normalizedOriginal, strlen($normalizedScanRoot) + 1);
+    if (stripos($normalizedOriginal, $itemScanRoot . '/') === 0) {
+        $relativePath = substr($normalizedOriginal, strlen($itemScanRoot) + 1);
     } else {
         $relativePath = basename($originalPath);
     }
 
     // Build trash path: trash_root/YYYY-MM-DD/relative_path
     $approvalDate = $item['reviewed_at'] ? date('Y-m-d', strtotime($item['reviewed_at'])) : date('Y-m-d');
-    $trashPath = $trashRoot . DIRECTORY_SEPARATOR . $approvalDate . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
+    $trashPath = $itemTrashRoot . DIRECTORY_SEPARATOR . $approvalDate . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
 
     echo sprintf("  [%d] %s\n", $item['id'], $relativePath);
 

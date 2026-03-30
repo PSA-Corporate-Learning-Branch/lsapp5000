@@ -100,18 +100,30 @@ foreach ($items as $item) {
 // ----- Clean up empty directories in trash -----
 if (!$dryRun && !empty($emptyDirs)) {
     echo "\nCleaning up empty directories...\n";
-    $trashRoot = LEARNING_INVENTORY_TRASH_ROOT;
+
+    // Collect all configured trash roots
+    $trashRoots = [];
+    foreach (CONTENT_INVENTORY_SOURCES as $cfg) {
+        $tr = $cfg['trash_root'] ?? '';
+        if ($tr !== '') {
+            $trashRoots[] = $tr;
+        }
+    }
+
     // Sort deepest-first so we remove children before parents
     $dirs = array_keys($emptyDirs);
     usort($dirs, fn($a, $b) => strlen($b) - strlen($a));
 
     foreach ($dirs as $dir) {
-        // Only clean directories inside the trash root
-        if ($trashRoot && stripos($dir, $trashRoot) === 0) {
-            while ($dir !== $trashRoot && is_dir($dir) && count(scandir($dir)) === 2) {
-                @rmdir($dir);
-                echo "  Removed empty: $dir\n";
-                $dir = dirname($dir);
+        // Only clean directories inside a configured trash root
+        foreach ($trashRoots as $trashRoot) {
+            if (stripos($dir, $trashRoot) === 0) {
+                while ($dir !== $trashRoot && is_dir($dir) && count(scandir($dir)) === 2) {
+                    @rmdir($dir);
+                    echo "  Removed empty: $dir\n";
+                    $dir = dirname($dir);
+                }
+                break;
             }
         }
     }
