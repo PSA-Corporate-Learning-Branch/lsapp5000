@@ -518,10 +518,10 @@ include 'includes/header.php';
 
         if (alertZone) alertZone.innerHTML = '';
 
-        fetch(form.action || window.location.href, {
+        fetch(form.getAttribute('action') || window.location.href, {
             method: 'POST',
             headers: { 'Accept': 'application/json' },
-            body: new FormData(form)
+            body: new FormData(form),
         })
         .then(function (res) { return res.json(); })
         .then(function (data) {
