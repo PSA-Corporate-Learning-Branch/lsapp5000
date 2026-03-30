@@ -4,23 +4,23 @@ require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
 /**
- * Learning Folder Scanner
+ * Content Folder Scanner
  *
- * Scans the production /Learning directory and stores file metadata in the
- * learning inventory database. Designed for nightly runs via Windows Task
+ * Scans production content directories and stores file metadata in the
+ * content inventory database. Designed for nightly runs via Windows Task
  * Scheduler.
  *
  * Usage:
- *   php tools/learning-folder-scan.php                          # Incremental scan (source=learning)
- *   php tools/learning-folder-scan.php --source=public          # Scan the public/NonSSO folder
- *   php tools/learning-folder-scan.php --full                   # Full re-scan
- *   php tools/learning-folder-scan.php --scan-root=E:\path      # Override scan root
- *   php tools/learning-folder-scan.php --batch=2000             # Commit every N files
- *   php tools/learning-folder-scan.php --delay=100              # Milliseconds between batches
- *   php tools/learning-folder-scan.php --dry-run                # Preview without changes
+ *   php tools/content-folder-scan.php                            # Incremental scan (source=learning)
+ *   php tools/content-folder-scan.php --source=public           # Scan the public/NonSSO folder
+ *   php tools/content-folder-scan.php --full                    # Full re-scan
+ *   php tools/content-folder-scan.php --scan-root=E:\path       # Override scan root
+ *   php tools/content-folder-scan.php --batch=2000              # Commit every N files
+ *   php tools/content-folder-scan.php --delay=100               # Milliseconds between batches
+ *   php tools/content-folder-scan.php --dry-run                 # Preview without changes
  *
  * Windows Task Scheduler example:
- *   php C:\path\to\lsapp5000\tools\learning-folder-scan.php >> C:\path\to\storage\sync\logs\learning-scan.log 2>&1
+ *   php C:\path\to\lsapp5000\tools\content-folder-scan.php >> C:\path\to\storage\sync\logs\content-scan.log 2>&1
  */
 
 // ----- Junk and dead tech classification -----
@@ -96,7 +96,7 @@ $dryRun = isset($options['dry-run']);
 
 // ----- Bootstrap -----
 require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
 // Source defaults to 'learning' for backwards compatibility
 $source = $options['source'] ?? 'learning';

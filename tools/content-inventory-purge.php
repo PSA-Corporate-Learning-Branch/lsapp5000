@@ -4,15 +4,15 @@ require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
 /**
- * Learning Inventory Purge
+ * Content Inventory Purge
  *
  * Permanently deletes files that have been in the trash folder for N days
  * and removes their records from the database.
  *
  * Usage:
- *   php tools/learning-inventory-purge.php                 # Purge files in trash 30+ days
- *   php tools/learning-inventory-purge.php --days=7        # Override retention period
- *   php tools/learning-inventory-purge.php --dry-run       # Preview without deleting
+ *   php tools/content-inventory-purge.php                   # Purge files in trash 30+ days
+ *   php tools/content-inventory-purge.php --days=7         # Override retention period
+ *   php tools/content-inventory-purge.php --dry-run        # Preview without deleting
  */
 
 // ----- Parse CLI arguments -----
@@ -22,12 +22,12 @@ $dryRun = isset($options['dry-run']);
 
 // ----- Bootstrap -----
 require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
-$db = getLearningInventoryDb();
+$db = getContentInventoryDb();
 
 $timestamp = date('Y-m-d H:i:s');
-echo "=== Learning Inventory Purge — $timestamp ===\n";
+echo "=== Content Inventory Purge — $timestamp ===\n";
 echo "Retention: $retentionDays days\n";
 echo $dryRun ? "DRY RUN\n" : "";
 echo "\n";

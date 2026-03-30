@@ -1,33 +1,33 @@
 <?php
 
 /**
- * Learning Inventory Controller
+ * Content Inventory Controller
  *
  * Handles all POST actions for the deletion queue pipeline:
  * flag_files, flag_folder, approve, reject, approve_batch, reject_batch.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
 requireAuth(true);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: ' . APP_BASE_PATH . '/learning-inventory/');
+    header('Location: ' . APP_BASE_PATH . '/content-inventory/');
     exit;
 }
 
 requireCSRFToken();
 
-$liDb = getLearningInventoryDb();
+$liDb = getContentInventoryDb();
 $action = $_POST['action'] ?? '';
 $user = getAuthenticatedUser();
 $base = APP_BASE_PATH;
-$returnUrl = $_POST['return_url'] ?? $base . '/learning-inventory/queue.php';
+$returnUrl = $_POST['return_url'] ?? $base . '/content-inventory/queue.php';
 
 // Validate return URL is internal
 if (!str_starts_with($returnUrl, $base)) {
-    $returnUrl = $base . '/learning-inventory/queue.php';
+    $returnUrl = $base . '/content-inventory/queue.php';
 }
 
 function generateBatchId(): string
@@ -218,7 +218,7 @@ switch ($action) {
 
         $count = count($queueIds);
         setFlashMessage('success', "Approved $count item" . ($count !== 1 ? 's' : '') . " for deletion.");
-        $returnUrl = $base . '/learning-inventory/queue.php';
+        $returnUrl = $base . '/content-inventory/queue.php';
         break;
 
     case 'reject':
@@ -245,7 +245,7 @@ switch ($action) {
 
         $count = count($queueIds);
         setFlashMessage('info', "Rejected $count item" . ($count !== 1 ? 's' : '') . ".");
-        $returnUrl = $base . '/learning-inventory/queue.php';
+        $returnUrl = $base . '/content-inventory/queue.php';
         break;
 
     case 'approve_batch':
@@ -272,7 +272,7 @@ switch ($action) {
         $liDb->commit();
 
         setFlashMessage('success', "Approved batch $batchId ($count file" . ($count !== 1 ? 's' : '') . ").");
-        $returnUrl = $base . '/learning-inventory/queue.php';
+        $returnUrl = $base . '/content-inventory/queue.php';
         break;
 
     case 'reject_batch':
@@ -299,7 +299,7 @@ switch ($action) {
         $liDb->commit();
 
         setFlashMessage('info', "Rejected batch $batchId ($count file" . ($count !== 1 ? 's' : '') . ").");
-        $returnUrl = $base . '/learning-inventory/queue.php';
+        $returnUrl = $base . '/content-inventory/queue.php';
         break;
 
     default:

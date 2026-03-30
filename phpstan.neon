@@ -28,7 +28,7 @@ parameters:
             path: resource-review/includes/form.php
         -
             message: '#Variable \$(liDb|activePage|base) might not be defined#'
-            path: learning-inventory/includes/sidebar_nav.php
+            path: content-inventory/includes/sidebar_nav.php
         -
             message: '#Variable \$(schema|snippetUrlFn) (might not be defined|in isset)#'
             path: queries/includes/schema_browser.php
@@ -53,7 +53,7 @@ parameters:
         # CLI tools check config constants that default to empty — PHPStan sees them as always-empty
         -
             message: '#Unreachable statement#'
-            path: tools/learning-inventory-trash.php
+            path: tools/content-inventory-trash.php
 
         # Parsedown is excluded but still referenced
         - '#class Parsedown#'

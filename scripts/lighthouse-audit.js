@@ -83,12 +83,12 @@ const PAGES = [
     { path: '/course-changes/view.php?id=CHG-TEST-001', name: 'View Change Request' },
     { path: '/course-changes/edit.php?id=CHG-TEST-001', name: 'Edit Change Request' },
 
-    // Learning Inventory (admin)
-    { path: '/learning-inventory/', name: 'Learning Inventory Dashboard' },
-    { path: '/learning-inventory/files.php', name: 'Learning Inventory Files' },
-    { path: '/learning-inventory/files.php?filter=dead_tech', name: 'Learning Inventory Dead Tech' },
-    { path: '/learning-inventory/folder-detail.php?path=test-course', name: 'Learning Inventory Folder Detail' },
-    { path: '/learning-inventory/queue.php', name: 'Learning Inventory Queue' },
+    // Content Inventory (admin)
+    { path: '/content-inventory/', name: 'Content Inventory Dashboard' },
+    { path: '/content-inventory/files.php', name: 'Content Inventory Files' },
+    { path: '/content-inventory/files.php?filter=dead_tech', name: 'Content Inventory Dead Tech' },
+    { path: '/content-inventory/folder-detail.php?path=test-course', name: 'Content Inventory Folder Detail' },
+    { path: '/content-inventory/queue.php', name: 'Content Inventory Queue' },
 
     // Saved Queries (admin)
     { path: '/queries/', name: 'Saved Queries List' },

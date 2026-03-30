@@ -1,4 +1,4 @@
-# Learning Inventory: Content Indexing and Search Plan
+# Content Inventory: Content Indexing and Search Plan
 
 **Date**: March 2026
 **Author**: Corporate Learning Branch
@@ -6,7 +6,7 @@
 
 ## Executive Summary
 
-The learning inventory currently catalogs file metadata (paths, sizes, timestamps) for the 48GB `/Learning` folder on KEPLER. This plan proposes expanding it to read and index the *contents* of text-based files, making the entire folder full-text searchable and laying the groundwork for link analysis, broken link detection, and content change monitoring.
+The content inventory currently catalogs file metadata (paths, sizes, timestamps) for the 48GB `/Learning` folder on KEPLER. This plan proposes expanding it to read and index the *contents* of text-based files, making the entire folder full-text searchable and laying the groundwork for link analysis, broken link detection, and content change monitoring.
 
 The work is organized into four phases that can be delivered incrementally. The core indexing (Phase 1) and search UI (Phase 2) provide immediate value for the OpenShift migration — being able to search across 260,000 files to find every reference to a specific URL, domain, or string. Phases 3 and 4 add link analysis and binary file support.
 
@@ -95,7 +95,7 @@ This is substantial but manageable. SQLite handles multi-GB databases well, espe
 
 ### Same database or separate?
 
-**Same database** (`learning_inventory.db`). The content tables have foreign keys to `files.id`, and the core use case — searching content and displaying file metadata together — requires JOINs. A separate database would make these JOINs impossible.
+**Same database** (`content_inventory.db`). The content tables have foreign keys to `files.id`, and the core use case — searching content and displaying file metadata together — requires JOINs. A separate database would make these JOINs impossible.
 
 ### FTS5 external content mode
 
@@ -105,7 +105,7 @@ The FTS5 virtual table uses **external content** mode (the same pattern used by 
 
 ## Database Schema
 
-All new tables go in `learning_inventory.db`.
+All new tables go in `content_inventory.db`.
 
 ### `file_contents` — stores the actual file content
 
@@ -235,21 +235,21 @@ ALTER TABLE files ADD COLUMN content_hash TEXT;
 
 ## Content Indexer CLI Tool
 
-A new CLI tool: `tools/learning-content-index.php`
+A new CLI tool: `tools/content-index.php`
 
-Runs **after** the nightly filesystem scanner. Follows the same patterns as `learning-folder-scan.php` and `newsletter-subscriber-audit.php`.
+Runs **after** the nightly filesystem scanner. Follows the same patterns as `content-folder-scan.php` and `newsletter-subscriber-audit.php`.
 
 ### Usage
 
 ```bash
-php tools/learning-content-index.php                           # Incremental index
-php tools/learning-content-index.php --full                    # Re-index everything
-php tools/learning-content-index.php --batch=500               # Files per commit batch
-php tools/learning-content-index.php --delay=50                # Milliseconds between batches
-php tools/learning-content-index.php --max-size=10485760       # Skip files over N bytes
-php tools/learning-content-index.php --extensions=html,js,css  # Override extension list
-php tools/learning-content-index.php --links-only              # Only extract links, skip FTS
-php tools/learning-content-index.php --dry-run                 # Preview without changes
+php tools/content-index.php                           # Incremental index
+php tools/content-index.php --full                    # Re-index everything
+php tools/content-index.php --batch=500               # Files per commit batch
+php tools/content-index.php --delay=50                # Milliseconds between batches
+php tools/content-index.php --max-size=10485760       # Skip files over N bytes
+php tools/content-index.php --extensions=html,js,css  # Override extension list
+php tools/content-index.php --links-only              # Only extract links, skip FTS
+php tools/content-index.php --dry-run                 # Preview without changes
 ```
 
 ### Processing pipeline (per file)
@@ -400,7 +400,7 @@ This is slower than FTS (scans all rows) but acceptable for occasional administr
 SQLite does not support regex natively. Rather than adding an extension, provide regex search as a CLI tool:
 
 ```bash
-php tools/learning-content-search.php --regex='https?://oldserver\.example\.com/[^ "]*'
+php tools/content-search.php --regex='https?://oldserver\.example\.com/[^ "]*'
 ```
 
 This avoids adding complexity to the web UI while still providing the capability for administrative use.
@@ -450,7 +450,7 @@ With the `file_links` table populated, the system can answer questions like:
 
 ## UI Pages
 
-### Content Search (`learning-inventory/search.php`)
+### Content Search (`content-inventory/search.php`)
 
 Standard sidebar + main content layout (matching existing inventory pages).
 
@@ -463,7 +463,7 @@ Standard sidebar + main content layout (matching existing inventory pages).
 - Pagination (50 per page)
 - Result count and search time
 
-### Link Analysis (`learning-inventory/links.php`)
+### Link Analysis (`content-inventory/links.php`)
 
 **Sidebar**: Navigation, link summary stats (total, external, broken, unique domains), quick filters.
 
@@ -483,7 +483,7 @@ Either a new page or an enhancement to the file browser. For any indexed file, s
 
 ### Dashboard additions
 
-New cards on the existing `learning-inventory/index.php`:
+New cards on the existing `content-inventory/index.php`:
 - **Indexed Files**: count and percentage of total
 - **Content Changes**: changes detected in the last 7 days
 - **Broken Links**: count with link to the analysis page
@@ -495,7 +495,7 @@ New cards on the existing `learning-inventory/index.php`:
 
 ### Scanner modification (minimal)
 
-The filesystem scanner (`tools/learning-folder-scan.php`) gets one addition: set `is_indexable` on each file during the scan based on extension and size. This is a lightweight check:
+The filesystem scanner (`tools/content-folder-scan.php`) gets one addition: set `is_indexable` on each file during the scan based on extension and size. This is a lightweight check:
 
 ```php
 $indexableExtensions = ['.html', '.htm', '.js', '.css', '.json', '.xml',
@@ -513,10 +513,10 @@ The content indexer runs separately, after the scanner completes:
 ```
 # Windows Task Scheduler
 1:00 AM  -- Filesystem scan
-php tools/learning-folder-scan.php >> storage\sync\logs\learning-scan.log 2>&1
+php tools/content-folder-scan.php >> storage\sync\logs\content-scan.log 2>&1
 
 1:30 AM  -- Content indexer (30 min after scan)
-php tools/learning-content-index.php >> storage\sync\logs\learning-index.log 2>&1
+php tools/content-index.php >> storage\sync\logs\content-index.log 2>&1
 ```
 
 Keeping them separate means:
@@ -545,7 +545,7 @@ For a production server, the initial index can be spread over multiple nights us
 
 ```bash
 # Process 5,000 files per nightly run
-php tools/learning-content-index.php --batch=5000 --delay=100
+php tools/content-index.php --batch=5000 --delay=100
 ```
 
 At 50K–100K indexable files, the full index completes in 10–20 nights. After that, incremental runs process only changed files — typically very few per night.
@@ -569,11 +569,11 @@ The server is a production IIS box with 16GB RAM. Mitigation strategies:
 ### Phase 1: Schema and Content Indexing (Core)
 
 **New files**:
-- `tools/migrate_learning_inventory_content_index.php` — migration
-- `tools/learning-content-index.php` — CLI indexer
+- `tools/migrate_content_inventory_content_index.php` — migration
+- `tools/content-index.php` — CLI indexer
 
 **Modified files**:
-- `tools/learning-folder-scan.php` — add `is_indexable` classification
+- `tools/content-folder-scan.php` — add `is_indexable` classification
 
 **Deliverables**: Content is indexed, FTS5 is populated, change detection works. Verifiable via `sqlite3` CLI queries.
 
@@ -582,11 +582,11 @@ The server is a production IIS box with 16GB RAM. Mitigation strategies:
 ### Phase 2: Full-Text Search UI
 
 **New files**:
-- `learning-inventory/search.php` — search page
+- `content-inventory/search.php` — search page
 
 **Modified files**:
-- `learning-inventory/includes/sidebar_nav.php` — add search nav item
-- `learning-inventory/index.php` — add indexing stats cards
+- `content-inventory/includes/sidebar_nav.php` — add search nav item
+- `content-inventory/index.php` — add indexing stats cards
 
 **Deliverables**: Users can search file contents from the browser.
 
@@ -595,11 +595,11 @@ The server is a production IIS box with 16GB RAM. Mitigation strategies:
 ### Phase 3: Link Analysis
 
 **New files**:
-- `learning-inventory/links.php` — link analysis page
+- `content-inventory/links.php` — link analysis page
 
 **Modified files**:
-- `learning-inventory/includes/sidebar_nav.php` — add link analysis nav item
-- `learning-inventory/index.php` — add broken links card
+- `content-inventory/includes/sidebar_nav.php` — add link analysis nav item
+- `content-inventory/index.php` — add broken links card
 
 **Deliverables**: Extracted links visible, broken links surfaced, external domain inventory.
 
@@ -608,7 +608,7 @@ The server is a production IIS box with 16GB RAM. Mitigation strategies:
 ### Phase 4: Binary File Text Extraction (Optional)
 
 **Modified files**:
-- `tools/learning-content-index.php` — add DOCX/PPTX/PDF handlers
+- `tools/content-index.php` — add DOCX/PPTX/PDF handlers
 
 **Deliverables**: Office documents and PDFs become searchable.
 

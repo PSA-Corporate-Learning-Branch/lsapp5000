@@ -1,18 +1,18 @@
 <?php
 
 /**
- * Learning Folder Inventory — File Browser
+ * Content Inventory — File Browser
  *
  * Filterable, paginated file listing. Replaces the old kepler-large-file-finder.php.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
 requireAuth(true);
 
 $base = APP_BASE_PATH;
-$liDb = getLearningInventoryDb();
+$liDb = getContentInventoryDb();
 $baseUrl = LEARNING_INVENTORY_BASE_URL;
 $scanRoot = LEARNING_INVENTORY_SCAN_ROOT ?: 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
 
@@ -197,7 +197,7 @@ function fileToUrl(string $fullPath, string $scanRoot, string $baseUrl): string
     return '#';
 }
 
-$page_title = 'Browse Files — Learning Inventory';
+$page_title = 'Browse Files — Content Inventory';
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -282,7 +282,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                <a href="<?= $base ?>/learning-inventory/files.php" class="btn btn-secondary w-100">Clear All</a>
+                <a href="<?= $base ?>/content-inventory/files.php" class="btn btn-secondary w-100">Clear All</a>
             </form>
         </div>
 
@@ -302,14 +302,14 @@ include __DIR__ . '/../includes/header.php';
                             <?php if (!empty($breadcrumbs)) : ?>
                             <nav aria-label="Breadcrumb">
                                 <ol class="breadcrumb mb-1">
-                                    <li class="breadcrumb-item"><a href="<?= $base ?>/learning-inventory/">Inventory</a></li>
+                                    <li class="breadcrumb-item"><a href="<?= $base ?>/content-inventory/">Inventory</a></li>
                                     <?php foreach ($breadcrumbs as $i => $bc) :
                                         $isLast = ($i === count($breadcrumbs) - 1);
                                         if ($bc['is_root']) :
                                             ?>
                                     <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>">
                                             <?php if (!$isLast) : ?>
-                                        <a href="<?= $base ?>/learning-inventory/folder-detail.php?path=<?= urlencode($bc['label']) ?>"><?= htmlspecialchars($bc['label']) ?></a>
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($bc['label']) ?>"><?= htmlspecialchars($bc['label']) ?></a>
                                             <?php else : ?>
                                                 <?= htmlspecialchars($bc['label']) ?>
                                             <?php endif; ?>
@@ -317,7 +317,7 @@ include __DIR__ . '/../includes/header.php';
                                         <?php else : ?>
                                     <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>">
                                             <?php if (!$isLast) : ?>
-                                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= urlencode($folder) ?>&dir=<?= urlencode($bc['dir']) ?>"><?= htmlspecialchars($bc['label']) ?></a>
+                                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= urlencode($folder) ?>&dir=<?= urlencode($bc['dir']) ?>"><?= htmlspecialchars($bc['label']) ?></a>
                                             <?php else : ?>
                                                 <?= htmlspecialchars($bc['label']) ?>
                                             <?php endif; ?>
@@ -344,7 +344,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                     <div>
-                        <a href="<?= $base ?>/learning-inventory/export.php?<?= buildQueryString() ?>" class="btn btn-outline-secondary btn-sm">
+                        <a href="<?= $base ?>/content-inventory/export.php?<?= buildQueryString() ?>" class="btn btn-outline-secondary btn-sm">
                             <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
                         </a>
                     </div>
@@ -358,7 +358,7 @@ include __DIR__ . '/../includes/header.php';
             <?php endif; ?>
 
             <!-- Results Table -->
-            <form id="flag-form" method="post" action="<?= $base ?>/learning-inventory/controller.php">
+            <form id="flag-form" method="post" action="<?= $base ?>/content-inventory/controller.php">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="flag_files">
                 <input type="hidden" name="return_url" value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>">
@@ -402,7 +402,7 @@ include __DIR__ . '/../includes/header.php';
                                         <br><code class="small text-body-secondary"><?= htmlspecialchars($file['extension']) ?></code>
                                     </td>
                                     <td class="small">
-                                        <a href="<?= $base ?>/learning-inventory/folder-detail.php?path=<?= urlencode($file['root_folder']) ?>" class="text-decoration-none text-body-secondary">
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($file['root_folder']) ?>" class="text-decoration-none text-body-secondary">
                                             <?= htmlspecialchars($file['root_folder']) ?>
                                         </a>
                                     </td>

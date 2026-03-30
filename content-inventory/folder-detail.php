@@ -1,18 +1,18 @@
 <?php
 
 /**
- * Learning Folder Inventory — Folder Detail
+ * Content Inventory — Folder Detail
  *
  * Drill-down view showing subdirectories and files within a specific folder.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
 requireAuth(true);
 
 $base = APP_BASE_PATH;
-$liDb = getLearningInventoryDb();
+$liDb = getContentInventoryDb();
 $baseUrl = LEARNING_INVENTORY_BASE_URL;
 $scanRoot = LEARNING_INVENTORY_SCAN_ROOT ?: 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
 
@@ -35,7 +35,7 @@ function formatSizeHuman(int $bytes): string
 
 $path = trim($_GET['path'] ?? '');
 if ($path === '') {
-    header('Location: ' . $base . '/learning-inventory/');
+    header('Location: ' . $base . '/content-inventory/');
     exit;
 }
 
@@ -56,12 +56,12 @@ if ($isRootFolder) {
     $totals = $totals->fetch();
 
     if ((int) $totals['files'] === 0) {
-        $page_title = 'Folder Not Found — Learning Inventory';
+        $page_title = 'Folder Not Found — Content Inventory';
         include __DIR__ . '/../includes/header.php';
         echo '<div class="container py-5 text-center">';
         echo '<h1>Folder Not Found</h1>';
         echo '<p class="text-body-secondary">No files found for folder <code>' . htmlspecialchars($path) . '</code>.</p>';
-        echo '<a href="' . $base . '/learning-inventory/" class="btn btn-primary">Back to Inventory</a>';
+        echo '<a href="' . $base . '/content-inventory/" class="btn btn-primary">Back to Inventory</a>';
         echo '</div>';
         include __DIR__ . '/../includes/footer.php';
         exit;
@@ -135,7 +135,7 @@ if ($isRootFolder) {
     $deadTech = $deadTech->fetch();
 } else {
     // Deeper folder — redirect to files.php with folder filter for now
-    header('Location: ' . $base . '/learning-inventory/files.php?folder=' . htmlspecialchars(urlencode($path)));
+    header('Location: ' . $base . '/content-inventory/files.php?folder=' . htmlspecialchars(urlencode($path)));
     exit;
 }
 
@@ -144,7 +144,7 @@ $flashMessage = $_SESSION['li_flash_message'] ?? '';
 $flashType = $_SESSION['li_flash_type'] ?? 'info';
 unset($_SESSION['li_flash_message'], $_SESSION['li_flash_type']);
 
-$page_title = htmlspecialchars($path) . ' — Learning Inventory';
+$page_title = htmlspecialchars($path) . ' — Content Inventory';
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -187,7 +187,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php foreach ($extensions as $ext) : ?>
                 <li class="d-flex justify-content-between mb-1">
                     <span>
-                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">
+                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">
                             <code><?= htmlspecialchars($ext['extension'] ?: '(none)') ?></code>
                         </a>
                         <span class="text-body-secondary">(<?= $ext['file_count'] ?>)</span>
@@ -213,7 +213,7 @@ include __DIR__ . '/../includes/header.php';
                     <div>
                         <nav aria-label="Breadcrumb">
                             <ol class="breadcrumb mb-1">
-                                <li class="breadcrumb-item"><a href="<?= $base ?>/learning-inventory/">Inventory</a></li>
+                                <li class="breadcrumb-item"><a href="<?= $base ?>/content-inventory/">Inventory</a></li>
                                 <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($path) ?></li>
                             </ol>
                         </nav>
@@ -232,7 +232,7 @@ include __DIR__ . '/../includes/header.php';
             <?php endif; ?>
 
             <!-- Flag entire folder -->
-            <form method="post" action="<?= $base ?>/learning-inventory/controller.php" class="card mt-3">
+            <form method="post" action="<?= $base ?>/content-inventory/controller.php" class="card mt-3">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="flag_folder">
                 <input type="hidden" name="folder_paths[]" value="<?= htmlspecialchars($path) ?>">
@@ -274,7 +274,7 @@ include __DIR__ . '/../includes/header.php';
                                     ?>
                                 <tr>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&dir=<?= htmlspecialchars(urlencode($dirPrefixBS . $sub['subfolder'])) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&dir=<?= htmlspecialchars(urlencode($dirPrefixBS . $sub['subfolder'])) ?>" class="text-decoration-none">
                                             <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($sub['subfolder']) ?>
                                         </a>
                                     </td>
@@ -294,7 +294,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Direct files in this folder -->
             <?php if (!empty($directFiles)) : ?>
-            <form method="post" action="<?= $base ?>/learning-inventory/controller.php">
+            <form method="post" action="<?= $base ?>/content-inventory/controller.php">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="flag_files">
                 <input type="hidden" name="return_url" value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>">
@@ -363,7 +363,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Link to full file list -->
             <div class="mt-3 text-center">
-                <a href="<?= $base ?>/learning-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>" class="btn btn-outline-primary">
+                <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>" class="btn btn-outline-primary">
                     <i class="bi bi-list me-1" aria-hidden="true"></i> View all <?= number_format($totals['files']) ?> files in <?= htmlspecialchars($path) ?>
                 </a>
             </div>

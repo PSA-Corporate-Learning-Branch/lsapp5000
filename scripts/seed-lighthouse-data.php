@@ -229,9 +229,9 @@ echo "\nRebuilding full-text search index...\n";
 $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('rebuild')");
 echo "  FTS index rebuilt\n";
 
-// Create learning inventory database with sample data
-echo "\nCreating learning inventory database...\n";
-$liDbFile = $storageDir . '/learning_inventory.db';
+// Create content inventory database with sample data
+echo "\nCreating content inventory database...\n";
+$liDbFile = $storageDir . '/content_inventory.db';
 $liDb = new PDO("sqlite:$liDbFile");
 $liDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $liDb->exec('PRAGMA journal_mode = WAL');
@@ -328,7 +328,7 @@ $liDb->exec("INSERT INTO summary_by_accessed_year (accessed_year, file_count, to
 $liDb->exec("INSERT INTO scan_runs (started_at, completed_at, scan_type, files_scanned, files_added, total_files, total_size_bytes, status)
     VALUES ('2026-03-24 22:00:00', '2026-03-24 22:01:00', 'csv_import', 5, 5, 5, 52026000, 'completed')");
 
-echo "  Created learning inventory DB with 5 sample files\n";
+echo "  Created content inventory DB with 5 sample files\n";
 
 echo "\n" . str_repeat('=', 60) . "\n";
 echo "Lighthouse database seeding complete!\n";

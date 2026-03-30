@@ -6,19 +6,19 @@ enforceCliOnly();
 /**
  * Migration: Add deletion queue table and queue_status column
  *
- * Adds the soft-delete pipeline tables to the learning inventory database.
+ * Adds the soft-delete pipeline tables to the content inventory database.
  *
  * Usage:
  *   php tools/migrate_learning_inventory_deletion_queue.php
  */
 
 require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
-echo "Learning Inventory Deletion Queue Migration\n";
-echo "Database: " . LEARNING_INVENTORY_DB_PATH . "\n\n";
+echo "Content Inventory Deletion Queue Migration\n";
+echo "Database: " . CONTENT_INVENTORY_DB_PATH . "\n\n";
 
-$db = getLearningInventoryDb();
+$db = getContentInventoryDb();
 
 // Check if deletion_queue table already exists
 $exists = $db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='deletion_queue'")->fetchColumn();

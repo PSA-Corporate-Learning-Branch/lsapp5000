@@ -4,19 +4,19 @@ require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
 /**
- * Learning Inventory Trash Mover
+ * Content Inventory Trash Mover
  *
- * Processes approved deletion queue items by moving files from the
- * production /Learning folder to the trash staging folder, preserving
- * directory structure for potential restore.
+ * Processes approved deletion queue items by moving files from production
+ * content folders to the trash staging folder, preserving directory
+ * structure for potential restore.
  *
  * Usage:
- *   php tools/learning-inventory-trash.php                 # Process all approved items
- *   php tools/learning-inventory-trash.php --batch=100     # Limit to N items
- *   php tools/learning-inventory-trash.php --dry-run       # Preview without moving
+ *   php tools/content-inventory-trash.php                   # Process all approved items
+ *   php tools/content-inventory-trash.php --batch=100      # Limit to N items
+ *   php tools/content-inventory-trash.php --dry-run        # Preview without moving
  *
  * Windows Task Scheduler:
- *   php C:\path\to\lsapp5000\tools\learning-inventory-trash.php >> C:\path\to\storage\sync\logs\learning-trash.log 2>&1
+ *   php C:\path\to\lsapp5000\tools\content-inventory-trash.php >> C:\path\to\storage\sync\logs\content-trash.log 2>&1
  */
 
 // ----- Parse CLI arguments -----
@@ -26,13 +26,13 @@ $dryRun = isset($options['dry-run']);
 
 // ----- Bootstrap -----
 require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
 $scanRoot = LEARNING_INVENTORY_SCAN_ROOT;
 $trashRoot = LEARNING_INVENTORY_TRASH_ROOT;
 
 $timestamp = date('Y-m-d H:i:s');
-echo "=== Learning Inventory Trash Mover — $timestamp ===\n";
+echo "=== Content Inventory Trash Mover — $timestamp ===\n";
 echo $dryRun ? "DRY RUN\n" : "";
 
 if ($trashRoot === '') {
@@ -55,7 +55,7 @@ if (!is_dir($trashRoot) && !$dryRun) {
     echo "Created trash directory: $trashRoot\n";
 }
 
-$db = getLearningInventoryDb();
+$db = getContentInventoryDb();
 
 // ----- Fetch approved items -----
 $query = "SELECT * FROM deletion_queue WHERE status = 'approved' ORDER BY flagged_at ASC";

@@ -5,7 +5,7 @@ namespace App\Tests\Unit;
 use PHPUnit\Framework\TestCase;
 use PDO;
 
-class LearningInventoryTest extends TestCase
+class ContentInventoryTest extends TestCase
 {
     private PDO $db;
     private string $dbPath;
@@ -330,7 +330,7 @@ class LearningInventoryTest extends TestCase
 
     // ----- Config Constants Tests -----
 
-    public function testLearningInventoryConstantsDefined(): void
+    public function testContentInventoryConstantsDefined(): void
     {
         // Backwards-compat aliases still work
         $this->assertTrue(defined('LEARNING_INVENTORY_DB_PATH'));

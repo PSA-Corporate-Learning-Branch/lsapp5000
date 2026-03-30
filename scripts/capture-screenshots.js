@@ -421,26 +421,26 @@ const pages = [
     // LEARNING INVENTORY
     // =========================================================================
     {
-        name: 'learning-inventory',
-        path: '/learning-inventory/',
-        description: 'Learning Inventory Dashboard',
-        section: 'Learning Inventory',
+        name: 'content-inventory',
+        path: '/content-inventory/',
+        description: 'Content Inventory Dashboard',
+        section: 'Content Inventory',
         waitFor: '.card',
         capture: 'viewport'
     },
     {
-        name: 'learning-inventory-files',
-        path: '/learning-inventory/files.php',
-        description: 'Learning Inventory Files',
-        section: 'Learning Inventory',
+        name: 'content-inventory-files',
+        path: '/content-inventory/files.php',
+        description: 'Content Inventory Files',
+        section: 'Content Inventory',
         waitFor: '.card',
         capture: 'viewport'
     },
     {
-        name: 'learning-inventory-queue',
-        path: '/learning-inventory/queue.php',
-        description: 'Learning Inventory Queue',
-        section: 'Learning Inventory',
+        name: 'content-inventory-queue',
+        path: '/content-inventory/queue.php',
+        description: 'Content Inventory Queue',
+        section: 'Content Inventory',
         waitFor: '.card',
         capture: 'viewport'
     },

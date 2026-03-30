@@ -4,9 +4,9 @@ require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
 /**
- * Migration: Create learning inventory database tables
+ * Migration: Create content inventory database tables
  *
- * Creates the learning_inventory.db with tables for file metadata,
+ * Creates the content inventory database with tables for file metadata,
  * scan run history, and pre-computed summary aggregations.
  *
  * Usage:
@@ -14,12 +14,12 @@ enforceCliOnly();
  */
 
 require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
-echo "Learning Inventory Migration\n";
-echo "Database: " . LEARNING_INVENTORY_DB_PATH . "\n\n";
+echo "Content Inventory Migration\n";
+echo "Database: " . CONTENT_INVENTORY_DB_PATH . "\n\n";
 
-$db = getLearningInventoryDb();
+$db = getContentInventoryDb();
 
 // Files table — one row per file discovered during scan
 $db->exec("CREATE TABLE IF NOT EXISTS files (

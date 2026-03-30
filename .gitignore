@@ -38,5 +38,5 @@ reports/
 tools/_tmp_*
 
 # Learning folder inventory (analysis artifacts)
-learning_inventory.csv
-learning_inventory.db
+content_inventory.csv
+content_inventory.db

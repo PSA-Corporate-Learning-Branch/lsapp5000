@@ -4,22 +4,22 @@ require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
 /**
- * Import Learning Inventory from CSV
+ * Import Content Inventory from CSV
  *
- * Seeds the learning inventory database from a PowerShell-generated CSV
- * containing file metadata from the production /Learning folder.
+ * Seeds the content inventory database from a PowerShell-generated CSV
+ * containing file metadata from a production content folder.
  *
  * The CSV is generated on the server with:
  *   Get-ChildItem -Path "E:\...\Learning" -Recurse -File |
  *     Select-Object FullName, DirectoryName, Name, Extension, Length,
  *       CreationTime, LastWriteTime, LastAccessTime |
- *     Export-Csv -Path "E:\learning_inventory.csv" -NoTypeInformation
+ *     Export-Csv -Path "E:\content_inventory.csv" -NoTypeInformation
  *
  * Usage:
- *   php tools/import_learning_inventory_csv.php
- *   php tools/import_learning_inventory_csv.php --csv=path/to/file.csv
- *   php tools/import_learning_inventory_csv.php --source=public --scan-root='E:\WebSites\NonSSOLearning'
- *   php tools/import_learning_inventory_csv.php --dry-run
+ *   php tools/import_content_inventory_csv.php
+ *   php tools/import_content_inventory_csv.php --csv=path/to/file.csv
+ *   php tools/import_content_inventory_csv.php --source=public --scan-root='E:\WebSites\NonSSOLearning'
+ *   php tools/import_content_inventory_csv.php --dry-run
  */
 
 // ----- Configuration -----
@@ -33,12 +33,12 @@ $deadTechExtensions = ['.swf', '.flv', '.fla', '.dcr', '.dir'];
 
 // ----- Parse CLI arguments -----
 $options = getopt('', ['csv:', 'source:', 'scan-root:', 'dry-run']);
-$csvPath = $options['csv'] ?? __DIR__ . '/../learning_inventory.csv';
+$csvPath = $options['csv'] ?? __DIR__ . '/../content_inventory.csv';
 $dryRun = isset($options['dry-run']);
 
 // ----- Bootstrap -----
 require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
 // Source defaults to 'learning' for backwards compatibility
 $source = $options['source'] ?? 'learning';

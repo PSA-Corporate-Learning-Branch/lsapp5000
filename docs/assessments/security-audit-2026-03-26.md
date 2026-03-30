@@ -60,7 +60,7 @@ header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
 **Severity:** CRITICAL
 **File:** `includes/db_connection.php`
 
-The main database connection does not call `PRAGMA foreign_keys = ON`. The newsletter and learning inventory databases do. Without this, referential integrity is not enforced and orphaned records can be created.
+The main database connection does not call `PRAGMA foreign_keys = ON`. The newsletter and content inventory databases do. Without this, referential integrity is not enforced and orphaned records can be created.
 
 **Fix:** Add immediately after PDO construction:
 
@@ -147,7 +147,7 @@ Session lifetime is `0` (expires on browser close) but there is no idle timeout.
 **Severity:** MEDIUM
 **File:** `includes/db_connection.php`
 
-The newsletter and learning inventory databases use WAL mode for better concurrency. The main database uses the default DELETE journal mode, which can cause lock contention under API load.
+The newsletter and content inventory databases use WAL mode for better concurrency. The main database uses the default DELETE journal mode, which can cause lock contention under API load.
 
 **Fix:** Add `$db->exec('PRAGMA journal_mode = WAL');` to the main connection.
 

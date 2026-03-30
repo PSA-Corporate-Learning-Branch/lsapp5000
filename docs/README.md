@@ -38,7 +38,7 @@ The [Administrator Guide](administrator-guide.md) is the starting point, with de
 | [Email Notifications](email-notifications.md) | Developers, admins | CHES email integration, templates, placeholder tokens, adding new events |
 | [People Audit & Team Sync](people-audit.md) | Developers, admins | Demographic API audit, automatic team assignment, subscriber verification, cron |
 | [Logging Architecture](logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), rationale |
-| [Learning Inventory](learning-inventory.md) | Developers, admins | Production /Learning folder inventory, file browser, soft-delete pipeline, scanner |
+| [Content Inventory](content-inventory.md) | Developers, admins | Production /Learning folder content inventory, file browser, soft-delete pipeline, scanner |
 | [Saved Queries](saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
 
 ## Assessments and Reports
@@ -56,7 +56,7 @@ Strategic evaluations, migration plans, and architectural analyses.
 | [Development Challenges](assessments/development-challenges.md) | Feb 2026 | Architectural tensions: Git vs CMS vs authoring tools |
 | [ELM XML Import Plan](assessments/elm-xml-import-plan.md) | Mar 2026 | PeopleSoft XML export feature plan (future) |
 | [ELM Class Components](assessments/elm-class-components-plan.md) | Mar 2026 | ELM class components architecture plan |
-| [Learning Inventory Content Indexing](assessments/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |
+| [Content Inventory Content Indexing](assessments/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |
 | [API Architecture](assessments/api-architecture.md) | Mar 2026 | REST API design: 3 approaches evaluated, per-entity files selected |
 | [Systems Map](assessments/systems-map.md) | Mar 2026 | System integration diagram and data flow |
 | [Security Audit](assessments/security-audit-2026-03-26.md) | Mar 2026 | Full security audit with OWASP findings and remediation |

@@ -1,17 +1,17 @@
 <?php
 
 /**
- * Learning Folder Inventory — CSV Export
+ * Content Inventory — CSV Export
  *
  * Exports filtered file data as CSV. Accepts the same filter parameters as files.php.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
 requireAuth(true);
 
-$liDb = getLearningInventoryDb();
+$liDb = getContentInventoryDb();
 
 // ----- Filter parameters (same as files.php) -----
 $minSize = isset($_GET['min_size']) ? max(0, (int)$_GET['min_size']) : 0;
@@ -51,7 +51,7 @@ $stmt = $liDb->prepare("SELECT full_path, directory, name, extension, size_bytes
 $stmt->execute($params);
 
 // Build filename
-$parts = ['learning-inventory'];
+$parts = ['content-inventory'];
 if ($folder) {
     $parts[] = $folder;
 }

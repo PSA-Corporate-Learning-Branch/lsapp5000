@@ -1,6 +1,6 @@
 # Database Schema
 
-SQLite database schema for LSApp. The main database is `course_management.db`. Newsletters use a separate `newsletters.db` and learning inventory uses `learning_inventory.db`.
+SQLite database schema for LSApp. The main database is `course_management.db`. Newsletters use a separate `newsletters.db` and content inventory uses `content_inventory.db`.
 
 ## Entity Relationship Overview
 
@@ -748,10 +748,10 @@ Newsletter and campaign management (separate database to avoid lock contention).
 
 See `includes/newsletter_db.php` for connection.
 
-### learning_inventory.db
+### content_inventory.db
 
-Production /Learning folder inventory (separate database for scanner writes).
+Production /Learning folder content inventory (separate database for scanner writes).
 
 **Tables:** files, deletion_queue, scan_runs, summary_by_extension, summary_by_folder, summary_by_modified_year, summary_by_accessed_year
 
-See `includes/learning_inventory_db.php` for connection.
+See `includes/content_inventory_db.php` for connection.

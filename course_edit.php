@@ -664,7 +664,7 @@ include 'includes/header.php';
                                         <input type="text" class="form-control" id="legacy_content_folder" name="legacy_content_folder"
                                                value="<?= htmlspecialchars($course['legacy_content_folder'] ?? '') ?>"
                                                placeholder="e.g. BRIW or BRIW/Module1">
-                                        <div class="form-text">Folder path in the production /Learning directory. Links to the <a href="<?= APP_BASE_PATH ?>/learning-inventory/folder-detail.php">Learning Inventory</a>.</div>
+                                        <div class="form-text">Folder path in the production /Learning directory. Links to the <a href="<?= APP_BASE_PATH ?>/content-inventory/folder-detail.php">Content Inventory</a>.</div>
                                     </div>
 
                                     <div class="mb-0">

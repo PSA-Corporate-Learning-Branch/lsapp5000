@@ -94,7 +94,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `partners-development/`: Development partners CRUD (distinct from LearningHUB partners)
    - `sync/`: Sync dashboard, file upload, history, and log viewer
    - `audit/`: Audit log viewer with entity/actor/date filtering
-   - `learning-inventory/`: Production /Learning folder inventory, file browser, and soft-delete pipeline (separate SQLite database: `learning_inventory.db`)
+   - `content-inventory/`: Production /Learning folder inventory, file browser, and soft-delete pipeline (separate SQLite database: `content_inventory.db`)
    - `queries/`: Saved SQL query editor, runner, and CSV exporter with newsletter attachment integration (superadmin only)
 9. **Helper Libraries** (`includes/`):
    - `audit_service.php`: Audit logging service
@@ -102,7 +102,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `email_service.php`: Email sending and template rendering
    - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
    - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
-   - `learning_inventory_db.php`: Learning inventory database connection (separate SQLite DB)
+   - `content_inventory_db.php`: Content inventory database connection (separate SQLite DB)
    - `runtime_guard.php`: CLI-only enforcement for backend scripts
    - `text_sanitizer.php`: Normalizes Word/Outlook paste artifacts (smart quotes, em dashes, zero-width chars, non-breaking spaces)
 
@@ -211,7 +211,7 @@ The setup script imports source data into the SQLite database for querying.
 - Resource review tool for BCPS learning principle alignment
 - Analytics presentation dashboard (`bythenumbers.php`)
 - Audit log with automatic SQLite triggers on all business tables
-- Learning folder inventory with filesystem scanning, soft-delete pipeline, and cleanup tools
+- Content inventory with filesystem scanning, soft-delete pipeline, and cleanup tools
 - Saved SQL query editor with parameterized execution, CSV export, and newsletter attachment integration
 - XLSX export (zero-dependency writer)
 
@@ -351,25 +351,25 @@ The saved queries sub-app (`queries/`) provides a superadmin-only interface for 
 
 **Migration**: `php tools/migrate_saved_queries.php` — creates the table, audit triggers, and adds attachment columns to the newsletter DB.
 
-### Learning Folder Inventory
+### Content Inventory
 
-The learning inventory sub-app (`learning-inventory/`) manages the production `/Learning` folder on the KEPLER Windows server — a 48GB directory of 260,000+ files containing static courses, media, and development artifacts accumulated over a decade. The tool provides a database-backed dashboard for analyzing folder contents and a soft-delete pipeline for safely cleaning up files in preparation for an OpenShift migration.
+The content inventory sub-app (`content-inventory/`) manages the production `/Learning` folder on the KEPLER Windows server — a 48GB directory of 260,000+ files containing static courses, media, and development artifacts accumulated over a decade. The tool provides a database-backed dashboard for analyzing folder contents and a soft-delete pipeline for safely cleaning up files in preparation for an OpenShift migration.
 
-**Architecture**: Standalone sub-app within the main `/lsapp/` path. Uses its own SQLite database (`learning_inventory.db`) to avoid lock contention with the main app during scanner writes. Shared sidebar navigation partial at `learning-inventory/includes/sidebar_nav.php`.
+**Architecture**: Standalone sub-app within the main `/lsapp/` path. Uses its own SQLite database (`content_inventory.db`) to avoid lock contention with the main app during scanner writes. Shared sidebar navigation partial at `content-inventory/includes/sidebar_nav.php`.
 
-**Database** (in `learning_inventory.db`):
+**Database** (in `content_inventory.db`):
 - `files`: One row per file — path, size, timestamps, `root_folder`, `depth`, `is_junk`, `is_dead_tech`, `queue_status`
 - `deletion_queue`: Tracks files through the flag → approve → trash → purge pipeline, with batch grouping, reasons, and actor audit trail
 - `scan_runs`: History of scanner executions with file counts and timing
 - `summary_by_extension`, `summary_by_folder`, `summary_by_modified_year`, `summary_by_accessed_year`: Pre-computed aggregations rebuilt after each scan
 
 **Dashboard pages**:
-- `learning-inventory/index.php` — Summary cards (total files, dead tech, junk, stale), folder and file type breakdowns with size bars, modification/access year tables
-- `learning-inventory/files.php` — Filterable, paginated file browser with checkboxes for flagging. Filters: size threshold, extension, root folder, junk/dead tech category, directory prefix. Breadcrumb navigation when drilling into subdirectories
-- `learning-inventory/folder-detail.php` — Folder drill-down showing subdirectories with sizes, direct files, extension breakdown, and "flag entire folder" action
-- `learning-inventory/queue.php` — Deletion queue review page. Shows batches grouped by status (pending/approved/completed/rejected). Approve/reject with confirmation step
-- `learning-inventory/controller.php` — POST action handler for flagging files/folders and approving/rejecting queue items
-- `learning-inventory/export.php` — CSV export of filtered file data
+- `content-inventory/index.php` — Summary cards (total files, dead tech, junk, stale), folder and file type breakdowns with size bars, modification/access year tables
+- `content-inventory/files.php` — Filterable, paginated file browser with checkboxes for flagging. Filters: size threshold, extension, root folder, junk/dead tech category, directory prefix. Breadcrumb navigation when drilling into subdirectories
+- `content-inventory/folder-detail.php` — Folder drill-down showing subdirectories with sizes, direct files, extension breakdown, and "flag entire folder" action
+- `content-inventory/queue.php` — Deletion queue review page. Shows batches grouped by status (pending/approved/completed/rejected). Approve/reject with confirmation step
+- `content-inventory/controller.php` — POST action handler for flagging files/folders and approving/rejecting queue items
+- `content-inventory/export.php` — CSV export of filtered file data
 
 **Soft-delete pipeline** (4 stages):
 1. **Flag**: Users select files or folders and provide a reason. Items enter `deletion_queue` with status `pending` and a batch ID
@@ -378,16 +378,16 @@ The learning inventory sub-app (`learning-inventory/`) manages the production `/
 4. **Purge**: CLI tool permanently deletes files that have been in trash for N days (default 30) and removes their database records
 
 **CLI tools**:
-- `tools/learning-folder-scan.php` — Nightly filesystem scanner. Supports incremental (default) and full re-scan modes. Skips files in the deletion pipeline. Rebuilds summary tables after each run. Configurable via `--full`, `--batch`, `--delay`, `--scan-root`, `--dry-run`
-- `tools/import_learning_inventory_csv.php` — Seeds the database from a PowerShell-generated CSV inventory. Used for initial data load
-- `tools/learning-inventory-trash.php` — Moves approved files to trash. Handles same-volume `rename()` with cross-volume `copy()`+`unlink()` fallback. Configurable via `--batch`, `--dry-run`
-- `tools/learning-inventory-purge.php` — Permanently deletes files in trash older than N days. Cleans up empty directories. Configurable via `--days`, `--dry-run`
+- `tools/content-folder-scan.php` — Nightly filesystem scanner. Supports incremental (default) and full re-scan modes. Skips files in the deletion pipeline. Rebuilds summary tables after each run. Configurable via `--full`, `--batch`, `--delay`, `--scan-root`, `--dry-run`
+- `tools/import_content_inventory_csv.php` — Seeds the database from a PowerShell-generated CSV inventory. Used for initial data load
+- `tools/content-inventory-trash.php` — Moves approved files to trash. Handles same-volume `rename()` with cross-volume `copy()`+`unlink()` fallback. Configurable via `--batch`, `--dry-run`
+- `tools/content-inventory-purge.php` — Permanently deletes files in trash older than N days. Cleans up empty directories. Configurable via `--days`, `--dry-run`
 
 **Configuration** (in `config.php`, overridable in `config.local.php`):
-- `LEARNING_INVENTORY_DB_PATH` — Path to the SQLite database (default: `storage/learning_inventory.db`)
-- `LEARNING_INVENTORY_SCAN_ROOT` — Filesystem path to scan (e.g., `E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning`)
-- `LEARNING_INVENTORY_BASE_URL` — Public URL prefix for file links (default: `https://gww.bcpublicservice.gov.bc.ca/learning/`)
-- `LEARNING_INVENTORY_TRASH_ROOT` — Filesystem path for the trash staging folder (e.g., `E:\Learning\_trash`)
+- `CONTENT_INVENTORY_DB_PATH` — Path to the SQLite database (default: `storage/content_inventory.db`)
+- `CONTENT_INVENTORY_SCAN_ROOT` — Filesystem path to scan (e.g., `E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning`)
+- `CONTENT_INVENTORY_BASE_URL` — Public URL prefix for file links (default: `https://gww.bcpublicservice.gov.bc.ca/learning/`)
+- `CONTENT_INVENTORY_TRASH_ROOT` — Filesystem path for the trash staging folder (e.g., `E:\Learning\_trash`)
 
 **Junk detection**: Thumbs.db, .DS_Store, desktop.ini, `~$*` Office temp files, `.tmp`, `.bak`, `.old`
 
@@ -398,15 +398,15 @@ The learning inventory sub-app (`learning-inventory/`) manages the production `/
 - `php tools/migrate_learning_inventory_deletion_queue.php` — Adds deletion_queue table and queue_status column
 
 **Windows Task Scheduler examples**:
-- Scanner: `php C:\path\to\lsapp5000\tools\learning-folder-scan.php >> C:\path\to\storage\sync\logs\learning-scan.log 2>&1`
-- Trash mover: `php C:\path\to\lsapp5000\tools\learning-inventory-trash.php >> C:\path\to\storage\sync\logs\learning-trash.log 2>&1`
+- Scanner: `php C:\path\to\lsapp5000\tools\content-folder-scan.php >> C:\path\to\storage\sync\logs\content-scan.log 2>&1`
+- Trash mover: `php C:\path\to\lsapp5000\tools\content-inventory-trash.php >> C:\path\to\storage\sync\logs\content-trash.log 2>&1`
 
 **Generating the initial CSV inventory** (run on the production server):
 ```powershell
 Get-ChildItem -Path "E:\WebSites\Prod\BCPSA\Intranet\wwwroot\Learning" -Recurse -File |
   Select-Object FullName, DirectoryName, Name, Extension, Length,
     CreationTime, LastWriteTime, LastAccessTime |
-  Export-Csv -Path "E:\learning_inventory.csv" -NoTypeInformation
+  Export-Csv -Path "E:\content_inventory.csv" -NoTypeInformation
 ```
 
 ### Taxonomy System

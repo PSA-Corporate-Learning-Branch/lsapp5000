@@ -114,7 +114,7 @@ Several LSApp capabilities support multiple OKRIs simultaneously:
 | **Email and newsletter system** (CHES, templates, subscriber management) | O3KR2 (PL promotion), O2KR2 (engagement campaigns), onboarding |
 | **People and team management** (demographic API, function map, Course Team Roles) | O1KR1 (admin tracking), O1KR2 (skills/roles), O4 (leadership development) |
 | **Audit and accountability** (audit log, timeline tracking, email logging) | All objectives — provides the evidence trail that supports evidence-based operations |
-| **Learning inventory** (filesystem scanning, soft-delete pipeline, course content folder linking) | O1KR1 (LMS migration prep — understanding what content exists and where) |
+| **Content inventory** (filesystem scanning, soft-delete pipeline, course content folder linking) | O1KR1 (LMS migration prep — understanding what content exists and where) |
 | **Saved queries and analytics** (SQL editor, CSV export, dashboards) | O1KR3 (reporting needs), O2KR1 (evidence-based decisions), O2KR3 (access analysis) |
 
 ---

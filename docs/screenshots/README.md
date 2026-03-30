@@ -70,10 +70,10 @@ npm run screenshots
   - [Audit Log](#audit-log)
   - [Taxonomy Management](#taxonomy-management)
   - [Settings Hub](#settings-hub)
-- [Learning Inventory](#learning-inventory)
-  - [Learning Inventory Dashboard](#learning-inventory-dashboard)
-  - [Learning Inventory Files](#learning-inventory-files)
-  - [Learning Inventory Queue](#learning-inventory-queue)
+- [Content Inventory](#content-inventory)
+  - [Content Inventory Dashboard](#content-inventory-dashboard)
+  - [Content Inventory Files](#content-inventory-files)
+  - [Content Inventory Queue](#content-inventory-queue)
 - [Saved Queries](#saved-queries)
   - [Saved Queries](#saved-queries)
   - [Create Saved Query](#create-saved-query)
@@ -373,25 +373,25 @@ npm run screenshots
 
 ![Settings Hub](settings.png)
 
-## Learning Inventory
+## Content Inventory
 
-### Learning Inventory Dashboard
+### Content Inventory Dashboard
 
-**Path:** `/learning-inventory/`
+**Path:** `/content-inventory/`
 
-![Learning Inventory Dashboard](learning-inventory.png)
+![Content Inventory Dashboard](content-inventory.png)
 
-### Learning Inventory Files
+### Content Inventory Files
 
-**Path:** `/learning-inventory/files.php`
+**Path:** `/content-inventory/files.php`
 
-![Learning Inventory Files](learning-inventory-files.png)
+![Content Inventory Files](content-inventory-files.png)
 
-### Learning Inventory Queue
+### Content Inventory Queue
 
-**Path:** `/learning-inventory/queue.php`
+**Path:** `/content-inventory/queue.php`
 
-![Learning Inventory Queue](learning-inventory-queue.png)
+![Content Inventory Queue](content-inventory-queue.png)
 
 ## Saved Queries
 

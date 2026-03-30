@@ -1,10 +1,10 @@
-# Learning Folder Inventory
+# Content Inventory
 
-The learning inventory tool manages the production `/Learning` folder on the KEPLER Windows server — a 48GB directory of 260,000+ files containing static courses, media, and development artifacts accumulated over more than a decade. It provides a database-backed dashboard for analyzing what's in the folder and a safe, auditable process for cleaning up files that are no longer needed, in preparation for migrating the server to OpenShift.
+The content inventory tool manages the production `/Learning` folder on the KEPLER Windows server — a 48GB directory of 260,000+ files containing static courses, media, and development artifacts accumulated over more than a decade. It provides a database-backed dashboard for analyzing what's in the folder and a safe, auditable process for cleaning up files that are no longer needed, in preparation for migrating the server to OpenShift.
 
 ## Overview
 
-- **Separate database** — file metadata is stored in `learning_inventory.db`, isolated from the main application database to avoid lock contention during nightly scans
+- **Separate database** — file metadata is stored in `content_inventory.db`, isolated from the main application database to avoid lock contention during nightly scans
 - **Scan once, query instantly** — a CLI scanner runs nightly and populates the database; the dashboard queries pre-computed summaries instead of hitting the filesystem on every page load
 - **Soft-delete pipeline** — files go through a flag → review → trash → purge workflow so nothing is permanently deleted without deliberate approval
 - **No JavaScript** — all interactions use standard HTML forms with CSRF protection
@@ -15,43 +15,43 @@ The learning inventory tool manages the production `/Learning` folder on the KEP
 PowerShell CSV export (initial seed)
     |
     v
-import_learning_inventory_csv.php  -->  learning_inventory.db
+import_content_inventory_csv.php  -->  content_inventory.db
                                              |
 Nightly scanner                              |
-learning-folder-scan.php  ---------> files, scan_runs, summaries
+content-folder-scan.php  ----------> files, scan_runs, summaries
                                              |
 Dashboard (browser)                          |
-learning-inventory/*.php  <---------  queries DB, shows results
+content-inventory/*.php  <-----------  queries DB, shows results
                                              |
 Soft-delete pipeline                         |
 controller.php  ---------> deletion_queue    |
-learning-inventory-trash.php  ----> moves files to _trash/
-learning-inventory-purge.php  ----> permanently deletes after N days
+content-inventory-trash.php  ----> moves files to _trash/
+content-inventory-purge.php  ----> permanently deletes after N days
 ```
 
 ### Key Files
 
 | File | Purpose |
 |------|---------|
-| `includes/learning_inventory_db.php` | Database connection helper (separate SQLite DB) |
+| `includes/content_inventory_db.php` | Database connection helper (separate SQLite DB) |
 | `includes/config.php` | Configuration constants (DB path, scan root, trash root, base URL) |
-| `learning-inventory/index.php` | Dashboard — summary cards, folder/type/year breakdowns |
-| `learning-inventory/files.php` | Filterable, paginated file browser with checkboxes |
-| `learning-inventory/folder-detail.php` | Folder drill-down with subdirectory sizes |
-| `learning-inventory/queue.php` | Deletion queue review — approve/reject batches |
-| `learning-inventory/controller.php` | POST action handler for flag/approve/reject |
-| `learning-inventory/export.php` | CSV export of filtered file data |
-| `learning-inventory/includes/sidebar_nav.php` | Shared sidebar navigation partial |
-| `tools/learning-folder-scan.php` | CLI nightly filesystem scanner |
-| `tools/import_learning_inventory_csv.php` | CSV importer for initial data seeding |
-| `tools/learning-inventory-trash.php` | CLI tool to move approved files to trash |
-| `tools/learning-inventory-purge.php` | CLI tool to permanently delete old trash |
+| `content-inventory/index.php` | Dashboard — summary cards, folder/type/year breakdowns |
+| `content-inventory/files.php` | Filterable, paginated file browser with checkboxes |
+| `content-inventory/folder-detail.php` | Folder drill-down with subdirectory sizes |
+| `content-inventory/queue.php` | Deletion queue review — approve/reject batches |
+| `content-inventory/controller.php` | POST action handler for flag/approve/reject |
+| `content-inventory/export.php` | CSV export of filtered file data |
+| `content-inventory/includes/sidebar_nav.php` | Shared sidebar navigation partial |
+| `tools/content-folder-scan.php` | CLI nightly filesystem scanner |
+| `tools/import_content_inventory_csv.php` | CSV importer for initial data seeding |
+| `tools/content-inventory-trash.php` | CLI tool to move approved files to trash |
+| `tools/content-inventory-purge.php` | CLI tool to permanently delete old trash |
 | `tools/migrate_learning_inventory.php` | Migration — creates base tables |
 | `tools/migrate_learning_inventory_deletion_queue.php` | Migration — adds deletion queue |
 
 ## Database Tables
 
-All tables are in `learning_inventory.db` (separate from `course_management.db`).
+All tables are in `content_inventory.db` (separate from `course_management.db`).
 
 ### `files`
 
@@ -125,7 +125,7 @@ Run this in PowerShell on KEPLER:
 Get-ChildItem -Path "E:\WebSites\Prod\BCPSA\Intranet\wwwroot\Learning" -Recurse -File |
   Select-Object FullName, DirectoryName, Name, Extension, Length,
     CreationTime, LastWriteTime, LastAccessTime |
-  Export-Csv -Path "E:\learning_inventory.csv" -NoTypeInformation
+  Export-Csv -Path "E:\content_inventory.csv" -NoTypeInformation
 ```
 
 This generates a ~90MB CSV of file metadata. Transfer it to the project root.
@@ -133,9 +133,9 @@ This generates a ~90MB CSV of file metadata. Transfer it to the project root.
 ### 3. Import the CSV
 
 ```bash
-php tools/import_learning_inventory_csv.php
+php tools/import_content_inventory_csv.php
 # Or specify a custom path:
-php tools/import_learning_inventory_csv.php --csv=path/to/file.csv
+php tools/import_content_inventory_csv.php --csv=path/to/file.csv
 ```
 
 ### 4. Configure production paths
@@ -144,8 +144,8 @@ Add to `config.local.php` on the production server:
 
 ```php
 <?php
-define('LEARNING_INVENTORY_SCAN_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning');
-define('LEARNING_INVENTORY_TRASH_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning/_trash');
+define('CONTENT_INVENTORY_SCAN_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning');
+define('CONTENT_INVENTORY_TRASH_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning/_trash');
 ```
 
 ### 5. Set up nightly scanner (Windows Task Scheduler)
@@ -153,14 +153,14 @@ define('LEARNING_INVENTORY_TRASH_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot
 Create a scheduled task that runs nightly:
 
 ```
-php C:\path\to\lsapp5000\tools\learning-folder-scan.php >> C:\path\to\storage\sync\logs\learning-scan.log 2>&1
+php C:\path\to\lsapp5000\tools\content-folder-scan.php >> C:\path\to\storage\sync\logs\content-scan.log 2>&1
 ```
 
 The scanner runs incrementally by default — it only updates files whose modification time or size has changed since the last scan.
 
 ## Dashboard
 
-The dashboard is accessible from the **Admin** menu (superadmin only) at `/lsapp/learning-inventory/`.
+The dashboard is accessible from the **Admin** menu (superadmin only) at `/lsapp/content-inventory/`.
 
 ### Summary view
 
@@ -222,9 +222,9 @@ Rejected items are removed from the queue and the files return to normal status.
 Run the trash mover CLI tool (manually or via scheduled task):
 
 ```bash
-php tools/learning-inventory-trash.php
-php tools/learning-inventory-trash.php --dry-run    # Preview first
-php tools/learning-inventory-trash.php --batch=100  # Limit per run
+php tools/content-inventory-trash.php
+php tools/content-inventory-trash.php --dry-run    # Preview first
+php tools/content-inventory-trash.php --batch=100  # Limit per run
 ```
 
 This moves approved files to the trash folder, preserving the original directory structure:
@@ -245,16 +245,16 @@ The original path and trash path are both recorded in the `deletion_queue`, so f
 After files have been in trash for a retention period (default 30 days), permanently delete them:
 
 ```bash
-php tools/learning-inventory-purge.php
-php tools/learning-inventory-purge.php --days=7     # Override retention
-php tools/learning-inventory-purge.php --dry-run    # Preview first
+php tools/content-inventory-purge.php
+php tools/content-inventory-purge.php --days=7     # Override retention
+php tools/content-inventory-purge.php --dry-run    # Preview first
 ```
 
 This deletes the physical files from the trash folder, removes the `deletion_queue` records, and removes the `files` table records. Empty directories in the trash folder are cleaned up automatically.
 
 ## Scanner
 
-The filesystem scanner (`tools/learning-folder-scan.php`) populates and maintains the database.
+The filesystem scanner (`tools/content-folder-scan.php`) populates and maintains the database.
 
 ### Incremental mode (default)
 
@@ -263,7 +263,7 @@ Compares each file's modification time and size against the database. Only inser
 ### Full re-scan mode
 
 ```bash
-php tools/learning-folder-scan.php --full
+php tools/content-folder-scan.php --full
 ```
 
 Clears all file records (preserving queued files) and re-inserts everything. Use this if the database becomes out of sync.
@@ -309,10 +309,10 @@ All constants are defined in `includes/config.php` and can be overridden in `con
 
 | Constant | Default | Description |
 |----------|---------|-------------|
-| `LEARNING_INVENTORY_DB_PATH` | `storage/learning_inventory.db` | Path to the SQLite database |
-| `LEARNING_INVENTORY_SCAN_ROOT` | *(empty)* | Filesystem path to scan — must be set in production |
-| `LEARNING_INVENTORY_BASE_URL` | `https://gww.bcpublicservice.gov.bc.ca/learning/` | Public URL prefix for generating file links |
-| `LEARNING_INVENTORY_TRASH_ROOT` | *(empty)* | Filesystem path for the trash staging folder — must be set before using the trash mover |
+| `CONTENT_INVENTORY_DB_PATH` | `storage/content_inventory.db` | Path to the SQLite database |
+| `CONTENT_INVENTORY_SCAN_ROOT` | *(empty)* | Filesystem path to scan — must be set in production |
+| `CONTENT_INVENTORY_BASE_URL` | `https://gww.bcpublicservice.gov.bc.ca/learning/` | Public URL prefix for generating file links |
+| `CONTENT_INVENTORY_TRASH_ROOT` | *(empty)* | Filesystem path for the trash staging folder — must be set before using the trash mover |
 
 ## CSV Export
 

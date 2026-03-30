@@ -42,7 +42,7 @@ Each creates tables for a specific feature. Independent of each other unless not
 | `migrate_onboarding_email_templates.php` | Seeds initial email templates for onboarding events. | After `migrate_email_tables.php` |
 | `migrate_onboarding_emails_v2.php` | Enriches onboarding templates with LSApp/CLB descriptions. Creates "Learning Branch Onboarding" function. Routes admin notifications to that function. | After `migrate_onboarding_email_templates.php` |
 | `migrate_change_request_github.php` | Adds `github_issue_number` and `github_issue_url` to `courses_changes` for GitHub issue tracking. | |
-| `migrate_legacy_content_folder.php` | Adds `legacy_content_folder` to `courses` for linking to production /Learning folder inventory. | |
+| `migrate_legacy_content_folder.php` | Adds `legacy_content_folder` to `courses` for linking to production /Learning folder content inventory. | |
 | `migrate_audit_triggers_categories_timeline.php` | Adds audit triggers for `courses_changes_categories` and timeline tables. | After course changes tables exist |
 | `migrate_resource_reviews.php` | Creates `resource_reviews` table. Imports legacy JSON reviews from `legacy-data/reviews/`. | |
 | `migrate_saved_queries.php` | Creates `saved_queries` table with audit triggers. Adds attachment columns to newsletter DB. | |
@@ -58,8 +58,8 @@ These operate on their own SQLite databases, not the main one.
 | `migrate_newsletter_templates.php` | Adds newsletter email templates and feature images | `newsletters.db` |
 | `migrate_newsletter_type.php` | Adds `type` column to newsletters table | `newsletters.db` |
 | `migrate_newsletter_subscriber_audit.php` | Adds `last_audited_at` and `audit_flag` to subscriptions | `newsletters.db` |
-| `migrate_learning_inventory.php` | Creates learning inventory database (files, scan_runs, summaries) | `learning_inventory.db` |
-| `migrate_learning_inventory_deletion_queue.php` | Adds `deletion_queue` table and `queue_status` column | `learning_inventory.db` |
+| `migrate_learning_inventory.php` | Creates content inventory database (files, scan_runs, summaries) | `content_inventory.db` |
+| `migrate_learning_inventory_deletion_queue.php` | Adds `deletion_queue` table and `queue_status` column | `content_inventory.db` |
 
 ### Full-Text Search
 
@@ -76,7 +76,7 @@ Run after the courses table is populated. Safe to re-run — drops and recreates
 | `clean_and_import.php` | Imports CSV and JSON seed data into an empty database. Called by `setup.sh`. | Fresh setup only |
 | `import_csv_data.php` | Older CSV import script (superseded by `clean_and_import.php`) | Legacy — not normally needed |
 | `import_change_requests.php` | Imports course change requests from JSON files in `legacy-data/` | One-time legacy import |
-| `import_learning_inventory_csv.php` | Seeds the learning inventory database from a PowerShell-generated CSV | Initial learning inventory setup |
+| `import_content_inventory_csv.php` | Seeds the content inventory database from a PowerShell-generated CSV | Initial content inventory setup |
 
 ## Operational Tools
 
@@ -86,9 +86,9 @@ These run on a schedule or on-demand for ongoing maintenance.
 |--------|---------|-----------------|
 | `people-audit.php` | Syncs people records against demographic API. See [People Audit](people-audit.md). | Daily cron |
 | `newsletter-subscriber-audit.php` | Verifies newsletter subscriber emails against demographic API. | Hourly cron |
-| `learning-folder-scan.php` | Scans production /Learning folder and updates inventory database. | Nightly (Windows Task Scheduler) |
-| `learning-inventory-trash.php` | Moves approved deletion queue items to trash folder. | Daily (Windows Task Scheduler) |
-| `learning-inventory-purge.php` | Permanently deletes files in trash older than N days. | Weekly (Windows Task Scheduler) |
+| `content-folder-scan.php` | Scans production /Learning folder and updates inventory database. | Nightly (Windows Task Scheduler) |
+| `content-inventory-trash.php` | Moves approved deletion queue items to trash folder. | Daily (Windows Task Scheduler) |
+| `content-inventory-purge.php` | Permanently deletes files in trash older than N days. | Weekly (Windows Task Scheduler) |
 
 ## Utility Scripts
 

@@ -202,7 +202,7 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/external-mailing-list.php">Weekly Stats Update</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/emails/">Email Templates</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/audit/">Audit Log</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/learning-inventory/">Learning Inventory</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/content-inventory/">Content Inventory</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/queries/">Saved Queries</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/settings/">Settings</a></li>
                         </ul>

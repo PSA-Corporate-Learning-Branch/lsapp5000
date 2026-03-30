@@ -104,7 +104,7 @@ The email notification system ensures stakeholders are informed. The audit log c
 - Course Team Roles dashboard showing workload distribution across stewards and developers
 - Course change request system with 8-step wizard, progress tracking, email notifications, GitHub issue integration, and comment threads
 - Resource review tool for BCPS learning principle alignment
-- Learning folder inventory with filesystem scanning, soft-delete pipeline, and course content linking
+- Content inventory with filesystem scanning, soft-delete pipeline, and course content linking
 - Email system with CHES integration, editable templates, and subscriber audit
 - Newsletter management with campaign tools and saved query CSV attachments
 - Saved SQL query editor with parameterized execution and CSV export
@@ -119,7 +119,7 @@ The email notification system ensures stakeholders are informed. The audit log c
 
 **The work:** The production /Learning folder contains 48 gigabytes and 260,000+ files accumulated over more than a decade. Flash content, dead links, orphaned assets, duplicate files, and content that no one can identify or attribute. Before we can migrate anywhere, we need to know what we have.
 
-**What LSApp provides:** The learning inventory sub-app is purpose-built for this. The filesystem scanner catalogs every file with size, type, timestamps, and directory structure. Junk detection flags Thumbs.db, temp files, and OS artifacts. Dead technology detection identifies Flash (.swf, .flv, .fla) and Shockwave (.dcr, .dir) content. The soft-delete pipeline (flag, review, trash, purge) provides a safe, auditable cleanup process with the ability to restore mistakes.
+**What LSApp provides:** The content inventory sub-app is purpose-built for this. The filesystem scanner catalogs every file with size, type, timestamps, and directory structure. Junk detection flags Thumbs.db, temp files, and OS artifacts. Dead technology detection identifies Flash (.swf, .flv, .fla) and Shockwave (.dcr, .dir) content. The soft-delete pipeline (flag, review, trash, purge) provides a safe, auditable cleanup process with the ability to restore mistakes.
 
 The new `legacy_content_folder` field on courses links each course to its content in the inventory, creating a bridge between the curriculum we manage and the files we serve. This is how we move from "a folder full of stuff" to "a governed content library."
 

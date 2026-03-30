@@ -1,29 +1,29 @@
 <?php
 
 /**
- * Learning Folder Inventory Dashboard
+ * Content Inventory Dashboard
  *
  * Provides an overview of the production /Learning folder contents
  * based on periodic filesystem scans stored in the database.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
 requireAuth(true);
 
 $base = APP_BASE_PATH;
-$liDb = getLearningInventoryDb();
+$liDb = getContentInventoryDb();
 
 // Check if data exists
 $totalFiles = (int)$liDb->query("SELECT COUNT(*) FROM files")->fetchColumn();
 
 if ($totalFiles === 0) {
-    $page_title = 'Learning Folder Inventory';
+    $page_title = 'Content Inventory';
     include __DIR__ . '/../includes/header.php';
     ?>
     <div class="container py-5 text-center">
-        <h1 class="mb-3">Learning Folder Inventory</h1>
+        <h1 class="mb-3">Content Inventory</h1>
         <p class="text-body-secondary">No file data loaded yet. Run the migration and CSV import:</p>
         <pre class="text-start d-inline-block bg-body-tertiary p-3 rounded">php tools/migrate_learning_inventory.php
 php tools/import_learning_inventory_csv.php</pre>
@@ -76,7 +76,7 @@ function formatSizeHuman(int $bytes): string
     return $bytes . ' B';
 }
 
-$page_title = 'Learning Folder Inventory';
+$page_title = 'Content Inventory';
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -99,13 +99,13 @@ include __DIR__ . '/../includes/header.php';
             include __DIR__ . '/includes/sidebar_nav.php'; ?>
 
             <div class="list-group mb-4">
-                <a href="<?= $base ?>/learning-inventory/files.php?min_size=104857600" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/content-inventory/files.php?min_size=104857600" class="list-group-item list-group-item-action">
                     <i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i> Large Files (100MB+)
                 </a>
-                <a href="<?= $base ?>/learning-inventory/files.php?filter=junk" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/content-inventory/files.php?filter=junk" class="list-group-item list-group-item-action">
                     <i class="bi bi-trash me-1" aria-hidden="true"></i> Junk Files
                 </a>
-                <a href="<?= $base ?>/learning-inventory/files.php?filter=dead_tech" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/content-inventory/files.php?filter=dead_tech" class="list-group-item list-group-item-action">
                     <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Dead Technology
                 </a>
             </div>
@@ -153,7 +153,7 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2">Learning Folder Inventory</h1>
+                            <h1 class="mb-2">Content Inventory</h1>
                             <p class="text-body-secondary mb-0">
                                 <?= number_format($totals['files']) ?> files &middot;
                                 <?= formatSizeHuman($totals['bytes']) ?> total
@@ -162,7 +162,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                     <div>
-                        <a href="<?= $base ?>/learning-inventory/export.php" class="btn btn-outline-secondary btn-sm">
+                        <a href="<?= $base ?>/content-inventory/export.php" class="btn btn-outline-secondary btn-sm">
                             <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
                         </a>
                     </div>
@@ -232,7 +232,7 @@ include __DIR__ . '/../includes/header.php';
                                     ?>
                                 <tr>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/learning-inventory/folder-detail.php?path=<?= urlencode($folder['root_folder']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($folder['root_folder']) ?>" class="text-decoration-none">
                                             <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($folder['root_folder']) ?>
                                         </a>
                                     </td>
@@ -274,7 +274,7 @@ include __DIR__ . '/../includes/header.php';
                                     ?>
                                 <tr>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/learning-inventory/files.php?extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/files.php?extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">
                                             <code><?= htmlspecialchars($ext['extension']) ?></code>
                                         </a>
                                         <?php if ($isDeadTech) : ?>

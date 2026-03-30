@@ -735,7 +735,7 @@ include 'includes/header.php';
                 <div class="card-body">
                     <p class="mb-2"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></p>
                     <div class="d-flex gap-2">
-                        <a href="<?= $base ?>/learning-inventory/folder-detail.php?path=<?= urlencode($course['legacy_content_folder']) ?>" class="btn btn-sm btn-outline-primary">
+                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($course['legacy_content_folder']) ?>" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-folder2-open" aria-hidden="true"></i> Browse in Inventory
                         </a>
                         <a href="<?= htmlspecialchars(LEARNING_INVENTORY_BASE_URL . $course['legacy_content_folder']) ?>/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">

@@ -1,19 +1,19 @@
 <?php
 
 /**
- * Learning Folder Inventory — Deletion Queue
+ * Content Inventory — Deletion Queue
  *
  * Review, approve, and reject files flagged for deletion.
  * Grouped by batch for easier review.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/learning_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_db.php';
 
 requireAuth(true);
 
 $base = APP_BASE_PATH;
-$liDb = getLearningInventoryDb();
+$liDb = getContentInventoryDb();
 
 /**
  * Format bytes to human-readable size.
@@ -103,7 +103,7 @@ if ($viewBatch !== '') {
 $confirmAction = $_GET['confirm'] ?? '';
 $confirmBatch = $_GET['confirm_batch'] ?? '';
 
-$page_title = 'Deletion Queue — Learning Inventory';
+$page_title = 'Deletion Queue — Content Inventory';
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -213,14 +213,14 @@ include __DIR__ . '/../includes/header.php';
                             Rejected files will be removed from the queue and restored to normal status.
                         <?php endif; ?>
                     </p>
-                    <form method="post" action="<?= $base ?>/learning-inventory/controller.php" class="d-inline">
+                    <form method="post" action="<?= $base ?>/content-inventory/controller.php" class="d-inline">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="<?= $confirmAction ?>_batch">
                         <input type="hidden" name="batch_id" value="<?= htmlspecialchars($confirmBatch) ?>">
                         <button type="submit" class="btn btn-<?= $confirmAction === 'approve' ? 'danger' : 'secondary' ?> me-2">
                             Yes, <?= ucfirst($confirmAction) ?>
                         </button>
-                        <a href="<?= $base ?>/learning-inventory/queue.php" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="<?= $base ?>/content-inventory/queue.php" class="btn btn-outline-secondary">Cancel</a>
                     </form>
                 </div>
             <?php endif; ?>
