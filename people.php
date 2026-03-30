@@ -18,6 +18,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'run_batch_audit' && isSuperUser()) {
         require_once __DIR__ . '/includes/demographic_client.php';
 
+        $isAjax = isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json');
+
         $batchSize = 10;
         $delaySeconds = 1.5;
         $staleDays = 30;
@@ -137,6 +139,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $requestMessage = implode('', $parts);
             $requestMessageType = $auditFlagged > 0 ? 'warning' : 'success';
         }
+
+        if ($isAjax) {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'message' => $requestMessage,
+                'type' => $requestMessageType,
+            ]);
+            exit;
+        }
     }
 
     if ($requestId && in_array($action, ['approve_request', 'deny_request'])) {
@@ -205,6 +216,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+// Last audit timestamp
+$lastAuditRow = $db->query("SELECT MAX(last_audited_at) as last_audit FROM people WHERE last_audited_at IS NOT NULL")->fetch(PDO::FETCH_ASSOC);
+$lastAuditAt = $lastAuditRow['last_audit'] ?? null;
 
 // Load pending access requests
 $pendingRequests = [];
@@ -327,18 +342,24 @@ include 'includes/header.php';
                         <div class="d-flex align-items-center gap-3">
                             <span class="text-body-emphasis"><strong><?= count($people) ?></strong> people found</span>
                             <?php if (isSuperUser()) : ?>
-                                <form method="post" class="d-inline">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="run_batch_audit">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
-                                        <i class="bi bi-arrow-repeat"></i> Audit Batch
-                                    </button>
-                                </form>
+                                <div class="d-flex align-items-center gap-2">
+                                    <?php if ($lastAuditAt) : ?>
+                                        <span class="text-body-secondary small" id="lastAuditTime">Last audit: <?= date('M j, Y g:i A', strtotime($lastAuditAt)) ?></span>
+                                    <?php endif; ?>
+                                    <form method="post" class="d-inline" id="batchAuditForm">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="run_batch_audit">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary" id="batchAuditBtn">
+                                            <i class="bi bi-arrow-repeat"></i> Audit Batch
+                                        </button>
+                                    </form>
+                                </div>
                             <?php endif; ?>
                         </div>
                     </div>
                 </div>
 
+                <div id="batchAuditAlert"></div>
                 <?php if ($requestMessage) : ?>
                     <div class="alert alert-<?= $requestMessageType ?> alert-dismissible" role="alert">
                         <?= $requestMessage ?>
@@ -481,4 +502,53 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
+<?php if (isSuperUser()) : ?>
+<script>
+(function () {
+    var form = document.getElementById('batchAuditForm');
+    if (!form) return;
+
+    var btn = document.getElementById('batchAuditBtn');
+    var alertZone = document.getElementById('batchAuditAlert');
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Auditing\u2026';
+
+        if (alertZone) alertZone.innerHTML = '';
+
+        fetch(form.action || window.location.href, {
+            method: 'POST',
+            headers: { 'Accept': 'application/json' },
+            body: new FormData(form)
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Audit Batch';
+            if (alertZone) {
+                var cls = data.type === 'warning' ? 'alert-warning' : data.type === 'info' ? 'alert-info' : 'alert-success';
+                alertZone.innerHTML = '<div class="alert ' + cls + ' alert-dismissible" role="alert">'
+                    + data.message
+                    + '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>';
+            }
+            var ts = document.getElementById('lastAuditTime');
+            if (ts) {
+                ts.textContent = 'Last audit: just now';
+            }
+        })
+        .catch(function () {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Audit Batch';
+            if (alertZone) {
+                alertZone.innerHTML = '<div class="alert alert-danger alert-dismissible" role="alert">'
+                    + 'Audit request failed. Please try again.'
+                    + '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>';
+            }
+        });
+    });
+})();
+</script>
+<?php endif; ?>
 <?php include 'includes/footer.php'; ?>
