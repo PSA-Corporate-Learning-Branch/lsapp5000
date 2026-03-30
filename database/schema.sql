@@ -183,6 +183,8 @@ CREATE TABLE courses (
     HubPersistMessage TEXT,
     HubIncludePersistState TEXT,
     repository_url TEXT,
+    legacy_content_folder TEXT,
+    legacy_content_source TEXT NOT NULL DEFAULT 'learning',
     FOREIGN KEY (LearningHubPartner) REFERENCES partners(id),
     FOREIGN KEY (topic_id) REFERENCES topics(id),
     FOREIGN KEY (audience_id) REFERENCES audiences(id),
@@ -1048,7 +1050,7 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'HubIncludeSync', NEW.HubIncludeSync, 'HubIncludePersist', NEW.HubIncludePersist,
                 'HubPersistMessage', NEW.HubPersistMessage,
                 'HubIncludePersistState', NEW.HubIncludePersistState,
-                'repository_url', NEW.repository_url)));
+                'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source)));
 END;
 CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1111,7 +1113,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'HubIncludeSync', NEW.HubIncludeSync, 'HubIncludePersist', NEW.HubIncludePersist,
                     'HubPersistMessage', NEW.HubPersistMessage,
                     'HubIncludePersistState', NEW.HubIncludePersistState,
-                    'repository_url', NEW.repository_url))));
+                    'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source))));
 END;
 CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1144,7 +1146,7 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'HubIncludeSync', OLD.HubIncludeSync, 'HubIncludePersist', OLD.HubIncludePersist,
                 'HubPersistMessage', OLD.HubPersistMessage,
                 'HubIncludePersistState', OLD.HubIncludePersistState,
-                'repository_url', OLD.repository_url)));
+                'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source)));
 END;
 
 -- classes (split json_object into batches via json_patch to stay under 100-arg limit)

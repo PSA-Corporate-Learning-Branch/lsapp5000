@@ -729,16 +729,24 @@ include 'includes/header.php';
             <?php endif; ?>
 
             <!-- Legacy Content Folder -->
-            <?php if (!empty($course['legacy_content_folder'])) : ?>
+            <?php if (!empty($course['legacy_content_folder'])) :
+                $contentSource = $course['legacy_content_source'] ?? 'learning';
+                $contentSourceCfg = getContentInventorySource($contentSource);
+                $contentBaseUrl = $contentSourceCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
+                $contentSourceLabel = $contentSourceCfg['label'] ?? 'Learning (Intranet)';
+                ?>
             <div class="card mb-3">
                 <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-folder" aria-hidden="true"></i> Legacy Content Folder</h2></div>
                 <div class="card-body">
-                    <p class="mb-2"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></p>
+                    <p class="mb-2">
+                        <code><?= htmlspecialchars($course['legacy_content_folder']) ?></code>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($contentSourceLabel) ?></span>
+                    </p>
                     <div class="d-flex gap-2">
-                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($course['legacy_content_folder']) ?>" class="btn btn-sm btn-outline-primary">
+                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($course['legacy_content_folder']) ?>&amp;source=<?= urlencode($contentSource) ?>" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-folder2-open" aria-hidden="true"></i> Browse in Inventory
                         </a>
-                        <a href="<?= htmlspecialchars(LEARNING_INVENTORY_BASE_URL . $course['legacy_content_folder']) ?>/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= htmlspecialchars($contentBaseUrl . $course['legacy_content_folder']) ?>/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
                             <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open on Server
                         </a>
                     </div>

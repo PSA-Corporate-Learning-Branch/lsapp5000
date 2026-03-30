@@ -42,6 +42,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $evaluationsLink = trim($_POST['evaluations_link'] ?? '');
     $repositoryUrl = trim($_POST['repository_url'] ?? '');
     $legacyContentFolder = trim($_POST['legacy_content_folder'] ?? '');
+    $legacyContentSource = trim($_POST['legacy_content_source'] ?? 'learning');
+    if (getContentInventorySource($legacyContentSource) === null) {
+        $legacyContentSource = 'learning';
+    }
     $color = trim($_POST['color'] ?? '');
 
     // Validation
@@ -121,6 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         EvaluationsLink = :evaluations_link,
                         repository_url = :repository_url,
                         legacy_content_folder = :legacy_content_folder,
+                        legacy_content_source = :legacy_content_source,
                         Color = :color,
                         Modified = datetime('now')
                     WHERE CourseID = :course_id
@@ -155,6 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':evaluations_link' => $evaluationsLink ?: null,
                     ':repository_url' => $repositoryUrl ?: null,
                     ':legacy_content_folder' => $legacyContentFolder ?: null,
+                    ':legacy_content_source' => $legacyContentSource,
                     ':color' => $color ?: null,
                     ':course_id' => $courseId
                 ]);
@@ -661,10 +667,20 @@ include 'includes/header.php';
 
                                     <div class="mb-3">
                                         <label for="legacy_content_folder" class="form-label"><i class="bi bi-folder" aria-hidden="true"></i> Legacy Content Folder</label>
-                                        <input type="text" class="form-control" id="legacy_content_folder" name="legacy_content_folder"
-                                               value="<?= htmlspecialchars($course['legacy_content_folder'] ?? '') ?>"
-                                               placeholder="e.g. BRIW or BRIW/Module1">
-                                        <div class="form-text">Folder path in the production /Learning directory. Links to the <a href="<?= APP_BASE_PATH ?>/content-inventory/folder-detail.php">Content Inventory</a>.</div>
+                                        <div class="input-group">
+                                            <select class="form-select" name="legacy_content_source" id="legacy_content_source" style="max-width: 200px;">
+                                                <?php foreach (CONTENT_INVENTORY_SOURCES as $srcKey => $srcCfg) : ?>
+                                                    <option value="<?= htmlspecialchars($srcKey) ?>"
+                                                        <?= ($course['legacy_content_source'] ?? 'learning') === $srcKey ? 'selected' : '' ?>>
+                                                        <?= htmlspecialchars($srcCfg['label']) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <input type="text" class="form-control" id="legacy_content_folder" name="legacy_content_folder"
+                                                   value="<?= htmlspecialchars($course['legacy_content_folder'] ?? '') ?>"
+                                                   placeholder="e.g. BRIW or BRIW/Module1">
+                                        </div>
+                                        <div class="form-text">Folder path in the selected content folder. Links to the <a href="<?= APP_BASE_PATH ?>/content-inventory/folder-detail.php">Content Inventory</a>.</div>
                                     </div>
 
                                     <div class="mb-0">
