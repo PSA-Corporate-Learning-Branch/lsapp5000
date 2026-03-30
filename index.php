@@ -202,7 +202,7 @@ $recentClasses = $db->query("
                             ?>
                             <?php foreach ($directors as $d) : ?>
                                 <div class="d-flex align-items-center gap-2 mt-3">
-                                    <a href="<?= $base ?>/person_view.php?id=<?= urlencode($d['IDIR']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
+                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
                                         <?php if (!empty($d['profile_image'])) : ?>
                                             <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
                                                  alt="<?= htmlspecialchars(displayName($d)) ?>"
@@ -212,7 +212,7 @@ $recentClasses = $db->query("
                                         <?php endif; ?>
                                     </a>
                                     <div>
-                                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($d['IDIR']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
+                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
                                         <?php if (!empty($d['Title'])) : ?>
                                             <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['Title']) ?></div>
                                         <?php endif; ?>
@@ -222,7 +222,7 @@ $recentClasses = $db->query("
                             <?php if (!empty($others)) : ?>
                                 <div class="d-flex flex-wrap gap-1 mt-3">
                                     <?php foreach ($others as $m) : ?>
-                                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($m['IDIR']) ?>"
+                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($m['IDIR']) ?>"
                                            aria-label="<?= htmlspecialchars(displayName($m)) ?>"
                                            data-bs-toggle="tooltip" data-bs-html="true"
                                            title="<?= htmlspecialchars(displayName($m)) ?><?= !empty($m['Title']) ? ' — ' . htmlspecialchars($m['Title']) : '' ?>"

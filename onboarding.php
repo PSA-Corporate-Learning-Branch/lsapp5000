@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 'user_branch' => $branch,
                 'creation_method' => 'Auto-approved (Corporate Learning)',
                 'submitter_email' => $email,
-                'profile_url' => $appUrl . 'person_view.php?id=' . urlencode($username),
+                'profile_url' => $appUrl . 'person.php?id=' . urlencode($username),
                 'app_url' => $appUrl,
             ], ['corporate.learning.admin@gov.bc.ca']);
 

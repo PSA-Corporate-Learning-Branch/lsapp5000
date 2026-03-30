@@ -111,7 +111,7 @@ include 'includes/header.php';
                         <ul class="list-group list-group-flush">
                             <?php foreach ($keplerPeople as $p) : ?>
                             <li class="list-group-item px-0">
-                                <a href="<?= $base ?>/person_view.php?id=<?= urlencode($p['IDIR']) ?>" class="text-decoration-none">
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($p['IDIR']) ?>" class="text-decoration-none">
                                     <?= htmlspecialchars(displayName($p)) ?>
                                 </a>
                             </li>
@@ -152,7 +152,7 @@ include 'includes/header.php';
                     <ul class="mb-3">
                         <?php foreach ($iStorePeople as $p) : ?>
                         <li>
-                            <a href="<?= $base ?>/person_view.php?id=<?= urlencode($p['IDIR']) ?>" class="text-decoration-none">
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($p['IDIR']) ?>" class="text-decoration-none">
                                 <?= htmlspecialchars(displayName($p)) ?>
                             </a>
                         </li>

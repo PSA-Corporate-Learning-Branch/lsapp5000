@@ -170,7 +170,7 @@ const pages = [
     },
     {
         name: 'person-view',
-        path: '/person_view.php?id=jsmith',
+        path: '/person.php?id=jsmith',
         description: 'Person Profile',
         section: 'People',
         waitFor: '.card'

@@ -210,7 +210,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $_SESSION['settings_message'] = 'Profile updated.';
             $_SESSION['settings_message_type'] = 'success';
-            header('Location: ' . APP_BASE_PATH . '/person_view.php?id=' . urlencode($idir));
+            header('Location: ' . APP_BASE_PATH . '/person.php?id=' . urlencode($idir));
             exit;
         }
     }
@@ -235,7 +235,7 @@ $base = APP_BASE_PATH;
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/people.php">People</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/person_view.php?id=<?= htmlspecialchars(urlencode($idir)) ?>"><?= htmlspecialchars($person['Name']) ?></a></li>
+            <li class="breadcrumb-item"><a href="<?= $base ?>/person.php?id=<?= htmlspecialchars(urlencode($idir)) ?>"><?= htmlspecialchars($person['Name']) ?></a></li>
             <li class="breadcrumb-item active">Edit</li>
         </ol>
     </nav>
@@ -409,7 +409,7 @@ $base = APP_BASE_PATH;
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Save Changes</button>
-                            <a href="<?= $base ?>/person_view.php?id=<?= htmlspecialchars(urlencode($idir)) ?>" class="btn btn-outline-secondary">Cancel</a>
+                            <a href="<?= $base ?>/person.php?id=<?= htmlspecialchars(urlencode($idir)) ?>" class="btn btn-outline-secondary">Cancel</a>
                         </div>
                     </form>
                 </div>

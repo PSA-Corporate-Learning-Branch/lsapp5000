@@ -192,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'user_branch' => $request['branch'] ?? '',
                         'creation_method' => 'Manually approved by ' . $currentIdir,
                         'submitter_email' => $request['email'],
-                        'profile_url' => $appUrl . 'person_view.php?id=' . urlencode($request['idir']),
+                        'profile_url' => $appUrl . 'person.php?id=' . urlencode($request['idir']),
                         'app_url' => $appUrl,
                     ], ['corporate.learning.admin@gov.bc.ca']);
 
@@ -453,7 +453,7 @@ include 'includes/header.php';
                                         <?php foreach ($people as $person) : ?>
                                             <tr>
                                                 <td>
-                                                    <a href="person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
+                                                    <a href="person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
                                                         <strong><?= htmlspecialchars(displayName($person)) ?></strong>
                                                     </a>
                                                 </td>
@@ -480,7 +480,7 @@ include 'includes/header.php';
                                                     <?php endif; ?>
                                                 </td>
                                                 <td>
-                                                    <a href="person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary">
+                                                    <a href="person.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary">
                                                         <i class="bi bi-person-badge"></i> View Profile
                                                     </a>
                                                 </td>

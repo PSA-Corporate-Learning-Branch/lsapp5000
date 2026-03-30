@@ -238,7 +238,7 @@ include 'includes/header.php';
 
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h1><?= htmlspecialchars($personName) ?></h1>
-                <a href="person_view.php?id=<?= urlencode($selectedPerson) ?>" class="btn btn-outline-primary btn-sm">View Profile</a>
+                <a href="person.php?id=<?= urlencode($selectedPerson) ?>" class="btn btn-outline-primary btn-sm">View Profile</a>
             </div>
             <p class="text-body-secondary mb-4">
                 Courses where <strong><?= htmlspecialchars($personName) ?></strong> is assigned as
@@ -338,7 +338,7 @@ include 'includes/header.php';
                                         <?= (int)$rp['inactive_courses'] ?: '' ?>
                                     </td>
                                     <td>
-                                        <a href="person_view.php?id=<?= urlencode($rp['IDIR']) ?>" class="btn btn-sm btn-outline-secondary">Profile</a>
+                                        <a href="person.php?id=<?= urlencode($rp['IDIR']) ?>" class="btn btn-sm btn-outline-secondary">Profile</a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

@@ -414,7 +414,7 @@ include 'includes/header.php';
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
                                 <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
-                                <a href="<?= $base ?>/person_view.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
                                 <div class="small text-body-secondary">
                                     Since <?= htmlspecialchars($current['Date']) ?>
                                     <?php if ($current['Email']) : ?>
@@ -438,7 +438,7 @@ include 'includes/header.php';
                                 <summary class="text-body-tertiary small">Previous (<?= count($previous) ?>)</summary>
                                 <?php foreach ($previous as $prev) : ?>
                                     <div class="small text-body-secondary ms-3">
-                                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
+                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
                                         <span class="text-body-tertiary"><?= htmlspecialchars($prev['Date']) ?></span>
                                     </div>
                                 <?php endforeach; ?>

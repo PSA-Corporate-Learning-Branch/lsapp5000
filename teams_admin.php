@@ -161,7 +161,7 @@ include 'includes/header.php';
                                     <?php foreach ($viewMembers as $member) : ?>
                                         <tr>
                                             <td>
-                                                <a href="<?= $base ?>/person_view.php?id=<?= urlencode($member['IDIR']) ?>"><?= htmlspecialchars($member['Name']) ?></a>
+                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($member['IDIR']) ?>"><?= htmlspecialchars($member['Name']) ?></a>
                                             </td>
                                             <td><code><?= htmlspecialchars($member['IDIR']) ?></code></td>
                                             <td><?= htmlspecialchars($member['Title'] ?? '') ?></td>

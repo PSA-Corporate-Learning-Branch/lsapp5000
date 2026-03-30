@@ -79,7 +79,7 @@ A person's team is NOT changed when:
 
 People not found in the API are flagged with `audit_flag = 'not_found'`. The flag is cleared automatically if the API returns data on a subsequent audit. On the first failure, a person who was previously clean gets flagged; subsequent failures preserve whatever flag was already set (gives transient API errors a pass).
 
-Flagged people appear with a warning badge on `person_view.php` and in the People directory.
+Flagged people appear with a warning badge on `person.php` and in the People directory.
 
 ## Entry Points
 
@@ -111,7 +111,7 @@ At 10 people/day, a team of 300 is fully audited every 30 days.
 
 Superadmin-only button on the People directory. Runs the same rate-limited batch from the browser. Uses the same field sync and team resolution logic.
 
-### Refresh from Directory (person_view.php)
+### Refresh from Directory (person.php)
 
 Available to all authenticated users. Audits a single person on demand — queries the API immediately and updates all fields including team assignment. Shows a success/warning message with the result.
 
@@ -155,7 +155,7 @@ The API uses OData `$filter` syntax: `IDIR eq 'username'` for people audit, `ema
 | `includes/demographic_client.php` | API client, field extraction, `resolveTeamFromBranch()` |
 | `tools/people-audit.php` | CLI batch audit tool |
 | `tools/newsletter-subscriber-audit.php` | CLI subscriber audit tool |
-| `person_view.php` | Single-person "Refresh from Directory" handler |
+| `person.php` | Single-person "Refresh from Directory" handler |
 | `people.php` | Batch audit button handler |
 | `settings/demographic-api.php` | API credential configuration UI |
 

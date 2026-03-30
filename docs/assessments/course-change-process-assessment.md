@@ -115,7 +115,7 @@ This suggests the workflow for approval → approved/rejected isn't being follow
 ### Person Dashboard for Changes
 > "Dashboard for all changes linked to a person?"
 
-Already exists on person_view.php — shows open change requests assigned to the person. Confirmed working.
+Already exists on person.php — shows open change requests assigned to the person. Confirmed working.
 
 ## Recommendations
 

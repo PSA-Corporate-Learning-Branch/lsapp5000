@@ -154,7 +154,7 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['people'], 0, $resultLimit) as $person) : ?>
-                        <a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>"
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>

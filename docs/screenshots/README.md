@@ -191,7 +191,7 @@ npm run screenshots
 
 ### Person Profile
 
-**Path:** `/person_view.php?id=jsmith`
+**Path:** `/person.php?id=jsmith`
 
 ![Person Profile](person-view.png)
 

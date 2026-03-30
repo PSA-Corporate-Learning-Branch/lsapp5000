@@ -23,7 +23,7 @@ All six issues from the initial assessment were addressed:
 | Category change after creation | Already works | Edit form allows category changes with timeline logging. Could be made more prominent. |
 | Course activity consolidation | **Not yet built** | Unified timeline aggregating change requests, class notes, and audit entries on course.php. Deferred to future sprint. |
 | Approval status not updating | **Mitigated** | Email notifications now fire on status changes, which should improve follow-through. A dedicated `course.change.approval-needed` trigger could be added. |
-| Person dashboard for changes | Already works | person_view.php shows open change requests assigned to the person. |
+| Person dashboard for changes | Already works | person.php shows open change requests assigned to the person. |
 | Pre-send review screen | **Not yet built** | Deferred. Notifications currently fire automatically. Users can disable individual templates via the email admin UI. |
 
 ---

@@ -125,7 +125,7 @@ require_once 'includes/header.php';
                                                     <button type="submit" class="btn btn-sm btn-outline-secondary">Claim</button>
                                                 </form>
                                             <?php else : ?>
-                                                <a href="<?= $base ?>/person_view.php?id=<?= urlencode($cls['Assigned']) ?>"><?= htmlspecialchars($cls['Assigned']) ?></a>
+                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($cls['Assigned']) ?>"><?= htmlspecialchars($cls['Assigned']) ?></a>
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-nowrap">
@@ -196,7 +196,7 @@ require_once 'includes/header.php';
                                 </div>
                                 <small class="text-body-secondary">
                                     Requested <?= !empty($change['DateRequested']) ? date('M j', strtotime($change['DateRequested'])) : '' ?>
-                                    by <a href="<?= $base ?>/person_view.php?id=<?= urlencode($change['RequestedBy'] ?? '') ?>"><?= htmlspecialchars($change['RequestedBy'] ?: 'Unknown') ?></a>
+                                    by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['RequestedBy'] ?? '') ?>"><?= htmlspecialchars($change['RequestedBy'] ?: 'Unknown') ?></a>
                                 </small>
                             </div>
                         <?php endforeach; ?>
@@ -238,7 +238,7 @@ require_once 'includes/header.php';
                                     </div>
                                     <small class="text-body-secondary">
                                         Requested <?= !empty($change['DateRequested']) ? date('M j', strtotime($change['DateRequested'])) : '' ?>
-                                        by <a href="<?= $base ?>/person_view.php?id=<?= urlencode($change['RequestedBy'] ?? '') ?>"><?= htmlspecialchars($change['RequestedBy'] ?: 'Unknown') ?></a>
+                                        by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['RequestedBy'] ?? '') ?>"><?= htmlspecialchars($change['RequestedBy'] ?: 'Unknown') ?></a>
                                     </small>
                                 </div>
                             <?php endforeach; ?>

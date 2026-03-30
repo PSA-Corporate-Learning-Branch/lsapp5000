@@ -204,7 +204,7 @@ SQLite's `LIKE` is case-insensitive by default. PostgreSQL's `LIKE` is case-sens
 
 **Fix:** Replace `LIKE` with `ILIKE` in all search queries, or use `LOWER()` on both sides.
 
-**Files:** courses.php, upcoming_classes.php, people.php, person_view.php, requested_courses.php, partners.php
+**Files:** courses.php, upcoming_classes.php, people.php, person.php, requested_courses.php, partners.php
 
 **Effort:** 30 minutes
 

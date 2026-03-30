@@ -67,7 +67,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `class-bulk-insert.php`: Bulk insert new class dates for a course
    - `upcoming_classes.php`: List upcoming classes
    - `people.php`: Browse staff/instructors with batch audit button
-   - `person_view.php`: View person details with audit and team assignment
+   - `person.php`: View person details with audit and team assignment
    - `person_edit.php`: Edit person information
    - `venues.php`: Browse training venues
    - `venue.php`: View venue details and associated classes
@@ -231,7 +231,7 @@ The system periodically reconciles people records against the PSA demographic AP
 **Entry points** (all share the same logic):
 - **CLI tool** (`tools/people-audit.php`): Designed for cron. Processes 10 people per run with 1.5s delays between requests. Configurable via `--batch`, `--delay`, `--stale-days`, `--dry-run` flags.
 - **Batch audit button** on `people.php`: Superadmin only. Runs the same rate-limited batch from the browser.
-- **Refresh from Directory** on `person_view.php`: Audits a single person on demand. Available to all authenticated users.
+- **Refresh from Directory** on `person.php`: Audits a single person on demand. Available to all authenticated users.
 
 **What gets synced**: Name, Email, Title, Phone, `level3_branch`, and team assignment (Role).
 

@@ -226,7 +226,7 @@ $base = APP_BASE_PATH;
                             <?php else : ?>
                                 <?= profilePlaceholder(displayName($authUser), 24) ?>
                             <?php endif; ?>
-                            <a href="<?= $base ?>/person_view.php?id=<?= urlencode($authUser['IDIR']) ?>"><?= htmlspecialchars(displayName($authUser)) ?></a>
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($authUser['IDIR']) ?>"><?= htmlspecialchars(displayName($authUser)) ?></a>
                             <?php if (isSuperUser()) : ?>
                                 <span class="badge bg-warning text-dark ms-1">Admin</span>
                             <?php endif; ?>

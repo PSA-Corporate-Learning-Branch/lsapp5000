@@ -348,7 +348,7 @@ include 'includes/header.php';
                                         <div class="list-group-item d-flex justify-content-between align-items-center px-0">
                                             <div>
                                                 <?php if ($person['Name']) : ?>
-                                                    <a href="<?= $base ?>/person_view.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($person['Name']) ?></a>
+                                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($person['Name']) ?></a>
                                                     <?php if ($person['Status'] !== 'Active') : ?>
                                                         <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($person['Status']) ?></span>
                                                     <?php endif; ?>

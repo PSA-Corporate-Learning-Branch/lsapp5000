@@ -40,7 +40,7 @@ const PAGES = [
 
     // People pages
     { path: '/people.php', name: 'People List' },
-    { path: '/person_view.php?idir=jsmith', name: 'Person View' },
+    { path: '/person.php?idir=jsmith', name: 'Person View' },
 
     // Teams
     { path: '/teams.php', name: 'Teams' },
