@@ -11,7 +11,8 @@ enforceCliOnly();
  * Scheduler.
  *
  * Usage:
- *   php tools/learning-folder-scan.php                          # Incremental scan
+ *   php tools/learning-folder-scan.php                          # Incremental scan (source=learning)
+ *   php tools/learning-folder-scan.php --source=public          # Scan the public/NonSSO folder
  *   php tools/learning-folder-scan.php --full                   # Full re-scan
  *   php tools/learning-folder-scan.php --scan-root=E:\path      # Override scan root
  *   php tools/learning-folder-scan.php --batch=2000             # Commit every N files
@@ -87,7 +88,7 @@ function formatSizeHuman(int $bytes): string
 }
 
 // ----- Parse CLI arguments -----
-$options = getopt('', ['full', 'scan-root:', 'batch:', 'delay:', 'dry-run']);
+$options = getopt('', ['full', 'scan-root:', 'source:', 'batch:', 'delay:', 'dry-run']);
 $fullScan = isset($options['full']);
 $batchSize = isset($options['batch']) ? max(100, (int)$options['batch']) : 1000;
 $delayMs = isset($options['delay']) ? max(0, (int)$options['delay']) : 0;
@@ -97,10 +98,18 @@ $dryRun = isset($options['dry-run']);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/learning_inventory_db.php';
 
-$scanRoot = $options['scan-root'] ?? LEARNING_INVENTORY_SCAN_ROOT;
+// Source defaults to 'learning' for backwards compatibility
+$source = $options['source'] ?? 'learning';
+$sourceConfig = getContentInventorySource($source);
+if ($sourceConfig === null) {
+    echo "ERROR: Unknown source '$source'. Valid sources: " . implode(', ', getContentInventorySourceKeys()) . "\n";
+    exit(1);
+}
+
+$scanRoot = $options['scan-root'] ?? ($sourceConfig['scan_root'] ?? '');
 if ($scanRoot === '') {
-    echo "ERROR: No scan root configured. Set LEARNING_INVENTORY_SCAN_ROOT in config.local.php\n";
-    echo "       or use --scan-root=PATH\n";
+    echo "ERROR: No scan root configured for source '$source'.\n";
+    echo "       Set it in config.local.php or use --scan-root=PATH\n";
     exit(1);
 }
 
@@ -109,12 +118,12 @@ if (!is_dir($scanRoot)) {
     exit(1);
 }
 
-$db = getLearningInventoryDb();
+$db = getContentInventoryDb();
 
 $timestamp = date('Y-m-d H:i:s');
 $scanType = $fullScan ? 'full' : 'incremental';
-echo "=== Learning Folder Scan — $timestamp ===\n";
-echo "Root: $scanRoot\n";
+echo "=== Content Folder Scan — $timestamp ===\n";
+echo "Source: $source | Root: $scanRoot\n";
 echo "Type: $scanType | Batch: $batchSize | Delay: {$delayMs}ms";
 echo $dryRun ? " | DRY RUN\n" : "\n";
 echo "\n";
@@ -122,8 +131,8 @@ echo "\n";
 // ----- Create scan run -----
 $scanRunId = null;
 if (!$dryRun) {
-    $db->prepare("INSERT INTO scan_runs (started_at, scan_type, scan_root, status) VALUES (?, ?, ?, 'running')")
-       ->execute([$timestamp, $scanType, $scanRoot]);
+    $db->prepare("INSERT INTO scan_runs (started_at, scan_type, scan_root, status, source) VALUES (?, ?, ?, 'running', ?)")
+       ->execute([$timestamp, $scanType, $scanRoot, $source]);
     $scanRunId = $db->lastInsertId();
 }
 
@@ -140,10 +149,11 @@ if ($trashedTable) {
     }
 }
 
-// For incremental: load existing paths and their modified times
+// For incremental: load existing paths and their modified times (scoped to source)
 $existingFiles = [];
 if (!$fullScan) {
-    $stmt = $db->query("SELECT full_path, modified_at, size_bytes FROM files");
+    $stmt = $db->prepare("SELECT full_path, modified_at, size_bytes FROM files WHERE source = ?");
+    $stmt->execute([$source]);
     while ($row = $stmt->fetch()) {
         $existingFiles[$row['full_path']] = [
             'modified_at' => $row['modified_at'],
@@ -153,14 +163,14 @@ if (!$fullScan) {
     echo "Loaded " . number_format(count($existingFiles)) . " existing file records for comparison.\n";
 }
 
-// For full scan: clear non-queued files and re-insert
+// For full scan: clear non-queued files for this source and re-insert
 if ($fullScan && !$dryRun) {
-    $db->exec("DELETE FROM files WHERE queue_status IS NULL");
-    echo "Cleared existing file records for full re-scan (preserved queued files).\n";
+    $db->prepare("DELETE FROM files WHERE source = ? AND queue_status IS NULL")->execute([$source]);
+    echo "Cleared existing '$source' file records for full re-scan (preserved queued files).\n";
 }
 
 // ----- Prepare statements -----
-$insertStmt = $db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))");
+$insertStmt = $db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?)");
 
 $updateStmt = $db->prepare("UPDATE files SET size_bytes = ?, modified_at = ?, accessed_at = ?, is_junk = ?, is_dead_tech = ?, last_scanned_at = datetime('now') WHERE full_path = ?");
 
@@ -221,7 +231,7 @@ try {
                 $insertStmt->execute([
                     $fullPath, $directory, $name, $extension, $sizeBytes,
                     $createdAt, $modifiedAt, $accessedAt,
-                    $rootFolder, $depth, $isJunk, $isDeadTech,
+                    $rootFolder, $depth, $isJunk, $isDeadTech, $source,
                 ]);
             }
             $stats['added']++;
@@ -233,7 +243,7 @@ try {
                     $insertStmt->execute([
                         $fullPath, $directory, $name, $extension, $sizeBytes,
                         $createdAt, $modifiedAt, $accessedAt,
-                        $rootFolder, $depth, $isJunk, $isDeadTech,
+                        $rootFolder, $depth, $isJunk, $isDeadTech, $source,
                     ]);
                 }
                 $stats['added']++;
@@ -299,9 +309,9 @@ echo sprintf(
 $removedCount = 0;
 if (!$fullScan && !$dryRun) {
     echo "Checking for removed files...\n";
-    // Files in DB that we didn't see during this scan (preserve queued files)
-    $orphanStmt = $db->prepare("DELETE FROM files WHERE last_scanned_at < ? AND queue_status IS NULL");
-    $orphanStmt->execute([$timestamp]);
+    // Files in DB for this source that we didn't see during this scan (preserve queued files)
+    $orphanStmt = $db->prepare("DELETE FROM files WHERE source = ? AND last_scanned_at < ? AND queue_status IS NULL");
+    $orphanStmt->execute([$source, $timestamp]);
     $removedCount = $orphanStmt->rowCount();
     if ($removedCount > 0) {
         echo "  Removed $removedCount orphaned file records.\n";
@@ -313,20 +323,20 @@ if (!$dryRun) {
     echo "Rebuilding summary tables...\n";
 
     $db->exec("DELETE FROM summary_by_extension");
-    $db->exec("INSERT INTO summary_by_extension (extension, file_count, total_size_bytes)
-        SELECT COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY extension");
+    $db->exec("INSERT INTO summary_by_extension (source, extension, file_count, total_size_bytes)
+        SELECT source, COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, extension");
 
     $db->exec("DELETE FROM summary_by_folder");
-    $db->exec("INSERT INTO summary_by_folder (root_folder, file_count, total_size_bytes)
-        SELECT root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY root_folder");
+    $db->exec("INSERT INTO summary_by_folder (source, root_folder, file_count, total_size_bytes)
+        SELECT source, root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY source, root_folder");
 
     $db->exec("DELETE FROM summary_by_modified_year");
-    $db->exec("INSERT INTO summary_by_modified_year (modified_year, file_count, total_size_bytes)
-        SELECT COALESCE(substr(modified_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(modified_at, 1, 4)");
+    $db->exec("INSERT INTO summary_by_modified_year (source, modified_year, file_count, total_size_bytes)
+        SELECT source, COALESCE(substr(modified_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, substr(modified_at, 1, 4)");
 
     $db->exec("DELETE FROM summary_by_accessed_year");
-    $db->exec("INSERT INTO summary_by_accessed_year (accessed_year, file_count, total_size_bytes)
-        SELECT COALESCE(substr(accessed_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(accessed_at, 1, 4)");
+    $db->exec("INSERT INTO summary_by_accessed_year (source, accessed_year, file_count, total_size_bytes)
+        SELECT source, COALESCE(substr(accessed_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, substr(accessed_at, 1, 4)");
 
     // Update scan run
     $totalFiles = (int)$db->query("SELECT COUNT(*) FROM files")->fetchColumn();

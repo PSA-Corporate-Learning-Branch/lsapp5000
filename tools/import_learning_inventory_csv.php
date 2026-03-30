@@ -18,11 +18,12 @@ enforceCliOnly();
  * Usage:
  *   php tools/import_learning_inventory_csv.php
  *   php tools/import_learning_inventory_csv.php --csv=path/to/file.csv
+ *   php tools/import_learning_inventory_csv.php --source=public --scan-root='E:\WebSites\NonSSOLearning'
  *   php tools/import_learning_inventory_csv.php --dry-run
  */
 
 // ----- Configuration -----
-$scanRootPrefix = 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
+$defaultScanRoot = 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
 
 $junkNames = ['Thumbs.db', 'thumbs.db', '.DS_Store', 'desktop.ini', '.thumbs'];
 $junkPatterns = ['~$'];  // Office temp files start with ~$
@@ -31,7 +32,7 @@ $junkExtensions = ['.tmp', '.bak', '.old'];
 $deadTechExtensions = ['.swf', '.flv', '.fla', '.dcr', '.dir'];
 
 // ----- Parse CLI arguments -----
-$options = getopt('', ['csv:', 'dry-run']);
+$options = getopt('', ['csv:', 'source:', 'scan-root:', 'dry-run']);
 $csvPath = $options['csv'] ?? __DIR__ . '/../learning_inventory.csv';
 $dryRun = isset($options['dry-run']);
 
@@ -39,11 +40,21 @@ $dryRun = isset($options['dry-run']);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/learning_inventory_db.php';
 
-$db = getLearningInventoryDb();
+// Source defaults to 'learning' for backwards compatibility
+$source = $options['source'] ?? 'learning';
+$sourceConfig = getContentInventorySource($source);
+if ($sourceConfig === null) {
+    echo "ERROR: Unknown source '$source'. Valid: " . implode(', ', getContentInventorySourceKeys()) . "\n";
+    exit(1);
+}
+$scanRootPrefix = $options['scan-root'] ?? ($sourceConfig['scan_root'] ?: $defaultScanRoot);
 
-echo "Learning Inventory CSV Import\n";
+$db = getContentInventoryDb();
+
+echo "Content Inventory CSV Import\n";
+echo "Source: $source | Scan root: $scanRootPrefix\n";
 echo "CSV: $csvPath\n";
-echo "Database: " . LEARNING_INVENTORY_DB_PATH . "\n";
+echo "Database: " . CONTENT_INVENTORY_DB_PATH . "\n";
 if ($dryRun) {
     echo "DRY RUN — no changes will be written\n";
 }
@@ -147,11 +158,11 @@ function isDeadTech(string $extension): bool
 
 // ----- Record scan run -----
 if (!$dryRun) {
-    $db->exec("DELETE FROM files");
-    echo "Cleared existing file records.\n";
+    $db->prepare("DELETE FROM files WHERE source = ?")->execute([$source]);
+    echo "Cleared existing '$source' file records.\n";
 
-    $db->prepare("INSERT INTO scan_runs (started_at, scan_type, scan_root, status) VALUES (datetime('now'), 'csv_import', ?, 'running')")
-       ->execute([$csvPath]);
+    $db->prepare("INSERT INTO scan_runs (started_at, scan_type, scan_root, status, source) VALUES (datetime('now'), 'csv_import', ?, 'running', ?)")
+       ->execute([$csvPath, $source]);
     $scanRunId = $db->lastInsertId();
 }
 
@@ -179,7 +190,7 @@ foreach ($requiredColumns as $col) {
     }
 }
 
-$insert = $db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))");
+$insert = $db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?)");
 
 $batchSize = 1000;
 $count = 0;
@@ -213,7 +224,7 @@ while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
         $insert->execute([
             $fullPath, $directory, $name, $extension, $sizeBytes,
             $createdAt, $modifiedAt, $accessedAt,
-            $rootFolder, $depth, $junk, $deadTech,
+            $rootFolder, $depth, $junk, $deadTech, $source,
         ]);
     }
 
@@ -250,23 +261,23 @@ if (!$dryRun) {
     echo "Rebuilding summary tables...\n";
 
     $db->exec("DELETE FROM summary_by_extension");
-    $db->exec("INSERT INTO summary_by_extension (extension, file_count, total_size_bytes)
-        SELECT COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY extension");
+    $db->exec("INSERT INTO summary_by_extension (source, extension, file_count, total_size_bytes)
+        SELECT source, COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, extension");
     echo "  summary_by_extension\n";
 
     $db->exec("DELETE FROM summary_by_folder");
-    $db->exec("INSERT INTO summary_by_folder (root_folder, file_count, total_size_bytes)
-        SELECT root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY root_folder");
+    $db->exec("INSERT INTO summary_by_folder (source, root_folder, file_count, total_size_bytes)
+        SELECT source, root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY source, root_folder");
     echo "  summary_by_folder\n";
 
     $db->exec("DELETE FROM summary_by_modified_year");
-    $db->exec("INSERT INTO summary_by_modified_year (modified_year, file_count, total_size_bytes)
-        SELECT COALESCE(substr(modified_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(modified_at, 1, 4)");
+    $db->exec("INSERT INTO summary_by_modified_year (source, modified_year, file_count, total_size_bytes)
+        SELECT source, COALESCE(substr(modified_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, substr(modified_at, 1, 4)");
     echo "  summary_by_modified_year\n";
 
     $db->exec("DELETE FROM summary_by_accessed_year");
-    $db->exec("INSERT INTO summary_by_accessed_year (accessed_year, file_count, total_size_bytes)
-        SELECT COALESCE(substr(accessed_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(accessed_at, 1, 4)");
+    $db->exec("INSERT INTO summary_by_accessed_year (source, accessed_year, file_count, total_size_bytes)
+        SELECT source, COALESCE(substr(accessed_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, substr(accessed_at, 1, 4)");
     echo "  summary_by_accessed_year\n";
 
     // Update scan run
