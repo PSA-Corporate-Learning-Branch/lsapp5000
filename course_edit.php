@@ -543,8 +543,8 @@ include 'includes/header.php';
                                                     <?php
                                                     $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
                                                     foreach ($platformOptions as $plat) : ?>
-                                                        <option value="<?= htmlspecialchars($plat['id']) ?>"
-                                                            <?= ($course['Platform'] ?? '') === $plat['id'] ? 'selected' : '' ?>>
+                                                        <option value="<?= htmlspecialchars($plat['name']) ?>"
+                                                            <?= ($course['Platform'] ?? '') === $plat['name'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($plat['name']) ?>
                                                         </option>
                                                     <?php endforeach; ?>

@@ -95,14 +95,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $id = $activeTab === 'platforms' ? trim($_POST['id'] ?? '') : (int)($_POST['id'] ?? 0);
 
         // Check usage: count courses referencing this taxonomy item
-        $fkColumn = match ($activeTab) {
-            'topics' => 'topic_id',
-            'audiences' => 'audience_id',
-            'delivery_methods' => 'delivery_method_id',
-            'platforms' => 'Platform',
-        };
-        $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE {$fkColumn} = ?");
-        $usageStmt->execute([$id]);
+        if ($activeTab === 'platforms') {
+            // courses.Platform stores the name, not the id
+            $platformName = $db->prepare("SELECT name FROM platforms WHERE id = ?");
+            $platformName->execute([$id]);
+            $platName = $platformName->fetchColumn();
+            $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE Platform = ?");
+            $usageStmt->execute([$platName ?: '']);
+        } else {
+            $fkColumn = match ($activeTab) {
+                'topics' => 'topic_id',
+                'audiences' => 'audience_id',
+                'delivery_methods' => 'delivery_method_id',
+            };
+            $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE {$fkColumn} = ?");
+            $usageStmt->execute([$id]);
+        }
         $usageCount = (int)$usageStmt->fetchColumn();
 
         if ($usageCount > 0) {
@@ -151,9 +159,14 @@ $orderBy = match ($sortOrder) {
     default => 't.display_order ASC, t.name ASC'
 };
 
+// Platforms join on name (courses.Platform stores the display name), others join on id
+$courseCountExpr = $activeTab === 'platforms'
+    ? "(SELECT COUNT(*) FROM courses c WHERE c.Platform = t.name)"
+    : "(SELECT COUNT(*) FROM courses c WHERE c.{$fkColumn} = t.id)";
+
 $query = "
     SELECT t.*,
-        (SELECT COUNT(*) FROM courses c WHERE c.{$fkColumn} = t.id) AS course_count
+        {$courseCountExpr} AS course_count
     FROM {$activeTab} t
     {$whereClause}
     ORDER BY {$orderBy}
