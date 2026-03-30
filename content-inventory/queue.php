@@ -37,6 +37,13 @@ $flashMessage = $_SESSION['li_flash_message'] ?? '';
 $flashType = $_SESSION['li_flash_type'] ?? 'info';
 unset($_SESSION['li_flash_message'], $_SESSION['li_flash_type']);
 
+// Source filter
+$source = trim($_GET['source'] ?? '');
+if ($source !== '' && getContentInventorySource($source) === null) {
+    $source = '';
+}
+$sourceQsAmp = $source !== '' ? '&source=' . urlencode($source) : '';
+
 // Filter
 $statusFilter = $_GET['status'] ?? 'pending';
 $validStatuses = ['pending', 'approved', 'rejected', 'completed', 'failed', 'all'];
@@ -45,7 +52,8 @@ if (!in_array($statusFilter, $validStatuses, true)) {
 }
 
 // Summary stats
-$stats = $liDb->query("
+$statsCondition = $source !== '' ? 'WHERE source = :source' : '';
+$statsStmt = $liDb->prepare("
     SELECT
         SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
         SUM(CASE WHEN status = 'pending' THEN size_bytes ELSE 0 END) as pending_bytes,
@@ -57,10 +65,23 @@ $stats = $liDb->query("
         SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed,
         COUNT(*) as total
     FROM deletion_queue
-")->fetch();
+    $statsCondition
+");
+if ($source !== '') {
+    $statsStmt->bindValue(':source', $source);
+}
+$statsStmt->execute();
+$stats = $statsStmt->fetch();
 
 // Get batches for the current status filter
-$batchCondition = $statusFilter === 'all' ? '' : 'WHERE dq.status = :status';
+$batchConditions = [];
+if ($statusFilter !== 'all') {
+    $batchConditions[] = 'dq.status = :status';
+}
+if ($source !== '') {
+    $batchConditions[] = 'dq.source = :batch_source';
+}
+$batchCondition = $batchConditions ? 'WHERE ' . implode(' AND ', $batchConditions) : '';
 $batchQuery = "
     SELECT
         dq.batch_id,
@@ -71,7 +92,8 @@ $batchQuery = "
         dq.reviewed_by,
         dq.reviewed_at,
         COUNT(*) as file_count,
-        SUM(dq.size_bytes) as total_size
+        SUM(dq.size_bytes) as total_size,
+        MIN(dq.source) as source
     FROM deletion_queue dq
     $batchCondition
     GROUP BY dq.batch_id
@@ -80,6 +102,9 @@ $batchQuery = "
 $batchStmt = $liDb->prepare($batchQuery);
 if ($statusFilter !== 'all') {
     $batchStmt->bindValue(':status', $statusFilter);
+}
+if ($source !== '') {
+    $batchStmt->bindValue(':batch_source', $source);
 }
 $batchStmt->execute();
 $batches = $batchStmt->fetchAll();
@@ -127,35 +152,35 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h6 mb-3">Queue Summary</h2>
             <ul class="list-group list-group-flush small mb-4">
                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                    <a href="?status=pending" class="text-decoration-none">Pending review</a>
+                    <a href="?status=pending<?= $sourceQsAmp ?>" class="text-decoration-none">Pending review</a>
                     <span>
                         <span class="badge bg-info-subtle text-info-emphasis rounded-pill"><?= (int)$stats['pending'] ?></span>
                         <span class="text-body-secondary"><?= formatSizeHuman((int)$stats['pending_bytes']) ?></span>
                     </span>
                 </li>
                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                    <a href="?status=approved" class="text-decoration-none">Approved</a>
+                    <a href="?status=approved<?= $sourceQsAmp ?>" class="text-decoration-none">Approved</a>
                     <span>
                         <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill"><?= (int)$stats['approved'] ?></span>
                         <span class="text-body-secondary"><?= formatSizeHuman((int)$stats['approved_bytes']) ?></span>
                     </span>
                 </li>
                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                    <a href="?status=completed" class="text-decoration-none">Trashed</a>
+                    <a href="?status=completed<?= $sourceQsAmp ?>" class="text-decoration-none">Trashed</a>
                     <span class="badge bg-secondary-subtle text-body-emphasis rounded-pill"><?= (int)$stats['completed'] ?></span>
                 </li>
                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                    <a href="?status=rejected" class="text-decoration-none">Rejected</a>
+                    <a href="?status=rejected<?= $sourceQsAmp ?>" class="text-decoration-none">Rejected</a>
                     <span class="badge bg-secondary-subtle text-body-emphasis rounded-pill"><?= (int)$stats['rejected'] ?></span>
                 </li>
                 <?php if ((int)$stats['failed'] > 0) : ?>
                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                    <a href="?status=failed" class="text-decoration-none text-danger">Failed</a>
+                    <a href="?status=failed<?= $sourceQsAmp ?>" class="text-decoration-none text-danger">Failed</a>
                     <span class="badge bg-danger rounded-pill"><?= (int)$stats['failed'] ?></span>
                 </li>
                 <?php endif; ?>
                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                    <a href="?status=all" class="text-decoration-none">All</a>
+                    <a href="?status=all<?= $sourceQsAmp ?>" class="text-decoration-none">All</a>
                     <span class="badge bg-secondary-subtle text-body-emphasis rounded-pill"><?= (int)$stats['total'] ?></span>
                 </li>
             </ul>
@@ -217,10 +242,11 @@ include __DIR__ . '/../includes/header.php';
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="<?= $confirmAction ?>_batch">
                         <input type="hidden" name="batch_id" value="<?= htmlspecialchars($confirmBatch) ?>">
+                        <input type="hidden" name="source" value="<?= htmlspecialchars($source) ?>">
                         <button type="submit" class="btn btn-<?= $confirmAction === 'approve' ? 'danger' : 'secondary' ?> me-2">
                             Yes, <?= ucfirst($confirmAction) ?>
                         </button>
-                        <a href="<?= $base ?>/content-inventory/queue.php" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="<?= $base ?>/content-inventory/queue.php<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>" class="btn btn-outline-secondary">Cancel</a>
                     </form>
                 </div>
             <?php endif; ?>
@@ -243,14 +269,14 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                         <div>
                             <?php if ($batchInfo['status'] === 'pending') : ?>
-                                <a href="?confirm=approve&confirm_batch=<?= urlencode($viewBatch) ?>" class="btn btn-outline-danger btn-sm">
+                                <a href="?confirm=approve&confirm_batch=<?= urlencode($viewBatch) ?><?= $sourceQsAmp ?>" class="btn btn-outline-danger btn-sm">
                                     <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Approve Batch
                                 </a>
-                                <a href="?confirm=reject&confirm_batch=<?= urlencode($viewBatch) ?>" class="btn btn-outline-secondary btn-sm">
+                                <a href="?confirm=reject&confirm_batch=<?= urlencode($viewBatch) ?><?= $sourceQsAmp ?>" class="btn btn-outline-secondary btn-sm">
                                     <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Reject Batch
                                 </a>
                             <?php endif; ?>
-                            <a href="?status=<?= urlencode($statusFilter) ?>" class="btn btn-outline-secondary btn-sm ms-1">
+                            <a href="?status=<?= urlencode($statusFilter) ?><?= $sourceQsAmp ?>" class="btn btn-outline-secondary btn-sm ms-1">
                                 <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back
                             </a>
                         </div>
@@ -326,10 +352,11 @@ include __DIR__ . '/../includes/header.php';
                     <div class="card-body d-flex justify-content-between align-items-start">
                         <div>
                             <h3 class="h6 mb-1">
-                                <a href="?batch=<?= urlencode($batch['batch_id']) ?>&status=<?= urlencode($statusFilter) ?>" class="text-decoration-none">
+                                <a href="?batch=<?= urlencode($batch['batch_id']) ?>&status=<?= urlencode($statusFilter) ?><?= $sourceQsAmp ?>" class="text-decoration-none">
                                     <?= htmlspecialchars($batch['batch_id']) ?>
                                 </a>
                                 <span class="badge <?= $badgeClass ?> ms-2"><?= $batch['status'] ?></span>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars(ucfirst($batch['source'] ?? 'learning')) ?></span>
                             </h3>
                             <p class="small text-body-secondary mb-1">
                                 <?= number_format($batch['file_count']) ?> files &middot;
@@ -346,14 +373,14 @@ include __DIR__ . '/../includes/header.php';
                             </p>
                         </div>
                         <div class="text-nowrap">
-                            <a href="?batch=<?= urlencode($batch['batch_id']) ?>&status=<?= urlencode($statusFilter) ?>" class="btn btn-outline-secondary btn-sm">
+                            <a href="?batch=<?= urlencode($batch['batch_id']) ?>&status=<?= urlencode($statusFilter) ?><?= $sourceQsAmp ?>" class="btn btn-outline-secondary btn-sm">
                                 <i class="bi bi-eye me-1" aria-hidden="true"></i> View
                             </a>
                             <?php if ($batch['status'] === 'pending') : ?>
-                                <a href="?confirm=approve&confirm_batch=<?= urlencode($batch['batch_id']) ?>" class="btn btn-outline-danger btn-sm">
+                                <a href="?confirm=approve&confirm_batch=<?= urlencode($batch['batch_id']) ?><?= $sourceQsAmp ?>" class="btn btn-outline-danger btn-sm">
                                     Approve
                                 </a>
-                                <a href="?confirm=reject&confirm_batch=<?= urlencode($batch['batch_id']) ?>" class="btn btn-outline-secondary btn-sm">
+                                <a href="?confirm=reject&confirm_batch=<?= urlencode($batch['batch_id']) ?><?= $sourceQsAmp ?>" class="btn btn-outline-secondary btn-sm">
                                     Reject
                                 </a>
                             <?php endif; ?>

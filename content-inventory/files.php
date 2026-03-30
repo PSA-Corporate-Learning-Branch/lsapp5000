@@ -16,6 +16,17 @@ $liDb = getContentInventoryDb();
 $baseUrl = LEARNING_INVENTORY_BASE_URL;
 $scanRoot = LEARNING_INVENTORY_SCAN_ROOT ?: 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
 
+// Source filter
+$source = trim($_GET['source'] ?? '');
+if ($source !== '' && getContentInventorySource($source) === null) {
+    $source = '';
+}
+if ($source !== '') {
+    $srcCfg = getContentInventorySource($source);
+    $baseUrl = $srcCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
+    $scanRoot = $srcCfg['scan_root'] ?: $scanRoot;
+}
+
 /**
  * Format bytes to human-readable size.
  */
@@ -85,6 +96,10 @@ if ($dir !== '') {
     $conditions[] = 'f.directory LIKE :dir';
     $params[':dir'] = $dir . '%';
 }
+if ($source !== '') {
+    $conditions[] = 'f.source = :source';
+    $params[':source'] = $source;
+}
 
 $whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
@@ -130,7 +145,7 @@ if ($dir !== '') {
     // Extract path segments after the scan root prefix
     $normalizedDir = str_replace('\\', '/', rtrim($dir, '\\/'));
     // Find the root folder name in the path to start breadcrumbs from there
-    $scanRootPrefix = LEARNING_INVENTORY_SCAN_ROOT ?: '';
+    $scanRootPrefix = $scanRoot ?: '';
     if ($scanRootPrefix === '' && $folder !== '') {
         // Derive from the dir param — find the folder name and work from there
         $folderPos = strpos($normalizedDir, '/' . $folder);
@@ -227,6 +242,17 @@ include __DIR__ . '/../includes/header.php';
                            value="<?= htmlspecialchars($search) ?>" placeholder="Search filenames...">
                 </div>
 
+                <!-- Source -->
+                <div class="mb-3">
+                    <label for="source" class="form-label fw-semibold">Source</label>
+                    <select class="form-select" id="source" name="source">
+                        <option value="">All sources</option>
+                        <?php foreach (CONTENT_INVENTORY_SOURCES as $srcKey => $srcCfgItem) : ?>
+                        <option value="<?= htmlspecialchars($srcKey) ?>" <?= $source === $srcKey ? 'selected' : '' ?>><?= htmlspecialchars($srcCfgItem['label']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
                 <!-- Size threshold -->
                 <div class="mb-3">
                     <label for="min_size" class="form-label fw-semibold">Minimum size</label>
@@ -282,7 +308,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                <a href="<?= $base ?>/content-inventory/files.php" class="btn btn-secondary w-100">Clear All</a>
+                <a href="<?= $base ?>/content-inventory/files.php<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>" class="btn btn-secondary w-100">Clear All</a>
             </form>
         </div>
 
@@ -302,14 +328,14 @@ include __DIR__ . '/../includes/header.php';
                             <?php if (!empty($breadcrumbs)) : ?>
                             <nav aria-label="Breadcrumb">
                                 <ol class="breadcrumb mb-1">
-                                    <li class="breadcrumb-item"><a href="<?= $base ?>/content-inventory/">Inventory</a></li>
+                                    <li class="breadcrumb-item"><a href="<?= $base ?>/content-inventory/<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>">Inventory</a></li>
                                     <?php foreach ($breadcrumbs as $i => $bc) :
                                         $isLast = ($i === count($breadcrumbs) - 1);
                                         if ($bc['is_root']) :
                                             ?>
                                     <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>">
                                             <?php if (!$isLast) : ?>
-                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($bc['label']) ?>"><?= htmlspecialchars($bc['label']) ?></a>
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($bc['label']) ?><?= $source !== '' ? '&source=' . urlencode($source) : '' ?>"><?= htmlspecialchars($bc['label']) ?></a>
                                             <?php else : ?>
                                                 <?= htmlspecialchars($bc['label']) ?>
                                             <?php endif; ?>
@@ -317,7 +343,7 @@ include __DIR__ . '/../includes/header.php';
                                         <?php else : ?>
                                     <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>">
                                             <?php if (!$isLast) : ?>
-                                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= urlencode($folder) ?>&dir=<?= urlencode($bc['dir']) ?>"><?= htmlspecialchars($bc['label']) ?></a>
+                                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= urlencode($folder) ?>&dir=<?= urlencode($bc['dir']) ?><?= $source !== '' ? '&source=' . urlencode($source) : '' ?>"><?= htmlspecialchars($bc['label']) ?></a>
                                             <?php else : ?>
                                                 <?= htmlspecialchars($bc['label']) ?>
                                             <?php endif; ?>
@@ -361,6 +387,7 @@ include __DIR__ . '/../includes/header.php';
             <form id="flag-form" method="post" action="<?= $base ?>/content-inventory/controller.php">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="flag_files">
+                <input type="hidden" name="source" value="<?= htmlspecialchars($source) ?>">
                 <input type="hidden" name="return_url" value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>">
 
             <div class="card mt-3">
@@ -385,7 +412,10 @@ include __DIR__ . '/../includes/header.php';
                             </thead>
                             <tbody>
                                 <?php foreach ($files as $file) :
-                                    $url = fileToUrl($file['full_path'], $scanRoot, $baseUrl);
+                                    $fileSrcCfg = getContentInventorySource($file['source'] ?? 'learning');
+                                    $fileBaseUrl = $fileSrcCfg['base_url'] ?? '';
+                                    $fileScanRoot = $fileSrcCfg['scan_root'] ?: $scanRoot;
+                                    $url = fileToUrl($file['full_path'], $fileScanRoot, $fileBaseUrl);
                                     $queued = $file['queue_status'] ?? null;
                                     ?>
                                 <tr>
@@ -402,7 +432,7 @@ include __DIR__ . '/../includes/header.php';
                                         <br><code class="small text-body-secondary"><?= htmlspecialchars($file['extension']) ?></code>
                                     </td>
                                     <td class="small">
-                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($file['root_folder']) ?>" class="text-decoration-none text-body-secondary">
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($file['root_folder']) ?><?= $source !== '' ? '&source=' . urlencode($source) : '' ?>" class="text-decoration-none text-body-secondary">
                                             <?= htmlspecialchars($file['root_folder']) ?>
                                         </a>
                                     </td>

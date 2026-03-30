@@ -19,6 +19,7 @@ $extension = trim($_GET['extension'] ?? '');
 $folder = trim($_GET['folder'] ?? '');
 $filter = trim($_GET['filter'] ?? '');
 $search = trim($_GET['search'] ?? '');
+$source = trim($_GET['source'] ?? '');
 
 $conditions = [];
 $params = [];
@@ -44,14 +45,21 @@ if ($search !== '') {
     $conditions[] = 'name LIKE :search';
     $params[':search'] = '%' . $search . '%';
 }
+if ($source !== '') {
+    $conditions[] = 'source = :source';
+    $params[':source'] = $source;
+}
 
 $whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
-$stmt = $liDb->prepare("SELECT full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, is_junk, is_dead_tech FROM files $whereClause ORDER BY size_bytes DESC");
+$stmt = $liDb->prepare("SELECT full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, is_junk, is_dead_tech, source FROM files $whereClause ORDER BY size_bytes DESC");
 $stmt->execute($params);
 
 // Build filename
 $parts = ['content-inventory'];
+if ($source) {
+    $parts[] = $source;
+}
 if ($folder) {
     $parts[] = $folder;
 }
@@ -67,7 +75,7 @@ $out = fopen('php://output', 'w');
 // UTF-8 BOM for Excel
 fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
-fputcsv($out, ['Full Path', 'Directory', 'Name', 'Extension', 'Size (bytes)', 'Created', 'Modified', 'Accessed', 'Root Folder', 'Junk', 'Dead Tech'], ',', '"', '');
+fputcsv($out, ['Full Path', 'Directory', 'Name', 'Extension', 'Size (bytes)', 'Created', 'Modified', 'Accessed', 'Root Folder', 'Junk', 'Dead Tech', 'Source'], ',', '"', '');
 
 while ($row = $stmt->fetch()) {
     fputcsv($out, [
@@ -82,6 +90,7 @@ while ($row = $stmt->fetch()) {
         $row['root_folder'],
         $row['is_junk'] ? 'Yes' : '',
         $row['is_dead_tech'] ? 'Yes' : '',
+        $row['source'] ?? 'learning',
     ], ',', '"', '');
 }
 

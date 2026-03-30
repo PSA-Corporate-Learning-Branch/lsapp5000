@@ -3,21 +3,61 @@
 /**
  * Shared sidebar navigation for content inventory pages.
  *
- * Expects $base (APP_BASE_PATH), $liDb (PDO), and $activePage (string) to be set.
+ * Expects $base (APP_BASE_PATH), $liDb (PDO), $activePage (string),
+ * and $source (string, current source filter or '' for all) to be set.
  */
 
-$pendingQueueCount = (int)$liDb->query("SELECT COUNT(*) FROM deletion_queue WHERE status = 'pending'")->fetchColumn();
-$approvedQueueCount = (int)$liDb->query("SELECT COUNT(*) FROM deletion_queue WHERE status = 'approved'")->fetchColumn();
+if (!isset($source)) {
+    $source = '';
+}
+
+// Build source query string fragment for carrying filter through nav links
+$sourceQs = $source !== '' ? '?source=' . urlencode($source) : '';
+
+// Queue counts scoped by source
+if ($source !== '') {
+    $pqStmt = $liDb->prepare("SELECT COUNT(*) FROM deletion_queue WHERE status = 'pending' AND source = :source");
+    $pqStmt->execute([':source' => $source]);
+    $pendingQueueCount = (int)$pqStmt->fetchColumn();
+
+    $aqStmt = $liDb->prepare("SELECT COUNT(*) FROM deletion_queue WHERE status = 'approved' AND source = :source");
+    $aqStmt->execute([':source' => $source]);
+    $approvedQueueCount = (int)$aqStmt->fetchColumn();
+} else {
+    $pendingQueueCount = (int)$liDb->query("SELECT COUNT(*) FROM deletion_queue WHERE status = 'pending'")->fetchColumn();
+    $approvedQueueCount = (int)$liDb->query("SELECT COUNT(*) FROM deletion_queue WHERE status = 'approved'")->fetchColumn();
+}
+
+$sourceKeys = getContentInventorySourceKeys();
+$sources = CONTENT_INVENTORY_SOURCES;
 ?>
+<h2 class="h5 mb-3">Content Source</h2>
+<div class="list-group mb-4">
+    <?php
+    // Build page fragment for links (dashboard = '', others = 'files.php' etc.)
+    $pageSlug = $activePage === 'dashboard' ? '' : ($activePage . '.php');
+    ?>
+    <a href="<?= $base ?>/content-inventory/<?= $pageSlug ?>"
+       class="list-group-item list-group-item-action <?= $source === '' ? 'active' : '' ?>">
+        <i class="bi bi-collection me-1" aria-hidden="true"></i> All Sources
+    </a>
+    <?php foreach ($sources as $key => $cfg) : ?>
+    <a href="<?= $base ?>/content-inventory/<?= $pageSlug ?>?source=<?= urlencode($key) ?>"
+       class="list-group-item list-group-item-action <?= $source === $key ? 'active' : '' ?>">
+        <?= htmlspecialchars($cfg['label']) ?>
+    </a>
+    <?php endforeach; ?>
+</div>
+
 <h2 class="h5 mb-3">Navigation</h2>
 <div class="list-group mb-4">
-    <a href="<?= $base ?>/content-inventory/" class="list-group-item list-group-item-action <?= $activePage === 'dashboard' ? 'active' : '' ?>">
+    <a href="<?= $base ?>/content-inventory/<?= $sourceQs ?>" class="list-group-item list-group-item-action <?= $activePage === 'dashboard' ? 'active' : '' ?>">
         <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i> Dashboard
     </a>
-    <a href="<?= $base ?>/content-inventory/files.php" class="list-group-item list-group-item-action <?= $activePage === 'files' ? 'active' : '' ?>">
+    <a href="<?= $base ?>/content-inventory/files.php<?= $sourceQs ?>" class="list-group-item list-group-item-action <?= $activePage === 'files' ? 'active' : '' ?>">
         <i class="bi bi-file-earmark me-1" aria-hidden="true"></i> Browse Files
     </a>
-    <a href="<?= $base ?>/content-inventory/queue.php" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center <?= $activePage === 'queue' ? 'active' : '' ?>">
+    <a href="<?= $base ?>/content-inventory/queue.php<?= $sourceQs ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center <?= $activePage === 'queue' ? 'active' : '' ?>">
         <span><i class="bi bi-inbox me-1" aria-hidden="true"></i> Deletion Queue</span>
         <?php if ($pendingQueueCount > 0) : ?>
             <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill"><?= $pendingQueueCount ?></span>

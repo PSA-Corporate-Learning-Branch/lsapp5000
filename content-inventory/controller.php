@@ -23,7 +23,9 @@ $liDb = getContentInventoryDb();
 $action = $_POST['action'] ?? '';
 $user = getAuthenticatedUser();
 $base = APP_BASE_PATH;
-$returnUrl = $_POST['return_url'] ?? $base . '/content-inventory/queue.php';
+$postSource = trim($_POST['source'] ?? '');
+$sourceQs = $postSource !== '' ? '?source=' . urlencode($postSource) : '';
+$returnUrl = $_POST['return_url'] ?? $base . '/content-inventory/queue.php' . $sourceQs;
 
 // Validate return URL is internal
 if (!str_starts_with($returnUrl, $base)) {
@@ -59,11 +61,11 @@ switch ($action) {
         $batchId = generateBatchId();
 
         $insertStmt = $liDb->prepare("
-            INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         ");
         $updateStmt = $liDb->prepare("UPDATE files SET queue_status = 'pending' WHERE id = ?");
-        $selectStmt = $liDb->prepare("SELECT id, full_path, size_bytes FROM files WHERE id = ? AND queue_status IS NULL");
+        $selectStmt = $liDb->prepare("SELECT id, full_path, size_bytes, source FROM files WHERE id = ? AND queue_status IS NULL");
 
         $liDb->beginTransaction();
         $flagged = 0;
@@ -73,7 +75,7 @@ switch ($action) {
             if (!$file) {
                 continue; // already queued or doesn't exist
             }
-            $insertStmt->execute([$file['id'], $file['full_path'], $file['size_bytes'], $reason, $user, $batchId]);
+            $insertStmt->execute([$file['id'], $file['full_path'], $file['size_bytes'], $reason, $user, $batchId, $file['source'] ?? 'learning']);
             $updateStmt->execute([$file['id']]);
             $flagged++;
         }
@@ -96,11 +98,11 @@ switch ($action) {
         }
 
         $batchId = generateBatchId();
-        $scanRoot = LEARNING_INVENTORY_SCAN_ROOT ?: 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
+        $flagSource = trim($_POST['source'] ?? '');
 
         $insertStmt = $liDb->prepare("
-            INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         ");
         $updateStmt = $liDb->prepare("UPDATE files SET queue_status = 'pending' WHERE id = ?");
 
@@ -108,15 +110,21 @@ switch ($action) {
         $flagged = 0;
         foreach ($folderPaths as $folderPath) {
             $folderPath = trim($folderPath);
-            // Find all files in this folder (by root_folder match)
+            // Find all files in this folder (by root_folder match), scoped by source if provided
+            $folderCondition = 'root_folder = ? AND queue_status IS NULL';
+            $folderParams = [$folderPath];
+            if ($flagSource !== '') {
+                $folderCondition .= ' AND source = ?';
+                $folderParams[] = $flagSource;
+            }
             $filesStmt = $liDb->prepare("
-                SELECT id, full_path, size_bytes FROM files
-                WHERE root_folder = ? AND queue_status IS NULL
+                SELECT id, full_path, size_bytes, source FROM files
+                WHERE $folderCondition
             ");
-            $filesStmt->execute([$folderPath]);
+            $filesStmt->execute($folderParams);
 
             while ($file = $filesStmt->fetch()) {
-                $insertStmt->execute([$file['id'], $file['full_path'], $file['size_bytes'], $reason, $user, $batchId]);
+                $insertStmt->execute([$file['id'], $file['full_path'], $file['size_bytes'], $reason, $user, $batchId, $file['source'] ?? 'learning']);
                 $updateStmt->execute([$file['id']]);
                 $flagged++;
             }
@@ -152,6 +160,10 @@ switch ($action) {
                 $conditions[] = 'is_dead_tech = 1';
             }
         }
+        if (!empty($_POST['source'])) {
+            $conditions[] = 'source = :source';
+            $params[':source'] = $_POST['source'];
+        }
 
         $where = 'WHERE ' . implode(' AND ', $conditions);
         $countStmt = $liDb->prepare("SELECT COUNT(*) FROM files $where");
@@ -168,19 +180,19 @@ switch ($action) {
         }
 
         $batchId = generateBatchId();
-        $filesStmt = $liDb->prepare("SELECT id, full_path, size_bytes FROM files $where");
+        $filesStmt = $liDb->prepare("SELECT id, full_path, size_bytes, source FROM files $where");
         $filesStmt->execute($params);
 
         $insertStmt = $liDb->prepare("
-            INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         ");
         $updateStmt = $liDb->prepare("UPDATE files SET queue_status = 'pending' WHERE id = ?");
 
         $liDb->beginTransaction();
         $flagged = 0;
         while ($file = $filesStmt->fetch()) {
-            $insertStmt->execute([$file['id'], $file['full_path'], $file['size_bytes'], $reason, $user, $batchId]);
+            $insertStmt->execute([$file['id'], $file['full_path'], $file['size_bytes'], $reason, $user, $batchId, $file['source'] ?? 'learning']);
             $updateStmt->execute([$file['id']]);
             $flagged++;
 
@@ -218,7 +230,7 @@ switch ($action) {
 
         $count = count($queueIds);
         setFlashMessage('success', "Approved $count item" . ($count !== 1 ? 's' : '') . " for deletion.");
-        $returnUrl = $base . '/content-inventory/queue.php';
+        $returnUrl = $base . '/content-inventory/queue.php' . $sourceQs;
         break;
 
     case 'reject':
@@ -245,7 +257,7 @@ switch ($action) {
 
         $count = count($queueIds);
         setFlashMessage('info', "Rejected $count item" . ($count !== 1 ? 's' : '') . ".");
-        $returnUrl = $base . '/content-inventory/queue.php';
+        $returnUrl = $base . '/content-inventory/queue.php' . $sourceQs;
         break;
 
     case 'approve_batch':
@@ -272,7 +284,7 @@ switch ($action) {
         $liDb->commit();
 
         setFlashMessage('success', "Approved batch $batchId ($count file" . ($count !== 1 ? 's' : '') . ").");
-        $returnUrl = $base . '/content-inventory/queue.php';
+        $returnUrl = $base . '/content-inventory/queue.php' . $sourceQs;
         break;
 
     case 'reject_batch':
@@ -299,7 +311,7 @@ switch ($action) {
         $liDb->commit();
 
         setFlashMessage('info', "Rejected batch $batchId ($count file" . ($count !== 1 ? 's' : '') . ").");
-        $returnUrl = $base . '/content-inventory/queue.php';
+        $returnUrl = $base . '/content-inventory/queue.php' . $sourceQs;
         break;
 
     default:

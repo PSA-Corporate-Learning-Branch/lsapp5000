@@ -15,8 +15,21 @@ requireAuth(true);
 $base = APP_BASE_PATH;
 $liDb = getContentInventoryDb();
 
+// Source filter
+$source = trim($_GET['source'] ?? '');
+if ($source !== '' && getContentInventorySource($source) === null) {
+    $source = ''; // invalid source, show all
+}
+
+// SQL helpers for source scoping
+$sourceWhere = $source !== '' ? "WHERE source = :source" : "";
+$sourceAnd   = $source !== '' ? "AND source = :source" : "";
+$sourceParams = $source !== '' ? [':source' => $source] : [];
+
 // Check if data exists
-$totalFiles = (int)$liDb->query("SELECT COUNT(*) FROM files")->fetchColumn();
+$checkStmt = $liDb->prepare("SELECT COUNT(*) FROM files " . $sourceWhere);
+$checkStmt->execute($sourceParams);
+$totalFiles = (int)$checkStmt->fetchColumn();
 
 if ($totalFiles === 0) {
     $page_title = 'Content Inventory';
@@ -34,30 +47,73 @@ php tools/import_learning_inventory_csv.php</pre>
 }
 
 // Summary stats
-$totals = $liDb->query("SELECT COUNT(*) as files, SUM(size_bytes) as bytes FROM files")->fetch();
-$junkTotals = $liDb->query("SELECT COUNT(*) as files, SUM(size_bytes) as bytes FROM files WHERE is_junk = 1")->fetch();
-$deadTechTotals = $liDb->query("SELECT COUNT(*) as files, SUM(size_bytes) as bytes FROM files WHERE is_dead_tech = 1")->fetch();
-$staleTotals = $liDb->query("SELECT COUNT(*) as files, SUM(size_bytes) as bytes FROM files WHERE modified_at < '2020-01-01'")->fetch();
+$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files $sourceWhere");
+$stmt->execute($sourceParams);
+$totals = $stmt->fetch();
+
+$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE is_junk = 1 $sourceAnd");
+$stmt->execute($sourceParams);
+$junkTotals = $stmt->fetch();
+
+$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE is_dead_tech = 1 $sourceAnd");
+$stmt->execute($sourceParams);
+$deadTechTotals = $stmt->fetch();
+
+$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE modified_at < '2020-01-01' $sourceAnd");
+$stmt->execute($sourceParams);
+$staleTotals = $stmt->fetch();
 
 // Last scan
-$lastScan = $liDb->query("SELECT * FROM scan_runs ORDER BY started_at DESC LIMIT 1")->fetch();
+$stmt = $liDb->prepare("SELECT * FROM scan_runs " . ($source !== '' ? "WHERE source = :source " : "") . "ORDER BY started_at DESC LIMIT 1");
+$stmt->execute($sourceParams);
+$lastScan = $stmt->fetch();
 
-// Folder breakdown
-$folders = $liDb->query("SELECT * FROM summary_by_folder ORDER BY total_size_bytes DESC")->fetchAll();
+// Folder breakdown (summary tables have source in composite key — aggregate across sources when unfiltered)
+if ($source !== '') {
+    $stmt = $liDb->prepare("SELECT root_folder, file_count, total_size_bytes FROM summary_by_folder WHERE source = :source ORDER BY total_size_bytes DESC");
+    $stmt->execute($sourceParams);
+} else {
+    $stmt = $liDb->prepare("SELECT root_folder, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_folder GROUP BY root_folder ORDER BY total_size_bytes DESC");
+    $stmt->execute();
+}
+$folders = $stmt->fetchAll();
 $maxFolderSize = $folders ? max(array_column($folders, 'total_size_bytes')) : 1;
 
 // Extension breakdown (top 20)
-$extensions = $liDb->query("SELECT * FROM summary_by_extension ORDER BY total_size_bytes DESC LIMIT 20")->fetchAll();
+if ($source !== '') {
+    $stmt = $liDb->prepare("SELECT extension, file_count, total_size_bytes FROM summary_by_extension WHERE source = :source ORDER BY total_size_bytes DESC LIMIT 20");
+    $stmt->execute($sourceParams);
+} else {
+    $stmt = $liDb->prepare("SELECT extension, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_extension GROUP BY extension ORDER BY total_size_bytes DESC LIMIT 20");
+    $stmt->execute();
+}
+$extensions = $stmt->fetchAll();
 $maxExtSize = $extensions ? max(array_column($extensions, 'total_size_bytes')) : 1;
 
 // Modified year breakdown
-$modifiedYears = $liDb->query("SELECT * FROM summary_by_modified_year ORDER BY modified_year")->fetchAll();
+if ($source !== '') {
+    $stmt = $liDb->prepare("SELECT modified_year, file_count, total_size_bytes FROM summary_by_modified_year WHERE source = :source ORDER BY modified_year");
+    $stmt->execute($sourceParams);
+} else {
+    $stmt = $liDb->prepare("SELECT modified_year, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_modified_year GROUP BY modified_year ORDER BY modified_year");
+    $stmt->execute();
+}
+$modifiedYears = $stmt->fetchAll();
 
 // Accessed year breakdown
-$accessedYears = $liDb->query("SELECT * FROM summary_by_accessed_year ORDER BY accessed_year")->fetchAll();
+if ($source !== '') {
+    $stmt = $liDb->prepare("SELECT accessed_year, file_count, total_size_bytes FROM summary_by_accessed_year WHERE source = :source ORDER BY accessed_year");
+    $stmt->execute($sourceParams);
+} else {
+    $stmt = $liDb->prepare("SELECT accessed_year, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_accessed_year GROUP BY accessed_year ORDER BY accessed_year");
+    $stmt->execute();
+}
+$accessedYears = $stmt->fetchAll();
 
 // Scan history (last 10)
-$scanHistory = $liDb->query("SELECT * FROM scan_runs ORDER BY started_at DESC LIMIT 10")->fetchAll();
+$stmt = $liDb->prepare("SELECT * FROM scan_runs " . ($source !== '' ? "WHERE source = :source " : "") . "ORDER BY started_at DESC LIMIT 10");
+$stmt->execute($sourceParams);
+$scanHistory = $stmt->fetchAll();
 
 /**
  * Format bytes to human-readable size.
@@ -98,14 +154,15 @@ include __DIR__ . '/../includes/header.php';
             <?php $activePage = 'dashboard';
             include __DIR__ . '/includes/sidebar_nav.php'; ?>
 
+            <?php $sourceExtra = $source !== '' ? '&source=' . urlencode($source) : ''; ?>
             <div class="list-group mb-4">
-                <a href="<?= $base ?>/content-inventory/files.php?min_size=104857600" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/content-inventory/files.php?min_size=104857600<?= $sourceExtra ?>" class="list-group-item list-group-item-action">
                     <i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i> Large Files (100MB+)
                 </a>
-                <a href="<?= $base ?>/content-inventory/files.php?filter=junk" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/content-inventory/files.php?filter=junk<?= $sourceExtra ?>" class="list-group-item list-group-item-action">
                     <i class="bi bi-trash me-1" aria-hidden="true"></i> Junk Files
                 </a>
-                <a href="<?= $base ?>/content-inventory/files.php?filter=dead_tech" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/content-inventory/files.php?filter=dead_tech<?= $sourceExtra ?>" class="list-group-item list-group-item-action">
                     <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Dead Technology
                 </a>
             </div>
@@ -157,12 +214,20 @@ include __DIR__ . '/../includes/header.php';
                             <p class="text-body-secondary mb-0">
                                 <?= number_format($totals['files']) ?> files &middot;
                                 <?= formatSizeHuman($totals['bytes']) ?> total
-                                &middot; <code><?= htmlspecialchars(LEARNING_INVENTORY_SCAN_ROOT ?: '(scan root not configured)') ?></code>
+                                <?php if ($source !== '') : ?>
+                                    <?php $srcCfg = getContentInventorySource($source); ?>
+                                    &middot; <strong><?= htmlspecialchars($srcCfg['label']) ?></strong>
+                                    <?php if ($srcCfg['scan_root']) : ?>
+                                        &middot; <code><?= htmlspecialchars($srcCfg['scan_root']) ?></code>
+                                    <?php endif; ?>
+                                <?php else : ?>
+                                    &middot; All Sources
+                                <?php endif; ?>
                             </p>
                         </div>
                     </div>
                     <div>
-                        <a href="<?= $base ?>/content-inventory/export.php" class="btn btn-outline-secondary btn-sm">
+                        <a href="<?= $base ?>/content-inventory/export.php<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>" class="btn btn-outline-secondary btn-sm">
                             <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
                         </a>
                     </div>
@@ -232,7 +297,7 @@ include __DIR__ . '/../includes/header.php';
                                     ?>
                                 <tr>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($folder['root_folder']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($folder['root_folder']) ?><?= $sourceExtra ?>" class="text-decoration-none">
                                             <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($folder['root_folder']) ?>
                                         </a>
                                     </td>
@@ -274,7 +339,7 @@ include __DIR__ . '/../includes/header.php';
                                     ?>
                                 <tr>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/content-inventory/files.php?extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/files.php?extension=<?= urlencode($ext['extension']) ?><?= $sourceExtra ?>" class="text-decoration-none">
                                             <code><?= htmlspecialchars($ext['extension']) ?></code>
                                         </a>
                                         <?php if ($isDeadTech) : ?>
