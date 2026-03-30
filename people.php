@@ -26,9 +26,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 
         $batchStmt = $db->prepare("
-            SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Role, level1_program, level2_division, level3_branch, jobcode_desc, GUID, audit_flag
+            SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Status, Role, level1_program, level2_division, level3_branch, jobcode_desc, GUID, audit_flag
             FROM people
-            WHERE Status = 'Active' AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
+            WHERE Status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
             ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
             LIMIT :limit
         ");
@@ -50,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 last_name = COALESCE(NULLIF(:last_name, ''), last_name),
                 Email = COALESCE(NULLIF(:email, ''), Email),
                 Title = COALESCE(NULLIF(:title, ''), Title),
+                Status = :status,
                 level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
@@ -83,12 +84,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $apiJobcode = $record['jobcode_desc'] ?? '';
                 $apiGuid = $record['GUID'] ?? '';
                 $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $p['Role'] ?? null) : null;
+                $resolvedStatus = resolveStatusFromTitle($apiTitle, $p['Status'] ?? 'Active');
 
                 $hasChanges = ($apiName && $apiName !== ($p['Name'] ?? ''))
                     || ($apiFirstName && $apiFirstName !== ($p['first_name'] ?? ''))
                     || ($apiLastName && $apiLastName !== ($p['last_name'] ?? ''))
                     || ($apiEmail && $apiEmail !== ($p['Email'] ?? ''))
                     || ($apiTitle && $apiTitle !== ($p['Title'] ?? ''))
+                    || ($resolvedStatus !== ($p['Status'] ?? 'Active'))
                     || ($apiL1Program && $apiL1Program !== ($p['level1_program'] ?? ''))
                     || ($apiL2Division && $apiL2Division !== ($p['level2_division'] ?? ''))
                     || ($apiBranch && $apiBranch !== ($p['level3_branch'] ?? ''))
@@ -104,6 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':last_name' => $apiLastName,
                         ':email' => $apiEmail,
                         ':title' => $apiTitle,
+                        ':status' => $resolvedStatus,
                         ':l1_program' => $apiL1Program,
                         ':l2_division' => $apiL2Division,
                         ':branch' => $apiBranch,
@@ -475,6 +479,9 @@ include 'includes/header.php';
                                                     <span class="badge bg-<?= $person['Status'] === 'Active' ? 'success' : 'secondary' ?>">
                                                         <?= htmlspecialchars($person['Status']) ?>
                                                     </span>
+                                                    <?php if (!empty($person['contractor_org'])) : ?>
+                                                        <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($person['contractor_org']) ?></span>
+                                                    <?php endif; ?>
                                                     <?php if (!empty($person['audit_flag'])) : ?>
                                                         <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
                                                     <?php endif; ?>

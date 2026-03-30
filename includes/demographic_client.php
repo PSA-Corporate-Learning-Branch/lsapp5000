@@ -294,6 +294,27 @@ function extractEmail(array $record): string
 }
 
 /**
+ * Resolve the status for a person based on their API title.
+ *
+ * Titles beginning with "[On Hold]" indicate the person is on hold.
+ *
+ * @param string $apiTitle The position_title from the API
+ * @param string $currentStatus The person's current status
+ * @return string The resolved status
+ */
+function resolveStatusFromTitle(string $apiTitle, string $currentStatus): string
+{
+    if (str_starts_with($apiTitle, '[On Hold]')) {
+        return 'On Hold';
+    }
+    // If they were On Hold but the prefix is gone, restore to Active
+    if ($currentStatus === 'On Hold') {
+        return 'Active';
+    }
+    return $currentStatus;
+}
+
+/**
  * Resolve the team assignment for a person based on their level3_branch value.
  *
  * Looks up the teams table for a direct level3_branch match. If the match has

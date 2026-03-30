@@ -40,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = $_POST['role'] ?? '';
     $director = sanitizeText($_POST['director'] ?? '');
     $super = $_POST['super'] ?? '0';
+    $contractorOrg = trim($_POST['contractor_org'] ?? '');
 
     // Non-superadmins can't change status, role, director, or super
     if (!isSuperUser()) {
@@ -190,11 +191,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
 
             if (isSuperUser()) {
-                $sql .= ", Status = :status, Role = :role, Director = :director, Super = :super";
+                $sql .= ", Status = :status, Role = :role, Director = :director, Super = :super, contractor_org = :contractor_org";
                 $params[':status'] = $status;
                 $params[':role'] = $role ?: null;
                 $params[':director'] = $director ?: null;
                 $params[':super'] = $super;
+                $params[':contractor_org'] = $contractorOrg ?: null;
+
+                // Clear audit flag when marking as contractor (they won't be in the API)
+                if ($contractorOrg) {
+                    $sql .= ", audit_flag = NULL";
+                }
             }
 
             $sql .= " WHERE IDIR = :idir";
@@ -397,6 +404,14 @@ $base = APP_BASE_PATH;
                                 <label for="director" class="form-label">Director</label>
                                 <input type="text" class="form-control" id="director" name="director"
                                        value="<?= htmlspecialchars($person['Director'] ?? '') ?>">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="contractor_org" class="form-label">Contractor Organization</label>
+                                <input type="text" class="form-control" id="contractor_org" name="contractor_org"
+                                       value="<?= htmlspecialchars($person['contractor_org'] ?? '') ?>"
+                                       placeholder="e.g. TES (leave blank for regular employees)">
+                                <div class="form-text">Contractors are excluded from demographic API audits.</div>
                             </div>
 
                             <div class="mb-3 form-check">

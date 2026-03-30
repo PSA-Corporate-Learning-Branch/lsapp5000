@@ -69,7 +69,7 @@ $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 $stmt = $db->prepare("
     SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Status, Role, level1_program, level2_division, level3_branch, jobcode_desc, GUID, last_audited_at, audit_flag
     FROM people
-    WHERE Status = 'Active' AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
+    WHERE Status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
     ORDER BY
         CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END,
         last_audited_at ASC
@@ -91,7 +91,7 @@ echo "Found " . count($people) . " people to audit.\n\n";
 $updateFields = $db->prepare("
     UPDATE people
     SET Name = :name, first_name = :first_name, last_name = :last_name,
-        Email = :email, Title = :title,
+        Email = :email, Title = :title, Status = :status,
         level1_program = :l1_program, level2_division = :l2_division,
         level3_branch = :branch, jobcode_desc = :jobcode, GUID = COALESCE(:guid, GUID),
         Role = COALESCE(:role, Role),
@@ -161,6 +161,7 @@ foreach ($people as $i => $person) {
 
     // Resolve team assignment from branch
     $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $person['Role'] ?? null) : null;
+    $resolvedStatus = resolveStatusFromTitle($apiTitle, $person['Status'] ?? 'Active');
 
     // Compare and detect changes
     $changes = [];
@@ -197,6 +198,9 @@ foreach ($people as $i => $person) {
     if ($resolvedRole && $resolvedRole !== ($person['Role'] ?? '')) {
         $changes['Role'] = ['old' => $person['Role'], 'new' => $resolvedRole];
     }
+    if ($resolvedStatus !== ($person['Status'] ?? 'Active')) {
+        $changes['Status'] = ['old' => $person['Status'], 'new' => $resolvedStatus];
+    }
 
     // Clear any previous flag since the API returned data
     $flag = null;
@@ -210,6 +214,7 @@ foreach ($people as $i => $person) {
                 ':last_name' => $apiLastName ?: $person['last_name'],
                 ':email' => $apiEmail ?: $person['Email'],
                 ':title' => $apiTitle ?: $person['Title'],
+                ':status' => $resolvedStatus,
                 ':l1_program' => $apiL1Program ?: $person['level1_program'],
                 ':l2_division' => $apiL2Division ?: $person['level2_division'],
                 ':branch' => $apiBranch ?: $person['level3_branch'],

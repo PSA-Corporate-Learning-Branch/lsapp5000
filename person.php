@@ -41,12 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiJobcode = $record['jobcode_desc'] ?? '';
         $apiGuid = $record['GUID'] ?? '';
 
-        // Look up current Role for sub-team preservation
-        $currentRole = $db->prepare("SELECT Role FROM people WHERE IDIR = ?");
-        $currentRole->execute([$idir]);
-        $existingRole = $currentRole->fetchColumn();
+        // Look up current Role and Status for sub-team and on-hold preservation
+        $currentRow = $db->prepare("SELECT Role, Status FROM people WHERE IDIR = ?");
+        $currentRow->execute([$idir]);
+        $existing = $currentRow->fetch(PDO::FETCH_ASSOC);
 
-        $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $existingRole ?: null) : null;
+        $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $existing['Role'] ?? null) : null;
+        $resolvedStatus = resolveStatusFromTitle($apiTitle, $existing['Status'] ?? 'Active');
 
         $stmt = $db->prepare("
             UPDATE people
@@ -55,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
                 last_name = COALESCE(NULLIF(:last_name, ''), last_name),
                 Email = COALESCE(NULLIF(:email, ''), Email),
                 Title = COALESCE(NULLIF(:title, ''), Title),
+                Status = :status,
                 level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
@@ -72,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
             ':last_name' => $apiLastName,
             ':email' => $apiEmail,
             ':title' => $apiTitle,
+            ':status' => $resolvedStatus,
             ':l1_program' => $apiL1Program,
             ':l2_division' => $apiL2Division,
             ':branch' => $apiBranch,
@@ -167,6 +170,17 @@ $openChangesStmt = $db->prepare("
 $openChangesStmt->execute([$idir]);
 $openChanges = $openChangesStmt->fetchAll();
 
+// Get functions this person is assigned to
+$functionsStmt = $db->prepare("
+    SELECT f.id, f.name, f.category
+    FROM functions_people fp
+    JOIN functions f ON fp.function_id = f.id
+    WHERE fp.person_id = ?
+    ORDER BY f.category, f.name
+");
+$functionsStmt->execute([$idir]);
+$personFunctions = $functionsStmt->fetchAll();
+
 // Count statistics
 $courseCount = count($courses);
 $classCount = count($classes);
@@ -176,15 +190,6 @@ $openChangesCount = count($openChanges);
 
 require_once 'includes/header.php';
 ?>
-
-<style>
-.collapse-horizontal { transition: none !important; }
-#mainContent { transition: none !important; }
-@media (max-width: 768px) {
-    #filterSidebar { position: fixed; top: 0; left: 0; height: 100vh; z-index: 1050; width: 300px !important; }
-    #mainContent { margin-left: 0 !important; width: 100% !important; }
-}
-</style>
 
 <?php
 // Resolve team name once for use in both sidebar and card
@@ -199,21 +204,28 @@ if (!empty($person['Role'])) {
 <div class="container-fluid">
     <div class="row">
         <!-- Sidebar -->
-        <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
-            <?php if (!empty($person['Status'])) : ?>
-            <div class="mb-3">
-                <?php if ($person['Status'] === 'Active') : ?>
-                    <span class="badge bg-success">Active</span>
-                <?php else : ?>
-                    <span class="badge bg-secondary"><?= htmlspecialchars($person['Status']) ?></span>
-                <?php endif; ?>
-                <?php if ($person['Super'] === 'Yes') : ?>
-                    <span class="badge bg-warning-subtle text-warning-emphasis">Super User</span>
-                <?php endif; ?>
-                <?php if (!empty($person['audit_flag'])) : ?>
-                    <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
-                <?php endif; ?>
+        <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+            <?php if (!empty($personFunctions)) : ?>
+            <h2 class="h6 mb-2">Functions</h2>
+            <?php
+            $fnsByCategory = [];
+            foreach ($personFunctions as $fn) {
+                $fnsByCategory[$fn['category']][] = $fn;
+            }
+            ?>
+            <?php foreach ($fnsByCategory as $cat => $fns) : ?>
+            <div class="mb-2">
+                <div class="small fw-semibold text-body-secondary mb-1"><?= htmlspecialchars($cat) ?></div>
+                <div class="list-group list-group-flush small">
+                    <?php foreach ($fns as $fn) : ?>
+                    <a href="<?= APP_BASE_PATH ?>/function-map.php?id=<?= urlencode($fn['id']) ?>" class="list-group-item list-group-item-action px-2 py-1">
+                        <?= htmlspecialchars($fn['name']) ?>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
             </div>
+            <?php endforeach; ?>
+            <hr>
             <?php endif; ?>
 
             <dl class="small mb-0">
@@ -253,21 +265,13 @@ if (!empty($person['Role'])) {
         </div>
 
         <!-- Main Content -->
-        <div class="col p-4" id="mainContent">
-            <div class="d-flex align-items-center mb-3">
-                <button class="btn btn-outline-secondary me-3" type="button"
-                        data-bs-toggle="collapse" data-bs-target="#filterSidebar"
-                        aria-expanded="true" aria-controls="filterSidebar"
-                        aria-label="Toggle sidebar">
-                    <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
-                </button>
-                <nav aria-label="breadcrumb" class="mb-0">
-                    <ol class="breadcrumb mb-0">
-                        <li class="breadcrumb-item"><a href="people.php">People</a></li>
-                        <li class="breadcrumb-item active"><?= htmlspecialchars(displayName($person)) ?></li>
-                    </ol>
-                </nav>
-            </div>
+        <div class="col p-4">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="people.php">People</a></li>
+                    <li class="breadcrumb-item active"><?= htmlspecialchars(displayName($person)) ?></li>
+                </ol>
+            </nav>
 
             <?php if ($editMessage) : ?>
                 <div class="alert alert-<?= htmlspecialchars($editMessageType) ?> alert-dismissible" role="alert">
@@ -283,11 +287,27 @@ if (!empty($person['Role'])) {
                 </div>
             <?php endif; ?>
 
-            <div class="row">
+            <div class="row g-4">
                 <!-- Profile Card -->
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <div class="card mb-4">
                         <div class="card-body">
+                            <div class="mb-3">
+                                <?php if ($person['Status'] === 'Active') : ?>
+                                    <span class="badge bg-success">Active</span>
+                                <?php else : ?>
+                                    <span class="badge bg-secondary"><?= htmlspecialchars($person['Status']) ?></span>
+                                <?php endif; ?>
+                                <?php if ($person['Super'] === 'Yes') : ?>
+                                    <span class="badge bg-warning-subtle text-warning-emphasis">Super User</span>
+                                <?php endif; ?>
+                                <?php if (!empty($person['contractor_org'])) : ?>
+                                    <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($person['contractor_org']) ?></span>
+                                <?php endif; ?>
+                                <?php if (!empty($person['audit_flag'])) : ?>
+                                    <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
+                                <?php endif; ?>
+                            </div>
                             <div class="text-center mb-3">
                                 <?php if (!empty($person['profile_image'])) : ?>
                                     <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($idir) ?>"
@@ -298,12 +318,12 @@ if (!empty($person['Role'])) {
                                     <?= profilePlaceholder(displayName($person), 120) ?>
                                 <?php endif; ?>
                             </div>
+                            <?php if (!empty($person['Pronouns']) && $person['Pronouns'] !== 'Unspecified') : ?>
+                                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Pronouns']) ?></p>
+                            <?php endif; ?>
                             <h2 class="h5 text-center mb-0"><?= htmlspecialchars(displayName($person)) ?></h2>
                             <?php if (!empty($person['Title'])) : ?>
                                 <p class="text-center text-body-secondary mb-0"><?= htmlspecialchars($person['Title']) ?></p>
-                            <?php endif; ?>
-                            <?php if (!empty($person['Pronouns']) && $person['Pronouns'] !== 'Unspecified') : ?>
-                                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Pronouns']) ?></p>
                             <?php endif; ?>
 
                             <hr>
@@ -357,6 +377,7 @@ if (!empty($person['Role'])) {
                                 </dd>
                                 <?php endif; ?>
                             </dl>
+
                         </div>
                         <div class="card-footer bg-body-tertiary">
                             <div class="d-flex gap-2">
@@ -365,6 +386,7 @@ if (!empty($person['Role'])) {
                                         <i class="bi bi-pencil" aria-hidden="true"></i> Edit Profile
                                     </a>
                                 <?php endif; ?>
+                                <?php if (empty($person['contractor_org'])) : ?>
                                 <form method="post" class="flex-fill">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="audit_person">
@@ -372,13 +394,14 @@ if (!empty($person['Role'])) {
                                         <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Refresh from Directory
                                     </button>
                                 </form>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Tables Column -->
-                <div class="col-md-6">
+                <div class="col-md-8">
                     <!-- Open Change Requests -->
                     <?php if (!empty($openChanges)) : ?>
                     <div class="card mb-4 border-warning-subtle">
