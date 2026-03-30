@@ -186,6 +186,16 @@ require_once 'includes/header.php';
 }
 </style>
 
+<?php
+// Resolve team name once for use in both sidebar and card
+$teamName = '';
+if (!empty($person['Role'])) {
+    $teamStmt = $db->prepare("SELECT name FROM teams WHERE id = ?");
+    $teamStmt->execute([$person['Role']]);
+    $teamName = $teamStmt->fetchColumn() ?: $person['Role'];
+}
+?>
+
 <div class="container-fluid">
     <div class="row">
         <!-- Sidebar -->
@@ -197,107 +207,30 @@ require_once 'includes/header.php';
                 </ol>
             </nav>
 
-            <div class="text-center mb-3">
-                <?php if (!empty($person['profile_image'])) : ?>
-                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($idir) ?>"
-                         alt="<?= htmlspecialchars(displayName($person)) ?>"
-                         class="rounded-circle" width="100" height="100"
-                         style="object-fit: cover;">
+            <?php if (!empty($person['Status'])) : ?>
+            <div class="mb-3">
+                <?php if ($person['Status'] === 'Active') : ?>
+                    <span class="badge bg-success">Active</span>
                 <?php else : ?>
-                    <?= profilePlaceholder(displayName($person), 100) ?>
+                    <span class="badge bg-secondary"><?= htmlspecialchars($person['Status']) ?></span>
+                <?php endif; ?>
+                <?php if ($person['Super'] === 'Yes') : ?>
+                    <span class="badge bg-warning-subtle text-warning-emphasis">Super User</span>
+                <?php endif; ?>
+                <?php if (!empty($person['audit_flag'])) : ?>
+                    <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
                 <?php endif; ?>
             </div>
-            <h2 class="h5 text-center"><?= htmlspecialchars(displayName($person)) ?></h2>
-            <?php if (!empty($person['preferred_name']) && $person['preferred_name'] !== $person['Name']) : ?>
-                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Name']) ?></p>
             <?php endif; ?>
-            <?php if (!empty($person['Pronouns'])) : ?>
-                <p class="text-center text-body-secondary small"><?= htmlspecialchars($person['Pronouns']) ?></p>
-            <?php endif; ?>
-
-            <hr>
 
             <dl class="small mb-0">
-                <?php if (!empty($person['Title'])) : ?>
-                <dt>Title</dt>
-                <dd><?= htmlspecialchars($person['Title']) ?></dd>
-                <?php endif; ?>
-
                 <?php if (!empty($person['jobcode_desc'])) : ?>
                 <dt>Classification</dt>
                 <dd><?= htmlspecialchars($person['jobcode_desc']) ?></dd>
                 <?php endif; ?>
 
-                <?php if (!empty($person['Role'])) :
-                    $teamStmt = $db->prepare("SELECT name FROM teams WHERE id = ?");
-                    $teamStmt->execute([$person['Role']]);
-                    $teamName = $teamStmt->fetchColumn();
-                    ?>
-                <dt>Team</dt>
-                <dd>
-                    <a href="<?= APP_BASE_PATH ?>/teams.php?team[]=<?= urlencode($person['Role']) ?>">
-                        <?= htmlspecialchars($teamName ?: $person['Role']) ?>
-                    </a>
-                </dd>
-                <?php endif; ?>
-
-                <?php if (!empty($person['level1_program']) || !empty($person['level2_division']) || !empty($person['level3_branch'])) : ?>
-                <dt>Organization</dt>
-                <dd>
-                    <?php if (!empty($person['level3_branch'])) : ?>
-                        <?= htmlspecialchars($person['level3_branch']) ?>
-                    <?php endif; ?>
-                    <?php if (!empty($person['level2_division'])) : ?>
-                        <br><span class="text-body-secondary"><?= htmlspecialchars($person['level2_division']) ?></span>
-                    <?php endif; ?>
-                    <?php if (!empty($person['level1_program'])) : ?>
-                        <br><span class="text-body-secondary"><?= htmlspecialchars($person['level1_program']) ?></span>
-                    <?php endif; ?>
-                </dd>
-                <?php endif; ?>
-
                 <dt>IDIR</dt>
                 <dd><code><?= htmlspecialchars($person['IDIR']) ?></code></dd>
-
-                <?php if (!empty($person['Email'])) : ?>
-                <dt>Email</dt>
-                <dd><a href="mailto:<?= htmlspecialchars($person['Email']) ?>"><?= htmlspecialchars($person['Email']) ?></a></dd>
-                <?php endif; ?>
-
-                <?php if (!empty($person['Phone'])) : ?>
-                <dt>Phone</dt>
-                <dd><a href="tel:<?= htmlspecialchars($person['Phone']) ?>"><?= htmlspecialchars($person['Phone']) ?></a></dd>
-                <?php endif; ?>
-
-                <?php if (!empty($person['github_handle'])) : ?>
-                <dt>GitHub</dt>
-                <dd>
-                    <a href="https://github.com/<?= htmlspecialchars($person['github_handle']) ?>" target="_blank" rel="noopener">
-                        <i class="bi bi-github me-1" aria-hidden="true"></i>@<?= htmlspecialchars($person['github_handle']) ?>
-                    </a>
-                </dd>
-                <?php endif; ?>
-
-                <?php if (!empty($person['Status'])) : ?>
-                <dt>Status</dt>
-                <dd>
-                    <?php if ($person['Status'] === 'Active') : ?>
-                        <span class="badge bg-success">Active</span>
-                    <?php else : ?>
-                        <span class="badge bg-secondary"><?= htmlspecialchars($person['Status']) ?></span>
-                    <?php endif; ?>
-                </dd>
-                <?php endif; ?>
-
-                <?php if (!empty($person['Director'])) : ?>
-                <dt>Director</dt>
-                <dd><?= htmlspecialchars($person['Director']) ?></dd>
-                <?php endif; ?>
-
-                <?php if ($person['Super'] === 'Yes') : ?>
-                <dt>Admin</dt>
-                <dd><span class="badge bg-warning">Super User</span></dd>
-                <?php endif; ?>
 
                 <?php if (isSuperUser() && !empty($person['GUID'])) : ?>
                 <dt>GUID</dt>
@@ -308,33 +241,9 @@ require_once 'includes/header.php';
                 <dt>Last Verified</dt>
                 <dd>
                     <?= date('M j, Y', strtotime($person['last_audited_at'])) ?>
-                    <?php if (!empty($person['audit_flag'])) : ?>
-                        <br><span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
-                    <?php endif; ?>
                 </dd>
                 <?php endif; ?>
             </dl>
-
-            <?php if ($auditMessage) : ?>
-                <div class="alert alert-<?= htmlspecialchars($auditMessageType) ?> py-2 mt-3 mb-2" role="alert">
-                    <?= htmlspecialchars($auditMessage) ?>
-                </div>
-            <?php endif; ?>
-
-            <div class="d-grid gap-2 mt-3">
-                <?php if ($canEdit) : ?>
-                    <a href="<?= APP_BASE_PATH ?>/person_edit.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary">
-                        <i class="bi bi-pencil" aria-hidden="true"></i> Edit Profile
-                    </a>
-                <?php endif; ?>
-                <form method="post">
-                    <?= csrfField() ?>
-                    <input type="hidden" name="action" value="audit_person">
-                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
-                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Refresh from Directory
-                    </button>
-                </form>
-            </div>
 
             <hr>
 
@@ -354,26 +263,20 @@ require_once 'includes/header.php';
         <div class="col p-4" id="mainContent">
             <!-- Header -->
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div class="d-flex align-items-center">
-                        <button class="btn btn-outline-secondary me-3" type="button"
-                                data-bs-toggle="collapse" data-bs-target="#filterSidebar"
-                                aria-expanded="true" aria-controls="filterSidebar"
-                                aria-label="Toggle sidebar">
-                            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
-                        </button>
-                        <div>
-                            <h1 class="mb-0"><?= htmlspecialchars(displayName($person)) ?></h1>
-                            <p class="text-body-secondary mb-0">
-                                <?php if (!empty($person['Title'])) : ?>
-                                    <?= htmlspecialchars($person['Title']) ?> &middot;
-                                <?php endif; ?>
-                                <?= htmlspecialchars($person['Status'] ?? 'Unknown') ?>
-                                <?php if (!empty($person['audit_flag'])) : ?>
-                                    &middot; <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
-                                <?php endif; ?>
-                            </p>
-                        </div>
+                <div class="d-flex align-items-center">
+                    <button class="btn btn-outline-secondary me-3" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                            aria-expanded="true" aria-controls="filterSidebar"
+                            aria-label="Toggle sidebar">
+                        <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                    </button>
+                    <div>
+                        <h1 class="mb-0"><?= htmlspecialchars(displayName($person)) ?></h1>
+                        <p class="text-body-secondary mb-0">
+                            <?php if (!empty($person['Title'])) : ?>
+                                <?= htmlspecialchars($person['Title']) ?>
+                            <?php endif; ?>
+                        </p>
                     </div>
                 </div>
             </div>
@@ -385,106 +288,202 @@ require_once 'includes/header.php';
                 </div>
             <?php endif; ?>
 
-            <!-- Open Change Requests -->
-            <?php if (!empty($openChanges)) : ?>
-            <div class="card mb-4 border-warning-subtle">
-                <div class="card-header bg-warning-subtle">
-                    <h2 class="h5 mb-0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Open Change Requests (<?= $openChangesCount ?>)</h2>
+            <?php if ($auditMessage) : ?>
+                <div class="alert alert-<?= htmlspecialchars($auditMessageType) ?> alert-dismissible" role="alert">
+                    <?= htmlspecialchars($auditMessage) ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Course</th>
-                                    <th scope="col">Category</th>
-                                    <th scope="col">Progress</th>
-                                    <th scope="col">Created</th>
-                                    <th scope="col">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($openChanges as $change) :
-                                    $progressBg = match ($change['progress']) {
-                                        'In Progress' => 'primary',
-                                        'Under Review' => 'info',
-                                        default => 'secondary',
-                                    };
-    ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($change['CourseName'] ?? $change['courseid']) ?></td>
-                                    <td>
-                                        <?php if ($change['category']) : ?>
-                                            <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($change['category']) ?></span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-<?= $progressBg ?>-subtle text-<?= $progressBg ?>-emphasis"><?= htmlspecialchars($change['progress']) ?></span>
-                                        <?php if ($change['urgent']) : ?>
-                                            <span class="badge bg-danger">Urgent</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td><?= $change['date_created'] ? date('M j, Y', strtotime($change['date_created'])) : '' ?></td>
-                                    <td>
-                                        <a href="<?= APP_BASE_PATH ?>/course-changes/view.php?id=<?= urlencode($change['changeid']) ?>"
-                                           class="btn btn-sm btn-outline-primary">View</a>
-                                    </td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
             <?php endif; ?>
 
-            <!-- Associated Courses -->
-            <?php if (!empty($courses)) : ?>
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h2 class="h5 mb-0"><i class="bi bi-book" aria-hidden="true"></i> Associated Courses (<?= $courseCount ?>)</h2>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Course Name</th>
-                                    <th>Course ID</th>
-                                    <th>Role</th>
-                                    <th>Date</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($courses as $course) : ?>
-                                <tr>
-                                    <td>
-                                        <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
-                                            <?= htmlspecialchars($course['CourseName']) ?>
-                                        </a>
-                                        <?php if ($course['Featured'] === 'Yes' || $course['Featured'] === '1') : ?>
-                                            <i class="bi bi-star-fill text-warning ms-1" aria-hidden="true"></i>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td><code><?= htmlspecialchars($course['CourseID']) ?></code></td>
-                                    <td>
-                                        <?php if ($course['Role']) : ?>
-                                            <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($course['Role']) ?></span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <?php if (!empty($course['Date'])) : ?>
-                                            <?= date('M j, Y', strtotime($course['Date'])) ?>
-                                        <?php endif; ?>
-                                    </td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
+            <div class="row">
+                <!-- Profile Card -->
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-body">
+                            <div class="text-center mb-3">
+                                <?php if (!empty($person['profile_image'])) : ?>
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($idir) ?>"
+                                         alt="<?= htmlspecialchars(displayName($person)) ?>"
+                                         class="rounded-circle" width="120" height="120"
+                                         style="object-fit: cover;">
+                                <?php else : ?>
+                                    <?= profilePlaceholder(displayName($person), 120) ?>
+                                <?php endif; ?>
+                            </div>
+                            <h2 class="h5 text-center"><?= htmlspecialchars(displayName($person)) ?></h2>
+                            <?php if (!empty($person['preferred_name']) && $person['preferred_name'] !== $person['Name']) : ?>
+                                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Name']) ?></p>
+                            <?php endif; ?>
+                            <?php if (!empty($person['Pronouns'])) : ?>
+                                <p class="text-center text-body-secondary small"><?= htmlspecialchars($person['Pronouns']) ?></p>
+                            <?php endif; ?>
+
+                            <hr>
+
+                            <dl class="row mb-0">
+                                <?php if (!empty($person['Email'])) : ?>
+                                <dt class="col-sm-4">Email</dt>
+                                <dd class="col-sm-8"><a href="mailto:<?= htmlspecialchars($person['Email']) ?>"><?= htmlspecialchars($person['Email']) ?></a></dd>
+                                <?php endif; ?>
+
+                                <?php if (!empty($person['Phone'])) : ?>
+                                <dt class="col-sm-4">Phone</dt>
+                                <dd class="col-sm-8"><a href="tel:<?= htmlspecialchars($person['Phone']) ?>"><?= htmlspecialchars($person['Phone']) ?></a></dd>
+                                <?php endif; ?>
+
+                                <?php if ($teamName) : ?>
+                                <dt class="col-sm-4">Team</dt>
+                                <dd class="col-sm-8">
+                                    <a href="<?= APP_BASE_PATH ?>/teams.php?team[]=<?= urlencode($person['Role']) ?>">
+                                        <?= htmlspecialchars($teamName) ?>
+                                    </a>
+                                </dd>
+                                <?php endif; ?>
+
+                                <?php if (!empty($person['level1_program']) || !empty($person['level2_division']) || !empty($person['level3_branch'])) : ?>
+                                <dt class="col-sm-4">Organization</dt>
+                                <dd class="col-sm-8">
+                                    <?php if (!empty($person['level3_branch'])) : ?>
+                                        <?= htmlspecialchars($person['level3_branch']) ?>
+                                    <?php endif; ?>
+                                    <?php if (!empty($person['level2_division'])) : ?>
+                                        <br><span class="text-body-secondary"><?= htmlspecialchars($person['level2_division']) ?></span>
+                                    <?php endif; ?>
+                                    <?php if (!empty($person['level1_program'])) : ?>
+                                        <br><span class="text-body-secondary"><?= htmlspecialchars($person['level1_program']) ?></span>
+                                    <?php endif; ?>
+                                </dd>
+                                <?php endif; ?>
+
+                                <?php if (!empty($person['Director'])) : ?>
+                                <dt class="col-sm-4">Director</dt>
+                                <dd class="col-sm-8"><?= htmlspecialchars($person['Director']) ?></dd>
+                                <?php endif; ?>
+
+                                <?php if (!empty($person['github_handle'])) : ?>
+                                <dt class="col-sm-4">GitHub</dt>
+                                <dd class="col-sm-8">
+                                    <a href="https://github.com/<?= htmlspecialchars($person['github_handle']) ?>" target="_blank" rel="noopener">
+                                        <i class="bi bi-github me-1" aria-hidden="true"></i>@<?= htmlspecialchars($person['github_handle']) ?>
+                                    </a>
+                                </dd>
+                                <?php endif; ?>
+                            </dl>
+                        </div>
+                        <div class="card-footer bg-body-tertiary">
+                            <div class="d-flex gap-2">
+                                <?php if ($canEdit) : ?>
+                                    <a href="<?= APP_BASE_PATH ?>/person_edit.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary flex-fill">
+                                        <i class="bi bi-pencil" aria-hidden="true"></i> Edit Profile
+                                    </a>
+                                <?php endif; ?>
+                                <form method="post" class="flex-fill">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="audit_person">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Refresh from Directory
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
                 </div>
+
+                <!-- Tables Column -->
+                <div class="col-md-6">
+                    <!-- Open Change Requests -->
+                    <?php if (!empty($openChanges)) : ?>
+                    <div class="card mb-4 border-warning-subtle">
+                        <div class="card-header bg-warning-subtle">
+                            <h2 class="h5 mb-0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Open Change Requests (<?= $openChangesCount ?>)</h2>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Course</th>
+                                            <th scope="col">Progress</th>
+                                            <th scope="col">Created</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($openChanges as $change) :
+                                            $progressBg = match ($change['progress']) {
+                                                'In Progress' => 'primary',
+                                                'Under Review' => 'info',
+                                                default => 'secondary',
+                                            };
+                                            ?>
+                                        <tr>
+                                            <td>
+                                                <a href="<?= APP_BASE_PATH ?>/course-changes/view.php?id=<?= urlencode($change['changeid']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($change['CourseName'] ?? $change['courseid']) ?>
+                                                </a>
+                                                <?php if ($change['category']) : ?>
+                                                    <br><span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($change['category']) ?></span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-<?= $progressBg ?>-subtle text-<?= $progressBg ?>-emphasis"><?= htmlspecialchars($change['progress']) ?></span>
+                                                <?php if ($change['urgent']) : ?>
+                                                    <span class="badge bg-danger">Urgent</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= $change['date_created'] ? date('M j, Y', strtotime($change['date_created'])) : '' ?></td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+
+                    <!-- Associated Courses -->
+                    <?php if (!empty($courses)) : ?>
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h2 class="h5 mb-0"><i class="bi bi-book" aria-hidden="true"></i> Associated Courses (<?= $courseCount ?>)</h2>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Course</th>
+                                            <th>Role</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($courses as $course) : ?>
+                                        <tr>
+                                            <td>
+                                                <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['CourseName']) ?>
+                                                </a>
+                                                <?php if ($course['Featured'] === 'Yes' || $course['Featured'] === '1') : ?>
+                                                    <i class="bi bi-star-fill text-warning ms-1" aria-hidden="true"></i>
+                                                <?php endif; ?>
+                                                <br><code class="small"><?= htmlspecialchars($course['CourseID']) ?></code>
+                                            </td>
+                                            <td>
+                                                <?php if ($course['Role']) : ?>
+                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($course['Role']) ?></span>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
             </div>
-            <?php endif; ?>
+
+            <!-- Full-width tables below the 50/50 split -->
 
             <!-- Classes Facilitating -->
             <?php if (!empty($classes)) : ?>
@@ -535,7 +534,7 @@ require_once 'includes/header.php';
                                             'Cancelled' => 'danger',
                                             default => 'secondary',
                                         };
-    ?>
+                                        ?>
                                         <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span>
                                     </td>
                                 </tr>
@@ -593,7 +592,7 @@ require_once 'includes/header.php';
                                             'Tentative' => 'warning',
                                             default => 'secondary',
                                         };
-    ?>
+                                        ?>
                                         <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span>
                                     </td>
                                 </tr>
