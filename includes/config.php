@@ -93,6 +93,29 @@ if (!defined('RESOURCE_REVIEW_BASE_PATH')) {
 }
 
 /**
+ * OPEN_ACCESS_BASE_PATH: URL base path for the public-facing Open Access course pages
+ *
+ * These pages are code-gated (no IDIR auth) and served at a separate path.
+ * In production, this may be served from a different domain
+ * (e.g., learn.bcpublicservice.gov.bc.ca/openaccess).
+ * Must NOT have a trailing slash.
+ */
+if (!defined('OPEN_ACCESS_BASE_PATH')) {
+    define('OPEN_ACCESS_BASE_PATH', '/openaccess');
+}
+
+/**
+ * OPEN_ACCESS_PUBLIC_URL: The public-facing base URL for open access course links
+ *
+ * Used when generating links to share with partners. Override in config.local.php
+ * for production:
+ *   define('OPEN_ACCESS_PUBLIC_URL', 'https://learn.bcpublicservice.gov.bc.ca/openaccess');
+ */
+if (!defined('OPEN_ACCESS_PUBLIC_URL')) {
+    define('OPEN_ACCESS_PUBLIC_URL', '');
+}
+
+/**
  * STORAGE_DIR: Base directory for all application data
  *
  * This directory contains:
@@ -183,41 +206,90 @@ if (!defined('NEWSLETTER_DB_PATH')) {
 }
 
 /**
- * LEARNING_INVENTORY_DB_PATH: Full path to the learning inventory SQLite database
+ * CONTENT_INVENTORY_DB_PATH: Full path to the content inventory SQLite database
  *
- * Stores file metadata for the /Learning folder on the production server.
- * Kept separate from the main database as it holds 200K+ rows of file data.
+ * Stores file metadata for production content folders. Kept separate from
+ * the main database as it holds 200K+ rows of file data.
  */
+if (!defined('CONTENT_INVENTORY_DB_PATH')) {
+    define('CONTENT_INVENTORY_DB_PATH', normalizePath(STORAGE_DIR . 'content_inventory.db'));
+}
+
+/**
+ * CONTENT_INVENTORY_SOURCES: Registry of content folders to inventory.
+ *
+ * Each source has a key (used in DB, URLs), label, scan root, base URL, and trash root.
+ * Override in config.local.php to set production paths:
+ *
+ *   define('CONTENT_INVENTORY_SOURCES', [
+ *       'learning' => [
+ *           'label' => 'Learning (Intranet)',
+ *           'scan_root' => 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning',
+ *           'base_url' => 'https://gww.bcpublicservice.gov.bc.ca/learning/',
+ *           'trash_root' => 'E:\\Learning\\_trash',
+ *       ],
+ *       'public' => [
+ *           'label' => 'Public (NonSSO)',
+ *           'scan_root' => 'E:/WebSites/NonSSOLearning',
+ *           'base_url' => 'https://learn.bcpublicservice.gov.bc.ca/',
+ *           'trash_root' => 'E:\\NonSSOLearning\\_trash',
+ *       ],
+ *   ]);
+ */
+if (!defined('CONTENT_INVENTORY_SOURCES')) {
+    define('CONTENT_INVENTORY_SOURCES', [
+        'learning' => [
+            'label' => 'Learning (Intranet)',
+            'scan_root' => '',
+            'base_url' => 'https://gww.bcpublicservice.gov.bc.ca/learning/',
+            'trash_root' => '',
+        ],
+        'public' => [
+            'label' => 'Public (NonSSO)',
+            'scan_root' => '',
+            'base_url' => 'https://learn.bcpublicservice.gov.bc.ca/',
+            'trash_root' => '',
+        ],
+    ]);
+}
+
+/**
+ * Get configuration for a specific content inventory source.
+ *
+ * @param string $key Source key (e.g., 'learning', 'public')
+ * @return array|null Source config array or null if not found
+ */
+function getContentInventorySource(string $key): ?array
+{
+    $sources = CONTENT_INVENTORY_SOURCES;
+    return $sources[$key] ?? null;
+}
+
+/**
+ * Get all configured content inventory source keys.
+ *
+ * @return array<string> Source keys
+ */
+function getContentInventorySourceKeys(): array
+{
+    return array_keys(CONTENT_INVENTORY_SOURCES);
+}
+
+// Backwards-compatible aliases for the 'learning' source
 if (!defined('LEARNING_INVENTORY_DB_PATH')) {
-    define('LEARNING_INVENTORY_DB_PATH', normalizePath(STORAGE_DIR . 'learning_inventory.db'));
+    define('LEARNING_INVENTORY_DB_PATH', CONTENT_INVENTORY_DB_PATH);
 }
-
-/**
- * LEARNING_INVENTORY_SCAN_ROOT: Filesystem path to scan for the learning inventory
- *
- * Set in config.local.php on the production server:
- *   define('LEARNING_INVENTORY_SCAN_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning');
- */
 if (!defined('LEARNING_INVENTORY_SCAN_ROOT')) {
-    define('LEARNING_INVENTORY_SCAN_ROOT', '');
+    $learningSrc = getContentInventorySource('learning');
+    define('LEARNING_INVENTORY_SCAN_ROOT', $learningSrc['scan_root'] ?? '');
 }
-
-/**
- * LEARNING_INVENTORY_BASE_URL: Public URL prefix for files in the learning folder
- */
 if (!defined('LEARNING_INVENTORY_BASE_URL')) {
-    define('LEARNING_INVENTORY_BASE_URL', 'https://gww.bcpublicservice.gov.bc.ca/learning/');
+    $learningSrc = $learningSrc ?? getContentInventorySource('learning');
+    define('LEARNING_INVENTORY_BASE_URL', $learningSrc['base_url'] ?? '');
 }
-
-/**
- * LEARNING_INVENTORY_TRASH_ROOT: Filesystem path for the trash staging folder.
- *
- * Files approved for deletion are moved here preserving directory structure.
- * Set in config.local.php on the production server:
- *   define('LEARNING_INVENTORY_TRASH_ROOT', 'E:\\Learning\\_trash');
- */
 if (!defined('LEARNING_INVENTORY_TRASH_ROOT')) {
-    define('LEARNING_INVENTORY_TRASH_ROOT', '');
+    $learningSrc = $learningSrc ?? getContentInventorySource('learning');
+    define('LEARNING_INVENTORY_TRASH_ROOT', $learningSrc['trash_root'] ?? '');
 }
 
 /**

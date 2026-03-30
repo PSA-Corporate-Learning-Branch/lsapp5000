@@ -47,6 +47,8 @@ parameters:
         - '#Constant LEARNING_INVENTORY_SCAN_ROOT not found#'
         - '#Constant LEARNING_INVENTORY_BASE_URL not found#'
         - '#Constant LEARNING_INVENTORY_TRASH_ROOT not found#'
+        - '#Constant CONTENT_INVENTORY_DB_PATH not found#'
+        - '#Constant CONTENT_INVENTORY_SOURCES not found#'
 
         # CLI tools check config constants that default to empty — PHPStan sees them as always-empty
         -

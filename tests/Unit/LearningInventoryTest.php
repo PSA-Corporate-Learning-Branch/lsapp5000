@@ -55,7 +55,8 @@ class LearningInventoryTest extends TestCase
             is_junk INTEGER NOT NULL DEFAULT 0,
             is_dead_tech INTEGER NOT NULL DEFAULT 0,
             first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-            last_scanned_at TEXT NOT NULL DEFAULT (datetime('now'))
+            last_scanned_at TEXT NOT NULL DEFAULT (datetime('now')),
+            source TEXT NOT NULL DEFAULT 'learning'
         )");
 
         $this->db->exec("CREATE TABLE scan_runs (
@@ -71,20 +72,21 @@ class LearningInventoryTest extends TestCase
             total_size_bytes INTEGER DEFAULT 0,
             status TEXT NOT NULL DEFAULT 'running',
             error_message TEXT,
-            scan_root TEXT
+            scan_root TEXT,
+            source TEXT
         )");
 
         $this->db->exec("CREATE TABLE summary_by_extension (
-            extension TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+            source TEXT NOT NULL, extension TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, PRIMARY KEY (source, extension)
         )");
         $this->db->exec("CREATE TABLE summary_by_folder (
-            root_folder TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+            source TEXT NOT NULL, root_folder TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, PRIMARY KEY (source, root_folder)
         )");
         $this->db->exec("CREATE TABLE summary_by_modified_year (
-            modified_year TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+            source TEXT NOT NULL, modified_year TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, PRIMARY KEY (source, modified_year)
         )");
         $this->db->exec("CREATE TABLE summary_by_accessed_year (
-            accessed_year TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+            source TEXT NOT NULL, accessed_year TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, PRIMARY KEY (source, accessed_year)
         )");
 
         // Deletion queue tables
@@ -106,6 +108,7 @@ class LearningInventoryTest extends TestCase
             completed_at TEXT,
             error_message TEXT,
             batch_id TEXT,
+            source TEXT,
             FOREIGN KEY (file_id) REFERENCES files(id)
         )");
     }
@@ -206,8 +209,8 @@ class LearningInventoryTest extends TestCase
         $this->insertFile(['full_path' => 'E:\\Learning\\c.pdf', 'extension' => '.pdf', 'size_bytes' => 500]);
 
         $this->db->exec("DELETE FROM summary_by_extension");
-        $this->db->exec("INSERT INTO summary_by_extension (extension, file_count, total_size_bytes)
-            SELECT COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY extension");
+        $this->db->exec("INSERT INTO summary_by_extension (source, extension, file_count, total_size_bytes)
+            SELECT source, COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, extension");
 
         $results = $this->db->query("SELECT * FROM summary_by_extension ORDER BY total_size_bytes DESC")->fetchAll();
         $this->assertCount(2, $results);
@@ -225,8 +228,8 @@ class LearningInventoryTest extends TestCase
         $this->insertFile(['full_path' => 'E:\\Learning\\courseB\\c.txt', 'root_folder' => 'courseB', 'size_bytes' => 500]);
 
         $this->db->exec("DELETE FROM summary_by_folder");
-        $this->db->exec("INSERT INTO summary_by_folder (root_folder, file_count, total_size_bytes)
-            SELECT root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY root_folder");
+        $this->db->exec("INSERT INTO summary_by_folder (source, root_folder, file_count, total_size_bytes)
+            SELECT source, root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY source, root_folder");
 
         $results = $this->db->query("SELECT * FROM summary_by_folder ORDER BY total_size_bytes DESC")->fetchAll();
         $this->assertCount(2, $results);
@@ -242,8 +245,8 @@ class LearningInventoryTest extends TestCase
         $this->insertFile(['full_path' => 'E:\\Learning\\c.txt', 'modified_at' => '2024-01-10 09:00:00', 'size_bytes' => 300]);
 
         $this->db->exec("DELETE FROM summary_by_modified_year");
-        $this->db->exec("INSERT INTO summary_by_modified_year (modified_year, file_count, total_size_bytes)
-            SELECT substr(modified_at, 1, 4), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(modified_at, 1, 4)");
+        $this->db->exec("INSERT INTO summary_by_modified_year (source, modified_year, file_count, total_size_bytes)
+            SELECT source, substr(modified_at, 1, 4), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, substr(modified_at, 1, 4)");
 
         $results = $this->db->query("SELECT * FROM summary_by_modified_year ORDER BY modified_year")->fetchAll();
         $this->assertCount(2, $results);
@@ -329,14 +332,41 @@ class LearningInventoryTest extends TestCase
 
     public function testLearningInventoryConstantsDefined(): void
     {
+        // Backwards-compat aliases still work
         $this->assertTrue(defined('LEARNING_INVENTORY_DB_PATH'));
         $this->assertTrue(defined('LEARNING_INVENTORY_SCAN_ROOT'));
         $this->assertTrue(defined('LEARNING_INVENTORY_BASE_URL'));
+        // New constants
+        $this->assertTrue(defined('CONTENT_INVENTORY_DB_PATH'));
+        $this->assertTrue(defined('CONTENT_INVENTORY_SOURCES'));
     }
 
-    public function testLearningInventoryDbPathContainsDbFile(): void
+    public function testContentInventoryDbPathContainsDbFile(): void
     {
-        $this->assertStringEndsWith('learning_inventory.db', LEARNING_INVENTORY_DB_PATH);
+        $this->assertStringEndsWith('content_inventory.db', CONTENT_INVENTORY_DB_PATH);
+    }
+
+    public function testContentInventorySourcesConfigured(): void
+    {
+        $sources = CONTENT_INVENTORY_SOURCES;
+        $this->assertIsArray($sources);
+        $this->assertArrayHasKey('learning', $sources);
+        $this->assertArrayHasKey('public', $sources);
+        $this->assertArrayHasKey('label', $sources['learning']);
+        $this->assertArrayHasKey('base_url', $sources['learning']);
+    }
+
+    public function testGetContentInventorySourceReturnsConfig(): void
+    {
+        $learning = getContentInventorySource('learning');
+        $this->assertIsArray($learning);
+        $this->assertEquals('Learning (Intranet)', $learning['label']);
+
+        $public = getContentInventorySource('public');
+        $this->assertIsArray($public);
+        $this->assertEquals('Public (NonSSO)', $public['label']);
+
+        $this->assertNull(getContentInventorySource('nonexistent'));
     }
 
     // ----- Deletion Queue Tests -----
