@@ -538,8 +538,17 @@ include 'includes/header.php';
                                         <div class="col-md-6">
                                             <div class="mb-3">
                                                 <label for="platform" class="form-label">Platform</label>
-                                                <input type="text" class="form-control" id="platform" name="platform" 
-                                                       value="<?= htmlspecialchars($course['Platform'] ?? '') ?>">
+                                                <select class="form-select" id="platform" name="platform">
+                                                    <option value="">— Select —</option>
+                                                    <?php
+                                                    $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
+                                                    foreach ($platformOptions as $plat) : ?>
+                                                        <option value="<?= htmlspecialchars($plat['id']) ?>"
+                                                            <?= ($course['Platform'] ?? '') === $plat['id'] ? 'selected' : '' ?>>
+                                                            <?= htmlspecialchars($plat['name']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
                                             </div>
                                         </div>
                                     </div>

@@ -220,4 +220,95 @@ class TaxonomyTest extends TestCase
             $this->assertGreaterThanOrEqual((int)$orders[$i - 1], (int)$orders[$i]);
         }
     }
+
+    // --- Platform CRUD ---
+
+    public function testCreatePlatform(): void
+    {
+        $this->db->prepare("INSERT INTO platforms (id, name, slug, display_order) VALUES (?, ?, ?, ?)")
+            ->execute(['test-platform', 'Test Platform', 'test-platform', 10]);
+        $row = $this->db->query("SELECT * FROM platforms WHERE id = 'test-platform'")->fetch();
+        $this->assertNotFalse($row);
+        $this->assertEquals('Test Platform', $row['name']);
+        $this->assertEquals(10, (int) $row['display_order']);
+    }
+
+    public function testPlatformNameUnique(): void
+    {
+        $this->db->prepare("INSERT INTO platforms (id, name) VALUES (?, ?)")
+            ->execute(['plat-a', 'Unique Platform']);
+
+        $this->expectException(\PDOException::class);
+        $this->db->prepare("INSERT INTO platforms (id, name) VALUES (?, ?)")
+            ->execute(['plat-b', 'Unique Platform']);
+    }
+
+    public function testUpdatePlatform(): void
+    {
+        $this->db->prepare("INSERT INTO platforms (id, name, link) VALUES (?, ?, ?)")
+            ->execute(['update-me', 'Old Name', 'https://old.example.com']);
+
+        $this->db->prepare("UPDATE platforms SET name = ?, link = ? WHERE id = ?")
+            ->execute(['New Name', 'https://new.example.com', 'update-me']);
+
+        $row = $this->db->query("SELECT * FROM platforms WHERE id = 'update-me'")->fetch();
+        $this->assertEquals('New Name', $row['name']);
+        $this->assertEquals('https://new.example.com', $row['link']);
+    }
+
+    public function testDeletePlatformNotInUse(): void
+    {
+        $this->db->prepare("INSERT INTO platforms (id, name) VALUES (?, ?)")
+            ->execute(['unused-plat', 'Unused Platform']);
+
+        $this->db->exec("DELETE FROM platforms WHERE id = 'unused-plat'");
+        $count = (int) $this->db->query("SELECT COUNT(*) FROM platforms WHERE id = 'unused-plat'")->fetchColumn();
+        $this->assertEquals(0, $count);
+    }
+
+    public function testPlatformUsageCount(): void
+    {
+        $this->db->prepare("INSERT INTO platforms (id, name) VALUES (?, ?)")
+            ->execute(['used-plat', 'Used Platform']);
+        $this->db->exec("INSERT INTO courses (CourseID, CourseName, Platform) VALUES ('PLAT-TEST', 'Platform Test Course', 'used-plat')");
+
+        $count = (int) $this->db->query("SELECT COUNT(*) FROM courses WHERE Platform = 'used-plat'")->fetchColumn();
+        $this->assertGreaterThan(0, $count);
+    }
+
+    public function testPlatformAuditTriggerOnInsert(): void
+    {
+        $this->db->prepare("INSERT INTO platforms (id, name, slug, display_order) VALUES (?, ?, ?, ?)")
+            ->execute(['audit-plat', 'Audit Platform', 'audit-plat', 5]);
+
+        $log = $this->db->query("
+            SELECT * FROM audit_log WHERE entity_type = 'platforms' AND action = 'insert'
+            ORDER BY id DESC LIMIT 1
+        ")->fetch();
+
+        $this->assertNotFalse($log);
+        $this->assertEquals('platforms.inserted', $log['event_type']);
+        $context = json_decode($log['context_json'], true);
+        $this->assertEquals('Audit Platform', $context['name']);
+        $this->assertEquals('audit-plat', $context['slug']);
+        $this->assertEquals(5, $context['display_order']);
+    }
+
+    public function testPlatformAuditTriggerOnUpdate(): void
+    {
+        $this->db->prepare("INSERT INTO platforms (id, name) VALUES (?, ?)")
+            ->execute(['upd-audit', 'Before']);
+        $this->db->prepare("UPDATE platforms SET name = ? WHERE id = ?")
+            ->execute(['After', 'upd-audit']);
+
+        $log = $this->db->query("
+            SELECT * FROM audit_log WHERE entity_type = 'platforms' AND action = 'update'
+            ORDER BY id DESC LIMIT 1
+        ")->fetch();
+
+        $this->assertNotFalse($log);
+        $changes = json_decode($log['changes_json'], true);
+        $this->assertEquals('Before', $changes['name']['old']);
+        $this->assertEquals('After', $changes['name']['new']);
+    }
 }

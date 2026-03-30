@@ -9,7 +9,7 @@ $base = APP_BASE_PATH;
 
 // Which taxonomy are we managing? Default to topics
 $activeTab = $_GET['tab'] ?? 'topics';
-if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods'], true)) {
+if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods', 'platforms'], true)) {
     $activeTab = 'topics';
 }
 
@@ -17,6 +17,7 @@ $tableConfig = [
     'topics' => ['label' => 'Topics', 'singular' => 'Topic'],
     'audiences' => ['label' => 'Audiences', 'singular' => 'Audience'],
     'delivery_methods' => ['label' => 'Delivery Methods', 'singular' => 'Delivery Method'],
+    'platforms' => ['label' => 'Platforms', 'singular' => 'Platform'],
 ];
 
 $config = $tableConfig[$activeTab];
@@ -33,14 +34,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $description = sanitizeText($_POST['description'] ?? '');
         $slug = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
         $displayOrder = (int)($_POST['display_order'] ?? 0);
+        $link = trim($_POST['link'] ?? '');
 
         if (empty($name)) {
             $message = 'Name is required.';
             $messageType = 'danger';
         } else {
             try {
-                $stmt = $db->prepare("INSERT INTO {$activeTab} (name, description, slug, display_order) VALUES (?, ?, ?, ?)");
-                $stmt->execute([$name, $description, $slug, $displayOrder]);
+                if ($activeTab === 'platforms') {
+                    $platformId = strtolower(preg_replace('/[^a-z0-9]+/i', '-', trim($name)));
+                    $stmt = $db->prepare("INSERT INTO platforms (id, name, description, link, slug, display_order) VALUES (?, ?, ?, ?, ?, ?)");
+                    $stmt->execute([$platformId, $name, $description, $link ?: null, $slug, $displayOrder]);
+                } else {
+                    $stmt = $db->prepare("INSERT INTO {$activeTab} (name, description, slug, display_order) VALUES (?, ?, ?, ?)");
+                    $stmt->execute([$name, $description, $slug, $displayOrder]);
+                }
                 $message = "{$config['singular']} created.";
                 $messageType = 'success';
             } catch (\PDOException $e) {
@@ -53,19 +61,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         }
     } elseif ($action === 'update') {
-        $id = (int)($_POST['id'] ?? 0);
+        $id = $activeTab === 'platforms' ? trim($_POST['id'] ?? '') : (int)($_POST['id'] ?? 0);
         $name = sanitizeText($_POST['name'] ?? '');
         $description = sanitizeText($_POST['description'] ?? '');
         $slug = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
         $displayOrder = (int)($_POST['display_order'] ?? 0);
+        $link = trim($_POST['link'] ?? '');
 
         if (empty($name)) {
             $message = 'Name is required.';
             $messageType = 'danger';
         } else {
             try {
-                $stmt = $db->prepare("UPDATE {$activeTab} SET name = ?, description = ?, slug = ?, display_order = ? WHERE id = ?");
-                $stmt->execute([$name, $description, $slug, $displayOrder, $id]);
+                if ($activeTab === 'platforms') {
+                    $stmt = $db->prepare("UPDATE platforms SET name = ?, description = ?, link = ?, slug = ?, display_order = ? WHERE id = ?");
+                    $stmt->execute([$name, $description, $link ?: null, $slug, $displayOrder, $id]);
+                } else {
+                    $stmt = $db->prepare("UPDATE {$activeTab} SET name = ?, description = ?, slug = ?, display_order = ? WHERE id = ?");
+                    $stmt->execute([$name, $description, $slug, $displayOrder, $id]);
+                }
                 $message = "{$config['singular']} updated.";
                 $messageType = 'success';
             } catch (\PDOException $e) {
@@ -78,13 +92,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         }
     } elseif ($action === 'delete') {
-        $id = (int)($_POST['id'] ?? 0);
+        $id = $activeTab === 'platforms' ? trim($_POST['id'] ?? '') : (int)($_POST['id'] ?? 0);
 
         // Check usage: count courses referencing this taxonomy item
         $fkColumn = match ($activeTab) {
             'topics' => 'topic_id',
             'audiences' => 'audience_id',
             'delivery_methods' => 'delivery_method_id',
+            'platforms' => 'Platform',
         };
         $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE {$fkColumn} = ?");
         $usageStmt->execute([$id]);
@@ -127,6 +142,7 @@ $fkColumn = match ($activeTab) {
     'topics' => 'topic_id',
     'audiences' => 'audience_id',
     'delivery_methods' => 'delivery_method_id',
+    'platforms' => 'Platform',
 };
 
 $orderBy = match ($sortOrder) {
@@ -150,7 +166,7 @@ $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 // Get item for editing
 $editItem = null;
 if (isset($_GET['edit'])) {
-    $editId = (int)$_GET['edit'];
+    $editId = $activeTab === 'platforms' ? trim($_GET['edit']) : (int)$_GET['edit'];
     $editStmt = $db->prepare("SELECT * FROM {$activeTab} WHERE id = ?");
     $editStmt->execute([$editId]);
     $editItem = $editStmt->fetch(PDO::FETCH_ASSOC);
@@ -289,6 +305,13 @@ include 'includes/header.php';
                             <label for="edit_description" class="form-label">Description</label>
                             <textarea class="form-control" id="edit_description" name="description" rows="3"><?= htmlspecialchars($editItem['description'] ?? '') ?></textarea>
                         </div>
+                        <?php if ($activeTab === 'platforms') : ?>
+                        <div class="mb-3">
+                            <label for="edit_link" class="form-label">Link <small class="text-body-secondary">(optional URL)</small></label>
+                            <input type="url" class="form-control" id="edit_link" name="link"
+                                   value="<?= htmlspecialchars($editItem['link'] ?? '') ?>" placeholder="https://...">
+                        </div>
+                        <?php endif; ?>
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Update</button>
                             <a href="?tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-secondary">Cancel</a>
@@ -326,6 +349,12 @@ include 'includes/header.php';
                             <label for="new_description" class="form-label">Description <small class="text-body-secondary">(optional)</small></label>
                             <textarea class="form-control" id="new_description" name="description" rows="2" placeholder="Brief description of this <?= strtolower($config['singular']) ?>"></textarea>
                         </div>
+                        <?php if ($activeTab === 'platforms') : ?>
+                        <div class="mt-3">
+                            <label for="new_link" class="form-label">Link <small class="text-body-secondary">(optional URL)</small></label>
+                            <input type="url" class="form-control" id="new_link" name="link" placeholder="https://...">
+                        </div>
+                        <?php endif; ?>
                     </form>
                 </div>
             </div>
@@ -341,6 +370,9 @@ include 'includes/header.php';
                                 <tr>
                                     <th scope="col">Name</th>
                                     <th scope="col">Slug</th>
+                                    <?php if ($activeTab === 'platforms') : ?>
+                                        <th scope="col">Link</th>
+                                    <?php endif; ?>
                                     <th scope="col">Order</th>
                                     <th scope="col" class="text-center">Courses</th>
                                     <th scope="col">Actions</th>
@@ -356,6 +388,11 @@ include 'includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td><code class="text-body-secondary"><?= htmlspecialchars($item['slug'] ?? '') ?></code></td>
+                                    <?php if ($activeTab === 'platforms') : ?>
+                                        <td><?php if (!empty($item['link'])) :
+                                            ?><a href="<?= htmlspecialchars($item['link']) ?>" target="_blank" rel="noopener" class="text-truncate d-inline-block" style="max-width: 200px;"><?= htmlspecialchars($item['link']) ?></a><?php
+                                            endif; ?></td>
+                                    <?php endif; ?>
                                     <td><?= (int)$item['display_order'] ?></td>
                                     <td class="text-center">
                                         <?php if ($item['course_count'] > 0) : ?>
