@@ -37,6 +37,7 @@ reports/
 # Temporary test scripts
 tools/_tmp_*
 
-# Learning folder inventory (analysis artifacts)
+# Content inventory (analysis artifacts)
 content_inventory.csv
 content_inventory.db
+nik_inventory.csv
