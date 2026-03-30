@@ -200,13 +200,6 @@ if (!empty($person['Role'])) {
     <div class="row">
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
-            <nav aria-label="breadcrumb" class="mb-3">
-                <ol class="breadcrumb small">
-                    <li class="breadcrumb-item"><a href="people.php">People</a></li>
-                    <li class="breadcrumb-item active"><?= htmlspecialchars(displayName($person)) ?></li>
-                </ol>
-            </nav>
-
             <?php if (!empty($person['Status'])) : ?>
             <div class="mb-3">
                 <?php if ($person['Status'] === 'Active') : ?>
@@ -261,24 +254,19 @@ if (!empty($person['Role'])) {
 
         <!-- Main Content -->
         <div class="col p-4" id="mainContent">
-            <!-- Header -->
-            <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                <div class="d-flex align-items-center">
-                    <button class="btn btn-outline-secondary me-3" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#filterSidebar"
-                            aria-expanded="true" aria-controls="filterSidebar"
-                            aria-label="Toggle sidebar">
-                        <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
-                    </button>
-                    <div>
-                        <h1 class="mb-0"><?= htmlspecialchars(displayName($person)) ?></h1>
-                        <p class="text-body-secondary mb-0">
-                            <?php if (!empty($person['Title'])) : ?>
-                                <?= htmlspecialchars($person['Title']) ?>
-                            <?php endif; ?>
-                        </p>
-                    </div>
-                </div>
+            <div class="d-flex align-items-center mb-3">
+                <button class="btn btn-outline-secondary me-3" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                        aria-expanded="true" aria-controls="filterSidebar"
+                        aria-label="Toggle sidebar">
+                    <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                </button>
+                <nav aria-label="breadcrumb" class="mb-0">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="people.php">People</a></li>
+                        <li class="breadcrumb-item active"><?= htmlspecialchars(displayName($person)) ?></li>
+                    </ol>
+                </nav>
             </div>
 
             <?php if ($editMessage) : ?>
@@ -310,12 +298,12 @@ if (!empty($person['Role'])) {
                                     <?= profilePlaceholder(displayName($person), 120) ?>
                                 <?php endif; ?>
                             </div>
-                            <h2 class="h5 text-center"><?= htmlspecialchars(displayName($person)) ?></h2>
-                            <?php if (!empty($person['preferred_name']) && $person['preferred_name'] !== $person['Name']) : ?>
-                                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Name']) ?></p>
+                            <h2 class="h5 text-center mb-0"><?= htmlspecialchars(displayName($person)) ?></h2>
+                            <?php if (!empty($person['Title'])) : ?>
+                                <p class="text-center text-body-secondary mb-0"><?= htmlspecialchars($person['Title']) ?></p>
                             <?php endif; ?>
-                            <?php if (!empty($person['Pronouns'])) : ?>
-                                <p class="text-center text-body-secondary small"><?= htmlspecialchars($person['Pronouns']) ?></p>
+                            <?php if (!empty($person['Pronouns']) && $person['Pronouns'] !== 'Unspecified') : ?>
+                                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Pronouns']) ?></p>
                             <?php endif; ?>
 
                             <hr>
