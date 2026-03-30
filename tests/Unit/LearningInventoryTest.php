@@ -542,4 +542,132 @@ class LearningInventoryTest extends TestCase
     {
         $this->assertTrue(defined('LEARNING_INVENTORY_TRASH_ROOT'));
     }
+
+    // --- Multi-source tests ---
+
+    public function testFilesDefaultToLearningSource(): void
+    {
+        $this->insertFile(['full_path' => 'E:\\Learning\\test.txt', 'name' => 'test.txt']);
+        $row = $this->db->query("SELECT source FROM files WHERE name = 'test.txt'")->fetch();
+        $this->assertEquals('learning', $row['source']);
+    }
+
+    public function testFilesCanBeInsertedWithPublicSource(): void
+    {
+        $this->db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, source)
+            VALUES (?, ?, ?, ?, ?, ?)")
+            ->execute(['E:\\NonSSO\\course\\index.html', 'E:\\NonSSO\\course', 'index.html', '.html', 1024, 'public']);
+
+        $row = $this->db->query("SELECT source, name FROM files WHERE source = 'public'")->fetch();
+        $this->assertNotFalse($row);
+        $this->assertEquals('index.html', $row['name']);
+    }
+
+    public function testSourceFilterIsolatesFiles(): void
+    {
+        $this->insertFile(['full_path' => 'E:\\Learning\\a.txt', 'name' => 'a.txt']);
+        $this->db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, source)
+            VALUES (?, ?, ?, ?, ?, ?)")
+            ->execute(['E:\\NonSSO\\b.txt', 'E:\\NonSSO', 'b.txt', '.txt', 500, 'public']);
+
+        $learningCount = (int) $this->db->query("SELECT COUNT(*) FROM files WHERE source = 'learning'")->fetchColumn();
+        $publicCount = (int) $this->db->query("SELECT COUNT(*) FROM files WHERE source = 'public'")->fetchColumn();
+        $allCount = (int) $this->db->query("SELECT COUNT(*) FROM files")->fetchColumn();
+
+        $this->assertEquals(1, $learningCount);
+        $this->assertEquals(1, $publicCount);
+        $this->assertEquals(2, $allCount);
+    }
+
+    public function testSummaryTablesIncludeSourceDimension(): void
+    {
+        $this->insertFile([
+            'full_path' => 'E:\\Learning\\doc.pdf',
+            'name' => 'doc.pdf',
+            'extension' => '.pdf',
+            'size_bytes' => 1000,
+            'root_folder' => 'Courses',
+        ]);
+        $this->db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, root_folder, source, modified_at, accessed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute(['E:\\NonSSO\\page.html', 'E:\\NonSSO', 'page.html', '.html', 2000, 'site', 'public', '2025-06-15', '2025-06-15']);
+
+        // Rebuild summaries (same logic as migration)
+        $this->db->exec("DELETE FROM summary_by_extension");
+        $this->db->exec("INSERT INTO summary_by_extension (source, extension, file_count, total_size_bytes)
+            SELECT source, COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, extension");
+
+        $this->db->exec("DELETE FROM summary_by_folder");
+        $this->db->exec("INSERT INTO summary_by_folder (source, root_folder, file_count, total_size_bytes)
+            SELECT source, root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY source, root_folder");
+
+        // Verify source isolation in summaries
+        $learningExt = $this->db->query("SELECT * FROM summary_by_extension WHERE source = 'learning'")->fetchAll();
+        $publicExt = $this->db->query("SELECT * FROM summary_by_extension WHERE source = 'public'")->fetchAll();
+        $this->assertCount(1, $learningExt);
+        $this->assertCount(1, $publicExt);
+        $this->assertEquals('.pdf', $learningExt[0]['extension']);
+        $this->assertEquals('.html', $publicExt[0]['extension']);
+
+        $learningFolder = $this->db->query("SELECT * FROM summary_by_folder WHERE source = 'learning'")->fetchAll();
+        $publicFolder = $this->db->query("SELECT * FROM summary_by_folder WHERE source = 'public'")->fetchAll();
+        $this->assertCount(1, $learningFolder);
+        $this->assertCount(1, $publicFolder);
+        $this->assertEquals('Courses', $learningFolder[0]['root_folder']);
+        $this->assertEquals('site', $publicFolder[0]['root_folder']);
+    }
+
+    public function testScanRunsRecordSource(): void
+    {
+        $this->db->exec("INSERT INTO scan_runs (started_at, completed_at, scan_type, files_scanned, source)
+            VALUES ('2025-01-01', '2025-01-01', 'full', 100, 'learning')");
+        $this->db->exec("INSERT INTO scan_runs (started_at, completed_at, scan_type, files_scanned, source)
+            VALUES ('2025-01-02', '2025-01-02', 'full', 50, 'public')");
+
+        $runs = $this->db->query("SELECT source, files_scanned FROM scan_runs ORDER BY started_at")->fetchAll();
+        $this->assertCount(2, $runs);
+        $this->assertEquals('learning', $runs[0]['source']);
+        $this->assertEquals('public', $runs[1]['source']);
+    }
+
+    public function testDeletionQueueIncludesSource(): void
+    {
+        $this->insertFile(['full_path' => 'E:\\Learning\\old.swf', 'name' => 'old.swf']);
+        $fileId = (int) $this->db->lastInsertId();
+
+        $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, status, reason, flagged_by, source)
+            VALUES (?, ?, ?, 'pending', 'dead tech', 'testuser', 'learning')")
+            ->execute([$fileId, 'E:\\Learning\\old.swf', 1024]);
+
+        $row = $this->db->query("SELECT source FROM deletion_queue WHERE file_id = {$fileId}")->fetch();
+        $this->assertEquals('learning', $row['source']);
+    }
+
+    public function testOrphanRemovalScopedToSource(): void
+    {
+        // Insert files in two different sources
+        $this->insertFile(['full_path' => 'E:\\Learning\\old.txt', 'name' => 'old.txt']);
+        $this->db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, source, last_scanned_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)")
+            ->execute(['E:\\NonSSO\\old.html', 'E:\\NonSSO', 'old.html', '.html', 100, 'public', '2020-01-01 00:00:00']);
+
+        // Set learning file to old scan timestamp
+        $this->db->exec("UPDATE files SET last_scanned_at = '2020-01-01 00:00:00' WHERE source = 'learning'");
+
+        // Orphan removal scoped to 'learning' source only
+        $this->db->prepare("DELETE FROM files WHERE source = ? AND last_scanned_at < ? AND queue_status IS NULL")
+            ->execute(['learning', '2026-01-01 00:00:00']);
+
+        $remaining = $this->db->query("SELECT source, name FROM files ORDER BY source")->fetchAll();
+        $this->assertCount(1, $remaining);
+        $this->assertEquals('public', $remaining[0]['source']);
+        $this->assertEquals('old.html', $remaining[0]['name']);
+    }
+
+    public function testGetContentInventorySourceKeys(): void
+    {
+        $keys = getContentInventorySourceKeys();
+        $this->assertContains('learning', $keys);
+        $this->assertContains('public', $keys);
+    }
 }
