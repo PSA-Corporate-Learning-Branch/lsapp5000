@@ -247,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ->execute([$courseId, $oldRole, $oldIdir]);
                 }
                 if ($newIdir) {
-                    $db->prepare("INSERT INTO courses_people (CourseID, Role, IDIR, Date) VALUES (?, ?, ?, date('now'))")
+                    $db->prepare("INSERT OR REPLACE INTO courses_people (CourseID, Role, IDIR, Date) VALUES (?, ?, ?, date('now'))")
                         ->execute([$courseId, $role, $newIdir]);
                 }
             }
