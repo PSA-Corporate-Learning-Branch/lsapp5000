@@ -142,7 +142,17 @@ $db->exec("INSERT INTO courses (CourseID, Status, CourseName, CourseShort, Cours
     VALUES ('COURSE002', 'Active', 'Leadership Essentials', 'Lead Essentials', 'Core leadership skills for new and aspiring people leaders in the public service.', 'No', 13, 4, 3, 8, 25)");
 $db->exec("INSERT INTO courses (CourseID, Status, CourseName, CourseShort, CourseDescription, Featured, topic_id, audience_id, delivery_method_id, MinEnroll, MaxEnroll)
     VALUES ('COURSE003', 'Active', 'Indigenous Cultural Safety', 'ICS', 'Building cultural safety and humility in the workplace through understanding of Indigenous history and perspectives.', 'Yes', 10, 1, 1, 12, 35)");
+// Open Access test course (for axe/lighthouse audit of /openaccess/ pages)
+$db->exec("INSERT INTO courses (CourseID, Status, CourseName, CourseShort, CourseDescription, OpenAccessOptin, topic_id, audience_id, delivery_method_id, MinEnroll, MaxEnroll)
+    VALUES ('OA-TEST', 'Active', 'Open Access Test Course', 'Test OA', 'A test course for Open Access accessibility auditing.', 'Yes', 1, 1, 1, 5, 30)");
 echo "  Created sample courses\n";
+
+// Open Access code (for /openaccess/ page to authenticate against)
+$db->exec("INSERT INTO app_settings (key, value) VALUES ('open_access_code', 'testcode')");
+$db->exec("INSERT INTO app_settings (key, value) VALUES ('open_access_code_created', '2025-01-01 00:00:00')");
+$db->exec("INSERT INTO app_settings (key, value) VALUES ('open_access_code_created_by', 'lighthouse-user')");
+$db->exec("INSERT INTO app_settings (key, value) VALUES ('open_access_code_history', '[]')");
+echo "  Seeded open access code in app_settings\n";
 
 // Create classes (upcoming)
 $futureDate1 = date('Y-m-d', strtotime('+14 days'));

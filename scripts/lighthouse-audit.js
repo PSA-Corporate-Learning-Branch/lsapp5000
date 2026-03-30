@@ -94,6 +94,12 @@ const PAGES = [
     { path: '/queries/', name: 'Saved Queries List' },
     { path: '/queries/create.php', name: 'Saved Query Create' },
 
+    // Open Access Code Manager (admin)
+    { path: '/open-access-code-manager.php', name: 'Open Access Code Manager' },
+
+    // Open Access public page (served at /openaccess/, no auth)
+    { path: '/?course=test-oa&accesscode=testcode', name: 'Open Access Course Page', basePath: '/openaccess' },
+
     // Resource Review system (served at /resource-review/, not /lsapp/)
     { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
     { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },

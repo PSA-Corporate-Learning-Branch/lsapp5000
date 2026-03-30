@@ -28,6 +28,7 @@ if (!getenv('LSAPP_ENCRYPTION_KEY')) {
 $appBasePath = '/lsapp';
 $hubBasePath = '/learninghub';
 $reviewBasePath = '/resource-review';
+$openAccessBasePath = '/openaccess';
 
 // Parse the request
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -60,6 +61,14 @@ if ($path === $appBasePath) {
     $activeBasePath = $reviewBasePath;
     $filePath = substr($path, strlen($reviewBasePath));
     $documentRoot = __DIR__ . '/resource-review';
+} elseif ($path === $openAccessBasePath) {
+    header('Location: ' . $openAccessBasePath . '/');
+    return true;
+} elseif (strpos($path, $openAccessBasePath . '/') === 0) {
+    // /openaccess/* requests — public-facing, code-gated (no IDIR auth)
+    $activeBasePath = $openAccessBasePath;
+    $filePath = substr($path, strlen($openAccessBasePath));
+    $documentRoot = __DIR__ . '/openaccess';
 } elseif ($path === '/') {
     // Redirect root to /lsapp/
     header('Location: ' . $appBasePath . '/');
