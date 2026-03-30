@@ -63,6 +63,10 @@ $stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) a
 $stmt->execute($sourceParams);
 $staleTotals = $stmt->fetch();
 
+$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE accessed_at < '2020-01-01' $sourceAnd");
+$stmt->execute($sourceParams);
+$staleAccessTotals = $stmt->fetch();
+
 // Last scan
 $stmt = $liDb->prepare("SELECT * FROM scan_runs " . ($source !== '' ? "WHERE source = :source " : "") . "ORDER BY started_at DESC LIMIT 1");
 $stmt->execute($sourceParams);
@@ -73,7 +77,7 @@ if ($source !== '') {
     $stmt = $liDb->prepare("SELECT root_folder, file_count, total_size_bytes FROM summary_by_folder WHERE source = :source ORDER BY total_size_bytes DESC");
     $stmt->execute($sourceParams);
 } else {
-    $stmt = $liDb->prepare("SELECT root_folder, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_folder GROUP BY root_folder ORDER BY total_size_bytes DESC");
+    $stmt = $liDb->prepare("SELECT source, root_folder, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_folder GROUP BY source, root_folder ORDER BY total_size_bytes DESC");
     $stmt->execute();
 }
 $folders = $stmt->fetchAll();
@@ -84,7 +88,7 @@ if ($source !== '') {
     $stmt = $liDb->prepare("SELECT extension, file_count, total_size_bytes FROM summary_by_extension WHERE source = :source ORDER BY total_size_bytes DESC LIMIT 20");
     $stmt->execute($sourceParams);
 } else {
-    $stmt = $liDb->prepare("SELECT extension, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_extension GROUP BY extension ORDER BY total_size_bytes DESC LIMIT 20");
+    $stmt = $liDb->prepare("SELECT source, extension, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_extension GROUP BY source, extension ORDER BY total_size_bytes DESC LIMIT 20");
     $stmt->execute();
 }
 $extensions = $stmt->fetchAll();
@@ -234,9 +238,46 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
+            <!-- About -->
+            <details class="mt-3">
+                <summary class="btn btn-sm btn-outline-secondary">About this dashboard</summary>
+                <div class="card card-body mt-2">
+                    <p>
+                        This dashboard tracks the contents of the production web server's static file folders &mdash;
+                        hundreds of thousands of files accumulated over more than a decade. It helps identify what's
+                        still in use, what's outdated (like Flash content), and what can safely be removed to prepare
+                        for the server migration to OpenShift.
+                    </p>
+                    <p class="fw-semibold mb-2">How the cleanup process works:</p>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <span class="badge text-bg-secondary px-3 py-2">1. Scan</span>
+                        <i class="bi bi-arrow-right text-body-secondary" aria-hidden="true"></i>
+                        <span class="badge text-bg-primary px-3 py-2">2. Flag</span>
+                        <i class="bi bi-arrow-right text-body-secondary" aria-hidden="true"></i>
+                        <span class="badge text-bg-warning px-3 py-2">3. Review</span>
+                        <i class="bi bi-arrow-right text-body-secondary" aria-hidden="true"></i>
+                        <span class="badge text-bg-info px-3 py-2">4. Trash</span>
+                        <i class="bi bi-arrow-right text-body-secondary" aria-hidden="true"></i>
+                        <span class="badge text-bg-danger px-3 py-2">5. Purge</span>
+                    </div>
+                    <ol class="mb-3">
+                        <li><strong>Scan</strong> &mdash; A nightly scanner reads the file system and records every file's name, size, type, and dates into a database.</li>
+                        <li><strong>Flag</strong> &mdash; Using the file browser, you select files or entire folders and flag them for deletion with a reason.</li>
+                        <li><strong>Review</strong> &mdash; A reviewer approves or rejects each flagged batch on the Deletion Queue page. Nothing is touched until approved.</li>
+                        <li><strong>Trash</strong> &mdash; Approved files are moved to a dated trash folder (not deleted). They can be restored by reversing the move.</li>
+                        <li><strong>Purge</strong> &mdash; After 30 days in trash, files are permanently deleted and removed from the database.</li>
+                    </ol>
+                    <p class="mb-0 small text-body-secondary">
+                        <a href="https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/docs/content-inventory.md" class="text-body-secondary">
+                            <i class="bi bi-github me-1" aria-hidden="true"></i>Full documentation on GitHub
+                        </a>
+                    </p>
+                </div>
+            </details>
+
             <!-- Summary Cards -->
-            <div class="row g-3 mt-3">
-                <div class="col-md-3">
+            <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mt-3">
+                <div class="col">
                     <div class="card h-100">
                         <div class="card-body text-center">
                             <div class="fs-3 fw-bold"><?= number_format($totals['files']) ?></div>
@@ -245,7 +286,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                 </div>
-                <div class="col-md-3">
+                <div class="col">
                     <div class="card h-100 border-warning">
                         <div class="card-body text-center">
                             <div class="fs-3 fw-bold text-warning-emphasis"><?= number_format($deadTechTotals['files']) ?></div>
@@ -254,7 +295,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                 </div>
-                <div class="col-md-3">
+                <div class="col">
                     <div class="card h-100">
                         <div class="card-body text-center">
                             <div class="fs-3 fw-bold"><?= number_format($junkTotals['files']) ?></div>
@@ -263,12 +304,21 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                 </div>
-                <div class="col-md-3">
+                <div class="col">
                     <div class="card h-100 border-info">
                         <div class="card-body text-center">
                             <div class="fs-3 fw-bold text-info-emphasis"><?= number_format($staleTotals['files']) ?></div>
                             <div class="small text-body-secondary">Not Modified Since 2020</div>
                             <div class="fs-6 text-body-secondary"><?= formatSizeHuman($staleTotals['bytes']) ?></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="card h-100 border-info">
+                        <div class="card-body text-center">
+                            <div class="fs-3 fw-bold text-info-emphasis"><?= number_format($staleAccessTotals['files']) ?></div>
+                            <div class="small text-body-secondary">Not Accessed Since 2020</div>
+                            <div class="fs-6 text-body-secondary"><?= formatSizeHuman($staleAccessTotals['bytes']) ?></div>
                         </div>
                     </div>
                 </div>
@@ -284,7 +334,10 @@ include __DIR__ . '/../includes/header.php';
                         <table class="table table-sm table-hover align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th class="ps-3">Folder</th>
+                                    <?php if ($source === '') :
+                                        ?><th class="ps-3">Source</th><?php
+                                    endif; ?>
+                                    <th class="<?= $source !== '' ? 'ps-3' : '' ?>">Folder</th>
                                     <th class="text-end">Files</th>
                                     <th class="text-end">Size</th>
                                     <th style="width: 30%;">% of Total</th>
@@ -296,8 +349,15 @@ include __DIR__ . '/../includes/header.php';
                                     $barPct = $maxFolderSize > 0 ? ($folder['total_size_bytes'] / $maxFolderSize) * 100 : 0;
                                     ?>
                                 <tr>
+                                    <?php if ($source === '') :
+                                        $srcCfg = getContentInventorySource($folder['source']);
+                                        ?>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($folder['root_folder']) ?><?= $sourceExtra ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/?source=<?= urlencode($folder['source']) ?>" class="text-decoration-none small"><?= htmlspecialchars($srcCfg['label'] ?? $folder['source']) ?></a>
+                                    </td>
+                                    <?php endif; ?>
+                                    <td class="<?= $source !== '' ? 'ps-3' : '' ?>">
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($folder['root_folder']) ?>&source=<?= urlencode($source !== '' ? $source : $folder['source']) ?>" class="text-decoration-none">
                                             <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($folder['root_folder']) ?>
                                         </a>
                                     </td>
@@ -325,7 +385,10 @@ include __DIR__ . '/../includes/header.php';
                         <table class="table table-sm table-hover align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th class="ps-3">Extension</th>
+                                    <?php if ($source === '') :
+                                        ?><th class="ps-3">Source</th><?php
+                                    endif; ?>
+                                    <th class="<?= $source !== '' ? 'ps-3' : '' ?>">Extension</th>
                                     <th class="text-end">Files</th>
                                     <th class="text-end">Size</th>
                                     <th style="width: 30%;">% of Total</th>
@@ -338,8 +401,15 @@ include __DIR__ . '/../includes/header.php';
                                     $isDeadTech = in_array($ext['extension'], ['.swf', '.flv', '.fla', '.dcr', '.dir']);
                                     ?>
                                 <tr>
+                                    <?php if ($source === '') :
+                                        $extSrcCfg = getContentInventorySource($ext['source']);
+                                        ?>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/content-inventory/files.php?extension=<?= urlencode($ext['extension']) ?><?= $sourceExtra ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/?source=<?= urlencode($ext['source']) ?>" class="text-decoration-none small"><?= htmlspecialchars($extSrcCfg['label'] ?? $ext['source']) ?></a>
+                                    </td>
+                                    <?php endif; ?>
+                                    <td class="<?= $source !== '' ? 'ps-3' : '' ?>">
+                                        <a href="<?= $base ?>/content-inventory/files.php?extension=<?= urlencode($ext['extension']) ?>&source=<?= urlencode($source !== '' ? $source : $ext['source']) ?>" class="text-decoration-none">
                                             <code><?= htmlspecialchars($ext['extension']) ?></code>
                                         </a>
                                         <?php if ($isDeadTech) : ?>
