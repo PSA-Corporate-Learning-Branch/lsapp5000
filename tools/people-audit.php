@@ -161,7 +161,7 @@ foreach ($people as $i => $person) {
 
     // Resolve team assignment from branch
     $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $person['Role'] ?? null) : null;
-    $resolvedStatus = resolveStatusFromTitle($apiTitle, $person['Status'] ?? 'Active');
+    $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
     // Compare and detect changes
     $changes = [];
@@ -198,14 +198,14 @@ foreach ($people as $i => $person) {
     if ($resolvedRole && $resolvedRole !== ($person['Role'] ?? '')) {
         $changes['Role'] = ['old' => $person['Role'], 'new' => $resolvedRole];
     }
-    if ($resolvedStatus !== ($person['Status'] ?? 'Active')) {
-        $changes['Status'] = ['old' => $person['Status'], 'new' => $resolvedStatus];
+    if ($emplStatus['status'] !== ($person['Status'] ?? 'Active')) {
+        $changes['Status'] = ['old' => $person['Status'], 'new' => $emplStatus['status']];
     }
 
-    // Clear any previous flag since the API returned data
-    $flag = null;
+    // Use EMPL_STATUS-derived flag (null if clean, or e.g. "empl_status_T")
+    $flag = $emplStatus['flag'];
 
-    if (!empty($changes)) {
+    if (!empty($changes) || $flag !== null) {
         if (!$dryRun) {
             $updateFields->execute([
                 ':idir' => $idir,
@@ -214,7 +214,7 @@ foreach ($people as $i => $person) {
                 ':last_name' => $apiLastName ?: $person['last_name'],
                 ':email' => $apiEmail ?: $person['Email'],
                 ':title' => $apiTitle ?: $person['Title'],
-                ':status' => $resolvedStatus,
+                ':status' => $emplStatus['status'],
                 ':l1_program' => $apiL1Program ?: $person['level1_program'],
                 ':l2_division' => $apiL2Division ?: $person['level2_division'],
                 ':branch' => $apiBranch ?: $person['level3_branch'],

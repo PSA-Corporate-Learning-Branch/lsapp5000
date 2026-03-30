@@ -294,24 +294,21 @@ function extractEmail(array $record): string
 }
 
 /**
- * Resolve the status for a person based on their API title.
+ * Resolve status and audit flag from the API EMPL_STATUS field.
  *
- * Titles beginning with "[On Hold]" indicate the person is on hold.
+ * A = Active, P = On Hold (paid leave, secondment, etc.).
+ * Any other value is flagged for review.
  *
- * @param string $apiTitle The position_title from the API
- * @param string $currentStatus The person's current status
- * @return string The resolved status
+ * @param string $emplStatus The EMPL_STATUS value from the demographic API
+ * @return array{status: string, flag: string|null} Resolved status and optional audit flag
  */
-function resolveStatusFromTitle(string $apiTitle, string $currentStatus): string
+function resolveEmplStatus(string $emplStatus): array
 {
-    if (str_starts_with($apiTitle, '[On Hold]')) {
-        return 'On Hold';
-    }
-    // If they were On Hold but the prefix is gone, restore to Active
-    if ($currentStatus === 'On Hold') {
-        return 'Active';
-    }
-    return $currentStatus;
+    return match ($emplStatus) {
+        'A' => ['status' => 'Active', 'flag' => null],
+        'P' => ['status' => 'On Hold', 'flag' => null],
+        default => ['status' => 'Active', 'flag' => 'empl_status_' . $emplStatus],
+    };
 }
 
 /**

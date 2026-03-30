@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jobcode_desc = COALESCE(NULLIF(:jobcode, ''), jobcode_desc),
                 GUID = COALESCE(NULLIF(:guid, ''), GUID),
                 Role = COALESCE(:role, Role),
-                last_audited_at = datetime('now'), audit_flag = NULL
+                last_audited_at = datetime('now'), audit_flag = :flag
             WHERE IDIR = :idir
         ");
         $updateAuditOnlyStmt = $db->prepare("
@@ -84,20 +84,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $apiJobcode = $record['jobcode_desc'] ?? '';
                 $apiGuid = $record['GUID'] ?? '';
                 $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $p['Role'] ?? null) : null;
-                $resolvedStatus = resolveStatusFromTitle($apiTitle, $p['Status'] ?? 'Active');
+                $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
                 $hasChanges = ($apiName && $apiName !== ($p['Name'] ?? ''))
                     || ($apiFirstName && $apiFirstName !== ($p['first_name'] ?? ''))
                     || ($apiLastName && $apiLastName !== ($p['last_name'] ?? ''))
                     || ($apiEmail && $apiEmail !== ($p['Email'] ?? ''))
                     || ($apiTitle && $apiTitle !== ($p['Title'] ?? ''))
-                    || ($resolvedStatus !== ($p['Status'] ?? 'Active'))
+                    || ($emplStatus['status'] !== ($p['Status'] ?? 'Active'))
                     || ($apiL1Program && $apiL1Program !== ($p['level1_program'] ?? ''))
                     || ($apiL2Division && $apiL2Division !== ($p['level2_division'] ?? ''))
                     || ($apiBranch && $apiBranch !== ($p['level3_branch'] ?? ''))
                     || ($apiJobcode && $apiJobcode !== ($p['jobcode_desc'] ?? ''))
                     || ($apiGuid && $apiGuid !== ($p['GUID'] ?? ''))
-                    || ($resolvedRole && $resolvedRole !== ($p['Role'] ?? ''));
+                    || ($resolvedRole && $resolvedRole !== ($p['Role'] ?? ''))
+                    || ($emplStatus['flag'] !== null);
 
                 if ($hasChanges) {
                     $updateFieldsStmt->execute([
@@ -107,13 +108,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':last_name' => $apiLastName,
                         ':email' => $apiEmail,
                         ':title' => $apiTitle,
-                        ':status' => $resolvedStatus,
+                        ':status' => $emplStatus['status'],
                         ':l1_program' => $apiL1Program,
                         ':l2_division' => $apiL2Division,
                         ':branch' => $apiBranch,
                         ':jobcode' => $apiJobcode,
                         ':guid' => $apiGuid,
                         ':role' => $resolvedRole,
+                        ':flag' => $emplStatus['flag'],
                     ]);
                     $updatedNames[] = $p['Name'] ?? $p['IDIR'];
                     $auditUpdated++;

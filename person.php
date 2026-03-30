@@ -41,13 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiJobcode = $record['jobcode_desc'] ?? '';
         $apiGuid = $record['GUID'] ?? '';
 
-        // Look up current Role and Status for sub-team and on-hold preservation
-        $currentRow = $db->prepare("SELECT Role, Status FROM people WHERE IDIR = ?");
+        // Look up current Role for sub-team preservation
+        $currentRow = $db->prepare("SELECT Role FROM people WHERE IDIR = ?");
         $currentRow->execute([$idir]);
-        $existing = $currentRow->fetch(PDO::FETCH_ASSOC);
+        $existingRole = $currentRow->fetchColumn();
 
-        $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $existing['Role'] ?? null) : null;
-        $resolvedStatus = resolveStatusFromTitle($apiTitle, $existing['Status'] ?? 'Active');
+        $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $existingRole ?: null) : null;
+        $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
         $stmt = $db->prepare("
             UPDATE people
@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
                 GUID = COALESCE(NULLIF(:guid, ''), GUID),
                 Role = COALESCE(:role, Role),
                 last_audited_at = datetime('now'),
-                audit_flag = NULL
+                audit_flag = :flag
             WHERE IDIR = :idir
         ");
         $stmt->execute([
@@ -74,13 +74,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
             ':last_name' => $apiLastName,
             ':email' => $apiEmail,
             ':title' => $apiTitle,
-            ':status' => $resolvedStatus,
+            ':status' => $emplStatus['status'],
             ':l1_program' => $apiL1Program,
             ':l2_division' => $apiL2Division,
             ':branch' => $apiBranch,
             ':jobcode' => $apiJobcode,
             ':guid' => $apiGuid,
             ':role' => $resolvedRole,
+            ':flag' => $emplStatus['flag'],
         ]);
 
         $auditMessage = 'Profile refreshed from employee directory.';
