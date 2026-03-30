@@ -159,10 +159,11 @@ $orderBy = match ($sortOrder) {
     default => 't.display_order ASC, t.name ASC'
 };
 
+// Count active courses only (matches the default filter on courses.php)
 // Platforms join on name (courses.Platform stores the display name), others join on id
 $courseCountExpr = $activeTab === 'platforms'
-    ? "(SELECT COUNT(*) FROM courses c WHERE c.Platform = t.name)"
-    : "(SELECT COUNT(*) FROM courses c WHERE c.{$fkColumn} = t.id)";
+    ? "(SELECT COUNT(*) FROM courses c WHERE c.Platform = t.name AND c.Status = 'Active')"
+    : "(SELECT COUNT(*) FROM courses c WHERE c.{$fkColumn} = t.id AND c.Status = 'Active')";
 
 $query = "
     SELECT t.*,
