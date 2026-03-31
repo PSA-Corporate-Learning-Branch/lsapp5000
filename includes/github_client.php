@@ -235,6 +235,74 @@ function closeGitHubIssue(string $owner, string $repo, int $issueNumber): bool
 }
 
 /**
+ * Get the contents of a directory in a GitHub repository (cached, 1 hour TTL).
+ *
+ * @param string $owner Repository owner
+ * @param string $repo  Repository name
+ * @param string $path  Directory path (e.g. 'docs')
+ * @return array|null Array of file entries or null on failure
+ */
+function getCachedRepoContents(string $owner, string $repo, string $path): ?array
+{
+    $cacheDir = STORAGE_DIR . 'cache' . DIRECTORY_SEPARATOR . 'github' . DIRECTORY_SEPARATOR;
+    $cacheFile = $cacheDir . preg_replace('/[^a-zA-Z0-9._-]/', '_', "$owner-$repo-contents-$path") . '.json';
+
+    if (file_exists($cacheFile) && (time() - filemtime($cacheFile)) < 3600) {
+        $cached = json_decode(file_get_contents($cacheFile), true);
+        if ($cached !== null) {
+            return $cached;
+        }
+    }
+
+    $data = githubApiRequest('/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/contents/' . $path);
+    if (!$data || !is_array($data)) {
+        return null;
+    }
+
+    if (!is_dir($cacheDir)) {
+        mkdir($cacheDir, 0755, true);
+    }
+    file_put_contents($cacheFile, json_encode($data));
+
+    return $data;
+}
+
+/**
+ * Get a single file's raw content from a GitHub repository (cached, 1 hour TTL).
+ *
+ * @param string $owner Repository owner
+ * @param string $repo  Repository name
+ * @param string $path  File path (e.g. 'docs/README.md')
+ * @return string|null File content or null on failure
+ */
+function getCachedRepoFile(string $owner, string $repo, string $path): ?string
+{
+    $cacheDir = STORAGE_DIR . 'cache' . DIRECTORY_SEPARATOR . 'github' . DIRECTORY_SEPARATOR;
+    $cacheFile = $cacheDir . preg_replace('/[^a-zA-Z0-9._-]/', '_', "$owner-$repo-file-$path") . '.txt';
+
+    if (file_exists($cacheFile) && (time() - filemtime($cacheFile)) < 3600) {
+        return file_get_contents($cacheFile);
+    }
+
+    $data = githubApiRequest('/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/contents/' . $path);
+    if (!$data || !isset($data['content'])) {
+        return null;
+    }
+
+    $content = base64_decode($data['content']);
+    if ($content === false) {
+        return null;
+    }
+
+    if (!is_dir($cacheDir)) {
+        mkdir($cacheDir, 0755, true);
+    }
+    file_put_contents($cacheFile, $content);
+
+    return $content;
+}
+
+/**
  * Test the GitHub API connection by fetching org info.
  *
  * @return array ['success' => bool, 'message' => string]

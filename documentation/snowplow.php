@@ -1,13 +1,13 @@
 <?php
-require_once __DIR__ . '/includes/auth.php';
-require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
 
 requireAuth();
 
 $base = APP_BASE_PATH;
 
 $page_title = 'Snowplow (GDX) Analytics';
-include 'includes/header.php';
+include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container-fluid mt-4">
@@ -106,4 +106,4 @@ window.snowplow('trackPageView');
     </div>
 </div>
 
-<?php include 'includes/footer.php'; ?>
+<?php include __DIR__ . '/../includes/footer.php'; ?>

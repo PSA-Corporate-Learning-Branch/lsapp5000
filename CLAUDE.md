@@ -81,9 +81,10 @@ The application follows a traditional PHP architecture with direct database quer
    - `onboarding.php`: New user onboarding and access request flow
    - `requests.php`: Service requests routing (course changes, class bulk insert)
    - `bythenumbers.php`: Presentation-style analytics dashboard with scroll-snap slides
-   - `kepler.php`: Kepler server access info and designee management
-   - `snowplow.php`: Snowplow/GDX Analytics information page
-   - `video-embedding-guide.php`: Help page for embedding videos
+   - `documentation/`: Documentation hub (index, guides, reference)
+   - `documentation/kepler.php`: Kepler server access info and designee management
+   - `documentation/snowplow.php`: Snowplow/GDX Analytics information page
+   - `documentation/video-embedding-guide.php`: Help page for embedding videos
 8. **Sub-Applications** (standalone directories with own auth/header/footer):
    - `resource-review/`: Learning resource alignment reviews against BCPS learning principles
    - `learninghub/`: Partner portal for LearningHUB course management

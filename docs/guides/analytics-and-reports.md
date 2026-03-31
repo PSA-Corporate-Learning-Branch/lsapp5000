@@ -99,7 +99,7 @@ Each term in the word clouds is a link that navigates to the course catalog pre-
 
 ## Kepler Server
 
-The Kepler page at `/kepler.php` provides reference information for the production KEPLER Windows server. This is an informational page, not an interactive tool.
+The Kepler page at `/documentation/kepler.php` provides reference information for the production KEPLER Windows server. This is an informational page, not an interactive tool.
 
 The page shows:
 
@@ -113,7 +113,7 @@ This page is useful for quickly checking who has access to the production server
 
 ## Snowplow Analytics
 
-The Snowplow page at `/snowplow.php` documents the GDX Analytics integration for tracking user behaviour on the LearningHUB website.
+The Snowplow page at `/documentation/snowplow.php` documents the GDX Analytics integration for tracking user behaviour on the LearningHUB website.
 
 The page covers:
 
@@ -126,7 +126,7 @@ This is a reference page for developers and content managers who need to impleme
 
 ## Video Embedding Guide
 
-The video embedding guide at `/video-embedding-guide.php` provides step-by-step instructions for hosting and embedding video content in courses.
+The video embedding guide at `/documentation/video-embedding-guide.php` provides step-by-step instructions for hosting and embedding video content in courses.
 
 The guide covers:
 

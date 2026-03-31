@@ -1,13 +1,13 @@
 <?php
-require_once __DIR__ . '/includes/auth.php';
-require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
 
 requireAuth();
 
 $base = APP_BASE_PATH;
 
 $page_title = 'Video Embedding Guide';
-include 'includes/header.php';
+include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container-fluid mt-4">
@@ -23,7 +23,7 @@ include 'includes/header.php';
 
             <h1 class="mb-4">Video Embedding Guide</h1>
 
-            <p>Our document server called "<a href="<?= $base ?>/kepler.php">Kepler</a>" is used to host video files.</p>
+            <p>Our document server called "<a href="<?= $base ?>/documentation/kepler.php">Kepler</a>" is used to host video files.</p>
             <p>Kepler is split into two partitions, one is IDIR protected, the other is open to the public:</p>
             <ul>
                 <li>IDIR-protected: <code>https://gww.bcpublicservice.gov.bc.ca/learning/</code></li>
@@ -152,4 +152,4 @@ include 'includes/header.php';
 })();
 </script>
 
-<?php include 'includes/footer.php'; ?>
+<?php include __DIR__ . '/../includes/footer.php'; ?>

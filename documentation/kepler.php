@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . '/includes/auth.php';
-require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
 
 requireAuth();
 
@@ -43,7 +43,7 @@ $userIdir = $authUser['IDIR'] ?? '';
 $userEmail = $authUser['Email'] ?? '';
 
 $page_title = 'Kepler Server Access';
-include 'includes/header.php';
+include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container-fluid mt-4">
@@ -188,4 +188,4 @@ The Corporate Learning Branch</textarea>
     </div>
 </div>
 
-<?php include 'includes/footer.php'; ?>
+<?php include __DIR__ . '/../includes/footer.php'; ?>

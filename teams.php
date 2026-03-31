@@ -37,6 +37,18 @@ foreach ($allPeople as $person) {
     }
 }
 
+// Get functions associated with teams
+$teamFunctionsStmt = $db->query("
+    SELECT ft.team_id, f.id, f.name, f.category
+    FROM functions_teams ft
+    JOIN functions f ON ft.function_id = f.id
+    ORDER BY f.category, f.name
+");
+$teamFunctions = [];
+foreach ($teamFunctionsStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    $teamFunctions[$row['team_id']][] = $row;
+}
+
 // Which teams to expand (from query params)
 $selectedTeams = $_GET['team'] ?? [];
 if (!is_array($selectedTeams)) {
@@ -138,13 +150,36 @@ include 'includes/header.php';
                 <!-- Teams -->
                 <?php foreach ($branchTeams as $team) :
                     $members = $teamMembers[$team['id']];
+                    $functions = $teamFunctions[$team['id']] ?? [];
                     $isOpen = $expandAll || in_array($team['id'], $selectedTeams);
                     ?>
                     <details class="mb-3" id="team-<?= htmlspecialchars($team['id']) ?>" <?= $isOpen ? 'open' : '' ?>>
                         <summary class="p-3 bg-body-tertiary-subtle rounded">
                             <span class="fs-5 text-primary-emphasis fw-semibold"><?= htmlspecialchars($team['name']) ?></span>
                             <span class="badge text-bg-secondary ms-2"><?= count($members) ?></span>
+                            <?php if (!empty($functions)) : ?>
+                                <span class="badge text-bg-primary-subtle text-primary-emphasis ms-1"><?= count($functions) ?> <?= count($functions) === 1 ? 'function' : 'functions' ?></span>
+                            <?php endif; ?>
                         </summary>
+
+                        <?php if (!empty($functions)) : ?>
+                            <?php
+                            $fnsByCategory = [];
+                            foreach ($functions as $fn) {
+                                $fnsByCategory[$fn['category']][] = $fn;
+                            }
+                            ?>
+                            <div class="mt-3 px-2">
+                                <?php foreach ($fnsByCategory as $cat => $fns) : ?>
+                                <div class="mb-2">
+                                    <span class="small fw-semibold text-body-secondary"><?= htmlspecialchars($cat) ?></span>
+                                    <?php foreach ($fns as $fn) : ?>
+                                        <a href="<?= $base ?>/function-map.php?id=<?= urlencode($fn['id']) ?>" class="badge bg-primary-subtle text-primary-emphasis text-decoration-none ms-1"><?= htmlspecialchars($fn['name']) ?></a>
+                                    <?php endforeach; ?>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
 
                         <?php if (empty($members)) : ?>
                             <p class="text-body-secondary mt-3 mb-0 ps-3">No active members in this team.</p>
