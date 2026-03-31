@@ -3,11 +3,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/email_service.php';
 
-requireAuth();
-if (!isSuperUser()) {
-    http_response_code(403);
-    exit('Access denied');
-}
+requireAuth(1);
 
 $base = APP_BASE_PATH;
 $slug = $_GET['slug'] ?? '';

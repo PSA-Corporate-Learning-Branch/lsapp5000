@@ -3,7 +3,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 
 // Require super user authentication to edit courses
-requireAuth(true);
+requireAuth(1);
 
 $courseId = $_GET['id'] ?? '';
 $success = false;

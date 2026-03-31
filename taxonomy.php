@@ -3,7 +3,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 
 // Superadmin only
-requireAuth(true);
+requireAuth(1);
 
 $base = APP_BASE_PATH;
 

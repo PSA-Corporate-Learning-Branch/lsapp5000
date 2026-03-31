@@ -3,7 +3,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/app_settings.php';
 
-requireAuth(true); // superadmin only
+requireAuth(1); // admin only
 requireCSRFToken();
 
 $base = APP_BASE_PATH;
