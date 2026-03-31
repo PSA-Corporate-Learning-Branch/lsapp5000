@@ -232,9 +232,32 @@ When composing, you can attach the results of a saved query as a CSV file:
 
 This is useful for attaching reports, data extracts, or distribution lists alongside a newsletter. See [Admin and Settings](admin-and-settings.md) for more on saved queries.
 
+#### Scheduling a Send
+
+Instead of sending immediately, you can schedule a newsletter for future delivery:
+
+1. Click **Schedule for later** to expand the scheduling options
+2. Set the **Send Date & Time** -- when the email should go out
+3. Optionally set a **Repeat** frequency (weekly, biweekly, monthly) with a day and time for recurring sends
+4. Click **Schedule Send**
+
+The campaign is created with a `scheduled` status and appears in the Incomplete Campaigns section with a clock icon and the scheduled date. Emails are not queued until the scheduled time -- the subscriber list and any attached saved query CSV are evaluated fresh when the schedule fires.
+
+**Recurring campaigns**: After each scheduled send completes, the system automatically creates the next campaign with the computed next date. The cycle continues until you manually cancel a future campaign.
+
+**Processing**: A cron job (`tools/process-scheduled-campaigns.php`) checks for due campaigns every 5-15 minutes. When a campaign is due, it queues the emails for processing by the existing queue processor. Two-step cron setup:
+
+```
+# Check for due scheduled campaigns
+*/15 * * * * cd /path/to/lsapp5000 && php tools/process-scheduled-campaigns.php >> storage/sync/logs/scheduled-campaigns.log 2>&1
+
+# Process queued emails (existing)
+* * * * * cd /path/to/lsapp5000 && php newsletters/process_email_queue.php >> storage/sync/logs/newsletter-queue.log 2>&1
+```
+
 #### Incomplete Campaigns
 
-If there are campaigns that were paused or interrupted before completion, they appear as a warning card on the compose page. You can navigate to the campaign monitor to resume them.
+If there are campaigns that were paused, interrupted, or scheduled for future delivery, they appear as a warning card on the compose page. Scheduled campaigns show the scheduled date; others show send progress. You can navigate to the campaign monitor to resume paused campaigns.
 
 ### Campaign Monitor
 

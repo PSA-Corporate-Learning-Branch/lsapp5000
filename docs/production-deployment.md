@@ -162,6 +162,7 @@ php tools/migrate_newsletter_db.php
 php tools/migrate_newsletter_templates.php
 php tools/migrate_newsletter_type.php
 php tools/migrate_newsletter_subscriber_audit.php
+php tools/migrate_scheduled_campaigns.php
 php tools/migrate_learning_inventory.php
 php tools/migrate_learning_inventory_deletion_queue.php
 php tools/migrate_content_inventory_source.php

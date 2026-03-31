@@ -340,6 +340,20 @@ The system sends templated email notifications via CHES (Common Hosted Email Ser
 
 **Configuration**: CHES credentials stored encrypted in `app_settings`. Configured via `settings/ches-email.php`. Email redirect for dev/testing via `config.local.php`.
 
+### Scheduled Newsletter Campaigns
+
+Newsletter sends can be scheduled for future delivery instead of sending immediately. When composing a newsletter, the "Schedule for later" option allows setting a date/time and optional recurrence (weekly, biweekly, monthly).
+
+**How it works**: Scheduled campaigns are stored in `email_campaigns` with `processing_status = 'scheduled'` and `scheduled_for` set. Emails are not queued until send time — the subscriber list and any attached saved query CSV are evaluated fresh when the schedule fires.
+
+**CLI tool** (`tools/process-scheduled-campaigns.php`): Checks for due campaigns, queues emails, then the existing `newsletters/process_email_queue.php` handles actual delivery. For recurring campaigns, automatically creates the next occurrence after processing.
+
+**Cron example**: `*/15 * * * * cd /path/to/lsapp5000 && php tools/process-scheduled-campaigns.php >> storage/sync/logs/scheduled-campaigns.log 2>&1`
+
+**Columns** (on `email_campaigns` in newsletters.db): `scheduled_for`, `schedule_frequency` (null/weekly/biweekly/monthly), `schedule_day`, `schedule_time`.
+
+**Migration**: `php tools/migrate_scheduled_campaigns.php`
+
 ### Newsletter Subscriber Audit
 
 Newsletter subscriber email addresses are periodically verified against the PSA demographic API to ensure they belong to active government employees. Only `@gov.bc.ca` addresses on type='newsletter' lists are audited; one-off email lists and non-government addresses are skipped.

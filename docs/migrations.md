@@ -61,6 +61,7 @@ These operate on their own SQLite databases, not the main one.
 | `migrate_newsletter_templates.php` | Adds newsletter email templates and feature images | `newsletters.db` |
 | `migrate_newsletter_type.php` | Adds `type` column to newsletters table | `newsletters.db` |
 | `migrate_newsletter_subscriber_audit.php` | Adds `last_audited_at` and `audit_flag` to subscriptions | `newsletters.db` |
+| `migrate_scheduled_campaigns.php` | Adds scheduling columns to email_campaigns (scheduled_for, frequency, day, time) | `newsletters.db` |
 | `migrate_learning_inventory.php` | Creates content inventory database (files, scan_runs, summaries) | `content_inventory.db` |
 | `migrate_learning_inventory_deletion_queue.php` | Adds `deletion_queue` table and `queue_status` column | `content_inventory.db` |
 

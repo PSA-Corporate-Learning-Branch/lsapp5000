@@ -125,6 +125,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message .= ' Attachment: ' . $attachmentFilename;
             }
             $messageType = 'success';
+        } elseif ($action === 'schedule') {
+            if (empty($activeSubscribers)) {
+                throw new Exception('No active subscribers found.');
+            }
+
+            $scheduledFor = trim($_POST['scheduled_for'] ?? '');
+            $scheduleFrequency = trim($_POST['schedule_frequency'] ?? '') ?: null;
+            $scheduleDay = isset($_POST['schedule_day']) && $_POST['schedule_day'] !== '' ? (int)$_POST['schedule_day'] : null;
+            $scheduleTime = trim($_POST['schedule_time'] ?? '08:00');
+
+            if (empty($scheduledFor)) {
+                throw new Exception('Scheduled date/time is required.');
+            }
+
+            $now = date('Y-m-d H:i:s');
+
+            $campStmt = $nlDb->prepare("
+                INSERT INTO email_campaigns (newsletter_id, subject, html_body, text_body, from_email, sent_to_count, processing_status, status, created_at, query_id, query_params_json, attachment_filename, attachment_csv, scheduled_for, schedule_frequency, schedule_day, schedule_time)
+                VALUES (?, ?, ?, ?, ?, ?, 'scheduled', 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $campStmt->execute([
+                $newsletterId, $subject, $htmlBody, $textBody, $fromEmail,
+                count($activeSubscribers), $now,
+                $attachQueryId ?: null,
+                $attachQueryId ? json_encode($aqParamValues ?? []) : null,
+                $attachmentFilename,
+                $attachmentCsv,
+                $scheduledFor,
+                $scheduleFrequency,
+                $scheduleDay,
+                $scheduleTime,
+            ]);
+
+            $scheduleLabel = date('M j, Y g:ia', strtotime($scheduledFor));
+            if ($scheduleFrequency) {
+                $scheduleLabel .= ' (recurring ' . $scheduleFrequency . ')';
+            }
+            $message = 'Campaign scheduled for ' . $scheduleLabel . ' to ' . count($activeSubscribers) . ' subscribers.';
+            $messageType = 'success';
         } elseif ($action === 'send') {
             if (empty($activeSubscribers)) {
                 throw new Exception('No active subscribers found.');
@@ -200,7 +239,7 @@ $incompleteStmt = $nlDb->prepare("
         (SELECT COUNT(*) FROM email_queue WHERE campaign_id = c.id AND status = 'sent') as sent_count,
         (SELECT COUNT(*) FROM email_queue WHERE campaign_id = c.id AND status = 'pending') as pending_count
     FROM email_campaigns c
-    WHERE c.newsletter_id = ? AND c.processing_status IN ('pending', 'processing', 'paused')
+    WHERE c.newsletter_id = ? AND c.processing_status IN ('pending', 'processing', 'paused', 'scheduled')
     ORDER BY c.created_at DESC
 ");
 $incompleteStmt->execute([$newsletterId]);
@@ -316,9 +355,24 @@ include __DIR__ . '/../includes/header.php';
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <div>
                         <strong><?= htmlspecialchars($c['subject']) ?></strong>
-                        <small class="text-body-secondary ms-2"><?= $c['sent_count'] ?>/<?= $c['total_count'] ?> sent</small>
+                        <?php if ($c['processing_status'] === 'scheduled') : ?>
+                            <small class="text-body-secondary ms-2">
+                                <i class="bi bi-clock me-1" aria-hidden="true"></i><?= date('M j, Y g:ia', strtotime($c['scheduled_for'])) ?>
+                                <?php if ($c['schedule_frequency']) : ?>
+                                    (<?= htmlspecialchars($c['schedule_frequency']) ?>)
+                                <?php endif; ?>
+                            </small>
+                        <?php else : ?>
+                            <small class="text-body-secondary ms-2"><?= $c['sent_count'] ?>/<?= $c['total_count'] ?> sent</small>
+                        <?php endif; ?>
                     </div>
-                    <span class="badge bg-warning text-dark"><?= ucfirst($c['processing_status']) ?></span>
+                    <?php
+                    $statusBg = match ($c['processing_status']) {
+                        'scheduled' => 'info',
+                        default => 'warning',
+                    };
+    ?>
+                    <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= ucfirst($c['processing_status']) ?></span>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -438,6 +492,51 @@ include __DIR__ . '/../includes/header.php';
                 </div>
                     <?php endif; ?>
                 <?php endif; ?>
+
+                <details class="mb-3">
+                    <summary class="btn btn-sm btn-outline-secondary"><i class="bi bi-clock me-1" aria-hidden="true"></i>Schedule for later</summary>
+                    <div class="border rounded p-3 mt-2">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label for="scheduled_for" class="form-label">Send Date &amp; Time</label>
+                                <input type="datetime-local" class="form-control form-control-sm" id="scheduled_for" name="scheduled_for">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="schedule_frequency" class="form-label">Repeat</label>
+                                <select class="form-select form-select-sm" id="schedule_frequency" name="schedule_frequency">
+                                    <option value="">One-time</option>
+                                    <option value="weekly">Weekly</option>
+                                    <option value="biweekly">Every 2 Weeks</option>
+                                    <option value="monthly">Monthly</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="schedule_day" class="form-label">Day</label>
+                                <select class="form-select form-select-sm" id="schedule_day" name="schedule_day">
+                                    <option value="">N/A</option>
+                                    <option value="0">Sun</option>
+                                    <option value="1">Mon</option>
+                                    <option value="2">Tue</option>
+                                    <option value="3">Wed</option>
+                                    <option value="4">Thu</option>
+                                    <option value="5">Fri</option>
+                                    <option value="6">Sat</option>
+                                </select>
+                                <div class="form-text">For weekly</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="schedule_time" class="form-label">Time</label>
+                                <input type="time" class="form-control form-control-sm" id="schedule_time" name="schedule_time" value="08:00">
+                                <div class="form-text">For recurring</div>
+                            </div>
+                        </div>
+                        <?php if ($subscriberCount > 0) : ?>
+                        <button type="submit" name="action" value="schedule" class="btn btn-warning mt-3">
+                            <i class="bi bi-clock" aria-hidden="true"></i> Schedule Send
+                        </button>
+                        <?php endif; ?>
+                    </div>
+                </details>
 
                 <div class="d-flex gap-2">
                     <button type="submit" name="action" value="preview" class="btn btn-primary">
