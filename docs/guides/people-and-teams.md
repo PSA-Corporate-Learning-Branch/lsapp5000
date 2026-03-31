@@ -39,11 +39,15 @@ The people table includes a sortable **Access** column showing each person's per
 
 The column is sortable, so you can quickly find all admins or supers. The header bar also shows a coloured badge next to the logged-in user's name: red for Super, amber for Admin, no badge for User.
 
+![People directory showing leadership split with access column and role badges](../screenshots/details/people-leadership-table.png)
+
 To change a person's access level, open their profile, click **Edit**, and set the **Access Level** dropdown. Only Super users can change permission levels.
 
 ### Batch Audit
 
 Admins and Supers see an **Audit Batch** button in the page header. Clicking it runs a rate-limited batch of the people audit process from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Application Settings](admin/settings.md) for more on audit configuration.
+
+![Audit Batch button in the people page header](../screenshots/details/people-audit-button.png)
 
 ## Person Profiles
 
@@ -54,6 +58,8 @@ Click a name in the directory to open their full profile.
 ![Person profile page with details and associated courses](../screenshots/person-view.png)
 
 The profile page shows:
+
+![Person profile card with photo, name, title, and team details](../screenshots/details/person-profile-card.png)
 
 - **Profile photo** (or coloured initials avatar) -- the colour is consistent per person
 - **Name, preferred name, and pronouns**
@@ -67,6 +73,8 @@ The profile page shows:
 - **Access level** -- User, Admin, or Super (badge displayed for Admin and Super)
 - **Last verified date** -- when their profile was last checked against the demographic API
 - **Audit flag** -- if the person was not found in the API, a warning badge is displayed
+
+![Person profile sidebar with actions and metadata](../screenshots/details/person-sidebar.png)
 
 ### Refreshing a Profile
 
@@ -126,6 +134,8 @@ Each team card shows:
 - Hovering an avatar shows the person's name and job title
 - Directors have a star indicator
 
+![Team card showing the Executive Director with prominent placement](../screenshots/details/teams-ed-card.png)
+
 Click a team card to see its full member list.
 
 ### Branch Mapping
@@ -180,6 +190,8 @@ The function map at `/function-map.php` assigns people to operational roles inde
 ![Function map showing categories and assigned people](../screenshots/function-map.png)
 
 Functions are grouped by category in the sidebar. Each function can have multiple people assigned. This is distinct from team membership -- a person on the Operations team might also be assigned to a Communications function.
+
+![Team functions display showing assigned people and roles](../screenshots/details/teams-functions.png)
 
 ### Working with Functions
 

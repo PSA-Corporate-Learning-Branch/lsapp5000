@@ -41,12 +41,15 @@ The course detail page includes:
 
 - **Course information** -- name, short name, status, description (with Markdown rendering), abstract, and prerequisites
 - **Categorization** -- topic, audience, delivery method
+![Delivery method, topic, and audience displayed as taxonomy widgets on a course page](../screenshots/details/course-taxonomy-widgets.png)
 - **Platform and partner** -- where the course is hosted and which partner delivers it
 - **Associated people** -- instructors, developers, and other roles linked to the course
 - **Scheduled classes** -- a list of all classes for this course, with dates, venues, and enrolment numbers
 - **Change requests** -- any open or recent change requests filed against the course
 - **Development partners** -- organizations involved in building the course content
 - **Launch button** -- links directly to the course registration page or content (when a launch URL is configured)
+
+![Course sidebar action buttons](../screenshots/details/course-sidebar-actions.png)
 
 ### Editing Courses
 

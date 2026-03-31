@@ -12,6 +12,8 @@ The dashboard supports both light and dark color modes.
 
 ![Dashboard in dark mode](../screenshots/dashboard-dark.png)
 
+![Dashboard widget cards showing key metrics](../screenshots/details/dashboard-widgets.png)
+
 ### Teams Widget
 
 The top of the dashboard shows a card for each team:
@@ -22,6 +24,8 @@ The top of the dashboard shows a card for each team:
 - **Hover** an avatar to see the person's name and job title
 - **Directors** have a star indicator on their avatar
 - Click a team card to navigate to the full team view
+
+![Executive Director card with prominent placement on the dashboard](../screenshots/details/dashboard-ed-card.png)
 
 ### Classes Widget
 
@@ -51,6 +55,8 @@ The bottom of the dashboard shows:
 ### Global Search
 
 A search bar on the dashboard provides quick access to the [global search](admin/search.md), searching across courses, people, and classes using full-text search.
+
+![Global search bar on the dashboard](../screenshots/details/dashboard-search.png)
 
 ## Analytics Presentation Dashboard
 
