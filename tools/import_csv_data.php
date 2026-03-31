@@ -209,6 +209,55 @@ try {
         echo "Warning: File $guidanceFile not found, skipping...\n\n";
     }
 
+    // Import functions and function-team associations
+    echo "=== Importing Functions ===\n\n";
+
+    $functionsFile = $dataDir . 'functions.json';
+    if (file_exists($functionsFile)) {
+        $functionsData = json_decode(file_get_contents($functionsFile), true);
+        if ($functionsData) {
+            $db->exec("DELETE FROM functions_teams");
+            $db->exec("DELETE FROM functions_people");
+            $db->exec("DELETE FROM functions");
+
+            $fnStmt = $db->prepare("INSERT INTO functions (id, category, name, description) VALUES (:id, :category, :name, :description)");
+            $fnCount = 0;
+            foreach ($functionsData as $fn) {
+                $fnStmt->execute([
+                    ':id' => $fn['id'],
+                    ':category' => $fn['category'],
+                    ':name' => $fn['name'],
+                    ':description' => $fn['description'] ?? null,
+                ]);
+                $fnCount++;
+            }
+            echo "✓ Imported $fnCount functions\n";
+
+            // Import function-team associations
+            $ftFile = $dataDir . 'functions_teams.json';
+            if (file_exists($ftFile)) {
+                $ftData = json_decode(file_get_contents($ftFile), true);
+                if ($ftData) {
+                    $ftStmt = $db->prepare("INSERT OR IGNORE INTO functions_teams (function_id, team_id) VALUES (:function_id, :team_id)");
+                    $ftCount = 0;
+                    foreach ($ftData as $ft) {
+                        $ftStmt->execute([
+                            ':function_id' => $ft['function_id'],
+                            ':team_id' => $ft['team_id'],
+                        ]);
+                        $ftCount++;
+                    }
+                    echo "✓ Imported $ftCount function-team associations\n";
+                }
+            }
+        } else {
+            echo "Warning: Failed to decode $functionsFile\n";
+        }
+    } else {
+        echo "No functions.json found, skipping...\n";
+    }
+    echo "\n";
+
     // Import CSV files
     echo "=== Importing CSV files ===\n\n";
 

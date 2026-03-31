@@ -119,23 +119,23 @@ include __DIR__ . '/../includes/header.php';
         </div>
     </details>
 
-    <?php foreach ($docDirs as $dir) :
-        $dirLabel = str_replace(['-', '_'], ' ', $dir['name']);
-        $dirLabel = ucwords($dirLabel);
-        $dirContents = getCachedRepoContents($owner, $repo, $dir['path']);
-        $dirFiles = [];
-        if ($dirContents) {
-            foreach ($dirContents as $item) {
-                if ($item['type'] === 'file' && str_ends_with($item['name'], '.md')) {
-                    $dirFiles[] = $item;
+        <?php foreach ($docDirs as $dir) :
+            $dirLabel = str_replace(['-', '_'], ' ', $dir['name']);
+            $dirLabel = ucwords($dirLabel);
+            $dirContents = getCachedRepoContents($owner, $repo, $dir['path']);
+            $dirFiles = [];
+            if ($dirContents) {
+                foreach ($dirContents as $item) {
+                    if ($item['type'] === 'file' && str_ends_with($item['name'], '.md')) {
+                        $dirFiles[] = $item;
+                    }
                 }
+                usort($dirFiles, fn($a, $b) => strcasecmp($a['name'], $b['name']));
             }
-            usort($dirFiles, fn($a, $b) => strcasecmp($a['name'], $b['name']));
-        }
-        if (empty($dirFiles)) {
-            continue;
-        }
-        ?>
+            if (empty($dirFiles)) {
+                continue;
+            }
+            ?>
     <details class="mb-3 doc-section">
         <summary class="p-2 bg-body-tertiary rounded">
             <i class="bi bi-folder me-1" aria-hidden="true"></i>
@@ -157,7 +157,7 @@ include __DIR__ . '/../includes/header.php';
             <?php endforeach; ?>
         </div>
     </details>
-    <?php endforeach; ?>
+        <?php endforeach; ?>
 
     <script>
     (function () {

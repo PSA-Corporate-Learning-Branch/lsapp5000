@@ -39,7 +39,7 @@ foreach ($allPeople as $person) {
 
 // Get functions associated with teams
 $teamFunctionsStmt = $db->query("
-    SELECT ft.team_id, f.id, f.name, f.category
+    SELECT ft.team_id, f.id, f.name, f.category, f.description
     FROM functions_teams ft
     JOIN functions f ON ft.function_id = f.id
     ORDER BY f.category, f.name
@@ -56,8 +56,22 @@ if (!is_array($selectedTeams)) {
 }
 $expandAll = isset($_GET['expand']);
 
-// Get ED for the header card
-$edMembers = $teamMembers['ExecutiveDirector'] ?? [];
+// Find the Executive Director across all teams (by Director field, not team assignment)
+$executiveDirector = null;
+foreach ($allPeople as $p) {
+    if (($p['Director'] ?? '') === 'Executive Director') {
+        $executiveDirector = $p;
+        break;
+    }
+}
+
+// Remove ED from their team's member list so they don't appear twice
+if ($executiveDirector) {
+    $edTeam = $executiveDirector['Role'];
+    if (isset($teamMembers[$edTeam])) {
+        $teamMembers[$edTeam] = array_filter($teamMembers[$edTeam], fn($p) => $p['IDIR'] !== $executiveDirector['IDIR']);
+    }
+}
 
 // Count branch teams (excluding ED)
 $branchTeams = array_filter($teams, fn($t) => $t['is_branch'] && $t['id'] !== 'ExecutiveDirector');
@@ -67,39 +81,38 @@ include 'includes/header.php';
 ?>
 
 <style>
-.insights-bar-container {
-    border-radius: 10px;
-    border: 1px solid var(--bs-border-color-translucent);
-    overflow: hidden;
-}
-.insights-bar {
-    height: 10px;
-}
-.person-card {
-    min-height: 90px;
-}
+.team-summary { cursor: pointer; list-style: none; }
+.team-summary::-webkit-details-marker { display: none; }
+.team-section[open] .team-summary .chevron { transform: rotate(90deg); }
+.chevron { transition: transform 0.15s ease; display: inline-block; }
+.person-card { transition: box-shadow 0.15s ease; }
+.person-card:hover { box-shadow: 0 0 0 1px var(--bs-border-color); }
+.fn-pill { font-size: 0.75rem; padding: 0.2rem 0.55rem; }
 </style>
 
     <div class="container-fluid">
         <div class="row">
             <!-- Sidebar -->
             <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
-                <h2 class="h5 mb-4">Teams</h2>
+                <h2 class="h5 mb-3">Teams</h2>
+                <p class="text-body-secondary small mb-3"><?= count($allPeople) ?> active members across <?= count($branchTeams) ?> teams</p>
 
                 <form method="get" action="">
-                    <?php foreach ($branchTeams as $team) : ?>
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" name="team[]"
-                                   value="<?= htmlspecialchars($team['id']) ?>" id="team_<?= htmlspecialchars($team['id']) ?>"
-                                   <?= in_array($team['id'], $selectedTeams) ? 'checked' : '' ?>>
-                            <label class="form-check-label d-flex justify-content-between align-items-center" for="team_<?= htmlspecialchars($team['id']) ?>">
-                                <?= htmlspecialchars($team['name']) ?>
-                                <span class="badge text-bg-secondary"><?= count($teamMembers[$team['id']]) ?></span>
-                            </label>
-                        </div>
-                    <?php endforeach; ?>
+                    <div class="list-group list-group-flush mb-3">
+                        <?php foreach ($branchTeams as $team) : ?>
+                        <label class="list-group-item list-group-item-action d-flex justify-content-between align-items-center px-2 py-2" for="team_<?= htmlspecialchars($team['id']) ?>">
+                            <div class="d-flex align-items-center gap-2">
+                                <input class="form-check-input mt-0" type="checkbox" name="team[]"
+                                       value="<?= htmlspecialchars($team['id']) ?>" id="team_<?= htmlspecialchars($team['id']) ?>"
+                                       <?= in_array($team['id'], $selectedTeams) ? 'checked' : '' ?>>
+                                <span class="small"><?= htmlspecialchars($team['name']) ?></span>
+                            </div>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($teamMembers[$team['id']]) ?></span>
+                        </label>
+                        <?php endforeach; ?>
+                    </div>
 
-                    <div class="d-grid gap-2 mt-3">
+                    <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-primary btn-sm">Expand Selected</button>
                         <a href="<?= $base ?>/teams.php?expand" class="btn btn-outline-primary btn-sm">Expand All</a>
                         <a href="<?= $base ?>/teams.php" class="btn btn-outline-secondary btn-sm">Collapse All</a>
@@ -109,146 +122,181 @@ include 'includes/header.php';
 
             <!-- Main Content -->
             <div class="col p-4">
-                <!-- Header -->
-                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h1 class="mb-2">Corporate Learning Branch</h1>
-                            <p class="text-body-secondary mb-0">Teams and people in the Corporate Learning Branch</p>
-                        </div>
-                        <div class="text-body-emphasis text-end">
-                            <div><strong><?= count($allPeople) ?></strong> active members</div>
-                            <div class="text-body-secondary small"><?= count($branchTeams) ?> teams</div>
-                        </div>
-                    </div>
-
-                    <?php if (!empty($edMembers)) : ?>
-                        <?php $ed = $edMembers[0]; ?>
-                        <div class="mt-3 pt-3 border-top">
-                            <div class="d-flex align-items-center gap-3">
-                                <?php if (!empty($ed['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($ed['IDIR']) ?>"
-                                         alt="<?= htmlspecialchars(displayName($ed)) ?>"
-                                         class="rounded-circle" width="48" height="48" style="object-fit: cover;">
+                <h1 class="mb-4">Corporate Learning Branch Teams</h1>
+                <?php if ($executiveDirector) : ?>
+                <div class="card mb-4 border-0 bg-body-secondary-subtle">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center gap-4">
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>">
+                                <?php if (!empty($executiveDirector['profile_image'])) : ?>
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
+                                         alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"
+                                         class="rounded-circle" width="80" height="80" style="object-fit: cover;">
                                 <?php else : ?>
-                                    <?= profilePlaceholder(displayName($ed), 48) ?>
+                                    <?= profilePlaceholder(displayName($executiveDirector), 80) ?>
                                 <?php endif; ?>
-                                <div>
-                                    <strong><a href="<?= $base ?>/person.php?id=<?= urlencode($ed['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($ed)) ?></a></strong>
-                                    <?php if ($ed['Director']) : ?>
-                                        <span class="badge text-bg-success ms-1"><?= htmlspecialchars($ed['Director']) ?></span>
-                                    <?php endif; ?>
-                                    <?php if ($ed['Title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($ed['Title']) ?></div>
-                                    <?php endif; ?>
-                                </div>
+                            </a>
+                            <div>
+                                <div class="text-body-secondary small text-uppercase fw-semibold">Corporate Learning Branch</div>
+                                <h1 class="h4 mb-0">
+                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
+                                </h1>
+                                <?php if ($executiveDirector['Title']) : ?>
+                                    <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Title']) ?></div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="ms-auto text-end d-none d-md-block">
+                                <div class="fs-5 fw-bold"><?= count($allPeople) ?></div>
+                                <div class="text-body-secondary small"><?= count($branchTeams) ?> teams</div>
                             </div>
                         </div>
-                    <?php endif; ?>
+                    </div>
                 </div>
+                <?php else : ?>
+                    <h1 class="h4 mb-4">Corporate Learning Branch</h1>
+                <?php endif; ?>
 
                 <!-- Teams -->
                 <?php foreach ($branchTeams as $team) :
                     $members = $teamMembers[$team['id']];
                     $functions = $teamFunctions[$team['id']] ?? [];
                     $isOpen = $expandAll || in_array($team['id'], $selectedTeams);
+
+                    // Separate director(s) from other members
+                    $directors = array_filter($members, fn($p) => !empty($p['Director']));
+                    $staff = array_filter($members, fn($p) => empty($p['Director']));
                     ?>
-                    <details class="mb-3" id="team-<?= htmlspecialchars($team['id']) ?>" <?= $isOpen ? 'open' : '' ?>>
-                        <summary class="p-3 bg-body-tertiary-subtle rounded">
-                            <span class="fs-5 text-primary-emphasis fw-semibold"><?= htmlspecialchars($team['name']) ?></span>
-                            <span class="badge text-bg-secondary ms-2"><?= count($members) ?></span>
-                            <?php if (!empty($functions)) : ?>
-                                <span class="badge text-bg-primary-subtle text-primary-emphasis ms-1"><?= count($functions) ?> <?= count($functions) === 1 ? 'function' : 'functions' ?></span>
+                    <details class="card mb-3 team-section" id="team-<?= htmlspecialchars($team['id']) ?>" <?= $isOpen ? 'open' : '' ?>>
+                        <summary class="team-summary card-header d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="chevron text-body-secondary"><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+                                <h2 class="h5 mb-0"><?= htmlspecialchars($team['name']) ?></h2>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($members) ?> people</span>
+                                <?php if (!empty($functions)) : ?>
+                                <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill"><?= count($functions) ?> functions</span>
+                                <?php endif; ?>
+                            </div>
+                            <?php if (!empty($directors)) :
+                                $dir = $directors[array_key_first($directors)];
+                                ?>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="text-body-secondary small d-none d-lg-inline"><?= htmlspecialchars(displayName($dir)) ?></span>
+                                <?php if (!empty($dir['profile_image'])) : ?>
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($dir['IDIR']) ?>"
+                                         alt="" class="rounded-circle" width="28" height="28" style="object-fit: cover;">
+                                <?php else : ?>
+                                    <?= profilePlaceholder(displayName($dir), 28) ?>
+                                <?php endif; ?>
+                            </div>
                             <?php endif; ?>
                         </summary>
 
-                        <?php if (!empty($functions)) : ?>
-                            <?php
-                            $fnsByCategory = [];
-                            foreach ($functions as $fn) {
-                                $fnsByCategory[$fn['category']][] = $fn;
-                            }
-                            ?>
-                            <div class="mt-3 px-2">
-                                <?php foreach ($fnsByCategory as $cat => $fns) : ?>
-                                <div class="mb-2">
-                                    <span class="small fw-semibold text-body-secondary"><?= htmlspecialchars($cat) ?></span>
-                                    <?php foreach ($fns as $fn) : ?>
-                                        <a href="<?= $base ?>/function-map.php?id=<?= urlencode($fn['id']) ?>" class="badge bg-primary-subtle text-primary-emphasis text-decoration-none ms-1"><?= htmlspecialchars($fn['name']) ?></a>
-                                    <?php endforeach; ?>
-                                </div>
-                                <?php endforeach; ?>
-                            </div>
-                        <?php endif; ?>
-
-                        <?php if (empty($members)) : ?>
-                            <p class="text-body-secondary mt-3 mb-0 ps-3">No active members in this team.</p>
-                        <?php else : ?>
-                            <div class="row g-2 mt-2 px-2">
-                                <?php foreach ($members as $person) : ?>
-                                    <div class="col-xxl-4 col-xl-6 col-md-6">
-                                        <div class="p-3 bg-body-tertiary rounded-3 person-card d-flex gap-3 align-items-start">
-                                            <div class="flex-shrink-0">
-                                                <?php if (!empty($person['profile_image'])) : ?>
-                                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['IDIR']) ?>"
-                                                         alt="<?= htmlspecialchars(displayName($person)) ?>"
-                                                         class="rounded-circle" width="40" height="40" style="object-fit: cover;">
-                                                <?php else : ?>
-                                                    <?= profilePlaceholder(displayName($person), 40) ?>
+                        <div class="card-body">
+                            <?php if (!empty($directors)) : ?>
+                                <div class="mb-3 pb-3 border-bottom">
+                                    <?php foreach ($directors as $dir) : ?>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <?php if (!empty($dir['profile_image'])) : ?>
+                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($dir['IDIR']) ?>"
+                                                 alt="" class="rounded-circle" width="64" height="64" style="object-fit: cover;">
+                                        <?php else : ?>
+                                            <?= profilePlaceholder(displayName($dir), 64) ?>
+                                        <?php endif; ?>
+                                        <div>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($dir['IDIR']) ?>" class="text-decoration-none fw-semibold fs-6"><?= htmlspecialchars(displayName($dir)) ?></a>
+                                                <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($dir['Director']) ?></span>
+                                                <?php if (!empty($dir['contractor_org'])) : ?>
+                                                    <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($dir['contractor_org']) ?></span>
                                                 <?php endif; ?>
                                             </div>
-                                            <div class="flex-grow-1 min-width-0">
-                                                <?php if ($person['Director']) : ?>
-                                                    <span class="badge text-bg-success float-end"><?= htmlspecialchars($person['Director']) ?></span>
-                                                <?php endif; ?>
-
-                                                <div>
-                                                    <strong><a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($person)) ?></a></strong>
-                                                    <?php if ($person['Pronouns'] && $person['Pronouns'] !== 'Unspecified') : ?>
-                                                        <span class="text-body-secondary fst-italic small">(<?= htmlspecialchars(strtolower($person['Pronouns'])) ?>)</span>
-                                                    <?php endif; ?>
-                                                </div>
-
-                                                <?php if ($person['Title']) : ?>
-                                                    <div class="text-body-secondary small"><?= htmlspecialchars($person['Title']) ?></div>
-                                                <?php endif; ?>
-
-                                                <?php renderInsightsBar($person['Colors'] ?? ''); ?>
-                                            </div>
+                                            <?php if ($dir['Title']) : ?>
+                                                <div class="text-body-secondary"><?= htmlspecialchars($dir['Title']) ?></div>
+                                            <?php endif; ?>
+                                            <?php if ($dir['Email']) : ?>
+                                                <div class="small"><a href="mailto:<?= htmlspecialchars($dir['Email']) ?>" class="text-body-secondary"><?= htmlspecialchars($dir['Email']) ?></a></div>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
-                                <?php endforeach; ?>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+
+                            <div class="row">
+                                <!-- People column -->
+                                <div class="col-md-6">
+                                    <?php if (empty($staff) && empty($directors)) : ?>
+                                        <p class="text-body-secondary mb-0">No active members in this team.</p>
+                                    <?php elseif (!empty($staff)) : ?>
+                                        <h3 class="h6 text-body-secondary mb-2">Members <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($staff) ?></span></h3>
+                                        <div class="d-flex flex-column gap-2">
+                                            <?php foreach ($staff as $person) : ?>
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
+                                                <div class="p-2 rounded-3 border person-card d-flex gap-3 align-items-center">
+                                                    <div class="flex-shrink-0">
+                                                        <?php if (!empty($person['profile_image'])) : ?>
+                                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['IDIR']) ?>"
+                                                                 alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                                                        <?php else : ?>
+                                                            <?= profilePlaceholder(displayName($person), 40) ?>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                    <div class="flex-grow-1 min-width-0">
+                                                        <strong class="text-body"><?= htmlspecialchars(displayName($person)) ?></strong>
+                                                        <?php if (!empty($person['contractor_org'])) : ?>
+                                                            <span class="badge bg-info-subtle text-info-emphasis ms-1"><?= htmlspecialchars($person['contractor_org']) ?></span>
+                                                        <?php endif; ?>
+                                                        <?php if ($person['Title']) : ?>
+                                                            <div class="text-body-secondary small text-truncate"><?= htmlspecialchars($person['Title']) ?></div>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </div>
+                                            </a>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+
+                                <!-- Functions column -->
+                                <div class="col-md-6">
+                                    <?php if (!empty($functions)) : ?>
+                                        <?php
+                                        $fnsByCategory = [];
+                                        foreach ($functions as $fn) {
+                                            $fnsByCategory[$fn['category']][] = $fn;
+                                        }
+                                        ?>
+                                        <h3 class="h6 text-body-secondary mb-2">Functions <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($functions) ?></span></h3>
+                                        <?php foreach ($fnsByCategory as $cat => $fns) : ?>
+                                        <div class="mb-3">
+                                            <div class="small text-body-secondary fw-semibold mb-1"><?= htmlspecialchars($cat) ?></div>
+                                            <div class="list-group list-group-flush">
+                                                <?php foreach ($fns as $fn) : ?>
+                                                <a href="<?= $base ?>/function-map.php?id=<?= urlencode($fn['id']) ?>" class="list-group-item list-group-item-action px-2 py-2">
+                                                    <div class="fw-semibold small"><?= htmlspecialchars($fn['name']) ?></div>
+                                                    <?php if (!empty($fn['description'])) : ?>
+                                                        <div class="text-body-secondary small"><?= htmlspecialchars($fn['description']) ?></div>
+                                                    <?php endif; ?>
+                                                </a>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        </div>
+                                        <?php endforeach; ?>
+                                    <?php else : ?>
+                                        <p class="text-body-secondary small">No functions assigned to this team.</p>
+                                    <?php endif; ?>
+                                </div>
                             </div>
-                        <?php endif; ?>
+                        </div>
                     </details>
                 <?php endforeach; ?>
             </div>
         </div>
     </div>
 
+<script>
+document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
+    new bootstrap.Tooltip(el);
+});
+</script>
 <?php include 'includes/footer.php'; ?>
-
-<?php
-/**
- * Render Insights Discovery color bar for a person.
- * Colors format: "enabled|blue|green|yellow|red" e.g. "1|75|68|58|38"
- */
-function renderInsightsBar(string $colorsStr): void
-{
-    if (!$colorsStr) {
-        return;
-    }
-    $colors = explode('|', $colorsStr);
-    if (count($colors) < 5 || $colors[0] <= 0) {
-        return;
-    }
-    ?>
-    <div class="insights-bar-container mt-2" role="img" aria-label="Insights Discovery: Blue <?= (int)$colors[1] ?>%, Green <?= (int)$colors[2] ?>%, Yellow <?= (int)$colors[3] ?>%, Red <?= (int)$colors[4] ?>%">
-        <div class="insights-bar" style="background-color: DodgerBlue; width: <?= (int)$colors[1] ?>%" aria-hidden="true"></div>
-        <div class="insights-bar" style="background-color: MediumSeaGreen; width: <?= (int)$colors[2] ?>%" aria-hidden="true"></div>
-        <div class="insights-bar" style="background-color: Gold; width: <?= (int)$colors[3] ?>%" aria-hidden="true"></div>
-        <div class="insights-bar" style="background-color: Crimson; width: <?= (int)$colors[4] ?>%" aria-hidden="true"></div>
-    </div>
-    <?php
-}
-?>

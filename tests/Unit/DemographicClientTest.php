@@ -145,6 +145,41 @@ class DemographicClientTest extends TestCase
         $this->assertEquals('Employees', $result);
     }
 
+    public function testResolveEmplStatusActive(): void
+    {
+        $result = resolveEmplStatus('A');
+        $this->assertEquals('Active', $result['status']);
+        $this->assertNull($result['flag']);
+    }
+
+    public function testResolveEmplStatusOnHold(): void
+    {
+        $result = resolveEmplStatus('P');
+        $this->assertEquals('On Hold', $result['status']);
+        $this->assertNull($result['flag']);
+    }
+
+    public function testResolveEmplStatusTerminated(): void
+    {
+        $result = resolveEmplStatus('T');
+        $this->assertEquals('Active', $result['status']);
+        $this->assertEquals('empl_status_T', $result['flag']);
+    }
+
+    public function testResolveEmplStatusInactive(): void
+    {
+        $result = resolveEmplStatus('I');
+        $this->assertEquals('Active', $result['status']);
+        $this->assertEquals('empl_status_I', $result['flag']);
+    }
+
+    public function testResolveEmplStatusUnknown(): void
+    {
+        $result = resolveEmplStatus('X');
+        $this->assertEquals('Active', $result['status']);
+        $this->assertEquals('empl_status_X', $result['flag']);
+    }
+
     public function testQueryDemographicAPIReturnsNullWhenNotConfigured(): void
     {
         // No URL or token set in app_settings

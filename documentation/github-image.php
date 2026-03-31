@@ -1,8 +1,10 @@
 <?php
+
 /**
  * GitHub image proxy — fetches images from the private repo via the API
  * and serves them with appropriate content-type. Cached locally for 24 hours.
  */
+
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/github_client.php';
 

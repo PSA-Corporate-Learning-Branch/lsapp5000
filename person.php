@@ -208,13 +208,13 @@ if (!empty($person['Role'])) {
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
             <?php if (!empty($personFunctions)) : ?>
             <h2 class="h6 mb-2">Functions</h2>
-            <?php
-            $fnsByCategory = [];
-            foreach ($personFunctions as $fn) {
-                $fnsByCategory[$fn['category']][] = $fn;
-            }
-            ?>
-            <?php foreach ($fnsByCategory as $cat => $fns) : ?>
+                <?php
+                $fnsByCategory = [];
+                foreach ($personFunctions as $fn) {
+                    $fnsByCategory[$fn['category']][] = $fn;
+                }
+                ?>
+                <?php foreach ($fnsByCategory as $cat => $fns) : ?>
             <div class="mb-2">
                 <div class="small fw-semibold text-body-secondary mb-1"><?= htmlspecialchars($cat) ?></div>
                 <div class="list-group list-group-flush small">
@@ -225,7 +225,7 @@ if (!empty($person['Role'])) {
                     <?php endforeach; ?>
                 </div>
             </div>
-            <?php endforeach; ?>
+                <?php endforeach; ?>
             <hr>
             <?php endif; ?>
 
@@ -426,7 +426,7 @@ if (!empty($person['Role'])) {
                                                 'Under Review' => 'info',
                                                 default => 'secondary',
                                             };
-                                            ?>
+    ?>
                                         <tr>
                                             <td>
                                                 <a href="<?= APP_BASE_PATH ?>/course-changes/view.php?id=<?= urlencode($change['changeid']) ?>" class="text-decoration-none">
@@ -546,7 +546,7 @@ if (!empty($person['Role'])) {
                                             'Cancelled' => 'danger',
                                             default => 'secondary',
                                         };
-                                        ?>
+    ?>
                                         <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span>
                                     </td>
                                 </tr>
@@ -604,7 +604,7 @@ if (!empty($person['Role'])) {
                                             'Tentative' => 'warning',
                                             default => 'secondary',
                                         };
-                                        ?>
+    ?>
                                         <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span>
                                     </td>
                                 </tr>

@@ -177,14 +177,63 @@ $recentClasses = $db->query("
         $totalMembers += $t['member_count'];
         $branchTeamCount++;
     }
+
+    // Find the Executive Director across all teams
+    $executiveDirector = null;
+    foreach ($teamMembersMap as $teamId => $members) {
+        foreach ($members as $m) {
+            if (($m['Director'] ?? '') === 'Executive Director') {
+                $executiveDirector = $m;
+                break 2;
+            }
+        }
+    }
     ?>
+
+    <?php if ($executiveDirector) : ?>
+    <div class="card mb-4 border-0 bg-body-secondary-subtle">
+        <div class="card-body p-4">
+            <div class="d-flex align-items-center gap-4">
+                <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>">
+                    <?php if (!empty($executiveDirector['profile_image'])) : ?>
+                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
+                             alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"
+                             class="rounded-circle" width="80" height="80" style="object-fit: cover;">
+                    <?php else : ?>
+                        <?= profilePlaceholder(displayName($executiveDirector), 80) ?>
+                    <?php endif; ?>
+                </a>
+                <div>
+                    <div class="text-body-secondary small text-uppercase fw-semibold">Corporate Learning Branch</div>
+                    <h2 class="h4 mb-0">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
+                    </h2>
+                    <?php if ($executiveDirector['Title']) : ?>
+                        <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Title']) ?></div>
+                    <?php endif; ?>
+                </div>
+                <div class="ms-auto text-end d-none d-md-block">
+                    <div class="fs-5 fw-bold"><?= $totalMembers ?></div>
+                    <div class="text-body-secondary small"><?= $branchTeamCount ?> teams</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <?php else : ?>
     <h2 class="h3 text-uppercase"><strong><?= $totalMembers ?></strong> people on <strong><?= $branchTeamCount ?></strong> teams</h2>
+    <?php endif; ?>
+
     <div class="row g-3 mb-4">
         <?php foreach ($teamsList as $team) : ?>
             <?php if ($team['id'] === 'ExecutiveDirector') {
                 continue;
             } ?>
-            <?php $members = $teamMembersMap[$team['id']] ?? []; ?>
+            <?php $members = $teamMembersMap[$team['id']] ?? [];
+            // Exclude the ED from the team card — they're shown above
+            if ($executiveDirector) {
+                $members = array_filter($members, fn($m) => $m['IDIR'] !== $executiveDirector['IDIR']);
+            }
+            ?>
             <div class="col-xl-4 col-md-6">
                 <div class="card h-100">
                     <div class="card-body py-4 px-4">
