@@ -239,6 +239,10 @@ try {
 $search = $_GET['search'] ?? '';
 $status = $_GET['status'] ?? ['Active'];
 $sortOrder = $_GET['sort'] ?? 'name';
+$sortDir = $_GET['dir'] ?? 'asc';
+if (!in_array($sortDir, ['asc', 'desc'])) {
+    $sortDir = 'asc';
+}
 
 // Ensure arrays for multi-select filters
 if (!is_array($status)) {
@@ -270,10 +274,17 @@ if (!empty($status)) {
 $whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
 // Sorting
+$sqlDir = strtoupper($sortDir);
+$validSorts = ['name', 'title', 'role', 'status', 'director'];
+if (!in_array($sortOrder, $validSorts)) {
+    $sortOrder = 'name';
+}
 $orderBy = match ($sortOrder) {
-    'role' => 'CASE WHEN Role IS NOT NULL THEN Role ELSE "ZZZ" END ASC, Name ASC',
-    'title' => 'CASE WHEN Title IS NOT NULL THEN Title ELSE "ZZZ" END ASC, Name ASC',
-    default => 'Name ASC'
+    'title' => "CASE WHEN Title IS NOT NULL AND Title != '' THEN Title ELSE 'ZZZ' END $sqlDir, Name ASC",
+    'role' => "CASE WHEN Role IS NOT NULL AND Role != '' THEN Role ELSE 'ZZZ' END $sqlDir, Name ASC",
+    'status' => "Status $sqlDir, Name ASC",
+    'director' => "CASE WHEN Director IS NOT NULL AND Director != '' THEN Director ELSE 'ZZZ' END $sqlDir, Name ASC",
+    default => "Name $sqlDir",
 };
 
 $query = "SELECT * FROM people $whereClause ORDER BY $orderBy";
@@ -441,6 +452,64 @@ include 'includes/header.php';
                     </div>
                 <?php endif; ?>
 
+                <?php
+                // Build sortable column header helper
+                function sortLink(string $col, string $label, string $currentSort, string $currentDir): string
+                {
+                    $params = $_GET;
+                    $params['sort'] = $col;
+                    $params['dir'] = ($currentSort === $col && $currentDir === 'asc') ? 'desc' : 'asc';
+                    $url = 'people.php?' . http_build_query($params);
+                    $icon = '';
+                    if ($currentSort === $col) {
+                        $icon = $currentDir === 'asc'
+                            ? ' <i class="bi bi-chevron-up small" aria-hidden="true"></i>'
+                            : ' <i class="bi bi-chevron-down small" aria-hidden="true"></i>';
+                    }
+                    return '<a href="' . htmlspecialchars($url) . '" class="text-decoration-none text-reset">' . $label . $icon . '</a>';
+                }
+
+                // Separate directors from staff — both retain the SQL sort order
+                $directors = array_values(array_filter($people, fn($p) => !empty($p['Director'])));
+                $staff = array_values(array_filter($people, fn($p) => empty($p['Director'])));
+                ?>
+
+                <?php if (!empty($directors)) : ?>
+                    <div class="card border-primary-subtle mb-4">
+                        <div class="card-header bg-primary-subtle">
+                            <h2 class="h6 mb-0 text-primary-emphasis">Leadership <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill border border-primary-subtle"><?= count($directors) ?></span></h2>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col"><?= sortLink('name', 'Name', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('title', 'Title', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('role', 'Role', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('director', 'Director', $sortOrder, $sortDir) ?></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($directors as $person) : ?>
+                                            <tr>
+                                                <td>
+                                                    <a href="person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
+                                                        <strong><?= htmlspecialchars(displayName($person)) ?></strong>
+                                                    </a>
+                                                </td>
+                                                <td><?= htmlspecialchars($person['Title'] ?: '—') ?></td>
+                                                <td><?= htmlspecialchars($person['Role'] ?: '—') ?></td>
+                                                <td><span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($person['Director']) ?></span></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
                 <?php if (count($people) > 0) : ?>
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body p-0">
@@ -448,15 +517,14 @@ include 'includes/header.php';
                                 <table class="table table-hover mb-0">
                                     <thead class="table-dark-subtle">
                                         <tr>
-                                            <th scope="col">Name</th>
-                                            <th scope="col">Title</th>
-                                            <th scope="col">Role</th>
-                                            <th scope="col">Status</th>
-                                            <th scope="col">Actions</th>
+                                            <th scope="col"><?= sortLink('name', 'Name', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('title', 'Title', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('role', 'Role', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('status', 'Status', $sortOrder, $sortDir) ?></th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php foreach ($people as $person) : ?>
+                                        <?php foreach ($staff as $person) : ?>
                                             <tr>
                                                 <td>
                                                     <a href="person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
@@ -487,11 +555,6 @@ include 'includes/header.php';
                                                     <?php if (!empty($person['audit_flag'])) : ?>
                                                         <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
                                                     <?php endif; ?>
-                                                </td>
-                                                <td>
-                                                    <a href="person.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary">
-                                                        <i class="bi bi-person-badge"></i> View Profile
-                                                    </a>
                                                 </td>
                                             </tr>
                                         <?php endforeach; ?>
