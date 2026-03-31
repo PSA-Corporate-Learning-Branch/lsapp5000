@@ -60,6 +60,7 @@ These operate on their own SQLite databases, not the main one.
 | `migrate_newsletter_subscriber_audit.php` | Adds `last_audited_at` and `audit_flag` to subscriptions | `newsletters.db` |
 | `migrate_learning_inventory.php` | Creates content inventory database (files, scan_runs, summaries) | `content_inventory.db` |
 | `migrate_learning_inventory_deletion_queue.php` | Adds `deletion_queue` table and `queue_status` column | `content_inventory.db` |
+| `migrate_contractor_org.php` | Adds `contractor_org` column to people, recreates audit triggers | `course_management.db` |
 
 ### Full-Text Search
 
@@ -77,6 +78,7 @@ Run after the courses table is populated. Safe to re-run — drops and recreates
 | `import_csv_data.php` | Older CSV import script (superseded by `clean_and_import.php`) | Legacy — not normally needed |
 | `import_change_requests.php` | Imports course change requests from JSON files in `legacy-data/` | One-time legacy import |
 | `import_content_inventory_csv.php` | Seeds the content inventory database from a PowerShell-generated CSV | Initial content inventory setup |
+| `import_team_functions.php` | One-shot import of function-team associations from legacy app screenshots | One-time legacy import |
 
 ## Operational Tools
 

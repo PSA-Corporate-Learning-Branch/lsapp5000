@@ -153,6 +153,7 @@ php tools/migrate_existing_links.php
 php tools/migrate_functions_teams.php
 php tools/migrate_github_fields.php
 php tools/migrate_platforms_taxonomy.php
+php tools/migrate_contractor_org.php
 
 # Separate databases
 php tools/migrate_newsletter_db.php
