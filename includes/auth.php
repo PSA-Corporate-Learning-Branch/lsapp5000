@@ -114,7 +114,8 @@ function isAuthenticated()
 
     // Check session cache first
     if (isset($_SESSION['authenticated']) && $_SESSION['authenticated'] === true &&
-        isset($_SESSION['user_idir']) && $_SESSION['user_idir'] === $username) {
+        isset($_SESSION['user_idir']) && $_SESSION['user_idir'] === $username &&
+        array_key_exists('role_level', $_SESSION['user_data'] ?? [])) {
         return true;
     }
 
@@ -340,15 +341,19 @@ function displayName(array $person): string
 {
     $preferred = $person['preferred_name'] ?? '';
     $lastName = $person['last_name'] ?? '';
+    $fullName = $person['Name'] ?? '';
+
+    // If last_name isn't populated, extract it from the full Name
+    if (!$lastName && $fullName && str_contains($fullName, ' ')) {
+        $parts = explode(' ', $fullName);
+        $lastName = array_pop($parts);
+    }
 
     if ($preferred && $lastName) {
         return $preferred . ' ' . $lastName;
     }
-    if ($preferred) {
-        return $preferred;
-    }
 
-    return $person['Name'] ?? $person['IDIR'] ?? '';
+    return $fullName ?: $person['IDIR'] ?? '';
 }
 
 /**

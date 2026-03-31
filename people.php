@@ -275,7 +275,7 @@ $whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : 
 
 // Sorting
 $sqlDir = strtoupper($sortDir);
-$validSorts = ['name', 'title', 'role', 'status', 'director'];
+$validSorts = ['name', 'title', 'role', 'status', 'director', 'access'];
 if (!in_array($sortOrder, $validSorts)) {
     $sortOrder = 'name';
 }
@@ -284,6 +284,7 @@ $orderBy = match ($sortOrder) {
     'role' => "CASE WHEN Role IS NOT NULL AND Role != '' THEN Role ELSE 'ZZZ' END $sqlDir, Name ASC",
     'status' => "Status $sqlDir, Name ASC",
     'director' => "CASE WHEN Director IS NOT NULL AND Director != '' THEN Director ELSE 'ZZZ' END $sqlDir, Name ASC",
+    'access' => "role_level $sqlDir, Name ASC",
     default => "Name $sqlDir",
 };
 
@@ -488,6 +489,7 @@ include 'includes/header.php';
                                             <th scope="col"><?= sortLink('title', 'Title', $sortOrder, $sortDir) ?></th>
                                             <th scope="col"><?= sortLink('role', 'Role', $sortOrder, $sortDir) ?></th>
                                             <th scope="col"><?= sortLink('director', 'Director', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('access', 'Access', $sortOrder, $sortDir) ?></th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -501,6 +503,14 @@ include 'includes/header.php';
                                                 <td><?= htmlspecialchars($person['Title'] ?: '—') ?></td>
                                                 <td><?= htmlspecialchars($person['Role'] ?: '—') ?></td>
                                                 <td><span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($person['Director']) ?></span></td>
+                                                <td>
+                                                    <?php $rl = (int)($person['role_level'] ?? 0); ?>
+                                                    <?php if ($rl >= 2) : ?>
+                                                        <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
+                                                    <?php elseif ($rl >= 1) : ?>
+                                                        <span class="badge bg-warning-subtle text-warning-emphasis">Admin</span>
+                                                    <?php endif; ?>
+                                                </td>
                                             </tr>
                                         <?php endforeach; ?>
                                     </tbody>
@@ -521,6 +531,7 @@ include 'includes/header.php';
                                             <th scope="col"><?= sortLink('title', 'Title', $sortOrder, $sortDir) ?></th>
                                             <th scope="col"><?= sortLink('role', 'Role', $sortOrder, $sortDir) ?></th>
                                             <th scope="col"><?= sortLink('status', 'Status', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('access', 'Access', $sortOrder, $sortDir) ?></th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -554,6 +565,14 @@ include 'includes/header.php';
                                                     <?php endif; ?>
                                                     <?php if (!empty($person['audit_flag'])) : ?>
                                                         <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td>
+                                                    <?php $rl = (int)($person['role_level'] ?? 0); ?>
+                                                    <?php if ($rl >= 2) : ?>
+                                                        <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
+                                                    <?php elseif ($rl >= 1) : ?>
+                                                        <span class="badge bg-warning-subtle text-warning-emphasis">Admin</span>
                                                     <?php endif; ?>
                                                 </td>
                                             </tr>
