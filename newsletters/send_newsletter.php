@@ -260,300 +260,279 @@ if ($selectedQueryId > 0) {
     }
 }
 
+// Load newsletter templates for sidebar
+$nlTemplates = $nlDb->query("SELECT id, name, is_default FROM newsletter_templates ORDER BY is_default DESC, name")->fetchAll();
+$currentTemplateId = (int)($_POST['template_id'] ?? $newsletter['template_id'] ?? 0);
+
 $page_title = 'Send ' . htmlspecialchars($newsletter['name']);
 include __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Newsletters</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
-            <li class="breadcrumb-item active">Send</li>
-        </ol>
-    </nav>
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb small">
+                    <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Emailer</a></li>
+                    <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= (int)$newsletterId ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
+                    <li class="breadcrumb-item active">Send</li>
+                </ol>
+            </nav>
 
-    <h1 class="h4 mb-4">Send <?= htmlspecialchars($newsletter['name']) ?></h1>
-
-    <?php if ($message) : ?>
-        <div class="alert alert-<?= htmlspecialchars($messageType) ?>" role="alert">
-            <?= htmlspecialchars($message) ?>
-        </div>
-    <?php endif; ?>
-
-    <?php if ($isPreview && $previewData) : ?>
-        <div class="card border-warning-subtle mb-4">
-            <div class="card-header bg-warning-subtle">
-                <h2 class="h5 mb-0">Email Preview</h2>
-            </div>
-            <div class="card-body">
-                <div class="alert alert-info-subtle">
-                    Will be sent to <strong><?= htmlspecialchars((string)(int)$previewData['recipient_count']) ?></strong> subscribers individually.
-                    <?php
-                    $batches = ceil($previewData['recipient_count'] / 30);
-                    if ($batches > 1) :
-                        $mins = floor(($batches - 1) * 60 / 60);
-                        ?>
-                        Estimated sending time: ~<?= htmlspecialchars((string)(int)$mins) ?> minute<?= $mins !== 1 ? 's' : '' ?> (30 emails/minute).
-                    <?php endif; ?>
-                </div>
-
-                <dl class="row mb-3">
-                    <dt class="col-sm-2">Subject</dt>
-                    <dd class="col-sm-10"><?= htmlspecialchars($previewData['subject']) ?></dd>
-                    <dt class="col-sm-2">From</dt>
-                    <dd class="col-sm-10"><?= htmlspecialchars($previewData['from_email']) ?></dd>
-                </dl>
-
-                <h3 class="h6">Email Preview</h3>
-                <div class="border rounded bg-white p-0 mb-3" style="max-height: 500px; overflow-y: auto;">
-                    <iframe srcdoc="<?= htmlspecialchars($previewData['html_body']) ?>" style="width: 100%; height: 400px; border: none;" title="Email preview"></iframe>
-                </div>
-
-                <details>
-                    <summary class="text-body-secondary small">View recipients (<?= htmlspecialchars((string)(int)count($previewData['recipients'])) ?>)</summary>
-                    <div class="bg-body-tertiary-subtle p-3 mt-2 rounded font-monospace small" style="max-height: 200px; overflow-y: auto;">
-                        <?php foreach ($previewData['recipients'] as $email) : ?>
-                            <?= htmlspecialchars($email) ?><br>
-                        <?php endforeach; ?>
-                    </div>
-                </details>
-
-                <form method="post" class="mt-4">
-                    <?= csrfField() ?>
-                    <input type="hidden" name="action" value="send">
-                    <input type="hidden" name="subject" value="<?= htmlspecialchars($previewData['subject']) ?>">
-                    <input type="hidden" name="markdown_body" value="<?= htmlspecialchars($previewData['markdown_body']) ?>">
-                    <input type="hidden" name="from_email" value="<?= htmlspecialchars($previewData['from_email']) ?>">
-                    <input type="hidden" name="template_id" value="<?= (int)$previewData['template_id'] ?>">
-                    <?php if ($attachQueryId > 0) : ?>
-                    <input type="hidden" name="attach_query_id" value="<?= $attachQueryId ?>">
-                        <?php
-                        $aqParamDefs = [];
-                        foreach ($savedQueries as $sq) {
-                            if ((int)$sq['id'] === $attachQueryId) {
-                                $aqParamDefs = json_decode($sq['parameters_json'] ?? '[]', true) ?: [];
-                                break;
-                            }
-                        }
-                        foreach ($aqParamDefs as $apd) :
-                            ?>
-                    <input type="hidden" name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($_POST['aq_' . $apd['name']] ?? $apd['default'] ?? '') ?>">
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                    <button type="submit" class="btn btn-success me-2"><i class="bi bi-send"></i> Send Newsletter Now</button>
-                    <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>" class="btn btn-outline-secondary">Cancel</a>
-                </form>
-            </div>
-        </div>
-    <?php endif; ?>
-
-    <?php if (!empty($incompleteCampaigns)) : ?>
-        <div class="alert alert-warning-subtle border-warning-subtle mb-4">
-            <h2 class="h6">Incomplete Campaigns</h2>
-            <?php foreach ($incompleteCampaigns as $c) : ?>
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div>
-                        <strong><?= htmlspecialchars($c['subject']) ?></strong>
-                        <?php if ($c['processing_status'] === 'scheduled') : ?>
-                            <small class="text-body-secondary ms-2">
-                                <i class="bi bi-clock me-1" aria-hidden="true"></i><?= date('M j, Y g:ia', strtotime($c['scheduled_for'])) ?>
-                                <?php if ($c['schedule_frequency']) : ?>
-                                    (<?= htmlspecialchars($c['schedule_frequency']) ?>)
-                                <?php endif; ?>
-                            </small>
-                        <?php else : ?>
-                            <small class="text-body-secondary ms-2"><?= $c['sent_count'] ?>/<?= $c['total_count'] ?> sent</small>
-                        <?php endif; ?>
-                    </div>
-                    <?php
-                    $statusBg = match ($c['processing_status']) {
-                        'scheduled' => 'info',
-                        default => 'warning',
-                    };
-    ?>
-                    <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= ucfirst($c['processing_status']) ?></span>
-                </div>
-            <?php endforeach; ?>
-        </div>
-    <?php endif; ?>
-
-    <?php if (!$isPreview) : ?>
-    <div class="card">
-        <div class="card-header">
-            <h2 class="h5 mb-0">Compose Newsletter</h2>
-        </div>
-        <div class="card-body">
-            <div class="alert alert-info-subtle border-info-subtle">
-                <strong><?= $subscriberCount ?></strong> active subscribers
+            <div class="mb-4">
+                <div class="fs-3 fw-bold"><?= $subscriberCount ?></div>
+                <div class="small text-body-secondary">Active subscribers</div>
                 <?php
                 $batches = ceil($subscriberCount / 30);
                 if ($batches > 1) :
                     $mins = floor(($batches - 1) * 60 / 60);
                     ?>
-                    &bull; ~<?= $mins ?> minute<?= $mins !== 1 ? 's' : '' ?> sending time (30/minute)
+                    <div class="small text-body-secondary">~<?= $mins ?> min<?= $mins !== 1 ? 's' : '' ?> sending time</div>
                 <?php endif; ?>
             </div>
 
-            <form method="post">
+            <?php if (!$isPreview) : ?>
+            <h2 class="h6 mb-2">Template</h2>
+            <div class="mb-4">
+                <select class="form-select form-select-sm" id="template_id" name="template_id" form="compose-form">
+                    <option value="0">No template</option>
+                    <?php foreach ($nlTemplates as $tpl) :
+                        $tplSelected = $currentTemplateId === (int)$tpl['id'];
+                        if ($currentTemplateId === 0 && $tpl['is_default']) {
+                            $tplSelected = true;
+                        }
+                        ?>
+                    <option value="<?= $tpl['id'] ?>" <?= $tplSelected ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($tpl['name']) ?><?= $tpl['is_default'] ? ' (default)' : '' ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <?php if (!empty($savedQueries)) : ?>
+            <h2 class="h6 mb-2">Attachment</h2>
+            <div class="mb-3">
+                <select class="form-select form-select-sm" id="attach_query_id" name="attach_query_id" form="compose-form">
+                    <option value="0">No attachment</option>
+                    <?php foreach ($savedQueries as $sq) : ?>
+                    <option value="<?= $sq['id'] ?>" <?= $selectedQueryId === (int)$sq['id'] ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($sq['name']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+                <div class="form-text small">CSV runs at send time.</div>
+            </div>
+                <?php if (!empty($selectedQueryDefs)) : ?>
+            <div class="mb-4">
+                <div class="small fw-semibold text-body-secondary mb-1">Query Parameters</div>
+                    <?php foreach ($selectedQueryDefs as $apd) :
+                        $aqVal = $_POST['aq_' . $apd['name']] ?? $apd['default'] ?? '';
+                        ?>
+                <div class="mb-2">
+                    <label for="aq_<?= htmlspecialchars($apd['name']) ?>" class="form-label small"><?= htmlspecialchars($apd['label']) ?></label>
+                        <?php if ($apd['type'] === 'select' && ($apd['options'] ?? '')) :
+                            $opts = array_filter(array_map('trim', explode("\n", $apd['options'])));
+                            ?>
+                    <select class="form-select form-select-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>" name="aq_<?= htmlspecialchars($apd['name']) ?>" form="compose-form">
+                        <option value="">-- Select --</option>
+                            <?php foreach ($opts as $opt) : ?>
+                        <option value="<?= htmlspecialchars($opt) ?>" <?= $aqVal === $opt ? 'selected' : '' ?>><?= htmlspecialchars($opt) ?></option>
+                            <?php endforeach; ?>
+                    </select>
+                        <?php elseif ($apd['type'] === 'date') : ?>
+                    <input type="date" class="form-control form-control-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>" name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($aqVal) ?>" form="compose-form">
+                        <?php else : ?>
+                    <input type="text" class="form-control form-control-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>" name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($aqVal) ?>" form="compose-form">
+                        <?php endif; ?>
+                </div>
+                    <?php endforeach; ?>
+            </div>
+                <?php endif; ?>
+            <?php endif; ?>
+
+            <hr>
+            <h2 class="h6 mb-2">Schedule</h2>
+            <div class="mb-2">
+                <label for="scheduled_for" class="form-label small">Send Date &amp; Time</label>
+                <input type="datetime-local" class="form-control form-control-sm" id="scheduled_for" name="scheduled_for" form="compose-form">
+            </div>
+            <div class="mb-2">
+                <label for="schedule_frequency" class="form-label small">Repeat</label>
+                <select class="form-select form-select-sm" id="schedule_frequency" name="schedule_frequency" form="compose-form">
+                    <option value="">One-time</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="biweekly">Every 2 Weeks</option>
+                    <option value="monthly">Monthly</option>
+                </select>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label for="schedule_day" class="form-label small">Day</label>
+                    <select class="form-select form-select-sm" id="schedule_day" name="schedule_day" form="compose-form">
+                        <option value="">N/A</option>
+                        <option value="0">Sun</option>
+                        <option value="1">Mon</option>
+                        <option value="2">Tue</option>
+                        <option value="3">Wed</option>
+                        <option value="4">Thu</option>
+                        <option value="5">Fri</option>
+                        <option value="6">Sat</option>
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label for="schedule_time" class="form-label small">Time</label>
+                    <input type="time" class="form-control form-control-sm" id="schedule_time" name="schedule_time" value="08:00" form="compose-form">
+                </div>
+            </div>
+            <?php if ($subscriberCount > 0) : ?>
+            <button type="submit" name="action" value="schedule" form="compose-form" class="btn btn-warning btn-sm w-100 mb-3">
+                <i class="bi bi-clock me-1" aria-hidden="true"></i>Schedule Send
+            </button>
+            <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if (!empty($incompleteCampaigns)) : ?>
+            <hr>
+            <h2 class="h6 mb-2">Pending Campaigns</h2>
+            <ul class="list-unstyled small">
+                <?php foreach ($incompleteCampaigns as $c) : ?>
+                <li class="mb-2">
+                    <strong><?= htmlspecialchars(mb_strimwidth($c['subject'], 0, 30, '...')) ?></strong>
+                    <?php if ($c['processing_status'] === 'scheduled') : ?>
+                        <br><i class="bi bi-clock me-1" aria-hidden="true"></i><?= date('M j, g:ia', strtotime($c['scheduled_for'])) ?>
+                        <?php if ($c['schedule_frequency']) : ?>
+                            <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($c['schedule_frequency']) ?></span>
+                        <?php endif; ?>
+                    <?php else : ?>
+                        <br><?= $c['sent_count'] ?>/<?= $c['total_count'] ?> sent
+                    <?php endif; ?>
+                    <span class="badge bg-<?= $c['processing_status'] === 'scheduled' ? 'info' : 'warning' ?>-subtle text-<?= $c['processing_status'] === 'scheduled' ? 'info' : 'warning' ?>-emphasis"><?= ucfirst($c['processing_status']) ?></span>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+            <?php endif; ?>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col p-4">
+            <?php if ($message) : ?>
+                <div class="alert alert-<?= htmlspecialchars($messageType) ?>" role="alert">
+                    <?= htmlspecialchars($message) ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($isPreview && $previewData) : ?>
+            <div class="card border-warning-subtle mb-4">
+                <div class="card-header bg-warning-subtle">
+                    <h2 class="h5 mb-0">Email Preview</h2>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info-subtle">
+                        Will be sent to <strong><?= (int)$previewData['recipient_count'] ?></strong> subscribers individually.
+                        <?php
+                        $pBatches = ceil($previewData['recipient_count'] / 30);
+                        if ($pBatches > 1) :
+                            $pMins = floor(($pBatches - 1) * 60 / 60);
+                            ?>
+                            Estimated: ~<?= (int)$pMins ?> minute<?= $pMins !== 1 ? 's' : '' ?>.
+                        <?php endif; ?>
+                    </div>
+
+                    <dl class="row mb-3">
+                        <dt class="col-sm-2">Subject</dt>
+                        <dd class="col-sm-10"><?= htmlspecialchars($previewData['subject']) ?></dd>
+                        <dt class="col-sm-2">From</dt>
+                        <dd class="col-sm-10"><?= htmlspecialchars($previewData['from_email']) ?></dd>
+                        <?php if ($previewData['attachment_filename'] ?? '') : ?>
+                        <dt class="col-sm-2">Attachment</dt>
+                        <dd class="col-sm-10"><?= htmlspecialchars($previewData['attachment_filename']) ?> (<?= number_format($previewData['attachment_size'] / 1024, 1) ?> KB)</dd>
+                        <?php endif; ?>
+                    </dl>
+
+                    <div class="border rounded bg-white p-0 mb-3" style="max-height: 500px; overflow-y: auto;">
+                        <iframe srcdoc="<?= htmlspecialchars($previewData['html_body']) ?>" style="width: 100%; height: 400px; border: none;" title="Email preview"></iframe>
+                    </div>
+
+                    <details>
+                        <summary class="text-body-secondary small">View recipients (<?= (int)count($previewData['recipients']) ?>)</summary>
+                        <div class="bg-body-tertiary-subtle p-3 mt-2 rounded font-monospace small" style="max-height: 200px; overflow-y: auto;">
+                            <?php foreach ($previewData['recipients'] as $email) : ?>
+                                <?= htmlspecialchars($email) ?><br>
+                            <?php endforeach; ?>
+                        </div>
+                    </details>
+
+                    <form method="post" class="mt-4">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="send">
+                        <input type="hidden" name="subject" value="<?= htmlspecialchars($previewData['subject']) ?>">
+                        <input type="hidden" name="markdown_body" value="<?= htmlspecialchars($previewData['markdown_body']) ?>">
+                        <input type="hidden" name="from_email" value="<?= htmlspecialchars($previewData['from_email']) ?>">
+                        <input type="hidden" name="template_id" value="<?= (int)$previewData['template_id'] ?>">
+                        <?php if ($attachQueryId > 0) : ?>
+                        <input type="hidden" name="attach_query_id" value="<?= $attachQueryId ?>">
+                            <?php
+                            $aqParamDefs = [];
+                            foreach ($savedQueries as $sq) {
+                                if ((int)$sq['id'] === $attachQueryId) {
+                                    $aqParamDefs = json_decode($sq['parameters_json'] ?? '[]', true) ?: [];
+                                    break;
+                                }
+                            }
+                            foreach ($aqParamDefs as $apd) :
+                                ?>
+                        <input type="hidden" name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($_POST['aq_' . $apd['name']] ?? $apd['default'] ?? '') ?>">
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                        <button type="submit" class="btn btn-success me-2"><i class="bi bi-send" aria-hidden="true"></i> Send Newsletter Now</button>
+                        <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= (int)$newsletterId ?>" class="btn btn-outline-secondary">Cancel</a>
+                    </form>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <?php if (!$isPreview) : ?>
+            <h1 class="h4 mb-4">Send <?= htmlspecialchars($newsletter['name']) ?></h1>
+
+            <form method="post" id="compose-form">
                 <?= csrfField() ?>
 
                 <div class="mb-3">
                     <label for="from_email" class="form-label">From</label>
                     <input type="email" class="form-control" id="from_email" name="from_email"
-                           value="<?= htmlspecialchars($fromEmail ?? 'donotreply_psa@gov.bc.ca') ?>" required>
+                           value="<?= htmlspecialchars($fromEmail ?? 'donotreply_psa@gov.bc.ca') ?>">
                 </div>
 
                 <div class="mb-3">
                     <label for="subject" class="form-label">Subject <span class="text-danger">*</span></label>
                     <input type="text" class="form-control" id="subject" name="subject"
-                           value="<?= htmlspecialchars($subject ?? '') ?>" required>
-                </div>
-
-                <div class="mb-3">
-                    <label for="template_id" class="form-label">Email Template</label>
-                    <select class="form-select" id="template_id" name="template_id">
-                        <option value="0">No template (plain HTML)</option>
-                        <?php
-                        $nlTemplates = $nlDb->query("SELECT id, name, is_default FROM newsletter_templates ORDER BY is_default DESC, name")->fetchAll();
-                        $currentTemplateId = (int)($_POST['template_id'] ?? $newsletter['template_id'] ?? 0);
-                        foreach ($nlTemplates as $tpl) :
-                            $tplSelected = $currentTemplateId === (int)$tpl['id'];
-                            // Auto-select default if nothing is set
-                            if ($currentTemplateId === 0 && $tpl['is_default']) {
-                                $tplSelected = true;
-                            }
-                            ?>
-                        <option value="<?= $tpl['id'] ?>" <?= $tplSelected ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($tpl['name']) ?><?= $tpl['is_default'] ? ' (default)' : '' ?>
-                        </option>
-                        <?php endforeach; ?>
-                    </select>
+                           value="<?= htmlspecialchars($subject ?? '') ?>">
                 </div>
 
                 <div class="mb-3">
                     <label for="markdown_body" class="form-label">Content (Markdown) <span class="text-danger">*</span></label>
                     <textarea class="form-control" id="markdown_body" name="markdown_body"
                               rows="15" data-easymde data-easymde-min-height="300px"><?= htmlspecialchars($markdownBody ?? '') ?></textarea>
-                    <div class="form-text">Write in Markdown. Content is rendered to HTML and wrapped in the newsletter's email template.</div>
+                    <div class="form-text">Write in Markdown. Content is rendered to HTML and wrapped in the selected template.</div>
                 </div>
-
-                <?php if (!empty($savedQueries)) : ?>
-                <div class="mb-3">
-                    <label for="attach_query_id" class="form-label">Attach Query Results (CSV)</label>
-                    <select class="form-select" id="attach_query_id" name="attach_query_id">
-                        <option value="0">No attachment</option>
-                        <?php foreach ($savedQueries as $sq) : ?>
-                        <option value="<?= $sq['id'] ?>" <?= $selectedQueryId === (int)$sq['id'] ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($sq['name']) ?>
-                            <?php if ($sq['description']) :
-                                ?> — <?= htmlspecialchars($sq['description']) ?><?php
-                            endif; ?>
-                        </option>
-                        <?php endforeach; ?>
-                    </select>
-                    <div class="form-text">The query will run at send time and the CSV results will be attached to each email.</div>
-                </div>
-
-                    <?php if (!empty($selectedQueryDefs)) : ?>
-                <div class="card mb-3 border-info-subtle">
-                    <div class="card-header bg-info-subtle">
-                        <h3 class="h6 mb-0">Attachment Query Parameters</h3>
-                    </div>
-                    <div class="card-body">
-                        <div class="row g-3">
-                            <?php foreach ($selectedQueryDefs as $apd) :
-                                $aqVal = $_POST['aq_' . $apd['name']] ?? $apd['default'] ?? '';
-                                ?>
-                            <div class="col-md-4">
-                                <label for="aq_<?= htmlspecialchars($apd['name']) ?>" class="form-label small fw-semibold">
-                                    <?= htmlspecialchars($apd['label']) ?>
-                                </label>
-                                <?php if ($apd['type'] === 'select' && ($apd['options'] ?? '')) :
-                                    $opts = array_filter(array_map('trim', explode("\n", $apd['options'])));
-                                    ?>
-                                <select class="form-select form-select-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>" name="aq_<?= htmlspecialchars($apd['name']) ?>">
-                                    <option value="">— Select —</option>
-                                    <?php foreach ($opts as $opt) : ?>
-                                    <option value="<?= htmlspecialchars($opt) ?>" <?= $aqVal === $opt ? 'selected' : '' ?>><?= htmlspecialchars($opt) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <?php elseif ($apd['type'] === 'date') : ?>
-                                <input type="date" class="form-control form-control-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>"
-                                       name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($aqVal) ?>">
-                                <?php else : ?>
-                                <input type="text" class="form-control form-control-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>"
-                                       name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($aqVal) ?>">
-                                <?php endif; ?>
-                            </div>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                </div>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <details class="mb-3">
-                    <summary class="btn btn-sm btn-outline-secondary"><i class="bi bi-clock me-1" aria-hidden="true"></i>Schedule for later</summary>
-                    <div class="border rounded p-3 mt-2">
-                        <div class="row g-3">
-                            <div class="col-md-4">
-                                <label for="scheduled_for" class="form-label">Send Date &amp; Time</label>
-                                <input type="datetime-local" class="form-control form-control-sm" id="scheduled_for" name="scheduled_for">
-                            </div>
-                            <div class="col-md-3">
-                                <label for="schedule_frequency" class="form-label">Repeat</label>
-                                <select class="form-select form-select-sm" id="schedule_frequency" name="schedule_frequency">
-                                    <option value="">One-time</option>
-                                    <option value="weekly">Weekly</option>
-                                    <option value="biweekly">Every 2 Weeks</option>
-                                    <option value="monthly">Monthly</option>
-                                </select>
-                            </div>
-                            <div class="col-md-2">
-                                <label for="schedule_day" class="form-label">Day</label>
-                                <select class="form-select form-select-sm" id="schedule_day" name="schedule_day">
-                                    <option value="">N/A</option>
-                                    <option value="0">Sun</option>
-                                    <option value="1">Mon</option>
-                                    <option value="2">Tue</option>
-                                    <option value="3">Wed</option>
-                                    <option value="4">Thu</option>
-                                    <option value="5">Fri</option>
-                                    <option value="6">Sat</option>
-                                </select>
-                                <div class="form-text">For weekly</div>
-                            </div>
-                            <div class="col-md-3">
-                                <label for="schedule_time" class="form-label">Time</label>
-                                <input type="time" class="form-control form-control-sm" id="schedule_time" name="schedule_time" value="08:00">
-                                <div class="form-text">For recurring</div>
-                            </div>
-                        </div>
-                        <?php if ($subscriberCount > 0) : ?>
-                        <button type="submit" name="action" value="schedule" class="btn btn-warning mt-3">
-                            <i class="bi bi-clock" aria-hidden="true"></i> Schedule Send
-                        </button>
-                        <?php endif; ?>
-                    </div>
-                </details>
 
                 <div class="d-flex gap-2">
                     <button type="submit" name="action" value="preview" class="btn btn-primary">
-                        <i class="bi bi-eye"></i> Preview
+                        <i class="bi bi-eye me-1" aria-hidden="true"></i>Preview
                     </button>
                     <?php if ($subscriberCount > 0) : ?>
                         <button type="submit" name="action" value="send" class="btn btn-success">
-                            <i class="bi bi-send"></i> Send Immediately
+                            <i class="bi bi-send me-1" aria-hidden="true"></i>Send Immediately
                         </button>
                     <?php else : ?>
                         <button type="button" class="btn btn-secondary" disabled>No Active Subscribers</button>
                     <?php endif; ?>
                 </div>
             </form>
+            <?php endif; ?>
         </div>
     </div>
-    <?php endif; ?>
 </div>
 
 <?php if (!$isPreview) : ?>
