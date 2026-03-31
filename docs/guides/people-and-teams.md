@@ -179,7 +179,7 @@ Functions are grouped by category in the sidebar. Each function can have multipl
 
 ### Functions and Email Routing
 
-Functions are used for role-based email notifications. When an event triggers an email (such as a new partner request), the system can route the notification to everyone assigned to a specific function rather than to named individuals. This means email routing updates automatically when function assignments change. See [Newsletters and Email](newsletters-and-email.md) for more on how email templates use function groups.
+Functions are used for role-based email notifications. When an event triggers an email (such as a new partner request), the system can route the notification to everyone assigned to a specific function rather than to named individuals. This means email routing updates automatically when function assignments change. See [Auto Email System](auto-email-system.md) for more on how email templates use function groups.
 
 ## People Audit
 
@@ -215,4 +215,4 @@ People not found in the API are flagged with `not_found`. The flag is automatica
 - Team membership is displayed on the [Dashboard](analytics-and-reports.md)
 - People are linked to courses on the [Course Detail](courses-and-classes.md) page
 - The demographic API is configured in [Admin and Settings](admin-and-settings.md)
-- Newsletter subscriber audit (a related but separate process) is covered in [Newsletters and Email](newsletters-and-email.md)
+- Newsletter subscriber audit (a related but separate process) is covered in [Newsletter Emailer](newsletter-emailer.md)

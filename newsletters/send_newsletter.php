@@ -272,24 +272,25 @@ include __DIR__ . '/../includes/header.php';
     <div class="row">
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
-            <nav aria-label="breadcrumb" class="mb-3">
-                <ol class="breadcrumb small">
-                    <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Emailer</a></li>
-                    <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= (int)$newsletterId ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
-                    <li class="breadcrumb-item active">Send</li>
-                </ol>
-            </nav>
-
-            <div class="mb-4">
-                <div class="fs-3 fw-bold"><?= $subscriberCount ?></div>
-                <div class="small text-body-secondary">Active subscribers</div>
-                <?php
-                $batches = ceil($subscriberCount / 30);
-                if ($batches > 1) :
-                    $mins = floor(($batches - 1) * 60 / 60);
-                    ?>
-                    <div class="small text-body-secondary">~<?= $mins ?> min<?= $mins !== 1 ? 's' : '' ?> sending time</div>
-                <?php endif; ?>
+            <?php
+            $batches = ceil($subscriberCount / 30);
+            $mins = $batches > 1 ? (int)floor(($batches - 1) * 60 / 60) : 0;
+            ?>
+            <div class="row g-2 mb-4">
+                <div class="col-6">
+                    <div class="text-center p-2 bg-body-secondary rounded">
+                        <i class="bi bi-people-fill fs-4 text-primary d-block" aria-hidden="true"></i>
+                        <div class="fs-4 fw-bold"><?= $subscriberCount ?></div>
+                        <div class="small text-body-secondary">Subscribers</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="text-center p-2 bg-body-secondary rounded">
+                        <i class="bi bi-hourglass-split fs-4 text-primary d-block" aria-hidden="true"></i>
+                        <div class="fs-4 fw-bold"><?= $mins > 0 ? '~' . $mins : '<1' ?></div>
+                        <div class="small text-body-secondary">min<?= $mins !== 1 ? 's' : '' ?> to send</div>
+                    </div>
+                </div>
             </div>
 
             <?php if (!$isPreview) : ?>
@@ -416,6 +417,14 @@ include __DIR__ . '/../includes/header.php';
 
         <!-- Main Content -->
         <div class="col p-4">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Emailer</a></li>
+                    <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= (int)$newsletterId ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
+                    <li class="breadcrumb-item active">Send</li>
+                </ol>
+            </nav>
+
             <?php if ($message) : ?>
                 <div class="alert alert-<?= htmlspecialchars($messageType) ?>" role="alert">
                     <?= htmlspecialchars($message) ?>

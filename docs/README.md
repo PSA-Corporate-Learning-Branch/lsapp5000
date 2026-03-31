@@ -13,7 +13,8 @@ The [Administrator Guide](administrator-guide.md) is the starting point, with de
 | [People and Teams](guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
 | [Change Requests](guides/change-requests.md) | Course modification workflow, comments, files, timeline |
 | [Data Sync](guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
-| [Newsletters and Email](guides/newsletters-and-email.md) | Email templates, newsletters, campaigns, subscriber management |
+| [Auto Email System](guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |
+| [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
 | [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
 | [Admin and Settings](guides/admin-and-settings.md) | Settings, taxonomy, audit log, saved queries, onboarding |
 | [Analytics and Reports](guides/analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
