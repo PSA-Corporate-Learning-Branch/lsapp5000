@@ -174,7 +174,7 @@ The API uses OData `$filter` syntax: `IDIR eq 'username'` for people audit, `ema
 
 | File | Purpose |
 |------|---------|
-| `includes/demographic_client.php` | API client, field extraction, `resolveTeamFromBranch()` |
+| `includes/demographic_client.php` | API client, field extraction, `resolveTeamFromBranch()`, `resolveEmplStatus()` |
 | `tools/people-audit.php` | CLI batch audit tool |
 | `tools/newsletter-subscriber-audit.php` | CLI subscriber audit tool |
 | `person.php` | Single-person "Refresh from Directory" handler |
