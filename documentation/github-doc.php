@@ -80,6 +80,13 @@ $html = $parsedown->text($content);
 $html = str_replace('<table>', '<table class="table table-sm table-bordered">', $html);
 $html = str_replace('<img ', '<img class="img-fluid rounded" ', $html);
 
+// Convert mermaid code blocks to mermaid divs for client-side rendering
+$html = preg_replace(
+    '#<pre><code class="language-mermaid">(.*?)</code></pre>#s',
+    '<pre class="mermaid">$1</pre>',
+    $html
+);
+
 $githubUrl = "https://github.com/$owner/$repo/blob/main/" . $path;
 
 $page_title = $title;
@@ -139,4 +146,10 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php if (str_contains($html, 'class="mermaid"')) : ?>
+<script src="<?= $base ?>/assets/vendor/mermaid/mermaid.min.js"></script>
+<script>
+mermaid.initialize({ startOnLoad: true, theme: document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'default' });
+</script>
+<?php endif; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

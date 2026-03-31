@@ -46,8 +46,13 @@ nav.navbar {
 
 main#main-content {
     view-transition-name: main-content;
-    position: relative;
-    z-index: 1;
+}
+
+/* When a Bootstrap modal is open, suppress the stacking context on main
+   so the modal backdrop can properly overlay all content. */
+body.modal-open main#main-content,
+body.modal-open nav.navbar {
+    view-transition-name: none;
 }
 
 /* Suppress the default crossfade on the navbar —
