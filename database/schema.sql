@@ -950,7 +950,7 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
             'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
             'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
-            'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org));
+            'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -971,7 +971,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
                 'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
                 'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
-                'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org)));
+                'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -983,7 +983,7 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
             'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
             'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
-            'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org));
+            'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level));
 END;
 
 -- venues

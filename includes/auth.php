@@ -139,22 +139,36 @@ function isAuthenticated()
 }
 
 /**
- * Check if the current user is a super user
+ * Get the current user's role level.
+ *
+ * @return int -1 if not authenticated, 0 = user, 1 = admin, 2 = super
+ */
+function getUserRoleLevel(): int
+{
+    if (!isAuthenticated()) {
+        return -1;
+    }
+    return (int)($_SESSION['user_data']['role_level'] ?? 0);
+}
+
+/**
+ * Check if the current user is at least an admin (role_level >= 1).
+ *
+ * @return bool True if user is an admin or super user
+ */
+function isAdmin(): bool
+{
+    return getUserRoleLevel() >= 1;
+}
+
+/**
+ * Check if the current user is a super user (role_level >= 2).
  *
  * @return bool True if user is a super user, false otherwise
  */
-function isSuperUser()
+function isSuperUser(): bool
 {
-    if (!isAuthenticated()) {
-        return false;
-    }
-
-    // Check session cache
-    if (isset($_SESSION['user_data']['Super'])) {
-        return (int)$_SESSION['user_data']['Super'] === 1;
-    }
-
-    return false;
+    return getUserRoleLevel() >= 2;
 }
 
 /**
@@ -172,13 +186,12 @@ function getCurrentUser()
 }
 
 /**
- * Require authentication for a page
- * Redirects to access denied page if not authenticated
+ * Require authentication for a page.
  *
- * @param bool $requireSuper If true, requires super user access
+ * @param bool|int $requiredLevel false/0 = any authenticated user, 1 = admin, 2/true = super
  * @return void
  */
-function requireAuth($requireSuper = false)
+function requireAuth(bool|int $requiredLevel = false): void
 {
     if (!isAuthenticated()) {
         $username = getAuthenticatedUser();
@@ -197,8 +210,20 @@ function requireAuth($requireSuper = false)
         exit;
     }
 
-    if ($requireSuper && !isSuperUser()) {
-        showAccessDenied("Insufficient Privileges", "This action requires super user privileges. Your access level is insufficient for this operation.");
+    // Backward compat: true = super (level 2)
+    if ($requiredLevel === true) {
+        $requiredLevel = 2;
+    } elseif ($requiredLevel === false) {
+        $requiredLevel = 0;
+    }
+
+    if ($requiredLevel > 0 && getUserRoleLevel() < $requiredLevel) {
+        $levelName = match ($requiredLevel) {
+            1 => 'admin',
+            2 => 'super user',
+            default => "level $requiredLevel",
+        };
+        showAccessDenied("Insufficient Privileges", "This action requires $levelName privileges.");
         exit;
     }
 }
@@ -294,6 +319,8 @@ function getAuthStatus()
         'authenticated' => isAuthenticated(),
         'username' => $_SESSION['user_idir'] ?? null,
         'name' => $_SESSION['user_data']['Name'] ?? null,
+        'role_level' => getUserRoleLevel(),
+        'admin' => isAdmin(),
         'super_user' => isSuperUser(),
         'remote_user' => $_SERVER['REMOTE_USER'] ?? null,
         'dev_mode' => isset($_SESSION['dev_remote_user'])

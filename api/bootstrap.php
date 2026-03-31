@@ -84,9 +84,16 @@ $apiAuthUser = null;
 $apiAuthMode = null;
 $apiTokenId = null;
 
-function apiRequireAuth(bool $superOnly = false): void
+function apiRequireAuth(bool|int $requiredLevel = false): void
 {
     global $db, $apiAuthUser, $apiAuthMode, $apiTokenId;
+
+    // Backward compat: true = super (level 2)
+    if ($requiredLevel === true) {
+        $requiredLevel = 2;
+    } elseif ($requiredLevel === false) {
+        $requiredLevel = 0;
+    }
 
     // Try Bearer token first
     $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
@@ -95,7 +102,7 @@ function apiRequireAuth(bool $superOnly = false): void
         $hash = hash('sha256', $token);
 
         $stmt = $db->prepare("
-            SELECT t.id, t.idir, t.expires_at, t.rate_limit, p.Super
+            SELECT t.id, t.idir, t.expires_at, t.rate_limit, p.Super, p.role_level
             FROM api_tokens t
             JOIN people p ON p.IDIR = t.idir
             WHERE t.token_hash = ? AND p.Status = 'Active'
@@ -120,8 +127,10 @@ function apiRequireAuth(bool $superOnly = false): void
         // Rate limiting
         apiEnforceRateLimit($row['id'], $row['rate_limit'] ?: 60);
 
-        if ($superOnly && (int)$row['Super'] !== 1 && $row['Super'] !== 'Yes') {
-            apiError('Superadmin access required', 403);
+        $tokenRoleLevel = (int)($row['role_level'] ?? 0);
+        if ($requiredLevel > 0 && $tokenRoleLevel < $requiredLevel) {
+            $levelName = match ($requiredLevel) { 1 => 'Admin', 2 => 'Superadmin', default => "level $requiredLevel" };
+            apiError("$levelName access required", 403);
         }
 
         return;
@@ -144,8 +153,9 @@ function apiRequireAuth(bool $superOnly = false): void
         }
     }
 
-    if ($superOnly && !isSuperUser()) {
-        apiError('Superadmin access required', 403);
+    if ($requiredLevel > 0 && getUserRoleLevel() < $requiredLevel) {
+        $levelName = match ($requiredLevel) { 1 => 'Admin', 2 => 'Superadmin', default => "level $requiredLevel" };
+        apiError("$levelName access required", 403);
     }
 }
 
