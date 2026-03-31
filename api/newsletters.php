@@ -14,7 +14,7 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/../includes/newsletter_db.php';
 
 apiRequireMethod('GET');
-apiRequireAuth(true); // superadmin only
+apiRequireAuth(1); // admin
 
 $id = apiId();
 $sub = $_GET['sub'] ?? null;

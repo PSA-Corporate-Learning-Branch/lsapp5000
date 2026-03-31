@@ -27,11 +27,11 @@ switch ($method) {
         }
         break;
     case 'PUT':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         updatePartner($id);
         break;
     case 'PATCH':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         updatePartner($id);
         break;
 }
@@ -42,7 +42,7 @@ function listPartners(): void
 {
     global $db;
 
-    $isSuper = isSuperUser();
+    $isSuper = isAdmin();
 
     $pagination = apiPagination();
 
@@ -109,7 +109,7 @@ function getPartner(string $id): void
         apiError('Partner not found', 404);
     }
 
-    if (!isSuperUser() && ($partner['status'] ?? '') !== 'active') {
+    if (!isAdmin() && ($partner['status'] ?? '') !== 'active') {
         apiError('Partner not found', 404);
     }
 

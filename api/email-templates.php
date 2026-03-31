@@ -14,7 +14,7 @@
 require_once __DIR__ . '/bootstrap.php';
 
 apiRequireMethod('GET', 'PUT', 'PATCH');
-apiRequireAuth(true); // superadmin only
+apiRequireAuth(1); // admin
 
 $method = apiMethod();
 $id = apiId();

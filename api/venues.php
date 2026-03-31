@@ -28,15 +28,15 @@ switch ($method) {
         }
         break;
     case 'POST':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         createVenue();
         break;
     case 'PUT':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         updateVenue($id);
         break;
     case 'PATCH':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         updateVenue($id);
         break;
 }

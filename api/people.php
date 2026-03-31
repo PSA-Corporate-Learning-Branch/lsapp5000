@@ -151,10 +151,11 @@ function updatePerson(?string $id): void
         apiError('Person IDIR is required (?id=X)', 422);
     }
 
+    $isAdmin = isAdmin();
     $isSuper = isSuperUser();
     $isSelf = (strtolower($apiAuthUser) === strtolower($id));
 
-    if (!$isSuper && !$isSelf) {
+    if (!$isAdmin && !$isSelf) {
         apiError('You can only edit your own profile', 403);
     }
 
@@ -168,9 +169,11 @@ function updatePerson(?string $id): void
 
     // Fields anyone can edit on their own record
     $selfFields = ['Pronouns', 'Colors', 'Phone', 'preferred_name'];
-    // Fields only superadmin can edit
-    $superFields = ['Status', 'Role', 'Director', 'Super', 'Name', 'Email', 'Title',
+    // Fields admins can edit
+    $adminFields = ['Status', 'Role', 'Director', 'Name', 'Email', 'Title',
                     'iStore', 'kepler', 'first_name', 'last_name'];
+    // Fields only superadmin can edit
+    $superOnlyFields = ['Super'];
 
     $textFields = ['Name', 'preferred_name', 'first_name', 'last_name', 'Title', 'Pronouns'];
 
@@ -182,9 +185,13 @@ function updatePerson(?string $id): void
             continue;
         }
 
-        $allowed = $isSuper
-            ? array_merge($selfFields, $superFields)
-            : $selfFields;
+        $allowed = $selfFields;
+        if ($isAdmin) {
+            $allowed = array_merge($allowed, $adminFields);
+        }
+        if ($isSuper) {
+            $allowed = array_merge($allowed, $superOnlyFields);
+        }
 
         if (!in_array($field, $allowed, true)) {
             continue;

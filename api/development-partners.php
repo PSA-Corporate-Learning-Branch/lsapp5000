@@ -29,19 +29,19 @@ switch ($method) {
         }
         break;
     case 'POST':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         createDevPartner();
         break;
     case 'PUT':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         updateDevPartner($id);
         break;
     case 'PATCH':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         updateDevPartner($id);
         break;
     case 'DELETE':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         deleteDevPartner($id);
         break;
 }

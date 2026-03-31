@@ -29,19 +29,19 @@ switch ($method) {
         }
         break;
     case 'POST':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         createCourse();
         break;
     case 'PUT':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         updateCourse($id);
         break;
     case 'PATCH':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         updateCourse($id);
         break;
     case 'DELETE':
-        apiRequireAuth(true);
+        apiRequireAuth(1);
         deleteCourse($id);
         break;
 }
