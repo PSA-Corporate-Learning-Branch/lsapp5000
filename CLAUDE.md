@@ -50,7 +50,7 @@ The application follows a traditional PHP architecture with direct database quer
 
 1. **Configuration** (`includes/config.php`): Defines storage paths; override with `config.local.php` in root
 2. **Database Layer** (`includes/db_connection.php`): PDO connection to SQLite database
-3. **Authentication** (`includes/auth.php`): User authentication, CSRF protection, and onboarding redirect
+3. **Authentication** (`includes/auth.php`): User authentication, RBAC (role-based access control), CSRF protection, and onboarding redirect
 4. **App Settings** (`includes/app_settings.php`): Encrypted key-value settings stored in `app_settings` table (libsodium)
 5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding, auditing, and team assignment
 6. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
@@ -63,7 +63,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `requested_courses.php`: List courses in "Requested" status
    - `classes.php`: Browse/filter all classes
    - `class.php`: View class details with enrolment breakdown
-   - `class_edit.php`: Edit class information (superadmin)
+   - `class_edit.php`: Edit class information (admin)
    - `class-bulk-insert.php`: Bulk insert new class dates for a course
    - `upcoming_classes.php`: List upcoming classes
    - `people.php`: Browse staff/instructors with batch audit button, leadership table split, sortable columns
@@ -72,13 +72,13 @@ The application follows a traditional PHP architecture with direct database quer
    - `venues.php`: Browse training venues
    - `venue.php`: View venue details and associated classes
    - `teams.php`: View team membership and hierarchy (50/50 people/functions columns, directors featured, ED pulled out above teams)
-   - `teams_admin.php`: Create and manage teams (superadmin)
-   - `taxonomy.php`: Manage topics, audiences, and delivery methods (superadmin)
+   - `teams_admin.php`: Create and manage teams (admin)
+   - `taxonomy.php`: Manage topics, audiences, and delivery methods (admin)
    - `function-map.php`: Organizational functions — assign people to functional roles
-   - `course_team_roles_admin.php`: Manage course team roles (superadmin) — CRUD with importance levels and warnings
+   - `course_team_roles_admin.php`: Manage course team roles (admin) — CRUD with importance levels and warnings
    - `search.php`: Global full-text search (FTS5) across courses, people, and classes
    - `partner_view.php`: View learning partner details with associated courses
-   - `admin.php`: Superadmin dashboard — requested classes, pending changes, unassigned classes
+   - `admin.php`: Admin dashboard — requested classes, pending changes, unassigned classes
    - `onboarding.php`: New user onboarding and access request flow
    - `requests.php`: Service requests routing (course changes, class bulk insert)
    - `bythenumbers.php`: Presentation-style analytics dashboard with scroll-snap slides
@@ -118,7 +118,7 @@ The application follows a traditional PHP architecture with direct database quer
 The SQLite database contains the following main tables:
 
 **Core entities:**
-- `people`: Staff and instructors (includes `contractor_org` for TES contractors, `audit_flag` for EMPL_STATUS detection)
+- `people`: Staff and instructors (includes `role_level` for RBAC permissions, `contractor_org` for TES contractors, `audit_flag` for EMPL_STATUS detection)
 - `venues`: Training locations
 - `courses`: Course definitions with LearningHUB and taxonomy fields
 - `classes`: Scheduled course instances with enrolment tracking
@@ -241,9 +241,38 @@ The setup script imports source data into the SQLite database for querying.
 Users who authenticate via IDIR but are not in the `people` table are redirected to `onboarding.php`. The page queries the PSA demographic API (configured in Settings) to pre-fill their profile:
 
 - **Corporate Learning** division staff are auto-approved and immediately granted access
-- All other users submit an access request that appears on `people.php` for any authenticated user to approve or deny
+- All other users submit an access request that appears on `people.php` for admins to approve or deny
 - API credentials (URL and token) are managed via `settings.php` (superadmin only) and stored encrypted using libsodium
 - Migration: `php tools/migrate_access_requests.php` (creates `access_requests` table and generates an encryption key)
+
+### Access Control and Permissions
+
+The application uses a three-tier role-based access control (RBAC) system. Permissions are stored as `role_level` INTEGER on the `people` table:
+
+| Level | Name | Description |
+|-------|------|-------------|
+| 0 | User | Any authenticated staff member. Can browse, search, view, and create resource reviews. |
+| 1 | Admin | Operational management. Can edit courses, classes, people, taxonomy, teams, partners, newsletters, email templates, links, and view audit logs. |
+| 2 | Super | System administration. Can access settings, saved queries, sync, content inventory, role_level management, and destructive operations. |
+
+**Auth functions** in `includes/auth.php`:
+- `getUserRoleLevel()` -- returns the current user's role level as an integer (-1 if not authenticated, 0/1/2 otherwise)
+- `isAdmin()` -- returns true if `role_level >= 1`
+- `isSuperUser()` -- returns true if `role_level >= 2`
+- `requireAuth(bool|int)` -- gates page access: `false` or `0` = any authenticated user, `1` = admin required, `2` or `true` = super required
+
+**API equivalent** in `api/bootstrap.php`:
+- `apiRequireAuth(bool|int)` -- same tiered pattern for API endpoints, reads role_level from token auth path
+
+**What moved from super to admin (level 1)**: `course_edit.php`, `class_edit.php`, `taxonomy.php`, `teams_admin.php`, `course_team_roles_admin.php`, `open-access-code-manager.php`, `audit/index.php`, `links/`, newsletter management, email templates, `partners-development/` CRUD, and 12 API endpoints.
+
+**What stays super-only (level 2)**: `settings/`, `sync/`, `content-inventory/`, `queries/`, role_level editing on `person_edit.php`, and database tools.
+
+**UI indicators**: The header shows a "Super" badge (red) for level 2 users and an "Admin" badge (amber) for level 1 users. The `people.php` directory includes a sortable Access column showing each person's role level.
+
+**Security**: Access request approve/deny requires admin (level 1+).
+
+**Migration**: `php tools/migrate_role_level.php` -- adds `role_level` column to people, backfills admins from the legacy `Super` column, updates audit triggers.
 
 ### People Audit
 
@@ -458,7 +487,7 @@ The `course_team_roles` table defines the managed set of roles available when as
 
 **Warnings**: Courses missing a Course Steward or Developer show warnings on `course.php`.
 
-**Admin page**: `course_team_roles_admin.php` (superadmin only) — CRUD interface for managing roles, descriptions, and importance levels.
+**Admin page**: `course_team_roles_admin.php` (admin) — CRUD interface for managing roles, descriptions, and importance levels.
 
 **Migration**: `php tools/migrate_course_team_roles.php` — creates the table, seeds default roles, creates audit triggers, and normalizes existing `courses_people.Role` values.
 
@@ -492,7 +521,7 @@ The documentation hub (`documentation/`) consolidates all documentation pages an
 
 ### Taxonomy System
 
-Topics, audiences, and delivery methods are managed as taxonomies with `name`, `description`, `slug`, and `display_order` columns. Superadmins manage them via `taxonomy.php`.
+Topics, audiences, and delivery methods are managed as taxonomies with `name`, `description`, `slug`, and `display_order` columns. Admins manage them via `taxonomy.php`.
 
 **Tables**: `topics`, `audiences`, `delivery_methods`. All have audit triggers.
 

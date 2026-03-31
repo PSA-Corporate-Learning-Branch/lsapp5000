@@ -22,16 +22,28 @@ The sidebar provides:
 
 ### Access Requests
 
-When new users complete the onboarding flow, their pending access requests appear as a card above the people table. Any authenticated user can:
+When new users complete the onboarding flow, their pending access requests appear as a card above the people table. Admins and Supers can:
 
 - **Approve** -- creates their account and profile
 - **Deny** -- records the denial with a reason
 
 Corporate Learning staff are auto-approved during onboarding and do not appear here.
 
+### Access Column and Role Levels
+
+The people table includes a sortable **Access** column showing each person's permission level:
+
+- **User** (level 0) -- default for all authenticated staff
+- **Admin** (level 1) -- operational management privileges (courses, classes, people, taxonomy, teams, partners, newsletters, email templates, links, audit log)
+- **Super** (level 2) -- system administration (settings, sync, content inventory, saved queries, role assignment)
+
+The column is sortable, so you can quickly find all admins or supers. The header bar also shows a coloured badge next to the logged-in user's name: red for Super, amber for Admin, no badge for User.
+
+To change a person's access level, open their profile, click **Edit**, and set the **Access Level** dropdown. Only Super users can change permission levels.
+
 ### Batch Audit
 
-Superadmins see an **Audit Batch** button in the page header. Clicking it runs a rate-limited batch of the people audit process from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Admin and Settings](admin-and-settings.md) for more on audit configuration.
+Admins and Supers see an **Audit Batch** button in the page header. Clicking it runs a rate-limited batch of the people audit process from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Admin and Settings](admin-and-settings.md) for more on audit configuration.
 
 ## Person Profiles
 
@@ -52,7 +64,7 @@ The profile page shows:
 - **Associated courses** -- courses where this person is listed as instructor, developer, or other role
 - **Associated classes** -- upcoming and recent classes
 - **Open change requests** -- change requests assigned to this person
-- **Super user status** -- whether the person has admin privileges
+- **Access level** -- User, Admin, or Super (badge displayed for Admin and Super)
 - **Last verified date** -- when their profile was last checked against the demographic API
 - **Audit flag** -- if the person was not found in the API, a warning badge is displayed
 
@@ -74,7 +86,7 @@ Editable fields include:
 - **Pronouns**
 - **Phone** and **email** (though these are also updated by audit)
 - **Status** -- Active or Inactive
-- **Super user** -- grant or revoke admin privileges
+- **Access Level** -- User, Admin, or Super (visible and editable by Super users only; replaces the old Super user checkbox)
 - **Team assignment** -- can be changed manually, though the audit process may reassign it based on branch data
 - **Profile photo** -- upload, crop, or remove (see below)
 

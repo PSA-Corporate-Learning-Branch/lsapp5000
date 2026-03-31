@@ -30,6 +30,27 @@ The dashboard provides an overview of the branch: team cards with member avatars
 | [Admin and Settings](guides/admin-and-settings.md) | Settings, taxonomy, audit log, saved queries, onboarding |
 | [Analytics and Reports](guides/analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
 
+## Permission Levels
+
+The system uses three permission tiers to control access to administrative features.
+
+| Level | Label | What It Can Do |
+|-------|-------|---------------|
+| 0 -- User | *(no badge)* | Browse courses, classes, people. Create resource reviews. Submit course requests. View own data. |
+| 1 -- Admin | Admin (amber badge) | Everything a User can do, plus: edit courses, classes, and people; manage taxonomy, teams, partners, newsletters, email templates, and footer links; approve/deny access requests; view the audit log. |
+| 2 -- Super | Super (red badge) | Everything an Admin can do, plus: access Settings, Sync, Content Inventory, and Saved Queries; assign permission levels to other users; run destructive database operations. |
+
+### How to Assign Permission Levels
+
+Only Super users can change permission levels.
+
+1. Navigate to **People** and find the person
+2. Click their name to open their profile, then click **Edit**
+3. Set the **Access Level** dropdown to User, Admin, or Super
+4. Save
+
+The header displays a coloured badge next to the user's name indicating their current level. The People directory includes a sortable **Access** column showing each person's tier.
+
 ## Best Practices
 
 ### Course Management

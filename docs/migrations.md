@@ -30,6 +30,7 @@ These add columns and tables to the main database. Order matters where noted.
 | `migrate_taxonomy_triggers.php` | Adds audit triggers for topics, audiences, delivery_methods. | After taxonomy tables exist |
 | `migrate_normalize_lookups.php` | Backfills `topic_id`, `audience_id`, `delivery_method_id` from legacy text columns. | After taxonomy tables are populated |
 | `migrate_contractor_org.php` | Adds `contractor_org` column to people. Recreates people audit triggers. | |
+| `migrate_role_level.php` | Adds `role_level` column to people for RBAC. Backfills from legacy `Super` column. Updates people audit triggers. | |
 | `migrate_update_audit_triggers.php` | Updates audit triggers for people and teams to include newer columns. | Run after all column additions |
 
 ### Feature Migrations

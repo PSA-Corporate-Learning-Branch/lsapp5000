@@ -56,9 +56,11 @@ if (!in_array('role_level', $columnNames)) {
     echo "Adding role_level column...\n";
     $db->exec("ALTER TABLE people ADD COLUMN role_level INTEGER NOT NULL DEFAULT 0");
 
-    // Backfill from Super column
-    $result = $db->exec("UPDATE people SET role_level = 2 WHERE Super IN ('1', 'Yes')");
-    echo "Backfilled $result super users to role_level = 2.\n";
+    // Backfill from Super column — admins by default, only ahaggett gets super
+    $result = $db->exec("UPDATE people SET role_level = 1 WHERE Super IN ('1', 'Yes')");
+    echo "Backfilled $result users to role_level = 1 (admin).\n";
+    $db->exec("UPDATE people SET role_level = 2 WHERE IDIR = 'ahaggett'");
+    echo "Set ahaggett to role_level = 2 (super).\n";
 } else {
     echo "role_level column already exists.\n";
 }
