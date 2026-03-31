@@ -202,6 +202,7 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/audit/">Audit Log</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/content-inventory/">Content Inventory</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/queries/">Saved Queries</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/links/">Link Manager</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/settings/">Settings</a></li>
                         </ul>
                     </li>

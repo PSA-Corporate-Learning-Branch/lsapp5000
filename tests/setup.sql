@@ -1809,3 +1809,57 @@ CREATE TRIGGER audit_platforms_del AFTER DELETE ON platforms BEGIN
         json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description,
             'link', OLD.link, 'slug', OLD.slug, 'display_order', OLD.display_order));
 END;
+
+-- Link Manager
+CREATE TABLE link_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    parent_id INTEGER,
+    sort_order INTEGER DEFAULT 0,
+    FOREIGN KEY (parent_id) REFERENCES link_categories(id) ON DELETE SET NULL
+);
+CREATE TABLE links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    description TEXT,
+    sort_order INTEGER DEFAULT 0,
+    FOREIGN KEY (category_id) REFERENCES link_categories(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_links_category ON links(category_id);
+
+CREATE TRIGGER audit_link_categories_ins AFTER INSERT ON link_categories BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('link_categories.inserted', 'link_categories', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'parent_id', NEW.parent_id, 'sort_order', NEW.sort_order));
+END;
+CREATE TRIGGER audit_link_categories_upd AFTER UPDATE ON link_categories BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('link_categories.updated', 'link_categories', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'parent_id', OLD.parent_id, 'sort_order', OLD.sort_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'parent_id', NEW.parent_id, 'sort_order', NEW.sort_order)));
+END;
+CREATE TRIGGER audit_link_categories_del AFTER DELETE ON link_categories BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('link_categories.deleted', 'link_categories', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name, 'parent_id', OLD.parent_id, 'sort_order', OLD.sort_order));
+END;
+CREATE TRIGGER audit_links_ins AFTER INSERT ON links BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('links.inserted', 'links', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'category_id', NEW.category_id, 'title', NEW.title, 'url', NEW.url, 'description', NEW.description, 'sort_order', NEW.sort_order));
+END;
+CREATE TRIGGER audit_links_upd AFTER UPDATE ON links BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('links.updated', 'links', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'category_id', OLD.category_id, 'title', OLD.title, 'url', OLD.url, 'description', OLD.description, 'sort_order', OLD.sort_order),
+            json_object('id', NEW.id, 'category_id', NEW.category_id, 'title', NEW.title, 'url', NEW.url, 'description', NEW.description, 'sort_order', NEW.sort_order)));
+END;
+CREATE TRIGGER audit_links_del AFTER DELETE ON links BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('links.deleted', 'links', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'category_id', OLD.category_id, 'title', OLD.title, 'url', OLD.url, 'description', OLD.description, 'sort_order', OLD.sort_order));
+END;
