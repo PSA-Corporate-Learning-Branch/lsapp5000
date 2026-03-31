@@ -55,9 +55,9 @@ The application follows a traditional PHP architecture with direct database quer
 5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding, auditing, and team assignment
 6. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
 7. **UI Pages**: Individual PHP files in root for different views:
-   - `index.php`: Dashboard — teams, classes (upcoming/recent/enrolment chart), courses, partners, platforms
+   - `index.php`: Dashboard — people/teams/functions widget cards, enlarged search bar, classes (upcoming/recent/enrolment chart), courses, partners, platforms. Executive Director displayed prominently above teams.
    - `courses.php`: Browse and search courses with sidebar filters (topic, audience, delivery, partner, platform)
-   - `course.php`: View individual course details
+   - `course.php`: View individual course details (sidebar with action buttons, team, platform, repo, content folder; 66/33 split for notes; delivery/topic/audience widget cards; keywords link to catalog; EasyMDE on notes; request notes with truncation)
    - `course_edit.php`: Edit course information
    - `course_request.php`: Request a new course
    - `requested_courses.php`: List courses in "Requested" status
@@ -66,25 +66,29 @@ The application follows a traditional PHP architecture with direct database quer
    - `class_edit.php`: Edit class information (superadmin)
    - `class-bulk-insert.php`: Bulk insert new class dates for a course
    - `upcoming_classes.php`: List upcoming classes
-   - `people.php`: Browse staff/instructors with batch audit button
-   - `person.php`: View person details with audit and team assignment
+   - `people.php`: Browse staff/instructors with batch audit button, leadership table split, sortable columns
+   - `person.php`: View person details with sidebar + 33/66 split profile card layout, audit and team assignment
    - `person_edit.php`: Edit person information
    - `venues.php`: Browse training venues
    - `venue.php`: View venue details and associated classes
-   - `teams.php`: View team membership and hierarchy
+   - `teams.php`: View team membership and hierarchy (50/50 people/functions columns, directors featured, ED pulled out above teams)
    - `teams_admin.php`: Create and manage teams (superadmin)
    - `taxonomy.php`: Manage topics, audiences, and delivery methods (superadmin)
    - `function-map.php`: Organizational functions — assign people to functional roles
+   - `course_team_roles_admin.php`: Manage course team roles (superadmin) — CRUD with importance levels and warnings
    - `search.php`: Global full-text search (FTS5) across courses, people, and classes
    - `partner_view.php`: View learning partner details with associated courses
    - `admin.php`: Superadmin dashboard — requested classes, pending changes, unassigned classes
    - `onboarding.php`: New user onboarding and access request flow
    - `requests.php`: Service requests routing (course changes, class bulk insert)
    - `bythenumbers.php`: Presentation-style analytics dashboard with scroll-snap slides
-   - `documentation/`: Documentation hub (index, guides, reference)
-   - `documentation/kepler.php`: Kepler server access info and designee management
-   - `documentation/snowplow.php`: Snowplow/GDX Analytics information page
-   - `documentation/video-embedding-guide.php`: Help page for embedding videos
+   - `documentation/`: Documentation hub — moved guides here from root, GitHub docs viewer with Parsedown rendering
+   - `documentation/index.php`: Documentation hub index with GitHub repository docs listing
+   - `documentation/github-doc.php`: GitHub markdown document viewer with Parsedown rendering and internal link rewriting
+   - `documentation/github-image.php`: Image proxy for GitHub-hosted documentation images
+   - `documentation/kepler.php`: Kepler server access info and designee management (moved from root)
+   - `documentation/snowplow.php`: Snowplow/GDX Analytics information page (moved from root)
+   - `documentation/video-embedding-guide.php`: Help page for embedding videos (moved from root)
 8. **Sub-Applications** (standalone directories with own auth/header/footer):
    - `resource-review/`: Learning resource alignment reviews against BCPS learning principles
    - `learninghub/`: Partner portal for LearningHUB course management
@@ -97,6 +101,8 @@ The application follows a traditional PHP architecture with direct database quer
    - `audit/`: Audit log viewer with entity/actor/date filtering
    - `content-inventory/`: Production /Learning folder inventory, file browser, and soft-delete pipeline (separate SQLite database: `content_inventory.db`)
    - `queries/`: Saved SQL query editor, runner, and CSV exporter with newsletter attachment integration (superadmin only)
+   - `links/`: Footer link manager — categories, subcategories, and links with CRUD admin and arrow-based sorting
+   - `documentation/`: Documentation hub — GitHub docs viewer, guides (kepler, snowplow, video embedding)
 9. **Helper Libraries** (`includes/`):
    - `audit_service.php`: Audit logging service
    - `ches_client.php`: CHES email service client
@@ -112,11 +118,11 @@ The application follows a traditional PHP architecture with direct database quer
 The SQLite database contains the following main tables:
 
 **Core entities:**
-- `people`: Staff and instructors
+- `people`: Staff and instructors (includes `contractor_org` for TES contractors, `audit_flag` for EMPL_STATUS detection)
 - `venues`: Training locations
 - `courses`: Course definitions with LearningHUB and taxonomy fields
 - `classes`: Scheduled course instances with enrolment tracking
-- `courses_people`: Junction table linking courses to people (instructors, developers)
+- `courses_people`: Junction table linking courses to people with role assignments (references `course_team_roles`)
 
 **Taxonomies:**
 - `topics`: Learning topics with `description`, `slug`, `display_order`
@@ -132,8 +138,16 @@ The SQLite database contains the following main tables:
 
 **Teams and functions:**
 - `teams`: Team definitions with `level3_branch` API mapping and `parent_team_id` hierarchy
-- `functions`: Organizational functions for role mapping
+- `functions`: Organizational functions with `description` and team associations
 - `functions_people`: Junction table assigning people to functions
+- `functions_teams`: Junction table linking functions to teams
+
+**Course team roles:**
+- `course_team_roles`: Managed role definitions for course team members (`name`, `description`, `importance`, `sort_order`). Importance levels: required, recommended, optional. Seeded with Course Steward, Developer, Facilitator, Instructor, SME, Program Lead.
+
+**Footer links:**
+- `link_categories`: Hierarchical categories with `parent_id` for subcategories and `sort_order`
+- `links`: Managed links with `category_id`, `title`, `url`, `description`, `sort_order`
 
 **Change requests:**
 - `classes_changes`: Class-level change request tracking
@@ -171,12 +185,15 @@ Foreign key relationships are enforced between:
 - `courses_changes` → `courses_changes_categories`
 - `courses_development_partners` → `courses` and `development_partners`
 - `resource_reviews` → `courses` (optional link)
+- `links` → `link_categories`
+- `link_categories.parent_id` → `link_categories` (self-referencing hierarchy)
 
 ### Directory Structure
 
 **Source Data** (`data/` directory - gitignored):
 - CSV files: `people.csv`, `venues.csv`, `courses.csv`, `classes.csv`, etc.
 - JSON files: `partners.json`, `platforms.json`
+- Legacy data (`legacy-data/`): `functions.json`, `functions_teams.json` (function definitions and team associations)
 - Used for initial database seeding
 
 **Storage** (`storage/` directory - gitignored):
@@ -199,21 +216,24 @@ The setup script imports source data into the SQLite database for querying.
 
 - Course catalog with full-text search (FTS5) and sidebar filtering
 - Class scheduling with venue management and enrolment tracking
-- People management (instructors, staff) with demographic API audit
+- People management (instructors, staff) with demographic API audit, contractor org tracking, EMPL_STATUS detection
 - User onboarding with demographic API lookup and access request workflow
 - Course change request system (categories, comments, files, timeline)
 - Class change request tracking and notes system
+- Course team roles management with importance levels (required/recommended/optional) and steward/developer warnings
 - Email notifications via CHES with editable templates and send log
 - Taxonomy management (topics, audiences, delivery methods) with descriptions
 - Data sync from ELM with history, logging, and JSON feed publishing
 - Learning Hub integration — partner portal, course publishing
 - Development partners management (distinct from LearningHUB partners)
-- Organizational function mapping
+- Organizational function mapping with team associations and descriptions
 - Resource review tool for BCPS learning principle alignment
 - Analytics presentation dashboard (`bythenumbers.php`)
 - Audit log with automatic SQLite triggers on all business tables
-- Content inventory with filesystem scanning, soft-delete pipeline, and cleanup tools
+- Content inventory with filesystem scanning, source tracking, soft-delete pipeline, and cleanup tools
 - Saved SQL query editor with parameterized execution, CSV export, and newsletter attachment integration
+- Documentation hub with GitHub docs viewer, Parsedown rendering, and image proxy
+- Footer link manager with hierarchical categories and admin CRUD
 - XLSX export (zero-dependency writer)
 
 ### Onboarding and Access Requests
@@ -236,7 +256,11 @@ The system periodically reconciles people records against the PSA demographic AP
 
 **What gets synced**: Name, Email, Title, Phone, `level3_branch`, and team assignment (Role).
 
-**Flagging**: People not found in the API are flagged with `audit_flag = 'not_found'`. The flag is cleared automatically if the API returns data on a subsequent audit.
+**Contractor skipping**: People with a `contractor_org` value (e.g., TES contractors) are excluded from the audit batch. They are not government employees and would not be found in the demographic API.
+
+**EMPL_STATUS detection**: The audit checks the `EMPL_STATUS` field from the API. `A` (Active) clears any flag. `P` (On Hold — paid leave, secondment) is treated as valid with no flag. Other statuses are flagged as `empl_status_<value>` for review. This is handled by `resolveEmplStatus()` in `includes/demographic_client.php`.
+
+**Flagging**: People not found in the API are flagged with `audit_flag = 'not_found'`. People with unexpected EMPL_STATUS values are flagged as `empl_status_<value>`. Flags are cleared automatically if the API returns data with an active status on a subsequent audit.
 
 ### Teams and Branch Mapping
 
@@ -359,13 +383,13 @@ The content inventory sub-app (`content-inventory/`) manages the production `/Le
 **Architecture**: Standalone sub-app within the main `/lsapp/` path. Uses its own SQLite database (`content_inventory.db`) to avoid lock contention with the main app during scanner writes. Shared sidebar navigation partial at `content-inventory/includes/sidebar_nav.php`.
 
 **Database** (in `content_inventory.db`):
-- `files`: One row per file — path, size, timestamps, `root_folder`, `depth`, `is_junk`, `is_dead_tech`, `queue_status`
+- `files`: One row per file — path, size, timestamps, `root_folder`, `depth`, `is_junk`, `is_dead_tech`, `queue_status`, `source`
 - `deletion_queue`: Tracks files through the flag → approve → trash → purge pipeline, with batch grouping, reasons, and actor audit trail
 - `scan_runs`: History of scanner executions with file counts and timing
 - `summary_by_extension`, `summary_by_folder`, `summary_by_modified_year`, `summary_by_accessed_year`: Pre-computed aggregations rebuilt after each scan
 
 **Dashboard pages**:
-- `content-inventory/index.php` — Summary cards (total files, dead tech, junk, stale), folder and file type breakdowns with size bars, modification/access year tables
+- `content-inventory/index.php` — Summary cards (total files, dead tech, junk, stale, not accessed since 2020), source selector, folder and file type breakdowns with size bars, modification/access year tables, about/process guide section
 - `content-inventory/files.php` — Filterable, paginated file browser with checkboxes for flagging. Filters: size threshold, extension, root folder, junk/dead tech category, directory prefix. Breadcrumb navigation when drilling into subdirectories
 - `content-inventory/folder-detail.php` — Folder drill-down showing subdirectories with sizes, direct files, extension breakdown, and "flag entire folder" action
 - `content-inventory/queue.php` — Deletion queue review page. Shows batches grouped by status (pending/approved/completed/rejected). Approve/reject with confirmation step
@@ -409,6 +433,48 @@ Get-ChildItem -Path "E:\WebSites\Prod\BCPSA\Intranet\wwwroot\Learning" -Recurse 
     CreationTime, LastWriteTime, LastAccessTime |
   Export-Csv -Path "E:\content_inventory.csv" -NoTypeInformation
 ```
+
+### Course Team Roles
+
+The `course_team_roles` table defines the managed set of roles available when assigning people to courses via `courses_people`. Replaces the previous free-form text entry with a dropdown of defined roles.
+
+**Schema**: `id`, `name` (unique), `description`, `importance` (required/recommended/optional), `sort_order`.
+
+**Seeded roles**: Course Steward, Developer, Facilitator, Instructor, Subject Matter Expert, Program Lead.
+
+**Warnings**: Courses missing a Course Steward or Developer show warnings on `course.php`.
+
+**Admin page**: `course_team_roles_admin.php` (superadmin only) — CRUD interface for managing roles, descriptions, and importance levels.
+
+**Migration**: `php tools/migrate_course_team_roles.php` — creates the table, seeds default roles, creates audit triggers, and normalizes existing `courses_people.Role` values.
+
+### Footer Link Manager
+
+The link manager (`links/`) provides a CRUD interface for managing footer navigation links organized into hierarchical categories with subcategories.
+
+**Key files**:
+- `links/index.php` — admin interface for managing categories and links with arrow-based sort ordering
+- `links/controller.php` — POST handler for CRUD operations on categories and links
+
+**Tables**: `link_categories` (hierarchical with `parent_id`), `links` (with `category_id` FK). Both have audit triggers.
+
+**Footer display**: The footer renders managed links grouped by category/subcategory, alongside navigation mirroring the main menu and a branding bar.
+
+**Migration**: `php tools/migrate_links.php` — creates both tables and audit triggers.
+
+### Documentation Hub
+
+The documentation hub (`documentation/`) consolidates all documentation pages and provides a GitHub repository docs viewer.
+
+**Key files**:
+- `documentation/index.php` — hub index listing local guides and GitHub-hosted docs from the repository's `docs/` directory
+- `documentation/github-doc.php` — renders GitHub markdown documents using Parsedown with internal link rewriting for navigation within the hub
+- `documentation/github-image.php` — proxies images from GitHub for display in rendered documents
+- `documentation/kepler.php` — Kepler server access info and designee management (moved from root)
+- `documentation/snowplow.php` — Snowplow/GDX Analytics information page (moved from root)
+- `documentation/video-embedding-guide.php` — help page for embedding videos (moved from root)
+
+**Caching**: GitHub API responses are cached to `storage/cache/github/` to reduce API calls.
 
 ### Taxonomy System
 

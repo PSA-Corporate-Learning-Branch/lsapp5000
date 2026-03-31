@@ -154,6 +154,8 @@ php tools/migrate_functions_teams.php
 php tools/migrate_github_fields.php
 php tools/migrate_platforms_taxonomy.php
 php tools/migrate_contractor_org.php
+php tools/migrate_course_team_roles.php
+php tools/migrate_links.php
 
 # Separate databases
 php tools/migrate_newsletter_db.php

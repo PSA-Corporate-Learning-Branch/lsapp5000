@@ -20,7 +20,7 @@ When the demographic API returns data for a person, these fields are updated:
 | GUID | `GUID` | Employee GUID |
 | **Role** | Resolved from `level3_branch` | **Team assignment — see below** |
 
-Fields use `COALESCE` — empty API values don't overwrite existing data. The `preferred_name` field is never touched by the audit (it's user-managed).
+Fields use `COALESCE` — empty API values don't overwrite existing data. The `preferred_name` and `contractor_org` fields are never touched by the audit (they are user-managed).
 
 ## Team Auto-Assignment
 
@@ -75,9 +75,31 @@ A person's team is NOT changed when:
 - Their branch doesn't map to any team (no `teams.level3_branch` match)
 - They are already on a child team of the mapped team (sub-team preservation)
 
+## Contractor Skipping
+
+People with a `contractor_org` value (e.g., TES contractors) are excluded from the audit batch query entirely. The WHERE clause filters them out:
+
+```sql
+WHERE Status IN ('Active', 'On Hold') AND contractor_org IS NULL AND ...
+```
+
+Contractors are not government employees and would not be found in the PSA demographic API. Their records are maintained manually. The `contractor_org` field is set via `person_edit.php` and displayed as a badge on `person.php`.
+
+## EMPL_STATUS Detection
+
+The audit checks the `EMPL_STATUS` field from the demographic API response to detect employment status changes. The logic is handled by `resolveEmplStatus()` in `includes/demographic_client.php`:
+
+| EMPL_STATUS | Meaning | Result |
+|-------------|---------|--------|
+| `A` | Active | Status set to "Active", flag cleared |
+| `P` | On Hold (paid leave, secondment, etc.) | Status set to "On Hold", flag cleared |
+| Other values | Terminated, inactive, etc. | Status kept as "Active", flag set to `empl_status_<value>` |
+
+People with `Status = 'On Hold'` remain in the audit batch but are treated as valid. The On Hold status is a normal employment state (parental leave, secondment) and should not trigger removal or warnings.
+
 ## Flagging
 
-People not found in the API are flagged with `audit_flag = 'not_found'`. The flag is cleared automatically if the API returns data on a subsequent audit. On the first failure, a person who was previously clean gets flagged; subsequent failures preserve whatever flag was already set (gives transient API errors a pass).
+People not found in the API are flagged with `audit_flag = 'not_found'`. People with unexpected `EMPL_STATUS` values are flagged as `empl_status_<value>` (e.g., `empl_status_T` for terminated). Flags are cleared automatically if the API returns data with Active or On Hold status on a subsequent audit. On the first failure, a person who was previously clean gets flagged; subsequent failures preserve whatever flag was already set (gives transient API errors a pass).
 
 Flagged people appear with a warning badge on `person.php` and in the People directory.
 

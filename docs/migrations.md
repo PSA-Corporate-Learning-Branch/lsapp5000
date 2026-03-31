@@ -29,6 +29,7 @@ These add columns and tables to the main database. Order matters where noted.
 | `migrate_taxonomy_descriptions.php` | Adds `description` column to topics, audiences, delivery_methods. Populates baseline descriptions. | |
 | `migrate_taxonomy_triggers.php` | Adds audit triggers for topics, audiences, delivery_methods. | After taxonomy tables exist |
 | `migrate_normalize_lookups.php` | Backfills `topic_id`, `audience_id`, `delivery_method_id` from legacy text columns. | After taxonomy tables are populated |
+| `migrate_contractor_org.php` | Adds `contractor_org` column to people. Recreates people audit triggers. | |
 | `migrate_update_audit_triggers.php` | Updates audit triggers for people and teams to include newer columns. | Run after all column additions |
 
 ### Feature Migrations
@@ -47,6 +48,8 @@ Each creates tables for a specific feature. Independent of each other unless not
 | `migrate_resource_reviews.php` | Creates `resource_reviews` table. Imports legacy JSON reviews from `legacy-data/reviews/`. | |
 | `migrate_saved_queries.php` | Creates `saved_queries` table with audit triggers. Adds attachment columns to newsletter DB. | |
 | `migrate_api_tokens.php` | Creates `api_tokens` and `api_rate_limits` tables for API auth. | |
+| `migrate_course_team_roles.php` | Creates `course_team_roles` table with importance levels. Seeds default roles. Normalizes existing `courses_people.Role` values. | |
+| `migrate_links.php` | Creates `link_categories` and `links` tables for footer link manager. Creates audit triggers for both tables. | |
 
 ### Separate Database Migrations
 
@@ -60,7 +63,6 @@ These operate on their own SQLite databases, not the main one.
 | `migrate_newsletter_subscriber_audit.php` | Adds `last_audited_at` and `audit_flag` to subscriptions | `newsletters.db` |
 | `migrate_learning_inventory.php` | Creates content inventory database (files, scan_runs, summaries) | `content_inventory.db` |
 | `migrate_learning_inventory_deletion_queue.php` | Adds `deletion_queue` table and `queue_status` column | `content_inventory.db` |
-| `migrate_contractor_org.php` | Adds `contractor_org` column to people, recreates audit triggers | `course_management.db` |
 
 ### Full-Text Search
 
