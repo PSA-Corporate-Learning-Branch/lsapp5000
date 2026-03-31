@@ -293,21 +293,39 @@ try {
             $tableColumns[] = $row['name'];
         }
 
+        // Known column name mappings (CSV name => schema name)
+        $columnAliases = [
+            'Union' => 'UnionStatus',
+        ];
+
         // Map CSV headers to table columns
         $columnMap = [];
+        $unmappedHeaders = [];
         foreach ($headers as $index => $header) {
+            // Check aliases first
+            $mappedHeader = $columnAliases[$header] ?? $header;
+
             // Try exact match first
-            if (in_array($header, $tableColumns)) {
-                $columnMap[$index] = $header;
+            if (in_array($mappedHeader, $tableColumns)) {
+                $columnMap[$index] = $mappedHeader;
             } else {
                 // Try case-insensitive match
+                $found = false;
                 foreach ($tableColumns as $col) {
-                    if (strcasecmp($header, $col) === 0) {
+                    if (strcasecmp($mappedHeader, $col) === 0) {
                         $columnMap[$index] = $col;
+                        $found = true;
                         break;
                     }
                 }
+                if (!$found) {
+                    $unmappedHeaders[] = $header;
+                }
             }
+        }
+
+        if (!empty($unmappedHeaders)) {
+            echo "  Warning: Unmapped CSV columns: " . implode(', ', $unmappedHeaders) . "\n";
         }
 
         if (empty($columnMap)) {

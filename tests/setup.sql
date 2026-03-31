@@ -187,6 +187,8 @@ CREATE TABLE courses (
     repository_url TEXT,
     legacy_content_folder TEXT,
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
+    CHEFSFormID TEXT,
+    modifiedby TEXT,
     FOREIGN KEY (LearningHubPartner) REFERENCES partners(id),
     FOREIGN KEY (topic_id) REFERENCES topics(id),
     FOREIGN KEY (audience_id) REFERENCES audiences(id),
@@ -252,6 +254,8 @@ CREATE TABLE classes (
     StartTime TEXT,
     EndTime TEXT,
     CourseColor TEXT,
+    Attendance TEXT,
+    Survey TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
     FOREIGN KEY (VenueID) REFERENCES venues(VenueID)
 );

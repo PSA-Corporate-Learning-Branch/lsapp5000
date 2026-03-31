@@ -5,13 +5,21 @@ require_once __DIR__ . '/includes/db_connection.php';
 // Require authentication to view upcoming classes
 requireAuth();
 
+$base = APP_BASE_PATH;
+
+// Tab: upcoming (default) or past
+$tab = $_GET['tab'] ?? 'upcoming';
+if (!in_array($tab, ['upcoming', 'past'])) {
+    $tab = 'upcoming';
+}
+
 // Get filter parameters
 $search = $_GET['search'] ?? '';
 $dateFrom = $_GET['date_from'] ?? '';
 $dateTo = $_GET['date_to'] ?? '';
 $deliveryMethods = $_GET['delivery_methods'] ?? [];
 $cities = $_GET['cities'] ?? [];
-$statuses = $_GET['statuses'] ?? ['Active'];
+$statuses = $_GET['statuses'] ?? ($tab === 'past' ? ['Closed', 'Active', 'Inactive'] : ['Active']);
 $enrollmentStatus = $_GET['enrollment_status'] ?? '';
 $sortOrder = $_GET['sort'] ?? 'date';
 
@@ -43,13 +51,16 @@ while ($row = $stmt->fetch()) {
 $conditions = [];
 $params = [];
 
-// Default to upcoming classes only when no date range is specified
+// Date filtering based on tab
 if ($dateFrom) {
     $conditions[] = "cl.StartDate >= :dateFrom";
     $params[':dateFrom'] = $dateFrom;
 } elseif (!$dateTo) {
-    // No date filters at all — default to upcoming
-    $conditions[] = "cl.StartDate >= date('now')";
+    if ($tab === 'past') {
+        $conditions[] = "cl.EndDate < date('now')";
+    } else {
+        $conditions[] = "cl.StartDate >= date('now')";
+    }
 }
 
 if ($dateTo) {
@@ -109,11 +120,12 @@ if ($enrollmentStatus === 'available') {
 $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 
 // Sorting
+$dateDir = $tab === 'past' ? 'DESC' : 'ASC';
 $orderBy = match ($sortOrder) {
-    'course' => 'c.CourseName ASC, cl.StartDate ASC',
-    'venue' => 'v.VenueName ASC, cl.StartDate ASC',
-    'enrollment' => 'cl.Enrolled DESC, cl.StartDate ASC',
-    default => 'CASE WHEN cl.StartDate IS NULL THEN 1 ELSE 0 END, cl.StartDate ASC, c.CourseName'
+    'course' => "c.CourseName ASC, cl.StartDate $dateDir",
+    'venue' => "v.VenueName ASC, cl.StartDate $dateDir",
+    'enrollment' => "cl.Enrolled DESC, cl.StartDate $dateDir",
+    default => "CASE WHEN cl.StartDate IS NULL THEN 1 ELSE 0 END, cl.StartDate $dateDir, c.CourseName"
 };
 
 $query = "
@@ -130,7 +142,9 @@ $query = "
         cl.Waitlisted,
         cl.MaxEnroll,
         cl.Status,
-        cl.DeliveryMethod
+        cl.DeliveryMethod,
+        cl.Attendance,
+        cl.Survey
     FROM classes cl
     JOIN courses c ON cl.CourseID = c.CourseID
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
@@ -228,6 +242,7 @@ include 'includes/header.php';
                 <h2 class="h5 mb-4">Filters</h2>
 
                 <form method="get" action="">
+                    <input type="hidden" name="tab" value="<?= htmlspecialchars($tab) ?>">
                     <!-- Search -->
                     <div class="mb-4">
                         <label for="search-classes" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Search Classes</label>
@@ -268,6 +283,16 @@ include 'includes/header.php';
                             <input class="form-check-input" type="checkbox" name="statuses[]" value="Closed"
                                    id="status_closed" <?= in_array('Closed', $statuses) ? 'checked' : '' ?>>
                             <label class="form-check-label" for="status_closed">Closed</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="statuses[]" value="Inactive"
+                                   id="status_inactive" <?= in_array('Inactive', $statuses) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="status_inactive">Inactive</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="statuses[]" value="Cancelled"
+                                   id="status_cancelled" <?= in_array('Cancelled', $statuses) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="status_cancelled">Cancelled</label>
                         </div>
                     </div>
 
@@ -317,55 +342,57 @@ include 'includes/header.php';
                     <?php endif; ?>
 
                     <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                    <a href="classes.php" class="btn btn-secondary w-100">Clear All</a>
+                    <a href="classes.php?tab=<?= htmlspecialchars($tab) ?>" class="btn btn-secondary w-100">Clear All</a>
                 </form>
             </div>
 
             <!-- Main Content -->
             <div class="col p-4" id="mainContent">
                 <!-- Header -->
-                <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div class="d-flex align-items-center">
-                            <!-- Hamburger Menu Button -->
-                            <button class="btn btn-outline-secondary me-3" type="button"
-                                    data-bs-toggle="collapse" data-bs-target="#filterSidebar"
-                                    aria-expanded="true" aria-controls="filterSidebar">
-                                Filters
-                            </button>
-                            <div>
-                                <h1 class="mb-2">Classes</h1>
-                                <p class="text-body-secondary mb-0">Scheduled class sessions</p>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center">
-                            <div class="text-body-emphasis me-3">
-                                <strong><?= count($classes) ?></strong> class<?= count($classes) !== 1 ? 'es' : '' ?>
-                            </div>
-                            <form method="get" class="d-flex">
-                                <?php foreach ($_GET as $key => $value) : ?>
-                                    <?php if ($key !== 'sort') : ?>
-                                        <?php if (is_array($value)) : ?>
-                                            <?php foreach ($value as $v) : ?>
-                                                <input type="hidden" name="<?= htmlspecialchars($key) ?>[]" value="<?= htmlspecialchars($v) ?>">
-                                            <?php endforeach; ?>
-                                        <?php else : ?>
-                                            <input type="hidden" name="<?= htmlspecialchars($key) ?>" value="<?= htmlspecialchars($value) ?>">
-                                        <?php endif; ?>
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="d-flex align-items-center">
+                        <button class="btn btn-outline-secondary me-3" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                                aria-expanded="true" aria-controls="filterSidebar">
+                            Filters
+                        </button>
+                        <h1 class="mb-0">Classes</h1>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-body-emphasis"><strong><?= count($classes) ?></strong> class<?= count($classes) !== 1 ? 'es' : '' ?></span>
+                        <form method="get" class="d-flex">
+                            <?php foreach ($_GET as $key => $value) : ?>
+                                <?php if ($key !== 'sort') : ?>
+                                    <?php if (is_array($value)) : ?>
+                                        <?php foreach ($value as $v) : ?>
+                                            <input type="hidden" name="<?= htmlspecialchars($key) ?>[]" value="<?= htmlspecialchars($v) ?>">
+                                        <?php endforeach; ?>
+                                    <?php else : ?>
+                                        <input type="hidden" name="<?= htmlspecialchars($key) ?>" value="<?= htmlspecialchars($value) ?>">
                                     <?php endif; ?>
-                                <?php endforeach; ?>
-                                <label for="sort-order" class="visually-hidden">Sort order</label>
-                                <select name="sort" id="sort-order" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
-                                    <option value="date" <?= $sortOrder === 'date' ? 'selected' : '' ?>>Sort by Date</option>
-                                    <option value="course" <?= $sortOrder === 'course' ? 'selected' : '' ?>>Sort by Course</option>
-                                    <option value="venue" <?= $sortOrder === 'venue' ? 'selected' : '' ?>>Sort by Venue</option>
-                                    <option value="enrollment" <?= $sortOrder === 'enrollment' ? 'selected' : '' ?>>Sort by Enrollment</option>
-                                </select>
-                                <noscript><button type="submit" class="btn btn-sm btn-primary ms-1">Sort</button></noscript>
-                            </form>
-                        </div>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                            <label for="sort-order" class="visually-hidden">Sort order</label>
+                            <select name="sort" id="sort-order" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                                <option value="date" <?= $sortOrder === 'date' ? 'selected' : '' ?>>Sort by Date</option>
+                                <option value="course" <?= $sortOrder === 'course' ? 'selected' : '' ?>>Sort by Course</option>
+                                <option value="venue" <?= $sortOrder === 'venue' ? 'selected' : '' ?>>Sort by Venue</option>
+                                <option value="enrollment" <?= $sortOrder === 'enrollment' ? 'selected' : '' ?>>Sort by Enrollment</option>
+                            </select>
+                            <noscript><button type="submit" class="btn btn-sm btn-primary ms-1">Sort</button></noscript>
+                        </form>
                     </div>
                 </div>
+
+                <!-- Tabs -->
+                <ul class="nav nav-tabs mb-3">
+                    <li class="nav-item">
+                        <a class="nav-link <?= $tab === 'upcoming' ? 'active' : '' ?>" href="<?= $base ?>/classes.php?tab=upcoming">Upcoming</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link <?= $tab === 'past' ? 'active' : '' ?>" href="<?= $base ?>/classes.php?tab=past">Past</a>
+                    </li>
+                </ul>
 
                 <?php if (count($classes) > 0) : ?>
                     <div class="card bg-body-tertiary-subtle mt-3">
@@ -375,12 +402,17 @@ include 'includes/header.php';
                                     <thead class="table-dark-subtle">
                                         <tr>
                                             <th scope="col">Item Code</th>
-                                            <th scope="col" width="185">Start Date</th>
+                                            <th scope="col" width="185"><?= $tab === 'past' ? 'Date' : 'Start Date' ?></th>
                                             <th scope="col">Course Name</th>
                                             <th scope="col">Location</th>
                                             <th scope="col">Facilitators</th>
                                             <th scope="col">Enrollment</th>
+                                            <?php if ($tab === 'past') : ?>
+                                            <th scope="col">Attendance</th>
+                                            <th scope="col">Survey</th>
+                                            <?php else : ?>
                                             <th scope="col">Waitlisted</th>
+                                            <?php endif; ?>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -450,6 +482,22 @@ include 'includes/header.php';
                                                 <?php endif; ?>
                                             </div>
                                         </td>
+                                        <?php if ($tab === 'past') : ?>
+                                        <td>
+                                            <?php if (!empty($class['Attendance'])) : ?>
+                                                <span class="badge bg-success-subtle text-success-emphasis">Yes</span>
+                                            <?php else : ?>
+                                                <span class="badge bg-secondary-subtle text-secondary-emphasis">No</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($class['Survey'])) : ?>
+                                                <span class="badge bg-success-subtle text-success-emphasis">Yes</span>
+                                            <?php else : ?>
+                                                <span class="badge bg-secondary-subtle text-secondary-emphasis">No</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <?php else : ?>
                                         <td>
                                             <?php if ($class['Waitlisted'] > 0) : ?>
                                                 <span class="badge bg-warning text-dark"><?= $class['Waitlisted'] ?></span>
@@ -457,6 +505,7 @@ include 'includes/header.php';
                                                 <span class="text-body-secondary">0</span>
                                             <?php endif; ?>
                                         </td>
+                                        <?php endif; ?>
                                     </tr>
                                 <?php endforeach; ?>
                                     </tbody>
