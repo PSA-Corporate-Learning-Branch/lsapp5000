@@ -337,6 +337,16 @@ include 'includes/header.php';
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
 
+            <div class="d-grid gap-2 mb-3">
+                <?php if ($launchUrl) : ?>
+                    <a href="<?= htmlspecialchars($launchUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary">
+                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Launch Course
+                    </a>
+                <?php endif; ?>
+                <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">Request Change</a>
+                <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
+            </div>
+
             <!-- Scheduling -->
             <?php if ($course['ClassDays'] || $course['StartTime'] || $course['EndTime'] || $course['MinEnroll'] || $course['MaxEnroll']) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Scheduling</h2>
@@ -403,7 +413,29 @@ include 'includes/header.php';
             foreach ($allTeamMembers as $m) {
                 $teamByRole[$m['Role']][] = $m;
             }
+
+            // Load predefined roles for warnings and dropdown
+            $predefinedRoles = [];
+            try {
+                $predefinedRoles = $db->query("SELECT * FROM course_team_roles ORDER BY sort_order, name")->fetchAll(PDO::FETCH_ASSOC);
+            } catch (PDOException $e) {
+                // Table may not exist yet
+            }
+
+            $hasSteward = isset($teamByRole['Course Steward']);
+            $hasDeveloper = isset($teamByRole['Developer']);
             ?>
+
+            <?php if (!$hasSteward) : ?>
+                <div class="alert alert-danger py-1 px-2 small mb-2" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>No Course Steward assigned
+                </div>
+            <?php endif; ?>
+            <?php if (!$hasDeveloper) : ?>
+                <div class="alert alert-warning py-1 px-2 small mb-2" role="alert">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No Developer assigned
+                </div>
+            <?php endif; ?>
 
             <?php if (!empty($teamByRole)) : ?>
                 <?php foreach ($teamByRole as $role => $members) :
@@ -468,21 +500,73 @@ include 'includes/header.php';
                             </datalist>
                         </div>
                         <div class="mb-2">
-                            <input type="text" name="member_role" class="form-control form-control-sm" placeholder="Role (e.g. Course Steward, Developer, Facilitator)" required
-                                   list="role-list">
-                            <datalist id="role-list">
-                                <option value="Course Steward">
-                                <option value="Developer">
-                                <option value="Facilitator">
-                                <option value="Instructor">
-                                <option value="Subject Matter Expert">
-                                <option value="Program Lead">
-                            </datalist>
+                            <select name="member_role" class="form-select form-select-sm" required>
+                                <option value="">Select role...</option>
+                                <?php foreach ($predefinedRoles as $r) : ?>
+                                    <option value="<?= htmlspecialchars($r['name']) ?>"><?= htmlspecialchars($r['name']) ?><?= $r['importance'] === 'required' ? ' *' : '' ?></option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
                         <button type="submit" class="btn btn-sm btn-success w-100">Add</button>
                     </form>
                 </div>
             </details>
+
+            <?php if ($platformDisplay) : ?>
+            <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
+                <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-hdd-network me-1" aria-hidden="true"></i>Platform</div>
+                <div class="small">
+                    <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <?php if (!empty($course['repository_url'])) : ?>
+            <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
+                <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-github me-1" aria-hidden="true"></i>Repository</div>
+                <?php if ($repoStats) : ?>
+                    <div class="small">
+                        <a href="<?= htmlspecialchars($repoStats['html_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($repoStats['full_name']) ?></a>
+                    </div>
+                    <?php if ($repoStats['description']) : ?>
+                        <div class="small text-body-secondary mt-1"><?= htmlspecialchars($repoStats['description']) ?></div>
+                    <?php endif; ?>
+                    <div class="d-flex flex-wrap gap-2 mt-1 small text-body-secondary">
+                        <?php if ($repoStats['language']) : ?>
+                            <span><?= htmlspecialchars($repoStats['language']) ?></span>
+                        <?php endif; ?>
+                        <?php if ($repoStats['open_issues_count']) : ?>
+                            <span><?= number_format($repoStats['open_issues_count']) ?> issues</span>
+                        <?php endif; ?>
+                    </div>
+                <?php else : ?>
+                    <div class="small">
+                        <a href="<?= htmlspecialchars($course['repository_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($course['repository_url']) ?></a>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
+
+            <?php if (!empty($course['legacy_content_folder'])) :
+                $contentSource = $course['legacy_content_source'] ?? 'learning';
+                $contentSourceCfg = getContentInventorySource($contentSource);
+                $contentBaseUrl = $contentSourceCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
+                $contentSourceLabel = $contentSourceCfg['label'] ?? 'Learning (Intranet)';
+                ?>
+            <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
+                <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-folder me-1" aria-hidden="true"></i>Content Folder</div>
+                <div class="small mb-1"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></div>
+                <div class="small text-body-secondary mb-2"><?= htmlspecialchars($contentSourceLabel) ?></div>
+                <div class="d-flex flex-column gap-1">
+                    <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($course['legacy_content_folder']) ?>&amp;source=<?= urlencode($contentSource) ?>" class="btn btn-sm btn-outline-primary btn-sm">
+                        <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Browse
+                    </a>
+                    <a href="<?= htmlspecialchars($contentBaseUrl . $course['legacy_content_folder']) ?>/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary btn-sm">
+                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open on Server
+                    </a>
+                </div>
+            </div>
+            <?php endif; ?>
 
             <!-- LearningHUB Status -->
             <?php
@@ -649,243 +733,212 @@ include 'includes/header.php';
                 </ol>
             </nav>
             <div class="mb-2">
-                <?= htmlspecialchars($course['Status'] ?? 'Unknown') ?>
-                <?php if ($platformDisplay) : ?>
-                Platform: <?= htmlspecialchars($platformDisplay) ?>
-                <?php endif; ?>
+                <?php
+                $statusBg = match ($course['Status'] ?? '') {
+                    'Active' => 'success',
+                    'Inactive', 'Cancelled' => 'secondary',
+                    'Requested' => 'warning',
+                    default => 'info',
+                };
+                ?>
+                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['Status'] ?? 'Unknown') ?></span>
             </div>
             <h1 class="h4 mb-2"><?= htmlspecialchars($course['CourseName']) ?></h1>
             <?php if ($course['CourseShort'] && $course['CourseShort'] !== $course['CourseName']) : ?>
                 <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['CourseShort']) ?></p>
             <?php endif; ?>
 
-            <div class="d-flex flex-wrap gap-2 mb-3">
+            <div class="row g-2 mb-3">
                 <?php if ($course['Method']) : ?>
-                    Delivery Method: <a href="#" class=""><?= htmlspecialchars($course['Method']) ?></a>
+                <div class="col">
+                    <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($course['Method']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <div class="card-body text-center py-3">
+                            <i class="bi bi-easel fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
+                            <div class="small text-body-secondary">Delivery</div>
+                            <div class="fw-semibold small text-body"><?= htmlspecialchars($course['Method']) ?></div>
+                        </div>
+                    </a>
+                </div>
                 <?php endif; ?>
                 <?php if ($course['Topics']) : ?>
-                    Topic: <a href="#" class=""><?= htmlspecialchars($course['Topics']) ?></a>
+                <div class="col">
+                    <a href="<?= $base ?>/courses.php?topics[]=<?= urlencode($course['Topics']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <div class="card-body text-center py-3">
+                            <i class="bi bi-bookmark fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
+                            <div class="small text-body-secondary">Topic</div>
+                            <div class="fw-semibold small text-body"><?= htmlspecialchars($course['Topics']) ?></div>
+                        </div>
+                    </a>
+                </div>
                 <?php endif; ?>
                 <?php if ($course['Audience']) : ?>
-                    Audience:  <a href="#" class=""><?= htmlspecialchars($course['Audience']) ?></a>
-                <?php endif; ?>
-                <?php if ($course['Featured']) : ?>
-                    <!-- <a href="#" class=""><i class="bi bi-star-fill me-1" aria-hidden="true"></i>Featured</a> -->
-                <?php endif; ?>
-                <?php if ($course['isMoodle']) : ?>
-                    <!-- <a href="#" class="">Moodle</a> -->
-                <?php endif; ?>
-            </div>
-
-            <div class="d-flex flex-wrap gap-2 mb-4">
-                <?php if ($launchUrl) : ?>
-                    <a href="<?= htmlspecialchars($launchUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary">
-                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Launch Course
+                <div class="col">
+                    <a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($course['Audience']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <div class="card-body text-center py-3">
+                            <i class="bi bi-people fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
+                            <div class="small text-body-secondary">Audience</div>
+                            <div class="fw-semibold small text-body"><?= htmlspecialchars($course['Audience']) ?></div>
+                        </div>
                     </a>
+                </div>
                 <?php endif; ?>
-                <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">Request Change</a>
-                <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
             </div>
 
-            <!-- Repository -->
-            <?php if (!empty($course['repository_url'])) : ?>
-            <div class="card mb-3">
-                <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-github" aria-hidden="true"></i> Repository</h2></div>
-                <div class="card-body">
-                    <?php if ($repoStats) : ?>
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <div>
-                                <a href="<?= htmlspecialchars($repoStats['html_url']) ?>" target="_blank" rel="noopener" class="fw-semibold text-decoration-none">
-                                    <?= htmlspecialchars($repoStats['full_name']) ?>
-                                </a>
-                                <?php if ($repoStats['visibility'] !== 'public') : ?>
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($repoStats['visibility']) ?></span>
-                                <?php endif; ?>
-                                <?php if ($repoStats['description']) : ?>
-                                    <div class="text-body-secondary small mt-1"><?= htmlspecialchars($repoStats['description']) ?></div>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                        <div class="d-flex gap-3 small text-body-secondary">
-                            <?php if ($repoStats['language']) : ?>
-                                <span><i class="bi bi-circle-fill" style="font-size: 0.5rem;" aria-hidden="true"></i> <?= htmlspecialchars($repoStats['language']) ?></span>
-                            <?php endif; ?>
-                            <span><i class="bi bi-star" aria-hidden="true"></i> <?= number_format($repoStats['stargazers_count']) ?></span>
-                            <span><i class="bi bi-diagram-2" aria-hidden="true"></i> <?= number_format($repoStats['forks_count']) ?></span>
-                            <?php if ($repoStats['open_issues_count']) : ?>
-                                <span><i class="bi bi-circle-half" aria-hidden="true"></i> <?= number_format($repoStats['open_issues_count']) ?> issues</span>
-                            <?php endif; ?>
-                            <?php if ($repoStats['pushed_at']) : ?>
-                                <span>Updated <?= date('M j, Y', strtotime($repoStats['pushed_at'])) ?></span>
-                            <?php endif; ?>
-                        </div>
-                    <?php else : ?>
-                        <a href="<?= htmlspecialchars($course['repository_url']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
-                            <i class="bi bi-github" aria-hidden="true"></i> View Repository
-                        </a>
-                    <?php endif; ?>
-                </div>
-            </div>
-            <?php endif; ?>
+            <div class="row">
+            <div class="col-md-8">
 
-            <!-- Legacy Content Folder -->
-            <?php if (!empty($course['legacy_content_folder'])) :
-                $contentSource = $course['legacy_content_source'] ?? 'learning';
-                $contentSourceCfg = getContentInventorySource($contentSource);
-                $contentBaseUrl = $contentSourceCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
-                $contentSourceLabel = $contentSourceCfg['label'] ?? 'Learning (Intranet)';
-                ?>
-            <div class="card mb-3">
-                <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-folder" aria-hidden="true"></i> Legacy Content Folder</h2></div>
-                <div class="card-body">
-                    <p class="mb-2">
-                        <code><?= htmlspecialchars($course['legacy_content_folder']) ?></code>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($contentSourceLabel) ?></span>
-                    </p>
-                    <div class="d-flex gap-2">
-                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($course['legacy_content_folder']) ?>&amp;source=<?= urlencode($contentSource) ?>" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-folder2-open" aria-hidden="true"></i> Browse in Inventory
-                        </a>
-                        <a href="<?= htmlspecialchars($contentBaseUrl . $course['legacy_content_folder']) ?>/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
-                            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open on Server
-                        </a>
+
+                    <!-- Description -->
+                    <?php if ($course['CourseDescription']) : ?>
+                    <div class="card mb-3">
+                        <div class="card-header"><h2 class="h6 mb-0">Description</h2></div>
+                        <div class="card-body"><?= $parsedown->text($course['CourseDescription']) ?></div>
                     </div>
-                </div>
-            </div>
-            <?php endif; ?>
-
-            <!-- Description -->
-            <?php if ($course['CourseDescription']) : ?>
-            <div class="card mb-3">
-                <div class="card-header"><h2 class="h6 mb-0">Description</h2></div>
-                <div class="card-body"><?= $parsedown->text($course['CourseDescription']) ?></div>
-            </div>
-            <?php endif; ?>
-
-            <!-- Abstract -->
-            <?php if ($course['CourseAbstract'] && $course['CourseAbstract'] !== $course['CourseDescription']) : ?>
-            <div class="card mb-3">
-                <div class="card-header"><h2 class="h6 mb-0">Abstract</h2></div>
-                <div class="card-body"><?= $parsedown->text($course['CourseAbstract']) ?></div>
-            </div>
-            <?php endif; ?>
-
-            <!-- Prerequisites -->
-            <?php if ($course['Prerequisites']) : ?>
-            <div class="card mb-3 border-warning-subtle">
-                <div class="card-header bg-warning-subtle"><h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Prerequisites</h2></div>
-                <div class="card-body"><?= htmlspecialchars($course['Prerequisites']) ?></div>
-            </div>
-            <?php endif; ?>
-
-            <!-- Keywords -->
-            <?php if ($course['Keywords']) : ?>
-            <div class="card mb-3">
-                <div class="card-header"><h2 class="h6 mb-0">Keywords</h2></div>
-                <div class="card-body">
-                    <?php foreach (preg_split('/[,;]+/', $course['Keywords']) as $keyword) : ?>
-                        <?php
-                        $keyword = trim($keyword);
-                        if (!$keyword) {
-                            continue;
-                        }
-                        ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis me-1 mb-1"><?= htmlspecialchars($keyword) ?></span>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-            <?php endif; ?>
-
-            <!-- Course Notes -->
-            <?php if ($course['CourseNotes']) : ?>
-            <div class="card mb-3">
-                <div class="card-header"><h2 class="h6 mb-0">Course Notes</h2></div>
-                <div class="card-body"><?= $parsedown->text($course['CourseNotes']) ?></div>
-            </div>
-            <?php endif; ?>
-
-            <!-- Notes -->
-            <div class="card mb-3" id="notes">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="h6 mb-0">Notes
-                        <?php if (count($courseNotes) > 0) : ?>
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($courseNotes) ?></span>
-                        <?php endif; ?>
-                    </h2>
-                </div>
-                <div class="card-body">
-                    <?php if ($noteMessage) : ?>
-                        <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
-                            <?= htmlspecialchars($noteMessage) ?>
-                        </div>
                     <?php endif; ?>
 
-                    <details class="mb-3">
-                        <summary class="btn btn-sm btn-outline-success">Add a note</summary>
-                        <div class="p-2 mt-2 border rounded">
-                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="add_note">
-                                <div class="mb-2">
-                                    <textarea name="note" class="form-control form-control-sm" rows="3" required placeholder="Write a note..."></textarea>
-                                </div>
-                                <button type="submit" class="btn btn-sm btn-success">Add Note</button>
-                            </form>
-                        </div>
+                    <!-- Abstract -->
+                    <?php if ($course['CourseAbstract'] && $course['CourseAbstract'] !== $course['CourseDescription']) : ?>
+                    <details class="card mb-3">
+                        <summary class="card-header" style="cursor: pointer;"><h2 class="h6 mb-0 d-inline">Abstract</h2></summary>
+                        <div class="card-body"><?= $parsedown->text($course['CourseAbstract']) ?></div>
                     </details>
+                    <?php endif; ?>
 
-                    <?php foreach ($courseNotes as $note) :
-                        $authorDisplay = '';
-                        if ($note['preferred_name'] && $note['last_name']) {
-                            $authorDisplay = $note['preferred_name'] . ' ' . $note['last_name'];
-                        } elseif ($note['author_name']) {
-                            $authorDisplay = $note['author_name'];
-                        } else {
-                            $authorDisplay = $note['created_by'] ?: 'Unknown';
-                        }
-                        $isOwner = ($note['created_by'] === getAuthenticatedUser());
-                        $editId = 'edit-note-' . $note['id'];
-                        ?>
-                        <div class="mb-2 p-2 bg-body-secondary rounded small">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <strong><?= htmlspecialchars($authorDisplay) ?></strong>
-                                <div class="d-flex gap-1">
-                                    <span class="text-body-tertiary" style="font-size: 0.75rem;">
-                                        <?= date('M j, Y g:ia', strtotime($note['created_at'])) ?>
-                                        <?= $note['updated_at'] ? ' (edited)' : '' ?>
-                                    </span>
-                                    <?php if ($isOwner || isSuperUser()) : ?>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0"
-                                                onclick="document.getElementById('<?= $editId ?>').classList.toggle('d-none')"
-                                                aria-label="Edit note"><i class="bi bi-pencil"></i></button>
-                                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="action" value="delete_note">
-                                            <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0"
-                                                    aria-label="Delete note"><i class="bi bi-trash"></i></button>
-                                        </form>
-                                    <?php endif; ?>
+                    <!-- Prerequisites -->
+                    <?php if ($course['Prerequisites']) : ?>
+                    <div class="card mb-3 border-warning-subtle">
+                        <div class="card-header bg-warning-subtle"><h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Prerequisites</h2></div>
+                        <div class="card-body"><?= htmlspecialchars($course['Prerequisites']) ?></div>
+                    </div>
+                    <?php endif; ?>
+
+                    <!-- Keywords -->
+                    <?php if ($course['Keywords']) : ?>
+                    <div class="card mb-3">
+                        <div class="card-header"><h2 class="h6 mb-0">Keywords</h2></div>
+                        <div class="card-body">
+                            <?php foreach (preg_split('/[,;]+/', $course['Keywords']) as $keyword) : ?>
+                                <?php
+                                $keyword = trim($keyword);
+                                if (!$keyword) {
+                                    continue;
+                                }
+                                ?>
+                                <a href="<?= $base ?>/courses.php?search=<?= urlencode($keyword) ?>" class="badge bg-secondary-subtle text-secondary-emphasis text-decoration-none me-1 mb-1"><?= htmlspecialchars($keyword) ?></a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="col-md-4">
+                    <!-- Notes -->
+                    <div class="card mb-3" id="notes">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h2 class="h6 mb-0">Notes
+                                <?php if (count($courseNotes) > 0) : ?>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($courseNotes) ?></span>
+                                <?php endif; ?>
+                            </h2>
+                        </div>
+                        <div class="card-body">
+                            <?php if ($noteMessage) : ?>
+                                <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
+                                    <?= htmlspecialchars($noteMessage) ?>
                                 </div>
-                            </div>
-                            <div class="text-body-secondary"><?= nl2br(htmlspecialchars($note['Note'])) ?></div>
+                            <?php endif; ?>
 
-                            <?php if ($isOwner || isSuperUser()) : ?>
-                                <div id="<?= $editId ?>" class="d-none mt-2">
+                            <details class="mb-3">
+                                <summary class="btn btn-sm btn-outline-success">Add a note</summary>
+                                <div class="p-2 mt-2 border rounded">
                                     <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
                                         <?= csrfField() ?>
-                                        <input type="hidden" name="action" value="edit_note">
-                                        <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
-                                        <textarea name="note" class="form-control form-control-sm mb-1" rows="2" required><?= htmlspecialchars($note['Note']) ?></textarea>
-                                        <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                        <input type="hidden" name="action" value="add_note">
+                                        <div class="mb-2">
+                                            <textarea name="note" class="form-control form-control-sm" rows="3" placeholder="Write a note..." data-easymde data-easymde-min-height="100px"></textarea>
+                                        </div>
+                                        <button type="submit" class="btn btn-sm btn-success">Add Note</button>
                                     </form>
                                 </div>
+                            </details>
+
+                            <?php foreach ($courseNotes as $note) :
+                                $authorDisplay = '';
+                                if ($note['preferred_name'] && $note['last_name']) {
+                                    $authorDisplay = $note['preferred_name'] . ' ' . $note['last_name'];
+                                } elseif ($note['author_name']) {
+                                    $authorDisplay = $note['author_name'];
+                                } else {
+                                    $authorDisplay = $note['created_by'] ?: 'Unknown';
+                                }
+                                $isOwner = ($note['created_by'] === getAuthenticatedUser());
+                                $editId = 'edit-note-' . $note['id'];
+                                ?>
+                                <div class="mb-2 p-2 bg-body-secondary rounded small">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <strong><?= htmlspecialchars($authorDisplay) ?></strong>
+                                        <div class="d-flex gap-1">
+                                            <span class="text-body-tertiary" style="font-size: 0.75rem;">
+                                                <?= date('M j, Y g:ia', strtotime($note['created_at'])) ?>
+                                                <?= $note['updated_at'] ? ' (edited)' : '' ?>
+                                            </span>
+                                            <?php if ($isOwner || isSuperUser()) : ?>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0"
+                                                        onclick="document.getElementById('<?= $editId ?>').classList.toggle('d-none')"
+                                                        aria-label="Edit note"><i class="bi bi-pencil"></i></button>
+                                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="action" value="delete_note">
+                                                    <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0"
+                                                            aria-label="Delete note"><i class="bi bi-trash"></i></button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                    <div class="text-body-secondary"><?= $parsedown->text($note['Note']) ?></div>
+
+                                    <?php if ($isOwner || isSuperUser()) : ?>
+                                        <div id="<?= $editId ?>" class="d-none mt-2">
+                                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="edit_note">
+                                                <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
+                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($note['Note']) ?></textarea>
+                                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                            </form>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+
+                            <?php if (empty($courseNotes)) : ?>
+                                <p class="text-body-secondary small mb-0">No notes yet.</p>
                             <?php endif; ?>
                         </div>
-                    <?php endforeach; ?>
+                    </div>
 
-                    <?php if (empty($courseNotes)) : ?>
-                        <p class="text-body-secondary small mb-0">No notes yet.</p>
+                    <!-- Request Notes -->
+                    <?php if ($course['CourseNotes']) :
+                        $requestNotesLong = mb_strlen($course['CourseNotes']) > 250;
+                        $requestNotesPreview = $requestNotesLong ? mb_substr($course['CourseNotes'], 0, 250) : $course['CourseNotes'];
+                        $requestNotesId = 'request-notes-full';
+                        ?>
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h2 class="h6 mb-0">Request Notes</h2>
+                            <div class="text-body-secondary small">Notes from initial submission.</div>
+                        </div>
+                        <div class="card-body small">
+                            <?php if ($requestNotesLong) : ?>
+                                <div id="<?= $requestNotesId ?>-preview"><?= $parsedown->text($requestNotesPreview . '...') ?></div>
+                                <a href="#" class="small" onclick="document.getElementById('<?= $requestNotesId ?>-preview').style.display='none';document.getElementById('<?= $requestNotesId ?>').style.display='block';this.style.display='none';return false;">Show more</a>
+                                <div id="<?= $requestNotesId ?>" style="display:none;"><?= $parsedown->text($course['CourseNotes']) ?></div>
+                            <?php else : ?>
+                                <?= $parsedown->text($course['CourseNotes']) ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                     <?php endif; ?>
                 </div>
             </div>
@@ -1150,4 +1203,5 @@ include 'includes/header.php';
     </div>
 </div>
 
+<?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>

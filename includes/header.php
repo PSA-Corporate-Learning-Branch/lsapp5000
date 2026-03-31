@@ -194,6 +194,7 @@ $base = APP_BASE_PATH;
                         </a>
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="<?= $base ?>/teams_admin.php">Manage Teams</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course_team_roles_admin.php">Course Team Roles</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/admin.php">LST Dashboard</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/sync/">Synchronize</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/open-access-code-manager.php">Open Access Code Manager</a></li>

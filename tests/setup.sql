@@ -1810,6 +1810,32 @@ CREATE TRIGGER audit_platforms_del AFTER DELETE ON platforms BEGIN
             'link', OLD.link, 'slug', OLD.slug, 'display_order', OLD.display_order));
 END;
 
+-- Course Team Roles
+CREATE TABLE course_team_roles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT,
+    importance TEXT NOT NULL DEFAULT 'optional',
+    sort_order INTEGER DEFAULT 0
+);
+CREATE TRIGGER audit_course_team_roles_ins AFTER INSERT ON course_team_roles BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_team_roles.inserted', 'course_team_roles', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'importance', NEW.importance, 'sort_order', NEW.sort_order));
+END;
+CREATE TRIGGER audit_course_team_roles_upd AFTER UPDATE ON course_team_roles BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('course_team_roles.updated', 'course_team_roles', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description, 'importance', OLD.importance, 'sort_order', OLD.sort_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'importance', NEW.importance, 'sort_order', NEW.sort_order)));
+END;
+CREATE TRIGGER audit_course_team_roles_del AFTER DELETE ON course_team_roles BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_team_roles.deleted', 'course_team_roles', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description, 'importance', OLD.importance, 'sort_order', OLD.sort_order));
+END;
+
 -- Link Manager
 CREATE TABLE link_categories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
