@@ -122,38 +122,37 @@ include 'includes/header.php';
 
             <!-- Main Content -->
             <div class="col p-4">
-                <h1 class="mb-4">Corporate Learning Branch Teams</h1>
+                <h1 class="mb-1">Corporate Learning Branch Teams</h1>
+                <h2 class="h4 text-uppercase text-body-secondary mb-4"><strong><?= count($allPeople) ?></strong> people on <strong><?= count($branchTeams) ?></strong> teams</h2>
+
                 <?php if ($executiveDirector) : ?>
-                <div class="card mb-4 border-0 bg-body-secondary-subtle">
+                <div class="card mb-4 border-primary-subtle">
                     <div class="card-body p-4">
                         <div class="d-flex align-items-center gap-4">
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>">
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0">
                                 <?php if (!empty($executiveDirector['profile_image'])) : ?>
                                     <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
                                          alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"
-                                         class="rounded-circle" width="80" height="80" style="object-fit: cover;">
+                                         class="rounded-circle border border-2 border-primary-subtle" width="96" height="96" style="object-fit: cover;">
                                 <?php else : ?>
-                                    <?= profilePlaceholder(displayName($executiveDirector), 80) ?>
+                                    <?= profilePlaceholder(displayName($executiveDirector), 96) ?>
                                 <?php endif; ?>
                             </a>
                             <div>
-                                <div class="text-body-secondary small text-uppercase fw-semibold">Corporate Learning Branch</div>
-                                <h1 class="h4 mb-0">
+                                <span class="badge bg-primary-subtle text-primary-emphasis mb-1">Executive Director</span>
+                                <h2 class="h4 mb-0">
                                     <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
-                                </h1>
+                                </h2>
                                 <?php if ($executiveDirector['Title']) : ?>
                                     <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Title']) ?></div>
                                 <?php endif; ?>
-                            </div>
-                            <div class="ms-auto text-end d-none d-md-block">
-                                <div class="fs-5 fw-bold"><?= count($allPeople) ?></div>
-                                <div class="text-body-secondary small"><?= count($branchTeams) ?> teams</div>
+                                <?php if ($executiveDirector['Email'] ?? '') : ?>
+                                    <div class="small mt-1"><a href="mailto:<?= htmlspecialchars($executiveDirector['Email']) ?>" class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Email']) ?></a></div>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
                 </div>
-                <?php else : ?>
-                    <h1 class="h4 mb-4">Corporate Learning Branch</h1>
                 <?php endif; ?>
 
                 <!-- Teams -->

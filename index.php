@@ -154,17 +154,13 @@ $recentClasses = $db->query("
 ?>
 
 <div class="container-fluid mt-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
-        <h1 class="mb-0">Corporate Learning Branch</h1>
-        <form method="get" action="<?= $base ?>/search.php" role="search" class="flex-shrink-0" style="width: min(100%, 360px);">
-            <div class="input-group">
-                <input type="search" name="q" class="form-control" placeholder="Search everything&hellip;" aria-label="Search">
-                <button class="btn btn-outline-secondary" type="submit" aria-label="Search">
-                    <i class="bi bi-search" aria-hidden="true"></i>
-                </button>
-            </div>
-        </form>
-    </div>
+    <h1 class="mb-3">Corporate Learning Branch</h1>
+    <form method="get" action="<?= $base ?>/search.php" role="search" class="mb-4" style="max-width: 600px;">
+        <div class="input-group input-group-lg">
+            <span class="input-group-text bg-body-tertiary border-end-0"><i class="bi bi-search text-body-secondary" aria-hidden="true"></i></span>
+            <input type="search" name="q" class="form-control border-start-0 bg-body-tertiary" placeholder="Search courses, people, classes&hellip;" aria-label="Search">
+        </div>
+    </form>
 
     <!-- People & Teams -->
     <?php
@@ -176,6 +172,14 @@ $recentClasses = $db->query("
         }
         $totalMembers += $t['member_count'];
         $branchTeamCount++;
+    }
+
+    // Count functions
+    $totalFunctions = 0;
+    try {
+        $totalFunctions = (int)$db->query("SELECT COUNT(*) FROM functions")->fetchColumn();
+    } catch (PDOException $e) {
+        // Table may not exist
     }
 
     // Find the Executive Director across all teams
@@ -190,37 +194,62 @@ $recentClasses = $db->query("
     }
     ?>
 
+    <div class="row g-3 mb-4">
+        <div class="col">
+            <a href="<?= $base ?>/people.php" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                <div class="card-body text-center py-3">
+                    <i class="bi bi-people-fill fs-2 text-primary d-block mb-1" aria-hidden="true"></i>
+                    <div class="fs-3 fw-bold text-body"><?= $totalMembers ?></div>
+                    <div class="small text-body-secondary">People</div>
+                </div>
+            </a>
+        </div>
+        <div class="col">
+            <a href="<?= $base ?>/teams.php" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                <div class="card-body text-center py-3">
+                    <i class="bi bi-diagram-3-fill fs-2 text-primary d-block mb-1" aria-hidden="true"></i>
+                    <div class="fs-3 fw-bold text-body"><?= $branchTeamCount ?></div>
+                    <div class="small text-body-secondary">Teams</div>
+                </div>
+            </a>
+        </div>
+        <div class="col">
+            <a href="<?= $base ?>/function-map.php" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                <div class="card-body text-center py-3">
+                    <i class="bi bi-gear-wide-connected fs-2 text-primary d-block mb-1" aria-hidden="true"></i>
+                    <div class="fs-3 fw-bold text-body"><?= $totalFunctions ?></div>
+                    <div class="small text-body-secondary">Functions</div>
+                </div>
+            </a>
+        </div>
+    </div>
+
     <?php if ($executiveDirector) : ?>
-    <div class="card mb-4 border-0 bg-body-secondary-subtle">
+    <div class="card mb-4 border-primary-subtle">
         <div class="card-body p-4">
             <div class="d-flex align-items-center gap-4">
-                <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>">
+                <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0">
                     <?php if (!empty($executiveDirector['profile_image'])) : ?>
                         <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
                              alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"
-                             class="rounded-circle" width="80" height="80" style="object-fit: cover;">
+                             class="rounded-circle border border-2 border-primary-subtle" width="96" height="96" style="object-fit: cover;">
                     <?php else : ?>
-                        <?= profilePlaceholder(displayName($executiveDirector), 80) ?>
+                        <?= profilePlaceholder(displayName($executiveDirector), 96) ?>
                     <?php endif; ?>
                 </a>
                 <div>
-                    <div class="text-body-secondary small text-uppercase fw-semibold">Corporate Learning Branch</div>
+                    <span class="badge bg-primary-subtle text-primary-emphasis mb-1">Executive Director</span>
                     <h2 class="h4 mb-0">
                         <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
                     </h2>
                     <?php if ($executiveDirector['Title']) : ?>
                         <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Title']) ?></div>
                     <?php endif; ?>
-                </div>
-                <div class="ms-auto text-end d-none d-md-block">
-                    <div class="fs-5 fw-bold"><?= $totalMembers ?></div>
-                    <div class="text-body-secondary small"><?= $branchTeamCount ?> teams</div>
+                    <div class="text-body-secondary small mt-1">Corporate Learning Branch</div>
                 </div>
             </div>
         </div>
     </div>
-    <?php else : ?>
-    <h2 class="h3 text-uppercase"><strong><?= $totalMembers ?></strong> people on <strong><?= $branchTeamCount ?></strong> teams</h2>
     <?php endif; ?>
 
     <div class="row g-3 mb-4">
