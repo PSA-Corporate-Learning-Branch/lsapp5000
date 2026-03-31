@@ -43,7 +43,7 @@ To change a person's access level, open their profile, click **Edit**, and set t
 
 ### Batch Audit
 
-Admins and Supers see an **Audit Batch** button in the page header. Clicking it runs a rate-limited batch of the people audit process from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Admin and Settings](admin-and-settings.md) for more on audit configuration.
+Admins and Supers see an **Audit Batch** button in the page header. Clicking it runs a rate-limited batch of the people audit process from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Application Settings](admin/settings.md) for more on audit configuration.
 
 ## Person Profiles
 
@@ -226,5 +226,5 @@ People not found in the API are flagged with `not_found`. The flag is automatica
 
 - Team membership is displayed on the [Dashboard](analytics-and-reports.md)
 - People are linked to courses on the [Course Detail](courses-and-classes.md) page
-- The demographic API is configured in [Admin and Settings](admin-and-settings.md)
+- The demographic API is configured in [Application Settings](admin/settings.md)
 - Newsletter subscriber audit (a related but separate process) is covered in [Newsletter Emailer](newsletter-emailer.md)

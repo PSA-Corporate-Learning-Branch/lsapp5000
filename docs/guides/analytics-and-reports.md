@@ -50,7 +50,7 @@ The bottom of the dashboard shows:
 
 ### Global Search
 
-A search bar on the dashboard provides quick access to the [global search](admin-and-settings.md), searching across courses, people, and classes using full-text search.
+A search bar on the dashboard provides quick access to the [global search](admin/search.md), searching across courses, people, and classes using full-text search.
 
 ## Analytics Presentation Dashboard
 
@@ -145,7 +145,7 @@ The metrics and visualizations across the dashboard and analytics pages draw fro
 - **Course and class data** -- imported via [Data Sync](data-sync.md) from ELM
 - **People and team data** -- maintained through the [People Directory](people-and-teams.md) and demographic API audit
 - **Enrolment numbers** -- updated via [Enrolment Sync](data-sync.md)
-- **Taxonomy terms** -- managed in [Admin and Settings](admin-and-settings.md)
+- **Taxonomy terms** -- managed in [Taxonomy Management](admin/taxonomy.md)
 
 All metrics update in real time as the underlying data changes. There is no caching layer -- each page load queries the database for current values.
 
@@ -154,4 +154,4 @@ All metrics update in real time as the underlying data changes. There is no cach
 - Course data shown on the dashboard comes from the [Course Catalog](courses-and-classes.md)
 - Team membership displayed in widgets is managed in [People and Teams](people-and-teams.md)
 - Enrolment data is imported through [Data Sync](data-sync.md)
-- The global search is documented in [Admin and Settings](admin-and-settings.md)
+- The global search is documented in [Global Search](admin/search.md)

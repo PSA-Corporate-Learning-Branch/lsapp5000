@@ -98,7 +98,7 @@ Both the notification system and the newsletter system require CHES to be config
 - Notification emails are logged as "skipped"
 - Newsletter sends will fail with an error
 
-CHES credentials are configured in [Admin and Settings](admin-and-settings.md) under Settings > CHES Email. The configuration requires:
+CHES credentials are configured in [Application Settings](admin/settings.md) under Settings > CHES Email. The configuration requires:
 
 - Token Endpoint (OAuth2 URL)
 - API Base URL
@@ -109,6 +109,6 @@ A **Test Connection** button sends a test email to verify the integration.
 
 ## Cross-References
 
-- CHES and demographic API credentials are configured in [Admin and Settings](admin-and-settings.md)
+- CHES and demographic API credentials are configured in [Application Settings](admin/settings.md)
 - Organizational functions used for email routing are managed in [People and Teams](people-and-teams.md)
 - The newsletter and campaign emailer is a separate system — see [Newsletter and Campaign Emailer](newsletter-emailer.md)

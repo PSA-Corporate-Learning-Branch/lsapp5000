@@ -161,6 +161,6 @@ Logs are stored in `storage/sync/logs/` and are also viewable through the sync h
 
 - Course data imported by sync is displayed in the [Course Catalog](courses-and-classes.md)
 - Class enrolment numbers appear on the [Class Detail](courses-and-classes.md) page
-- Sync changes are recorded in the [Audit Log](admin-and-settings.md)
+- Sync changes are recorded in the [Audit Log](admin/audit-log.md)
 - Published JSON feeds are consumed by the LearningHUB partner portal
 - Dashboard metrics reflect the latest sync data -- see [Analytics and Reports](analytics-and-reports.md)

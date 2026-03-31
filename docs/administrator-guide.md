@@ -8,7 +8,7 @@ This guide covers using the Course Management System to manage courses, classes,
 
 The application uses Windows Authentication (IDIR). You are automatically logged in based on your network credentials.
 
-If your account does not exist in the system yet, you will be directed to an onboarding page where you can request access. Corporate Learning staff are auto-approved; others submit a request for review. See [Admin & Settings](guides/admin-and-settings.md#onboarding-and-access-requests) for details.
+If your account does not exist in the system yet, you will be directed to an onboarding page where you can request access. Corporate Learning staff are auto-approved; others submit a request for review. See [Onboarding](guides/admin/onboarding.md) for details.
 
 ### Dashboard
 
@@ -27,7 +27,14 @@ The dashboard provides an overview of the branch: team cards with member avatars
 | [Auto Email System](guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |
 | [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
 | [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
-| [Admin and Settings](guides/admin-and-settings.md) | Settings, taxonomy, audit log, saved queries, onboarding |
+| [Admin Dashboard](guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
+| [Application Settings](guides/admin/settings.md) | Demographic API and CHES email configuration |
+| [Taxonomy Management](guides/admin/taxonomy.md) | Topics, audiences, delivery methods, platforms |
+| [Audit Log](guides/admin/audit-log.md) | Automatic change tracking and audit trail |
+| [Saved Queries](guides/admin/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
+| [Global Search](guides/admin/search.md) | Full-text search across courses, people, and classes |
+| [Onboarding](guides/admin/onboarding.md) | New user onboarding and access requests |
+| [Permission Levels](guides/permission-levels.md) | User, Admin, and Super access tiers |
 | [Analytics and Reports](guides/analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
 
 ## Permission Levels

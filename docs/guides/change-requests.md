@@ -187,6 +187,6 @@ Add URLs to reference external resources, documentation, or related pages:
 ## Cross-References
 
 - Change requests are linked to courses in the [Course Catalog](courses-and-classes.md)
-- Open change requests appear on the [Admin Dashboard](admin-and-settings.md)
+- Open change requests appear on the [Admin Dashboard](admin/dashboard.md)
 - Change requests assigned to a person appear on their profile in [People and Teams](people-and-teams.md)
-- All changes are recorded in the [Audit Log](admin-and-settings.md)
+- All changes are recorded in the [Audit Log](admin/audit-log.md)

@@ -146,7 +146,7 @@ When composing, you can attach the results of a saved query as a CSV file:
 3. The query runs at send time for fresh data
 4. The CSV is attached to each outgoing email as a standard email attachment
 
-This is useful for attaching reports, data extracts, or distribution lists alongside a newsletter. See [Admin and Settings](admin-and-settings.md) for more on saved queries.
+This is useful for attaching reports, data extracts, or distribution lists alongside a newsletter. See [Saved Queries](admin/saved-queries.md) for more on saved queries.
 
 ### Scheduling a Send
 
@@ -290,7 +290,7 @@ These are visible when looking up a subscriber in the newsletter dashboard sideb
 
 ## Cross-References
 
-- CHES credentials are configured in [Admin and Settings](admin-and-settings.md)
-- Saved queries for CSV attachments are created in [Admin and Settings](admin-and-settings.md)
+- CHES credentials are configured in [Application Settings](admin/settings.md)
+- Saved queries for CSV attachments are created in [Saved Queries](admin/saved-queries.md)
 - The automatic email notification system is separate — see [Automatic Email Notifications](auto-email-system.md)
 - The people audit (a related but separate process) is covered in [People and Teams](people-and-teams.md)

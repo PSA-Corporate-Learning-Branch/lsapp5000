@@ -21,7 +21,7 @@ The sidebar provides several ways to narrow down the catalog:
 - **LearningHUB** -- filter to courses that are published to the LearningHUB website.
 - **Delivery Method** -- Blended, Classroom, eLearning, Webinar, and others.
 - **Audience** -- All Employees, Executive, People Leaders, Senior Leaders.
-- **Topics** -- subject area categories managed via [Taxonomy](admin-and-settings.md).
+- **Topics** -- subject area categories managed via [Taxonomy](admin/taxonomy.md).
 - **Partner** -- filter by the learning partner associated with the course.
 - **Platform** -- filter by hosting platform (ELM, Moodle, etc.).
 
@@ -74,7 +74,7 @@ Editable fields include:
 | LearningHUB | Whether the course is published to the HUB |
 | Launch URL | Direct link to registration or content |
 
-Changes are saved immediately and recorded in the [Audit Log](admin-and-settings.md).
+Changes are saved immediately and recorded in the [Audit Log](admin/audit-log.md).
 
 ### Requesting a New Course
 
@@ -82,7 +82,7 @@ Users can submit a request for a new course to be added to the catalog. Navigate
 
 ![Course request form](../screenshots/course-request.png)
 
-The request form captures the essential information needed to evaluate and set up a new course: name, description, delivery method, audience, topic, and any notes about the request. Submitted requests appear on the **Requested Courses** page and on the [Admin Dashboard](admin-and-settings.md).
+The request form captures the essential information needed to evaluate and set up a new course: name, description, delivery method, audience, topic, and any notes about the request. Submitted requests appear on the **Requested Courses** page and on the [Admin Dashboard](admin/dashboard.md).
 
 ### Requested Courses
 
@@ -179,5 +179,5 @@ Venues are linked to classes, not directly to courses. When creating or editing 
 - Course and class data is imported and updated via [Data Sync](data-sync.md)
 - Course modifications are tracked through [Change Requests](change-requests.md)
 - People associated with courses are managed in [People and Teams](people-and-teams.md)
-- Course taxonomy (topics, audiences, delivery methods) is managed in [Admin and Settings](admin-and-settings.md)
+- Course taxonomy (topics, audiences, delivery methods) is managed in [Taxonomy Management](admin/taxonomy.md)
 - Dashboard metrics and enrolment charts are covered in [Analytics and Reports](analytics-and-reports.md)
