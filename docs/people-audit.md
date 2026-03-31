@@ -185,9 +185,10 @@ The API uses OData `$filter` syntax: `IDIR eq 'username'` for people audit, `ema
 
 On the `people` table:
 - `last_audited_at` — timestamp of last successful API check
-- `audit_flag` — null (clean), `'not_found'` (API lookup failed)
+- `audit_flag` — null (clean), `'not_found'` (API lookup failed), or `'empl_status_<value>'` (unexpected employment status)
 - `level3_branch` — raw branch value from API (stored for reference)
 - `Role` — team assignment (FK to `teams.id`) — updated by `resolveTeamFromBranch()`
+- `contractor_org` — null for employees, or the contracting organization name (e.g., "TES"). People with this set are excluded from the audit batch.
 
 On the `subscriptions` table (newsletters.db):
 - `last_audited_at` — timestamp of last API check
