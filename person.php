@@ -111,7 +111,7 @@ if (isset($_SESSION['settings_message'])) {
 }
 
 // Can this user edit this profile?
-$canEdit = isSuperUser() || getAuthenticatedUser() === $idir;
+$canEdit = isAdmin() || getAuthenticatedUser() === $idir;
 
 // Get courses this person is associated with
 $coursesStmt = $db->prepare("
@@ -238,7 +238,7 @@ if (!empty($person['Role'])) {
                 <dt>IDIR</dt>
                 <dd><code><?= htmlspecialchars($person['IDIR']) ?></code></dd>
 
-                <?php if (isSuperUser() && !empty($person['GUID'])) : ?>
+                <?php if (isAdmin() && !empty($person['GUID'])) : ?>
                 <dt>GUID</dt>
                 <dd><code><?= htmlspecialchars($person['GUID']) ?></code></dd>
                 <?php endif; ?>

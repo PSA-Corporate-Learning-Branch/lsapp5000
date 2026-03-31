@@ -186,7 +186,7 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/documentation/">Documentation</a></li>
                         </ul>
                     </li>
-                    <?php if (isSuperUser()) : ?>
+                    <?php if (isAdmin()) : ?>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
                            aria-expanded="false">
@@ -228,7 +228,9 @@ $base = APP_BASE_PATH;
                             <?php endif; ?>
                             <a href="<?= $base ?>/person.php?id=<?= urlencode($authUser['IDIR']) ?>"><?= htmlspecialchars(displayName($authUser)) ?></a>
                             <?php if (isSuperUser()) : ?>
-                                <span class="badge bg-warning text-dark ms-1">Admin</span>
+                                <span class="badge bg-danger-subtle text-danger-emphasis ms-1">Super</span>
+                            <?php elseif (isAdmin()) : ?>
+                                <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Admin</span>
                             <?php endif; ?>
                         </span>
                         <a role="button" class="btn btn-sm btn-primary" href="<?= $base ?>/requests.php">Requests</a>

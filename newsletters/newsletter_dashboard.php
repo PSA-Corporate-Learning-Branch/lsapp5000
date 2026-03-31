@@ -127,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([$email, $newsletterId, $now, json_encode(['source' => 'manual', 'user' => getAuthenticatedUser()])]);
             $message = 'Email unsubscribed.';
             $messageType = 'success';
-        } elseif ($action === 'delete' && isSuperUser()) {
+        } elseif ($action === 'delete' && isAdmin()) {
             $nlDb->prepare("INSERT INTO subscription_history (email, newsletter_id, action, timestamp, submission_id, raw_data) VALUES (?, ?, 'deleted', ?, 'admin-delete', ?)")
                 ->execute([$email, $newsletterId, $now, json_encode(['admin' => getAuthenticatedUser()])]);
             $nlDb->prepare("DELETE FROM subscriptions WHERE email = ? AND newsletter_id = ?")
@@ -285,7 +285,7 @@ include __DIR__ . '/../includes/header.php';
                                         <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">Reactivate</button>
                                     </form>
                                 <?php endif; ?>
-                                <?php if (isSuperUser()) : ?>
+                                <?php if (isAdmin()) : ?>
                                     <form method="post" class="d-inline ms-1">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="delete">
@@ -349,7 +349,7 @@ include __DIR__ . '/../includes/header.php';
                                 <a href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Sync</a>
                             <?php endif; ?>
                             <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-primary"><i class="bi bi-envelope me-1" aria-hidden="true"></i> <?= $isOneOff ? 'Compose & Send' : 'Send' ?></a>
-                            <?php if (isSuperUser()) : ?>
+                            <?php if (isAdmin()) : ?>
                                 <a href="<?= $base ?>/newsletters/newsletter_edit.php?id=<?= $newsletterId ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1" aria-hidden="true"></i> Edit</a>
                             <?php endif; ?>
                         </div>

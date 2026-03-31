@@ -41,7 +41,7 @@ if ($footerHasLinks) {
         default => 'col-lg-3 col-md-4',
     };
 
-    $isSuper = function_exists('isSuperUser') && isSuperUser();
+    $isSuper = function_exists('isAdmin') && isAdmin();
     $footerBase = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
 }
 
@@ -66,7 +66,7 @@ $footerNav = [
     ],
 ];
 $footerBase = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
-$footerIsSuper = function_exists('isSuperUser') && isSuperUser();
+$footerIsSuper = function_exists('isAdmin') && isAdmin();
 ?>
 
 <?php if ($footerHasLinks) : ?>

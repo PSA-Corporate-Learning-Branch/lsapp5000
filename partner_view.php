@@ -22,7 +22,7 @@ if (!$partner) {
     exit;
 }
 
-if (!isSuperUser() && ($partner['status'] ?? '') !== 'active') {
+if (!isAdmin() && ($partner['status'] ?? '') !== 'active') {
     http_response_code(404);
     exit('Partner not found');
 }

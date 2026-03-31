@@ -90,7 +90,7 @@ include __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </dl>
 
-                    <?php if (isSuperUser()) : ?>
+                    <?php if (isAdmin()) : ?>
                     <hr>
                     <a href="<?= $base ?>/partners-development/edit.php?id=<?= $partner['id'] ?>" class="btn btn-sm btn-outline-primary w-100">
                         <i class="bi bi-pencil"></i> Edit Partner

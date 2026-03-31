@@ -221,7 +221,7 @@ include __DIR__ . '/../includes/header.php';
                             </select>
                             <noscript><button type="submit" class="btn btn-sm btn-primary ms-1">Sort</button></noscript>
                         </form>
-                        <?php if (isSuperUser()) : ?>
+                        <?php if (isAdmin()) : ?>
                             <a href="<?= $base ?>/partners-development/create.php" class="btn btn-primary btn-sm">Add Partner</a>
                         <?php endif; ?>
                     </div>
@@ -244,7 +244,7 @@ include __DIR__ . '/../includes/header.php';
                                         <th scope="col">Type</th>
                                         <th scope="col">Contact</th>
                                         <th scope="col" class="text-center">Courses</th>
-                                        <?php if (isSuperUser()) : ?>
+                                        <?php if (isAdmin()) : ?>
                                             <th scope="col">Actions</th>
                                         <?php endif; ?>
                                     </tr>
@@ -285,7 +285,7 @@ include __DIR__ . '/../includes/header.php';
                                                 <span class="text-body-secondary">0</span>
                                             <?php endif; ?>
                                         </td>
-                                        <?php if (isSuperUser()) : ?>
+                                        <?php if (isAdmin()) : ?>
                                         <td>
                                             <div class="btn-group" role="group">
                                                 <a href="<?= $base ?>/partners-development/edit.php?id=<?= $partner['id'] ?>" class="btn btn-sm btn-outline-primary">Edit</a>

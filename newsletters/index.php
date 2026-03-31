@@ -18,7 +18,7 @@ $messageType = '';
 $auditResults = null; // populated after inline audit run
 
 // Handle POST actions (superadmin only)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isSuperUser()) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isAdmin()) {
     requireCSRFToken();
 
     $action = $_POST['action'] ?? '';
@@ -249,7 +249,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </form>
 
-                <?php if (isSuperUser()) : ?>
+                <?php if (isAdmin()) : ?>
                 <hr>
                 <h2 class="h6 mb-3">Create New</h2>
                 <div class="d-grid gap-2">
@@ -434,7 +434,7 @@ include __DIR__ . '/../includes/header.php';
                                                         <?php if (!$isOneOff && !empty($nl['form_id'])) : ?>
                                                         <li><a class="dropdown-item" href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $nl['id'] ?>"><i class="bi bi-arrow-repeat"></i> Sync</a></li>
                                                         <?php endif; ?>
-                                                        <?php if (isSuperUser()) : ?>
+                                                        <?php if (isAdmin()) : ?>
                                                         <li><hr class="dropdown-divider"></li>
                                                         <li><a class="dropdown-item" href="<?= $base ?>/newsletters/newsletter_edit.php?id=<?= $nl['id'] ?>"><i class="bi bi-pencil"></i> Edit</a></li>
                                                         <li>

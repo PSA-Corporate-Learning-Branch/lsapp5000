@@ -25,7 +25,7 @@ if (!isAuthenticated()) {
     echo json_encode(['error' => 'Not authenticated']);
     exit;
 }
-if (!isSuperUser()) {
+if (!isAdmin()) {
     http_response_code(403);
     echo json_encode(['error' => 'Insufficient privileges']);
     exit;

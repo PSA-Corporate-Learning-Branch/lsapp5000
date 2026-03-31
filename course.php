@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ownerStmt = $db->prepare("SELECT created_by FROM courses_notes WHERE id = ?");
             $ownerStmt->execute([$noteId]);
             $owner = $ownerStmt->fetchColumn();
-            if ($owner === $currentUser || isSuperUser()) {
+            if ($owner === $currentUser || isAdmin()) {
                 $stmt = $db->prepare("UPDATE courses_notes SET Note = ?, updated_at = datetime('now') WHERE id = ?");
                 $stmt->execute([$noteText, $noteId]);
                 $_SESSION['course_flash'] = 'Note updated.';
@@ -70,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ownerStmt = $db->prepare("SELECT created_by FROM courses_links WHERE id = ?");
             $ownerStmt->execute([$linkId]);
             $owner = $ownerStmt->fetchColumn();
-            if ($owner === $currentUser || isSuperUser()) {
+            if ($owner === $currentUser || isAdmin()) {
                 $stmt = $db->prepare("UPDATE courses_links SET url = ?, title = ?, description = ?, updated_at = datetime('now') WHERE id = ?");
                 $stmt->execute([$linkUrl, $linkTitle, $linkDesc ?: null, $linkId]);
                 $_SESSION['course_flash'] = 'Link updated.';
@@ -116,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ownerStmt = $db->prepare("SELECT created_by FROM courses_links WHERE id = ?");
             $ownerStmt->execute([$linkId]);
             $owner = $ownerStmt->fetchColumn();
-            if ($owner === $currentUser || isSuperUser()) {
+            if ($owner === $currentUser || isAdmin()) {
                 $stmt = $db->prepare("DELETE FROM courses_links WHERE id = ?");
                 $stmt->execute([$linkId]);
                 $_SESSION['course_flash'] = 'Link deleted.';
@@ -131,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ownerStmt = $db->prepare("SELECT created_by FROM courses_notes WHERE id = ?");
             $ownerStmt->execute([$noteId]);
             $owner = $ownerStmt->fetchColumn();
-            if ($owner === $currentUser || isSuperUser()) {
+            if ($owner === $currentUser || isAdmin()) {
                 $stmt = $db->prepare("DELETE FROM courses_notes WHERE id = ?");
                 $stmt->execute([$noteId]);
                 $_SESSION['course_flash'] = 'Note deleted.';
@@ -454,7 +454,7 @@ include 'includes/header.php';
                                     <?php endif; ?>
                                 </div>
                             </div>
-                            <?php if (isSuperUser()) : ?>
+                            <?php if (isAdmin()) : ?>
                                 <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="remove_team_member">
@@ -574,7 +574,7 @@ include 'includes/header.php';
             $hubPersist = strtolower($course['HubIncludePersist'] ?? '') === 'yes';
             $hubSync = strtolower($course['HubIncludeSync'] ?? '') === 'yes';
             ?>
-            <?php if (isSuperUser()) : ?>
+            <?php if (isAdmin()) : ?>
             <div class="mt-4 p-2 bg-body-secondary rounded">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <span class="fw-semibold small">LearningHUB</span>
@@ -649,7 +649,7 @@ include 'includes/header.php';
                                 <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($link['description']) ?></div>
                             <?php endif; ?>
                         </div>
-                        <?php if ($isLinkOwner || isSuperUser()) : ?>
+                        <?php if ($isLinkOwner || isAdmin()) : ?>
                             <div class="d-flex gap-1 flex-shrink-0">
                                 <button type="button" class="btn btn-sm py-0 px-1 border-0 text-body-secondary"
                                         onclick="document.getElementById('<?= $editLinkId ?>').classList.toggle('d-none')"
@@ -663,7 +663,7 @@ include 'includes/header.php';
                             </div>
                         <?php endif; ?>
                     </div>
-                    <?php if ($isLinkOwner || isSuperUser()) : ?>
+                    <?php if ($isLinkOwner || isAdmin()) : ?>
                         <div id="<?= $editLinkId ?>" class="d-none mt-1">
                             <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
                                 <?= csrfField() ?>
@@ -882,7 +882,7 @@ include 'includes/header.php';
                                                 <?= date('M j, Y g:ia', strtotime($note['created_at'])) ?>
                                                 <?= $note['updated_at'] ? ' (edited)' : '' ?>
                                             </span>
-                                            <?php if ($isOwner || isSuperUser()) : ?>
+                                            <?php if ($isOwner || isAdmin()) : ?>
                                                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0"
                                                         onclick="document.getElementById('<?= $editId ?>').classList.toggle('d-none')"
                                                         aria-label="Edit note"><i class="bi bi-pencil"></i></button>
@@ -898,7 +898,7 @@ include 'includes/header.php';
                                     </div>
                                     <div class="text-body-secondary"><?= $parsedown->text($note['Note']) ?></div>
 
-                                    <?php if ($isOwner || isSuperUser()) : ?>
+                                    <?php if ($isOwner || isAdmin()) : ?>
                                         <div id="<?= $editId ?>" class="d-none mt-2">
                                             <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
                                                 <?= csrfField() ?>

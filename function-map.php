@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header("Location: $base/function-map.php?id=$functionId");
         exit;
-    } elseif ($action === 'create_function' && isSuperUser()) {
+    } elseif ($action === 'create_function' && isAdmin()) {
         $category = sanitizeText($_POST['category'] ?? '');
         $name = sanitizeText($_POST['name'] ?? '');
         $description = sanitizeText($_POST['description'] ?? '');
@@ -89,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Function created.';
             $messageType = 'success';
         }
-    } elseif ($action === 'update_function' && isSuperUser()) {
+    } elseif ($action === 'update_function' && isAdmin()) {
         $id = (int)($_POST['id'] ?? 0);
         $category = sanitizeText($_POST['category'] ?? '');
         $name = sanitizeText($_POST['name'] ?? '');
@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header("Location: $base/function-map.php?id=$id");
             exit;
         }
-    } elseif ($action === 'delete_function' && isSuperUser()) {
+    } elseif ($action === 'delete_function' && isAdmin()) {
         $id = (int)($_POST['id'] ?? 0);
         if ($id) {
             // Cascade deletes people assignments via FK
@@ -164,7 +164,7 @@ if ($selectedId) {
 // Editing a function?
 $editId = (int)($_GET['edit'] ?? 0);
 $editFunction = null;
-if ($editId && isSuperUser()) {
+if ($editId && isAdmin()) {
     $editStmt = $db->prepare("SELECT * FROM functions WHERE id = ?");
     $editStmt->execute([$editId]);
     $editFunction = $editStmt->fetch(PDO::FETCH_ASSOC);
@@ -204,7 +204,7 @@ include 'includes/header.php';
                     <p class="text-body-secondary">No functions defined yet.</p>
                 <?php endif; ?>
 
-                <?php if (isSuperUser()) : ?>
+                <?php if (isAdmin()) : ?>
                     <hr>
                     <a href="<?= $base ?>/function-map.php?new=1" class="btn btn-primary btn-sm w-100">Add Function</a>
                 <?php endif; ?>
@@ -230,7 +230,7 @@ include 'includes/header.php';
                     <div class="alert alert-<?= htmlspecialchars($messageType) ?>"><?= htmlspecialchars($message) ?></div>
                 <?php endif; ?>
 
-                <?php if (isset($_GET['new']) && isSuperUser()) : ?>
+                <?php if (isset($_GET['new']) && isAdmin()) : ?>
                     <!-- Create Function Form -->
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-header"><h2 class="h5 mb-0">Add New Function</h2></div>
@@ -317,7 +317,7 @@ include 'includes/header.php';
                                     <div class="text-body-secondary small text-uppercase"><?= htmlspecialchars($selectedFunction['category']) ?></div>
                                     <h2 class="h4 mb-0"><?= htmlspecialchars($selectedFunction['name']) ?></h2>
                                 </div>
-                                <?php if (isSuperUser()) : ?>
+                                <?php if (isAdmin()) : ?>
                                     <div class="d-flex gap-2">
                                         <a href="<?= $base ?>/function-map.php?edit=<?= htmlspecialchars((string)(int)$selectedId) ?>" class="btn btn-sm btn-outline-primary">Edit</a>
                                         <form method="post" class="d-inline">

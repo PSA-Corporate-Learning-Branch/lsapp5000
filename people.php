@@ -156,7 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if ($requestId && in_array($action, ['approve_request', 'deny_request'])) {
+    if ($requestId && in_array($action, ['approve_request', 'deny_request']) && isAdmin()) {
         $reqStmt = $db->prepare("SELECT * FROM access_requests WHERE id = :id AND status = 'Pending'");
         $reqStmt->execute([':id' => $requestId]);
         $request = $reqStmt->fetch(PDO::FETCH_ASSOC);
@@ -358,7 +358,7 @@ include 'includes/header.php';
                         </div>
                         <div class="d-flex align-items-center gap-3">
                             <span class="text-body-emphasis"><strong><?= count($people) ?></strong> people found</span>
-                            <?php if (isSuperUser()) : ?>
+                            <?php if (isAdmin()) : ?>
                                 <div class="d-flex align-items-center gap-2">
                                     <?php if ($lastAuditAt) : ?>
                                         <span class="text-body-secondary small" id="lastAuditTime">Last audit: <?= date('M j, Y g:i A', strtotime($lastAuditAt)) ?></span>
@@ -384,7 +384,7 @@ include 'includes/header.php';
                     </div>
                 <?php endif; ?>
 
-                <?php if (!empty($pendingRequests)) : ?>
+                <?php if (!empty($pendingRequests) && isAdmin()) : ?>
                     <div class="card border-warning-subtle mb-4">
                         <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center">
                             <h2 class="h5 mb-0">
@@ -574,7 +574,7 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
-<?php if (isSuperUser()) : ?>
+<?php if (isAdmin()) : ?>
 <script>
 (function () {
     var form = document.getElementById('batchAuditForm');

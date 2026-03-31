@@ -12,7 +12,7 @@ if (empty($idir)) {
 
 // Only superadmins or the person themselves can edit
 $currentUser = getAuthenticatedUser();
-if (!isSuperUser() && $currentUser !== $idir) {
+if (!isAdmin() && $currentUser !== $idir) {
     showAccessDenied('Insufficient Privileges', 'You can only edit your own profile.');
     exit;
 }
@@ -39,15 +39,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $status = $_POST['status'] ?? 'Active';
     $role = $_POST['role'] ?? '';
     $director = sanitizeText($_POST['director'] ?? '');
-    $super = $_POST['super'] ?? '0';
+    $roleLevel = isset($_POST['role_level']) ? (int)$_POST['role_level'] : null;
     $contractorOrg = trim($_POST['contractor_org'] ?? '');
 
-    // Non-superadmins can't change status, role, director, or super
-    if (!isSuperUser()) {
+    // Non-admins can't change admin-level fields
+    if (!isAdmin()) {
         $status = null;
         $role = null;
         $director = null;
-        $super = null;
+        $roleLevel = null;
+        $contractorOrg = null;
+    }
+    // Only supers can change role_level
+    if (!isSuperUser()) {
+        $roleLevel = null;
     }
 
     if (empty($name)) {
@@ -190,18 +195,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':github_handle' => $githubHandle ?: null,
             ];
 
-            if (isSuperUser()) {
-                $sql .= ", Status = :status, Role = :role, Director = :director, Super = :super, contractor_org = :contractor_org";
+            if (isAdmin()) {
+                $sql .= ", Status = :status, Role = :role, Director = :director, contractor_org = :contractor_org";
                 $params[':status'] = $status;
                 $params[':role'] = $role ?: null;
                 $params[':director'] = $director ?: null;
-                $params[':super'] = $super;
                 $params[':contractor_org'] = $contractorOrg ?: null;
 
                 // Clear audit flag when marking as contractor (they won't be in the API)
                 if ($contractorOrg) {
                     $sql .= ", audit_flag = NULL";
                 }
+            }
+            if (isSuperUser() && $roleLevel !== null) {
+                $sql .= ", role_level = :role_level, Super = :super";
+                $params[':role_level'] = $roleLevel;
+                $params[':super'] = $roleLevel >= 2 ? '1' : '0';
             }
 
             $sql .= " WHERE IDIR = :idir";
@@ -372,14 +381,14 @@ $base = APP_BASE_PATH;
                             <div class="form-text">Your GitHub username. Shown on your profile with a link to your GitHub page.</div>
                         </div>
 
-                        <?php if (isSuperUser()) : ?>
+                        <?php if (isAdmin()) : ?>
                             <hr>
-                            <p class="text-body-secondary small">Admin-only fields</p>
+                            <p class="text-body-secondary small">Admin fields</p>
 
                             <div class="mb-3">
                                 <label for="status" class="form-label">Status</label>
                                 <select class="form-select" id="status" name="status">
-                                    <?php foreach (['Active', 'Inactive', 'Requested'] as $s) : ?>
+                                    <?php foreach (['Active', 'Inactive', 'On Hold', 'Requested'] as $s) : ?>
                                         <option value="<?= $s ?>" <?= ($person['Status'] ?? '') === $s ? 'selected' : '' ?>>
                                             <?= $s ?>
                                         </option>
@@ -413,12 +422,22 @@ $base = APP_BASE_PATH;
                                        placeholder="e.g. TES (leave blank for regular employees)">
                                 <div class="form-text">Contractors are excluded from demographic API audits.</div>
                             </div>
+                        <?php endif; ?>
 
-                            <div class="mb-3 form-check">
-                                <input type="hidden" name="super" value="0">
-                                <input type="checkbox" class="form-check-input" id="super" name="super" value="1"
-                                       <?= ((int)$person['Super'] === 1 || $person['Super'] === 'Yes') ? 'checked' : '' ?>>
-                                <label class="form-check-label" for="super">Super User (Admin)</label>
+                        <?php if (isSuperUser()) : ?>
+                            <hr>
+                            <p class="text-body-secondary small">Super admin fields</p>
+
+                            <div class="mb-3">
+                                <label for="role_level" class="form-label">Permission Level</label>
+                                <select class="form-select" id="role_level" name="role_level">
+                                    <?php
+                                    $currentLevel = (int)($person['role_level'] ?? 0);
+                                    foreach ([0 => 'User', 1 => 'Admin', 2 => 'Super'] as $lvl => $label) : ?>
+                                        <option value="<?= $lvl ?>" <?= $currentLevel === $lvl ? 'selected' : '' ?>><?= $label ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <div class="form-text">User = view only. Admin = manage courses, people, partners. Super = full system access.</div>
                             </div>
                         <?php endif; ?>
 

@@ -70,6 +70,24 @@ if (!empty($request['category'])) {
     $guidance = $guidanceRow['guidance'] ?? '';
 }
 
+// Load course team
+$courseTeamByRole = [];
+if (!empty($request['courseid'])) {
+    $teamStmt = $db->prepare("
+        SELECT cp.Role, cp.IDIR, cp.Date, p.Name, p.Email, p.preferred_name, p.last_name
+        FROM courses_people cp
+        JOIN people p ON cp.IDIR = p.IDIR
+        WHERE cp.CourseID = ?
+        ORDER BY cp.Role, cp.Date DESC
+    ");
+    $teamStmt->execute([$request['courseid']]);
+    foreach ($teamStmt->fetchAll() as $m) {
+        $courseTeamByRole[$m['Role']][] = $m;
+    }
+}
+$hasSteward = isset($courseTeamByRole['Course Steward']);
+$hasDeveloper = isset($courseTeamByRole['Developer']);
+
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
 
@@ -93,6 +111,48 @@ include __DIR__ . '/../includes/header.php';
     <div class="row">
         <!-- Left Sidebar: Guidance -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+            <h2 class="h6 text-body-secondary text-uppercase mb-2">Course Team</h2>
+            <?php if (!$hasSteward) : ?>
+                <div class="alert alert-danger py-1 px-2 small mb-2" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>No Steward
+                </div>
+            <?php endif; ?>
+            <?php if (!$hasDeveloper) : ?>
+                <div class="alert alert-warning py-1 px-2 small mb-2" role="alert">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No Developer
+                </div>
+            <?php endif; ?>
+            <?php if (!empty($courseTeamByRole)) : ?>
+                <?php foreach ($courseTeamByRole as $role => $members) :
+                    $current = $members[0];
+                    $previous = array_slice($members, 1);
+                    ?>
+                <div class="mb-2 p-2 bg-body-secondary rounded">
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
+                    <div class="small text-body-secondary">
+                        <?php if ($current['Email']) : ?>
+                            <a href="mailto:<?= htmlspecialchars($current['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($current['Email']) ?></a>
+                        <?php endif; ?>
+                    </div>
+                    <?php if (!empty($previous)) : ?>
+                    <details class="mt-1">
+                        <summary class="text-body-tertiary small">Previous (<?= count($previous) ?>)</summary>
+                        <?php foreach ($previous as $prev) : ?>
+                        <div class="small text-body-secondary ms-3">
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
+                        </div>
+                        <?php endforeach; ?>
+                    </details>
+                    <?php endif; ?>
+                </div>
+                <?php endforeach; ?>
+            <?php else : ?>
+                <p class="text-body-secondary small">No team members assigned.</p>
+            <?php endif; ?>
+
+            <hr>
+
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h2 class="h5 mb-0">Guidance</h2>
                 <a href="guidance.php" class="btn btn-sm btn-outline-secondary">Manage</a>
@@ -389,32 +449,6 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php if ($isNewRequest) : ?>
-<!-- First-load modal: Bootstrap modals require JS to show — no CSS-only alternative exists -->
-<div class="modal fade" id="newRequestModal" tabindex="-1" aria-labelledby="newRequestModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-success-subtle">
-                <h2 class="h5 modal-title" id="newRequestModalLabel"><i class="bi bi-check-circle"></i> Request Submitted</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p>Thank you for submitting your change request. Here's what happens next:</p>
-                <ul class="mb-3">
-                    <li><strong>Check your email</strong> for confirmation notifications about this request.</li>
-                    <li><strong>Do not reply to notification emails</strong> — they are not monitored for responses.</li>
-                    <li>If you have follow-up questions or updates, use the <strong>comment system</strong> on this page.</li>
-                </ul>
-                <p class="mb-0 text-body-secondary small">The team will review your request and update its progress. You'll be notified of status changes.</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Got it</button>
-            </div>
-        </div>
-    </div>
-</div>
-<script>new bootstrap.Modal(document.getElementById('newRequestModal')).show();</script>
-<?php endif; ?>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -516,5 +550,36 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<?php if ($isNewRequest) : ?>
+<div class="modal fade" id="newRequestModal" tabindex="-1" aria-labelledby="newRequestModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success-subtle">
+                <h2 class="h5 modal-title" id="newRequestModalLabel"><i class="bi bi-check-circle" aria-hidden="true"></i> Request Submitted</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Thank you for submitting your change request. Here's what happens next:</p>
+                <ul class="mb-3">
+                    <li><strong>Check your email</strong> for confirmation notifications about this request.</li>
+                    <li><strong>Do not reply to notification emails</strong> — they are not monitored for responses.</li>
+                    <li>If you have follow-up questions or updates, use the <strong>comment system</strong> on this page.</li>
+                </ul>
+                <p class="mb-0 text-body-secondary small">The team will review your request and update its progress. You'll be notified of status changes.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Got it</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function() {
+    var modal = document.getElementById('newRequestModal');
+    document.body.appendChild(modal);
+    new bootstrap.Modal(modal).show();
+})();
+</script>
+<?php endif; ?>
 <?php include __DIR__ . '/../includes/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
