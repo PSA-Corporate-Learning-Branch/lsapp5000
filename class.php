@@ -592,7 +592,7 @@ Edit Class
                 </div>
 
                 <?php if ($class['VenueName']) : ?>
-                <div class="mb-4 p-3 bg-body-tertiary-subtle rounded">
+                <div class="mb-4 p-3 bg-body-tertiary rounded">
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Venue</h2>
                     <div class="mb-1"><strong><?= htmlspecialchars($class['VenueName']) ?></strong></div>
                     <?php if ($class['Address']) : ?>
@@ -624,7 +624,7 @@ Edit Class
                 ?>
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
-                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                        <div class="p-3 bg-body-tertiary rounded h-100">
                             <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Facilitator<?= count($facilitatorPeople) > 1 ? 's' : '' ?></div>
                             <?php foreach ($facilitatorPeople as $fp) : ?>
                             <div class="d-flex align-items-center gap-3 mb-2">
@@ -668,7 +668,7 @@ Edit Class
                         </div>
                     </div>
                     <div class="col-md-6">
-                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                        <div class="p-3 bg-body-tertiary rounded h-100">
                             <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned Admin<?= count($assignedPeople) > 1 ? 's' : '' ?></div>
                             <?php foreach ($assignedPeople as $ap) : ?>
                             <div class="d-flex align-items-center gap-3 mb-2">
@@ -717,7 +717,7 @@ Edit Class
                 <div class="row g-3 mb-4">
                     <?php if ($requestedByPerson) : ?>
                     <div class="<?= $modifiedByPerson ? 'col-md-6' : 'col' ?>">
-                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                        <div class="p-3 bg-body-tertiary rounded h-100">
                             <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Requested<?= !empty($class['Requested']) ? ' ' . date('M j, Y', strtotime($class['Requested'])) : '' ?></div>
                             <div class="d-flex align-items-center gap-3">
                                 <?php if (!empty($requestedByPerson['profile_image'])) : ?>
@@ -737,7 +737,7 @@ Edit Class
                     <?php endif; ?>
                     <?php if ($modifiedByPerson) : ?>
                     <div class="<?= $requestedByPerson ? 'col-md-6' : 'col' ?>">
-                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                        <div class="p-3 bg-body-tertiary rounded h-100">
                             <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Modified<?= !empty($class['Modified']) ? ' ' . date('M j, Y', strtotime($class['Modified'])) : '' ?></div>
                             <div class="d-flex align-items-center gap-3">
                                 <?php if (!empty($modifiedByPerson['profile_image'])) : ?>

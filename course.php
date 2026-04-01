@@ -1002,9 +1002,9 @@ include 'includes/header.php';
                 </div>
 
                 <ul class="nav nav-tabs mb-3">
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'upcoming' ? 'active' : '' ?>" href="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming">Upcoming (<?= count($courseUpcoming) ?>)</a></li>
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'past' ? 'active' : '' ?>" href="?id=<?= urlencode($courseId) ?>&cl_tab=past">Past (<?= count($coursePast) ?>)</a></li>
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar">Calendar</a></li>
+                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'upcoming' ? 'active' : '' ?>" <?= $courseClassTab === 'upcoming' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming">Upcoming (<?= count($courseUpcoming) ?>)</a></li>
+                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'past' ? 'active' : '' ?>" <?= $courseClassTab === 'past' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=past">Past (<?= count($coursePast) ?>)</a></li>
+                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" <?= $courseClassTab === 'calendar' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar">Calendar</a></li>
                 </ul>
 
                 <?php if ($courseClassTab === 'calendar') :
@@ -1015,13 +1015,13 @@ include 'includes/header.php';
                     $cTodayDay = (date('n') == $courseCalMonth && date('Y') == $courseCalYear) ? (int)date('j') : 0;
                     ?>
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
                     <h3 class="h5 mb-0"><?= date('F Y', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear)) ?></h3>
-                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered mb-0" style="table-layout: fixed;">
-                        <thead><tr><?php foreach (['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $dn) : ?><th class="text-center small text-body-secondary p-2"><?= $dn ?></th><?php endforeach; ?></tr></thead>
+                        <thead><tr><?php foreach (['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $dn) : ?><th scope="col" class="text-center small text-body-secondary p-2"><?= $dn ?></th><?php endforeach; ?></tr></thead>
                         <tbody>
                         <?php $cDay = 1; $cStarted = false;
                         for ($cW = 0; $cW < 6 && $cDay <= $cDaysInMonth; $cW++) : ?><tr>
@@ -1055,11 +1055,11 @@ include 'includes/header.php';
                             <table class="table table-sm table-hover mb-0">
                                 <thead>
                                     <tr>
-                                        <th>Date</th>
-                                        <th>Location</th>
-                                        <th>Status</th>
-                                        <th>Facilitator</th>
-                                        <th>Enrolled</th>
+                                        <th scope="col">Date</th>
+                                        <th scope="col">Location</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Facilitator</th>
+                                        <th scope="col">Enrolled</th>
                                     </tr>
                                 </thead>
                                 <tbody>
