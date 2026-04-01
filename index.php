@@ -167,7 +167,7 @@ foreach ($fcRaw as $row) {
 $fcMonths = array_keys($fcByMonth);
 $fcValues = array_values($fcByMonth);
 $fcMax = max(1, max($fcValues));
-$fcNiceMax = ceil($fcMax / 10) * 10;
+$fcNiceMax = (int)(ceil($fcMax / 10) * 10);
 $fcTotal = array_sum($fcValues);
 
 // Service request volume — last 12 months
@@ -194,7 +194,7 @@ foreach ($srRaw as $row) {
 $srMonths = array_keys($srByMonth);
 $srValues = array_values($srByMonth);
 $srMax = max(1, max($srValues));
-$srNiceMax = ceil($srMax / 10) * 10;
+$srNiceMax = (int)(ceil($srMax / 10) * 10);
 $srTotal = array_sum($srValues);
 
 // Top GitHub contributors
@@ -638,7 +638,8 @@ $recentClasses = $db->query("
         <?php
         // Compute font sizes for word clouds using log scale
         // log(1)=0, so add 1 to avoid zero. Range: 0.85rem (min) to 2.2rem (max)
-        function wordCloudSize(int $count, int $maxCount): float {
+        function wordCloudSize(int $count, int $maxCount): float
+        {
             $logMax = log($maxCount + 1);
             $logVal = log($count + 1);
             $weight = $logMax > 0 ? $logVal / $logMax : 0;
@@ -785,9 +786,16 @@ $recentClasses = $db->query("
     }
 
     // Shared line chart helper
-    function renderLineChart(array $months, array $values, int $niceMax, int $total, string $label, string $unit): void {
-        $lW = 400; $lH = 160; $lML = 36; $lMR = 8; $lMT = 14; $lMB = 30;
-        $lSvgW = $lW + $lML + $lMR; $lSvgH = $lH + $lMT + $lMB;
+    function renderLineChart(array $months, array $values, int $niceMax, int $total, string $label, string $unit): void
+    {
+        $lW = 400;
+        $lH = 160;
+        $lML = 36;
+        $lMR = 8;
+        $lMT = 14;
+        $lMB = 30;
+        $lSvgW = $lW + $lML + $lMR;
+        $lSvgH = $lH + $lMT + $lMB;
         $lCount = count($values);
         ?>
         <svg viewBox="0 0 <?= $lSvgW ?> <?= $lSvgH ?>" class="w-100"
@@ -804,16 +812,18 @@ $recentClasses = $db->query("
 
             <path d="<?php
                 $points = [];
-                foreach ($values as $idx => $val) {
-                    $x = $lML + ($lCount > 1 ? $idx / ($lCount - 1) * $lW : $lW / 2);
-                    $y = $lMT + $lH - ($niceMax > 0 ? ($val / $niceMax) * $lH : 0);
-                    $points[] = round($x) . ',' . round($y);
-                }
+            foreach ($values as $idx => $val) {
+                $x = $lML + ($lCount > 1 ? $idx / ($lCount - 1) * $lW : $lW / 2);
+                $y = $lMT + $lH - ($niceMax > 0 ? ($val / $niceMax) * $lH : 0);
+                $points[] = round($x) . ',' . round($y);
+            }
                 echo 'M' . $points[0];
-                for ($i = 1; $i < count($points); $i++) { echo ' L' . $points[$i]; }
+            for ($i = 1; $i < count($points); $i++) {
+                echo ' L' . $points[$i];
+            }
                 echo ' L' . round($lML + $lW) . ',' . round($lMT + $lH);
                 echo ' L' . round($lML) . ',' . round($lMT + $lH) . ' Z';
-                ?>" fill="var(--bs-primary)" fill-opacity="0.1" />
+            ?>" fill="var(--bs-primary)" fill-opacity="0.1" />
 
             <polyline points="<?= implode(' ', $points) ?>"
                       fill="none" stroke="var(--bs-primary)" stroke-width="2" stroke-linejoin="round" />
@@ -828,18 +838,18 @@ $recentClasses = $db->query("
                     fill="var(--bs-primary)" opacity="<?= $isCurrentMonth ? '1' : '0.6' ?>">
                 <title><?= date('M Y', strtotime($months[$idx] . '-01')) ?>: <?= $val ?> <?= $unit ?></title>
             </circle>
-            <?php if ($val > 0) : ?>
+                <?php if ($val > 0) : ?>
             <text x="<?= round($x) ?>" y="<?= round($y) - 7 ?>" text-anchor="middle"
                   fill="currentColor" font-size="8" opacity="0.7"><?= $val ?></text>
-            <?php endif; ?>
+                <?php endif; ?>
             <text x="<?= round($x) ?>" y="<?= $lMT + $lH + 11 ?>" text-anchor="middle"
                   fill="currentColor" font-size="8"
                   opacity="<?= $isCurrentMonth ? '0.9' : '0.5' ?>"
                   font-weight="<?= $isCurrentMonth ? 'bold' : 'normal' ?>"><?= substr($monthLabel, 0, 1) ?></text>
-            <?php if ($idx === 0 || date('Y', strtotime($months[$idx] . '-01')) !== date('Y', strtotime($months[$idx - 1] . '-01'))) : ?>
+                <?php if ($idx === 0 || date('Y', strtotime($months[$idx] . '-01')) !== date('Y', strtotime($months[$idx - 1] . '-01'))) : ?>
             <text x="<?= round($x) ?>" y="<?= $lMT + $lH + 22 ?>" text-anchor="middle"
                   fill="currentColor" font-size="8" opacity="0.4"><?= date('Y', strtotime($months[$idx] . '-01')) ?></text>
-            <?php endif; ?>
+                <?php endif; ?>
             <?php endforeach; ?>
         </svg>
         <?php
@@ -860,14 +870,20 @@ $recentClasses = $db->query("
                     <?php $rank = 0; foreach ($top5 as $fIdir => $fCount) :
                         $rank++;
                         $fp = $topFacilPeople[$fIdir] ?? null;
-                        if (!$fp) { continue; }
-                        $medalColor = match ($rank) { 1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary' };
-                        ?>
+                        if (!$fp) {
+                            continue;
+                        }
+                        $medalColor = match ($rank) {
+                            1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary'
+                        };
+    ?>
                     <div class="col">
                         <a href="<?= $base ?>/person.php?id=<?= urlencode($fIdir) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                             <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
                                 <?php if ($rank <= 3) : ?>
-                                    <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match($rank) { 1 => 'st', 2 => 'nd', 3 => 'rd' } ?></sup></div>
+                                    <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
+                                        1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
+                                                                  } ?></sup></div>
                                 <?php endif; ?>
                                 <?php if (!empty($fp['profile_image'])) : ?>
                                     <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($fIdir) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
@@ -914,14 +930,20 @@ $recentClasses = $db->query("
                         $aIdir = $admin['CompletedBy'];
                         $aCount = (int)$admin['request_count'];
                         $ap = $topAdminPeople[$aIdir] ?? null;
-                        if (!$ap) { continue; }
-                        $medalColor = match ($rank) { 1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary' };
-                        ?>
+                        if (!$ap) {
+                            continue;
+                        }
+                        $medalColor = match ($rank) {
+                            1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary'
+                        };
+    ?>
                     <div class="col">
                         <a href="<?= $base ?>/person.php?id=<?= urlencode($aIdir) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                             <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
                                 <?php if ($rank <= 3) : ?>
-                                    <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match($rank) { 1 => 'st', 2 => 'nd', 3 => 'rd' } ?></sup></div>
+                                    <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
+                                        1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
+                                                                  } ?></sup></div>
                                 <?php endif; ?>
                                 <?php if (!empty($ap['profile_image'])) : ?>
                                     <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($aIdir) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
@@ -967,12 +989,16 @@ $recentClasses = $db->query("
                     <div class="row g-3">
                     <?php $rank = 0; foreach ($topContributors as $contrib) :
                         $rank++;
-                        $medalColor = match ($rank) { 1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary' };
-                        ?>
+                        $medalColor = match ($rank) {
+                            1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary'
+                        };
+    ?>
                     <div class="col">
                         <a href="<?= $base ?>/person.php?id=<?= urlencode($contrib['IDIR']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                             <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
-                                <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match($rank) { 1 => 'st', 2 => 'nd', 3 => 'rd' } ?></sup></div>
+                                <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
+                                    1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
+                                                              } ?></sup></div>
                                 <?php if (!empty($contrib['profile_image'])) : ?>
                                     <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contrib['IDIR']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
                                 <?php else : ?>
