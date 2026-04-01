@@ -73,26 +73,33 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h5 mb-3">Email Templates</h2>
             <p class="text-body-secondary small mb-4">Manage notification templates grouped by event trigger.</p>
 
-            <?php foreach ($grouped as $event => $tpls) : ?>
-                <h3 class="h6 text-body-secondary text-uppercase mt-3 mb-2"><?= htmlspecialchars($event) ?></h3>
-                <ul class="list-unstyled ms-2">
-                    <?php foreach ($tpls as $t) : ?>
-                        <li class="mb-1">
-                            <a href="<?= $base ?>/emails/?slug=<?= urlencode($t['slug']) ?>"
-                               class="text-decoration-none <?= ($selected && $selected['slug'] === $t['slug']) ? 'fw-bold' : '' ?>">
-                                <?= htmlspecialchars($t['name']) ?>
-                                <?php if (!$t['is_active']) : ?>
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
-                                <?php endif; ?>
-                            </a>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
+            <?php foreach ($grouped as $event => $tpls) :
+                $eventHasSelected = false;
+                foreach ($tpls as $t) {
+                    if ($selected && $selected['slug'] === $t['slug']) { $eventHasSelected = true; break; }
+                }
+                ?>
+                <details class="mb-2" <?= $eventHasSelected ? 'open' : '' ?>>
+                    <summary class="h6 text-body-secondary text-uppercase mt-2 mb-0" style="cursor: pointer;"><?= htmlspecialchars($event) ?> <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill fw-normal"><?= count($tpls) ?></span></summary>
+                    <ul class="list-unstyled ms-2 mt-2">
+                        <?php foreach ($tpls as $t) : ?>
+                            <li class="mb-1">
+                                <a href="<?= $base ?>/emails/?slug=<?= urlencode($t['slug']) ?>"
+                                   class="text-decoration-none <?= ($selected && $selected['slug'] === $t['slug']) ? 'fw-bold' : '' ?>">
+                                    <?= htmlspecialchars($t['name']) ?>
+                                    <?php if (!$t['is_active']) : ?>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
+                                    <?php endif; ?>
+                                </a>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </details>
             <?php endforeach; ?>
 
             <hr>
             <a href="<?= $base ?>/emails/log.php" class="btn btn-outline-secondary btn-sm w-100">
-                <i class="bi bi-journal-text"></i> View Email Log
+                <i class="bi bi-journal-text" aria-hidden="true"></i> View Email Log
             </a>
 
             <hr>
