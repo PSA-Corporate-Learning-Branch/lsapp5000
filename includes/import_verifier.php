@@ -1,0 +1,879 @@
+<?php
+
+/**
+ * Import Verification Library
+ *
+ * Shared logic for verifying that CSV/JSON source data was correctly
+ * imported into the SQLite database. Used by both the CLI tool
+ * (tools/verify-import.php) and the web dashboard (verify-import.php).
+ */
+
+require_once __DIR__ . '/config.php';
+
+/**
+ * CSV/JSON import mapping definitions.
+ *
+ * Each entry describes a source file, its target table, primary key(s),
+ * column alias overrides, and which columns are treated as numeric
+ * (empty string -> NULL conversion during import).
+ */
+function getImportMappings(): array
+{
+    return [
+        [
+            'source'       => 'people.csv',
+            'type'         => 'csv',
+            'table'        => 'people',
+            'pk'           => ['IDIR'],
+            'aliases'      => [],
+            'numericCols'  => [],
+        ],
+        [
+            'source'       => 'venues.csv',
+            'type'         => 'csv',
+            'table'        => 'venues',
+            'pk'           => ['VenueID'],
+            'aliases'      => ['Union' => 'UnionStatus'],
+            'numericCols'  => ['VenueID', 'Votes'],
+        ],
+        [
+            'source'       => 'courses.csv',
+            'type'         => 'csv',
+            'table'        => 'courses',
+            'pk'           => ['CourseID'],
+            'aliases'      => [],
+            'numericCols'  => ['MinEnroll', 'MaxEnroll', 'LearningHubPartner'],
+        ],
+        [
+            'source'       => 'classes.csv',
+            'type'         => 'csv',
+            'table'        => 'classes',
+            'pk'           => ['ClassID'],
+            'aliases'      => [],
+            'numericCols'  => ['MinEnroll', 'MaxEnroll', 'Enrolled', 'ReservedSeats',
+                               'PendingApproval', 'Waitlisted', 'Dropped', 'Boxes', 'Weight'],
+        ],
+        [
+            'source'       => 'changes-class.csv',
+            'type'         => 'csv',
+            'table'        => 'classes_changes',
+            'pk'           => ['creqID'],
+            'aliases'      => [],
+            'numericCols'  => [],
+        ],
+        [
+            'source'       => 'notes.csv',
+            'type'         => 'csv',
+            'table'        => 'classes_notes',
+            'pk'           => ['creqID'],
+            'aliases'      => [],
+            'numericCols'  => [],
+        ],
+        [
+            'source'       => 'course-people.csv',
+            'type'         => 'csv',
+            'table'        => 'courses_people',
+            'pk'           => ['CourseID', 'IDIR', 'Role', 'Date'],
+            'aliases'      => [],
+            'numericCols'  => [],
+        ],
+        [
+            'source'       => 'development-partners.csv',
+            'type'         => 'csv',
+            'table'        => 'development_partners',
+            'pk'           => ['id'],
+            'aliases'      => [],
+            'numericCols'  => [],
+        ],
+        [
+            'source'       => 'courses-devpartners.csv',
+            'type'         => 'csv',
+            'table'        => 'courses_development_partners',
+            'pk'           => ['id'],
+            'aliases'      => [],
+            'numericCols'  => [],
+        ],
+        [
+            'source'       => 'partners.json',
+            'type'         => 'json',
+            'table'        => 'partners',
+            'pk'           => ['id'],
+            'aliases'      => [],
+            'numericCols'  => [],
+            'jsonColumns'  => ['id', 'name', 'slug', 'description', 'link', 'employee_facing_contact', 'status'],
+            'relatedTable' => 'partner_contacts',
+            'relatedKey'   => 'contacts',
+            'relatedCols'  => ['partner_id', 'idir', 'email', 'name', 'title', 'role', 'added_at'],
+        ],
+        [
+            'source'       => 'platforms.json',
+            'type'         => 'json',
+            'table'        => 'platforms',
+            'pk'           => ['id'],
+            'aliases'      => [],
+            'numericCols'  => [],
+            'jsonColumns'  => ['id', 'name', 'description', 'link'],
+        ],
+    ];
+}
+
+/**
+ * Columns where the import converts empty string to NULL.
+ * This matches the logic in import_csv_data.php.
+ */
+function getEmptyToNullColumns(): array
+{
+    return [
+        'CourseID', 'ClassID', 'VenueID',
+        'MinEnroll', 'MaxEnroll', 'Enrolled',
+        'ReservedSeats', 'PendingApproval', 'Waitlisted',
+        'Dropped', 'Boxes', 'Weight', 'Votes',
+        'LearningHubPartner',
+    ];
+}
+
+/**
+ * Read a CSV file, returning [headers, rows].
+ * Handles BOM removal and trimming, same as the import script.
+ *
+ * @param string $filePath Absolute path to CSV
+ * @return array{headers: string[], rows: array[]}
+ */
+function readCsvFile(string $filePath): array
+{
+    $handle = fopen($filePath, 'r');
+    if (!$handle) {
+        throw new RuntimeException("Cannot open file: $filePath");
+    }
+
+    $headers = fgetcsv($handle, 0, ',', '"', '\\');
+    if (!$headers) {
+        fclose($handle);
+        throw new RuntimeException("Cannot read headers from: $filePath");
+    }
+
+    // Clean BOM from first header
+    $headers[0] = str_replace("\xEF\xBB\xBF", '', $headers[0]);
+    $headers = array_map('trim', $headers);
+
+    $rows = [];
+    while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+        $rows[] = $row;
+    }
+
+    fclose($handle);
+    return ['headers' => $headers, 'rows' => $rows];
+}
+
+/**
+ * Get the DB column list for a table.
+ *
+ * @param PDO $db
+ * @param string $tableName
+ * @return string[]
+ */
+function getTableColumns(PDO $db, string $tableName): array
+{
+    $result = $db->query("PRAGMA table_info(" . $tableName . ")");
+    $cols = [];
+    while ($row = $result->fetch(PDO::FETCH_ASSOC)) {
+        $cols[] = $row['name'];
+    }
+    return $cols;
+}
+
+/**
+ * Build the CSV-header-index => DB-column-name mapping,
+ * replicating the import script's alias + case-insensitive logic.
+ *
+ * @param string[] $csvHeaders
+ * @param string[] $tableColumns
+ * @param array    $aliases  CSV-name => DB-name overrides
+ * @return array{mapped: array<int,string>, unmapped: string[]}
+ */
+function buildColumnMap(array $csvHeaders, array $tableColumns, array $aliases): array
+{
+    $mapped = [];
+    $unmapped = [];
+
+    foreach ($csvHeaders as $index => $header) {
+        $mappedHeader = $aliases[$header] ?? $header;
+
+        if (in_array($mappedHeader, $tableColumns, true)) {
+            $mapped[$index] = $mappedHeader;
+        } else {
+            // Case-insensitive fallback
+            $found = false;
+            foreach ($tableColumns as $col) {
+                if (strcasecmp($mappedHeader, $col) === 0) {
+                    $mapped[$index] = $col;
+                    $found = true;
+                    break;
+                }
+            }
+            if (!$found) {
+                $unmapped[] = $header;
+            }
+        }
+    }
+
+    return ['mapped' => $mapped, 'unmapped' => $unmapped];
+}
+
+/**
+ * Apply the same value transformations the import script uses.
+ *
+ * @param string      $dbColumn  The target DB column name
+ * @param string|null $value     Raw CSV value
+ * @return string|null  Transformed value
+ */
+function transformImportValue(string $dbColumn, ?string $value): ?string
+{
+    $emptyToNull = getEmptyToNullColumns();
+
+    // Trim value (import uses trim implicitly via fgetcsv + bind)
+    if ($value !== null) {
+        $value = trim($value);
+    }
+
+    // Empty string -> NULL for numeric columns
+    if ($value === '' && in_array($dbColumn, $emptyToNull, true)) {
+        return null;
+    }
+
+    // LearningHubPartner: non-numeric -> NULL, numeric -> intval as string
+    if ($dbColumn === 'LearningHubPartner' && $value !== null && $value !== '') {
+        if (is_numeric($value)) {
+            return (string)intval($value);
+        }
+        return null;
+    }
+
+    return $value;
+}
+
+/**
+ * Deduplicate CSV rows by composite PK, keeping the LAST occurrence
+ * (matching INSERT OR REPLACE behavior).
+ *
+ * @param array    $rows       Array of CSV row arrays
+ * @param string[] $headers    CSV header names
+ * @param string[] $pkColumns  Primary key column names
+ * @param array    $columnMap  CSV-index => DB-column mapping
+ * @param array    $aliases    Column aliases
+ * @return array{unique: array, duplicates: array}
+ */
+function deduplicateRows(array $rows, array $headers, array $pkColumns, array $columnMap, array $aliases): array
+{
+    // Build a reverse lookup: DB-column-name => CSV-index
+    $colToIndex = array_flip($columnMap);
+
+    // Find CSV indexes for PK columns
+    $pkIndexes = [];
+    foreach ($pkColumns as $pkCol) {
+        if (isset($colToIndex[$pkCol])) {
+            $pkIndexes[] = $colToIndex[$pkCol];
+        }
+    }
+
+    if (count($pkIndexes) !== count($pkColumns)) {
+        // PK column not found in CSV mapping — cannot deduplicate
+        return ['unique' => $rows, 'duplicates' => []];
+    }
+
+    $seen = [];
+    $duplicates = [];
+
+    foreach ($rows as $i => $row) {
+        $pkParts = [];
+        foreach ($pkIndexes as $idx) {
+            $pkParts[] = isset($row[$idx]) ? trim($row[$idx]) : '';
+        }
+        $pkKey = implode('||', $pkParts);
+
+        if (isset($seen[$pkKey])) {
+            $duplicates[] = [
+                'pk'         => $pkKey,
+                'firstRow'   => $seen[$pkKey]['rowNum'],
+                'dupRow'     => $i + 2, // +2 for 1-based + header
+                'pkValues'   => array_combine($pkColumns, $pkParts),
+            ];
+        }
+
+        $seen[$pkKey] = ['rowNum' => $i + 2, 'rowIndex' => $i];
+    }
+
+    // Build unique set: only keep the last occurrence (the "winner")
+    $unique = [];
+    foreach ($seen as $entry) {
+        $unique[] = $rows[$entry['rowIndex']];
+    }
+
+    return ['unique' => $unique, 'duplicates' => $duplicates];
+}
+
+/**
+ * Verify a single CSV import mapping.
+ *
+ * @param PDO   $db       Database connection
+ * @param array $mapping  Mapping definition from getImportMappings()
+ * @param bool  $verbose  Whether to include detailed mismatch info
+ * @return array Verification result
+ */
+function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
+{
+    $dataDir = IMPORT_DATA_DIR;
+    $filePath = $dataDir . $mapping['source'];
+    $table = $mapping['table'];
+    $pkColumns = $mapping['pk'];
+
+    $result = [
+        'source'         => $mapping['source'],
+        'table'          => $table,
+        'type'           => 'csv',
+        'fileExists'     => false,
+        'sourceRows'     => 0,
+        'uniquePKs'      => 0,
+        'dbRows'         => 0,
+        'rowCountMatch'  => false,
+        'columnsMapped'  => 0,
+        'columnsTotal'   => 0,
+        'columnsDropped' => [],
+        'fieldChecks'    => 0,
+        'fieldVerified'  => 0,
+        'mismatches'     => [],
+        'duplicates'     => [],
+        'fkIssues'       => [],
+        'status'         => 'SKIP',
+        'statusIcon'     => '-',
+        'error'          => null,
+    ];
+
+    // 1. File existence
+    if (!file_exists($filePath)) {
+        $result['error'] = "Source file not found: $filePath";
+        $result['status'] = 'MISSING';
+        $result['statusIcon'] = '!';
+        return $result;
+    }
+    $result['fileExists'] = true;
+
+    try {
+        // 2. Read CSV
+        $csv = readCsvFile($filePath);
+        $headers = $csv['headers'];
+        $rows = $csv['rows'];
+        $result['sourceRows'] = count($rows);
+
+        // 3. Get table columns and build column map
+        $tableColumns = getTableColumns($db, $table);
+        $colMap = buildColumnMap($headers, $tableColumns, $mapping['aliases']);
+        $columnMap = $colMap['mapped'];
+        $unmapped = $colMap['unmapped'];
+
+        $result['columnsMapped'] = count($columnMap);
+        $result['columnsTotal'] = count($headers);
+        $result['columnsDropped'] = $unmapped;
+
+        // 4. Deduplicate
+        $dedup = deduplicateRows($rows, $headers, $pkColumns, $columnMap, $mapping['aliases']);
+        $uniqueRows = $dedup['unique'];
+        $result['duplicates'] = $dedup['duplicates'];
+        $result['uniquePKs'] = count($uniqueRows);
+
+        // 5. DB row count
+        $dbCount = (int)$db->query("SELECT COUNT(*) FROM " . $table)->fetchColumn();
+        $result['dbRows'] = $dbCount;
+        $result['rowCountMatch'] = ($result['uniquePKs'] === $dbCount);
+
+        // 6. Field-by-field comparison
+        // Build reverse lookup for column map
+        $colToIndex = array_flip($columnMap);
+
+        // Find PK CSV indexes
+        $pkIndexes = [];
+        foreach ($pkColumns as $pkCol) {
+            if (isset($colToIndex[$pkCol])) {
+                $pkIndexes[$pkCol] = $colToIndex[$pkCol];
+            }
+        }
+
+        // For each unique CSV row, look it up in DB and compare fields
+        $verifiedCount = 0;
+        $mismatchCount = 0;
+
+        foreach ($uniqueRows as $row) {
+            // Build PK where clause
+            $whereParts = [];
+            $whereParams = [];
+            foreach ($pkColumns as $pkCol) {
+                if (!isset($pkIndexes[$pkCol])) {
+                    continue;
+                }
+                $csvVal = isset($row[$pkIndexes[$pkCol]]) ? trim($row[$pkIndexes[$pkCol]]) : '';
+                $whereParts[] = "$pkCol = :pk_$pkCol";
+                $whereParams[":pk_$pkCol"] = $csvVal;
+            }
+
+            if (empty($whereParts)) {
+                continue;
+            }
+
+            $sql = "SELECT * FROM $table WHERE " . implode(' AND ', $whereParts);
+            $stmt = $db->prepare($sql);
+            $stmt->execute($whereParams);
+            $dbRow = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            $result['fieldChecks']++;
+
+            if (!$dbRow) {
+                $pkDisplay = [];
+                foreach ($pkColumns as $pkCol) {
+                    $pkDisplay[] = $pkCol . '=' . ($whereParams[":pk_$pkCol"] ?? '?');
+                }
+                $result['mismatches'][] = [
+                    'pk'     => implode(', ', $pkDisplay),
+                    'column' => '(row)',
+                    'csv'    => '(exists)',
+                    'db'     => '(missing)',
+                    'note'   => 'PK not found in database',
+                ];
+                $mismatchCount++;
+                continue;
+            }
+
+            // Compare each mapped column
+            $rowOk = true;
+            foreach ($columnMap as $csvIndex => $dbColumn) {
+                $csvRaw = isset($row[$csvIndex]) ? $row[$csvIndex] : null;
+                $csvTransformed = transformImportValue($dbColumn, $csvRaw);
+                $dbVal = $dbRow[$dbColumn] ?? null;
+
+                // Normalize for comparison: both to string, treating NULL as empty
+                $csvNorm = $csvTransformed === null ? null : (string)$csvTransformed;
+                $dbNorm = $dbVal === null ? null : (string)$dbVal;
+
+                // Consider NULL and empty string equivalent for text fields
+                // (SQLite stores empty strings from CSV; import doesn't convert
+                //  non-numeric empties to NULL)
+                if ($csvNorm === '' && $dbNorm === null) {
+                    continue;
+                }
+                if ($csvNorm === null && $dbNorm === '') {
+                    continue;
+                }
+
+                if ($csvNorm !== $dbNorm) {
+                    $rowOk = false;
+
+                    // Determine if this is an expected transformation
+                    $note = '';
+                    if ($dbColumn === 'LearningHubPartner' && !is_numeric(trim($csvRaw ?? ''))) {
+                        $note = 'expected: non-numeric -> NULL';
+                    }
+
+                    $pkDisplay = [];
+                    foreach ($pkColumns as $pkCol) {
+                        $pkDisplay[] = $pkCol . '=' . ($whereParams[":pk_$pkCol"] ?? '?');
+                    }
+
+                    $mismatchEntry = [
+                        'pk'     => implode(', ', $pkDisplay),
+                        'column' => $dbColumn,
+                        'csv'    => $csvRaw,
+                        'db'     => $dbVal,
+                        'note'   => $note,
+                    ];
+
+                    $result['mismatches'][] = $mismatchEntry;
+                    $mismatchCount++;
+                }
+            }
+
+            if ($rowOk) {
+                $verifiedCount++;
+            }
+        }
+
+        $result['fieldVerified'] = $verifiedCount;
+
+        // 7. Foreign key spot checks
+        $result['fkIssues'] = runForeignKeyChecks($db, $table);
+
+        // 8. Determine status
+        $expectedTransforms = 0;
+        $unexpectedMismatches = 0;
+        foreach ($result['mismatches'] as $m) {
+            if (!empty($m['note'])) {
+                $expectedTransforms++;
+            } else {
+                $unexpectedMismatches++;
+            }
+        }
+
+        if ($unexpectedMismatches > 0) {
+            $result['status'] = 'FAIL';
+            $result['statusIcon'] = 'X';
+        } elseif ($expectedTransforms > 0 || !$result['rowCountMatch']) {
+            $result['status'] = 'WARN';
+            $result['statusIcon'] = '~';
+        } else {
+            $result['status'] = 'PASS';
+            $result['statusIcon'] = 'OK';
+        }
+
+        // Trim verbose data if not needed
+        if (!$verbose && count($result['mismatches']) > 10) {
+            $total = count($result['mismatches']);
+            $result['mismatches'] = array_slice($result['mismatches'], 0, 10);
+            $result['mismatchesTruncated'] = $total;
+        }
+        if (!$verbose && count($result['duplicates']) > 10) {
+            $total = count($result['duplicates']);
+            $result['duplicates'] = array_slice($result['duplicates'], 0, 10);
+            $result['duplicatesTruncated'] = $total;
+        }
+    } catch (Exception $e) {
+        $result['error'] = $e->getMessage();
+        $result['status'] = 'ERROR';
+        $result['statusIcon'] = 'X';
+    }
+
+    return $result;
+}
+
+/**
+ * Verify a JSON import mapping.
+ *
+ * @param PDO   $db
+ * @param array $mapping
+ * @param bool  $verbose
+ * @return array
+ */
+function verifyJsonImport(PDO $db, array $mapping, bool $verbose = false): array
+{
+    $dataDir = IMPORT_DATA_DIR;
+    $filePath = $dataDir . $mapping['source'];
+    $table = $mapping['table'];
+    $pkColumns = $mapping['pk'];
+
+    $result = [
+        'source'         => $mapping['source'],
+        'table'          => $table,
+        'type'           => 'json',
+        'fileExists'     => false,
+        'sourceRows'     => 0,
+        'uniquePKs'      => 0,
+        'dbRows'         => 0,
+        'rowCountMatch'  => false,
+        'columnsMapped'  => 0,
+        'columnsTotal'   => 0,
+        'columnsDropped' => [],
+        'fieldChecks'    => 0,
+        'fieldVerified'  => 0,
+        'mismatches'     => [],
+        'duplicates'     => [],
+        'fkIssues'       => [],
+        'status'         => 'SKIP',
+        'statusIcon'     => '-',
+        'error'          => null,
+        'relatedTable'   => null,
+    ];
+
+    if (!file_exists($filePath)) {
+        $result['error'] = "Source file not found: $filePath";
+        $result['status'] = 'MISSING';
+        $result['statusIcon'] = '!';
+        return $result;
+    }
+    $result['fileExists'] = true;
+
+    try {
+        $jsonContent = file_get_contents($filePath);
+        $data = json_decode($jsonContent, true);
+
+        if ($data === null) {
+            throw new RuntimeException("Failed to decode JSON: $filePath");
+        }
+
+        $result['sourceRows'] = count($data);
+        $result['uniquePKs'] = count($data); // JSON arrays typically have unique entries
+
+        // Determine which columns the import uses
+        $jsonColumns = $mapping['jsonColumns'] ?? [];
+        $tableColumns = getTableColumns($db, $table);
+        $result['columnsMapped'] = count($jsonColumns);
+        $result['columnsTotal'] = count($jsonColumns);
+
+        // DB row count
+        $dbCount = (int)$db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+        $result['dbRows'] = $dbCount;
+        $result['rowCountMatch'] = ($result['uniquePKs'] === $dbCount);
+
+        // Field-by-field comparison
+        $verifiedCount = 0;
+        foreach ($data as $item) {
+            $pkCol = $pkColumns[0];
+            $pkVal = $item[$pkCol] ?? null;
+
+            $stmt = $db->prepare("SELECT * FROM $table WHERE $pkCol = :pk");
+            $stmt->execute([':pk' => $pkVal]);
+            $dbRow = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            $result['fieldChecks']++;
+
+            if (!$dbRow) {
+                $result['mismatches'][] = [
+                    'pk'     => "$pkCol=$pkVal",
+                    'column' => '(row)',
+                    'csv'    => '(exists)',
+                    'db'     => '(missing)',
+                    'note'   => 'PK not found in database',
+                ];
+                continue;
+            }
+
+            $rowOk = true;
+            foreach ($jsonColumns as $col) {
+                if ($col === $pkCol) {
+                    continue; // Already matched by PK
+                }
+
+                $jsonVal = $item[$col] ?? null;
+                $dbVal = $dbRow[$col] ?? null;
+
+                // Handle status default
+                if ($col === 'status' && $jsonVal === null) {
+                    $jsonVal = 'active';
+                }
+
+                $jsonNorm = $jsonVal === null ? null : (string)$jsonVal;
+                $dbNorm = $dbVal === null ? null : (string)$dbVal;
+
+                if ($jsonNorm === '' && $dbNorm === null) {
+                    continue;
+                }
+                if ($jsonNorm === null && $dbNorm === '') {
+                    continue;
+                }
+
+                if ($jsonNorm !== $dbNorm) {
+                    $rowOk = false;
+                    $result['mismatches'][] = [
+                        'pk'     => "$pkCol=$pkVal",
+                        'column' => $col,
+                        'csv'    => $jsonVal,
+                        'db'     => $dbVal,
+                        'note'   => '',
+                    ];
+                }
+            }
+
+            if ($rowOk) {
+                $verifiedCount++;
+            }
+        }
+
+        $result['fieldVerified'] = $verifiedCount;
+
+        // Verify related table (partner_contacts)
+        if (isset($mapping['relatedTable'])) {
+            $relatedTable = $mapping['relatedTable'];
+            $relatedKey = $mapping['relatedKey'];
+            $relatedCols = $mapping['relatedCols'];
+
+            $result['relatedTable'] = $relatedTable;
+
+            // Count expected contacts
+            $expectedContacts = 0;
+            foreach ($data as $item) {
+                if (isset($item[$relatedKey]) && is_array($item[$relatedKey])) {
+                    $expectedContacts += count($item[$relatedKey]);
+                }
+            }
+
+            $dbContactCount = (int)$db->query("SELECT COUNT(*) FROM $relatedTable")->fetchColumn();
+            $result['relatedSourceRows'] = $expectedContacts;
+            $result['relatedDbRows'] = $dbContactCount;
+            $result['relatedMatch'] = ($expectedContacts === $dbContactCount);
+        }
+
+        // Determine status
+        $expectedTransforms = 0;
+        $unexpectedMismatches = 0;
+        foreach ($result['mismatches'] as $m) {
+            if (!empty($m['note'])) {
+                $expectedTransforms++;
+            } else {
+                $unexpectedMismatches++;
+            }
+        }
+
+        if ($unexpectedMismatches > 0) {
+            $result['status'] = 'FAIL';
+            $result['statusIcon'] = 'X';
+        } elseif ($expectedTransforms > 0 || !$result['rowCountMatch']) {
+            $result['status'] = 'WARN';
+            $result['statusIcon'] = '~';
+        } else {
+            $result['status'] = 'PASS';
+            $result['statusIcon'] = 'OK';
+        }
+
+        if (!$verbose && count($result['mismatches']) > 10) {
+            $total = count($result['mismatches']);
+            $result['mismatches'] = array_slice($result['mismatches'], 0, 10);
+            $result['mismatchesTruncated'] = $total;
+        }
+    } catch (Exception $e) {
+        $result['error'] = $e->getMessage();
+        $result['status'] = 'ERROR';
+        $result['statusIcon'] = 'X';
+    }
+
+    return $result;
+}
+
+/**
+ * Run foreign key spot checks for a given table.
+ *
+ * @param PDO    $db
+ * @param string $table
+ * @return array  List of FK issues found
+ */
+function runForeignKeyChecks(PDO $db, string $table): array
+{
+    $issues = [];
+
+    $checks = [
+        'classes' => [
+            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'CourseID'],
+            ['column' => 'VenueID',  'refTable' => 'venues',  'refColumn' => 'VenueID'],
+        ],
+        'classes_changes' => [
+            ['column' => 'ClassID', 'refTable' => 'classes', 'refColumn' => 'ClassID'],
+        ],
+        'classes_notes' => [
+            ['column' => 'ClassID', 'refTable' => 'classes', 'refColumn' => 'ClassID'],
+        ],
+        'courses_people' => [
+            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'CourseID'],
+            ['column' => 'IDIR',     'refTable' => 'people',  'refColumn' => 'IDIR'],
+        ],
+        'courses_development_partners' => [
+            ['column' => 'course_id',              'refTable' => 'courses',              'refColumn' => 'CourseID'],
+            ['column' => 'development_partner_id', 'refTable' => 'development_partners', 'refColumn' => 'id'],
+        ],
+    ];
+
+    if (!isset($checks[$table])) {
+        return $issues;
+    }
+
+    foreach ($checks[$table] as $fk) {
+        $col = $fk['column'];
+        $refTable = $fk['refTable'];
+        $refCol = $fk['refColumn'];
+
+        $sql = "SELECT COUNT(*) FROM $table t
+                WHERE t.$col IS NOT NULL
+                  AND t.$col != ''
+                  AND t.$col NOT IN (SELECT $refCol FROM $refTable)";
+
+        try {
+            $orphanCount = (int)$db->query($sql)->fetchColumn();
+            if ($orphanCount > 0) {
+                $issues[] = [
+                    'column'   => $col,
+                    'refTable' => $refTable,
+                    'refCol'   => $refCol,
+                    'count'    => $orphanCount,
+                ];
+            }
+        } catch (PDOException $e) {
+            // Table might not exist yet; skip
+        }
+    }
+
+    return $issues;
+}
+
+/**
+ * Run all import verifications.
+ *
+ * @param PDO         $db
+ * @param string|null $singleTable  If set, only verify this table
+ * @param bool        $verbose
+ * @return array  Array of verification results
+ */
+function runAllVerifications(PDO $db, ?string $singleTable = null, bool $verbose = false): array
+{
+    $mappings = getImportMappings();
+    $results = [];
+
+    foreach ($mappings as $mapping) {
+        if ($singleTable !== null && $mapping['table'] !== $singleTable) {
+            continue;
+        }
+
+        if ($mapping['type'] === 'csv') {
+            $results[] = verifyCsvImport($db, $mapping, $verbose);
+        } elseif ($mapping['type'] === 'json') {
+            $results[] = verifyJsonImport($db, $mapping, $verbose);
+        }
+    }
+
+    return $results;
+}
+
+/**
+ * Compute overall summary from individual results.
+ *
+ * @param array $results
+ * @return array
+ */
+function computeSummary(array $results): array
+{
+    $total = count($results);
+    $passed = 0;
+    $warned = 0;
+    $failed = 0;
+    $skipped = 0;
+
+    foreach ($results as $r) {
+        switch ($r['status']) {
+            case 'PASS':
+                $passed++;
+                break;
+            case 'WARN':
+                $warned++;
+                break;
+            case 'FAIL':
+            case 'ERROR':
+                $failed++;
+                break;
+            default:
+                $skipped++;
+                break;
+        }
+    }
+
+    if ($failed > 0) {
+        $overall = 'FAIL';
+    } elseif ($warned > 0) {
+        $overall = 'WARN';
+    } elseif ($passed === $total) {
+        $overall = 'PASS';
+    } else {
+        $overall = 'INCOMPLETE';
+    }
+
+    return [
+        'total'   => $total,
+        'passed'  => $passed,
+        'warned'  => $warned,
+        'failed'  => $failed,
+        'skipped' => $skipped,
+        'overall' => $overall,
+    ];
+}
