@@ -18,7 +18,9 @@ class ContentInventoryTest extends TestCase
 
         // Use a temporary database for tests
         $this->dbPath = sys_get_temp_dir() . '/learning_inventory_test_' . uniqid() . '.db';
-        define('LEARNING_INVENTORY_DB_PATH_TEST', $this->dbPath);
+        if (!defined('LEARNING_INVENTORY_DB_PATH_TEST')) {
+            define('LEARNING_INVENTORY_DB_PATH_TEST', $this->dbPath);
+        }
 
         $this->db = new PDO('sqlite:' . $this->dbPath);
         $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

@@ -10,6 +10,7 @@ class FeedPublishTest extends TestCase
     {
         parent::setUp();
         $this->loadFixture('basic_data.sql');
+        require_once __DIR__ . '/../../includes/feed_publish_helpers.php';
 
         // Insert a partner for FK references (partners table has no seed data in tests)
         $this->db->exec("
@@ -123,30 +124,26 @@ class FeedPublishTest extends TestCase
 
     public function testElmCourseGetsElmRegistrationUrl(): void
     {
-        $this->insertFeedCourse('ELM1', 'ELM Course', '1', [
+        $course = [
             'Platform' => 'PSA Learning System',
             'HubIncludeSync' => 'Yes',
             'ELMCourseID' => '99999',
-        ]);
+        ];
 
-        $course = $this->db->query("SELECT * FROM courses WHERE CourseID = 'ELM1'")->fetch();
-
-        // ELM courses with sync=yes should get the ELM search URL
-        $this->assertEquals('PSA Learning System', $course['Platform']);
-        $this->assertEquals('99999', $course['ELMCourseID']);
+        $url = buildFeedRegistrationUrl($course);
+        $this->assertStringContainsString('LM_CI_ID=99999', $url);
+        $this->assertStringContainsString('learning.gov.bc.ca', $url);
     }
 
     public function testNonElmCourseGetsCustomRegistrationUrl(): void
     {
-        $this->insertFeedCourse('CUSTOM1', 'Custom Course', '1', [
+        $course = [
             'Platform' => 'Moodle',
             'HubIncludeSync' => 'no',
-        ]);
+            'RegistrationLink' => 'https://example.com/register',
+        ];
 
-        $course = $this->db->query("SELECT * FROM courses WHERE CourseID = 'CUSTOM1'")->fetch();
-
-        $this->assertEquals('Moodle', $course['Platform']);
-        $this->assertEquals('no', $course['HubIncludeSync']);
+        $this->assertEquals('https://example.com/register', buildFeedRegistrationUrl($course));
     }
 
     // --- Persistence flags ---
@@ -222,22 +219,28 @@ class FeedPublishTest extends TestCase
 
     public function testPartnerFeedStripsAdminContacts(): void
     {
-        // The feed query selects specific columns — no 'contacts' array
+        $this->db->exec("
+            INSERT INTO partners (id, name, slug, status, employee_facing_contact)
+            VALUES (100, 'Feed Partner', 'feed-partner', 'active', 'learner@gov.bc.ca')
+        ");
+        $this->db->exec("
+            INSERT INTO partner_contacts (partner_id, idir, email, name, title, role, added_at)
+            VALUES (100, 'ADMIN001', 'admin@gov.bc.ca', 'Admin User', 'Manager', 'Owner', datetime('now'))
+        ");
+
         $stmt = $this->db->query("
             SELECT id, name, slug, description, link, employee_facing_contact, status
-            FROM partners WHERE status = 'active' LIMIT 1
+            FROM partners WHERE id = 100
         ");
         $partner = $stmt->fetch();
 
-        if ($partner) {
-            // These are the only keys that should appear in the public feed
-            $allowedKeys = ['id', 'name', 'slug', 'description', 'link', 'employee_facing_contact', 'status'];
-            foreach (array_keys($partner) as $key) {
-                $this->assertContains($key, $allowedKeys, "Unexpected key '$key' in partner feed");
-            }
-        } else {
-            $this->markTestSkipped('No active partners in test data');
+        $this->assertNotFalse($partner);
+        $allowedKeys = ['id', 'name', 'slug', 'description', 'link', 'employee_facing_contact', 'status'];
+        foreach (array_keys($partner) as $key) {
+            $this->assertContains($key, $allowedKeys, "Unexpected key '$key' in partner feed");
         }
+        $this->assertSame('learner@gov.bc.ca', $partner['employee_facing_contact']);
+        $this->assertFalse(array_key_exists('contacts', $partner));
     }
 
     // --- UTF-8 encoding ---
@@ -262,26 +265,22 @@ class FeedPublishTest extends TestCase
 
     public function testFeedDateFormatting(): void
     {
-        // The feed uses ISO 8601 format
-        $dateStr = '2026-03-20 14:30:00';
-        $ts = strtotime(str_replace('  ', ' ', $dateStr));
-        $formatted = date('Y-m-d\TH:i:s', $ts);
-
-        $this->assertEquals('2026-03-20T14:30:00', $formatted);
+        $this->assertEquals('2026-03-20T14:30:00', formatFeedDate('2026-03-20 14:30:00'));
     }
 
     public function testEmptyDateReturnsEmptyString(): void
     {
-        $ts = strtotime('');
-        $this->assertFalse($ts);
+        $this->assertSame('', formatFeedDate(''));
+        $this->assertSame('', formatFeedDate('not-a-date'));
     }
 
     // --- PUBLISH_DIR config ---
 
     public function testPublishDirDefaultsToStoragePublish(): void
     {
-        // The default is STORAGE_DIR . 'publish/'
-        // We can't test the constant directly but verify the pattern
-        $this->assertTrue(true, 'PUBLISH_DIR is configurable via config.local.php');
+        require_once __DIR__ . '/../../includes/config.php';
+
+        $this->assertTrue(defined('PUBLISH_DIR'));
+        $this->assertStringContainsString('publish', PUBLISH_DIR);
     }
 }

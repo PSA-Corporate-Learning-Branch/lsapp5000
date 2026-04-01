@@ -24,6 +24,7 @@ enforceCliOnly();
  */
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/feed_publish_helpers.php';
 
 // Publish directory — configurable for production cross-pool publishing
 if (!defined('PUBLISH_DIR')) {
@@ -82,13 +83,7 @@ foreach ($courses as $course) {
     // Sanitize malformed UTF-8 that would cause json_encode to fail
     $description = mb_convert_encoding($description, 'UTF-8', 'UTF-8');
 
-    // Registration URL: ELM search for synced courses, custom link otherwise
-    if ($course['Platform'] === 'PSA Learning System' && strtolower($course['HubIncludeSync'] ?? '') !== 'no') {
-        $registrationUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL'
-            . '?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . urlencode($course['ELMCourseID'] ?? '');
-    } else {
-        $registrationUrl = $course['RegistrationLink'] ?? '';
-    }
+    $registrationUrl = buildFeedRegistrationUrl($course);
 
     // Persistence flags
     $persistent = (strtolower($course['HubIncludePersist'] ?? '') === 'yes') ? 'yes' : 'no';
@@ -219,19 +214,3 @@ if (!empty($errors)) {
 
 echo "\nFeed publish complete. " . array_sum($counts) . " total items across " . count($counts) . " feeds.\n";
 echo "Publish directory: " . PUBLISH_DIR . "\n";
-
-// ═══════════════════════════════════════════════════════════════════════
-// Helpers
-// ═══════════════════════════════════════════════════════════════════════
-
-function formatFeedDate(?string $dateStr): string
-{
-    if (!$dateStr || trim($dateStr) === '') {
-        return '';
-    }
-    $ts = strtotime(str_replace('  ', ' ', $dateStr));
-    if ($ts === false) {
-        return '';
-    }
-    return date('Y-m-d\TH:i:s', $ts);
-}

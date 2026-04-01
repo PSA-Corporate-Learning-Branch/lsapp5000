@@ -6,6 +6,9 @@ use App\Tests\TestCase;
 
 class DemographicClientTest extends TestCase
 {
+    private string|false $previousErrorLog = false;
+    private ?string $errorLogPath = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -20,6 +23,24 @@ class DemographicClientTest extends TestCase
 
         require_once __DIR__ . '/../../includes/config.php';
         require_once __DIR__ . '/../../includes/demographic_client.php';
+
+        $this->previousErrorLog = ini_get('error_log');
+        $this->errorLogPath = tempnam(sys_get_temp_dir(), 'lsapp-demographic-test-');
+        if ($this->errorLogPath !== false) {
+            ini_set('error_log', $this->errorLogPath);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->previousErrorLog !== false) {
+            ini_set('error_log', $this->previousErrorLog);
+        }
+        if ($this->errorLogPath && file_exists($this->errorLogPath)) {
+            unlink($this->errorLogPath);
+        }
+
+        parent::tearDown();
     }
 
     public function testExtractDisplayNameFromFirstLastFields(): void
