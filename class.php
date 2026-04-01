@@ -656,13 +656,13 @@ Edit Class
                             <form method="post" class="d-flex gap-1 mt-2">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <input type="hidden" name="action" value="add_facilitator">
-                                <select name="facilitator_idir" class="form-select form-select-sm" required>
+                                <select name="facilitator_idir" class="form-select form-select-sm" required aria-label="Select facilitator">
                                     <option value="">Add facilitator...</option>
                                     <?php foreach ($peopleList as $p) : ?>
                                     <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
                                     <?php endforeach; ?>
                                 </select>
-                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-plus" aria-hidden="true"></i></button>
+                                <button type="submit" class="btn btn-sm btn-outline-success" aria-label="Add facilitator"><i class="bi bi-plus" aria-hidden="true"></i></button>
                             </form>
                             <?php endif; ?>
                         </div>
@@ -700,13 +700,13 @@ Edit Class
                             <form method="post" class="d-flex gap-1 mt-2">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <input type="hidden" name="action" value="add_assigned">
-                                <select name="assigned_idir" class="form-select form-select-sm" required>
+                                <select name="assigned_idir" class="form-select form-select-sm" required aria-label="Select administrator">
                                     <option value="">Add admin...</option>
                                     <?php foreach ($peopleList as $p) : ?>
                                     <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
                                     <?php endforeach; ?>
                                 </select>
-                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-plus" aria-hidden="true"></i></button>
+                                <button type="submit" class="btn btn-sm btn-outline-success" aria-label="Add administrator"><i class="bi bi-plus" aria-hidden="true"></i></button>
                             </form>
                             <?php endif; ?>
                         </div>

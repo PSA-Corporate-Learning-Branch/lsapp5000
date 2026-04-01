@@ -679,7 +679,7 @@ include 'includes/header.php';
                                     <div class="mb-3">
                                         <label for="legacy_content_folder" class="form-label"><i class="bi bi-folder" aria-hidden="true"></i> Legacy Content Folder</label>
                                         <div class="input-group">
-                                            <select class="form-select" name="legacy_content_source" id="legacy_content_source" style="max-width: 200px;">
+                                            <select class="form-select" name="legacy_content_source" id="legacy_content_source" aria-label="Content source" style="max-width: 200px;">
                                                 <?php foreach (CONTENT_INVENTORY_SOURCES as $srcKey => $srcCfg) : ?>
                                                     <option value="<?= htmlspecialchars($srcKey) ?>"
                                                         <?= ($course['legacy_content_source'] ?? 'learning') === $srcKey ? 'selected' : '' ?>>

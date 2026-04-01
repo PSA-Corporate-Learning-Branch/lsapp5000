@@ -276,7 +276,7 @@ $recentClasses = $db->query("
             <div class="card h-100 bg-dark-subtle">
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center gap-4">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                             <?php if (!empty($executiveDirector['profile_image'])) : ?>
                                 <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
                                      alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"

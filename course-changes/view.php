@@ -132,7 +132,7 @@ include __DIR__ . '/../includes/header.php';
                     <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
                     <div class="small text-body-secondary">
                         <?php if ($current['Email']) : ?>
-                            <a href="mailto:<?= htmlspecialchars($current['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($current['Email']) ?></a>
+                            <a href="mailto:<?= htmlspecialchars($current['Email']) ?>" class="text-decoration-none d-inline-block py-1"><?= htmlspecialchars($current['Email']) ?></a>
                         <?php endif; ?>
                     </div>
                     <?php if (!empty($previous)) : ?>
