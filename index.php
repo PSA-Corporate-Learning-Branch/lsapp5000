@@ -535,7 +535,7 @@ $recentClasses = $db->query("
     </div>
 
     <!-- Partners / Platforms — two-up -->
-    <div class="row g-3">
+    <div class="row g-3 mb-4">
         <div class="col-lg-6 col-md-6">
             <div class="card h-100">
                 <div class="card-header">
@@ -573,8 +573,151 @@ $recentClasses = $db->query("
                 </div>
             </div>
         </div>
-
     </div>
+
+    <!-- Top Facilitators -->
+    <?php
+    $topFacilitators = $db->query("
+        SELECT Facilitating, COUNT(*) as class_count
+        FROM classes
+        WHERE Facilitating IS NOT NULL AND Facilitating != ''
+        AND Status IN ('Active', 'Closed')
+        AND StartDate >= date('now', '-12 months')
+        GROUP BY Facilitating
+    ")->fetchAll(PDO::FETCH_ASSOC);
+
+    // Expand space-separated IDIRs and aggregate
+    $facilCounts = [];
+    foreach ($topFacilitators as $row) {
+        $idirs = preg_split('/[\s,]+/', trim($row['Facilitating']));
+        foreach ($idirs as $idir) {
+            if ($idir) {
+                $facilCounts[$idir] = ($facilCounts[$idir] ?? 0) + (int)$row['class_count'];
+            }
+        }
+    }
+    arsort($facilCounts);
+    $top5 = array_slice($facilCounts, 0, 5, true);
+
+    // Load people data for top 5
+    $topFacilPeople = [];
+    if (!empty($top5)) {
+        $idirList = array_keys($top5);
+        $ph = implode(',', array_fill(0, count($idirList), '?'));
+        $pfStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR IN ($ph)");
+        $pfStmt->execute($idirList);
+        foreach ($pfStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            $topFacilPeople[$p['IDIR']] = $p;
+        }
+    }
+    ?>
+    <?php if (!empty($top5)) : ?>
+    <div class="card mb-4">
+        <div class="card-header">
+            <h2 class="h5 mb-0"><i class="bi bi-trophy me-1" aria-hidden="true"></i> Top Facilitators <span class="text-body-secondary small fw-normal">(last 12 months)</span></h2>
+        </div>
+        <div class="card-body">
+    <div class="row g-3">
+        <?php $rank = 0; foreach ($top5 as $fIdir => $fCount) :
+            $rank++;
+            $fp = $topFacilPeople[$fIdir] ?? null;
+            if (!$fp) continue;
+            $medalColor = match ($rank) { 1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary' };
+            ?>
+        <div class="col">
+            <a href="<?= $base ?>/person.php?id=<?= urlencode($fIdir) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                <div class="card-body text-center py-4 d-flex flex-column align-items-center justify-content-end">
+                    <?php if ($rank <= 3) : ?>
+                        <div class="text-<?= $medalColor ?> mb-2" style="font-size: 1.5rem;"><i class="bi bi-trophy-fill" aria-hidden="true"></i></div>
+                    <?php endif; ?>
+                    <?php if (!empty($fp['profile_image'])) : ?>
+                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($fIdir) ?>" alt="" class="rounded-circle mb-2" width="64" height="64" style="object-fit: cover;">
+                    <?php else : ?>
+                        <div class="mb-2"><?= profilePlaceholder(displayName($fp), 64) ?></div>
+                    <?php endif; ?>
+                    <div class="fw-semibold text-body"><?= htmlspecialchars(displayName($fp)) ?></div>
+                    <?php if ($fp['Title']) : ?>
+                        <div class="text-body-secondary small"><?= htmlspecialchars($fp['Title']) ?></div>
+                    <?php endif; ?>
+                    <div class="mt-2">
+                        <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill fs-6"><?= $fCount ?></span>
+                        <div class="text-body-secondary small">classes</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <?php endforeach; ?>
+    </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <!-- Top Administrators -->
+    <?php
+    $topAdmins = $db->query("
+        SELECT CompletedBy, COUNT(*) as request_count
+        FROM classes_changes
+        WHERE CompletedBy IS NOT NULL AND CompletedBy != ''
+        AND DateRequested >= date('now', '-12 months')
+        GROUP BY CompletedBy
+        ORDER BY request_count DESC
+        LIMIT 5
+    ")->fetchAll(PDO::FETCH_ASSOC);
+
+    $topAdminPeople = [];
+    if (!empty($topAdmins)) {
+        $adminIdirs = array_column($topAdmins, 'CompletedBy');
+        $ph = implode(',', array_fill(0, count($adminIdirs), '?'));
+        $paStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR IN ($ph)");
+        $paStmt->execute($adminIdirs);
+        foreach ($paStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            $topAdminPeople[$p['IDIR']] = $p;
+        }
+    }
+    ?>
+    <?php if (!empty($topAdmins)) : ?>
+    <div class="card mb-4">
+        <div class="card-header">
+            <h2 class="h5 mb-0"><i class="bi bi-trophy me-1" aria-hidden="true"></i> Top Administrators <span class="text-body-secondary small fw-normal">(last 12 months)</span></h2>
+        </div>
+        <div class="card-body">
+    <div class="row g-3">
+        <?php $rank = 0; foreach ($topAdmins as $admin) :
+            $rank++;
+            $aIdir = $admin['CompletedBy'];
+            $aCount = (int)$admin['request_count'];
+            $ap = $topAdminPeople[$aIdir] ?? null;
+            if (!$ap) continue;
+            $medalColor = match ($rank) { 1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary' };
+            ?>
+        <div class="col">
+            <a href="<?= $base ?>/person.php?id=<?= urlencode($aIdir) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                <div class="card-body text-center py-4 d-flex flex-column align-items-center justify-content-end">
+                    <?php if ($rank <= 3) : ?>
+                        <div class="text-<?= $medalColor ?> mb-2" style="font-size: 1.5rem;"><i class="bi bi-trophy-fill" aria-hidden="true"></i></div>
+                    <?php endif; ?>
+                    <?php if (!empty($ap['profile_image'])) : ?>
+                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($aIdir) ?>" alt="" class="rounded-circle mb-2" width="64" height="64" style="object-fit: cover;">
+                    <?php else : ?>
+                        <div class="mb-2"><?= profilePlaceholder(displayName($ap), 64) ?></div>
+                    <?php endif; ?>
+                    <div class="fw-semibold text-body"><?= htmlspecialchars(displayName($ap)) ?></div>
+                    <?php if ($ap['Title']) : ?>
+                        <div class="text-body-secondary small"><?= htmlspecialchars($ap['Title']) ?></div>
+                    <?php endif; ?>
+                    <div class="mt-2">
+                        <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill fs-6"><?= $aCount ?></span>
+                        <div class="text-body-secondary small">requests</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <?php endforeach; ?>
+    </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
 </div>
 
 <?php require_once 'includes/footer.php'; ?>
