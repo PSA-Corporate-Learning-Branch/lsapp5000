@@ -58,34 +58,12 @@ if ($tab === 'calendar') {
 $search = $_GET['search'] ?? '';
 $dateFrom = $_GET['date_from'] ?? '';
 $dateTo = $_GET['date_to'] ?? '';
-$deliveryMethods = $_GET['delivery_methods'] ?? [];
-$cities = $_GET['cities'] ?? [];
 $statuses = $_GET['statuses'] ?? ($tab === 'past' ? ['Closed', 'Active', 'Inactive'] : ['Active']);
 $enrollmentStatus = $_GET['enrollment_status'] ?? '';
 $sortOrder = $_GET['sort'] ?? 'date';
 
-// Ensure arrays for multi-select filters
-if (!is_array($deliveryMethods)) {
-    $deliveryMethods = [];
-}
-if (!is_array($cities)) {
-    $cities = [];
-}
 if (!is_array($statuses)) {
     $statuses = [];
-}
-
-// Get filter options from database
-$deliveryOptions = [];
-$stmt = $db->query("SELECT DISTINCT DeliveryMethod FROM classes WHERE DeliveryMethod IS NOT NULL AND DeliveryMethod <> '' ORDER BY DeliveryMethod");
-while ($row = $stmt->fetch()) {
-    $deliveryOptions[] = $row['DeliveryMethod'];
-}
-
-$cityOptions = [];
-$stmt = $db->query("SELECT DISTINCT v.City FROM classes cl LEFT JOIN venues v ON cl.VenueID = v.VenueID WHERE v.City IS NOT NULL ORDER BY v.City");
-while ($row = $stmt->fetch()) {
-    $cityOptions[] = $row['City'];
 }
 
 // Build search conditions
@@ -115,27 +93,6 @@ if ($search) {
     $params[':search'] = '%' . $search . '%';
 }
 
-// Delivery method filter
-if (!empty($deliveryMethods)) {
-    $deliveryPlaceholders = [];
-    foreach ($deliveryMethods as $index => $method) {
-        $placeholder = ':delivery' . $index;
-        $deliveryPlaceholders[] = $placeholder;
-        $params[$placeholder] = $method;
-    }
-    $conditions[] = "cl.DeliveryMethod IN (" . implode(',', $deliveryPlaceholders) . ")";
-}
-
-// City filter
-if (!empty($cities)) {
-    $cityPlaceholders = [];
-    foreach ($cities as $index => $city) {
-        $placeholder = ':city' . $index;
-        $cityPlaceholders[] = $placeholder;
-        $params[$placeholder] = $city;
-    }
-    $conditions[] = "v.City IN (" . implode(',', $cityPlaceholders) . ")";
-}
 
 // Status filter
 if (!empty($statuses)) {
@@ -364,40 +321,6 @@ if ($isHtmxRequest) {
                             <option value="waitlisted" <?= $enrollmentStatus === 'waitlisted' ? 'selected' : '' ?>>Has Waitlist</option>
                         </select>
                     </div>
-
-                    <!-- Delivery Methods -->
-                    <?php if (!empty($deliveryOptions)) : ?>
-                    <div class="mb-4">
-                        <h3 class="h6 text-body-emphasis fw-semibold mb-3">Delivery Method</h3>
-                        <?php foreach ($deliveryOptions as $method) : ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="delivery_methods[]"
-                                   value="<?= htmlspecialchars($method) ?>"
-                                   id="delivery_<?= md5($method) ?>"
-                                   <?= in_array($method, $deliveryMethods) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="delivery_<?= md5($method) ?>">
-                                <?= htmlspecialchars($method) ?>
-                            </label>
-                        </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php endif; ?>
-
-                    <!-- Cities -->
-                    <?php if (!empty($cityOptions)) : ?>
-                    <div class="mb-4">
-                        <label for="cities-filter" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Location</label>
-                        <select class="form-select" id="cities-filter" name="cities[]" multiple size="6">
-                            <?php foreach ($cityOptions as $city) : ?>
-                            <option value="<?= htmlspecialchars($city) ?>"
-                                    <?= in_array($city, $cities) ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($city) ?>
-                            </option>
-                            <?php endforeach; ?>
-                        </select>
-                        <div class="form-text small">Hold Ctrl/Cmd for multiple</div>
-                    </div>
-                    <?php endif; ?>
 
                     <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
                     <a href="classes.php?tab=<?= htmlspecialchars($tab) ?>" class="btn btn-secondary w-100">Clear All</a>
