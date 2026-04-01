@@ -50,6 +50,7 @@ $footerNav = [
         ['Course Catalog', '/courses.php'],
         ['Course Changes', '/course-changes/'],
         ['Course Team Roles', '/course_roles.php'],
+        ['Classes', '/classes.php'],
     ],
     'Colleagues' => [
         ['All People', '/people.php'],
@@ -61,8 +62,7 @@ $footerNav = [
         ['Functions', '/function-map.php'],
         ['Emailer', '/newsletters/'],
         ['Taxonomy', '/taxonomy.php'],
-        ['Venues', '/venues.php'],
-        ['Documentation', '/documentation/'],
+        ['Venues', '/venues.php']
     ],
 ];
 $footerBase = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
@@ -75,7 +75,7 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
         <!-- Navigation -->
         <div class="row g-4 mb-4">
             <?php foreach ($footerNav as $section => $items) : ?>
-            <div class="col-md-3 col-6">
+            <div class="col-md-4 col-6">
                 <h2 class="h6 fw-semibold mb-2"><?= $section ?></h2>
                 <ul class="list-unstyled small">
                     <?php foreach ($items as [$label, $path]) : ?>
@@ -84,14 +84,7 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
                 </ul>
             </div>
             <?php endforeach; ?>
-            <div class="col-md-3 col-6">
-                <h2 class="h6 fw-semibold mb-2">Classes</h2>
-                <ul class="list-unstyled small">
-                    <li class="mb-1"><a href="<?= $footerBase ?>/classes.php" class="text-body-secondary text-decoration-none">All Classes</a></li>
-                    <li class="mb-1"><a href="<?= $footerBase ?>/upcoming_classes.php" class="text-body-secondary text-decoration-none">Upcoming Classes</a></li>
-                    <li class="mb-1"><a href="<?= $footerBase ?>/search.php" class="text-body-secondary text-decoration-none">Search</a></li>
-                </ul>
-            </div>
+
         </div>
 
         <!-- Managed Links -->

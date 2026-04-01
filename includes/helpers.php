@@ -16,6 +16,24 @@
  * @param array $class Class record with DeliveryMethod, WebinarLink, VenueName, City/VenueCity
  * @return string Display-ready location string
  */
+/**
+ * Short display name: first name + last initial.
+ * e.g., "Allan Haggett" → "Allan H.", "Barb Quelch" → "Barb Q."
+ *
+ * @param array $person Person record (uses displayName() then truncates)
+ * @return string
+ */
+function shortName(array $person): string
+{
+    $full = displayName($person);
+    $parts = explode(' ', $full);
+    if (count($parts) < 2) {
+        return $full;
+    }
+    $last = array_pop($parts);
+    return implode(' ', $parts) . ' ' . mb_substr($last, 0, 1) . '.';
+}
+
 function classLocation(array $class): string
 {
     $method = strtolower($class['DeliveryMethod'] ?? '');

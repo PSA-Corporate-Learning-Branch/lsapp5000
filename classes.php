@@ -607,7 +607,7 @@ include 'includes/header.php';
                                             if (isset($facilitators[$classId]) && count($facilitators[$classId]) > 0) {
                                                 $facilNames = [];
                                                 foreach ($facilitators[$classId] as $facil) {
-                                                    $facilNames[] = '<small>' . htmlspecialchars(displayName($facil)) . '</small>';
+                                                    $facilNames[] = '<small><a href="' . APP_BASE_PATH . '/person.php?id=' . urlencode($facil['IDIR']) . '" class="text-decoration-none">' . htmlspecialchars(shortName($facil)) . '</a></small>';
                                                 }
                                                 echo implode('<br>', $facilNames);
                                             } else {
