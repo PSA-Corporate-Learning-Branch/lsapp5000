@@ -30,7 +30,9 @@ CREATE TABLE people (
     last_name TEXT,
     GUID TEXT,
     profile_image TEXT,
-    github_handle TEXT
+    github_handle TEXT,
+    contractor_org TEXT,
+    role_level INTEGER DEFAULT 0
 );
 
 -- Venues table
@@ -184,6 +186,8 @@ CREATE TABLE courses (
     HubIncludePersistState TEXT,
     repository_url TEXT,
     legacy_content_folder TEXT,
+    CHEFSFormID TEXT,
+    modifiedby TEXT,
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
     FOREIGN KEY (LearningHubPartner) REFERENCES partners(id),
     FOREIGN KEY (topic_id) REFERENCES topics(id),
@@ -250,6 +254,8 @@ CREATE TABLE classes (
     StartTime TEXT,
     EndTime TEXT,
     CourseColor TEXT,
+    Attendance TEXT,
+    Survey TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
     FOREIGN KEY (VenueID) REFERENCES venues(VenueID)
 );
