@@ -21,3 +21,38 @@
  *   - Per-table triggers → single generic trigger function + EXECUTE FUNCTION
  *   - json_object()  → jsonb_build_object() or row_to_json()
  */
+
+if (!function_exists('appAuditEvent')) {
+    /**
+     * Record an explicit application audit event for sensitive read/export actions.
+     */
+    function appAuditEvent(string $entityType, ?string $entityId, string $action, array $context = []): void
+    {
+        global $db;
+
+        if (!isset($db) || !($db instanceof PDO)) {
+            return;
+        }
+
+        $actor = function_exists('getAuthenticatedUser') ? (getAuthenticatedUser() ?: 'anonymous') : 'system';
+        $ipAddress = $_SERVER['REMOTE_ADDR'] ?? ((php_sapi_name() === 'cli') ? 'cli' : 'unknown');
+
+        try {
+            $stmt = $db->prepare("
+                INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+                VALUES (:event_type, :entity_type, :entity_id, :action, :actor, :ip_address, :context_json)
+            ");
+            $stmt->execute([
+                ':event_type' => 'access',
+                ':entity_type' => $entityType,
+                ':entity_id' => $entityId,
+                ':action' => $action,
+                ':actor' => $actor,
+                ':ip_address' => $ipAddress,
+                ':context_json' => $context ? json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+            ]);
+        } catch (Throwable $e) {
+            error_log('Failed to write app audit event: ' . $e->getMessage());
+        }
+    }
+}

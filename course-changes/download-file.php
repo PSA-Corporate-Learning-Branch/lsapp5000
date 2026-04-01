@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/audit_service.php';
 
 requireAuth();
 
@@ -11,7 +12,7 @@ if ($filename === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $filename)) {
     exit('Invalid file name');
 }
 
-$stmt = $db->prepare("SELECT filename, original_filename FROM courses_changes_files WHERE filename = ? LIMIT 1");
+$stmt = $db->prepare("SELECT changeid, filename, original_filename FROM courses_changes_files WHERE filename = ? LIMIT 1");
 $stmt->execute([$filename]);
 $fileRow = $stmt->fetch();
 
@@ -32,6 +33,11 @@ if ($realPath === false || $realUploadDir === false || strpos($realPath, $realUp
 
 $mimeType = mime_content_type($realPath) ?: 'application/octet-stream';
 $downloadName = $fileRow['original_filename'] ?: basename($fileRow['filename']);
+
+appAuditEvent('courses_changes_files', $fileRow['filename'], 'download', [
+    'changeid' => $fileRow['changeid'] ?? null,
+    'original_filename' => $downloadName,
+]);
 
 header('Content-Type: ' . $mimeType);
 header('Content-Length: ' . filesize($realPath));

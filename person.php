@@ -20,6 +20,10 @@ $auditMessageType = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit_person') {
     requireCSRFToken();
+    if (!isAdmin()) {
+        showAccessDenied('Insufficient Privileges', 'Only admins can refresh profiles from the employee directory.');
+        exit;
+    }
 
     require_once __DIR__ . '/includes/demographic_client.php';
 
@@ -436,7 +440,7 @@ if (!empty($person['Role'])) {
                                         <i class="bi bi-pencil" aria-hidden="true"></i> Edit Profile
                                     </a>
                                 <?php endif; ?>
-                                <?php if (empty($person['contractor_org'])) : ?>
+                                <?php if (isAdmin() && empty($person['contractor_org'])) : ?>
                                 <form method="post" class="flex-fill">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="audit_person">

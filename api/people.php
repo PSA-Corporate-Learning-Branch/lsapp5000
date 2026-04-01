@@ -11,6 +11,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/../includes/people_api_helpers.php';
 
 apiRequireMethod('GET', 'PUT', 'PATCH');
 apiRequireAuth();
@@ -81,8 +82,7 @@ function listPeople(): void
 
     $sql = "
         SELECT p.IDIR, p.Name, p.preferred_name, p.first_name, p.last_name, p.Email,
-               p.Status, p.Phone, p.Title, p.Role, p.Super, p.Director, p.Pronouns,
-               p.level3_branch, p.audit_flag, p.last_audited_at,
+               p.Status, p.Title, p.Role, p.Director, p.role_level,
                t.name AS team_name
         FROM people p
         LEFT JOIN teams t ON t.id = p.Role
@@ -98,7 +98,12 @@ function listPeople(): void
     $stmt->bindValue(':offset', $pagination['offset'], PDO::PARAM_INT);
     $stmt->execute();
 
-    apiList($stmt->fetchAll(PDO::FETCH_ASSOC), $total, $pagination['page'], $pagination['per_page']);
+    $rows = array_map(
+        static fn (array $row): array => filterPersonForResponse($row, false),
+        $stmt->fetchAll(PDO::FETCH_ASSOC)
+    );
+
+    apiList($rows, $total, $pagination['page'], $pagination['per_page']);
 }
 
 function getPerson(string $id): void
@@ -117,6 +122,8 @@ function getPerson(string $id): void
     if (!$person) {
         apiError('Person not found', 404);
     }
+
+    $person = filterPersonForResponse($person, true);
 
     // Courses
     $coursesStmt = $db->prepare("

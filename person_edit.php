@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/person_edit_helpers.php';
 
 requireAuth();
 
@@ -29,40 +30,38 @@ $profileImageDir = UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
 
-    $name = sanitizeText($_POST['name'] ?? '');
-    $preferredName = sanitizeText($_POST['preferred_name'] ?? '');
-    $email = trim($_POST['email'] ?? '');
-    $title = sanitizeText($_POST['title'] ?? '');
-    $phone = trim($_POST['phone'] ?? '');
-    $pronouns = sanitizeText($_POST['pronouns'] ?? '');
-    $githubHandle = trim($_POST['github_handle'] ?? '');
-    $status = $_POST['status'] ?? 'Active';
-    $role = $_POST['role'] ?? '';
-    $director = sanitizeText($_POST['director'] ?? '');
-    $roleLevel = isset($_POST['role_level']) ? (int)$_POST['role_level'] : null;
-    $contractorOrg = trim($_POST['contractor_org'] ?? '');
+    $currentPersonStmt = $db->prepare("
+        SELECT Name, Email, Title, profile_image
+        FROM people
+        WHERE IDIR = ?
+    ");
+    $currentPersonStmt->execute([$idir]);
+    $currentPerson = $currentPersonStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$currentPerson) {
+        header('Location: people.php');
+        exit;
+    }
 
-    // Non-admins can't change admin-level fields
-    if (!isAdmin()) {
-        $status = null;
-        $role = null;
-        $director = null;
-        $roleLevel = null;
-        $contractorOrg = null;
-    }
-    // Only supers can change role_level
-    if (!isSuperUser()) {
-        $roleLevel = null;
-    }
+    $resolvedFields = resolveEditablePersonFields($_POST, $currentPerson, isAdmin(), isSuperUser());
+    $name = $resolvedFields['Name'];
+    $preferredName = $resolvedFields['preferred_name'];
+    $email = $resolvedFields['Email'];
+    $title = $resolvedFields['Title'];
+    $phone = $resolvedFields['Phone'];
+    $pronouns = $resolvedFields['Pronouns'];
+    $githubHandle = $resolvedFields['github_handle'];
+    $status = $resolvedFields['Status'];
+    $role = $resolvedFields['Role'];
+    $director = $resolvedFields['Director'];
+    $roleLevel = $resolvedFields['role_level'];
+    $contractorOrg = $resolvedFields['contractor_org'];
 
     if (empty($name)) {
         $message = 'Name is required.';
         $messageType = 'danger';
     } else {
         // Load current person for old profile_image
-        $oldStmt = $db->prepare("SELECT profile_image FROM people WHERE IDIR = ?");
-        $oldStmt->execute([$idir]);
-        $oldImage = $oldStmt->fetchColumn();
+        $oldImage = $currentPerson['profile_image'] ?? null;
 
         $newProfileImage = $oldImage; // default: keep existing
 
@@ -95,6 +94,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!in_array($mime, $allowedMimes, true)) {
                     $uploadError = 'Photo must be a JPEG, PNG, or WebP image.';
                 }
+            }
+
+            if (!$uploadError) {
+                $uploadError = validateProfilePhotoDimensions(@getimagesize($file['tmp_name']));
             }
 
             if (!$uploadError) {
@@ -334,8 +337,8 @@ $base = APP_BASE_PATH;
                         <div class="mb-3">
                             <label for="name" class="form-label">Legal Name <span class="text-danger">*</span></label>
                             <input type="text" class="form-control" id="name" name="name"
-                                   value="<?= htmlspecialchars($person['Name'] ?? '') ?>" required>
-                            <div class="form-text">Official name from the employee directory.</div>
+                                   value="<?= htmlspecialchars($person['Name'] ?? '') ?>" <?= isAdmin() ? 'required' : 'readonly aria-readonly="true"' ?>>
+                            <div class="form-text"><?= isAdmin() ? 'Official name from the employee directory.' : 'Directory-managed. Contact an admin to correct it.' ?></div>
                         </div>
 
                         <div class="mb-3">
@@ -349,13 +352,15 @@ $base = APP_BASE_PATH;
                         <div class="mb-3">
                             <label for="email" class="form-label">Email</label>
                             <input type="email" class="form-control" id="email" name="email"
-                                   value="<?= htmlspecialchars($person['Email'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($person['Email'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
+                            <?php if (!isAdmin()) : ?><div class="form-text">Directory-managed. Contact an admin to correct it.</div><?php endif; ?>
                         </div>
 
                         <div class="mb-3">
                             <label for="title" class="form-label">Title</label>
                             <input type="text" class="form-control" id="title" name="title"
-                                   value="<?= htmlspecialchars($person['Title'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($person['Title'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
+                            <?php if (!isAdmin()) : ?><div class="form-text">Directory-managed. Contact an admin to correct it.</div><?php endif; ?>
                         </div>
 
                         <div class="mb-3">

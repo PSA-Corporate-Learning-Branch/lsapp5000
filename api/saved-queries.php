@@ -15,6 +15,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/../includes/audit_service.php';
 require_once __DIR__ . '/../queries/includes/query_helpers.php';
 
 apiRequireMethod('GET', 'POST', 'PUT', 'PATCH', 'DELETE');
@@ -165,6 +166,14 @@ function runQuery(string $id): void
         if ($capped) {
             $rows = array_slice($rows, 0, 1000);
         }
+
+        appAuditEvent('saved_queries', (string)$query['id'], 'execute', [
+            'query_name' => $query['name'],
+            'parameters' => array_keys($boundParams),
+            'row_count' => count($rows),
+            'capped' => $capped,
+            'api_auth_mode' => $GLOBALS['apiAuthMode'] ?? null,
+        ]);
 
         apiSuccess([
             'query_id' => (int) $query['id'],

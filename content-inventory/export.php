@@ -8,6 +8,7 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
+require_once __DIR__ . '/../includes/audit_service.php';
 
 requireAuth(true);
 
@@ -67,6 +68,18 @@ if ($filter) {
     $parts[] = $filter;
 }
 $filename = implode('-', $parts) . '-' . date('Y-m-d') . '.csv';
+
+appAuditEvent('content_inventory', null, 'export_csv', [
+    'filename' => $filename,
+    'filters' => [
+        'min_size' => $minSize,
+        'extension' => $extension,
+        'folder' => $folder,
+        'filter' => $filter,
+        'search' => $search,
+        'source' => $source,
+    ],
+]);
 
 header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename="' . $filename . '"');

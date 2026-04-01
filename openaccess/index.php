@@ -150,39 +150,150 @@ function renderPage(string $title, string $body): void
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= htmlspecialchars($title) ?> &mdash; Open Access</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-          rel="stylesheet"
-          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
-          crossorigin="anonymous">
+    <style>
+    :root {
+        color-scheme: light dark;
+        --bg: #f4f1e8;
+        --panel: #fffdf7;
+        --ink: #1f2c2f;
+        --muted: #5a6b70;
+        --brand: #0b3642;
+        --brand-soft: #d9e5e8;
+        --border: #d4d8d9;
+        --accent: #7a4f22;
+        --warning-bg: #fff4d6;
+        --warning-border: #e4c983;
+        --danger-bg: #f8d7da;
+        --danger-border: #d7a4aa;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: "BCSans", "Segoe UI", sans-serif;
+        background: linear-gradient(180deg, var(--bg), #ebe4d5);
+        color: var(--ink);
+        line-height: 1.5;
+    }
+    .shell {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 0 1.25rem 3rem;
+    }
+    .hero {
+        background: var(--brand);
+        color: #fff;
+        padding: 3rem 0 2.5rem;
+        margin-bottom: 1.5rem;
+        box-shadow: inset 0 -12px 24px rgba(0, 0, 0, 0.12);
+    }
+    .hero h1 {
+        margin: 0;
+        font-size: 2rem;
+        letter-spacing: 0.02em;
+    }
+    .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 12px 30px rgba(11, 54, 66, 0.08);
+    }
+    .lead {
+        font-size: 1.05rem;
+        color: var(--muted);
+    }
+    .button {
+        display: inline-block;
+        background: var(--accent);
+        color: #fff;
+        text-decoration: none;
+        padding: 0.85rem 1.1rem;
+        border-radius: 999px;
+        font-weight: 600;
+    }
+    .btn,
+    .btn:visited {
+        display: inline-block;
+        color: #fff;
+        text-decoration: none;
+        border: 0;
+        border-radius: 999px;
+        padding: 0.75rem 1rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .btn-primary { background: var(--brand); }
+    .btn-secondary { background: var(--accent); }
+    .btn-sm { padding: 0.45rem 0.8rem; font-size: 0.92rem; }
+    .btn-lg { padding: 0.95rem 1.2rem; font-size: 1rem; }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 1rem;
+        background: #fff;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    th, td {
+        padding: 0.85rem 0.9rem;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+    }
+    th {
+        background: var(--brand-soft);
+        color: var(--brand);
+        font-size: 0.92rem;
+    }
+    .alert {
+        padding: 1rem 1.1rem;
+        border-radius: 12px;
+        border: 1px solid;
+        margin: 1rem 0;
+    }
+    .alert-warning {
+        background: var(--warning-bg);
+        border-color: var(--warning-border);
+    }
+    .alert-danger {
+        background: var(--danger-bg);
+        border-color: var(--danger-border);
+    }
+    .text-muted {
+        color: var(--muted);
+    }
+    .text-body-secondary {
+        color: var(--muted);
+    }
+    footer {
+        color: var(--muted);
+        font-size: 0.95rem;
+        margin-top: 2rem;
+    }
+    @media (max-width: 640px) {
+        .hero { padding: 2.25rem 0 2rem; }
+        .hero h1 { font-size: 1.6rem; }
+        .panel { padding: 1rem; }
+        th, td { padding: 0.7rem; }
+    }
+    </style>
 </head>
 <body>
-    <header class="mb-3 p-5" style="background-color: #0b3642">
-        <div class="container">
-            <div class="row justify-content-md-center">
-                <div class="col-md-8">
-                    <h1 class="text-white mb-0">Open Access</h1>
-                </div>
-            </div>
+    <header class="hero">
+        <div class="shell">
+            <h1>Open Access</h1>
         </div>
     </header>
 
-    <main class="container">
-        <div class="row justify-content-md-center">
-            <div class="col-md-8">
+    <main class="shell">
+        <div class="panel">
                 <?= $body ?>
-            </div>
         </div>
     </main>
 
-    <footer class="container mt-5 mb-4">
-        <div class="row justify-content-md-center">
-            <div class="col-md-8 text-body-secondary">
-                <hr>
-                <p>Brought to you by PSA Corporate Learning Branch</p>
-            </div>
-        </div>
+    <footer class="shell">
+        <p>Brought to you by PSA Corporate Learning Branch</p>
     </footer>
-
     <script>
     // Snowplow Analytics
     ;(function(p,l,o,w,i,n,g){if(!p[i]){p.GlobalSnowplowNamespace=p.GlobalSnowplowNamespace||[];

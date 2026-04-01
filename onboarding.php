@@ -11,6 +11,7 @@
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/onboarding_helpers.php';
 
 $base = APP_BASE_PATH;
 
@@ -40,131 +41,151 @@ $apiRecord = null;
 // Handle the "Request Access" form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
     requireCSRFToken();
+    require_once __DIR__ . '/includes/demographic_client.php';
 
-    $name = sanitizeText($_POST['name'] ?? '');
-    $email = trim($_POST['email'] ?? '');
-    $title = sanitizeText($_POST['title'] ?? '');
-    $phone = trim($_POST['phone'] ?? '');
-    $department = sanitizeText($_POST['department'] ?? '');
-    $division = sanitizeText($_POST['division'] ?? '');
-    $branch = sanitizeText($_POST['branch'] ?? '');
-    $apiJson = $_POST['api_response_json'] ?? '';
+    // Always re-query the demographic API server-side on submit.
+    // Hidden form fields are display-only and must never decide access.
+    $apiRecord = queryDemographicAPI($username);
+    if ($apiRecord === null) {
+        $message = 'We could not verify your employee profile right now. Please try again later or contact the Corporate Learning team.';
+        $messageType = 'danger';
+    } else {
+        $profile = buildOnboardingProfile($username, $apiRecord);
+        $name = $profile['name'];
+        $email = $profile['email'];
+        $title = $profile['title'];
+        $phone = $profile['phone'];
+        $department = $profile['department'];
+        $firstName = $profile['first_name'];
+        $lastName = $profile['last_name'];
+        $l1Program = $profile['level1_program'];
+        $division = $profile['division'];
+        $branch = $profile['branch'];
+        $guid = $profile['guid'];
+        $apiJson = $profile['api_response_json'];
 
-    // Auto-approve for Corporate Learning
-    if ($division === 'Corporate Learning') {
-        require_once __DIR__ . '/includes/demographic_client.php';
-        $resolvedRole = $branch ? resolveTeamFromBranch($branch) : null;
-
-        $db->beginTransaction();
-        try {
-            // Insert into people as Active with team assignment
-            $stmt = $db->prepare("
-                INSERT INTO people (IDIR, Name, first_name, last_name, Email, Title, Status, Super, Role, level1_program, level2_division, level3_branch, GUID, last_audited_at)
-                VALUES (:idir, :name, :first_name, :last_name, :email, :title, 'Active', '0', :role, :l1_program, :l2_division, :branch, :guid, datetime('now'))
-            ");
-            $stmt->execute([
-                ':idir' => $username,
-                ':name' => $name,
-                ':first_name' => sanitizeText($_POST['first_name'] ?? ''),
-                ':last_name' => sanitizeText($_POST['last_name'] ?? ''),
-                ':email' => $email,
-                ':title' => $title,
-                ':role' => $resolvedRole,
-                ':l1_program' => trim($_POST['level1_program'] ?? ''),
-                ':l2_division' => $division,
-                ':branch' => $branch,
-                ':guid' => trim($_POST['guid'] ?? ''),
-            ]);
-
-            // Record the auto-approved request
-            $stmt = $db->prepare("
-                INSERT INTO access_requests (idir, name, email, title, phone, department, division, branch, api_response_json, status, reviewed_by, reviewed_at)
-                VALUES (:idir, :name, :email, :title, :phone, :dept, :div, :branch, :api_json, 'Approved', 'auto:corporate-learning', datetime('now'))
-            ");
-            $stmt->execute([
-                ':idir' => $username,
-                ':name' => $name,
-                ':email' => $email,
-                ':title' => $title,
-                ':phone' => $phone,
-                ':dept' => $department,
-                ':div' => $division,
-                ':branch' => $branch,
-                ':api_json' => $apiJson,
-            ]);
-
-            $db->commit();
-
-            // Send welcome + admin notification emails
-            require_once __DIR__ . '/includes/email_service.php';
-            $appUrl = appAbsoluteBaseUrl();
-            triggerEmailEvent('account.created', [
-                'user_name' => $name,
-                'user_idir' => $username,
-                'user_email' => $email,
-                'user_title' => $title,
-                'user_division' => $division,
-                'user_branch' => $branch,
-                'creation_method' => 'Auto-approved (Corporate Learning)',
-                'submitter_email' => $email,
-                'profile_url' => $appUrl . 'person.php?id=' . urlencode($username),
-                'app_url' => $appUrl,
-            ], ['corporate.learning.admin@gov.bc.ca']);
-
-            // Clear session so it re-authenticates with the new people record
-            session_destroy();
-            session_start();
-
-            header('Location: ' . $base . '/');
-            exit;
-        } catch (Exception $e) {
-            $db->rollBack();
-            error_log("Auto-approve failed for $username: " . $e->getMessage());
-            $message = 'An error occurred. Please try again.';
+        if (!onboardingProfileHasRequiredFields($profile)) {
+            $message = 'Your employee profile is missing required fields. Please contact the Corporate Learning team.';
             $messageType = 'danger';
         }
-    } else {
-        // Manual approval — create a pending request
-        try {
-            $stmt = $db->prepare("
-                INSERT INTO access_requests (idir, name, email, title, phone, department, division, branch, api_response_json, status)
-                VALUES (:idir, :name, :email, :title, :phone, :dept, :div, :branch, :api_json, 'Pending')
-            ");
-            $stmt->execute([
-                ':idir' => $username,
-                ':name' => $name,
-                ':email' => $email,
-                ':title' => $title,
-                ':phone' => $phone,
-                ':dept' => $department,
-                ':div' => $division,
-                ':branch' => $branch,
-                ':api_json' => $apiJson,
-            ]);
+    }
 
-            // Send confirmation + admin notification emails
-            require_once __DIR__ . '/includes/email_service.php';
-            $appUrl = appAbsoluteBaseUrl();
-            triggerEmailEvent('account.requested', [
-                'user_name' => $name,
-                'user_idir' => $username,
-                'user_email' => $email,
-                'user_title' => $title,
-                'user_division' => $division,
-                'user_branch' => $branch,
-                'submitter_email' => $email,
-                'review_url' => $appUrl . 'people.php',
-                'app_url' => $appUrl,
-            ], ['corporate.learning.admin@gov.bc.ca']);
+    if ($message === '') {
+        // Auto-approve only from the server-verified demographic record.
+        if (shouldAutoApproveOnboarding($profile)) {
+            $resolvedRole = $branch ? resolveTeamFromBranch($branch) : null;
 
-            // Reload the existing request to show the pending state
-            $stmt = $db->prepare("SELECT * FROM access_requests WHERE idir = :idir LIMIT 1");
-            $stmt->execute([':idir' => $username]);
-            $existingRequest = $stmt->fetch(PDO::FETCH_ASSOC);
-        } catch (Exception $e) {
-            error_log("Access request failed for $username: " . $e->getMessage());
-            $message = 'An error occurred submitting your request. Please try again.';
-            $messageType = 'danger';
+            $db->beginTransaction();
+            try {
+                // Insert into people as Active with team assignment
+                $stmt = $db->prepare("
+                    INSERT INTO people (IDIR, Name, first_name, last_name, Email, Title, Status, Super, Role, level1_program, level2_division, level3_branch, GUID, last_audited_at)
+                    VALUES (:idir, :name, :first_name, :last_name, :email, :title, 'Active', '0', :role, :l1_program, :l2_division, :branch, :guid, datetime('now'))
+                ");
+                $stmt->execute([
+                    ':idir' => $username,
+                    ':name' => $name,
+                    ':first_name' => $firstName,
+                    ':last_name' => $lastName,
+                    ':email' => $email,
+                    ':title' => $title,
+                    ':role' => $resolvedRole,
+                    ':l1_program' => $l1Program,
+                    ':l2_division' => $division,
+                    ':branch' => $branch,
+                    ':guid' => $guid,
+                ]);
+
+                // Record the auto-approved request
+                $stmt = $db->prepare("
+                    INSERT INTO access_requests (idir, name, email, title, phone, department, division, branch, api_response_json, status, reviewed_by, reviewed_at)
+                    VALUES (:idir, :name, :email, :title, :phone, :dept, :div, :branch, :api_json, 'Approved', 'auto:corporate-learning', datetime('now'))
+                ");
+                $stmt->execute([
+                    ':idir' => $username,
+                    ':name' => $name,
+                    ':email' => $email,
+                    ':title' => $title,
+                    ':phone' => $phone,
+                    ':dept' => $department,
+                    ':div' => $division,
+                    ':branch' => $branch,
+                    ':api_json' => $apiJson,
+                ]);
+
+                $db->commit();
+
+                // Send welcome + admin notification emails
+                require_once __DIR__ . '/includes/email_service.php';
+                $appUrl = appAbsoluteBaseUrl();
+                triggerEmailEvent('account.created', [
+                    'user_name' => $name,
+                    'user_idir' => $username,
+                    'user_email' => $email,
+                    'user_title' => $title,
+                    'user_division' => $division,
+                    'user_branch' => $branch,
+                    'creation_method' => 'Auto-approved (Corporate Learning)',
+                    'submitter_email' => $email,
+                    'profile_url' => $appUrl . 'person.php?id=' . urlencode($username),
+                    'app_url' => $appUrl,
+                ], ['corporate.learning.admin@gov.bc.ca']);
+
+                // Clear session so it re-authenticates with the new people record
+                session_destroy();
+                session_start();
+
+                header('Location: ' . $base . '/');
+                exit;
+            } catch (Exception $e) {
+                $db->rollBack();
+                error_log("Auto-approve failed for $username: " . $e->getMessage());
+                $message = 'An error occurred. Please try again.';
+                $messageType = 'danger';
+            }
+        } else {
+            // Manual approval — create a pending request
+            try {
+                $stmt = $db->prepare("
+                    INSERT INTO access_requests (idir, name, email, title, phone, department, division, branch, api_response_json, status)
+                    VALUES (:idir, :name, :email, :title, :phone, :dept, :div, :branch, :api_json, 'Pending')
+                ");
+                $stmt->execute([
+                    ':idir' => $username,
+                    ':name' => $name,
+                    ':email' => $email,
+                    ':title' => $title,
+                    ':phone' => $phone,
+                    ':dept' => $department,
+                    ':div' => $division,
+                    ':branch' => $branch,
+                    ':api_json' => $apiJson,
+                ]);
+
+                // Send confirmation + admin notification emails
+                require_once __DIR__ . '/includes/email_service.php';
+                $appUrl = appAbsoluteBaseUrl();
+                triggerEmailEvent('account.requested', [
+                    'user_name' => $name,
+                    'user_idir' => $username,
+                    'user_email' => $email,
+                    'user_title' => $title,
+                    'user_division' => $division,
+                    'user_branch' => $branch,
+                    'submitter_email' => $email,
+                    'review_url' => $appUrl . 'people.php',
+                    'app_url' => $appUrl,
+                ], ['corporate.learning.admin@gov.bc.ca']);
+
+                // Reload the existing request to show the pending state
+                $stmt = $db->prepare("SELECT * FROM access_requests WHERE idir = :idir LIMIT 1");
+                $stmt->execute([':idir' => $username]);
+                $existingRequest = $stmt->fetch(PDO::FETCH_ASSOC);
+            } catch (Exception $e) {
+                error_log("Access request failed for $username: " . $e->getMessage());
+                $message = 'An error occurred submitting your request. Please try again.';
+                $messageType = 'danger';
+            }
         }
     }
 }
@@ -315,19 +336,6 @@ if (!$existingRequest) {
 
                             <form method="post">
                                 <?= csrfField() ?>
-                                <input type="hidden" name="name" value="<?= htmlspecialchars($displayName) ?>">
-                                <input type="hidden" name="email" value="<?= htmlspecialchars($email) ?>">
-                                <input type="hidden" name="title" value="<?= htmlspecialchars($title) ?>">
-                                <input type="hidden" name="phone" value="<?= htmlspecialchars($phone) ?>">
-                                <input type="hidden" name="first_name" value="<?= htmlspecialchars($firstName) ?>">
-                                <input type="hidden" name="last_name" value="<?= htmlspecialchars($lastName) ?>">
-                                <input type="hidden" name="department" value="<?= htmlspecialchars($department) ?>">
-                                <input type="hidden" name="level1_program" value="<?= htmlspecialchars($l1Program) ?>">
-                                <input type="hidden" name="division" value="<?= htmlspecialchars($division) ?>">
-                                <input type="hidden" name="branch" value="<?= htmlspecialchars($branch) ?>">
-                                <input type="hidden" name="guid" value="<?= htmlspecialchars($guid) ?>">
-                                <input type="hidden" name="api_response_json" value="<?= htmlspecialchars(json_encode($apiRecord)) ?>">
-
                                 <?php if ($isCorporateLearning) : ?>
                                     <button type="submit" class="btn btn-primary btn-lg w-100">
                                         <i class="bi bi-box-arrow-in-right"></i> Activate My Account
