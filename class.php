@@ -232,6 +232,20 @@ if (!empty($class['Assigned']) && $class['Assigned'] !== 'Unassigned') {
     }
 }
 
+// Look up requested by and modified by
+$requestedByPerson = null;
+if (!empty($class['RequestedBy'])) {
+    $rbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
+    $rbStmt->execute([$class['RequestedBy']]);
+    $requestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
+}
+$modifiedByPerson = null;
+if (!empty($class['ModifiedBy'])) {
+    $mbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
+    $mbStmt->execute([$class['ModifiedBy']]);
+    $modifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
+}
+
 // Other sessions with the same item code
 $otherSessions = [];
 if (!empty($class['ItemCode'])) {
@@ -352,28 +366,6 @@ include 'includes/header.php';
                             <tr>
                                 <td class="text-body-secondary ps-0">Type</td>
                                 <td class="text-end pe-0"><span class="badge bg-warning text-dark">Dedicated</span></td>
-                            </tr>
-                            <?php endif; ?>
-                            <?php if (!empty($class['Requested'])) : ?>
-                            <tr>
-                                <td class="text-body-secondary ps-0">Requested</td>
-                                <td class="text-end pe-0">
-                                    <?= date('M j, Y', strtotime($class['Requested'])) ?>
-                                    <?php if (!empty($class['RequestedBy'])) : ?>
-                                        <br><a href="person.php?id=<?= urlencode($class['RequestedBy']) ?>" class="text-body-secondary text-decoration-none"><?= htmlspecialchars($class['RequestedBy']) ?></a>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                            <?php endif; ?>
-                            <?php if (!empty($class['Modified'])) : ?>
-                            <tr>
-                                <td class="text-body-secondary ps-0">Modified</td>
-                                <td class="text-end pe-0">
-                                    <?= date('M j, Y', strtotime($class['Modified'])) ?>
-                                    <?php if (!empty($class['ModifiedBy'])) : ?>
-                                        <br><a href="person.php?id=<?= urlencode($class['ModifiedBy']) ?>" class="text-body-secondary text-decoration-none"><?= htmlspecialchars($class['ModifiedBy']) ?></a>
-                                    <?php endif; ?>
-                                </td>
                             </tr>
                             <?php endif; ?>
                         </tbody>
@@ -720,6 +712,51 @@ Edit Class
                         </div>
                     </div>
                 </div>
+
+                <?php if ($requestedByPerson || $modifiedByPerson) : ?>
+                <div class="row g-3 mb-4">
+                    <?php if ($requestedByPerson) : ?>
+                    <div class="<?= $modifiedByPerson ? 'col-md-6' : 'col' ?>">
+                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Requested<?= !empty($class['Requested']) ? ' ' . date('M j, Y', strtotime($class['Requested'])) : '' ?></div>
+                            <div class="d-flex align-items-center gap-3">
+                                <?php if (!empty($requestedByPerson['profile_image'])) : ?>
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($requestedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                                <?php else : ?>
+                                    <?= profilePlaceholder(displayName($requestedByPerson), 40) ?>
+                                <?php endif; ?>
+                                <div>
+                                    <a href="person.php?id=<?= urlencode($requestedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($requestedByPerson)) ?></a>
+                                    <?php if ($requestedByPerson['Title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($requestedByPerson['Title']) ?></div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                    <?php if ($modifiedByPerson) : ?>
+                    <div class="<?= $requestedByPerson ? 'col-md-6' : 'col' ?>">
+                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Modified<?= !empty($class['Modified']) ? ' ' . date('M j, Y', strtotime($class['Modified'])) : '' ?></div>
+                            <div class="d-flex align-items-center gap-3">
+                                <?php if (!empty($modifiedByPerson['profile_image'])) : ?>
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($modifiedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                                <?php else : ?>
+                                    <?= profilePlaceholder(displayName($modifiedByPerson), 40) ?>
+                                <?php endif; ?>
+                                <div>
+                                    <a href="person.php?id=<?= urlencode($modifiedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($modifiedByPerson)) ?></a>
+                                    <?php if ($modifiedByPerson['Title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($modifiedByPerson['Title']) ?></div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
 
                 <?php if (!empty($otherSessions)) : ?>
                 <div class="mb-4">
