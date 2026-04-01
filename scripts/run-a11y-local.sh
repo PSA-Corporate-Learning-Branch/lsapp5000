@@ -27,29 +27,21 @@ if [ ! -d "node_modules" ]; then
     npm install
 fi
 
-# Seed a fresh test database
-echo "Seeding test database..."
-STORAGE_DIR="$PROJECT_DIR/storage/lighthouse-test/" php scripts/seed-lighthouse-data.php
-
-# Start PHP dev server on a dedicated port with the test database
+# Start PHP dev server on a dedicated port using the existing dev database
 echo "Starting PHP server on port $PORT..."
-echo "DEV_REMOTE_USER=lighthouse-user" > .env.lighthouse
-STORAGE_DIR="$PROJECT_DIR/storage/lighthouse-test/" \
-DEV_REMOTE_USER=lighthouse-user \
-    php -S "localhost:$PORT" > /tmp/lsapp-lighthouse.log 2>&1 &
+php -S "localhost:$PORT" dev_router.php > /tmp/lsapp-lighthouse.log 2>&1 &
 PHP_PID=$!
 
 # Ensure cleanup on exit
 cleanup() {
     echo "Stopping PHP server (PID $PHP_PID)..."
     kill "$PHP_PID" 2>/dev/null || true
-    rm -f .env.lighthouse
 }
 trap cleanup EXIT
 
 # Wait for server
 sleep 2
-HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$PORT/" 2>/dev/null || echo "000")
+HTTP_CODE=$(curl -sL -o /dev/null -w "%{http_code}" "http://localhost:$PORT/lsapp/" 2>/dev/null || echo "000")
 if [ "$HTTP_CODE" != "200" ]; then
     echo "Server failed to start (HTTP $HTTP_CODE). Log:"
     cat /tmp/lsapp-lighthouse.log
@@ -58,7 +50,7 @@ fi
 echo "Server running (HTTP $HTTP_CODE)"
 
 export LIGHTHOUSE_BASE_URL="http://localhost:$PORT"
-export LIGHTHOUSE_BASE_PATH=""
+export LIGHTHOUSE_BASE_PATH="/lsapp"
 export LIGHTHOUSE_A11Y_THRESHOLD=100
 
 EXIT_CODE=0

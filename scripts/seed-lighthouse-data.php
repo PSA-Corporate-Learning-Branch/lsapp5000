@@ -232,6 +232,9 @@ echo "  FTS index rebuilt\n";
 // Create content inventory database with sample data
 echo "\nCreating content inventory database...\n";
 $liDbFile = $storageDir . '/content_inventory.db';
+if (file_exists($liDbFile)) {
+    unlink($liDbFile);
+}
 $liDb = new PDO("sqlite:$liDbFile");
 $liDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $liDb->exec('PRAGMA journal_mode = WAL');
@@ -253,7 +256,8 @@ $liDb->exec("CREATE TABLE IF NOT EXISTS files (
     is_dead_tech INTEGER NOT NULL DEFAULT 0,
     queue_status TEXT,
     first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-    last_scanned_at TEXT NOT NULL DEFAULT (datetime('now'))
+    last_scanned_at TEXT NOT NULL DEFAULT (datetime('now')),
+    source TEXT NOT NULL DEFAULT 'learning'
 )");
 $liDb->exec("CREATE TABLE IF NOT EXISTS scan_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -271,13 +275,13 @@ $liDb->exec("CREATE TABLE IF NOT EXISTS scan_runs (
     scan_root TEXT
 )");
 $liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_extension (
-    extension TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+    extension TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (extension, source)
 )");
 $liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_folder (
-    root_folder TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+    root_folder TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (root_folder, source)
 )");
 $liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_modified_year (
-    modified_year TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+    modified_year TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (modified_year, source)
 )");
 $liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_accessed_year (
     accessed_year TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
@@ -315,12 +319,12 @@ foreach ($sampleFiles as $f) {
 }
 
 // Build summaries
-$liDb->exec("INSERT INTO summary_by_extension (extension, file_count, total_size_bytes)
-    SELECT COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY extension");
-$liDb->exec("INSERT INTO summary_by_folder (root_folder, file_count, total_size_bytes)
-    SELECT root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY root_folder");
-$liDb->exec("INSERT INTO summary_by_modified_year (modified_year, file_count, total_size_bytes)
-    SELECT substr(modified_at, 1, 4), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(modified_at, 1, 4)");
+$liDb->exec("INSERT INTO summary_by_extension (extension, file_count, total_size_bytes, source)
+    SELECT COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes), COALESCE(source, 'learning') FROM files GROUP BY extension, source");
+$liDb->exec("INSERT INTO summary_by_folder (root_folder, file_count, total_size_bytes, source)
+    SELECT root_folder, COUNT(*), SUM(size_bytes), COALESCE(source, 'learning') FROM files GROUP BY root_folder, source");
+$liDb->exec("INSERT INTO summary_by_modified_year (modified_year, file_count, total_size_bytes, source)
+    SELECT substr(modified_at, 1, 4), COUNT(*), SUM(size_bytes), COALESCE(source, 'learning') FROM files GROUP BY substr(modified_at, 1, 4), source");
 $liDb->exec("INSERT INTO summary_by_accessed_year (accessed_year, file_count, total_size_bytes)
     SELECT substr(accessed_at, 1, 4), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(accessed_at, 1, 4)");
 
