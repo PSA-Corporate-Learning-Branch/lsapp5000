@@ -381,6 +381,8 @@ include 'includes/header.php';
 
             <!-- Main Content -->
             <div class="col p-4">
+                <div class="row">
+                <div class="col-md-8">
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb mb-0 small">
                         <li class="breadcrumb-item"><a href="classes.php" class="text-decoration-none">Classes</a></li>
@@ -407,12 +409,11 @@ include 'includes/header.php';
                     <?php endif; ?>
                 </div>
 
-                <div class="mb-4 d-flex flex-wrap gap-4 align-items-start">
-                    <div>
-                        <h2 class="h5 mb-1">
-                            <?= $class['StartDate'] ? date('D M j, Y', strtotime($class['StartDate'])) : 'TBD' ?>
-                            <?php if ($class['EndDate'] && $class['EndDate'] !== $class['StartDate']) : ?>
-                                &ndash; <?= date('D M j, Y', strtotime($class['EndDate'])) ?>
+                <div class="mb-4">
+                    <h2 class="h5 mb-1">
+                        <?= $class['StartDate'] ? date('D M j, Y', strtotime($class['StartDate'])) : 'TBD' ?>
+                        <?php if ($class['EndDate'] && $class['EndDate'] !== $class['StartDate']) : ?>
+                            &ndash; <?= date('D M j, Y', strtotime($class['EndDate'])) ?>
                             <?php endif; ?>
                         </h2>
                         <div class="text-body-secondary">
@@ -420,12 +421,13 @@ include 'includes/header.php';
                             &bull; <?= htmlspecialchars($class['CourseDays'] ?? $class['ClassDays'] ?? 'N/A') ?> day(s)
                             &bull; <?= htmlspecialchars($class['DeliveryMethod'] ?? 'N/A') ?>
                         </div>
-                    </div>
-                    <?php if ($class['WebinarLink']) : ?>
-                    <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank"
-                       class="btn btn-outline-primary">
-                        Join Webinar
-                    </a>
+                        <?php if ($class['WebinarLink']) : ?>
+                        <div>
+                            <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank"
+                                class="btn btn-outline-primary">
+                                Join Webinar
+                            </a>
+                        </div>
                     <?php endif; ?>
                 </div>
 
@@ -459,25 +461,23 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <div class="row g-4">
-                    <div class="col-md-8">
-                        <?php if (count($facilitators) > 0) : ?>
-                        <div class="p-3 bg-body-tertiary-subtle rounded mb-3">
-                            <h2 class="h6 text-body-secondary text-uppercase mb-2">Facilitators</h2>
-                            <?php foreach ($facilitators as $facilitator) : ?>
-                            <div class="mb-2">
-                                <strong><?= htmlspecialchars($facilitator['Name']) ?></strong>
-                                <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($facilitator['Role']) ?></span>
-                                <?php if ($facilitator['Email']) : ?>
-                                <br><small><a href="mailto:<?= htmlspecialchars($facilitator['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($facilitator['Email']) ?></a></small>
-                                <?php endif; ?>
-                            </div>
-                            <?php endforeach; ?>
-                        </div>
+                <?php if (count($facilitators) > 0) : ?>
+                <div class="p-3 bg-body-tertiary-subtle rounded mb-3">
+                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Facilitators</h2>
+                    <?php foreach ($facilitators as $facilitator) : ?>
+                    <div class="mb-2">
+                        <strong><?= htmlspecialchars($facilitator['Name']) ?></strong>
+                        <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($facilitator['Role']) ?></span>
+                        <?php if ($facilitator['Email']) : ?>
+                        <br><small><a href="mailto:<?= htmlspecialchars($facilitator['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($facilitator['Email']) ?></a></small>
                         <?php endif; ?>
                     </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+                </div>
 
-                    <div class="col-md-4">
+                <div class="col-md-4">
                         <!-- Notes -->
                         <h2 class="h6 text-body-secondary text-uppercase mb-2">Notes
                             <?php if (count($notes) > 0) : ?>
