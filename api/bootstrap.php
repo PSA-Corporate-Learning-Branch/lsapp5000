@@ -240,6 +240,9 @@ function apiJsonBody(): array
     static $body = null;
     if ($body === null) {
         $raw = file_get_contents('php://input');
+        if (($raw === '' || $raw === false) && defined('TEST_MODE') && TEST_MODE) {
+            $raw = getenv('LSAPP_TEST_RAW_BODY');
+        }
         $body = $raw ? (json_decode($raw, true) ?? []) : [];
     }
     return $body;

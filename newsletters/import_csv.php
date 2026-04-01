@@ -165,11 +165,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
         while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
             $rowNumber++;
 
-            // Skip header row
-            if ($rowNumber === 1 && $isHeaderRow) {
-                continue;
-            }
-
             $email = isset($row[$emailCol]) ? strtolower(trim($row[$emailCol])) : '';
 
             if (empty($email)) {

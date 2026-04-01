@@ -20,7 +20,10 @@ function getNewsletterDb(): PDO
     static $nlDb = null;
 
     if ($nlDb === null) {
-        $nlDb = new PDO('sqlite:' . NEWSLETTER_DB_PATH);
+        $dbPath = (defined('TEST_MODE') && TEST_MODE && getenv('LSAPP_TEST_NEWSLETTER_DB_PATH'))
+            ? getenv('LSAPP_TEST_NEWSLETTER_DB_PATH')
+            : NEWSLETTER_DB_PATH;
+        $nlDb = new PDO('sqlite:' . $dbPath);
         $nlDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $nlDb->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         $nlDb->exec('PRAGMA journal_mode = WAL');

@@ -20,7 +20,10 @@ function getContentInventoryDb(): PDO
     static $db = null;
 
     if ($db === null) {
-        $db = new PDO('sqlite:' . CONTENT_INVENTORY_DB_PATH);
+        $dbPath = (defined('TEST_MODE') && TEST_MODE && getenv('LSAPP_TEST_CONTENT_INVENTORY_DB_PATH'))
+            ? getenv('LSAPP_TEST_CONTENT_INVENTORY_DB_PATH')
+            : CONTENT_INVENTORY_DB_PATH;
+        $db = new PDO('sqlite:' . $dbPath);
         $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         $db->exec('PRAGMA journal_mode = WAL');

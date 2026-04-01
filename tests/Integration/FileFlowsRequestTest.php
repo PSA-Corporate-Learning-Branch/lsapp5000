@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Tests\Integration;
+
+use App\Tests\TestCase;
+use PDO;
+
+class FileFlowsRequestTest extends TestCase
+{
+    private array $cleanupPaths = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        require_once __DIR__ . '/../../includes/config.php';
+        $this->loadFixture('basic_data.sql');
+        $this->db->exec("
+            UPDATE people
+            SET role_level = CASE IDIR
+                WHEN 'TEST001' THEN 0
+                WHEN 'TEST002' THEN 1
+                ELSE role_level
+            END,
+            Super = CASE IDIR
+                WHEN 'TEST002' THEN '0'
+                ELSE Super
+            END
+        ");
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->cleanupPaths as $path) {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+        parent::tearDown();
+    }
+
+    private function createNewsletterDb(): string
+    {
+        $dbPath = __DIR__ . '/../tmp/newsletter-' . bin2hex(random_bytes(8)) . '.sqlite';
+        $this->cleanupPaths[] = $dbPath;
+
+        $db = new PDO('sqlite:' . $dbPath);
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $db->exec('PRAGMA foreign_keys = ON');
+        $db->exec("
+            CREATE TABLE newsletters (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL
+            );
+            CREATE TABLE subscriptions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                source TEXT,
+                newsletter_id INTEGER NOT NULL,
+                created_at TEXT,
+                updated_at TEXT
+            );
+            CREATE TABLE subscription_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL,
+                newsletter_id INTEGER NOT NULL,
+                action TEXT NOT NULL,
+                timestamp TEXT,
+                submission_id TEXT,
+                raw_data TEXT
+            );
+        ");
+        $db->exec("INSERT INTO newsletters (id, name) VALUES (1, 'Test Newsletter')");
+
+        return $dbPath;
+    }
+
+    public function testProfileImageServesStoredJpeg(): void
+    {
+        $uploadDir = \UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR;
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0777, true);
+        }
+
+        $filename = 'TEST001_' . bin2hex(random_bytes(4)) . '.jpg';
+        $path = $uploadDir . $filename;
+        file_put_contents($path, hex2bin('ffd8ffe000104a46494600010100000100010000ffdb004300010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101ffc0000b080001000101011100ffc40014000100000000000000000000000000000000ffda0008010100003f00d2cf20ffd9'));
+        $this->cleanupPaths[] = $path;
+
+        $stmt = $this->db->prepare("UPDATE people SET profile_image = ? WHERE IDIR = 'TEST001'");
+        $stmt->execute([$filename]);
+
+        $response = $this->requestPage(
+            'profile-image.php',
+            ['id' => 'TEST001'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertNotSame('', $response['body']);
+    }
+
+    public function testNewsletterCsvImportProcessesValidUpload(): void
+    {
+        $newsletterDbPath = $this->createNewsletterDb();
+        $csvPath = __DIR__ . '/../tmp/subscribers-' . bin2hex(random_bytes(8)) . '.csv';
+        file_put_contents($csvPath, "Email Address\none@example.com\ntwo@example.com\n");
+        $this->cleanupPaths[] = $csvPath;
+
+        $response = $this->requestPage(
+            'newsletters/import_csv.php',
+            ['newsletter_id' => '1'],
+            ['csrf_token' => 'newsletter-csrf'],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'newsletter-csrf'],
+            ['LSAPP_TEST_NEWSLETTER_DB_PATH' => $newsletterDbPath],
+            'POST',
+            null,
+            [
+                'csv_file' => [
+                    'name' => 'subscribers.csv',
+                    'type' => 'text/csv',
+                    'tmp_name' => $csvPath,
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => filesize($csvPath),
+                ],
+            ]
+        );
+
+        $nlDb = new PDO('sqlite:' . $newsletterDbPath);
+        $nlDb->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $subscriptions = $nlDb->query("SELECT email, status, source FROM subscriptions ORDER BY email")->fetchAll();
+        $historyCount = (int)$nlDb->query("SELECT COUNT(*) FROM subscription_history")->fetchColumn();
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('Import complete.', $response['body']);
+        $this->assertStringContainsString('Import Results', $response['body']);
+        $this->assertCount(2, $subscriptions);
+        $this->assertSame('one@example.com', $subscriptions[0]['email']);
+        $this->assertSame('active', $subscriptions[0]['status']);
+        $this->assertSame('csv', $subscriptions[0]['source']);
+        $this->assertSame(2, $historyCount);
+    }
+}

@@ -5,7 +5,7 @@ This project uses PHPUnit 10.5 for testing with both unit and integration test s
 
 ## Setup
 1. Install dependencies: `composer install`
-2. Database is automatically created for each test run
+2. Test databases are created automatically for each test case
 
 ## Running Tests
 
@@ -34,53 +34,160 @@ This project uses PHPUnit 10.5 for testing with both unit and integration test s
 vendor/bin/phpunit
 ```
 
+### Run a single test file
+```bash
+vendor/bin/phpunit tests/Integration/PeopleApiRequestTest.php --testdox
+```
+
 ## Test Structure
 
 ```
 tests/
 ├── bootstrap.php           # Test bootstrap file
 ├── TestCase.php            # Base test class
-├── setup.sql              # Database schema for tests
-├── fixtures/              # Test data fixtures
+├── setup.sql               # Database schema for tests
+├── fixtures/               # Test data fixtures
 │   └── basic_data.sql
+├── support/
+│   └── render_page.php     # Subprocess request/render harness
+├── tmp/                    # Per-test SQLite files created at runtime
 ├── Unit/                  # Unit tests
 │   ├── DatabaseConnectionTest.php
-│   ├── CsvImportTest.php
-│   └── CrudOperationsTest.php
+│   ├── PeopleApiHelperTest.php
+│   ├── OnboardingHelperTest.php
+│   └── PersonEditHelperTest.php
 └── Integration/           # Integration tests
-    └── PageRenderingTest.php
+    ├── PageRenderingTest.php
+    ├── OnboardingRequestTest.php
+    ├── PersonEditRequestTest.php
+    ├── PeopleApiRequestTest.php
+    ├── AdminPageAccessTest.php
+    ├── ExportsAndAuditTest.php
+    ├── ApiTokenAuthTest.php
+    ├── ApiWriteEndpointsTest.php
+    ├── ApiCourseChangesRequestTest.php
+    ├── ApiTeamsRequestTest.php
+    ├── ApiCoursesRequestTest.php
+    ├── ApiClassesRequestTest.php
+    ├── ApiAdminSpecializedRequestTest.php
+    └── FileFlowsRequestTest.php
 ```
 
-## Test Coverage
+## Test Harness
 
-### Unit Tests
-- Database connection and configuration
-- CSV import functionality
-- CRUD operations (Create, Read, Update, Delete)
-- Foreign key constraints
-- Transaction handling
+- `tests/TestCase.php` creates a fresh SQLite database per test case using `tests/setup.sql`.
+- Each test gets its own database file under `tests/tmp/` to avoid cross-test locking and state leakage.
+- `renderPage()` is for GET-style entrypoints when only the rendered body matters.
+- `requestPage()` runs a real PHP entrypoint in a subprocess and returns structured response data:
+  - `body`
+  - `status`
+  - `headers`
+  - `session`
+- `requestPage()` supports optional environment overrides for entrypoints that depend on alternate test storage or database paths.
+- `requestPage()` also supports explicit request methods and raw JSON request bodies so API handlers can be exercised through the real `apiJsonBody()` path.
+- `requestPage()` supports `$_FILES` payloads for upload-style request tests.
+- The subprocess harness lives in `tests/support/render_page.php`.
+- Use `requestPage()` for request/response assertions on real controllers, especially auth, CSRF, redirects, and state changes.
 
-### Integration Tests
-- Page rendering queries
-- Search functionality
-- Pagination
-- Filtering by keywords
-- Venue availability
-- Class conflict detection
-- Statistics generation
+## Coverage Philosophy
+
+The suite is most useful when it tests real application behavior rather than recreating business logic in the test itself.
+
+Prefer:
+- real entrypoint tests for auth, CSRF, redirects, API response shape, and permission boundaries
+- shared helper extraction when controller logic is otherwise hard to test directly
+- assertions on meaningful outcomes such as database writes, response payloads, flash/session state, and rendered content
+
+Avoid:
+- tests that manually replay controller logic instead of calling the real code
+- placeholder assertions like `assertTrue(true)`
+- tests that only reconfirm fixture setup rather than application behavior
+- pseudo-integration tests that only run raw SQL and never execute the page or endpoint
+
+## Current High-Value Integration Coverage
+
+- page rendering for core catalog/search/course/class pages
+- onboarding request flow:
+  - invalid CSRF is rejected
+  - pending request state renders from stored data
+- profile edit flow:
+  - non-admins cannot tamper with directory-managed fields
+  - invalid CSRF blocks updates
+  - admins can edit permitted fields on another user
+- People API:
+  - authentication required
+  - ordinary-user list/detail exposure is limited
+  - admin vs superuser response shaping differs as intended
+- admin-only pages:
+  - ordinary users are rejected from guidance management and audit log
+  - admins can render audit log and export CSV
+- sensitive read/export endpoints:
+  - saved-query API execution writes access audit events
+  - saved-query CSV export writes access audit events
+  - course-change file downloads write access audit events
+  - content-inventory CSV export writes access audit events
+- bearer-token API auth:
+  - valid bearer tokens authenticate without a browser session
+  - expired tokens are rejected
+  - low-privilege tokens are rejected from super-only APIs
+  - token rate limiting is enforced
+- mutable JSON API endpoints:
+  - token creation works through the real JSON POST path
+  - users cannot revoke other users' tokens
+  - admin topic creation works through the real JSON POST path
+  - delete protections on linked taxonomy rows are enforced
+- course-change API behavior:
+  - change creation works through the real JSON POST path
+  - comment creation works through the real sub-resource POST path
+  - PATCH updates persist mutable fields
+  - sub-resource reads return the requested collection
+- teams API behavior:
+  - team detail returns members and child-team hierarchy
+  - admin team creation works through the real JSON POST path
+  - PATCH updates persist team metadata
+  - delete protection for teams with active members is enforced
+- courses API behavior:
+  - course detail returns related people and development partners
+  - admin course creation works through the real JSON POST path
+  - PATCH updates persist course metadata
+  - delete performs the intended soft-delete by setting inactive status
+- classes API behavior:
+  - class detail returns expanded course and venue fields
+  - admin class creation works through the real JSON POST path
+  - PATCH updates persist class metadata
+  - delete performs the intended cancellation behavior
+- specialized admin APIs:
+  - access-request approval works through the real JSON PATCH path
+  - venue create/update works through the real JSON API
+  - inactive partners stay hidden from ordinary users
+  - development partners can be created and deleted through the real API
+- file flows:
+  - stored profile images are served through the real image endpoint
+  - newsletter CSV imports process uploaded files through the real form handler
+
+## Current High-Value Unit Coverage
+
+- People API response shaping helpers
+- onboarding trust and auto-approval rules
+- profile edit field-resolution rules
+- audit trigger behavior
+- feed publication helpers and registration URL logic
+- content inventory, saved queries, resource reviews, and XLSX writer behavior
+
+## Gaps Worth Expanding Next
+
+- request-level coverage for more state-changing APIs beyond `api/people.php`
+- multipart upload flows beyond the profile-photo path
+- remaining admin CRUD APIs not yet under request-level coverage
+- any remaining file-management flows not yet covered by request-level tests
 
 ## CI/CD Integration
-
-Tests run automatically on GitHub Actions for:
-- Push to main or develop branches
-- Pull requests to main branch
-- PHP versions: 8.2, 8.3, 8.4
 
 See `.github/workflows/tests.yml` for configuration.
 
 ## Notes
 
-- Tests use SQLite in-memory database for speed
-- Each test run starts with a fresh database
+- Tests use SQLite file databases, not in-memory databases
+- Each test case starts with a fresh isolated database
 - Foreign key constraints are enabled in tests
-- Test database is automatically cleaned up
+- Test database files are automatically cleaned up
