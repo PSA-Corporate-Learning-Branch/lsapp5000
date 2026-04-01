@@ -185,6 +185,7 @@ $query = "
         cl.Status,
         cl.DeliveryMethod,
         cl.Facilitating,
+        cl.WebinarLink,
         cl.Attendance,
         cl.Survey
     FROM classes cl
@@ -598,14 +599,7 @@ include 'includes/header.php';
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if ($class['VenueName']) : ?>
-                                                <strong><?= htmlspecialchars($class['VenueName']) ?></strong>
-                                                <?php if ($class['City']) : ?>
-                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($class['City']) ?></small>
-                                                <?php endif; ?>
-                                            <?php else : ?>
-                                                <span class="text-body-secondary">TBD</span>
-                                            <?php endif; ?>
+                                            <?= htmlspecialchars(classLocation($class)) ?>
                                         </td>
                                         <td>
                                             <?php

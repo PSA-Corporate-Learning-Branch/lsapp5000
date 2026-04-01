@@ -53,6 +53,9 @@ define('PROJECT_ROOT', dirname(__DIR__) . DIRECTORY_SEPARATOR);
 // Text sanitizer — normalizes Word/Outlook paste artifacts
 require_once __DIR__ . '/text_sanitizer.php';
 
+// Generic helpers
+require_once __DIR__ . '/helpers.php';
+
 // Load local configuration overrides (paths, base URL — not secrets)
 $localConfig = PROJECT_ROOT . 'config.local.php';
 if (file_exists($localConfig)) {

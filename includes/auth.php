@@ -356,6 +356,7 @@ function displayName(array $person): string
     return $fullName ?: $person['IDIR'] ?? '';
 }
 
+
 /**
  * Render an initials-based avatar placeholder for people without a profile image.
  *

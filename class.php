@@ -98,7 +98,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             $flashMessage = 'Service request marked complete.';
             $flashType = 'success';
         }
-    } elseif ($action === 'delete_note' && isSuperUser()) {
+    } elseif ($action === 'add_facilitator' && isAdmin()) {
+        $addIdir = trim($_POST['facilitator_idir'] ?? '');
+        if ($addIdir) {
+            $cur = $db->prepare("SELECT Facilitating FROM classes WHERE ClassID = ?");
+            $cur->execute([$classId]);
+            $existing = trim($cur->fetchColumn() ?: '');
+            $idirs = $existing ? preg_split('/[\s,]+/', $existing) : [];
+            if (!in_array($addIdir, $idirs)) {
+                $idirs[] = $addIdir;
+                $db->prepare("UPDATE classes SET Facilitating = ? WHERE ClassID = ?")->execute([implode(' ', $idirs), $classId]);
+            }
+            $flashMessage = 'Facilitator added.';
+            $flashType = 'success';
+        }
+    } elseif ($action === 'remove_facilitator' && isAdmin()) {
+        $removeIdir = trim($_POST['facilitator_idir'] ?? '');
+        if ($removeIdir) {
+            $cur = $db->prepare("SELECT Facilitating FROM classes WHERE ClassID = ?");
+            $cur->execute([$classId]);
+            $existing = trim($cur->fetchColumn() ?: '');
+            $idirs = array_filter(preg_split('/[\s,]+/', $existing), fn($i) => $i !== $removeIdir);
+            $db->prepare("UPDATE classes SET Facilitating = ? WHERE ClassID = ?")->execute([implode(' ', $idirs) ?: null, $classId]);
+            $flashMessage = 'Facilitator removed.';
+            $flashType = 'warning';
+        }
+    } elseif ($action === 'add_assigned' && isAdmin()) {
+        $addIdir = trim($_POST['assigned_idir'] ?? '');
+        if ($addIdir) {
+            $cur = $db->prepare("SELECT Assigned FROM classes WHERE ClassID = ?");
+            $cur->execute([$classId]);
+            $existing = trim($cur->fetchColumn() ?: '');
+            $idirs = ($existing && $existing !== 'Unassigned') ? preg_split('/[\s,]+/', $existing) : [];
+            if (!in_array($addIdir, $idirs)) {
+                $idirs[] = $addIdir;
+                $db->prepare("UPDATE classes SET Assigned = ? WHERE ClassID = ?")->execute([implode(' ', $idirs), $classId]);
+            }
+            $flashMessage = 'Admin assigned.';
+            $flashType = 'success';
+        }
+    } elseif ($action === 'remove_assigned' && isAdmin()) {
+        $removeIdir = trim($_POST['assigned_idir'] ?? '');
+        if ($removeIdir) {
+            $cur = $db->prepare("SELECT Assigned FROM classes WHERE ClassID = ?");
+            $cur->execute([$classId]);
+            $existing = trim($cur->fetchColumn() ?: '');
+            $idirs = array_filter(preg_split('/[\s,]+/', $existing), fn($i) => $i !== $removeIdir);
+            $db->prepare("UPDATE classes SET Assigned = ? WHERE ClassID = ?")->execute([implode(' ', $idirs) ?: null, $classId]);
+            $flashMessage = 'Admin removed.';
+            $flashType = 'warning';
+        }
+    } elseif ($action === 'delete_note' && isAdmin()) {
         $noteId = $_POST['noteID'] ?? '';
         if ($noteId) {
             $stmt = $db->prepare("DELETE FROM classes_notes WHERE creqID = ? AND ClassID = ?");
@@ -171,11 +221,15 @@ if (!empty($class['Facilitating'])) {
         $facilitatorPeople = $fpStmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
-$assignedPerson = null;
+$assignedPeople = [];
 if (!empty($class['Assigned']) && $class['Assigned'] !== 'Unassigned') {
-    $apStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, Email, profile_image FROM people WHERE IDIR = ?");
-    $apStmt->execute([$class['Assigned']]);
-    $assignedPerson = $apStmt->fetch(PDO::FETCH_ASSOC);
+    $assignedIdirs = array_filter(preg_split('/[\s,]+/', trim($class['Assigned'])));
+    if (!empty($assignedIdirs)) {
+        $apPlaceholders = implode(',', array_fill(0, count($assignedIdirs), '?'));
+        $apStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, Email, profile_image FROM people WHERE IDIR IN ($apPlaceholders)");
+        $apStmt->execute($assignedIdirs);
+        $assignedPeople = $apStmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 }
 
 // Other sessions with the same item code
@@ -569,58 +623,103 @@ Edit Class
                 </div>
                 <?php endif; ?>
 
-                <?php if (!empty($facilitatorPeople) || $assignedPerson) : ?>
+                <?php
+                // Load people list for add dropdowns (only if admin)
+                $peopleList = [];
+                if (isAdmin()) {
+                    $peopleList = $db->query("SELECT IDIR, Name, preferred_name, last_name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);
+                }
+                ?>
                 <div class="row g-3 mb-4">
-                    <?php if (!empty($facilitatorPeople)) : ?>
-                    <div class="<?= $assignedPerson ? 'col-md-6' : 'col' ?>">
+                    <div class="col-md-6">
                         <div class="p-3 bg-body-tertiary-subtle rounded h-100">
                             <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Facilitator<?= count($facilitatorPeople) > 1 ? 's' : '' ?></div>
                             <?php foreach ($facilitatorPeople as $fp) : ?>
-                            <div class="d-flex align-items-center gap-3 <?= count($facilitatorPeople) > 1 ? 'mb-3' : '' ?>">
+                            <div class="d-flex align-items-center gap-3 mb-2">
                                 <?php if (!empty($fp['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($fp['IDIR']) ?>" alt="" class="rounded-circle" width="44" height="44" style="object-fit: cover;">
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($fp['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
                                 <?php else : ?>
-                                    <?= profilePlaceholder(displayName($fp), 44) ?>
+                                    <?= profilePlaceholder(displayName($fp), 40) ?>
                                 <?php endif; ?>
-                                <div>
+                                <div class="flex-grow-1">
                                     <a href="person.php?id=<?= urlencode($fp['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($fp)) ?></a>
                                     <?php if ($fp['Title']) : ?>
                                         <div class="text-body-secondary small"><?= htmlspecialchars($fp['Title']) ?></div>
                                     <?php endif; ?>
-                                    <?php if ($fp['Email']) : ?>
-                                        <div class="small"><a href="mailto:<?= htmlspecialchars($fp['Email']) ?>" class="text-body-secondary text-decoration-none"><?= htmlspecialchars($fp['Email']) ?></a></div>
-                                    <?php endif; ?>
                                 </div>
+                                <?php if (isAdmin()) : ?>
+                                <form method="post" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                    <input type="hidden" name="action" value="remove_facilitator">
+                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($fp['IDIR']) ?>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                </form>
+                                <?php endif; ?>
                             </div>
                             <?php endforeach; ?>
+                            <?php if (empty($facilitatorPeople)) : ?>
+                                <p class="text-body-secondary small mb-2">No facilitator assigned.</p>
+                            <?php endif; ?>
+                            <?php if (isAdmin()) : ?>
+                            <form method="post" class="d-flex gap-1 mt-2">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                <input type="hidden" name="action" value="add_facilitator">
+                                <select name="facilitator_idir" class="form-select form-select-sm" required>
+                                    <option value="">Add facilitator...</option>
+                                    <?php foreach ($peopleList as $p) : ?>
+                                    <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-plus" aria-hidden="true"></i></button>
+                            </form>
+                            <?php endif; ?>
                         </div>
                     </div>
-                    <?php endif; ?>
-                    <?php if ($assignedPerson) : ?>
-                    <div class="<?= !empty($facilitatorPeople) ? 'col-md-6' : 'col' ?>">
+                    <div class="col-md-6">
                         <div class="p-3 bg-body-tertiary-subtle rounded h-100">
-                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned To</div>
-                            <div class="d-flex align-items-center gap-3">
-                                <?php if (!empty($assignedPerson['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($assignedPerson['IDIR']) ?>" alt="" class="rounded-circle" width="44" height="44" style="object-fit: cover;">
+                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned Admin<?= count($assignedPeople) > 1 ? 's' : '' ?></div>
+                            <?php foreach ($assignedPeople as $ap) : ?>
+                            <div class="d-flex align-items-center gap-3 mb-2">
+                                <?php if (!empty($ap['profile_image'])) : ?>
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($ap['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
                                 <?php else : ?>
-                                    <?= profilePlaceholder(displayName($assignedPerson), 44) ?>
+                                    <?= profilePlaceholder(displayName($ap), 40) ?>
                                 <?php endif; ?>
-                                <div>
-                                    <a href="person.php?id=<?= urlencode($assignedPerson['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($assignedPerson)) ?></a>
-                                    <?php if ($assignedPerson['Title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($assignedPerson['Title']) ?></div>
-                                    <?php endif; ?>
-                                    <?php if ($assignedPerson['Email']) : ?>
-                                        <div class="small"><a href="mailto:<?= htmlspecialchars($assignedPerson['Email']) ?>" class="text-body-secondary text-decoration-none"><?= htmlspecialchars($assignedPerson['Email']) ?></a></div>
+                                <div class="flex-grow-1">
+                                    <a href="person.php?id=<?= urlencode($ap['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($ap)) ?></a>
+                                    <?php if ($ap['Title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($ap['Title']) ?></div>
                                     <?php endif; ?>
                                 </div>
+                                <?php if (isAdmin()) : ?>
+                                <form method="post" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                    <input type="hidden" name="action" value="remove_assigned">
+                                    <input type="hidden" name="assigned_idir" value="<?= htmlspecialchars($ap['IDIR']) ?>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                </form>
+                                <?php endif; ?>
                             </div>
+                            <?php endforeach; ?>
+                            <?php if (empty($assignedPeople)) : ?>
+                                <p class="text-body-secondary small mb-2">No admin assigned.</p>
+                            <?php endif; ?>
+                            <?php if (isAdmin()) : ?>
+                            <form method="post" class="d-flex gap-1 mt-2">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                <input type="hidden" name="action" value="add_assigned">
+                                <select name="assigned_idir" class="form-select form-select-sm" required>
+                                    <option value="">Add admin...</option>
+                                    <?php foreach ($peopleList as $p) : ?>
+                                    <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-plus" aria-hidden="true"></i></button>
+                            </form>
+                            <?php endif; ?>
                         </div>
                     </div>
-                    <?php endif; ?>
                 </div>
-                <?php endif; ?>
 
                 <?php if (!empty($otherSessions)) : ?>
                 <div class="mb-4">

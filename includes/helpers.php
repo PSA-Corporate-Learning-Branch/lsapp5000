@@ -1,0 +1,51 @@
+<?php
+
+/**
+ * Generic helper functions used across the application.
+ *
+ * Auto-loaded via config.php.
+ */
+
+/**
+ * Resolve a class location for display.
+ *
+ * For webinars, parses the WebinarLink to detect the platform (Teams, Zoom, etc.)
+ * and returns that instead of the physical venue. For classroom/other delivery
+ * methods, returns the venue name and city.
+ *
+ * @param array $class Class record with DeliveryMethod, WebinarLink, VenueName, City/VenueCity
+ * @return string Display-ready location string
+ */
+function classLocation(array $class): string
+{
+    $method = strtolower($class['DeliveryMethod'] ?? '');
+    $link = $class['WebinarLink'] ?? '';
+
+    if (str_contains($method, 'webinar') || str_contains($method, 'virtual')) {
+        if ($link) {
+            if (str_contains($link, 'teams.microsoft.com')) {
+                return 'Microsoft Teams';
+            }
+            if (str_contains($link, 'zoom.us')) {
+                return 'Zoom';
+            }
+            if (str_contains($link, 'unite.gov.bc.ca')) {
+                return 'Skype for Business';
+            }
+            return 'Online';
+        }
+        return 'Online (no link)';
+    }
+
+    if (str_contains($method, 'elearning') || str_contains($method, 'e-learning')) {
+        return 'Self-paced';
+    }
+
+    $venue = $class['VenueName'] ?? '';
+    $city = $class['City'] ?? $class['VenueCity'] ?? '';
+
+    if ($venue && $city) {
+        return $venue . ', ' . $city;
+    }
+    return $venue ?: $city ?: 'TBD';
+}
