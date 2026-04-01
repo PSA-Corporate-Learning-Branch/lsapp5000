@@ -267,12 +267,12 @@ include __DIR__ . '/../includes/header.php';
                                 <strong class="text-body-secondary">Assigned To:</strong><br>
                                 <?php if ($request['assign_to']) : ?>
                                     <span class="badge bg-primary"><?= htmlspecialchars($request['assign_to']) ?></span>
-                                    <button class="btn btn-sm btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
+                                    <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
                                         Claim
                                     </button>
                                 <?php else : ?>
                                     <span class="text-body-secondary">Unassigned</span>
-                                    <button class="btn btn-sm btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
+                                    <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
                                         Claim
                                     </button>
                                 <?php endif; ?>
@@ -421,7 +421,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="mb-2">
                                 <textarea name="comment" class="form-control" rows="3" data-easymde placeholder="Enter your comment..."></textarea>
                             </div>
-                            <button type="submit" class="btn btn-primary btn-sm">Add Comment</button>
+                            <button type="submit" class="btn btn-primary">Add Comment</button>
                         </form>
                     </details>
                 </div>

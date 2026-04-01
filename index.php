@@ -343,7 +343,7 @@ $recentClasses = $db->query("
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
                 <div class="card-header bg-success-subtle">
-                    <h2 class="h6 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Upcoming Classes</h2>
+                    <h3 class="h6 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Upcoming Classes</h3>
                 </div>
                 <div class="card-body">
                     <?php if (empty($upcomingClasses)) : ?>
@@ -373,7 +373,7 @@ $recentClasses = $db->query("
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
                 <div class="card-header bg-info-subtle">
-                    <h2 class="h6 mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Classes (Last 7 Days)</h2>
+                    <h3 class="h6 mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Classes (Last 7 Days)</h3>
                 </div>
                 <div class="card-body">
                     <?php if (empty($recentClasses)) : ?>
@@ -403,7 +403,7 @@ $recentClasses = $db->query("
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-graph-up" aria-hidden="true"></i> Enrolment — Last 12 Months</h2>
+                    <h3 class="h6 mb-0"><i class="bi bi-graph-up" aria-hidden="true"></i> Enrolment — Last 12 Months</h3>
                 </div>
                 <div class="card-body">
                     <?php if (array_sum($enrolmentValues) === 0) : ?>
@@ -501,7 +501,7 @@ $recentClasses = $db->query("
             </div>
 
             <!-- Delivery Methods -->
-            <h2 class="h6 mb-3"><i class="bi bi-laptop-fill" aria-hidden="true"></i> Delivery Methods</h2>
+            <h3 class="h6 mb-3"><i class="bi bi-laptop-fill" aria-hidden="true"></i> Delivery Methods</h3>
             <div class="row g-2">
                 <?php foreach ($deliveryMethodsList as $dm) : ?>
                     <div class="col-4">
@@ -516,7 +516,7 @@ $recentClasses = $db->query("
             </div>
 
             <!-- Audiences -->
-            <h2 class="h6 mb-3 mt-4"><i class="bi bi-people-fill" aria-hidden="true"></i> Audiences</h2>
+            <h3 class="h6 mb-3 mt-4"><i class="bi bi-people-fill" aria-hidden="true"></i> Audiences</h3>
             <div class="row g-2">
                 <?php foreach ($audiencesList as $audience) : ?>
                     <div class="col-3">
@@ -534,7 +534,7 @@ $recentClasses = $db->query("
         <div class="col-lg-6 col-md-6">
             <div class="card h-100">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-diagram-3-fill" aria-hidden="true"></i> Topics</h2>
+                    <h3 class="h6 mb-0"><i class="bi bi-diagram-3-fill" aria-hidden="true"></i> Topics</h3>
                 </div>
                 <div class="list-group list-group-flush">
                     <?php foreach ($topicsList as $topic) : ?>
@@ -555,7 +555,7 @@ $recentClasses = $db->query("
         <div class="col-lg-6 col-md-6">
             <div class="card h-100">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-building" aria-hidden="true"></i> Partners <span class="text-body-secondary fw-normal">(<?= count($partnersList) ?>)</span></h2>
+                    <h3 class="h6 mb-0"><i class="bi bi-building" aria-hidden="true"></i> Partners <span class="text-body-secondary fw-normal">(<?= count($partnersList) ?>)</span></h3>
                 </div>
                 <div class="list-group list-group-flush">
                     <?php foreach ($partnersList as $partner) : ?>
@@ -574,7 +574,7 @@ $recentClasses = $db->query("
         <div class="col-lg-6 col-md-6">
             <div class="card h-100">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> Platforms <span class="text-body-secondary fw-normal">(<?= count($platformsList) ?>)</span></h2>
+                    <h3 class="h6 mb-0"><i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> Platforms <span class="text-body-secondary fw-normal">(<?= count($platformsList) ?>)</span></h3>
                 </div>
                 <div class="list-group list-group-flush">
                     <?php foreach ($platformsList as $platform) : ?>

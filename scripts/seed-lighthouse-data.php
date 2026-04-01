@@ -103,8 +103,8 @@ echo "Seeding test data...\n";
 $now = time();
 
 // Create test user (for authentication)
-$db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Super)
-    VALUES ('lighthouse-user', 'Admin', 'Lighthouse Test User', 'lighthouse@example.gov.bc.ca', 'Active', '1')");
+$db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Super, role_level)
+    VALUES ('lighthouse-user', 'Admin', 'Lighthouse Test User', 'lighthouse@example.gov.bc.ca', 'Active', '1', 2)");
 echo "  Created lighthouse-user in people table\n";
 
 // Create additional people for course assignments
