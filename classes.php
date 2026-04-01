@@ -7,10 +7,38 @@ requireAuth();
 
 $base = APP_BASE_PATH;
 
-// Tab: upcoming (default) or past
+// Tab: upcoming (default), past, or calendar
 $tab = $_GET['tab'] ?? 'upcoming';
-if (!in_array($tab, ['upcoming', 'past'])) {
+if (!in_array($tab, ['upcoming', 'past', 'calendar'])) {
     $tab = 'upcoming';
+}
+
+// Calendar data (loaded only for calendar tab)
+$calendarClasses = [];
+$calYear = (int)($_GET['cal_year'] ?? date('Y'));
+$calMonth = (int)($_GET['cal_month'] ?? date('n'));
+// Clamp
+if ($calMonth < 1) { $calMonth = 12; $calYear--; }
+if ($calMonth > 12) { $calMonth = 1; $calYear++; }
+
+if ($tab === 'calendar') {
+    $calStart = sprintf('%04d-%02d-01', $calYear, $calMonth);
+    $calEnd = date('Y-m-t', strtotime($calStart));
+    $calStmt = $db->prepare("
+        SELECT cl.ClassID, cl.ItemCode, cl.StartDate, cl.EndDate, cl.Status,
+               cl.DeliveryMethod, cl.Enrolled, cl.MaxEnroll,
+               c.CourseID, c.CourseName, v.VenueName, v.City
+        FROM classes cl
+        JOIN courses c ON cl.CourseID = c.CourseID
+        LEFT JOIN venues v ON cl.VenueID = v.VenueID
+        WHERE cl.StartDate >= :start AND cl.StartDate <= :end
+        ORDER BY cl.StartDate, c.CourseName
+    ");
+    $calStmt->execute([':start' => $calStart, ':end' => $calEnd]);
+    foreach ($calStmt->fetchAll() as $cls) {
+        $day = (int)date('j', strtotime($cls['StartDate']));
+        $calendarClasses[$day][] = $cls;
+    }
 }
 
 // Get filter parameters
@@ -392,9 +420,112 @@ include 'includes/header.php';
                     <li class="nav-item">
                         <a class="nav-link <?= $tab === 'past' ? 'active' : '' ?>" href="<?= $base ?>/classes.php?tab=past">Past</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link <?= $tab === 'calendar' ? 'active' : '' ?>" href="<?= $base ?>/classes.php?tab=calendar">Calendar</a>
+                    </li>
                 </ul>
 
-                <?php if (count($classes) > 0) : ?>
+                <?php if ($tab === 'calendar') : ?>
+                    <?php
+                    $prevMonth = $calMonth - 1;
+                    $prevYear = $calYear;
+                    if ($prevMonth < 1) { $prevMonth = 12; $prevYear--; }
+                    $nextMonth = $calMonth + 1;
+                    $nextYear = $calYear;
+                    if ($nextMonth > 12) { $nextMonth = 1; $nextYear++; }
+
+                    $firstDayOfWeek = (int)date('w', mktime(0, 0, 0, $calMonth, 1, $calYear));
+                    $daysInMonth = (int)date('t', mktime(0, 0, 0, $calMonth, 1, $calYear));
+                    $monthLabel = date('F Y', mktime(0, 0, 0, $calMonth, 1, $calYear));
+                    $today = date('Y-m-d');
+                    $todayDay = (date('n') == $calMonth && date('Y') == $calYear) ? (int)date('j') : 0;
+                    ?>
+
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <a href="<?= $base ?>/classes.php?tab=calendar&cal_month=<?= $prevMonth ?>&cal_year=<?= $prevYear ?>" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i> <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>
+                        </a>
+                        <h2 class="h4 mb-0"><?= $monthLabel ?></h2>
+                        <a href="<?= $base ?>/classes.php?tab=calendar&cal_month=<?= $nextMonth ?>&cal_year=<?= $nextYear ?>" class="btn btn-sm btn-outline-secondary">
+                            <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?> <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </a>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered mb-0" style="table-layout: fixed;">
+                            <thead>
+                                <tr>
+                                    <?php foreach (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $dayName) : ?>
+                                        <th class="text-center small text-body-secondary p-2" style="width: 14.28%;"><?= $dayName ?></th>
+                                    <?php endforeach; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php
+                                $day = 1;
+                                $started = false;
+                                for ($week = 0; $week < 6 && $day <= $daysInMonth; $week++) :
+                                    ?>
+                                <tr>
+                                    <?php for ($dow = 0; $dow < 7; $dow++) :
+                                        if (!$started && $dow < $firstDayOfWeek) : ?>
+                                        <td class="bg-body-tertiary p-1" style="min-height: 100px;"></td>
+                                        <?php continue;
+                                        endif;
+                                        $started = true;
+                                        if ($day > $daysInMonth) : ?>
+                                        <td class="bg-body-tertiary p-1"></td>
+                                        <?php continue;
+                                        endif;
+
+                                        $isToday = $day === $todayDay;
+                                        $dayClasses = $calendarClasses[$day] ?? [];
+                                        ?>
+                                    <td class="p-1 align-top <?= $isToday ? 'bg-primary-subtle' : '' ?>" style="min-height: 100px; height: 110px; overflow: hidden;">
+                                        <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <span class="small fw-semibold <?= $isToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $day ?></span>
+                                            <?php if (count($dayClasses) > 0) : ?>
+                                                <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.65rem;"><?= count($dayClasses) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php foreach (array_slice($dayClasses, 0, 3) as $cls) :
+                                            $statusColor = match ($cls['Status']) {
+                                                'Active' => 'success',
+                                                'Cancelled', 'Inactive' => 'danger',
+                                                'Closed' => 'secondary',
+                                                default => 'warning',
+                                            };
+                                            ?>
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>" class="d-block text-decoration-none mb-1 small rounded px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['CourseName']) ?><?= $cls['VenueName'] ? ' — ' . htmlspecialchars($cls['VenueName']) : '' ?>">
+                                            <?= htmlspecialchars(mb_strimwidth($cls['CourseName'], 0, 25, '...')) ?>
+                                        </a>
+                                        <?php endforeach; ?>
+                                        <?php if (count($dayClasses) > 3) : ?>
+                                            <a href="<?= $base ?>/classes.php?tab=upcoming&date_from=<?= sprintf('%04d-%02d-%02d', $calYear, $calMonth, $day) ?>&date_to=<?= sprintf('%04d-%02d-%02d', $calYear, $calMonth, $day) ?>" class="small text-body-secondary" style="font-size: 0.65rem;">+<?= count($dayClasses) - 3 ?> more</a>
+                                        <?php endif; ?>
+                                    </td>
+                                        <?php $day++; ?>
+                                    <?php endfor; ?>
+                                </tr>
+                                <?php endfor; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-2">
+                        <div class="small text-body-secondary">
+                            <span class="d-inline-block bg-primary-subtle rounded px-2 me-1">&nbsp;</span> Today
+                            <span class="d-inline-block bg-success-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Active
+                            <span class="d-inline-block bg-warning-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Pending
+                            <span class="d-inline-block bg-danger-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Cancelled
+                            <span class="d-inline-block bg-secondary-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Closed
+                        </div>
+                        <a href="<?= $base ?>/documentation/ical-subscribe.php" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Subscribe (iCal)
+                        </a>
+                    </div>
+
+                <?php elseif (count($classes) > 0) : ?>
                     <div class="card bg-body-tertiary-subtle mt-3">
                         <div class="card-body p-0">
                             <div class="table-responsive">

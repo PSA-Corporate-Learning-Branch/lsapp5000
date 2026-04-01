@@ -177,6 +177,29 @@ Click a venue name to see its full details and a list of all classes that have b
 
 Venues are linked to classes, not directly to courses. When creating or editing a class, you select the venue from a dropdown of active venues. The venue's contact information is displayed on the class detail page for quick reference.
 
+## Calendar View
+
+The **Calendar** tab on the classes page shows a month-view calendar with classes displayed as colored pills on their start dates. Navigate between months with the arrow buttons.
+
+- **Green** pills are Active classes, **yellow** are Pending, **red** are Cancelled
+- **Today** is highlighted in blue
+- Each day shows up to 3 classes with a "+N more" overflow link
+- Click any class to view its details
+
+### iCalendar Subscriptions
+
+Classes can be subscribed to as live internet calendars (iCal/ICS format) that auto-update in Outlook, Apple Calendar, Google Calendar, and other calendar apps. The feed URL is polled by the calendar app periodically so new and changed classes appear automatically.
+
+Available feeds:
+
+- **All classes** -- `classes-ical.php` (the firehose)
+- **Per course** -- `classes-ical.php?course_id=88` (classes for a specific course)
+- **Per team** -- `classes-ical.php?team=Operations` (classes for courses staffed by a team)
+
+Each calendar event includes the course name, delivery method, enrollment numbers, venue/location, and a link back to the class detail page. Webinars are automatically labeled "Online (Webinar)".
+
+The feeds are designed for subscription, not download -- calendar apps poll the URL to pick up changes as they happen. Because the application is behind authentication, users need to include credentials in the subscription URL. An in-app guide at `/documentation/ical-subscribe.php` walks users through the setup for each calendar app.
+
 ## Cross-References
 
 - Course and class data is imported and updated via [Data Sync](data-sync.md)

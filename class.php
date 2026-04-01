@@ -223,66 +223,27 @@ include 'includes/header.php';
         <div class="row">
             <!-- Sidebar -->
             <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
-                <!-- Request Notes -->
-                <?php if ($class['RequestNotes']) : ?>
-                <h2 class="h6 text-body-secondary text-uppercase mb-2">Request Notes</h2>
-                <div class="p-3 bg-info-subtle rounded small">
-                    <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
-                </div>
-                <hr>
-                <?php endif; ?>
-
-                <!-- Notes -->
-                <h2 class="h6 text-body-secondary text-uppercase mb-2">Notes
-                    <?php if (count($notes) > 0) : ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($notes) ?></span>
-                    <?php endif; ?>
-                </h2>
-
-                <details class="mb-2">
-                    <summary class="btn btn-sm btn-outline-success w-100">Add a note</summary>
-                    <div class="p-2 mt-2 border rounded">
-                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                            <input type="hidden" name="action" value="create_note">
-                            <div class="mb-2">
-                                <label for="note-text" class="form-label visually-hidden">Note</label>
-                                <textarea name="Note" id="note-text" class="form-control form-control-sm" rows="3" required placeholder="Write a note..."></textarea>
-                            </div>
-                            <button type="submit" class="btn btn-sm btn-success w-100">Add Note</button>
-                        </form>
-                    </div>
-                </details>
-
-                <?php foreach ($notes as $note) : ?>
-                <div class="mb-2 p-2 bg-body-secondary rounded small">
+                <!-- Enrollment -->
+                <div class="p-3 bg-body-secondary rounded mb-3">
+                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                        <strong>
-                            <?= htmlspecialchars($note['NotedBy'] ?: 'Note') ?>
-                        </strong>
-                        <?php if (isSuperUser()) : ?>
-                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                            <input type="hidden" name="action" value="delete_note">
-                            <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['creqID']) ?>">
-                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete note">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </form>
-                        <?php endif; ?>
+                        <span>Enrolled</span>
+                        <strong><?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?></strong>
                     </div>
-                    <div class="text-body-secondary"><?= nl2br(htmlspecialchars($note['Note'] ?? '')) ?></div>
-                    <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
-                        <?= $note['Date'] ? date('M j, Y g:ia', strtotime($note['Date'])) : '' ?>
+                    <?php if ($class['MaxEnroll'] && $class['Enrolled']) : ?>
+                    <div class="progress mb-2" style="height: 6px;" role="progressbar"
+                         aria-label="Enrollment" aria-valuenow="<?= (int)$class['Enrolled'] ?>"
+                         aria-valuemin="0" aria-valuemax="<?= (int)$class['MaxEnroll'] ?>">
+                        <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
+                    </div>
+                    <?php endif; ?>
+                    <div class="row text-center g-2">
+                        <div class="col-3"><small class="text-body-secondary">Min</small><br><strong><?= $class['MinEnroll'] ?? 'N/A' ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Wait</small><br><strong class="<?= ($class['Waitlisted'] ?? 0) > 0 ? 'text-warning' : '' ?>"><?= $class['Waitlisted'] ?? 0 ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Rsrvd</small><br><strong><?= $class['ReservedSeats'] ?? 0 ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Pndg</small><br><strong><?= $class['PendingApproval'] ?? 0 ?></strong></div>
                     </div>
                 </div>
-                <?php endforeach; ?>
-
-                <?php if (count($notes) === 0) : ?>
-                <p class="text-body-secondary small mb-0">No notes yet.</p>
-                <?php endif; ?>
-
-                <hr>
 
                 <!-- Service Requests -->
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Service Requests
@@ -498,33 +459,10 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <!-- Enrollment & Facilitators -->
-                <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                        <div class="p-3 bg-body-tertiary-subtle rounded">
-                            <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span>Enrolled</span>
-                                <strong><?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?></strong>
-                            </div>
-                            <?php if ($class['MaxEnroll'] && $class['Enrolled']) : ?>
-                            <div class="progress mb-2" style="height: 6px;" role="progressbar"
-                                 aria-label="Enrollment" aria-valuenow="<?= (int)$class['Enrolled'] ?>"
-                                 aria-valuemin="0" aria-valuemax="<?= (int)$class['MaxEnroll'] ?>">
-                                <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
-                            </div>
-                            <?php endif; ?>
-                            <div class="row text-center g-2 mb-1">
-                                <div class="col-3"><small class="text-body-secondary">Min</small><br><strong><?= $class['MinEnroll'] ?? 'N/A' ?></strong></div>
-                                <div class="col-3"><small class="text-body-secondary">Waitlisted</small><br><strong class="<?= ($class['Waitlisted'] ?? 0) > 0 ? 'text-warning' : '' ?>"><?= $class['Waitlisted'] ?? 0 ?></strong></div>
-                                <div class="col-3"><small class="text-body-secondary">Reserved</small><br><strong><?= $class['ReservedSeats'] ?? 0 ?></strong></div>
-                                <div class="col-3"><small class="text-body-secondary">Pending</small><br><strong><?= $class['PendingApproval'] ?? 0 ?></strong></div>
-                            </div>
-                        </div>
-                    </div>
-                    <?php if (count($facilitators) > 0) : ?>
-                    <div class="col-md-6">
-                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                <div class="row g-4">
+                    <div class="col-md-8">
+                        <?php if (count($facilitators) > 0) : ?>
+                        <div class="p-3 bg-body-tertiary-subtle rounded mb-3">
                             <h2 class="h6 text-body-secondary text-uppercase mb-2">Facilitators</h2>
                             <?php foreach ($facilitators as $facilitator) : ?>
                             <div class="mb-2">
@@ -536,8 +474,68 @@ include 'includes/header.php';
                             </div>
                             <?php endforeach; ?>
                         </div>
+                        <?php endif; ?>
                     </div>
-                    <?php endif; ?>
+
+                    <div class="col-md-4">
+                        <!-- Notes -->
+                        <h2 class="h6 text-body-secondary text-uppercase mb-2">Notes
+                            <?php if (count($notes) > 0) : ?>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($notes) ?></span>
+                            <?php endif; ?>
+                        </h2>
+
+                        <details class="mb-2">
+                            <summary class="btn btn-sm btn-outline-success w-100">Add a note</summary>
+                            <div class="p-2 mt-2 border rounded">
+                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                    <input type="hidden" name="action" value="create_note">
+                                    <div class="mb-2">
+                                        <label for="note-text" class="form-label visually-hidden">Note</label>
+                                        <textarea name="Note" id="note-text" class="form-control form-control-sm" rows="3" placeholder="Write a note..."></textarea>
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-success w-100">Add Note</button>
+                                </form>
+                            </div>
+                        </details>
+
+                        <?php foreach ($notes as $note) : ?>
+                        <div class="mb-2 p-2 bg-body-secondary rounded small">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong><?= htmlspecialchars($note['NotedBy'] ?: 'Note') ?></strong>
+                                <?php if (isAdmin()) : ?>
+                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                    <input type="hidden" name="action" value="delete_note">
+                                    <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['creqID']) ?>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete note">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                                <?php endif; ?>
+                            </div>
+                            <div class="text-body-secondary"><?= nl2br(htmlspecialchars($note['Note'] ?? '')) ?></div>
+                            <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
+                                <?= $note['Date'] ? date('M j, Y g:ia', strtotime($note['Date'])) : '' ?>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+
+                        <?php if (count($notes) === 0) : ?>
+                        <p class="text-body-secondary small mb-0">No notes yet.</p>
+                        <?php endif; ?>
+
+                        <?php if ($class['RequestNotes']) : ?>
+                        <hr>
+                        <details>
+                            <summary class="h6 text-body-secondary text-uppercase">Request Notes</summary>
+                            <div class="p-2 bg-info-subtle rounded small mt-2">
+                                <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
+                            </div>
+                        </details>
+                        <?php endif; ?>
+                    </div>
                 </div>
 
             </div>

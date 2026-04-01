@@ -345,6 +345,14 @@ include 'includes/header.php';
                 <?php endif; ?>
                 <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">Request Change</a>
                 <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
+                <?php
+                $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE CourseID = ? AND StartDate IS NOT NULL");
+                $hasScheduledClasses->execute([$courseId]);
+                if ((int)$hasScheduledClasses->fetchColumn() > 0) : ?>
+                <a href="<?= $base ?>/documentation/ical-subscribe.php" class="btn btn-outline-secondary">
+                    <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>iCal
+                </a>
+                <?php endif; ?>
             </div>
 
             <!-- Scheduling -->
