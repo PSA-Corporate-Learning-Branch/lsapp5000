@@ -10,7 +10,7 @@ This is a PHP-based course management system that uses SQLite as its database. T
 
 - **Backend**: PHP 8.4
 - **Database**: SQLite 3.43
-- **Frontend**: HTML, CSS, **progressively enhanced** vanilla JavaScript that **gracefully degregates**.
+- **Frontend**: HTML, CSS, **progressively enhanced** vanilla JavaScript that **gracefully degrades**. [htmx 2.0](assets/vendor/htmx/) for in-place partial updates (tab switching, form submissions) with full no-JS fallback.
 - **Server**: PHP built-in server or Apache/Nginx with PHP support
 
 ## Commands
@@ -55,29 +55,34 @@ The application follows a traditional PHP architecture with direct database quer
 5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding, auditing, and team assignment
 6. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
 7. **UI Pages**: Individual PHP files in root for different views:
-   - `index.php`: Dashboard — people/teams/functions widget cards, enlarged search bar, classes (upcoming/recent/enrolment chart), courses, partners, platforms. Executive Director displayed prominently above teams.
+   - `index.php`: Dashboard — people/teams/functions/collaborators widget cards, enlarged search bar, classes (upcoming/recent/enrolment chart), courses, partners, platforms, top 5 facilitators and administrators leaderboards. Executive Director displayed prominently above teams.
    - `courses.php`: Browse and search courses with sidebar filters (topic, audience, delivery, partner, platform)
-   - `course.php`: View individual course details (sidebar with action buttons, team, platform, repo, content folder; 66/33 split for notes; delivery/topic/audience widget cards; keywords link to catalog; EasyMDE on notes; request notes with truncation)
+   - `course.php`: View individual course details (sidebar with action buttons, team, platform, repo, content folder, history person cards; 66/33 split for notes; delivery/topic/audience widget cards; keywords link to catalog; EasyMDE on notes; request notes with truncation; htmx partial updates for team/notes/links and class tab switching)
    - `course_edit.php`: Edit course information
    - `course_request.php`: Request a new course
    - `requested_courses.php`: List courses in "Requested" status
-   - `classes.php`: Browse/filter all classes
-   - `class.php`: View class details with enrolment breakdown
+   - `classes.php`: Browse/filter all classes with Upcoming/Past/Calendar tabs (htmx tab switching)
+   - `classes-ical.php`: iCalendar (RFC 5545) feed for class subscriptions — firehose, per-course (?course_id=), per-team (?team=). No auth required.
+   - `class.php`: View class details with enrolment breakdown, facilitator/admin management, requested/modified person cards
    - `class_edit.php`: Edit class information (admin)
    - `class-bulk-insert.php`: Bulk insert new class dates for a course
    - `upcoming_classes.php`: List upcoming classes
    - `people.php`: Browse staff/instructors with batch audit button, leadership table split, sortable columns
-   - `person.php`: View person details with sidebar + 33/66 split profile card layout, audit and team assignment
+   - `person.php`: View person details with sidebar + 33/66 split profile card layout, audit and team assignment, facilitated classes with Upcoming/Past/Calendar tabs (htmx tab switching)
+   - `profile-image.php`: Serves profile images from storage directory
    - `person_edit.php`: Edit person information
    - `venues.php`: Browse training venues
    - `venue.php`: View venue details and associated classes
    - `teams.php`: View team membership and hierarchy (50/50 people/functions columns, directors featured, ED pulled out above teams)
    - `teams_admin.php`: Create and manage teams (admin)
-   - `taxonomy.php`: Manage topics, audiences, and delivery methods (admin)
+   - `taxonomy.php`: Manage topics, audiences, delivery methods, and platforms (admin)
    - `function-map.php`: Organizational functions — assign people to functional roles
+   - `function-graph.php`: Interactive SVG graph visualization of functions by category with team-connection highlighting, zoom/pan, and keyboard accessibility
    - `course_team_roles_admin.php`: Manage course team roles (admin) — CRUD with importance levels and warnings
    - `search.php`: Global full-text search (FTS5) across courses, people, and classes
+   - `course_roles.php`: Course team roles dashboard showing people by role across courses
    - `partner_view.php`: View learning partner details with associated courses
+   - `open-access-code-manager.php`: Manage shared access codes for open-access courses (admin)
    - `admin.php`: Admin dashboard — requested classes, pending changes, unassigned classes
    - `onboarding.php`: New user onboarding and access request flow
    - `requests.php`: Service requests routing (course changes, class bulk insert)
@@ -89,25 +94,33 @@ The application follows a traditional PHP architecture with direct database quer
    - `documentation/kepler.php`: Kepler server access info and designee management (moved from root)
    - `documentation/snowplow.php`: Snowplow/GDX Analytics information page (moved from root)
    - `documentation/video-embedding-guide.php`: Help page for embedding videos (moved from root)
+   - `documentation/ical-subscribe.php`: User guide for subscribing to iCalendar class feeds
 8. **Sub-Applications** (standalone directories with own auth/header/footer):
    - `resource-review/`: Learning resource alignment reviews against BCPS learning principles
    - `learninghub/`: Partner portal for LearningHUB course management
    - `course-changes/`: Course change request workflow (categories, comments, files, timeline)
    - `emails/`: Email template management and send log viewer
    - `newsletters/`: Newsletter/campaign management (separate SQLite database: `newsletters.db`)
-   - `settings/`: Settings hub — demographic API and CHES email configuration
+   - `settings/`: Settings hub — demographic API, CHES email, and GitHub API configuration
    - `partners-development/`: Development partners CRUD (distinct from LearningHUB partners)
    - `sync/`: Sync dashboard, file upload, history, and log viewer
    - `audit/`: Audit log viewer with entity/actor/date filtering
    - `content-inventory/`: Production /Learning folder inventory, file browser, and soft-delete pipeline (separate SQLite database: `content_inventory.db`)
    - `queries/`: Saved SQL query editor, runner, and CSV exporter with newsletter attachment integration (superadmin only)
    - `links/`: Footer link manager — categories, subcategories, and links with CRUD admin and arrow-based sorting
-   - `documentation/`: Documentation hub — GitHub docs viewer, guides (kepler, snowplow, video embedding)
+   - `documentation/`: Documentation hub — GitHub docs viewer, guides (kepler, snowplow, video embedding, iCal subscribe)
+   - `api/`: REST API with bearer token authentication, rate limiting, and 23+ endpoints for courses, classes, people, and partners
+   - `openaccess/`: Public-facing course pages gated by shared access codes
+   - `partners/`: Partner approval and management workflow with email notifications
 9. **Helper Libraries** (`includes/`):
    - `audit_service.php`: Audit logging service
    - `ches_client.php`: CHES email service client
    - `email_service.php`: Email sending and template rendering
    - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
+   - `helpers.php`: Utility functions auto-loaded via config — `classLocation()` (resolve venue vs platform from WebinarLink), `shortName()` (first name + last initial)
+   - `github_client.php`: GitHub API client for repository stats, docs viewer, and org info (credentials encrypted in app_settings)
+   - `newsletter_db.php`: Separate PDO connection to the newsletter SQLite database
+   - `Parsedown.php`: Markdown parsing library for notes, docs, and review rendering
    - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
    - `content_inventory_db.php`: Content inventory database connection (separate SQLite DB)
    - `runtime_guard.php`: CLI-only enforcement for backend scripts
@@ -120,9 +133,11 @@ The SQLite database contains the following main tables:
 **Core entities:**
 - `people`: Staff and instructors (includes `role_level` for RBAC permissions, `contractor_org` for TES contractors, `audit_flag` for EMPL_STATUS detection)
 - `venues`: Training locations
-- `courses`: Course definitions with LearningHUB and taxonomy fields
-- `classes`: Scheduled course instances with enrolment tracking
+- `courses`: Course definitions with LearningHUB and taxonomy fields, `repository_url`, `legacy_content_folder`, `legacy_content_source`, `CHEFSFormID`, `modifiedby`
+- `classes`: Scheduled course instances with enrolment tracking, `Attendance`, `Survey`
 - `courses_people`: Junction table linking courses to people with role assignments (references `course_team_roles`)
+- `courses_notes`: Notes on courses (Note, created_by, timestamps)
+- `courses_links`: Links associated with courses (url, title, description, sort_order)
 
 **Taxonomies:**
 - `topics`: Learning topics with `description`, `slug`, `display_order`
@@ -132,7 +147,7 @@ The SQLite database contains the following main tables:
 **Partners and platforms:**
 - `partners`: LearningHUB partners (from JSON seed data)
 - `partner_contacts`: Normalized contacts for partners
-- `platforms`: Learning platforms (from JSON seed data)
+- `platforms`: Learning platforms with taxonomy-like CRUD (`slug`, `display_order`, managed via `taxonomy.php`)
 - `development_partners`: Development partners (distinct from LearningHUB partners)
 - `courses_development_partners`: Junction table linking courses to development partners
 
@@ -159,9 +174,11 @@ The SQLite database contains the following main tables:
 - `courses_changes_links`: URLs associated with course change requests
 - `courses_changes_files`: File attachments on course change requests
 
-**Access and settings:**
+**Access, settings, and API:**
 - `access_requests`: User onboarding requests (Pending/Approved/Denied)
 - `app_settings`: Key-value store for application settings (API credentials stored encrypted)
+- `api_tokens`: Bearer tokens for REST API authentication (token_hash, idir, name, rate_limit)
+- `api_rate_limits`: Rate limiting tracking per token (token_id, window_start, request_count)
 
 **Sync and audit:**
 - `sync_runs`: Sync execution tracking (date, status, counts)
@@ -222,11 +239,12 @@ The setup script imports source data into the SQLite database for querying.
 - Class change request tracking and notes system
 - Course team roles management with importance levels (required/recommended/optional) and steward/developer warnings
 - Email notifications via CHES with editable templates and send log
-- Taxonomy management (topics, audiences, delivery methods) with descriptions
+- Taxonomy management (topics, audiences, delivery methods, platforms) with descriptions
 - Data sync from ELM with history, logging, and JSON feed publishing
 - Learning Hub integration — partner portal, course publishing
 - Development partners management (distinct from LearningHUB partners)
-- Organizational function mapping with team associations and descriptions
+- Organizational function mapping with team associations, descriptions, and interactive graph visualization
+- iCalendar (RFC 5545) feeds for class subscriptions (firehose, per-course, per-team)
 - Resource review tool for BCPS learning principle alignment
 - Analytics presentation dashboard (`bythenumbers.php`)
 - Audit log with automatic SQLite triggers on all business tables
@@ -234,6 +252,8 @@ The setup script imports source data into the SQLite database for querying.
 - Saved SQL query editor with parameterized execution, CSV export, and newsletter attachment integration
 - Documentation hub with GitHub docs viewer, Parsedown rendering, and image proxy
 - Footer link manager with hierarchical categories and admin CRUD
+- REST API with bearer token auth and rate limiting (`api/`)
+- htmx progressive enhancement for in-place tab switching and form submissions
 - XLSX export (zero-dependency writer)
 
 ### Onboarding and Access Requests
@@ -535,7 +555,7 @@ All database changes are automatically logged via SQLite triggers on business ta
 
 ### Guidance for writing code
 
-- Do **NOT** use Javascript for anything. Anything at all. If you **MUST** use Javascript to accomplish the task, clearly explain why.
-- Use Bootstrtap 5.3+ paying special attention to use -subtle class variations and avoid bg-light classes that do not support color modes.
+- Do **NOT** use Javascript for anything. Anything at all. If you **MUST** use Javascript to accomplish the task, clearly explain why. **Exception**: htmx is approved for progressive enhancement — use `hx-get`/`hx-post` with `hx-target`/`hx-swap="outerHTML"` for in-place updates. Always keep the `href`/`action` fallback working without JS. On the server, check `$_SERVER['HTTP_HX_REQUEST']` and use `ob_start()`/`ob_end_clean()` to return just the fragment.
+- Use Bootstrap 5.3+ paying special attention to use -subtle class variations and avoid bg-light classes that do not support color modes.
 - **Audit triggers must be updated with schema changes.** When adding, renaming, or removing columns on any table that has audit triggers, update the corresponding triggers in `database/schema.sql`, `tests/setup.sql`, and create a migration script to drop/recreate them on existing databases. The triggers use explicit `json_object()` column lists — new columns are silently missed otherwise.
 - **Use `sanitizeText()` on all user-supplied text** before storing to the database. This normalizes Word/Outlook paste artifacts (smart quotes, em dashes, zero-width characters, non-breaking spaces). Apply to human-readable text fields (names, descriptions, notes, comments). Keep `trim()` for URLs, emails, codes, IDs, and other structured values that should not have character normalization. The function is auto-loaded via `includes/config.php`.
