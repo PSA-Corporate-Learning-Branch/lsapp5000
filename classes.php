@@ -7,6 +7,19 @@ requireAuth();
 
 $base = APP_BASE_PATH;
 
+// Handle claim facilitator
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'claim_facilitator') {
+    requireCSRFToken();
+    $claimClassId = $_POST['class_id'] ?? '';
+    if ($claimClassId) {
+        $db->prepare("UPDATE classes SET Facilitating = ? WHERE ClassID = ? AND (Facilitating IS NULL OR Facilitating = '')")
+           ->execute([getAuthenticatedUser(), $claimClassId]);
+    }
+    $tab = $_POST['tab'] ?? 'upcoming';
+    header('Location: ' . $base . '/classes.php?tab=' . urlencode($tab));
+    exit;
+}
+
 // Tab: upcoming (default), past, or calendar
 $tab = $_GET['tab'] ?? 'upcoming';
 if (!in_array($tab, ['upcoming', 'past', 'calendar'])) {
@@ -171,6 +184,7 @@ $query = "
         cl.MaxEnroll,
         cl.Status,
         cl.DeliveryMethod,
+        cl.Facilitating,
         cl.Attendance,
         cl.Survey
     FROM classes cl
@@ -184,32 +198,42 @@ $stmt = $db->prepare($query);
 $stmt->execute($params);
 $classes = $stmt->fetchAll();
 
-// Get facilitators for each class
+// Get facilitators for each class (from the Facilitating field — may contain space-separated IDIRs)
 $facilitators = [];
 if (!empty($classes)) {
-    $classIds = array_column($classes, 'ClassID');
-    $placeholders = str_repeat('?,', count($classIds) - 1) . '?';
+    // Collect all unique facilitator IDIRs across all classes
+    $allFacilIdirs = [];
+    foreach ($classes as $cls) {
+        if (!empty($cls['Facilitating'])) {
+            foreach (preg_split('/[\s,]+/', trim($cls['Facilitating'])) as $idir) {
+                if ($idir) {
+                    $allFacilIdirs[$idir] = true;
+                }
+            }
+        }
+    }
 
-    $facilQuery = "
-        SELECT 
-            cl.ClassID,
-            p.Name,
-            p.Email,
-            cp.Role
-        FROM classes cl
-        JOIN courses_people cp ON cl.CourseID = cp.CourseID
-        JOIN people p ON cp.IDIR = p.IDIR
-        WHERE cl.ClassID IN ($placeholders)
-        AND cp.Role IN ('Facilitator', 'Instructor', 'Lead')
-        ORDER BY cl.ClassID, cp.Role, p.Name
-    ";
+    // Batch-load all facilitator people records
+    $facilPeople = [];
+    if (!empty($allFacilIdirs)) {
+        $idirList = array_keys($allFacilIdirs);
+        $placeholders = implode(',', array_fill(0, count($idirList), '?'));
+        $fpStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Email FROM people WHERE IDIR IN ($placeholders)");
+        $fpStmt->execute($idirList);
+        foreach ($fpStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            $facilPeople[$p['IDIR']] = $p;
+        }
+    }
 
-    $facilStmt = $db->prepare($facilQuery);
-    $facilStmt->execute($classIds);
-    $facilResults = $facilStmt->fetchAll();
-
-    foreach ($facilResults as $facil) {
-        $facilitators[$facil['ClassID']][] = $facil;
+    // Map facilitators to classes
+    foreach ($classes as $cls) {
+        if (!empty($cls['Facilitating'])) {
+            foreach (preg_split('/[\s,]+/', trim($cls['Facilitating'])) as $idir) {
+                if ($idir && isset($facilPeople[$idir])) {
+                    $facilitators[$cls['ClassID']][] = $facilPeople[$idir];
+                }
+            }
+        }
     }
 }
 
@@ -589,11 +613,17 @@ include 'includes/header.php';
                                             if (isset($facilitators[$classId]) && count($facilitators[$classId]) > 0) {
                                                 $facilNames = [];
                                                 foreach ($facilitators[$classId] as $facil) {
-                                                    $facilNames[] = '<small>' . htmlspecialchars($facil['Name']) . '</small>';
+                                                    $facilNames[] = '<small>' . htmlspecialchars(displayName($facil)) . '</small>';
                                                 }
                                                 echo implode('<br>', $facilNames);
                                             } else {
-                                                echo '<span class="text-body-secondary">TBD</span>';
+                                                echo '<form method="post" class="d-inline">';
+                                                echo csrfField();
+                                                echo '<input type="hidden" name="action" value="claim_facilitator">';
+                                                echo '<input type="hidden" name="class_id" value="' . htmlspecialchars($class['ClassID']) . '">';
+                                                echo '<input type="hidden" name="tab" value="' . htmlspecialchars($tab) . '">';
+                                                echo '<button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2">Claim</button>';
+                                                echo '</form>';
                                             }
                                             ?>
                                         </td>

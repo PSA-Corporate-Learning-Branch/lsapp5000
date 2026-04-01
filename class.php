@@ -159,22 +159,38 @@ if (!$class) {
     exit;
 }
 
-// Get facilitators for this class
-$facilStmt = $db->prepare("
-    SELECT
-        p.Name,
-        p.Email,
-        p.Phone,
-        p.Title,
-        cp.Role
-    FROM courses_people cp
-    JOIN people p ON cp.IDIR = p.IDIR
-    WHERE cp.CourseID = :courseId
-    AND cp.Role IN ('Facilitator', 'Instructor', 'Lead')
-    ORDER BY cp.Role, p.Name
-");
-$facilStmt->execute([':courseId' => $class['CourseID']]);
-$facilitators = $facilStmt->fetchAll();
+// Get facilitators — the Facilitating field can contain space-separated IDIRs
+$facilitatorPeople = [];
+if (!empty($class['Facilitating'])) {
+    $facilIdirs = preg_split('/[\s,]+/', trim($class['Facilitating']));
+    $facilIdirs = array_filter($facilIdirs);
+    if (!empty($facilIdirs)) {
+        $fpPlaceholders = implode(',', array_fill(0, count($facilIdirs), '?'));
+        $fpStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, Email, profile_image FROM people WHERE IDIR IN ($fpPlaceholders)");
+        $fpStmt->execute($facilIdirs);
+        $facilitatorPeople = $fpStmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
+$assignedPerson = null;
+if (!empty($class['Assigned']) && $class['Assigned'] !== 'Unassigned') {
+    $apStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, Email, profile_image FROM people WHERE IDIR = ?");
+    $apStmt->execute([$class['Assigned']]);
+    $assignedPerson = $apStmt->fetch(PDO::FETCH_ASSOC);
+}
+
+// Other sessions with the same item code
+$otherSessions = [];
+if (!empty($class['ItemCode'])) {
+    $otherStmt = $db->prepare("
+        SELECT cl.ClassID, cl.StartDate, cl.EndDate, cl.Status, v.VenueName, v.City
+        FROM classes cl
+        LEFT JOIN venues v ON cl.VenueID = v.VenueID
+        WHERE cl.ItemCode = :itemCode AND cl.ClassID != :classId
+        ORDER BY cl.StartDate DESC
+    ");
+    $otherStmt->execute([':itemCode' => $class['ItemCode'], ':classId' => $classId]);
+    $otherSessions = $otherStmt->fetchAll();
+}
 
 // Get class changes/notes
 $changesStmt = $db->prepare("
@@ -247,6 +263,69 @@ include 'includes/header.php';
                     </div>
                 </div>
 
+                <!-- Class Details -->
+                <div class="small mb-3">
+                    <table class="table table-sm table-borderless mb-0">
+                        <tbody>
+                            <?php if ($class['Status']) : ?>
+                            <tr>
+                                <td class="text-body-secondary ps-0">Status</td>
+                                <td class="text-end pe-0"><span class="badge bg-<?= $statusColour ?>"><?= htmlspecialchars($class['Status']) ?></span></td>
+                            </tr>
+                            <?php endif; ?>
+                            <?php if ($class['ItemCode']) : ?>
+                            <tr>
+                                <td class="text-body-secondary ps-0">Item Code</td>
+                                <td class="text-end pe-0">
+                                    <code><?= htmlspecialchars($class['ItemCode']) ?></code>
+                                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($class['ItemCode']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                                </td>
+                            </tr>
+                            <?php endif; ?>
+                            <tr>
+                                <td class="text-body-secondary ps-0">Delivery</td>
+                                <td class="text-end pe-0"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'N/A') ?></td>
+                            </tr>
+                            <tr>
+                                <td class="text-body-secondary ps-0">Duration</td>
+                                <td class="text-end pe-0"><?= htmlspecialchars($class['CourseDays'] ?? $class['ClassDays'] ?? 'N/A') ?> day(s)</td>
+                            </tr>
+                            <tr>
+                                <td class="text-body-secondary ps-0">Time</td>
+                                <td class="text-end pe-0"><?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?></td>
+                            </tr>
+                            <?php if ($class['Dedicated'] === 'Dedicated') : ?>
+                            <tr>
+                                <td class="text-body-secondary ps-0">Type</td>
+                                <td class="text-end pe-0"><span class="badge bg-warning text-dark">Dedicated</span></td>
+                            </tr>
+                            <?php endif; ?>
+                            <?php if (!empty($class['Requested'])) : ?>
+                            <tr>
+                                <td class="text-body-secondary ps-0">Requested</td>
+                                <td class="text-end pe-0">
+                                    <?= date('M j, Y', strtotime($class['Requested'])) ?>
+                                    <?php if (!empty($class['RequestedBy'])) : ?>
+                                        <br><a href="person.php?id=<?= urlencode($class['RequestedBy']) ?>" class="text-body-secondary text-decoration-none"><?= htmlspecialchars($class['RequestedBy']) ?></a>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                            <?php endif; ?>
+                            <?php if (!empty($class['Modified'])) : ?>
+                            <tr>
+                                <td class="text-body-secondary ps-0">Modified</td>
+                                <td class="text-end pe-0">
+                                    <?= date('M j, Y', strtotime($class['Modified'])) ?>
+                                    <?php if (!empty($class['ModifiedBy'])) : ?>
+                                        <br><a href="person.php?id=<?= urlencode($class['ModifiedBy']) ?>" class="text-body-secondary text-decoration-none"><?= htmlspecialchars($class['ModifiedBy']) ?></a>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+
                 <!-- Service Requests -->
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Service Requests
                     <?php if (count($pendingChanges) > 0) : ?>
@@ -254,45 +333,78 @@ include 'includes/header.php';
                     <?php endif; ?>
                 </h2>
 
+                <?php
+                $isActiveClass = $class['Status'] === 'Active';
+                $isRequestedClass = $class['Status'] === 'Requested';
+                ?>
                 <?php if ($class['Status'] !== 'Inactive') : ?>
-                <details class="mb-2">
+                <details class="mb-2" id="sr-form-details">
                     <summary class="btn btn-sm btn-outline-success w-100">New service request</summary>
                     <div class="p-2 mt-2 border rounded">
-                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                        <p class="small text-body-secondary mb-2">What would you like to change?</p>
+                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>" id="sr-form">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                             <input type="hidden" name="action" value="create_sr">
 
                             <fieldset class="mb-2">
                                 <legend class="visually-hidden">Request type</legend>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="RequestType" id="sr-cancel" value="Cancel" required>
-                                    <label class="form-check-label small" for="sr-cancel">Cancel</label>
+                                <div class="form-check">
+                                    <input class="form-check-input sr-type-radio" type="radio" name="RequestType" id="sr-cancel" value="Cancel">
+                                    <label class="form-check-label small" for="sr-cancel">Cancellation</label>
                                 </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="RequestType" id="sr-date" value="Date">
-                                    <label class="form-check-label small" for="sr-date">Date</label>
+                                <div class="form-check">
+                                    <input class="form-check-input sr-type-radio" type="radio" name="RequestType" id="sr-date" value="Date">
+                                    <label class="form-check-label small" for="sr-date">Date change</label>
                                 </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="RequestType" id="sr-venue" value="Venue">
-                                    <label class="form-check-label small" for="sr-venue">Venue</label>
+                                <div class="form-check">
+                                    <input class="form-check-input sr-type-radio" type="radio" name="RequestType" id="sr-venue" value="Venue">
+                                    <label class="form-check-label small" for="sr-venue">Venue change</label>
                                 </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="RequestType" id="sr-other" value="Other">
+                                <div class="form-check">
+                                    <input class="form-check-input sr-type-radio" type="radio" name="RequestType" id="sr-other" value="Other">
                                     <label class="form-check-label small" for="sr-other">Other</label>
                                 </div>
                             </fieldset>
 
-                            <div class="mb-2">
-                                <label for="sr-request" class="form-label visually-hidden">Details</label>
-                                <textarea name="Request" id="sr-request" class="form-control form-control-sm" rows="3" required placeholder="Describe the change needed"></textarea>
+                            <div class="sr-guidance alert alert-warning-subtle small py-2 mb-2" id="sr-guidance-cancel" style="display:none;">
+                                Please state the reason for the cancellation.
+                            </div>
+                            <div class="sr-guidance alert alert-warning-subtle small py-2 mb-2" id="sr-guidance-date" style="display:none;">
+                                <?php if ($isActiveClass) : ?>
+                                    After a class has been processed into ELM (is Active with an ITEM code), changing a start date requires cancelling the class and submitting a new service request for the new date.
+                                <?php else : ?>
+                                    Please provide the new preferred date. If the class is already Active, a cancellation and new request will be needed instead.
+                                <?php endif; ?>
+                            </div>
+                            <div class="sr-guidance alert alert-warning-subtle small py-2 mb-2" id="sr-guidance-venue" style="display:none;">
+                                We can change a venue within a city. If you need to change the city, please submit a cancellation request along with a new service request.
                             </div>
 
-                            <div class="mb-2">
-                                <label for="sr-scheduled" class="form-label small">Do not action until</label>
-                                <input type="date" name="Scheduled" id="sr-scheduled" class="form-control form-control-sm">
+                            <div id="sr-fields" style="display:none;">
+                                <div class="mb-2">
+                                    <label for="sr-request" class="form-label visually-hidden">Details</label>
+                                    <textarea name="Request" id="sr-request" class="form-control form-control-sm" rows="3" placeholder="Describe the change needed"></textarea>
+                                </div>
+
+                                <div class="mb-2">
+                                    <label for="sr-scheduled" class="form-label small">Do not action until</label>
+                                    <input type="date" name="Scheduled" id="sr-scheduled" class="form-control form-control-sm">
+                                    <div class="form-text small">Leave blank for ASAP</div>
+                                </div>
+
+                                <button type="submit" class="btn btn-sm btn-success w-100" id="sr-submit">Submit Request</button>
                             </div>
 
-                            <button type="submit" class="btn btn-sm btn-success w-100">Submit</button>
+                            <noscript>
+                                <div class="mb-2 mt-2">
+                                    <textarea name="Request" class="form-control form-control-sm" rows="3" required placeholder="Describe the change needed"></textarea>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small">Do not action until</label>
+                                    <input type="date" name="Scheduled" class="form-control form-control-sm">
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-success w-100">Submit</button>
+                            </noscript>
                         </form>
                     </div>
                 </details>
@@ -389,48 +501,48 @@ include 'includes/header.php';
                     <ol class="breadcrumb mb-0 small">
                         <li class="breadcrumb-item"><a href="classes.php" class="text-decoration-none">Classes</a></li>
                         <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none"><?= htmlspecialchars($class['CourseShort'] ?: $class['CourseName']) ?></a></li>
-                        <li class="breadcrumb-item active" aria-current="page">Detail</li>
+                        <li class="breadcrumb-item active" aria-current="page">Class offering detail</li>
                     </ol>
                 </nav>
-
-                <div class="d-flex justify-content-between align-items-start mb-1">
+                <div class="d-flex justify-content-between align-items-start mb-3">
                     <h1 class="h4 mb-0"><?= htmlspecialchars($class['CourseName']) ?></h1>
-                    <?php if (isSuperUser()) : ?>
+                    <?php if (isAdmin()) : ?>
                         <a href="<?= APP_BASE_PATH ?>/class_edit.php?id=<?= urlencode($classId) ?>" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-pencil"></i> Edit Class
+Edit Class
                         </a>
                     <?php endif; ?>
                 </div>
-                <div class="mb-3">
-                    <span class="badge bg-<?= $statusColour ?>"><?= htmlspecialchars($class['Status'] ?? 'N/A') ?></span>
-                    <?php if ($class['Dedicated'] === 'Dedicated') : ?>
-                        <span class="badge bg-warning text-dark">Dedicated</span>
-                    <?php endif; ?>
-                    <?php if ($class['ItemCode']) : ?>
-                        <span class="badge bg-secondary-subtle text-body-emphasis border"><?= htmlspecialchars($class['ItemCode']) ?></span>
-                    <?php endif; ?>
-                </div>
 
-                <div class="mb-4">
-                    <h2 class="h5 mb-1">
-                        <?= $class['StartDate'] ? date('D M j, Y', strtotime($class['StartDate'])) : 'TBD' ?>
-                        <?php if ($class['EndDate'] && $class['EndDate'] !== $class['StartDate']) : ?>
-                            &ndash; <?= date('D M j, Y', strtotime($class['EndDate'])) ?>
-                            <?php endif; ?>
-                        </h2>
-                        <div class="text-body-secondary">
-                            <?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?>
-                            &bull; <?= htmlspecialchars($class['CourseDays'] ?? $class['ClassDays'] ?? 'N/A') ?> day(s)
-                            &bull; <?= htmlspecialchars($class['DeliveryMethod'] ?? 'N/A') ?>
+                <div class="card mb-4 border-primary-subtle">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center gap-4">
+                            <div class="text-primary" style="font-size: 3rem;">
+                                <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                            </div>
+                            <div>
+                                <div class="text-body-secondary text-uppercase fw-semibold mb-1"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'Class') ?> offering on</div>
+                                <h2 class="h4 mb-1">
+                                    <?= $class['StartDate'] ? date('l, F j, Y', strtotime($class['StartDate'])) : 'TBD' ?>
+                                </h2>
+                                <?php if ($class['EndDate'] && $class['EndDate'] !== $class['StartDate']) : ?>
+                                    <div class="text-body-secondary mb-1">through <?= date('l, F j, Y', strtotime($class['EndDate'])) ?></div>
+                                <?php endif; ?>
+                                <div class="fs-6 mt-2">
+                                    <?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?>
+                                </div>
+                                <?php if ($class['WebinarLink']) : ?>
+                                <div class="mt-3">
+                                    <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                                        <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Join Webinar
+                                    </a>
+                                    <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($class['WebinarLink']) ?>" aria-label="Copy webinar link">
+                                        <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy Link
+                                    </button>
+                                </div>
+                                <?php endif; ?>
+                            </div>
                         </div>
-                        <?php if ($class['WebinarLink']) : ?>
-                        <div>
-                            <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank"
-                                class="btn btn-outline-primary">
-                                Join Webinar
-                            </a>
-                        </div>
-                    <?php endif; ?>
+                    </div>
                 </div>
 
                 <?php if ($class['VenueName']) : ?>
@@ -457,26 +569,91 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
 
+                <?php if (!empty($facilitatorPeople) || $assignedPerson) : ?>
+                <div class="row g-3 mb-4">
+                    <?php if (!empty($facilitatorPeople)) : ?>
+                    <div class="<?= $assignedPerson ? 'col-md-6' : 'col' ?>">
+                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Facilitator<?= count($facilitatorPeople) > 1 ? 's' : '' ?></div>
+                            <?php foreach ($facilitatorPeople as $fp) : ?>
+                            <div class="d-flex align-items-center gap-3 <?= count($facilitatorPeople) > 1 ? 'mb-3' : '' ?>">
+                                <?php if (!empty($fp['profile_image'])) : ?>
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($fp['IDIR']) ?>" alt="" class="rounded-circle" width="44" height="44" style="object-fit: cover;">
+                                <?php else : ?>
+                                    <?= profilePlaceholder(displayName($fp), 44) ?>
+                                <?php endif; ?>
+                                <div>
+                                    <a href="person.php?id=<?= urlencode($fp['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($fp)) ?></a>
+                                    <?php if ($fp['Title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($fp['Title']) ?></div>
+                                    <?php endif; ?>
+                                    <?php if ($fp['Email']) : ?>
+                                        <div class="small"><a href="mailto:<?= htmlspecialchars($fp['Email']) ?>" class="text-body-secondary text-decoration-none"><?= htmlspecialchars($fp['Email']) ?></a></div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                    <?php if ($assignedPerson) : ?>
+                    <div class="<?= !empty($facilitatorPeople) ? 'col-md-6' : 'col' ?>">
+                        <div class="p-3 bg-body-tertiary-subtle rounded h-100">
+                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned To</div>
+                            <div class="d-flex align-items-center gap-3">
+                                <?php if (!empty($assignedPerson['profile_image'])) : ?>
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($assignedPerson['IDIR']) ?>" alt="" class="rounded-circle" width="44" height="44" style="object-fit: cover;">
+                                <?php else : ?>
+                                    <?= profilePlaceholder(displayName($assignedPerson), 44) ?>
+                                <?php endif; ?>
+                                <div>
+                                    <a href="person.php?id=<?= urlencode($assignedPerson['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($assignedPerson)) ?></a>
+                                    <?php if ($assignedPerson['Title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($assignedPerson['Title']) ?></div>
+                                    <?php endif; ?>
+                                    <?php if ($assignedPerson['Email']) : ?>
+                                        <div class="small"><a href="mailto:<?= htmlspecialchars($assignedPerson['Email']) ?>" class="text-body-secondary text-decoration-none"><?= htmlspecialchars($assignedPerson['Email']) ?></a></div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
+
+                <?php if (!empty($otherSessions)) : ?>
+                <div class="mb-4">
+                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Other Sessions <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($otherSessions) ?></span></h2>
+                    <div class="list-group list-group-flush small">
+                        <?php foreach ($otherSessions as $other) :
+                            $otherStatusColor = match ($other['Status']) {
+                                'Active' => 'success',
+                                'Cancelled', 'Inactive' => 'danger',
+                                'Closed' => 'secondary',
+                                default => 'warning',
+                            };
+                            ?>
+                        <a href="class.php?id=<?= urlencode($other['ClassID']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
+                            <div>
+                                <?= $other['StartDate'] ? date('M j, Y', strtotime($other['StartDate'])) : 'TBD' ?>
+                                <?php if ($other['VenueName'] || $other['City']) : ?>
+                                    <span class="text-body-secondary">— <?= htmlspecialchars($other['City'] ?: $other['VenueName']) ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['Status']) ?></span>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
                 <?php if ($flashMessage) : ?>
                 <div class="alert alert-<?= htmlspecialchars($flashType) ?> mb-3" role="alert">
                     <?= htmlspecialchars($flashMessage) ?>
                 </div>
                 <?php endif; ?>
 
-                <?php if (count($facilitators) > 0) : ?>
-                <div class="p-3 bg-body-tertiary-subtle rounded mb-3">
-                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Facilitators</h2>
-                    <?php foreach ($facilitators as $facilitator) : ?>
-                    <div class="mb-2">
-                        <strong><?= htmlspecialchars($facilitator['Name']) ?></strong>
-                        <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($facilitator['Role']) ?></span>
-                        <?php if ($facilitator['Email']) : ?>
-                        <br><small><a href="mailto:<?= htmlspecialchars($facilitator['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($facilitator['Email']) ?></a></small>
-                        <?php endif; ?>
-                    </div>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
                 </div>
 
                 <div class="col-md-4">
@@ -543,5 +720,51 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
+<script>
+(function () {
+    var form = document.getElementById('sr-form');
+    if (!form) return;
+
+    var radios = form.querySelectorAll('.sr-type-radio');
+    var fields = document.getElementById('sr-fields');
+    var guidances = form.querySelectorAll('.sr-guidance');
+    var isActive = <?= $isActiveClass ? 'true' : 'false' ?>;
+
+    // Hide the noscript fallback fields (they only show when JS is off)
+    var noscript = form.querySelector('noscript');
+
+    radios.forEach(function (radio) {
+        radio.addEventListener('change', function () {
+            // Hide all guidance
+            guidances.forEach(function (g) { g.style.display = 'none'; });
+
+            var type = this.value;
+
+            // Show relevant guidance
+            var guidance = document.getElementById('sr-guidance-' + type.toLowerCase());
+            if (guidance) guidance.style.display = 'block';
+
+            // For date changes on active classes, don't show the submit — they need to cancel instead
+            if (type === 'Date' && isActive) {
+                fields.style.display = 'none';
+            } else {
+                fields.style.display = 'block';
+            }
+        });
+    });
+})();
+</script>
+<script>
+document.querySelectorAll('.copy-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var text = this.getAttribute('data-copy');
+        navigator.clipboard.writeText(text).then(function () {
+            var icon = btn.querySelector('i');
+            icon.className = 'bi bi-check2';
+            setTimeout(function () { icon.className = 'bi bi-clipboard'; }, 1500);
+        });
+    });
+});
+</script>
 <?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>

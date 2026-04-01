@@ -1,441 +1,580 @@
 <?php
+
+/**
+ * Course Request — Step-by-Step Wizard
+ *
+ * 7-step server-side wizard using POST-redirect-GET pattern.
+ * Data persists in $_SESSION['course_request_draft'] between steps.
+ *
+ * Steps:
+ *   1. Name         — course name and short name
+ *   2. Taxonomies   — topic, audience, delivery method, platform, partner
+ *   3. Details      — enrollment, duration, times, keywords
+ *   4. Content      — description, abstract, prerequisites
+ *   5. Team         — course team member assignments
+ *   6. Notes        — additional notes about the request
+ *   7. Review       — summary and submit with notifications
+ */
+
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/Parsedown.php';
 
-// Require authentication to submit course requests
 requireAuth();
 
-$success = false;
-$errors = [];
+$base = APP_BASE_PATH;
+$parsedown = new Parsedown();
+$parsedown->setSafeMode(true);
+$currentUserIdir = getAuthenticatedUser();
 
-// Handle form submission
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Verify CSRF token
-    requireCSRFToken();
-    // Get form data
-    $courseName = sanitizeText($_POST['course_name'] ?? '');
-    $courseShort = sanitizeText($_POST['course_short'] ?? '');
-    $courseDescription = sanitizeText($_POST['course_description'] ?? '');
-    $courseAbstract = sanitizeText($_POST['course_abstract'] ?? '');
-    $topicId = $_POST['topic_id'] ?? '';
-    $audienceId = $_POST['audience_id'] ?? '';
-    $deliveryMethodId = $_POST['delivery_method_id'] ?? '';
-    $prerequisites = sanitizeText($_POST['prerequisites'] ?? '');
-    $keywords = sanitizeText($_POST['keywords'] ?? '');
-    $requestedBy = sanitizeText($_POST['requested_by'] ?? '');
-    $courseStewardId = $_POST['course_steward_id'] ?? '';
-    $developerId = $_POST['developer_id'] ?? '';
-    $minEnroll = (int)($_POST['min_enroll'] ?? 0);
-    $maxEnroll = (int)($_POST['max_enroll'] ?? 0);
-    $classDays = (int)($_POST['class_days'] ?? 1);
-    $startTime = trim($_POST['start_time'] ?? '');
-    $endTime = trim($_POST['end_time'] ?? '');
-    $notes = sanitizeText($_POST['notes'] ?? '');
-    $platformId = $_POST['platform_id'] ?? '';
-    $partnerId = $_POST['partner_id'] ?? '';
-
-    // Validation
-    if (empty($courseName)) {
-        $errors[] = 'Course name is required';
-    }
-    if (empty($courseShort)) {
-        $errors[] = 'Course short name is required';
-    }
-    if (empty($courseDescription)) {
-        $errors[] = 'Course description is required';
-    }
-    if (empty($topicId)) {
-        $errors[] = 'Topic is required';
-    }
-    if (empty($audienceId)) {
-        $errors[] = 'Target audience is required';
-    }
-    if (empty($deliveryMethodId)) {
-        $errors[] = 'Delivery method is required';
-    }
-    if (empty($requestedBy)) {
-        $errors[] = 'Requested by is required';
-    }
-    if ($minEnroll <= 0) {
-        $errors[] = 'Minimum enrollment must be greater than 0';
-    }
-    if ($maxEnroll <= 0) {
-        $errors[] = 'Maximum enrollment must be greater than 0';
-    }
-    if ($maxEnroll < $minEnroll) {
-        $errors[] = 'Maximum enrollment must be greater than or equal to minimum enrollment';
-    }
-
-    // If no errors, create the course request
-    if (empty($errors)) {
-        try {
-            $db->beginTransaction();
-
-            // Generate unique CourseID
-            $courseId = date('YmdHis') . rand(100, 999);
-
-            // Insert new course with "Requested" status
-            $stmt = $db->prepare("
-                INSERT INTO courses (
-                    CourseID, Status, CourseName, CourseShort, CourseDescription, CourseAbstract,
-                    topic_id, audience_id, delivery_method_id, Prerequisites, Keywords,
-                    RequestedBy, MinEnroll, MaxEnroll, ClassDays,
-                    StartTime, EndTime, Requested, CourseNotes, Platform, LearningHubPartner
-                ) VALUES (
-                    :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
-                    :topic_id, :audience_id, :delivery_method_id, :prerequisites, :keywords,
-                    :requested_by, :min_enroll, :max_enroll, :class_days,
-                    :start_time, :end_time, datetime('now'), :course_notes, :platform_id, :partner_id
-                )
-            ");
-
-            $stmt->execute([
-                ':course_id' => $courseId,
-                ':course_name' => $courseName,
-                ':course_short' => $courseShort,
-                ':course_description' => $courseDescription,
-                ':course_abstract' => $courseAbstract,
-                ':topic_id' => $topicId,
-                ':audience_id' => $audienceId,
-                ':delivery_method_id' => $deliveryMethodId,
-                ':prerequisites' => $prerequisites ?: null,
-                ':keywords' => $keywords ?: null,
-                ':requested_by' => $requestedBy,
-                ':min_enroll' => $minEnroll,
-                ':max_enroll' => $maxEnroll,
-                ':class_days' => $classDays,
-                ':start_time' => $startTime ?: null,
-                ':end_time' => $endTime ?: null,
-                ':course_notes' => $notes ?: null,
-                ':platform_id' => $platformId ?: null,
-                ':partner_id' => $partnerId ?: null
-            ]);
-
-            // Add course steward if selected
-            if (!empty($courseStewardId)) {
-                $stewardStmt = $db->prepare("
-                    INSERT INTO courses_people (CourseID, Role, IDIR, Date) 
-                    VALUES (:course_id, 'Course Steward', :idir, date('now'))
-                ");
-                $stewardStmt->execute([
-                    ':course_id' => $courseId,
-                    ':idir' => $courseStewardId
-                ]);
-            }
-
-            // Add developer if selected
-            if (!empty($developerId)) {
-                $devStmt = $db->prepare("
-                    INSERT INTO courses_people (CourseID, Role, IDIR, Date) 
-                    VALUES (:course_id, 'Developer', :idir, date('now'))
-                ");
-                $devStmt->execute([
-                    ':course_id' => $courseId,
-                    ':idir' => $developerId
-                ]);
-            }
-
-            $db->commit();
-            $success = true;
-
-            // Clear form data on success
-            $_POST = [];
-        } catch (PDOException $e) {
-            $db->rollBack();
-            $errors[] = 'Error creating course request: ' . $e->getMessage();
-        }
-    }
+// Cancel handler
+if (($_GET['action'] ?? '') === 'cancel') {
+    unset($_SESSION['course_request_draft']);
+    header('Location: ' . $base . '/courses.php');
+    exit;
 }
 
-// Get lookup data for dropdowns
-$topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetchAll();
-$audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll();
-$deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll();
-$people = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll();
-$platforms = $db->query("SELECT * FROM platforms ORDER BY name")->fetchAll();
-$partners = $db->query("SELECT * FROM partners ORDER BY name")->fetchAll();
+// Step definitions
+$steps = [
+    1 => 'Name',
+    2 => 'Taxonomies',
+    3 => 'Details',
+    4 => 'Content',
+    5 => 'Team',
+    6 => 'Notes',
+    7 => 'Review',
+];
 
-$page_title = 'Request a Course';
+// Initialize draft
+$draft = $_SESSION['course_request_draft'] ?? [];
+if (empty($draft)) {
+    $draft = [];
+    $_SESSION['course_request_draft'] = $draft;
+}
+
+// Lookup data
+$topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
+$audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
+$deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
+$platforms = $db->query("SELECT * FROM platforms ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+$partners = $db->query("SELECT * FROM partners ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+$people = $db->query("SELECT IDIR, Name, preferred_name, last_name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);
+$predefinedRoles = [];
+try {
+    $predefinedRoles = $db->query("SELECT * FROM course_team_roles ORDER BY sort_order, name")->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    // Table may not exist
+}
+
+// POST handler — save step data, redirect to next
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCSRFToken();
+    $currentStep = (int)($_POST['current_step'] ?? 1);
+
+    switch ($currentStep) {
+        case 1:
+            $draft['course_name'] = sanitizeText($_POST['course_name'] ?? '');
+            $draft['course_short'] = sanitizeText($_POST['course_short'] ?? '');
+            if (empty($draft['course_name'])) {
+                $_SESSION['error'] = 'Course name is required.';
+                header('Location: course_request.php?step=1');
+                exit;
+            }
+            if (empty($draft['course_short'])) {
+                $_SESSION['error'] = 'Short name is required.';
+                header('Location: course_request.php?step=1');
+                exit;
+            }
+            break;
+
+        case 2:
+            $draft['topic_id'] = $_POST['topic_id'] ?? '';
+            $draft['audience_id'] = $_POST['audience_id'] ?? '';
+            $draft['delivery_method_id'] = $_POST['delivery_method_id'] ?? '';
+            $draft['platform_id'] = $_POST['platform_id'] ?? '';
+            $draft['partner_id'] = $_POST['partner_id'] ?? '';
+            if (empty($draft['topic_id']) || empty($draft['audience_id']) || empty($draft['delivery_method_id'])) {
+                $_SESSION['error'] = 'Topic, audience, and delivery method are required.';
+                header('Location: course_request.php?step=2');
+                exit;
+            }
+            break;
+
+        case 3:
+            $draft['keywords'] = sanitizeText($_POST['keywords'] ?? '');
+            $draft['min_enroll'] = (int)($_POST['min_enroll'] ?? 0);
+            $draft['max_enroll'] = (int)($_POST['max_enroll'] ?? 0);
+            $draft['class_days'] = (int)($_POST['class_days'] ?? 0);
+            $draft['start_time'] = trim($_POST['start_time'] ?? '');
+            $draft['end_time'] = trim($_POST['end_time'] ?? '');
+            break;
+
+        case 4:
+            $draft['course_description'] = sanitizeText($_POST['course_description'] ?? '');
+            $draft['course_abstract'] = sanitizeText($_POST['course_abstract'] ?? '');
+            if (empty($draft['course_description'])) {
+                $_SESSION['error'] = 'Course description is required.';
+                header('Location: course_request.php?step=4');
+                exit;
+            }
+            break;
+
+        case 5:
+            $draft['team_members'] = $_POST['team_members'] ?? [];
+            $draft['team_roles'] = $_POST['team_roles'] ?? [];
+            break;
+
+        case 6:
+            $draft['notes'] = sanitizeText($_POST['notes'] ?? '');
+            break;
+
+        case 7:
+            // Submit
+            try {
+                $db->beginTransaction();
+                $courseId = date('YmdHis') . rand(100, 999);
+
+                $stmt = $db->prepare("
+                    INSERT INTO courses (
+                        CourseID, Status, CourseName, CourseShort, CourseDescription, CourseAbstract,
+                        topic_id, audience_id, delivery_method_id, Prerequisites, Keywords,
+                        RequestedBy, MinEnroll, MaxEnroll, ClassDays,
+                        StartTime, EndTime, Requested, CourseNotes, Platform, LearningHubPartner
+                    ) VALUES (
+                        :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
+                        :topic_id, :audience_id, :delivery_method_id, :prerequisites, :keywords,
+                        :requested_by, :min_enroll, :max_enroll, :class_days,
+                        :start_time, :end_time, datetime('now'), :course_notes, :platform_id, :partner_id
+                    )
+                ");
+                $stmt->execute([
+                    ':course_id' => $courseId,
+                    ':course_name' => $draft['course_name'],
+                    ':course_short' => $draft['course_short'],
+                    ':course_description' => $draft['course_description'] ?? '',
+                    ':course_abstract' => $draft['course_abstract'] ?? '',
+                    ':topic_id' => $draft['topic_id'] ?? null,
+                    ':audience_id' => $draft['audience_id'] ?? null,
+                    ':delivery_method_id' => $draft['delivery_method_id'] ?? null,
+                    ':prerequisites' => null,
+                    ':keywords' => $draft['keywords'] ?? null,
+                    ':requested_by' => $currentUserIdir,
+                    ':min_enroll' => $draft['min_enroll'] ?? 5,
+                    ':max_enroll' => $draft['max_enroll'] ?? 20,
+                    ':class_days' => $draft['class_days'] ?? 1,
+                    ':start_time' => $draft['start_time'] ?? null,
+                    ':end_time' => $draft['end_time'] ?? null,
+                    ':course_notes' => $draft['notes'] ?? null,
+                    ':platform_id' => $draft['platform_id'] ?? null,
+                    ':partner_id' => $draft['partner_id'] ?? null,
+                ]);
+
+                // Team members
+                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, Role, IDIR, Date) VALUES (?, ?, ?, date('now'))");
+                foreach ($draft['team_members'] ?? [] as $i => $idir) {
+                    $role = $draft['team_roles'][$i] ?? '';
+                    if ($idir && $role) {
+                        $teamStmt->execute([$courseId, $role, $idir]);
+                    }
+                }
+
+                $db->commit();
+
+                // Trigger notification
+                require_once __DIR__ . '/includes/email_service.php';
+                if (function_exists('triggerEmailEvent')) {
+                    $submitterEmail = $db->prepare("SELECT Email FROM people WHERE IDIR = ?");
+                    $submitterEmail->execute([$currentUserIdir]);
+
+                    // Collect team member emails
+                    $teamEmails = [];
+                    foreach ($draft['team_members'] ?? [] as $i => $idir) {
+                        if ($idir && ($draft['team_roles'][$i] ?? '')) {
+                            $teStmt = $db->prepare("SELECT Email FROM people WHERE IDIR = ? AND Email IS NOT NULL AND Email != ''");
+                            $teStmt->execute([$idir]);
+                            $te = $teStmt->fetchColumn();
+                            if ($te) {
+                                $teamEmails[] = $te;
+                            }
+                        }
+                    }
+
+                    $context = [
+                        'course_name' => $draft['course_name'],
+                        'course_id' => $courseId,
+                        'requested_by' => $currentUserIdir,
+                        'course_url' => $base . '/course.php?id=' . urlencode($courseId),
+                        'submitter_email' => $submitterEmail->fetchColumn() ?: '',
+                    ];
+
+                    // Confirmation to requester + notification to New Course Process function
+                    triggerEmailEvent('course.requested', $context);
+
+                    // Notification to team members
+                    if (!empty($teamEmails)) {
+                        triggerEmailEvent('course.requested.team', $context, $teamEmails);
+                    }
+                }
+
+                unset($_SESSION['course_request_draft']);
+                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId));
+                exit;
+            } catch (PDOException $e) {
+                $db->rollBack();
+                $_SESSION['error'] = 'Error creating course request: ' . $e->getMessage();
+                header('Location: course_request.php?step=7');
+                exit;
+            }
+    }
+
+    $_SESSION['course_request_draft'] = $draft;
+    $nextStep = min($currentStep + 1, count($steps));
+    header('Location: course_request.php?step=' . $nextStep);
+    exit;
+}
+
+// Current step
+$step = max(1, min((int)($_GET['step'] ?? 1), count($steps)));
+$error = $_SESSION['error'] ?? '';
+unset($_SESSION['error']);
+
+// Lookup helpers for review step
+function lookupName(array $list, $id, string $field = 'name'): string
+{
+    foreach ($list as $item) {
+        if (($item['id'] ?? '') == $id) {
+            return $item[$field] ?? '';
+        }
+    }
+    return '';
+}
+
+$page_title = 'Request a Course — ' . $steps[$step];
 include 'includes/header.php';
 ?>
-    
-    <div class="container-fluid">
-        <div class="row justify-content-center">
-            <div class="col-lg-8">
-                <!-- Header -->
-                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                    <h1 class="mb-3">Request a Course</h1>
-                    <p class="text-body-secondary mb-0">Submit a request for a new course to be developed and added to the catalog.</p>
+
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="<?= $base ?>/courses.php">Courses</a></li>
+                    <li class="breadcrumb-item active">Request a Course</li>
+                </ol>
+            </nav>
+
+            <h1 class="h4 mb-3">Request a Course</h1>
+
+            <link href="<?= $base ?>/assets/css/stepper.css" rel="stylesheet">
+            <nav aria-label="Wizard progress" class="stepper mb-4">
+                <div class="stepper-mobile-label">Step <?= $step ?> of <?= count($steps) ?>: <?= htmlspecialchars($steps[$step]) ?></div>
+                <ol class="stepper-list">
+                    <?php foreach ($steps as $num => $label) : ?>
+                    <li class="stepper-step <?= $num < $step ? 'completed' : '' ?> <?= $num === $step ? 'active' : '' ?>">
+                        <span class="stepper-circle" aria-hidden="true"><?= $num < $step ? '&#10003;' : $num ?></span>
+                        <span class="stepper-label"><?= htmlspecialchars($label) ?></span>
+                    </li>
+                    <?php endforeach; ?>
+                </ol>
+            </nav>
+
+            <?php if ($error) : ?>
+            <div class="alert alert-danger" role="alert"><?= htmlspecialchars($error) ?></div>
+            <?php endif; ?>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Step <?= $step ?>: <?= $steps[$step] ?></h2>
                 </div>
-                
-                <?php if ($success) : ?>
-                <div class="alert alert-success d-flex align-items-center mb-4" role="alert">
-                    <div>
-                        <strong>Success!</strong> Your course request has been submitted and will be reviewed by the course development team.
-                        <br><a href="requested_courses.php" class="alert-link">View all requested courses</a>
-                    </div>
-                </div>
-                <?php endif; ?>
-                
-                <?php if (!empty($errors)) : ?>
-                <div class="alert alert-danger mb-4" role="alert">
-                    <strong>Please correct the following errors:</strong>
-                    <ul class="mb-0 mt-2">
-                        <?php foreach ($errors as $error) : ?>
-                            <li><?= htmlspecialchars($error) ?></li>
+                <div class="card-body">
+
+            <?php if ($step === 1) : ?>
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="current_step" value="1">
+                        <div class="mb-3">
+                            <label for="course_name" class="form-label">Course Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="course_name" name="course_name" value="<?= htmlspecialchars($draft['course_name'] ?? '') ?>" required>
+                            <div class="form-text">Full course title as it will appear in the catalog</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="course_short" class="form-label">Short Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="course_short" name="course_short" value="<?= htmlspecialchars($draft['course_short'] ?? '') ?>" required>
+                            <div class="form-text">Abbreviated name or acronym</div>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <a href="course_request.php?action=cancel" class="btn btn-outline-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Next: Taxonomies <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                        </div>
+                    </form>
+
+            <?php elseif ($step === 2) : ?>
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="current_step" value="2">
+                        <div class="mb-3">
+                            <label for="topic_id" class="form-label">Topic <span class="text-danger">*</span></label>
+                            <select class="form-select" id="topic_id" name="topic_id" required>
+                                <option value="">Select a topic...</option>
+                                <?php foreach ($topics as $t) : ?>
+                                <option value="<?= $t['id'] ?>" <?= ($draft['topic_id'] ?? '') == $t['id'] ? 'selected' : '' ?>><?= htmlspecialchars($t['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="audience_id" class="form-label">Audience <span class="text-danger">*</span></label>
+                                <select class="form-select" id="audience_id" name="audience_id" required>
+                                    <option value="">Select audience...</option>
+                                    <?php foreach ($audiences as $a) : ?>
+                                    <option value="<?= $a['id'] ?>" <?= ($draft['audience_id'] ?? '') == $a['id'] ? 'selected' : '' ?>><?= htmlspecialchars($a['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="delivery_method_id" class="form-label">Delivery Method <span class="text-danger">*</span></label>
+                                <select class="form-select" id="delivery_method_id" name="delivery_method_id" required>
+                                    <option value="">Select method...</option>
+                                    <?php foreach ($deliveryMethods as $m) : ?>
+                                    <option value="<?= $m['id'] ?>" <?= ($draft['delivery_method_id'] ?? '') == $m['id'] ? 'selected' : '' ?>><?= htmlspecialchars($m['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="platform_id" class="form-label">Registration Platform</label>
+                                <select class="form-select" id="platform_id" name="platform_id">
+                                    <option value="">Select platform...</option>
+                                    <?php foreach ($platforms as $p) : ?>
+                                    <option value="<?= htmlspecialchars($p['id']) ?>" <?= ($draft['platform_id'] ?? '') == $p['id'] ? 'selected' : '' ?>><?= htmlspecialchars($p['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="partner_id" class="form-label">Learning Partner</label>
+                                <select class="form-select" id="partner_id" name="partner_id">
+                                    <option value="">Select partner...</option>
+                                    <?php foreach ($partners as $p) : ?>
+                                    <option value="<?= $p['id'] ?>" <?= ($draft['partner_id'] ?? '') == $p['id'] ? 'selected' : '' ?>><?= htmlspecialchars($p['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <a href="course_request.php?step=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+                            <button type="submit" class="btn btn-primary">Next: Details <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                        </div>
+                    </form>
+
+            <?php elseif ($step === 3) :
+                    $selectedMethodName = strtolower(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? ''));
+                    $hasScheduling = str_contains($selectedMethodName, 'webinar') || str_contains($selectedMethodName, 'blended') || str_contains($selectedMethodName, 'classroom');
+                    ?>
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="current_step" value="3">
+                        <?php if ($hasScheduling) : ?>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label for="min_enroll" class="form-label">Min Enrollment</label>
+                                <input type="number" class="form-control" id="min_enroll" name="min_enroll" value="<?= htmlspecialchars($draft['min_enroll'] ?: '5') ?>" min="1">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="max_enroll" class="form-label">Max Enrollment</label>
+                                <input type="number" class="form-control" id="max_enroll" name="max_enroll" value="<?= htmlspecialchars($draft['max_enroll'] ?: '20') ?>" min="1">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="class_days" class="form-label">Duration (Days)</label>
+                                <input type="number" class="form-control" id="class_days" name="class_days" value="<?= htmlspecialchars($draft['class_days'] ?: '1') ?>" min="1">
+                            </div>
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="start_time" class="form-label">Start Time</label>
+                                <input type="time" class="form-control" id="start_time" name="start_time" value="<?= htmlspecialchars($draft['start_time'] ?? '') ?>">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="end_time" class="form-label">End Time</label>
+                                <input type="time" class="form-control" id="end_time" name="end_time" value="<?= htmlspecialchars($draft['end_time'] ?? '') ?>">
+                            </div>
+                        </div>
+                        <?php else : ?>
+                        <p class="text-body-secondary small mb-3">Enrollment and scheduling details are not applicable for <?= htmlspecialchars(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? '')) ?> courses.</p>
+                        <?php endif; ?>
+                        <div class="mb-3">
+                            <label for="keywords" class="form-label">Keywords</label>
+                            <input type="text" class="form-control" id="keywords" name="keywords" value="<?= htmlspecialchars($draft['keywords'] ?? '') ?>">
+                            <div class="form-text">Comma-separated keywords for search</div>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <a href="course_request.php?step=2" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+                            <button type="submit" class="btn btn-primary">Next: Content <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                        </div>
+                    </form>
+
+            <?php elseif ($step === 4) : ?>
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="current_step" value="4">
+                        <div class="mb-3">
+                            <label for="course_description" class="form-label">Course Description <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="course_description" name="course_description" rows="6" data-easymde data-easymde-min-height="200px"><?= htmlspecialchars($draft['course_description'] ?? '') ?></textarea>
+                            <div class="form-text">Detailed description of the course content and objectives</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="course_abstract" class="form-label">Course Abstract</label>
+                            <textarea class="form-control" id="course_abstract" name="course_abstract" rows="3" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($draft['course_abstract'] ?? '') ?></textarea>
+                            <div class="form-text">Brief summary or overview</div>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <a href="course_request.php?step=3" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+                            <button type="submit" class="btn btn-primary">Next: Team <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                        </div>
+                    </form>
+
+            <?php elseif ($step === 5) : ?>
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="current_step" value="5">
+                        <p class="text-body-secondary mb-3">Assign team members to this course. A Course Steward and Developer are recommended.</p>
+                        <div id="team-members">
+                            <?php
+                            $savedMembers = $draft['team_members'] ?? ['', ''];
+                            $savedRoles = $draft['team_roles'] ?? ['Course Steward', 'Developer'];
+                            foreach ($savedMembers as $i => $savedIdir) :
+                                $savedRole = $savedRoles[$i] ?? '';
+                                ?>
+                            <div class="row g-2 mb-2 team-member-row">
+                                <div class="col-md-7">
+                                    <select class="form-select form-select-sm" name="team_members[]">
+                                        <option value="">Select person...</option>
+                                        <?php foreach ($people as $person) : ?>
+                                        <option value="<?= htmlspecialchars($person['IDIR']) ?>" <?= $savedIdir === $person['IDIR'] ? 'selected' : '' ?>><?= htmlspecialchars(displayName($person)) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-5">
+                                    <select class="form-select form-select-sm" name="team_roles[]">
+                                        <option value="">Select role...</option>
+                                        <?php foreach ($predefinedRoles as $r) : ?>
+                                        <option value="<?= htmlspecialchars($r['name']) ?>" <?= $savedRole === $r['name'] ? 'selected' : '' ?>><?= htmlspecialchars($r['name']) ?><?= $r['importance'] === 'required' ? ' *' : '' ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mb-3" onclick="
+                            var container = document.getElementById('team-members');
+                            var row = container.querySelector('.team-member-row').cloneNode(true);
+                            row.querySelectorAll('select').forEach(function(s) { s.selectedIndex = 0; });
+                            container.appendChild(row);
+                        "><i class="bi bi-plus" aria-hidden="true"></i> Add another</button>
+                        <div class="d-flex justify-content-between">
+                            <a href="course_request.php?step=4" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+                            <button type="submit" class="btn btn-primary">Next: Notes <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                        </div>
+                    </form>
+
+            <?php elseif ($step === 6) : ?>
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="current_step" value="6">
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Additional Notes</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="5" data-easymde data-easymde-min-height="150px"><?= htmlspecialchars($draft['notes'] ?? '') ?></textarea>
+                            <div class="form-text">Any additional context, requirements, or information about this course request</div>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <a href="course_request.php?step=5" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+                            <button type="submit" class="btn btn-primary">Next: Review <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                        </div>
+                    </form>
+
+            <?php elseif ($step === 7) : ?>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Course Name</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars($draft['course_name'] ?? '') ?></dd>
+                        <dt class="col-sm-4">Short Name</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars($draft['course_short'] ?? '') ?></dd>
+                        <dt class="col-sm-4">Topic</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars(lookupName($topics, $draft['topic_id'] ?? '')) ?></dd>
+                        <dt class="col-sm-4">Audience</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars(lookupName($audiences, $draft['audience_id'] ?? '')) ?></dd>
+                        <dt class="col-sm-4">Delivery Method</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? '')) ?></dd>
+                        <?php if ($draft['platform_id'] ?? '') : ?>
+                        <dt class="col-sm-4">Platform</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars(lookupName($platforms, $draft['platform_id'], 'name')) ?></dd>
+                        <?php endif; ?>
+                        <?php if ($draft['partner_id'] ?? '') : ?>
+                        <dt class="col-sm-4">Partner</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars(lookupName($partners, $draft['partner_id'])) ?></dd>
+                        <?php endif; ?>
+                        <dt class="col-sm-4">Enrollment</dt>
+                        <dd class="col-sm-8"><?= $draft['min_enroll'] ?? 5 ?> — <?= $draft['max_enroll'] ?? 20 ?></dd>
+                        <dt class="col-sm-4">Duration</dt>
+                        <dd class="col-sm-8"><?= $draft['class_days'] ?? 1 ?> day(s)<?= ($draft['start_time'] ?? '') ? ' / ' . $draft['start_time'] . ' — ' . ($draft['end_time'] ?? '') : '' ?></dd>
+                    </dl>
+
+                    <?php if ($draft['course_description'] ?? '') : ?>
+                    <hr>
+                    <h3 class="h6">Description</h3>
+                    <div class="small"><?= $parsedown->text($draft['course_description']) ?></div>
+                    <?php endif; ?>
+
+                    <?php if ($draft['course_abstract'] ?? '') : ?>
+                    <h3 class="h6 mt-3">Abstract</h3>
+                    <div class="small"><?= $parsedown->text($draft['course_abstract']) ?></div>
+                    <?php endif; ?>
+
+                    <?php
+                    $teamPairs = [];
+                    foreach ($draft['team_members'] ?? [] as $i => $idir) {
+                        $role = $draft['team_roles'][$i] ?? '';
+                        if ($idir && $role) {
+                            $name = $idir;
+                            foreach ($people as $p) {
+                                if ($p['IDIR'] === $idir) {
+                                    $name = displayName($p);
+                                    break;
+                                }
+                            }
+                            $teamPairs[] = ['name' => $name, 'role' => $role];
+                        }
+                    }
+                    if (!empty($teamPairs)) : ?>
+                    <hr>
+                    <h3 class="h6">Course Team</h3>
+                    <ul class="small mb-0">
+                        <?php foreach ($teamPairs as $tp) : ?>
+                        <li><strong><?= htmlspecialchars($tp['name']) ?></strong> — <?= htmlspecialchars($tp['role']) ?></li>
                         <?php endforeach; ?>
                     </ul>
+                    <?php endif; ?>
+
+                    <hr>
+                    <div class="alert alert-info-subtle small mb-3">
+                        <i class="bi bi-bell me-1" aria-hidden="true"></i>
+                        A confirmation will be sent to you (<strong><?= htmlspecialchars($currentUserIdir) ?></strong>) and a notification will be sent to the New Course Process team.
+                    </div>
+
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="current_step" value="7">
+                        <div class="d-flex justify-content-between">
+                            <a href="course_request.php?step=6" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+                            <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check-lg me-1" aria-hidden="true"></i> Submit Course Request</button>
+                        </div>
+                    </form>
+            <?php endif; ?>
+
                 </div>
-                <?php endif; ?>
-                
-                <form method="post">
-                    <?= csrfField() ?>
-                    <div class="row">
-                        <!-- Left Column -->
-                        <div class="col-md-6">
-                            <div class="card bg-body-tertiary-subtle mb-4">
-                                <div class="card-header">
-                                    <h2 class="h5 mb-0">Basic Information</h2>
-                                </div>
-                                <div class="card-body">
-                                    <div class="mb-3">
-                                        <label for="course_name" class="form-label">Course Name <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="course_name" name="course_name" 
-                                               value="<?= htmlspecialchars($_POST['course_name'] ?? '') ?>" required>
-                                        <div class="form-text">Full course title as it will appear in the catalog</div>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="course_short" class="form-label">Short Name <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="course_short" name="course_short" 
-                                               value="<?= htmlspecialchars($_POST['course_short'] ?? '') ?>" required>
-                                        <div class="form-text">Abbreviated name or acronym</div>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="topic_id" class="form-label">Topic <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="topic_id" name="topic_id" required>
-                                            <option value="">Select a topic...</option>
-                                            <?php foreach ($topics as $topic) : ?>
-                                                <option value="<?= $topic['id'] ?>" 
-                                                        <?= ($_POST['topic_id'] ?? '') == $topic['id'] ? 'selected' : '' ?>>
-                                                    <?= htmlspecialchars($topic['name']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                    
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="audience_id" class="form-label">Audience <span class="text-danger">*</span></label>
-                                                <select class="form-select" id="audience_id" name="audience_id" required>
-                                                    <option value="">Select target audience...</option>
-                                                    <?php foreach ($audiences as $audience) : ?>
-                                                        <option value="<?= $audience['id'] ?>" 
-                                                                <?= ($_POST['audience_id'] ?? '') == $audience['id'] ? 'selected' : '' ?>>
-                                                            <?= htmlspecialchars($audience['name']) ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="delivery_method_id" class="form-label">Delivery Method <span class="text-danger">*</span></label>
-                                                <select class="form-select" id="delivery_method_id" name="delivery_method_id" required>
-                                                    <option value="">Select delivery method...</option>
-                                                    <?php foreach ($deliveryMethods as $method) : ?>
-                                                        <option value="<?= $method['id'] ?>" 
-                                                                <?= ($_POST['delivery_method_id'] ?? '') == $method['id'] ? 'selected' : '' ?>>
-                                                            <?= htmlspecialchars($method['name']) ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="platform_id" class="form-label">Registration Platform</label>
-                                                <select class="form-select" id="platform_id" name="platform_id">
-                                                    <option value="">Select platform...</option>
-                                                    <?php foreach ($platforms as $platform) : ?>
-                                                        <option value="<?= htmlspecialchars($platform['id']) ?>" 
-                                                                <?= ($_POST['platform_id'] ?? '') == $platform['id'] ? 'selected' : '' ?>>
-                                                            <?= htmlspecialchars($platform['name']) ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                                <div class="form-text">Learning platform where the learner registers for this learning. If there's no registration, use the platform that learning is delivery from.</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="partner_id" class="form-label">Learning Partner</label>
-                                                <select class="form-select" id="partner_id" name="partner_id">
-                                                    <option value="">Select learning partner...</option>
-                                                    <?php foreach ($partners as $partner) : ?>
-                                                        <option value="<?= $partner['id'] ?>" 
-                                                                <?= ($_POST['partner_id'] ?? '') == $partner['id'] ? 'selected' : '' ?>>
-                                                            <?= htmlspecialchars($partner['name']) ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                                <div class="form-text">External learning hub partner organization</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="card bg-body-tertiary-subtle mb-4">
-                                <div class="card-header">
-                                    <h2 class="h5 mb-0">Course Details</h2>
-                                </div>
-                                <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="min_enroll" class="form-label">Min Enrollment <span class="text-danger">*</span></label>
-                                                <input type="number" class="form-control" id="min_enroll" name="min_enroll" 
-                                                       value="<?= htmlspecialchars($_POST['min_enroll'] ?? '5') ?>" min="1" required>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="max_enroll" class="form-label">Max Enrollment <span class="text-danger">*</span></label>
-                                                <input type="number" class="form-control" id="max_enroll" name="max_enroll" 
-                                                       value="<?= htmlspecialchars($_POST['max_enroll'] ?? '20') ?>" min="1" required>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="class_days" class="form-label">Duration (Days)</label>
-                                        <input type="number" class="form-control" id="class_days" name="class_days" 
-                                               value="<?= htmlspecialchars($_POST['class_days'] ?? '1') ?>" min="1">
-                                    </div>
-                                    
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="start_time" class="form-label">Start Time</label>
-                                                <input type="time" class="form-control" id="start_time" name="start_time" 
-                                                       value="<?= htmlspecialchars($_POST['start_time'] ?? '') ?>">
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="end_time" class="form-label">End Time</label>
-                                                <input type="time" class="form-control" id="end_time" name="end_time" 
-                                                       value="<?= htmlspecialchars($_POST['end_time'] ?? '') ?>">
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="keywords" class="form-label">Keywords</label>
-                                        <input type="text" class="form-control" id="keywords" name="keywords" 
-                                               value="<?= htmlspecialchars($_POST['keywords'] ?? '') ?>">
-                                        <div class="form-text">Comma-separated keywords for search</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Right Column -->
-                        <div class="col-md-6">
-                            <div class="card bg-body-tertiary-subtle mb-4">
-                                <div class="card-header">
-                                    <h2 class="h5 mb-0">Course Content</h2>
-                                </div>
-                                <div class="card-body">
-                                    <div class="mb-3">
-                                        <label for="course_description" class="form-label">Course Description <span class="text-danger">*</span></label>
-                                        <textarea class="form-control" id="course_description" name="course_description"
-                                                  rows="4" required data-easymde><?= htmlspecialchars($_POST['course_description'] ?? '') ?></textarea>
-                                        <div class="form-text">Detailed description of the course content and objectives</div>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="course_abstract" class="form-label">Course Abstract</label>
-                                        <textarea class="form-control" id="course_abstract" name="course_abstract"
-                                                  rows="3" data-easymde><?= htmlspecialchars($_POST['course_abstract'] ?? '') ?></textarea>
-                                        <div class="form-text">Brief summary or overview</div>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="prerequisites" class="form-label">Prerequisites</label>
-                                        <textarea class="form-control" id="prerequisites" name="prerequisites" 
-                                                  rows="2"><?= htmlspecialchars($_POST['prerequisites'] ?? '') ?></textarea>
-                                        <div class="form-text">Required knowledge or courses before taking this course</div>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="notes" class="form-label">Notes</label>
-                                        <textarea class="form-control" id="notes" name="notes" 
-                                                  rows="3"><?= htmlspecialchars($_POST['notes'] ?? '') ?></textarea>
-                                        <div class="form-text">Additional information or notes about this course request</div>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="card bg-body-tertiary-subtle mb-4">
-                                <div class="card-header">
-                                    <h2 class="h5 mb-0">Request Information</h2>
-                                </div>
-                                <div class="card-body">
-                                    <div class="mb-3">
-                                        <label for="requested_by" class="form-label">Requested By <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="requested_by" name="requested_by" 
-                                               value="<?= htmlspecialchars($_POST['requested_by'] ?? '') ?>" required>
-                                        <div class="form-text">Your name and contact information</div>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="course_steward_id" class="form-label">Course Steward</label>
-                                        <select class="form-select" id="course_steward_id" name="course_steward_id">
-                                            <option value="">Select steward...</option>
-                                            <?php foreach ($people as $person) : ?>
-                                                <option value="<?= $person['IDIR'] ?>" 
-                                                        <?= ($_POST['course_steward_id'] ?? '') == $person['IDIR'] ? 'selected' : '' ?>>
-                                                    <?= htmlspecialchars($person['Name']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                        <div class="form-text">Who would be responsible for stewarding this course?</div>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="developer_id" class="form-label">Course Developer</label>
-                                        <select class="form-select" id="developer_id" name="developer_id">
-                                            <option value="">Select developer...</option>
-                                            <?php foreach ($people as $person) : ?>
-                                                <option value="<?= $person['IDIR'] ?>" 
-                                                        <?= ($_POST['developer_id'] ?? '') == $person['IDIR'] ? 'selected' : '' ?>>
-                                                    <?= htmlspecialchars($person['Name']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                        <div class="form-text">Who would be responsible for developing this course?</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="card bg-body-tertiary-subtle">
-                        <div class="card-body text-center">
-                            <button type="submit" class="btn btn-primary btn-lg me-3">Submit Course Request</button>
-                            <a href="courses.php" class="btn btn-outline-secondary">Cancel</a>
-                        </div>
-                    </div>
-                </form>
             </div>
         </div>
     </div>
+</div>
+
 <?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>

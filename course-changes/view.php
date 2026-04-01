@@ -215,7 +215,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-start mb-3">
                         <div>
-                            <h1 class="mb-1">
+                            <h1 class="h4 mb-1">
                                 <?php if ($request['CourseName']) : ?>
                                     <a href="../course.php?id=<?= htmlspecialchars($request['CourseID']) ?>" class="text-decoration-none">
                                         <?= htmlspecialchars($request['CourseName']) ?>
@@ -224,7 +224,7 @@ include __DIR__ . '/../includes/header.php';
                                     Change Request
                                 <?php endif; ?>
                             </h1>
-                            <h2 class="mb-2"><?= htmlspecialchars($request['category']) ?> Request</h2>
+                            <h2 class="h5 text-body-secondary mb-2"><?= htmlspecialchars($request['category']) ?> Request</h2>
                             <p class="text-body-secondary mb-0">
                                 ID: <code><?= htmlspecialchars($request['changeid']) ?></code>
                                 <?php if (!empty($request['github_issue_url'])) : ?>

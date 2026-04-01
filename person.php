@@ -124,17 +124,16 @@ $coursesStmt = $db->prepare("
 $coursesStmt->execute([$idir]);
 $courses = $coursesStmt->fetchAll();
 
-// Get classes this person is teaching/facilitating
+// Get classes this person is teaching/facilitating (Facilitating field stores space-separated IDIRs)
 $classesStmt = $db->prepare("
     SELECT cl.*, c.CourseName, v.VenueName
     FROM classes cl
     LEFT JOIN courses c ON cl.CourseID = c.CourseID
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
-    WHERE cl.Facilitating LIKE ? OR cl.Facilitating LIKE ?
+    WHERE cl.Facilitating = ? OR cl.Facilitating LIKE ? OR cl.Facilitating LIKE ? OR cl.Facilitating LIKE ?
     ORDER BY cl.StartDate DESC
 ");
-$searchPattern = '%' . $person['Name'] . '%';
-$classesStmt->execute([$searchPattern, $searchPattern]);
+$classesStmt->execute([$idir, $idir . ' %', '% ' . $idir . ' %', '% ' . $idir]);
 $classes = $classesStmt->fetchAll();
 
 // Get classes requested by this person
@@ -477,7 +476,6 @@ if (!empty($person['Role'])) {
                                                 <?php if ($course['Featured'] === 'Yes' || $course['Featured'] === '1') : ?>
                                                     <i class="bi bi-star-fill text-warning ms-1" aria-hidden="true"></i>
                                                 <?php endif; ?>
-                                                <br><code class="small"><?= htmlspecialchars($course['CourseID']) ?></code>
                                             </td>
                                             <td>
                                                 <?php if ($course['Role']) : ?>

@@ -346,13 +346,16 @@ include 'includes/header.php';
                 <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">Request Change</a>
                 <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
                 <?php
-                $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE CourseID = ? AND StartDate IS NOT NULL");
-                $hasScheduledClasses->execute([$courseId]);
-                if ((int)$hasScheduledClasses->fetchColumn() > 0) : ?>
+                $courseMethod = strtolower($course['Method'] ?? '');
+                $hasCalendarDelivery = str_contains($courseMethod, 'webinar') || str_contains($courseMethod, 'blended') || str_contains($courseMethod, 'classroom');
+                if ($hasCalendarDelivery) :
+                    $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE CourseID = ? AND StartDate IS NOT NULL");
+                    $hasScheduledClasses->execute([$courseId]);
+                    if ((int)$hasScheduledClasses->fetchColumn() > 0) : ?>
                 <a href="<?= $base ?>/documentation/ical-subscribe.php" class="btn btn-outline-secondary">
-                    <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>iCal
+                    <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Calendar Subscribe
                 </a>
-                <?php endif; ?>
+                <?php endif; endif; ?>
             </div>
 
             <!-- Scheduling -->
@@ -800,16 +803,27 @@ include 'includes/header.php';
                     <?php if ($course['CourseDescription']) : ?>
                     <div class="card mb-3">
                         <div class="card-header"><h2 class="h6 mb-0">Description</h2></div>
-                        <div class="card-body"><?= $parsedown->text($course['CourseDescription']) ?></div>
+                        <div class="card-body" style="font-size: 1.05rem; line-height: 1.7;"><?= $parsedown->text($course['CourseDescription']) ?></div>
                     </div>
                     <?php endif; ?>
 
                     <!-- Abstract -->
-                    <?php if ($course['CourseAbstract'] && $course['CourseAbstract'] !== $course['CourseDescription']) : ?>
-                    <details class="card mb-3">
-                        <summary class="card-header" style="cursor: pointer;"><h2 class="h6 mb-0 d-inline">Abstract</h2></summary>
-                        <div class="card-body"><?= $parsedown->text($course['CourseAbstract']) ?></div>
-                    </details>
+                    <?php if ($course['CourseAbstract'] && $course['CourseAbstract'] !== $course['CourseDescription']) :
+                        $abstractLong = mb_strlen($course['CourseAbstract']) > 500;
+                        $abstractPreview = $abstractLong ? mb_substr($course['CourseAbstract'], 0, 500) : $course['CourseAbstract'];
+                        ?>
+                    <div class="card mb-3">
+                        <div class="card-header"><h2 class="h6 mb-0">Abstract</h2></div>
+                        <div class="card-body">
+                            <?php if ($abstractLong) : ?>
+                                <div id="abstract-preview"><?= $parsedown->text($abstractPreview . '...') ?></div>
+                                <a href="#" class="small" onclick="document.getElementById('abstract-preview').style.display='none';document.getElementById('abstract-full').style.display='block';this.style.display='none';return false;">Show more</a>
+                                <div id="abstract-full" style="display:none;"><?= $parsedown->text($course['CourseAbstract']) ?></div>
+                            <?php else : ?>
+                                <?= $parsedown->text($course['CourseAbstract']) ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                     <?php endif; ?>
 
                     <!-- Prerequisites -->

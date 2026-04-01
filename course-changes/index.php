@@ -11,7 +11,11 @@ $categories = $_GET['categories'] ?? [];
 $scopes = $_GET['scopes'] ?? [];
 $urgentOnly = isset($_GET['urgent_only']);
 $assignedTo = $_GET['assigned_to'] ?? '';
-$sortOrder = $_GET['sort'] ?? 'newest';
+$sortOrder = $_GET['sort'] ?? 'created';
+$sortDir = $_GET['dir'] ?? 'desc';
+if (!in_array($sortDir, ['asc', 'desc'])) {
+    $sortDir = 'desc';
+}
 
 // Ensure arrays
 if (!is_array($progressFilters)) {
@@ -90,11 +94,18 @@ if ($assignedTo === '__unassigned__') {
 $whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
 // Sorting
+$sqlDir = strtoupper($sortDir);
+$validSorts = ['created', 'course', 'category', 'scope', 'progress', 'assigned'];
+if (!in_array($sortOrder, $validSorts)) {
+    $sortOrder = 'created';
+}
 $orderBy = match ($sortOrder) {
-    'oldest' => 'cc.date_created ASC',
-    'course' => 'c.CourseName ASC, cc.date_created DESC',
-    'scope' => "CASE cc.scope WHEN 'Major' THEN 1 WHEN 'Moderate' THEN 2 WHEN 'Minor' THEN 3 ELSE 4 END, cc.date_created DESC",
-    default => 'cc.urgent DESC, cc.date_created DESC'
+    'course' => "c.CourseName $sqlDir, cc.date_created DESC",
+    'category' => "cc.category $sqlDir, cc.date_created DESC",
+    'scope' => "CASE cc.scope WHEN 'Major' THEN 1 WHEN 'Moderate' THEN 2 WHEN 'Minor' THEN 3 ELSE 4 END " . ($sortDir === 'desc' ? 'DESC' : 'ASC') . ", cc.date_created DESC",
+    'progress' => "CASE cc.progress WHEN 'Not Started' THEN 1 WHEN 'In Progress' THEN 2 WHEN 'In Review' THEN 3 WHEN 'Ready to Publish' THEN 4 WHEN 'Closed' THEN 5 ELSE 6 END " . ($sortDir === 'desc' ? 'DESC' : 'ASC') . ", cc.date_created DESC",
+    'assigned' => "CASE WHEN cc.assign_to IS NOT NULL AND cc.assign_to != '' THEN cc.assign_to ELSE 'ZZZ' END $sqlDir, cc.date_created DESC",
+    default => "cc.urgent DESC, cc.date_created $sqlDir",
 };
 
 $query = "
@@ -110,6 +121,21 @@ $query = "
 $stmt = $db->prepare($query);
 $stmt->execute($params);
 $changeRequests = $stmt->fetchAll();
+
+function crSortLink(string $col, string $label, string $currentSort, string $currentDir): string
+{
+    $params = $_GET;
+    $params['sort'] = $col;
+    $params['dir'] = ($currentSort === $col && $currentDir === 'asc') ? 'desc' : 'asc';
+    $url = 'index.php?' . http_build_query($params);
+    $icon = '';
+    if ($currentSort === $col) {
+        $icon = $currentDir === 'asc'
+            ? ' <i class="bi bi-chevron-up small" aria-hidden="true"></i>'
+            : ' <i class="bi bi-chevron-down small" aria-hidden="true"></i>';
+    }
+    return '<a href="' . htmlspecialchars($url) . '" class="text-decoration-none text-reset">' . $label . $icon . '</a>';
+}
 
 $page_title = 'Change Requests';
 include __DIR__ . '/../includes/header.php';
@@ -256,35 +282,9 @@ include __DIR__ . '/../includes/header.php';
                             <p class="text-body-secondary mb-0">Track and manage course change requests</p>
                         </div>
                     </div>
-                    <div class="d-flex align-items-center">
-                        <div class="text-body-emphasis me-3">
-                            <strong><?= count($changeRequests) ?></strong> request<?= count($changeRequests) !== 1 ? 's' : '' ?>
-                        </div>
-                        <form method="get" class="d-flex me-3">
-                            <?php foreach ($_GET as $key => $value) : ?>
-                                <?php if ($key !== 'sort') : ?>
-                                    <?php if (is_array($value)) : ?>
-                                        <?php foreach ($value as $v) : ?>
-                                            <input type="hidden" name="<?= htmlspecialchars($key) ?>[]" value="<?= htmlspecialchars($v) ?>">
-                                        <?php endforeach; ?>
-                                    <?php else : ?>
-                                        <input type="hidden" name="<?= htmlspecialchars($key) ?>" value="<?= htmlspecialchars($value) ?>">
-                                    <?php endif; ?>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                            <label for="sort-order" class="visually-hidden">Sort order</label>
-                            <select name="sort" id="sort-order" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
-                                <option value="newest" <?= $sortOrder === 'newest' ? 'selected' : '' ?>>Newest First</option>
-                                <option value="oldest" <?= $sortOrder === 'oldest' ? 'selected' : '' ?>>Oldest First</option>
-                                <option value="course" <?= $sortOrder === 'course' ? 'selected' : '' ?>>By Course</option>
-                                <option value="scope" <?= $sortOrder === 'scope' ? 'selected' : '' ?>>By Scope</option>
-                            </select>
-                            <noscript><button type="submit" class="btn btn-sm btn-primary ms-1">Sort</button></noscript>
-                        </form>
-                        <div class="d-flex gap-2">
-                            <a href="guidance.php" class="btn btn-outline-primary btn-sm">Guidance</a>
-                            <a href="create.php" class="btn btn-primary btn-sm">New Request</a>
-                        </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="text-body-emphasis"><strong><?= count($changeRequests) ?></strong> request<?= count($changeRequests) !== 1 ? 's' : '' ?></span>
+                        <a href="guidance.php" class="btn btn-outline-primary btn-sm">Guidance</a>
                     </div>
                 </div>
             </div>
@@ -297,12 +297,12 @@ include __DIR__ . '/../includes/header.php';
                                 <thead class="table-dark-subtle">
                                     <tr>
                                         <th scope="col">Request ID</th>
-                                        <th scope="col">Course</th>
-                                        <th scope="col">Category</th>
-                                        <th scope="col">Scope</th>
-                                        <th scope="col">Progress</th>
-                                        <th scope="col">Assigned To</th>
-                                        <th scope="col">Created</th>
+                                        <th scope="col"><?= crSortLink('course', 'Course', $sortOrder, $sortDir) ?></th>
+                                        <th scope="col"><?= crSortLink('category', 'Category', $sortOrder, $sortDir) ?></th>
+                                        <th scope="col"><?= crSortLink('scope', 'Scope', $sortOrder, $sortDir) ?></th>
+                                        <th scope="col"><?= crSortLink('progress', 'Progress', $sortOrder, $sortDir) ?></th>
+                                        <th scope="col"><?= crSortLink('assigned', 'Assigned To', $sortOrder, $sortDir) ?></th>
+                                        <th scope="col"><?= crSortLink('created', 'Created', $sortOrder, $sortDir) ?></th>
                                         <th scope="col">Actions</th>
                                     </tr>
                                 </thead>
