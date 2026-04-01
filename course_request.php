@@ -370,7 +370,7 @@ include 'includes/header.php';
             <?php elseif ($step === 3) :
                     $selectedMethodName = strtolower(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? ''));
                     $hasScheduling = str_contains($selectedMethodName, 'webinar') || str_contains($selectedMethodName, 'blended') || str_contains($selectedMethodName, 'classroom');
-                    ?>
+                ?>
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="current_step" value="3">

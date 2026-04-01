@@ -31,8 +31,14 @@ $calendarClasses = [];
 $calYear = (int)($_GET['cal_year'] ?? date('Y'));
 $calMonth = (int)($_GET['cal_month'] ?? date('n'));
 // Clamp
-if ($calMonth < 1) { $calMonth = 12; $calYear--; }
-if ($calMonth > 12) { $calMonth = 1; $calYear++; }
+if ($calMonth < 1) {
+    $calMonth = 12;
+    $calYear--;
+}
+if ($calMonth > 12) {
+    $calMonth = 1;
+    $calYear++;
+}
 
 if ($tab === 'calendar') {
     $calStart = sprintf('%04d-%02d-01', $calYear, $calMonth);
@@ -366,12 +372,17 @@ if ($isHtmxRequest) {
                 </div>
 
                 <!-- Tabs -->
-                <?php if ($isHtmxRequest) { ob_end_clean(); } ?>
+                <?php if ($isHtmxRequest) {
+                    ob_end_clean();
+                } ?>
                 <?php
                 $tabParams = $_GET;
-                $tabParams['tab'] = 'upcoming'; $upcomingUrl = $base . '/classes.php?' . http_build_query($tabParams);
-                $tabParams['tab'] = 'past'; $pastUrl = $base . '/classes.php?' . http_build_query($tabParams);
-                $tabParams['tab'] = 'calendar'; $calendarUrl = $base . '/classes.php?' . http_build_query($tabParams);
+                $tabParams['tab'] = 'upcoming';
+                $upcomingUrl = $base . '/classes.php?' . http_build_query($tabParams);
+                $tabParams['tab'] = 'past';
+                $pastUrl = $base . '/classes.php?' . http_build_query($tabParams);
+                $tabParams['tab'] = 'calendar';
+                $calendarUrl = $base . '/classes.php?' . http_build_query($tabParams);
                 ?>
                 <div id="classes-tabs">
                 <ul class="nav nav-tabs mb-3">
@@ -390,10 +401,16 @@ if ($isHtmxRequest) {
                     <?php
                     $prevMonth = $calMonth - 1;
                     $prevYear = $calYear;
-                    if ($prevMonth < 1) { $prevMonth = 12; $prevYear--; }
+                    if ($prevMonth < 1) {
+                        $prevMonth = 12;
+                        $prevYear--;
+                    }
                     $nextMonth = $calMonth + 1;
                     $nextYear = $calYear;
-                    if ($nextMonth > 12) { $nextMonth = 1; $nextYear++; }
+                    if ($nextMonth > 12) {
+                        $nextMonth = 1;
+                        $nextYear++;
+                    }
 
                     $firstDayOfWeek = (int)date('w', mktime(0, 0, 0, $calMonth, 1, $calYear));
                     $daysInMonth = (int)date('t', mktime(0, 0, 0, $calMonth, 1, $calYear));
@@ -403,8 +420,14 @@ if ($isHtmxRequest) {
                     ?>
 
                     <?php
-                    $calPrevParams = $_GET; $calPrevParams['tab'] = 'calendar'; $calPrevParams['cal_month'] = $prevMonth; $calPrevParams['cal_year'] = $prevYear;
-                    $calNextParams = $_GET; $calNextParams['tab'] = 'calendar'; $calNextParams['cal_month'] = $nextMonth; $calNextParams['cal_year'] = $nextYear;
+                    $calPrevParams = $_GET;
+                    $calPrevParams['tab'] = 'calendar';
+                    $calPrevParams['cal_month'] = $prevMonth;
+                    $calPrevParams['cal_year'] = $prevYear;
+                    $calNextParams = $_GET;
+                    $calNextParams['tab'] = 'calendar';
+                    $calNextParams['cal_month'] = $nextMonth;
+                    $calNextParams['cal_year'] = $nextYear;
                     $prevCalUrl = $base . '/classes.php?' . http_build_query($calPrevParams);
                     $nextCalUrl = $base . '/classes.php?' . http_build_query($calNextParams);
                     ?>
@@ -437,12 +460,12 @@ if ($isHtmxRequest) {
                                     <?php for ($dow = 0; $dow < 7; $dow++) :
                                         if (!$started && $dow < $firstDayOfWeek) : ?>
                                         <td class="bg-body-tertiary p-1" style="min-height: 100px;"></td>
-                                        <?php continue;
+                                            <?php continue;
                                         endif;
                                         $started = true;
                                         if ($day > $daysInMonth) : ?>
                                         <td class="bg-body-tertiary p-1"></td>
-                                        <?php continue;
+                                            <?php continue;
                                         endif;
 
                                         $isToday = $day === $todayDay;
@@ -462,7 +485,7 @@ if ($isHtmxRequest) {
                                                 'Closed' => 'secondary',
                                                 default => 'warning',
                                             };
-                                            ?>
+    ?>
                                         <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>" class="d-block text-decoration-none mb-1 small rounded px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['CourseName']) ?><?= $cls['VenueName'] ? ' — ' . htmlspecialchars($cls['VenueName']) : '' ?>">
                                             <?= htmlspecialchars(mb_strimwidth($cls['CourseName'], 0, 25, '...')) ?>
                                         </a>
@@ -619,7 +642,9 @@ if ($isHtmxRequest) {
                     </div>
                 <?php endif; ?>
                 </div><!-- /#classes-tabs -->
-                <?php if ($isHtmxRequest) { exit; } ?>
+                <?php if ($isHtmxRequest) {
+                    exit;
+                } ?>
             </div>
         </div>
     </div>

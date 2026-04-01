@@ -144,16 +144,24 @@ include 'includes/header.php';
             $adjacency = [];
             $drawnLinks = [];
             foreach ($funcTeamSets as $teamId => $fIds) {
-                if (count($fIds) < 2) continue;
+                if (count($fIds) < 2) {
+                    continue;
+                }
                 for ($a = 0; $a < count($fIds); $a++) {
                     for ($b = $a + 1; $b < count($fIds); $b++) {
-                        if (!isset($funcNodes[$fIds[$a]]) || !isset($funcNodes[$fIds[$b]])) continue;
+                        if (!isset($funcNodes[$fIds[$a]]) || !isset($funcNodes[$fIds[$b]])) {
+                            continue;
+                        }
                         $adjacency[$fIds[$a]][] = $fIds[$b];
                         $adjacency[$fIds[$b]][] = $fIds[$a];
                         // Only draw cross-category links
-                        if ($funcNodes[$fIds[$a]]['category'] === $funcNodes[$fIds[$b]]['category']) continue;
+                        if ($funcNodes[$fIds[$a]]['category'] === $funcNodes[$fIds[$b]]['category']) {
+                            continue;
+                        }
                         $key = min($fIds[$a], $fIds[$b]) . '-' . max($fIds[$a], $fIds[$b]);
-                        if (isset($drawnLinks[$key])) continue;
+                        if (isset($drawnLinks[$key])) {
+                            continue;
+                        }
                         $drawnLinks[$key] = true;
                         $na = $funcNodes[$fIds[$a]];
                         $nb = $funcNodes[$fIds[$b]];
@@ -167,7 +175,9 @@ include 'includes/header.php';
                 }
             }
             // Deduplicate adjacency
-            foreach ($adjacency as &$arr) { $arr = array_values(array_unique($arr)); }
+            foreach ($adjacency as &$arr) {
+                $arr = array_values(array_unique($arr));
+            }
             unset($arr);
             ?>
 
@@ -187,7 +197,7 @@ include 'includes/header.php';
                     default => $cat,
                 };
                 $lines = explode("\n", $shortCat);
-                ?>
+    ?>
             <g data-hub="<?= htmlspecialchars($cat) ?>">
                 <circle cx="<?= round($hub['x']) ?>" cy="<?= round($hub['y']) ?>" r="<?= $hubR ?>"
                         fill="<?= $hub['color'] ?>" fill-opacity="0.15" stroke="<?= $hub['color'] ?>" stroke-width="2" />
@@ -207,8 +217,12 @@ include 'includes/header.php';
                 $teams = $teamsByFunction[$fId] ?? [];
                 $teamNames = array_map(fn($t) => $t['team_name'], $teams);
                 $tooltip = $fn['name'];
-                if ($fn['people_count'] > 0) $tooltip .= ' (' . $fn['people_count'] . ' people)';
-                if (!empty($teamNames)) $tooltip .= ' — ' . implode(', ', $teamNames);
+                if ($fn['people_count'] > 0) {
+                    $tooltip .= ' (' . $fn['people_count'] . ' people)';
+                }
+                if (!empty($teamNames)) {
+                    $tooltip .= ' — ' . implode(', ', $teamNames);
+                }
                 ?>
             <g data-func-id="<?= $fId ?>" data-category="<?= htmlspecialchars($fn['category']) ?>">
                 <a href="<?= $base ?>/function-map.php?id=<?= $fId ?>" aria-label="<?= htmlspecialchars($tooltip) ?>">

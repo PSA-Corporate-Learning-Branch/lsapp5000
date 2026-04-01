@@ -158,7 +158,6 @@ foreach ($dueCampaigns as $campaign) {
 
             echo "  RECURRING: Next send scheduled for $nextDate\n";
         }
-
     } catch (Exception $e) {
         $nlDb->rollBack();
         echo "  FAILED: " . $e->getMessage() . "\n";

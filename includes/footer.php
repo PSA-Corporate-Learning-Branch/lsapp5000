@@ -73,7 +73,7 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
     <div class="container-fluid px-4">
         <div class="row g-4">
             <!-- Branding -->
-            <div class="col-lg-3 col-md-4 mb-3 mb-md-0">
+            <div class="col-lg-3 col-md-4 mb-3 mb-md-0 text-center">
                 <img src="<?= $footerBase ?>/assets/img/wiw.svg" alt="BC Public Service" class="mb-3" style="height: 80px;">
                 <div class="fs-5 fw-semibold text-body">Corporate Learning Branch</div>
                 <div class="fs-6 text-body-secondary">Leadership, Learning &amp; Culture</div>
@@ -103,43 +103,46 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
 
                 <?php if ($footerHasLinks) : ?>
                 <!-- Managed Links -->
+                <h2 class="h6 fw-semibold mb-2">External Resources</h2>
                 <div class="row g-4">
                     <?php foreach ($topCats as $cat) :
                         $catLinks = $linksByCat[$cat['id']] ?? [];
                         $children = $childCats[$cat['id']] ?? [];
                         ?>
                     <div class="<?= $colClass ?>">
-                        <h2 class="h6 fw-semibold mb-2"><?= htmlspecialchars($cat['name']) ?></h2>
-                        <?php if (!empty($catLinks)) : ?>
-                        <ul class="list-unstyled small mb-2">
-                            <?php foreach ($catLinks as $link) : ?>
-                            <li class="mb-1">
-                                <a href="<?= htmlspecialchars($link['url']) ?>" class="text-body-secondary text-decoration-none" target="_blank" rel="noopener"><?= htmlspecialchars($link['title']) ?></a>
-                                <?php if ($link['description']) : ?>
-                                    <span class="text-body-tertiary d-none d-lg-inline"> &mdash; <?= htmlspecialchars($link['description']) ?></span>
-                                <?php endif; ?>
-                            </li>
-                            <?php endforeach; ?>
-                        </ul>
-                        <?php endif; ?>
-
-                        <?php foreach ($children as $child) :
-                            $childLinks = $linksByCat[$child['id']] ?? [];
-                            if (empty($childLinks)) {
-                                continue;
-                            }
-                            ?>
-                        <details class="mb-2">
-                            <summary class="small text-body-secondary fw-semibold" style="cursor: pointer;"><?= htmlspecialchars($child['name']) ?></summary>
-                            <ul class="list-unstyled small mt-1 ps-2">
-                                <?php foreach ($childLinks as $link) : ?>
+                        <div class="bg-dark-subtle p-3 rounded">
+                            <h2 class="h6 fw-semibold mb-2"><?= htmlspecialchars($cat['name']) ?></h2>
+                            <?php if (!empty($catLinks)) : ?>
+                            <ul class="list-unstyled small mb-2">
+                                <?php foreach ($catLinks as $link) : ?>
                                 <li class="mb-1">
                                     <a href="<?= htmlspecialchars($link['url']) ?>" class="text-body-secondary text-decoration-none" target="_blank" rel="noopener"><?= htmlspecialchars($link['title']) ?></a>
+                                    <?php if ($link['description']) : ?>
+                                        <span class="text-body-tertiary d-none d-lg-inline"> &mdash; <?= htmlspecialchars($link['description']) ?></span>
+                                    <?php endif; ?>
                                 </li>
                                 <?php endforeach; ?>
                             </ul>
-                        </details>
-                        <?php endforeach; ?>
+                            <?php endif; ?>
+
+                            <?php foreach ($children as $child) :
+                                $childLinks = $linksByCat[$child['id']] ?? [];
+                                if (empty($childLinks)) {
+                                    continue;
+                                }
+                                ?>
+                            <details class="mb-2">
+                                <summary class="small text-body-secondary fw-semibold" style="cursor: pointer;"><?= htmlspecialchars($child['name']) ?></summary>
+                                <ul class="list-unstyled small mt-1 ps-2">
+                                    <?php foreach ($childLinks as $link) : ?>
+                                    <li class="mb-1">
+                                        <a href="<?= htmlspecialchars($link['url']) ?>" class="text-body-secondary text-decoration-none" target="_blank" rel="noopener"><?= htmlspecialchars($link['title']) ?></a>
+                                    </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </details>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
                     <?php endforeach; ?>
                 </div>

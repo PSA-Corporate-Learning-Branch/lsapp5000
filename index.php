@@ -637,9 +637,13 @@ $recentClasses = $db->query("
         <?php $rank = 0; foreach ($top5 as $fIdir => $fCount) :
             $rank++;
             $fp = $topFacilPeople[$fIdir] ?? null;
-            if (!$fp) continue;
-            $medalColor = match ($rank) { 1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary' };
-            ?>
+            if (!$fp) {
+                continue;
+            }
+            $medalColor = match ($rank) {
+                1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary'
+            };
+    ?>
         <div class="col">
             <a href="<?= $base ?>/person.php?id=<?= urlencode($fIdir) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                 <div class="card-body text-center py-4 d-flex flex-column align-items-center justify-content-end">
@@ -703,9 +707,13 @@ $recentClasses = $db->query("
             $aIdir = $admin['CompletedBy'];
             $aCount = (int)$admin['request_count'];
             $ap = $topAdminPeople[$aIdir] ?? null;
-            if (!$ap) continue;
-            $medalColor = match ($rank) { 1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary' };
-            ?>
+            if (!$ap) {
+                continue;
+            }
+            $medalColor = match ($rank) {
+                1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary'
+            };
+    ?>
         <div class="col">
             <a href="<?= $base ?>/person.php?id=<?= urlencode($aIdir) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                 <div class="card-body text-center py-4 d-flex flex-column align-items-center justify-content-end">

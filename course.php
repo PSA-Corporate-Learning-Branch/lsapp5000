@@ -33,7 +33,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $noteMessage = 'Note added.';
             $noteMessageType = 'success';
             $htmxSwapTarget = 'notes';
-            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes'); exit; }
+            if (!$isHtmxPost) {
+                $_SESSION['course_flash'] = $noteMessage;
+                $_SESSION['course_flash_type'] = $noteMessageType;
+                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
+                exit;
+            }
         }
     } elseif ($action === 'edit_note') {
         $noteId = (int)($_POST['note_id'] ?? 0);
@@ -49,7 +54,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $noteMessageType = 'success';
             }
             $htmxSwapTarget = 'notes';
-            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes'); exit; }
+            if (!$isHtmxPost) {
+                $_SESSION['course_flash'] = $noteMessage;
+                $_SESSION['course_flash_type'] = $noteMessageType;
+                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
+                exit;
+            }
         }
     } elseif ($action === 'add_link') {
         $linkUrl = trim($_POST['url'] ?? '');
@@ -61,7 +71,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $noteMessage = 'Link added.';
             $noteMessageType = 'success';
             $htmxSwapTarget = 'links';
-            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links'); exit; }
+            if (!$isHtmxPost) {
+                $_SESSION['course_flash'] = $noteMessage;
+                $_SESSION['course_flash_type'] = $noteMessageType;
+                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
+                exit;
+            }
         }
     } elseif ($action === 'edit_link') {
         $linkId = (int)($_POST['link_id'] ?? 0);
@@ -79,7 +94,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $noteMessageType = 'success';
             }
             $htmxSwapTarget = 'links';
-            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links'); exit; }
+            if (!$isHtmxPost) {
+                $_SESSION['course_flash'] = $noteMessage;
+                $_SESSION['course_flash_type'] = $noteMessageType;
+                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
+                exit;
+            }
         }
     } elseif ($action === 'add_team_member') {
         $memberIdir = trim($_POST['member_idir'] ?? '');
@@ -97,7 +117,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $noteMessageType = 'danger';
             }
             $htmxSwapTarget = 'team';
-            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team'); exit; }
+            if (!$isHtmxPost) {
+                $_SESSION['course_flash'] = $noteMessage;
+                $_SESSION['course_flash_type'] = $noteMessageType;
+                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
+                exit;
+            }
         }
     } elseif ($action === 'remove_team_member') {
         $memberIdir = trim($_POST['member_idir'] ?? '');
@@ -109,7 +134,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $noteMessage = 'Team member removed.';
             $noteMessageType = 'warning';
             $htmxSwapTarget = 'team';
-            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team'); exit; }
+            if (!$isHtmxPost) {
+                $_SESSION['course_flash'] = $noteMessage;
+                $_SESSION['course_flash_type'] = $noteMessageType;
+                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
+                exit;
+            }
         }
     } elseif ($action === 'delete_link') {
         $linkId = (int)($_POST['link_id'] ?? 0);
@@ -124,7 +154,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $noteMessageType = 'warning';
             }
             $htmxSwapTarget = 'links';
-            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links'); exit; }
+            if (!$isHtmxPost) {
+                $_SESSION['course_flash'] = $noteMessage;
+                $_SESSION['course_flash_type'] = $noteMessageType;
+                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
+                exit;
+            }
         }
     } elseif ($action === 'delete_note') {
         $noteId = (int)($_POST['note_id'] ?? 0);
@@ -139,7 +174,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $noteMessageType = 'warning';
             }
             $htmxSwapTarget = 'notes';
-            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes'); exit; }
+            if (!$isHtmxPost) {
+                $_SESSION['course_flash'] = $noteMessage;
+                $_SESSION['course_flash_type'] = $noteMessageType;
+                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
+                exit;
+            }
         }
     }
 }
@@ -225,8 +265,14 @@ if (!in_array($courseClassTab, ['upcoming', 'past', 'calendar'])) {
 }
 $courseCalYear = (int)($_GET['cl_year'] ?? date('Y'));
 $courseCalMonth = (int)($_GET['cl_month'] ?? date('n'));
-if ($courseCalMonth < 1) { $courseCalMonth = 12; $courseCalYear--; }
-if ($courseCalMonth > 12) { $courseCalMonth = 1; $courseCalYear++; }
+if ($courseCalMonth < 1) {
+    $courseCalMonth = 12;
+    $courseCalYear--;
+}
+if ($courseCalMonth > 12) {
+    $courseCalMonth = 1;
+    $courseCalYear++;
+}
 $courseCalClasses = [];
 if ($courseClassTab === 'calendar') {
     foreach ($allCourseClasses as $cls) {
@@ -404,7 +450,8 @@ if ($isHtmxRequest || $isHtmxPost) {
                 <a href="<?= $base ?>/documentation/ical-subscribe.php" class="btn btn-outline-secondary">
                     <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Calendar Subscribe
                 </a>
-                <?php endif; endif; ?>
+                    <?php endif;
+                endif; ?>
             </div>
 
             <!-- Scheduling -->
@@ -455,7 +502,9 @@ if ($isHtmxRequest || $isHtmxPost) {
             <?php endif; ?>
 
             <!-- Course Team -->
-            <?php if ($isHtmxPost && $htmxSwapTarget === 'team') { ob_end_clean(); } ?>
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'team') {
+                ob_end_clean();
+            } ?>
             <div id="course-team-section">
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team</h2>
             <?php if ($noteMessage && $htmxSwapTarget === 'team') : ?>
@@ -576,7 +625,9 @@ if ($isHtmxRequest || $isHtmxPost) {
                 </div>
             </details>
             </div><!-- /#course-team-section -->
-            <?php if ($isHtmxPost && $htmxSwapTarget === 'team') { exit; } ?>
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'team') {
+                exit;
+            } ?>
 
             <?php if ($platformDisplay) : ?>
             <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
@@ -697,7 +748,9 @@ if ($isHtmxRequest || $isHtmxPost) {
             <?php endif; ?>
 
             <!-- Links -->
-            <?php if ($isHtmxPost && $htmxSwapTarget === 'links') { ob_end_clean(); } ?>
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'links') {
+                ob_end_clean();
+            } ?>
             <div id="course-links-section">
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Links
                 <?php if (count($courseLinks) > 0) : ?>
@@ -768,19 +821,21 @@ if ($isHtmxRequest || $isHtmxPost) {
                 </div>
             </details>
             </div><!-- /#course-links-section -->
-            <?php if ($isHtmxPost && $htmxSwapTarget === 'links') { exit; } ?>
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'links') {
+                exit;
+            } ?>
 
             <!-- History -->
             <?php if ($courseRequestedByPerson || $courseModifiedByPerson || $course['Requested'] || $course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
-            <?php
-            $showRequestedCard = $courseRequestedByPerson || !empty($course['Requested']);
-            $showModifiedCard = $courseModifiedByPerson || !empty($course['Modified']);
-            ?>
-            <?php if ($showRequestedCard) : ?>
+                <?php
+                $showRequestedCard = $courseRequestedByPerson || !empty($course['Requested']);
+                $showModifiedCard = $courseModifiedByPerson || !empty($course['Modified']);
+                ?>
+                <?php if ($showRequestedCard) : ?>
             <div class="p-2 bg-body-tertiary rounded mb-2">
                 <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Requested<?= !empty($course['Requested']) ? ' ' . date('M j, Y', strtotime($course['Requested'])) : '' ?></div>
-                <?php if ($courseRequestedByPerson) : ?>
+                    <?php if ($courseRequestedByPerson) : ?>
                 <div class="d-flex align-items-center gap-2">
                     <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                         <?php if (!empty($courseRequestedByPerson['profile_image'])) : ?>
@@ -796,18 +851,18 @@ if ($isHtmxRequest || $isHtmxPost) {
                         <?php endif; ?>
                     </div>
                 </div>
-                <?php elseif ($course['RequestedBy'] === 'Imported') : ?>
+                    <?php elseif ($course['RequestedBy'] === 'Imported') : ?>
                     <div class="small text-body-secondary">Imported from legacy system</div>
-                <?php elseif (!empty($course['RequestedBy'])) : ?>
+                    <?php elseif (!empty($course['RequestedBy'])) : ?>
                     <div class="small text-body-secondary"><?= htmlspecialchars($course['RequestedBy']) ?></div>
-                <?php endif; ?>
+                    <?php endif; ?>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
-            <?php if ($showModifiedCard) : ?>
+                <?php if ($showModifiedCard) : ?>
             <div class="p-2 bg-body-tertiary rounded mb-2">
                 <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Modified<?= !empty($course['Modified']) ? ' ' . date('M j, Y', strtotime($course['Modified'])) : '' ?></div>
-                <?php if ($courseModifiedByPerson) : ?>
+                    <?php if ($courseModifiedByPerson) : ?>
                 <div class="d-flex align-items-center gap-2">
                     <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                         <?php if (!empty($courseModifiedByPerson['profile_image'])) : ?>
@@ -823,24 +878,24 @@ if ($isHtmxRequest || $isHtmxPost) {
                         <?php endif; ?>
                     </div>
                 </div>
-                <?php elseif (!empty($course['modifiedby'])) : ?>
+                    <?php elseif (!empty($course['modifiedby'])) : ?>
                     <div class="small text-body-secondary"><?= htmlspecialchars($course['modifiedby']) ?></div>
-                <?php endif; ?>
+                    <?php endif; ?>
             </div>
-            <?php endif; ?>
-            <?php if ($course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
+                <?php endif; ?>
+                <?php if ($course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
             <div class="p-2 bg-body-secondary rounded small">
-                <?php if ($course['EffectiveDate']) : ?>
+                    <?php if ($course['EffectiveDate']) : ?>
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Effective</span><span><?= htmlspecialchars($course['EffectiveDate']) ?></span></div>
-                <?php endif; ?>
-                <?php if ($course['Responsibility']) : ?>
+                    <?php endif; ?>
+                    <?php if ($course['Responsibility']) : ?>
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Responsibility</span><span><?= htmlspecialchars($course['Responsibility']) ?></span></div>
-                <?php endif; ?>
-                <?php if ($course['ServiceLine']) : ?>
+                    <?php endif; ?>
+                    <?php if ($course['ServiceLine']) : ?>
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Service Line</span><span><?= htmlspecialchars($course['ServiceLine']) ?></span></div>
-                <?php endif; ?>
+                    <?php endif; ?>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
             <?php endif; ?>
 
         </div>
@@ -965,7 +1020,9 @@ if ($isHtmxRequest || $isHtmxPost) {
 
                 <div class="col-md-4">
                     <!-- Notes -->
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') { ob_end_clean(); } ?>
+                    <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') {
+                        ob_end_clean();
+                    } ?>
                     <div class="card mb-3" id="course-notes-section">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h2 class="h6 mb-0">Notes
@@ -1053,7 +1110,9 @@ if ($isHtmxRequest || $isHtmxPost) {
                             <?php endif; ?>
                         </div>
                     </div><!-- /#course-notes-section -->
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') { exit; } ?>
+                    <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') {
+                        exit;
+                    } ?>
 
                     <!-- Request Notes -->
                     <?php if ($course['CourseNotes']) :
@@ -1081,7 +1140,9 @@ if ($isHtmxRequest || $isHtmxPost) {
             </div>
 
             <!-- Classes (only for delivery methods with scheduled sessions) -->
-            <?php if ($isHtmxRequest) { ob_end_clean(); } ?>
+            <?php if ($isHtmxRequest) {
+                ob_end_clean();
+            } ?>
             <div id="course-classes-tabs">
             <?php if ($totalClasses > 0 && $hasCalendarDelivery) : ?>
             <div class="mb-3">
@@ -1096,8 +1157,18 @@ if ($isHtmxRequest || $isHtmxPost) {
                 </ul>
 
                 <?php if ($courseClassTab === 'calendar') :
-                    $cpM = $courseCalMonth - 1; $cpY = $courseCalYear; if ($cpM < 1) { $cpM = 12; $cpY--; }
-                    $cnM = $courseCalMonth + 1; $cnY = $courseCalYear; if ($cnM > 12) { $cnM = 1; $cnY++; }
+                    $cpM = $courseCalMonth - 1;
+                    $cpY = $courseCalYear;
+                    if ($cpM < 1) {
+                        $cpM = 12;
+                        $cpY--;
+                    }
+                    $cnM = $courseCalMonth + 1;
+                    $cnY = $courseCalYear;
+                    if ($cnM > 12) {
+                        $cnM = 1;
+                        $cnY++;
+                    }
                     $cFirstDow = (int)date('w', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear));
                     $cDaysInMonth = (int)date('t', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear));
                     $cTodayDay = (date('n') == $courseCalMonth && date('Y') == $courseCalYear) ? (int)date('j') : 0;
@@ -1109,22 +1180,37 @@ if ($isHtmxRequest || $isHtmxPost) {
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered mb-0" style="table-layout: fixed;">
-                        <thead><tr><?php foreach (['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $dn) : ?><th scope="col" class="text-center small text-body-secondary p-2"><?= $dn ?></th><?php endforeach; ?></tr></thead>
+                        <thead><tr><?php foreach (['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $dn) :
+                            ?><th scope="col" class="text-center small text-body-secondary p-2"><?= $dn ?></th><?php
+                                   endforeach; ?></tr></thead>
                         <tbody>
-                        <?php $cDay = 1; $cStarted = false;
-                        for ($cW = 0; $cW < 6 && $cDay <= $cDaysInMonth; $cW++) : ?><tr>
+                        <?php $cDay = 1;
+                        $cStarted = false;
+                        for ($cW = 0; $cW < 6 && $cDay <= $cDaysInMonth; $cW++) :
+                            ?><tr>
                             <?php for ($cDow = 0; $cDow < 7; $cDow++) :
-                                if (!$cStarted && $cDow < $cFirstDow) : ?><td class="bg-body-tertiary p-1" style="height: 90px;"></td><?php continue; endif;
+                                if (!$cStarted && $cDow < $cFirstDow) :
+                                    ?><td class="bg-body-tertiary p-1" style="height: 90px;"></td><?php continue;
+                                endif;
                                 $cStarted = true;
-                                if ($cDay > $cDaysInMonth) : ?><td class="bg-body-tertiary p-1"></td><?php continue; endif;
-                                $cIsToday = $cDay === $cTodayDay; $cDayCls = $courseCalClasses[$cDay] ?? []; ?>
+                                if ($cDay > $cDaysInMonth) :
+                                    ?><td class="bg-body-tertiary p-1"></td><?php continue;
+                                endif;
+                                $cIsToday = $cDay === $cTodayDay;
+                                $cDayCls = $courseCalClasses[$cDay] ?? []; ?>
                             <td class="p-1 align-top <?= $cIsToday ? 'bg-primary-subtle' : '' ?>" style="height: 90px;">
-                                <div class="d-flex justify-content-between"><span class="small fw-semibold <?= $cIsToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $cDay ?></span><?php if (count($cDayCls)) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.6rem;"><?= count($cDayCls) ?></span><?php endif; ?></div>
+                                <div class="d-flex justify-content-between"><span class="small fw-semibold <?= $cIsToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $cDay ?></span><?php if (count($cDayCls)) :
+                                    ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.6rem;"><?= count($cDayCls) ?></span><?php
+                                                                                                           endif; ?></div>
                                 <?php foreach (array_slice($cDayCls, 0, 2) as $cc) :
-                                    $ccS = match ($cc['Status'] ?? '') { 'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning' }; ?>
+                                    $ccS = match ($cc['Status'] ?? '') {
+                                        'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning'
+                                    }; ?>
                                 <a href="<?= $base ?>/class.php?id=<?= urlencode($cc['ClassID']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $ccS ?>-subtle text-<?= $ccS ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars(classLocation($cc)) ?>"><?= htmlspecialchars(classLocation($cc)) ?></a>
                                 <?php endforeach; ?>
-                                <?php if (count($cDayCls) > 2) : ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($cDayCls) - 2 ?></span><?php endif; ?>
+                                <?php if (count($cDayCls) > 2) :
+                                    ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($cDayCls) - 2 ?></span><?php
+                                endif; ?>
                             </td>
                                 <?php $cDay++; ?>
                             <?php endfor; ?></tr>
@@ -1136,7 +1222,7 @@ if ($isHtmxRequest || $isHtmxPost) {
                 <?php else :
                     $displayList = $courseClassTab === 'past' ? $coursePast : $courseUpcoming;
                     ?>
-                <?php if (!empty($displayList)) : ?>
+                    <?php if (!empty($displayList)) : ?>
                 <div class="card">
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -1157,18 +1243,18 @@ if ($isHtmxRequest || $isHtmxPost) {
                                         };
                                         // Resolve facilitator names
                                         $facilLinks = [];
-                                        if (!empty($class['Facilitating'])) {
-                                            $facilIdirs = array_filter(preg_split('/[\s,]+/', trim($class['Facilitating'])));
-                                            foreach ($facilIdirs as $fi) {
-                                                $fpRow = $db->prepare("SELECT IDIR, Name, preferred_name, last_name FROM people WHERE IDIR = ?");
-                                                $fpRow->execute([$fi]);
-                                                $fpData = $fpRow->fetch(PDO::FETCH_ASSOC);
-                                                $name = $fpData ? shortName($fpData) : $fi;
-                                                $idir = $fpData['IDIR'] ?? $fi;
-                                                $facilLinks[] = '<a href="' . $base . '/person.php?id=' . urlencode($idir) . '" class="text-decoration-none">' . htmlspecialchars($name) . '</a>';
-                                            }
-                                        }
-                                        ?>
+    if (!empty($class['Facilitating'])) {
+        $facilIdirs = array_filter(preg_split('/[\s,]+/', trim($class['Facilitating'])));
+        foreach ($facilIdirs as $fi) {
+            $fpRow = $db->prepare("SELECT IDIR, Name, preferred_name, last_name FROM people WHERE IDIR = ?");
+            $fpRow->execute([$fi]);
+            $fpData = $fpRow->fetch(PDO::FETCH_ASSOC);
+            $name = $fpData ? shortName($fpData) : $fi;
+            $idir = $fpData['IDIR'] ?? $fi;
+            $facilLinks[] = '<a href="' . $base . '/person.php?id=' . urlencode($idir) . '" class="text-decoration-none">' . htmlspecialchars($name) . '</a>';
+        }
+    }
+    ?>
                                     <tr>
                                         <td class="text-nowrap">
                                             <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none">
@@ -1195,14 +1281,16 @@ if ($isHtmxRequest || $isHtmxPost) {
                         </div>
                     </div>
                 </div>
-                <?php else : ?>
+                    <?php else : ?>
                 <p class="text-body-secondary">No <?= $courseClassTab ?> classes.</p>
-                <?php endif; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
             <?php endif; ?>
             </div><!-- /#course-classes-tabs -->
-            <?php if ($isHtmxRequest) { exit; } ?>
+            <?php if ($isHtmxRequest) {
+                exit;
+            } ?>
 
             <!-- Active Change Requests -->
             <?php if (!empty($activeChanges)) : ?>

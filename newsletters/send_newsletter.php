@@ -311,7 +311,7 @@ include __DIR__ . '/../includes/header.php';
                 </select>
             </div>
 
-            <?php if (!empty($savedQueries)) : ?>
+                <?php if (!empty($savedQueries)) : ?>
             <h2 class="h6 mb-2">Attachment</h2>
             <div class="mb-3">
                 <select class="form-select form-select-sm" id="attach_query_id" name="attach_query_id" form="compose-form">
@@ -324,33 +324,33 @@ include __DIR__ . '/../includes/header.php';
                 </select>
                 <div class="form-text small">CSV runs at send time.</div>
             </div>
-                <?php if (!empty($selectedQueryDefs)) : ?>
+                    <?php if (!empty($selectedQueryDefs)) : ?>
             <div class="mb-4">
                 <div class="small fw-semibold text-body-secondary mb-1">Query Parameters</div>
-                    <?php foreach ($selectedQueryDefs as $apd) :
-                        $aqVal = $_POST['aq_' . $apd['name']] ?? $apd['default'] ?? '';
-                        ?>
+                        <?php foreach ($selectedQueryDefs as $apd) :
+                            $aqVal = $_POST['aq_' . $apd['name']] ?? $apd['default'] ?? '';
+                            ?>
                 <div class="mb-2">
                     <label for="aq_<?= htmlspecialchars($apd['name']) ?>" class="form-label small"><?= htmlspecialchars($apd['label']) ?></label>
-                        <?php if ($apd['type'] === 'select' && ($apd['options'] ?? '')) :
-                            $opts = array_filter(array_map('trim', explode("\n", $apd['options'])));
-                            ?>
+                            <?php if ($apd['type'] === 'select' && ($apd['options'] ?? '')) :
+                                $opts = array_filter(array_map('trim', explode("\n", $apd['options'])));
+                                ?>
                     <select class="form-select form-select-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>" name="aq_<?= htmlspecialchars($apd['name']) ?>" form="compose-form">
                         <option value="">-- Select --</option>
-                            <?php foreach ($opts as $opt) : ?>
+                                <?php foreach ($opts as $opt) : ?>
                         <option value="<?= htmlspecialchars($opt) ?>" <?= $aqVal === $opt ? 'selected' : '' ?>><?= htmlspecialchars($opt) ?></option>
-                            <?php endforeach; ?>
+                                <?php endforeach; ?>
                     </select>
-                        <?php elseif ($apd['type'] === 'date') : ?>
+                            <?php elseif ($apd['type'] === 'date') : ?>
                     <input type="date" class="form-control form-control-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>" name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($aqVal) ?>" form="compose-form">
-                        <?php else : ?>
+                            <?php else : ?>
                     <input type="text" class="form-control form-control-sm" id="aq_<?= htmlspecialchars($apd['name']) ?>" name="aq_<?= htmlspecialchars($apd['name']) ?>" value="<?= htmlspecialchars($aqVal) ?>" form="compose-form">
-                        <?php endif; ?>
+                            <?php endif; ?>
                 </div>
-                    <?php endforeach; ?>
+                        <?php endforeach; ?>
             </div>
+                    <?php endif; ?>
                 <?php endif; ?>
-            <?php endif; ?>
 
             <hr>
             <h2 class="h6 mb-2">Schedule</h2>
@@ -386,11 +386,11 @@ include __DIR__ . '/../includes/header.php';
                     <input type="time" class="form-control form-control-sm" id="schedule_time" name="schedule_time" value="08:00" form="compose-form">
                 </div>
             </div>
-            <?php if ($subscriberCount > 0) : ?>
+                <?php if ($subscriberCount > 0) : ?>
             <button type="submit" name="action" value="schedule" form="compose-form" class="btn btn-warning btn-sm w-100 mb-3">
                 <i class="bi bi-clock me-1" aria-hidden="true"></i>Schedule Send
             </button>
-            <?php endif; ?>
+                <?php endif; ?>
             <?php endif; ?>
 
             <?php if (!empty($incompleteCampaigns)) : ?>

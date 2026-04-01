@@ -158,8 +158,14 @@ if (!in_array($facilClassTab, ['upcoming', 'past', 'calendar'])) {
 }
 $facilCalYear = (int)($_GET['cl_year'] ?? date('Y'));
 $facilCalMonth = (int)($_GET['cl_month'] ?? date('n'));
-if ($facilCalMonth < 1) { $facilCalMonth = 12; $facilCalYear--; }
-if ($facilCalMonth > 12) { $facilCalMonth = 1; $facilCalYear++; }
+if ($facilCalMonth < 1) {
+    $facilCalMonth = 12;
+    $facilCalYear--;
+}
+if ($facilCalMonth > 12) {
+    $facilCalMonth = 1;
+    $facilCalYear++;
+}
 $facilCalClasses = [];
 if ($facilClassTab === 'calendar') {
     foreach ($allFacilClasses as $cls) {
@@ -540,7 +546,9 @@ if (!empty($person['Role'])) {
             <!-- Full-width tables below the 50/50 split -->
 
             <!-- Classes Facilitating -->
-            <?php if ($isHtmxRequest) { ob_end_clean(); } ?>
+            <?php if ($isHtmxRequest) {
+                ob_end_clean();
+            } ?>
             <div id="person-classes-tabs">
             <?php if (!empty($allFacilClasses)) : ?>
             <div class="mb-4">
@@ -559,10 +567,18 @@ if (!empty($person['Role'])) {
                 </ul>
 
                 <?php if ($facilClassTab === 'calendar') :
-                    $prevM = $facilCalMonth - 1; $prevY = $facilCalYear;
-                    if ($prevM < 1) { $prevM = 12; $prevY--; }
-                    $nextM = $facilCalMonth + 1; $nextY = $facilCalYear;
-                    if ($nextM > 12) { $nextM = 1; $nextY++; }
+                    $prevM = $facilCalMonth - 1;
+                    $prevY = $facilCalYear;
+                    if ($prevM < 1) {
+                        $prevM = 12;
+                        $prevY--;
+                    }
+                    $nextM = $facilCalMonth + 1;
+                    $nextY = $facilCalYear;
+                    if ($nextM > 12) {
+                        $nextM = 1;
+                        $nextY++;
+                    }
                     $firstDow = (int)date('w', mktime(0, 0, 0, $facilCalMonth, 1, $facilCalYear));
                     $daysInMonth = (int)date('t', mktime(0, 0, 0, $facilCalMonth, 1, $facilCalYear));
                     $todayDay = (date('n') == $facilCalMonth && date('Y') == $facilCalYear) ? (int)date('j') : 0;
@@ -582,29 +598,38 @@ if (!empty($person['Role'])) {
                             </tr>
                         </thead>
                         <tbody>
-                            <?php $day = 1; $started = false;
+                            <?php $day = 1;
+                            $started = false;
                             for ($week = 0; $week < 6 && $day <= $daysInMonth; $week++) : ?>
                             <tr>
                                 <?php for ($dow = 0; $dow < 7; $dow++) :
                                     if (!$started && $dow < $firstDow) : ?>
                                 <td class="bg-body-tertiary p-1" style="height: 80px;"></td>
-                                    <?php continue; endif;
+                                        <?php continue;
+                                    endif;
                                     $started = true;
                                     if ($day > $daysInMonth) : ?>
                                 <td class="bg-body-tertiary p-1"></td>
-                                    <?php continue; endif;
+                                        <?php continue;
+                                    endif;
                                     $isToday = $day === $todayDay;
                                     $dayCls = $facilCalClasses[$day] ?? []; ?>
                                 <td class="p-1 align-top <?= $isToday ? 'bg-primary-subtle' : '' ?>" style="height: 80px;">
                                     <div class="d-flex justify-content-between">
                                         <span class="small fw-semibold <?= $isToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $day ?></span>
-                                        <?php if (count($dayCls) > 0) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.6rem;"><?= count($dayCls) ?></span><?php endif; ?>
+                                        <?php if (count($dayCls) > 0) :
+                                            ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.6rem;"><?= count($dayCls) ?></span><?php
+                                        endif; ?>
                                     </div>
                                     <?php foreach (array_slice($dayCls, 0, 2) as $c) :
-                                        $sc = match ($c['Status'] ?? '') { 'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning' }; ?>
+                                        $sc = match ($c['Status'] ?? '') {
+                                            'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning'
+                                        }; ?>
                                     <a href="class.php?id=<?= urlencode($c['ClassID']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $sc ?>-subtle text-<?= $sc ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($c['CourseName'] ?? '') ?>"><?= htmlspecialchars(mb_strimwidth($c['CourseName'] ?? '', 0, 20, '...')) ?></a>
                                     <?php endforeach; ?>
-                                    <?php if (count($dayCls) > 2) : ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($dayCls) - 2 ?></span><?php endif; ?>
+                                    <?php if (count($dayCls) > 2) :
+                                        ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($dayCls) - 2 ?></span><?php
+                                    endif; ?>
                                 </td>
                                     <?php $day++; ?>
                                 <?php endfor; ?>
@@ -617,7 +642,7 @@ if (!empty($person['Role'])) {
                 <?php else :
                     $displayClasses = $facilClassTab === 'past' ? $pastClasses : $upcomingClasses;
                     ?>
-                <?php if (!empty($displayClasses)) : ?>
+                    <?php if (!empty($displayClasses)) : ?>
                 <div class="card">
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -638,7 +663,7 @@ if (!empty($person['Role'])) {
                                             'Closed' => 'secondary',
                                             default => 'warning',
                                         };
-                                        ?>
+    ?>
                                     <tr>
                                         <td class="text-nowrap">
                                             <?php if (!empty($class['StartDate'])) : ?>
@@ -657,14 +682,16 @@ if (!empty($person['Role'])) {
                         </div>
                     </div>
                 </div>
-                <?php else : ?>
+                    <?php else : ?>
                 <p class="text-body-secondary">No <?= $facilClassTab ?> classes.</p>
-                <?php endif; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
             <?php endif; ?>
             </div><!-- /#person-classes-tabs -->
-            <?php if ($isHtmxRequest) { exit; } ?>
+            <?php if ($isHtmxRequest) {
+                exit;
+            } ?>
 
             <!-- Classes Requested -->
             <?php if (!empty($requestedClasses)) : ?>

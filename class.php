@@ -769,7 +769,7 @@ Edit Class
                                 'Closed' => 'secondary',
                                 default => 'warning',
                             };
-                            ?>
+    ?>
                         <a href="class.php?id=<?= urlencode($other['ClassID']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
                             <div>
                                 <?= $other['StartDate'] ? date('M j, Y', strtotime($other['StartDate'])) : 'TBD' ?>

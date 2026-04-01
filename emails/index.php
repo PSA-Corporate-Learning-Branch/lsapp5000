@@ -76,7 +76,10 @@ include __DIR__ . '/../includes/header.php';
             <?php foreach ($grouped as $event => $tpls) :
                 $eventHasSelected = false;
                 foreach ($tpls as $t) {
-                    if ($selected && $selected['slug'] === $t['slug']) { $eventHasSelected = true; break; }
+                    if ($selected && $selected['slug'] === $t['slug']) {
+                        $eventHasSelected = true;
+                        break;
+                    }
                 }
                 ?>
                 <details class="mb-2" <?= $eventHasSelected ? 'open' : '' ?>>

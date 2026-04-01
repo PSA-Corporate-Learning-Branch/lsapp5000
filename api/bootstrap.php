@@ -129,7 +129,9 @@ function apiRequireAuth(bool|int $requiredLevel = false): void
 
         $tokenRoleLevel = (int)($row['role_level'] ?? 0);
         if ($requiredLevel > 0 && $tokenRoleLevel < $requiredLevel) {
-            $levelName = match ($requiredLevel) { 1 => 'Admin', 2 => 'Superadmin', default => "level $requiredLevel" };
+            $levelName = match ($requiredLevel) {
+                1 => 'Admin', 2 => 'Superadmin', default => "level $requiredLevel"
+            };
             apiError("$levelName access required", 403);
         }
 
@@ -154,7 +156,9 @@ function apiRequireAuth(bool|int $requiredLevel = false): void
     }
 
     if ($requiredLevel > 0 && getUserRoleLevel() < $requiredLevel) {
-        $levelName = match ($requiredLevel) { 1 => 'Admin', 2 => 'Superadmin', default => "level $requiredLevel" };
+        $levelName = match ($requiredLevel) {
+            1 => 'Admin', 2 => 'Superadmin', default => "level $requiredLevel"
+        };
         apiError("$levelName access required", 403);
     }
 }
