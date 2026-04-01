@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/Parsedown.php';
 
 // Require authentication to view class details
 requireAuth();
@@ -216,6 +217,7 @@ if ($class['MaxEnroll'] && $class['Enrolled']) {
     $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
 }
 
+$parsedown = new Parsedown();
 $page_title = htmlspecialchars($class['CourseName']) . ' — Class Details';
 include 'includes/header.php';
 ?>
@@ -493,7 +495,7 @@ include 'includes/header.php';
                                     <input type="hidden" name="action" value="create_note">
                                     <div class="mb-2">
                                         <label for="note-text" class="form-label visually-hidden">Note</label>
-                                        <textarea name="Note" id="note-text" class="form-control form-control-sm" rows="3" placeholder="Write a note..."></textarea>
+                                        <textarea name="Note" id="note-text" class="form-control form-control-sm" rows="3" placeholder="Write a note..." data-easymde data-easymde-min-height="100px"></textarea>
                                     </div>
                                     <button type="submit" class="btn btn-sm btn-success w-100">Add Note</button>
                                 </form>
@@ -515,7 +517,7 @@ include 'includes/header.php';
                                 </form>
                                 <?php endif; ?>
                             </div>
-                            <div class="text-body-secondary"><?= nl2br(htmlspecialchars($note['Note'] ?? '')) ?></div>
+                            <div class="text-body-secondary"><?= $parsedown->text($note['Note'] ?? '') ?></div>
                             <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
                                 <?= $note['Date'] ? date('M j, Y g:ia', strtotime($note['Date'])) : '' ?>
                             </div>
@@ -541,4 +543,5 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
+<?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>
