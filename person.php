@@ -325,6 +325,19 @@ if (!empty($person['Role'])) {
                     <?= date('M j, Y', strtotime($person['last_audited_at'])) ?>
                 </dd>
                 <?php endif; ?>
+
+                <dt>Last Accessed</dt>
+                <dd>
+                    <?php if (!empty($person['last_accessed_at'])) : ?>
+                        <?= date('M j, Y', strtotime($person['last_accessed_at'])) ?>
+                        <?php if (strtotime($person['last_accessed_at']) < strtotime('-6 months')) : ?>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
+                        <?php endif; ?>
+                    <?php else : ?>
+                        <span class="text-body-secondary">Never</span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
+                    <?php endif; ?>
+                </dd>
             </dl>
 
             <hr>
@@ -473,7 +486,7 @@ if (!empty($person['Role'])) {
                                         </div>
                                     </div>
                                 </div>
-                                <div class="text-body-secondary small mt-2">Org activity (last 90 days) &middot; Synced <?= date('M j', strtotime($githubStats['synced_at'])) ?></div>
+                                <div class="text-body-secondary small mt-2">Org activity &middot; Synced <?= date('M j', strtotime($githubStats['synced_at'])) ?></div>
                                 <?php endif; ?>
                             </div>
                             <?php endif; ?>

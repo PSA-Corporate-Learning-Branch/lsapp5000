@@ -133,6 +133,18 @@ function isAuthenticated()
         $_SESSION['authenticated'] = true;
         $_SESSION['user_idir'] = $username;
         $_SESSION['user_data'] = $userData;
+
+        // Record last access (once per session, not every page load)
+        if (empty($_SESSION['last_access_recorded'])) {
+            try {
+                global $db;
+                $db->prepare("UPDATE people SET last_accessed_at = datetime('now') WHERE IDIR = ?")->execute([$username]);
+                $_SESSION['last_access_recorded'] = true;
+            } catch (PDOException $e) {
+                // Column may not exist yet — silently skip
+            }
+        }
+
         return true;
     }
 

@@ -35,6 +35,7 @@ CREATE TABLE people (
     github_prs INTEGER DEFAULT 0,
     github_issues INTEGER DEFAULT 0,
     github_last_synced TEXT,
+    last_accessed_at TEXT,
     contractor_org TEXT,
     role_level INTEGER NOT NULL DEFAULT 0
 );

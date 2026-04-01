@@ -566,6 +566,9 @@ include 'includes/header.php';
                                                     <?php if (!empty($person['audit_flag'])) : ?>
                                                         <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
                                                     <?php endif; ?>
+                                                    <?php if ($person['Status'] === 'Active' && (empty($person['last_accessed_at']) || strtotime($person['last_accessed_at']) < strtotime('-6 months'))) : ?>
+                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <td>
                                                     <?php $rl = (int)($person['role_level'] ?? 0); ?>

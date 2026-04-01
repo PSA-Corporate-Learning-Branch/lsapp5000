@@ -276,3 +276,40 @@ if ($flaggedPeople > 0) {
     echo " ($flaggedPeople flagged)";
 }
 echo "\n";
+
+// Report inactive access (6+ months since last app access)
+$inactiveAccess = $db->query("
+    SELECT COUNT(*) FROM people
+    WHERE Status = 'Active'
+    AND (last_accessed_at IS NULL OR last_accessed_at < datetime('now', '-6 months'))
+")->fetchColumn();
+$neverAccessed = $db->query("
+    SELECT COUNT(*) FROM people
+    WHERE Status = 'Active' AND last_accessed_at IS NULL
+")->fetchColumn();
+if ($inactiveAccess > 0) {
+    echo "\n=== Access Activity ===\n";
+    echo "  Inactive (6+ months): $inactiveAccess";
+    if ($neverAccessed > 0) {
+        echo " ($neverAccessed never accessed)";
+    }
+    echo "\n";
+
+    if (!$dryRun) {
+        // List the inactive users for review
+        $inactiveStmt = $db->query("
+            SELECT IDIR, Name, last_accessed_at FROM people
+            WHERE Status = 'Active'
+            AND (last_accessed_at IS NULL OR last_accessed_at < datetime('now', '-6 months'))
+            ORDER BY last_accessed_at ASC NULLS FIRST
+            LIMIT 20
+        ");
+        foreach ($inactiveStmt as $inactive) {
+            $lastAccess = $inactive['last_accessed_at'] ? date('M j, Y', strtotime($inactive['last_accessed_at'])) : 'never';
+            echo "    {$inactive['IDIR']} ({$inactive['Name']}) — last access: $lastAccess\n";
+        }
+        if ($inactiveAccess > 20) {
+            echo "    ... and " . ($inactiveAccess - 20) . " more\n";
+        }
+    }
+}
