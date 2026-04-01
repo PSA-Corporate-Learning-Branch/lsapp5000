@@ -182,6 +182,13 @@ $recentClasses = $db->query("
         // Table may not exist
     }
 
+    // Count collaborators (active people not on a branch team)
+    $collaboratorCount = (int)$db->query("
+        SELECT COUNT(*) FROM people
+        WHERE Status = 'Active'
+        AND (Role IS NULL OR Role = '' OR Role NOT IN (SELECT id FROM teams WHERE is_branch = 1))
+    ")->fetchColumn();
+
     // Find the Executive Director across all teams
     $executiveDirector = null;
     foreach ($teamMembersMap as $teamId => $members) {
@@ -222,10 +229,19 @@ $recentClasses = $db->query("
                 </div>
             </a>
         </div>
+        <div class="col">
+            <a href="<?= $base ?>/people.php" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                <div class="card-body text-center py-3">
+                    <i class="bi bi-person-plus-fill fs-2 text-primary d-block mb-1" aria-hidden="true"></i>
+                    <div class="fs-3 fw-bold text-body"><?= $collaboratorCount ?></div>
+                    <div class="small text-body-secondary">Collaborators</div>
+                </div>
+            </a>
+        </div>
     </div>
 
     <?php if ($executiveDirector) : ?>
-    <div class="card mb-4 border-primary-subtle">
+    <div class="card mb-4 border-primary-subtle" style="max-width: 33.333%;">
         <div class="card-body p-4">
             <div class="d-flex align-items-center gap-4">
                 <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0">
