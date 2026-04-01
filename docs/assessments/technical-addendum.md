@@ -496,7 +496,7 @@ require_once 'includes/header.php';  // HTML header, nav
 > - Enable any PHP developer to maintain the code
 > - Match the legacy system's zero-dependency philosophy
 >
-> This is appropriate for an administrative tool with a small user base and minimal complexity.
+> As the application has grown to 60+ root files, 15+ sub-applications, and features like htmx partial rendering, this decision has been re-evaluated. The conclusion is to continue without a framework but extract a thin router and shared request handler pattern to address specific pain points. See **[Framework Assessment](framework-assessment.md)** for the full analysis including team considerations, decision thresholds, and recommended incremental improvements.
 
 ---
 
