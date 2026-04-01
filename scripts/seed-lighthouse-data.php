@@ -272,7 +272,8 @@ $liDb->exec("CREATE TABLE IF NOT EXISTS scan_runs (
     total_size_bytes INTEGER DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'running',
     error_message TEXT,
-    scan_root TEXT
+    scan_root TEXT,
+    source TEXT NOT NULL DEFAULT 'learning'
 )");
 $liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_extension (
     extension TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (extension, source)
@@ -284,7 +285,7 @@ $liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_modified_year (
     modified_year TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (modified_year, source)
 )");
 $liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_accessed_year (
-    accessed_year TEXT PRIMARY KEY, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL
+    accessed_year TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (accessed_year, source)
 )");
 $liDb->exec("CREATE TABLE IF NOT EXISTS deletion_queue (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -302,6 +303,7 @@ $liDb->exec("CREATE TABLE IF NOT EXISTS deletion_queue (
     completed_at TEXT,
     error_message TEXT,
     batch_id TEXT,
+    source TEXT NOT NULL DEFAULT 'learning',
     FOREIGN KEY (file_id) REFERENCES files(id)
 )");
 
