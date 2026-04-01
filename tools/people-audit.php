@@ -49,6 +49,7 @@ $dryRun = isset($options['dry-run']);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/demographic_client.php';
+require_once __DIR__ . '/../includes/github_client.php';
 
 $timestamp = date('Y-m-d H:i:s');
 echo "=== People Audit - $timestamp ===\n";
@@ -240,6 +241,14 @@ foreach ($people as $i => $person) {
     }
 
     $stats['audited']++;
+
+    // Sync GitHub stats if person has a handle
+    if (!empty($person['github_handle']) && !$dryRun) {
+        $ghResult = syncGitHubUserStats($db, $idir, $person['github_handle']);
+        if ($ghResult) {
+            echo "           GitHub: {$ghResult['commits']} commits, {$ghResult['pull_requests']} PRs, {$ghResult['issues']} issues\n";
+        }
+    }
 
     // Polite delay between requests (skip after last one)
     if ($i < count($people) - 1) {

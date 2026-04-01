@@ -303,6 +303,53 @@ function getCachedRepoFile(string $owner, string $repo, string $path): ?string
 }
 
 /**
+ * Fetch GitHub activity stats for a user from the API and write them to the database.
+ * Uses the search API for commits, PRs, and issues scoped to the configured org.
+ *
+ * @param PDO    $db     Database connection
+ * @param string $idir   Person's IDIR (for the database update)
+ * @param string $handle GitHub username
+ * @return array|null Stats array or null if API not configured
+ */
+function syncGitHubUserStats(PDO $db, string $idir, string $handle): ?array
+{
+    $config = getGitHubConfig();
+    if (!$config) {
+        return null;
+    }
+
+    $org = $config['org'];
+
+    // Commits in org (last 90 days — GitHub search limit)
+    $commits = githubApiRequest('/search/commits?q=' . urlencode("author:$handle org:$org") . '&per_page=1');
+    $commitCount = $commits['total_count'] ?? 0;
+
+    // PRs in org
+    $prs = githubApiRequest('/search/issues?q=' . urlencode("author:$handle org:$org type:pr") . '&per_page=1');
+    $prCount = $prs['total_count'] ?? 0;
+
+    // Issues in org
+    $issues = githubApiRequest('/search/issues?q=' . urlencode("author:$handle org:$org type:issue") . '&per_page=1');
+    $issueCount = $issues['total_count'] ?? 0;
+
+    $now = date('Y-m-d H:i:s');
+
+    // Write to database
+    $stmt = $db->prepare("
+        UPDATE people SET github_commits = ?, github_prs = ?, github_issues = ?, github_last_synced = ?
+        WHERE IDIR = ?
+    ");
+    $stmt->execute([$commitCount, $prCount, $issueCount, $now, $idir]);
+
+    return [
+        'commits' => $commitCount,
+        'pull_requests' => $prCount,
+        'issues' => $issueCount,
+        'synced_at' => $now,
+    ];
+}
+
+/**
  * Test the GitHub API connection by fetching org info.
  *
  * @return array ['success' => bool, 'message' => string]

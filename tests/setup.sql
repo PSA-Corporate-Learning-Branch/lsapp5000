@@ -31,6 +31,10 @@ CREATE TABLE people (
     GUID TEXT,
     profile_image TEXT,
     github_handle TEXT,
+    github_commits INTEGER DEFAULT 0,
+    github_prs INTEGER DEFAULT 0,
+    github_issues INTEGER DEFAULT 0,
+    github_last_synced TEXT,
     contractor_org TEXT,
     role_level INTEGER NOT NULL DEFAULT 0
 );

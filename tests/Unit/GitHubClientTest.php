@@ -175,4 +175,74 @@ class GitHubClientTest extends TestCase
         $this->assertArrayHasKey('repository_url', $changes);
         $this->assertEquals('https://github.com/org/repo', $changes['repository_url']['new']);
     }
+
+    public function testGitHubStatsColumnsExistOnPeople(): void
+    {
+        $columns = $this->db->query("PRAGMA table_info(people)")->fetchAll();
+        $names = array_column($columns, 'name');
+        $this->assertContains('github_commits', $names);
+        $this->assertContains('github_prs', $names);
+        $this->assertContains('github_issues', $names);
+        $this->assertContains('github_last_synced', $names);
+    }
+
+    public function testGitHubStatsDefaultToZero(): void
+    {
+        $this->db->exec("INSERT INTO people (IDIR, Name, Status, github_handle) VALUES ('ghuser', 'GH User', 'Active', 'octocat')");
+
+        $stmt = $this->db->prepare("SELECT github_commits, github_prs, github_issues, github_last_synced FROM people WHERE IDIR = ?");
+        $stmt->execute(['ghuser']);
+        $row = $stmt->fetch();
+
+        $this->assertEquals(0, $row['github_commits']);
+        $this->assertEquals(0, $row['github_prs']);
+        $this->assertEquals(0, $row['github_issues']);
+        $this->assertNull($row['github_last_synced']);
+    }
+
+    public function testGitHubStatsStoredAndRetrieved(): void
+    {
+        $this->db->exec("INSERT INTO people (IDIR, Name, Status, github_handle, github_commits, github_prs, github_issues, github_last_synced)
+            VALUES ('ghdev', 'GH Dev', 'Active', 'devuser', 150, 25, 10, '2026-04-01 12:00:00')");
+
+        $stmt = $this->db->prepare("SELECT github_commits, github_prs, github_issues, github_last_synced FROM people WHERE IDIR = ?");
+        $stmt->execute(['ghdev']);
+        $row = $stmt->fetch();
+
+        $this->assertEquals(150, $row['github_commits']);
+        $this->assertEquals(25, $row['github_prs']);
+        $this->assertEquals(10, $row['github_issues']);
+        $this->assertEquals('2026-04-01 12:00:00', $row['github_last_synced']);
+    }
+
+    public function testSyncGitHubUserStatsReturnsNullWhenNotConfigured(): void
+    {
+        $result = syncGitHubUserStats($this->db, 'testuser', 'octocat');
+        $this->assertNull($result);
+    }
+
+    public function testTopContributorsQuery(): void
+    {
+        $this->db->exec("INSERT INTO people (IDIR, Name, Status, github_handle, github_commits, github_prs, github_issues) VALUES
+            ('dev1', 'Dev One', 'Active', 'dev1gh', 100, 20, 5),
+            ('dev2', 'Dev Two', 'Active', 'dev2gh', 50, 10, 3),
+            ('dev3', 'Dev Three', 'Active', 'dev3gh', 200, 30, 10),
+            ('nogh', 'No GitHub', 'Active', NULL, 0, 0, 0)");
+
+        $top = $this->db->query("
+            SELECT IDIR, (github_commits + github_prs + github_issues) as total_activity
+            FROM people
+            WHERE github_handle IS NOT NULL AND github_handle != ''
+            AND github_commits + github_prs + github_issues > 0
+            AND Status = 'Active'
+            ORDER BY total_activity DESC
+            LIMIT 3
+        ")->fetchAll();
+
+        $this->assertCount(3, $top);
+        $this->assertEquals('dev3', $top[0]['IDIR']);
+        $this->assertEquals(240, $top[0]['total_activity']);
+        $this->assertEquals('dev1', $top[1]['IDIR']);
+        $this->assertEquals('dev2', $top[2]['IDIR']);
+    }
 }

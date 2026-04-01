@@ -22,6 +22,21 @@ When the demographic API returns data for a person, these fields are updated:
 
 Fields use `COALESCE` — empty API values don't overwrite existing data. The `preferred_name` and `contractor_org` fields are never touched by the audit (they are user-managed).
 
+### GitHub Activity Stats
+
+For people with a `github_handle` set, the audit also syncs GitHub activity stats from the GitHub search API, scoped to the configured org. Three fields are updated:
+
+| Field | Source | Notes |
+|-------|--------|-------|
+| github_commits | GitHub search API (`/search/commits`) | Commit count in org repos (last 90 days — GitHub limit) |
+| github_prs | GitHub search API (`/search/issues?type=pr`) | Pull request count in org |
+| github_issues | GitHub search API (`/search/issues?type=issue`) | Issue count in org |
+| github_last_synced | Set to current timestamp | When stats were last fetched |
+
+These stats are displayed on the person profile page and power the "Top Contributors" card on the dashboard. The stats are also refreshed when using "Refresh from Directory" on an individual person page.
+
+**Migration**: `php tools/migrate_github_stats.php` — adds the four columns to the people table.
+
 ## Team Auto-Assignment
 
 The audit process automatically assigns people to teams based on the `level3_branch` value returned by the demographic API. This is the mechanism that keeps team membership in sync with the org chart.

@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 $page_title = 'Person Profile';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/github_client.php';
 
 // Require authentication to view person details
 requireAuth();
@@ -90,6 +91,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
 
         $auditMessage = 'Profile refreshed from employee directory.';
         $auditMessageType = 'success';
+
+        // Also sync GitHub stats if handle is set
+        $personRow = $db->prepare("SELECT github_handle FROM people WHERE IDIR = ?");
+        $personRow->execute([$idir]);
+        $ghHandle = $personRow->fetchColumn();
+        if ($ghHandle) {
+            $ghResult = syncGitHubUserStats($db, $idir, $ghHandle);
+            if ($ghResult) {
+                $auditMessage .= " GitHub: {$ghResult['commits']} commits, {$ghResult['pull_requests']} PRs, {$ghResult['issues']} issues.";
+            }
+        }
     }
 }
 
@@ -229,6 +241,17 @@ $functionsStmt = $db->prepare("
 ");
 $functionsStmt->execute([$idir]);
 $personFunctions = $functionsStmt->fetchAll();
+
+// GitHub stats from database (populated by people audit sync)
+$githubStats = null;
+if (!empty($person['github_handle']) && !empty($person['github_last_synced'])) {
+    $githubStats = [
+        'commits' => (int)$person['github_commits'],
+        'pull_requests' => (int)$person['github_prs'],
+        'issues' => (int)$person['github_issues'],
+        'synced_at' => $person['github_last_synced'],
+    ];
+}
 
 // Count statistics
 $courseCount = count($courses);
@@ -421,16 +444,39 @@ if (!empty($person['Role'])) {
                                 <dt class="col-sm-4">Director</dt>
                                 <dd class="col-sm-8"><?= htmlspecialchars($person['Director']) ?></dd>
                                 <?php endif; ?>
-
-                                <?php if (!empty($person['github_handle'])) : ?>
-                                <dt class="col-sm-4">GitHub</dt>
-                                <dd class="col-sm-8">
-                                    <a href="https://github.com/<?= htmlspecialchars($person['github_handle']) ?>" target="_blank" rel="noopener">
-                                        <i class="bi bi-github me-1" aria-hidden="true"></i>@<?= htmlspecialchars($person['github_handle']) ?>
-                                    </a>
-                                </dd>
-                                <?php endif; ?>
                             </dl>
+
+                            <?php if (!empty($person['github_handle'])) : ?>
+                            <div class="bg-body-tertiary rounded p-3 mt-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h3 class="h6 mb-0"><i class="bi bi-github me-1" aria-hidden="true"></i> GitHub</h3>
+                                    <a href="https://github.com/<?= htmlspecialchars($person['github_handle']) ?>" class="text-decoration-none small" target="_blank" rel="noopener">@<?= htmlspecialchars($person['github_handle']) ?></a>
+                                </div>
+                                <?php if ($githubStats) : ?>
+                                <div class="row g-2 text-center">
+                                    <div class="col">
+                                        <div class="bg-body-secondary rounded p-2">
+                                            <div class="fs-5 fw-bold"><?= number_format($githubStats['commits']) ?></div>
+                                            <div class="small text-body-secondary">Commits</div>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="bg-body-secondary rounded p-2">
+                                            <div class="fs-5 fw-bold"><?= number_format($githubStats['pull_requests']) ?></div>
+                                            <div class="small text-body-secondary">PRs</div>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="bg-body-secondary rounded p-2">
+                                            <div class="fs-5 fw-bold"><?= number_format($githubStats['issues']) ?></div>
+                                            <div class="small text-body-secondary">Issues</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-body-secondary small mt-2">Org activity (last 90 days) &middot; Synced <?= date('M j', strtotime($githubStats['synced_at'])) ?></div>
+                                <?php endif; ?>
+                            </div>
+                            <?php endif; ?>
 
                         </div>
                         <div class="card-footer bg-body-tertiary">
