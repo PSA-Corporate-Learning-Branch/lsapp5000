@@ -18,6 +18,7 @@ $base = APP_BASE_PATH;
     <link href="<?= $base ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link href="<?= $base ?>/assets/css/basic.css" rel="stylesheet">
     <script src="<?= $base ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="<?= $base ?>/assets/vendor/htmx/htmx.min.js"></script>
     <script>
         // CSRF token helper for AJAX requests
         window.csrfToken = '<?= generateCSRFToken() ?>';

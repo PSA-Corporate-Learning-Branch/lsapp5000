@@ -239,7 +239,12 @@ if (!empty($classes)) {
 }
 
 $page_title = 'Classes';
-include 'includes/header.php';
+$isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
+if ($isHtmxRequest) {
+    ob_start();
+} else {
+    include 'includes/header.php';
+}
 ?>
 
 <style>
@@ -438,15 +443,23 @@ include 'includes/header.php';
                 </div>
 
                 <!-- Tabs -->
+                <?php if ($isHtmxRequest) { ob_end_clean(); } ?>
+                <?php
+                $tabParams = $_GET;
+                $tabParams['tab'] = 'upcoming'; $upcomingUrl = $base . '/classes.php?' . http_build_query($tabParams);
+                $tabParams['tab'] = 'past'; $pastUrl = $base . '/classes.php?' . http_build_query($tabParams);
+                $tabParams['tab'] = 'calendar'; $calendarUrl = $base . '/classes.php?' . http_build_query($tabParams);
+                ?>
+                <div id="classes-tabs">
                 <ul class="nav nav-tabs mb-3">
                     <li class="nav-item">
-                        <a class="nav-link <?= $tab === 'upcoming' ? 'active' : '' ?>" href="<?= $base ?>/classes.php?tab=upcoming">Upcoming</a>
+                        <a class="nav-link <?= $tab === 'upcoming' ? 'active' : '' ?>" href="<?= $upcomingUrl ?>" hx-get="<?= $upcomingUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $tab === 'past' ? 'active' : '' ?>" href="<?= $base ?>/classes.php?tab=past">Past</a>
+                        <a class="nav-link <?= $tab === 'past' ? 'active' : '' ?>" href="<?= $pastUrl ?>" hx-get="<?= $pastUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $tab === 'calendar' ? 'active' : '' ?>" href="<?= $base ?>/classes.php?tab=calendar">Calendar</a>
+                        <a class="nav-link <?= $tab === 'calendar' ? 'active' : '' ?>" href="<?= $calendarUrl ?>" hx-get="<?= $calendarUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a>
                     </li>
                 </ul>
 
@@ -466,12 +479,18 @@ include 'includes/header.php';
                     $todayDay = (date('n') == $calMonth && date('Y') == $calYear) ? (int)date('j') : 0;
                     ?>
 
+                    <?php
+                    $calPrevParams = $_GET; $calPrevParams['tab'] = 'calendar'; $calPrevParams['cal_month'] = $prevMonth; $calPrevParams['cal_year'] = $prevYear;
+                    $calNextParams = $_GET; $calNextParams['tab'] = 'calendar'; $calNextParams['cal_month'] = $nextMonth; $calNextParams['cal_year'] = $nextYear;
+                    $prevCalUrl = $base . '/classes.php?' . http_build_query($calPrevParams);
+                    $nextCalUrl = $base . '/classes.php?' . http_build_query($calNextParams);
+                    ?>
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <a href="<?= $base ?>/classes.php?tab=calendar&cal_month=<?= $prevMonth ?>&cal_year=<?= $prevYear ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= $prevCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="<?= $prevCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
                             <i class="bi bi-chevron-left" aria-hidden="true"></i> <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>
                         </a>
                         <h2 class="h4 mb-0"><?= $monthLabel ?></h2>
-                        <a href="<?= $base ?>/classes.php?tab=calendar&cal_month=<?= $nextMonth ?>&cal_year=<?= $nextYear ?>" class="btn btn-sm btn-outline-secondary">
+                        <a href="<?= $nextCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month" hx-get="<?= $nextCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
                             <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?> <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
                     </div>
@@ -669,13 +688,15 @@ include 'includes/header.php';
                         </div>
                     </div>
                 <?php else : ?>
-                    <div class="card bg-body-tertiary-subtle">
+                    <div class="card bg-body-tertiary">
                         <div class="card-body text-center py-5">
                             <p class="h5 text-body-secondary mb-3">No classes found</p>
                             <p class="text-body-secondary mb-0">Try adjusting your filters or date range.</p>
                         </div>
                     </div>
                 <?php endif; ?>
+                </div><!-- /#classes-tabs -->
+                <?php if ($isHtmxRequest) { exit; } ?>
             </div>
         </div>
     </div>

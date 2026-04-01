@@ -358,7 +358,12 @@ if (!empty($course['repository_url'])) {
 }
 
 $page_title = $course['CourseName'];
-include 'includes/header.php';
+$isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['cl_tab']);
+if ($isHtmxRequest) {
+    ob_start();
+} else {
+    include 'includes/header.php';
+}
 ?>
 
 <div class="container-fluid">
@@ -489,9 +494,6 @@ include 'includes/header.php';
                                 <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
                                 <div class="small text-body-secondary">
                                     Since <?= htmlspecialchars($current['Date']) ?>
-                                    <?php if ($current['Email']) : ?>
-                                        &middot; <a href="mailto:<?= htmlspecialchars($current['Email']) ?>" class="text-decoration-none"><?= htmlspecialchars($current['Email']) ?></a>
-                                    <?php endif; ?>
                                 </div>
                             </div>
                             <?php if (isAdmin()) : ?>
@@ -995,6 +997,8 @@ include 'includes/header.php';
             </div>
 
             <!-- Classes -->
+            <?php if ($isHtmxRequest) { ob_end_clean(); } ?>
+            <div id="course-classes-tabs">
             <?php if ($totalClasses > 0) : ?>
             <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
@@ -1002,9 +1006,9 @@ include 'includes/header.php';
                 </div>
 
                 <ul class="nav nav-tabs mb-3">
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'upcoming' ? 'active' : '' ?>" <?= $courseClassTab === 'upcoming' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming">Upcoming (<?= count($courseUpcoming) ?>)</a></li>
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'past' ? 'active' : '' ?>" <?= $courseClassTab === 'past' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=past">Past (<?= count($coursePast) ?>)</a></li>
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" <?= $courseClassTab === 'calendar' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar">Calendar</a></li>
+                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'upcoming' ? 'active' : '' ?>" <?= $courseClassTab === 'upcoming' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($courseUpcoming) ?>)</a></li>
+                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'past' ? 'active' : '' ?>" <?= $courseClassTab === 'past' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($coursePast) ?>)</a></li>
+                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" <?= $courseClassTab === 'calendar' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a></li>
                 </ul>
 
                 <?php if ($courseClassTab === 'calendar') :
@@ -1015,9 +1019,9 @@ include 'includes/header.php';
                     $cTodayDay = (date('n') == $courseCalMonth && date('Y') == $courseCalYear) ? (int)date('j') : 0;
                     ?>
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
                     <h3 class="h5 mb-0"><?= date('F Y', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear)) ?></h3>
-                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered mb-0" style="table-layout: fixed;">
@@ -1113,6 +1117,8 @@ include 'includes/header.php';
                 <?php endif; ?>
             </div>
             <?php endif; ?>
+            </div><!-- /#course-classes-tabs -->
+            <?php if ($isHtmxRequest) { exit; } ?>
 
             <!-- Active Change Requests -->
             <?php if (!empty($activeChanges)) : ?>

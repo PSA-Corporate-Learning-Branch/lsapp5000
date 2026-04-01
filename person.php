@@ -227,7 +227,12 @@ $requestedClassCount = count($requestedClasses);
 $requestedCourseCount = count($requestedCourses);
 $openChangesCount = count($openChanges);
 
-require_once 'includes/header.php';
+$isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['cl_tab']);
+if ($isHtmxRequest) {
+    ob_start();
+} else {
+    require_once 'includes/header.php';
+}
 ?>
 
 <?php
@@ -535,19 +540,21 @@ if (!empty($person['Role'])) {
             <!-- Full-width tables below the 50/50 split -->
 
             <!-- Classes Facilitating -->
+            <?php if ($isHtmxRequest) { ob_end_clean(); } ?>
+            <div id="person-classes-tabs">
             <?php if (!empty($allFacilClasses)) : ?>
             <div class="mb-4">
                 <h2 class="h5 mb-3"><i class="bi bi-calendar-event" aria-hidden="true"></i> Classes Facilitating (<?= $classCount ?>)</h2>
 
                 <ul class="nav nav-tabs mb-3">
                     <li class="nav-item">
-                        <a class="nav-link <?= $facilClassTab === 'upcoming' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&cl_tab=upcoming">Upcoming (<?= count($upcomingClasses) ?>)</a>
+                        <a class="nav-link <?= $facilClassTab === 'upcoming' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&cl_tab=upcoming" hx-get="?id=<?= urlencode($idir) ?>&cl_tab=upcoming" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($upcomingClasses) ?>)</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $facilClassTab === 'past' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&cl_tab=past">Past (<?= count($pastClasses) ?>)</a>
+                        <a class="nav-link <?= $facilClassTab === 'past' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&cl_tab=past" hx-get="?id=<?= urlencode($idir) ?>&cl_tab=past" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($pastClasses) ?>)</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $facilClassTab === 'calendar' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&cl_tab=calendar">Calendar</a>
+                        <a class="nav-link <?= $facilClassTab === 'calendar' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&cl_tab=calendar" hx-get="?id=<?= urlencode($idir) ?>&cl_tab=calendar" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a>
                     </li>
                 </ul>
 
@@ -561,9 +568,9 @@ if (!empty($person['Role'])) {
                     $todayDay = (date('n') == $facilCalMonth && date('Y') == $facilCalYear) ? (int)date('j') : 0;
                     ?>
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <a href="?id=<?= urlencode($idir) ?>&cl_tab=calendar&cl_month=<?= $prevM ?>&cl_year=<?= $prevY ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                    <a href="?id=<?= urlencode($idir) ?>&cl_tab=calendar&cl_month=<?= $prevM ?>&cl_year=<?= $prevY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="?id=<?= urlencode($idir) ?>&cl_tab=calendar&cl_month=<?= $prevM ?>&cl_year=<?= $prevY ?>" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
                     <h3 class="h5 mb-0"><?= date('F Y', mktime(0, 0, 0, $facilCalMonth, 1, $facilCalYear)) ?></h3>
-                    <a href="?id=<?= urlencode($idir) ?>&cl_tab=calendar&cl_month=<?= $nextM ?>&cl_year=<?= $nextY ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    <a href="?id=<?= urlencode($idir) ?>&cl_tab=calendar&cl_month=<?= $nextM ?>&cl_year=<?= $nextY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month" hx-get="?id=<?= urlencode($idir) ?>&cl_tab=calendar&cl_month=<?= $nextM ?>&cl_year=<?= $nextY ?>" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered mb-0" style="table-layout: fixed;">
@@ -656,6 +663,8 @@ if (!empty($person['Role'])) {
                 <?php endif; ?>
             </div>
             <?php endif; ?>
+            </div><!-- /#person-classes-tabs -->
+            <?php if ($isHtmxRequest) { exit; } ?>
 
             <!-- Classes Requested -->
             <?php if (!empty($requestedClasses)) : ?>
