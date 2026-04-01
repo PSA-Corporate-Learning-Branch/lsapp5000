@@ -127,7 +127,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         legacy_content_folder = :legacy_content_folder,
                         legacy_content_source = :legacy_content_source,
                         Color = :color,
-                        Modified = datetime('now')
+                        Modified = datetime('now'),
+                        modifiedby = :modifiedby
                     WHERE CourseID = :course_id
                 ");
 
@@ -162,6 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':legacy_content_folder' => $legacyContentFolder ?: null,
                     ':legacy_content_source' => $legacyContentSource,
                     ':color' => $color ?: null,
+                    ':modifiedby' => getAuthenticatedUser(),
                     ':course_id' => $courseId
                 ]);
             } else {

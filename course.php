@@ -17,6 +17,9 @@ if (!$courseId) {
 // Handle note actions
 $noteMessage = '';
 $noteMessageType = '';
+$isHtmxPost = !empty($_SERVER['HTTP_HX_REQUEST']);
+$htmxSwapTarget = ''; // which section to re-render for htmx
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
     $action = $_POST['action'] ?? '';
@@ -27,27 +30,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($noteText) {
             $stmt = $db->prepare("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES (?, ?, ?)");
             $stmt->execute([$courseId, $noteText, $currentUser]);
-            $_SESSION['course_flash'] = 'Note added.';
-            $_SESSION['course_flash_type'] = 'success';
-            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
-            exit;
+            $noteMessage = 'Note added.';
+            $noteMessageType = 'success';
+            $htmxSwapTarget = 'notes';
+            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes'); exit; }
         }
     } elseif ($action === 'edit_note') {
         $noteId = (int)($_POST['note_id'] ?? 0);
         $noteText = sanitizeText($_POST['note'] ?? '');
         if ($noteId && $noteText) {
-            // Only the author or superadmin can edit
             $ownerStmt = $db->prepare("SELECT created_by FROM courses_notes WHERE id = ?");
             $ownerStmt->execute([$noteId]);
             $owner = $ownerStmt->fetchColumn();
             if ($owner === $currentUser || isAdmin()) {
                 $stmt = $db->prepare("UPDATE courses_notes SET Note = ?, updated_at = datetime('now') WHERE id = ?");
                 $stmt->execute([$noteText, $noteId]);
-                $_SESSION['course_flash'] = 'Note updated.';
-                $_SESSION['course_flash_type'] = 'success';
+                $noteMessage = 'Note updated.';
+                $noteMessageType = 'success';
             }
-            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
-            exit;
+            $htmxSwapTarget = 'notes';
+            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes'); exit; }
         }
     } elseif ($action === 'add_link') {
         $linkUrl = trim($_POST['url'] ?? '');
@@ -56,10 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($linkUrl && $linkTitle) {
             $stmt = $db->prepare("INSERT INTO courses_links (CourseID, url, title, description, created_by) VALUES (?, ?, ?, ?, ?)");
             $stmt->execute([$courseId, $linkUrl, $linkTitle, $linkDesc ?: null, $currentUser]);
-            $_SESSION['course_flash'] = 'Link added.';
-            $_SESSION['course_flash_type'] = 'success';
-            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
-            exit;
+            $noteMessage = 'Link added.';
+            $noteMessageType = 'success';
+            $htmxSwapTarget = 'links';
+            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links'); exit; }
         }
     } elseif ($action === 'edit_link') {
         $linkId = (int)($_POST['link_id'] ?? 0);
@@ -73,30 +75,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($owner === $currentUser || isAdmin()) {
                 $stmt = $db->prepare("UPDATE courses_links SET url = ?, title = ?, description = ?, updated_at = datetime('now') WHERE id = ?");
                 $stmt->execute([$linkUrl, $linkTitle, $linkDesc ?: null, $linkId]);
-                $_SESSION['course_flash'] = 'Link updated.';
-                $_SESSION['course_flash_type'] = 'success';
+                $noteMessage = 'Link updated.';
+                $noteMessageType = 'success';
             }
-            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
-            exit;
+            $htmxSwapTarget = 'links';
+            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links'); exit; }
         }
     } elseif ($action === 'add_team_member') {
         $memberIdir = trim($_POST['member_idir'] ?? '');
         $memberRole = sanitizeText($_POST['member_role'] ?? '');
         if ($memberIdir && $memberRole) {
-            // Check person exists
             $personCheck = $db->prepare("SELECT IDIR FROM people WHERE IDIR = ?");
             $personCheck->execute([$memberIdir]);
             if ($personCheck->fetchColumn()) {
                 $stmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, IDIR, Role, Date) VALUES (?, ?, ?, date('now'))");
                 $stmt->execute([$courseId, $memberIdir, $memberRole]);
-                $_SESSION['course_flash'] = htmlspecialchars($memberRole) . ' added.';
-                $_SESSION['course_flash_type'] = 'success';
+                $noteMessage = $memberRole . ' added.';
+                $noteMessageType = 'success';
             } else {
-                $_SESSION['course_flash'] = 'Person not found.';
-                $_SESSION['course_flash_type'] = 'danger';
+                $noteMessage = 'Person not found.';
+                $noteMessageType = 'danger';
             }
-            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
-            exit;
+            $htmxSwapTarget = 'team';
+            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team'); exit; }
         }
     } elseif ($action === 'remove_team_member') {
         $memberIdir = trim($_POST['member_idir'] ?? '');
@@ -105,10 +106,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($memberIdir && $memberRole) {
             $stmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?");
             $stmt->execute([$courseId, $memberIdir, $memberRole, $memberDate]);
-            $_SESSION['course_flash'] = 'Team member removed.';
-            $_SESSION['course_flash_type'] = 'warning';
-            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
-            exit;
+            $noteMessage = 'Team member removed.';
+            $noteMessageType = 'warning';
+            $htmxSwapTarget = 'team';
+            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team'); exit; }
         }
     } elseif ($action === 'delete_link') {
         $linkId = (int)($_POST['link_id'] ?? 0);
@@ -119,11 +120,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($owner === $currentUser || isAdmin()) {
                 $stmt = $db->prepare("DELETE FROM courses_links WHERE id = ?");
                 $stmt->execute([$linkId]);
-                $_SESSION['course_flash'] = 'Link deleted.';
-                $_SESSION['course_flash_type'] = 'warning';
+                $noteMessage = 'Link deleted.';
+                $noteMessageType = 'warning';
             }
-            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
-            exit;
+            $htmxSwapTarget = 'links';
+            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links'); exit; }
         }
     } elseif ($action === 'delete_note') {
         $noteId = (int)($_POST['note_id'] ?? 0);
@@ -134,17 +135,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($owner === $currentUser || isAdmin()) {
                 $stmt = $db->prepare("DELETE FROM courses_notes WHERE id = ?");
                 $stmt->execute([$noteId]);
-                $_SESSION['course_flash'] = 'Note deleted.';
-                $_SESSION['course_flash_type'] = 'warning';
+                $noteMessage = 'Note deleted.';
+                $noteMessageType = 'warning';
             }
-            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
-            exit;
+            $htmxSwapTarget = 'notes';
+            if (!$isHtmxPost) { $_SESSION['course_flash'] = $noteMessage; $_SESSION['course_flash_type'] = $noteMessageType; header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes'); exit; }
         }
     }
 }
 
-// Pick up flash message
-if (isset($_SESSION['course_flash'])) {
+// Pick up flash message (non-htmx only)
+if (!$isHtmxPost && isset($_SESSION['course_flash'])) {
     $noteMessage = $_SESSION['course_flash'];
     $noteMessageType = $_SESSION['course_flash_type'] ?? 'info';
     unset($_SESSION['course_flash'], $_SESSION['course_flash_type']);
@@ -165,6 +166,20 @@ $course = $courseStmt->fetch();
 if (!$course) {
     header("Location: $base/courses.php");
     exit;
+}
+
+// Look up RequestedBy and modifiedby people
+$courseRequestedByPerson = null;
+if (!empty($course['RequestedBy']) && $course['RequestedBy'] !== 'Imported') {
+    $rbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
+    $rbStmt->execute([$course['RequestedBy']]);
+    $courseRequestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
+}
+$courseModifiedByPerson = null;
+if (!empty($course['modifiedby'])) {
+    $mbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
+    $mbStmt->execute([$course['modifiedby']]);
+    $courseModifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
 }
 
 // Get development partners
@@ -359,7 +374,7 @@ if (!empty($course['repository_url'])) {
 
 $page_title = $course['CourseName'];
 $isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['cl_tab']);
-if ($isHtmxRequest) {
+if ($isHtmxRequest || $isHtmxPost) {
     ob_start();
 } else {
     include 'includes/header.php';
@@ -440,7 +455,12 @@ if ($isHtmxRequest) {
             <?php endif; ?>
 
             <!-- Course Team -->
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2" id="team">Course Team</h2>
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'team') { ob_end_clean(); } ?>
+            <div id="course-team-section">
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team</h2>
+            <?php if ($noteMessage && $htmxSwapTarget === 'team') : ?>
+                <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-1 px-2 small mb-2" role="alert"><?= htmlspecialchars($noteMessage) ?></div>
+            <?php endif; ?>
             <?php
             // Get ALL people for this course (current and historical)
             $allTeamStmt = $db->prepare("
@@ -497,7 +517,8 @@ if ($isHtmxRequest) {
                                 </div>
                             </div>
                             <?php if (isAdmin()) : ?>
-                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
+                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
+                                      hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="remove_team_member">
                                     <input type="hidden" name="member_idir" value="<?= htmlspecialchars($current['IDIR']) ?>">
@@ -527,7 +548,8 @@ if ($isHtmxRequest) {
             <details class="mb-3">
                 <summary class="btn btn-sm btn-outline-success w-100">Add team member</summary>
                 <div class="p-2 mt-2 border rounded">
-                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
+                          hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_team_member">
                         <div class="mb-2">
@@ -553,6 +575,8 @@ if ($isHtmxRequest) {
                     </form>
                 </div>
             </details>
+            </div><!-- /#course-team-section -->
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'team') { exit; } ?>
 
             <?php if ($platformDisplay) : ?>
             <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
@@ -673,7 +697,9 @@ if ($isHtmxRequest) {
             <?php endif; ?>
 
             <!-- Links -->
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2" id="links">Links
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'links') { ob_end_clean(); } ?>
+            <div id="course-links-section">
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Links
                 <?php if (count($courseLinks) > 0) : ?>
                     <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($courseLinks) ?></span>
                 <?php endif; ?>
@@ -696,7 +722,8 @@ if ($isHtmxRequest) {
                                 <button type="button" class="btn btn-sm py-0 px-1 border-0 text-body-secondary"
                                         onclick="document.getElementById('<?= $editLinkId ?>').classList.toggle('d-none')"
                                         aria-label="Edit link"><i class="bi bi-pencil"></i></button>
-                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
+                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
+                                      hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="delete_link">
                                     <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
@@ -707,7 +734,8 @@ if ($isHtmxRequest) {
                     </div>
                     <?php if ($isLinkOwner || isAdmin()) : ?>
                         <div id="<?= $editLinkId ?>" class="d-none mt-1">
-                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
+                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="edit_link">
                                 <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
@@ -728,7 +756,8 @@ if ($isHtmxRequest) {
             <details>
                 <summary class="btn btn-sm btn-outline-success w-100">Add a link</summary>
                 <div class="p-2 mt-2 border rounded">
-                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
+                          hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_link">
                         <input type="text" name="title" class="form-control form-control-sm mb-1" placeholder="Title" required>
@@ -738,22 +767,71 @@ if ($isHtmxRequest) {
                     </form>
                 </div>
             </details>
+            </div><!-- /#course-links-section -->
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'links') { exit; } ?>
 
-            <!-- History (at bottom of sidebar) -->
-            <?php if ($course['Responsibility'] || $course['ServiceLine'] || $course['Requested'] || $course['RequestedBy'] || $course['EffectiveDate'] || $course['Modified']) : ?>
+            <!-- History -->
+            <?php if ($courseRequestedByPerson || $courseModifiedByPerson || $course['Requested'] || $course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
+            <?php
+            $showRequestedCard = $courseRequestedByPerson || !empty($course['Requested']);
+            $showModifiedCard = $courseModifiedByPerson || !empty($course['Modified']);
+            ?>
+            <?php if ($showRequestedCard) : ?>
+            <div class="p-2 bg-body-tertiary rounded mb-2">
+                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Requested<?= !empty($course['Requested']) ? ' ' . date('M j, Y', strtotime($course['Requested'])) : '' ?></div>
+                <?php if ($courseRequestedByPerson) : ?>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                        <?php if (!empty($courseRequestedByPerson['profile_image'])) : ?>
+                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                        <?php else : ?>
+                            <?= profilePlaceholder(displayName($courseRequestedByPerson), 36) ?>
+                        <?php endif; ?>
+                    </a>
+                    <div style="min-width: 0;">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseRequestedByPerson)) ?></a>
+                        <?php if ($courseRequestedByPerson['Title']) : ?>
+                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseRequestedByPerson['Title']) ?></div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php elseif ($course['RequestedBy'] === 'Imported') : ?>
+                    <div class="small text-body-secondary">Imported from legacy system</div>
+                <?php elseif (!empty($course['RequestedBy'])) : ?>
+                    <div class="small text-body-secondary"><?= htmlspecialchars($course['RequestedBy']) ?></div>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
+
+            <?php if ($showModifiedCard) : ?>
+            <div class="p-2 bg-body-tertiary rounded mb-2">
+                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Modified<?= !empty($course['Modified']) ? ' ' . date('M j, Y', strtotime($course['Modified'])) : '' ?></div>
+                <?php if ($courseModifiedByPerson) : ?>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                        <?php if (!empty($courseModifiedByPerson['profile_image'])) : ?>
+                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                        <?php else : ?>
+                            <?= profilePlaceholder(displayName($courseModifiedByPerson), 36) ?>
+                        <?php endif; ?>
+                    </a>
+                    <div style="min-width: 0;">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseModifiedByPerson)) ?></a>
+                        <?php if ($courseModifiedByPerson['Title']) : ?>
+                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseModifiedByPerson['Title']) ?></div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php elseif (!empty($course['modifiedby'])) : ?>
+                    <div class="small text-body-secondary"><?= htmlspecialchars($course['modifiedby']) ?></div>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
+            <?php if ($course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
             <div class="p-2 bg-body-secondary rounded small">
-                <?php if ($course['Requested']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Created</span><span><?= htmlspecialchars($course['Requested']) ?></span></div>
-                <?php endif; ?>
-                <?php if ($course['RequestedBy']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Requested By</span><span><?= htmlspecialchars($course['RequestedBy']) ?></span></div>
-                <?php endif; ?>
                 <?php if ($course['EffectiveDate']) : ?>
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Effective</span><span><?= htmlspecialchars($course['EffectiveDate']) ?></span></div>
-                <?php endif; ?>
-                <?php if ($course['Modified']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Modified</span><span><?= htmlspecialchars($course['Modified']) ?></span></div>
                 <?php endif; ?>
                 <?php if ($course['Responsibility']) : ?>
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Responsibility</span><span><?= htmlspecialchars($course['Responsibility']) ?></span></div>
@@ -762,6 +840,7 @@ if ($isHtmxRequest) {
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Service Line</span><span><?= htmlspecialchars($course['ServiceLine']) ?></span></div>
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
             <?php endif; ?>
 
         </div>
@@ -886,7 +965,8 @@ if ($isHtmxRequest) {
 
                 <div class="col-md-4">
                     <!-- Notes -->
-                    <div class="card mb-3" id="notes">
+                    <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') { ob_end_clean(); } ?>
+                    <div class="card mb-3" id="course-notes-section">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h2 class="h6 mb-0">Notes
                                 <?php if (count($courseNotes) > 0) : ?>
@@ -904,7 +984,8 @@ if ($isHtmxRequest) {
                             <details class="mb-3">
                                 <summary class="btn btn-sm btn-outline-success">Add a note</summary>
                                 <div class="p-2 mt-2 border rounded">
-                                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
+                                          hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-notes-section" hx-swap="outerHTML">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="add_note">
                                         <div class="mb-2">
@@ -939,7 +1020,8 @@ if ($isHtmxRequest) {
                                                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0"
                                                         onclick="document.getElementById('<?= $editId ?>').classList.toggle('d-none')"
                                                         aria-label="Edit note"><i class="bi bi-pencil"></i></button>
-                                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline">
+                                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
+                                                      hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-notes-section" hx-swap="outerHTML">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="delete_note">
                                                     <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
@@ -953,7 +1035,8 @@ if ($isHtmxRequest) {
 
                                     <?php if ($isOwner || isAdmin()) : ?>
                                         <div id="<?= $editId ?>" class="d-none mt-2">
-                                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
+                                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-notes-section" hx-swap="outerHTML">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="edit_note">
                                                 <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
@@ -969,7 +1052,8 @@ if ($isHtmxRequest) {
                                 <p class="text-body-secondary small mb-0">No notes yet.</p>
                             <?php endif; ?>
                         </div>
-                    </div>
+                    </div><!-- /#course-notes-section -->
+                    <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') { exit; } ?>
 
                     <!-- Request Notes -->
                     <?php if ($course['CourseNotes']) :
@@ -996,10 +1080,10 @@ if ($isHtmxRequest) {
                 </div>
             </div>
 
-            <!-- Classes -->
+            <!-- Classes (only for delivery methods with scheduled sessions) -->
             <?php if ($isHtmxRequest) { ob_end_clean(); } ?>
             <div id="course-classes-tabs">
-            <?php if ($totalClasses > 0) : ?>
+            <?php if ($totalClasses > 0 && $hasCalendarDelivery) : ?>
             <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h2 class="h5 mb-0">Classes <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= $totalClasses ?></span></h2>
