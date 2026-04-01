@@ -351,13 +351,13 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card mt-3">
                     <div class="card-body d-flex justify-content-between align-items-start">
                         <div>
-                            <h3 class="h6 mb-1">
+                            <h2 class="h6 mb-1">
                                 <a href="?batch=<?= urlencode($batch['batch_id']) ?>&status=<?= urlencode($statusFilter) ?><?= $sourceQsAmp ?>" class="text-decoration-none">
                                     <?= htmlspecialchars($batch['batch_id']) ?>
                                 </a>
                                 <span class="badge <?= $badgeClass ?> ms-2"><?= $batch['status'] ?></span>
                                 <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars(ucfirst($batch['source'] ?? 'learning')) ?></span>
-                            </h3>
+                            </h2>
                             <p class="small text-body-secondary mb-1">
                                 <?= number_format($batch['file_count']) ?> files &middot;
                                 <?= formatSizeHuman($batch['total_size']) ?> &middot;

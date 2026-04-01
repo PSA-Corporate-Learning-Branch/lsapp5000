@@ -353,14 +353,18 @@ $base = APP_BASE_PATH;
                             <label for="email" class="form-label">Email</label>
                             <input type="email" class="form-control" id="email" name="email"
                                    value="<?= htmlspecialchars($person['Email'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
-                            <?php if (!isAdmin()) : ?><div class="form-text">Directory-managed. Contact an admin to correct it.</div><?php endif; ?>
+                            <?php if (!isAdmin()) : ?>
+                                <div class="form-text">Directory-managed. Contact an admin to correct it.</div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="mb-3">
                             <label for="title" class="form-label">Title</label>
                             <input type="text" class="form-control" id="title" name="title"
                                    value="<?= htmlspecialchars($person['Title'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
-                            <?php if (!isAdmin()) : ?><div class="form-text">Directory-managed. Contact an admin to correct it.</div><?php endif; ?>
+                            <?php if (!isAdmin()) : ?>
+                                <div class="form-text">Directory-managed. Contact an admin to correct it.</div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="mb-3">

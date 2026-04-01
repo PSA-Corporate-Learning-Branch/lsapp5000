@@ -37,6 +37,19 @@ $existingRequest = $stmt->fetch(PDO::FETCH_ASSOC);
 $message = '';
 $messageType = '';
 $apiRecord = null;
+$profile = null;
+$name = '';
+$email = '';
+$title = '';
+$phone = '';
+$department = '';
+$firstName = '';
+$lastName = '';
+$l1Program = '';
+$division = '';
+$branch = '';
+$guid = '';
+$apiJson = '';
 
 // Handle the "Request Access" form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
@@ -70,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
         }
     }
 
-    if ($message === '') {
+    if ($message === '' && $profile !== null) {
         // Auto-approve only from the server-verified demographic record.
         if (shouldAutoApproveOnboarding($profile)) {
             $resolvedRole = $branch ? resolveTeamFromBranch($branch) : null;

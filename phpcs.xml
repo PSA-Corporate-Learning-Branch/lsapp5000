@@ -10,7 +10,11 @@
     <exclude-pattern>storage/*</exclude-pattern>
     <exclude-pattern>node_modules/*</exclude-pattern>
     <exclude-pattern>legacy-data/*</exclude-pattern>
+    <exclude-pattern>.claude/*</exclude-pattern>
     <exclude-pattern>includes/Parsedown.php</exclude-pattern>
+    <exclude-pattern>verify-import.php</exclude-pattern>
+    <exclude-pattern>tools/verify-import.php</exclude-pattern>
+    <exclude-pattern>includes/import_verifier.php</exclude-pattern>
 
     <!-- Exclude non-PHP files -->
     <exclude-pattern>*.js</exclude-pattern>

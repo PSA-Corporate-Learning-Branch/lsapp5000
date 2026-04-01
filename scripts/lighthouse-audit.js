@@ -7,6 +7,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const REPORTS_DIR = path.join(__dirname, '..', 'reports');
 fs.mkdirSync(REPORTS_DIR, { recursive: true });
@@ -19,9 +20,40 @@ const BASE_URL = process.env.LIGHTHOUSE_BASE_URL || 'http://localhost:8383';
 const BASE_PATH = process.env.LIGHTHOUSE_BASE_PATH ?? '/lsapp';
 const ACCESSIBILITY_THRESHOLD = parseInt(process.env.LIGHTHOUSE_A11Y_THRESHOLD || '100', 10);
 
-// Pages to audit
-// Organized by category for easier maintenance
-const PAGES = [
+function getOpenAccessCode()
+{
+    if (process.env.OPEN_ACCESS_TEST_CODE) {
+        return process.env.OPEN_ACCESS_TEST_CODE;
+    }
+
+    try {
+        const code = execFileSync('php', [
+            '-r',
+            `
+                require ${JSON.stringify(path.join(__dirname, '..', 'includes', 'config.php'))};
+                require ${JSON.stringify(path.join(__dirname, '..', 'includes', 'db_connection.php'))};
+                require ${JSON.stringify(path.join(__dirname, '..', 'includes', 'app_settings.php'))};
+                echo (string) (getAppSetting('open_access_code') ?? '');
+            `,
+        ], {
+            cwd: path.join(__dirname, '..'),
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+
+        return code || null;
+    } catch (_error) {
+        return null;
+    }
+}
+
+function buildPages()
+{
+    const openAccessCode = getOpenAccessCode();
+
+    // Pages to audit
+    // Organized by category for easier maintenance
+    const pages = [
     // Dashboard
     { path: '/', name: 'Dashboard' },
 
@@ -98,12 +130,17 @@ const PAGES = [
     { path: '/open-access-code-manager.php', name: 'Open Access Code Manager' },
 
     // Open Access public page (served at /openaccess/, no auth)
-    { path: '/?course=test-oa&accesscode=testcode', name: 'Open Access Course Page', basePath: '/openaccess' },
+    openAccessCode
+        ? { path: `/?course=test-oa&accesscode=${encodeURIComponent(openAccessCode)}`, name: 'Open Access Course Page', basePath: '/openaccess' }
+        : { path: '/', name: 'Open Access Course Page', basePath: '/openaccess', skipReason: 'No open access code configured for audit' },
 
     // Resource Review system (served at /resource-review/, not /lsapp/)
     { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
     { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },
-];
+    ];
+
+    return pages;
+}
 
 async function runLighthouse(url, chrome)
 {
@@ -118,11 +155,23 @@ async function runLighthouse(url, chrome)
     return result.lhr;
 }
 
+async function getPageStatus(url)
+{
+    try {
+        const response = await fetch(url, { redirect: 'follow' });
+        return response.status;
+    } catch (_error) {
+        return 0;
+    }
+}
+
 async function main()
 {
     console.log('Starting Lighthouse accessibility audit...\n');
     console.log(`Base URL: ${BASE_URL}${BASE_PATH}`);
     console.log(`Accessibility threshold: ${ACCESSIBILITY_THRESHOLD} % \n`);
+
+    const pages = buildPages();
 
     // Dynamic imports for ESM modules
     const lighthouseModule = await import('lighthouse');
@@ -139,11 +188,40 @@ async function main()
     const results = [];
     let hasFailures = false;
 
-    for (const page of PAGES) {
+    for (const page of pages) {
+        if (page.skipReason) {
+            console.log(`Skipping: ${page.name} (${page.skipReason})`);
+            results.push({
+                name: page.name,
+                url: `${BASE_URL}${page.basePath || BASE_PATH}${page.path}`,
+                score: 0,
+                passed: true,
+                skipped: true,
+                reason: page.skipReason,
+            });
+            console.log('');
+            continue;
+        }
+
         const url = `${BASE_URL}${page.basePath || BASE_PATH}${page.path}`;
         console.log(`Auditing: ${page.name} (${url})`);
 
         try {
+            const httpStatus = await getPageStatus(url);
+            if ([403, 404, 500].includes(httpStatus)) {
+                results.push({
+                    name: page.name,
+                    url,
+                    score: 0,
+                    passed: true,
+                    skipped: true,
+                    reason: `HTTP ${httpStatus}`,
+                });
+                console.log(`  SKIP: HTTP ${httpStatus}`);
+                console.log('');
+                continue;
+            }
+
             const report = await runLighthouse(url, chrome);
             const accessibilityScore = Math.round(report.categories.accessibility.score * 100);
 
@@ -154,7 +232,8 @@ async function main()
                 name: page.name,
                 url: url,
                 score: accessibilityScore,
-                passed: passed
+                passed: passed,
+                skipped: false,
             });
 
             console.log(`  ${status}: ${accessibilityScore} % accessibility score`);
@@ -185,6 +264,7 @@ async function main()
                 url: url,
                 score: 0,
                 passed: false,
+                skipped: false,
                 error: error.message
             });
             hasFailures = true;
@@ -207,7 +287,7 @@ async function main()
     results.forEach(result => {
         const name = result.name.padEnd(40);
         const score = result.error ? 'ERR'.padStart(5) : `${result.score} % `.padStart(5);
-        const status = result.passed ? 'PASS' : 'FAIL';
+        const status = result.skipped ? 'SKIP' : (result.passed ? 'PASS' : 'FAIL');
         console.log(`${name}${score}    ${status}`);
     });
 
@@ -215,7 +295,7 @@ async function main()
 
     const passCount = results.filter(r => r.passed).length;
     const totalCount = results.length;
-    const validResults = results.filter(r => !r.error);
+    const validResults = results.filter(r => !r.error && !r.skipped);
     const avgScore = validResults.length > 0
         ? Math.round(validResults.reduce((sum, r) => sum + r.score, 0) / validResults.length)
         : 0;

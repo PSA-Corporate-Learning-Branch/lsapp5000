@@ -406,7 +406,7 @@ try {
         echo "  Reading and cleaning CSV data...\n";
         $csvData = readCSVFile($filePath);
 
-        if (empty($csvData)) {
+        if ($csvData === []) {
             echo "Warning: No data found in $csvFile, skipping...\n\n";
             continue;
         }
@@ -496,7 +496,8 @@ try {
             } catch (PDOException $e) {
                 $errorCount++;
                 if ($errorCount <= 5) {
-                    echo "  Error on row " . ($rowIndex + 2) . ": " . $e->getMessage() . "\n";
+                    $displayRowNumber = (is_int($rowIndex) ? $rowIndex : 0) + 2;
+                    echo "  Error on row " . $displayRowNumber . ": " . $e->getMessage() . "\n";
                     if ($errorCount == 5) {
                         echo "  (Further errors will be suppressed)\n";
                     }

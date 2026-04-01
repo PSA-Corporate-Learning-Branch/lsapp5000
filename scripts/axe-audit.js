@@ -11,6 +11,7 @@ const { chromium } = require('playwright');
 const AxeBuilder = require('@axe-core/playwright').default;
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const REPORTS_DIR = path.join(__dirname, '..', 'reports');
 fs.mkdirSync(REPORTS_DIR, { recursive: true });
@@ -18,8 +19,37 @@ fs.mkdirSync(REPORTS_DIR, { recursive: true });
 const BASE_URL = process.env.AXE_BASE_URL || 'http://localhost:8383';
 const BASE_PATH = process.env.AXE_BASE_PATH ?? '/lsapp';
 
-// Pages to audit — same set as Lighthouse for consistency
-const PAGES = [
+function getOpenAccessCode() {
+    if (process.env.OPEN_ACCESS_TEST_CODE) {
+        return process.env.OPEN_ACCESS_TEST_CODE;
+    }
+
+    try {
+        const code = execFileSync('php', [
+            '-r',
+            `
+                require ${JSON.stringify(path.join(__dirname, '..', 'includes', 'config.php'))};
+                require ${JSON.stringify(path.join(__dirname, '..', 'includes', 'db_connection.php'))};
+                require ${JSON.stringify(path.join(__dirname, '..', 'includes', 'app_settings.php'))};
+                echo (string) (getAppSetting('open_access_code') ?? '');
+            `,
+        ], {
+            cwd: path.join(__dirname, '..'),
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+
+        return code || null;
+    } catch (_error) {
+        return null;
+    }
+}
+
+function buildPages() {
+    const openAccessCode = getOpenAccessCode();
+
+    // Pages to audit — same set as Lighthouse for consistency
+    return [
     // Dashboard
     { path: '/', name: 'Dashboard' },
 
@@ -96,12 +126,15 @@ const PAGES = [
     { path: '/open-access-code-manager.php', name: 'Open Access Code Manager' },
 
     // Open Access public page (served at /openaccess/, no auth)
-    { path: '/?course=test-oa&accesscode=testcode', name: 'Open Access Course Page', basePath: '/openaccess' },
+    openAccessCode
+        ? { path: `/?course=test-oa&accesscode=${encodeURIComponent(openAccessCode)}`, name: 'Open Access Course Page', basePath: '/openaccess' }
+        : { path: '/', name: 'Open Access Course Page', basePath: '/openaccess', skipReason: 'No open access code configured for audit' },
 
     // Resource Review system (served at /resource-review/, not /lsapp/)
     { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
     { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },
-];
+    ];
+}
 
 // Color modes to test — catches contrast issues in both themes
 const COLOR_MODES = ['light', 'dark'];
@@ -145,6 +178,7 @@ async function main() {
     console.log(`Base URL: ${BASE_URL}${BASE_PATH}`);
     console.log(`Standard: WCAG 2.1 AA`);
     console.log(`Modes: ${COLOR_MODES.join(', ')}\n`);
+    const pages = buildPages();
 
     const browser = await chromium.launch();
     const allResults = [];
@@ -158,9 +192,16 @@ async function main() {
         const context = await browser.newContext({ colorScheme: mode });
         const page = await context.newPage();
 
-        for (const entry of PAGES) {
+        for (const entry of pages) {
             const label = `[${mode}] ${entry.name}`;
             process.stdout.write(`Auditing: ${label}... `);
+
+            if (entry.skipReason) {
+                const url = `${BASE_URL}${entry.basePath || BASE_PATH}${entry.path}`;
+                allResults.push({ name: entry.name, mode, url, skipped: true, reason: entry.skipReason });
+                console.log('SKIP');
+                continue;
+            }
 
             const result = await auditPage(page, entry, mode);
             allResults.push(result);

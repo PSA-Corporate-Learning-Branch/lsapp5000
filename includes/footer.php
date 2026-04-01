@@ -152,9 +152,9 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
 
         <div class="border-top mt-3 pt-3 d-flex justify-content-end align-items-center gap-3">
             <?php if ($footerIsSuper) : ?>
-                <a href="<?= $footerBase ?>/links/" class="small text-body-tertiary text-decoration-none"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Manage Links</a>
+                <a href="<?= $footerBase ?>/links/" class="small text-body-secondary text-decoration-none"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Manage Links</a>
             <?php endif; ?>
-            <a href="<?= $footerBase ?>/documentation/" class="small text-body-tertiary text-decoration-none"><i class="bi bi-book me-1" aria-hidden="true"></i>Documentation</a>
+            <a href="<?= $footerBase ?>/documentation/" class="small text-body-secondary text-decoration-none"><i class="bi bi-book me-1" aria-hidden="true"></i>Documentation</a>
         </div>
     </div>
 </footer>
