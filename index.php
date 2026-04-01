@@ -983,7 +983,7 @@ $recentClasses = $db->query("
         <div class="col-lg-6">
             <div class="card">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-github me-1" aria-hidden="true"></i> Top Contributors <span class="text-body-secondary small fw-normal">(last 90 days)</span></h2>
+                    <h2 class="h6 mb-0"><i class="bi bi-github me-1" aria-hidden="true"></i> Top Contributors <span class="text-body-secondary small fw-normal">(all time)</span></h2>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">

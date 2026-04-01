@@ -320,7 +320,7 @@ function syncGitHubUserStats(PDO $db, string $idir, string $handle): ?array
 
     $org = $config['org'];
 
-    // Commits in org (last 90 days — GitHub search limit)
+    // Commits in org (all time — search API has no time limit)
     $commits = githubApiRequest('/search/commits?q=' . urlencode("author:$handle org:$org") . '&per_page=1');
     $commitCount = $commits['total_count'] ?? 0;
 

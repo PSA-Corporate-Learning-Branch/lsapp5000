@@ -28,7 +28,7 @@ For people with a `github_handle` set, the audit also syncs GitHub activity stat
 
 | Field | Source | Notes |
 |-------|--------|-------|
-| github_commits | GitHub search API (`/search/commits`) | Commit count in org repos (last 90 days — GitHub limit) |
+| github_commits | GitHub search API (`/search/commits`) | Commit count in org repos (all time) |
 | github_prs | GitHub search API (`/search/issues?type=pr`) | Pull request count in org |
 | github_issues | GitHub search API (`/search/issues?type=issue`) | Issue count in org |
 | github_last_synced | Set to current timestamp | When stats were last fetched |
