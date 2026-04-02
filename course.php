@@ -530,7 +530,7 @@ if ($isHtmxRequest || $isHtmxPost) {
             <?php
             // Get ALL people for this course (current and historical)
             $allTeamStmt = $db->prepare("
-                SELECT cp.Role, cp.IDIR, cp.Date, p.Name, p.Email, p.preferred_name, p.last_name
+                SELECT cp.Role, cp.IDIR, cp.Date, p.Name, p.Email, p.preferred_name, p.last_name, p.Title, p.profile_image
                 FROM courses_people cp
                 JOIN people p ON cp.IDIR = p.IDIR
                 WHERE cp.CourseID = ?
@@ -573,15 +573,9 @@ if ($isHtmxRequest || $isHtmxPost) {
                     $current = $members[0];
                     $previous = array_slice($members, 1);
                     ?>
-                    <div class="mb-2 p-2 bg-body-secondary rounded">
-                        <div class="d-flex justify-content-between align-items-start">
-                            <div>
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
-                                <div class="small text-body-secondary">
-                                    Since <?= htmlspecialchars($current['Date']) ?>
-                                </div>
-                            </div>
+                    <div class="mb-2 p-2 bg-body-tertiary rounded">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
                             <?php if (isAdmin()) : ?>
                                 <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
                                       hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML">
@@ -594,13 +588,34 @@ if ($isHtmxRequest || $isHtmxPost) {
                                 </form>
                             <?php endif; ?>
                         </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                                <?php if (!empty($current['profile_image'])) : ?>
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($current['IDIR']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                                <?php else : ?>
+                                    <?= profilePlaceholder(displayName($current), 36) ?>
+                                <?php endif; ?>
+                            </a>
+                            <div style="min-width: 0;">
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($current)) ?></a>
+                                <?php if ($current['Title']) : ?>
+                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($current['Title']) ?></div>
+                                <?php endif; ?>
+                                <div class="text-body-secondary" style="font-size: 0.7rem;">Since <?= htmlspecialchars($current['Date']) ?></div>
+                            </div>
+                        </div>
                         <?php if (!empty($previous)) : ?>
-                            <details class="mt-1">
-                                <summary class="text-body-tertiary small">Previous (<?= count($previous) ?>)</summary>
+                            <details class="mt-2">
+                                <summary class="text-body-secondary small" style="cursor: pointer;">Previous (<?= count($previous) ?>)</summary>
                                 <?php foreach ($previous as $prev) : ?>
-                                    <div class="small text-body-secondary ms-3">
-                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
-                                        <span class="text-body-tertiary"><?= htmlspecialchars($prev['Date']) ?></span>
+                                    <div class="d-flex align-items-center gap-2 mt-1 ms-2">
+                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                                            <?= profilePlaceholder(displayName($prev), 24) ?>
+                                        </a>
+                                        <div class="small text-body-secondary text-truncate">
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
+                                            <span class="text-body-tertiary"><?= htmlspecialchars($prev['Date']) ?></span>
+                                        </div>
                                     </div>
                                 <?php endforeach; ?>
                             </details>

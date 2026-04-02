@@ -407,6 +407,16 @@ try {
         echo "No legacy-data/reviews/ directory found, skipping.\n\n";
     }
 
+    // Import course change requests from JSON files
+    $changeRequestDir = $dataDir . 'course-change-requests';
+    if (is_dir($changeRequestDir)) {
+        echo "=== Importing Course Change Requests ===\n\n";
+        require_once __DIR__ . '/import_change_requests.php';
+        $changeResults = importChangeRequests($db);
+        echo "✓ Imported {$changeResults['imported']} change requests";
+        echo " ({$changeResults['timeline_entries']} timeline entries, {$changeResults['files_recorded']} files)\n\n";
+    }
+
     // Re-enable foreign keys
     $db->exec("PRAGMA foreign_keys = ON");
 
