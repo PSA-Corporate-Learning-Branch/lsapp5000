@@ -76,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Handle query attachment
         $attachQueryId = (int)($_POST['attach_query_id'] ?? 0);
+        $attachFormat = $_POST['attach_format'] ?? 'csv';
         $attachmentFilename = null;
         $attachmentBase64 = null;
         $attachmentCsv = null;
@@ -94,10 +95,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $roDb = getReadOnlyDb();
-                $aqStmt = executeQuery($roDb, $aq['sql_text'], $aqParamValues);
-                $attachmentCsv = generateCSVString($aqStmt);
-                $attachmentBase64 = base64_encode($attachmentCsv);
-                $attachmentFilename = preg_replace('/[^a-zA-Z0-9_-]/', '_', $aq['name']) . '_' . date('Y-m-d') . '.csv';
+                $baseName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $aq['name']) . '_' . date('Y-m-d');
+
+                if ($attachFormat === 'xlsx') {
+                    require_once __DIR__ . '/../includes/XlsxWriter.php';
+                    $aqStmt = executeQuery($roDb, $aq['sql_text'], $aqParamValues);
+                    $rows = $aqStmt->fetchAll(PDO::FETCH_ASSOC);
+                    $xlsx = new XlsxWriter();
+                    $sheet = $xlsx->addSheet('Results');
+                    $sheet->enableAutoFilter();
+                    if (!empty($rows)) {
+                        $sheet->setHeaders(array_keys($rows[0]));
+                        foreach ($rows as $row) {
+                            $sheet->addRow(array_values($row));
+                        }
+                    }
+                    $tmp = tempnam(sys_get_temp_dir(), 'xlsx_');
+                    $xlsx->saveTo($tmp);
+                    $attachmentBase64 = base64_encode(file_get_contents($tmp));
+                    @unlink($tmp);
+                    $attachmentFilename = $baseName . '.xlsx';
+                } else {
+                    $aqStmt = executeQuery($roDb, $aq['sql_text'], $aqParamValues);
+                    $attachmentCsv = generateCSVString($aqStmt);
+                    $attachmentBase64 = base64_encode($attachmentCsv);
+                    $attachmentFilename = $baseName . '.csv';
+                }
             }
         }
 
@@ -314,15 +337,21 @@ include __DIR__ . '/../includes/header.php';
                 <?php if (!empty($savedQueries)) : ?>
             <h2 class="h6 mb-2">Attachment</h2>
             <div class="mb-3">
-                <select class="form-select form-select-sm" id="attach_query_id" name="attach_query_id" form="compose-form">
-                    <option value="0">No attachment</option>
-                    <?php foreach ($savedQueries as $sq) : ?>
-                    <option value="<?= $sq['id'] ?>" <?= $selectedQueryId === (int)$sq['id'] ? 'selected' : '' ?>>
-                        <?= htmlspecialchars($sq['name']) ?>
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-                <div class="form-text small">CSV runs at send time.</div>
+                <div class="d-flex gap-2">
+                    <select class="form-select form-select-sm flex-grow-1" id="attach_query_id" name="attach_query_id" form="compose-form">
+                        <option value="0">No attachment</option>
+                        <?php foreach ($savedQueries as $sq) : ?>
+                        <option value="<?= $sq['id'] ?>" <?= $selectedQueryId === (int)$sq['id'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($sq['name']) ?>
+                        </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <select class="form-select form-select-sm" name="attach_format" form="compose-form" style="width: auto;" aria-label="Attachment format">
+                        <option value="csv" <?= ($_POST['attach_format'] ?? 'csv') === 'csv' ? 'selected' : '' ?>>CSV</option>
+                        <option value="xlsx" <?= ($_POST['attach_format'] ?? '') === 'xlsx' ? 'selected' : '' ?>>Excel</option>
+                    </select>
+                </div>
+                <div class="form-text small">Query runs at send time.</div>
             </div>
                     <?php if (!empty($selectedQueryDefs)) : ?>
             <div class="mb-4">

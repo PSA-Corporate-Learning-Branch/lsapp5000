@@ -16,6 +16,8 @@ class XlsxSheet
     /** @var list<float> Column width tracking (max character count per column) */
     private array $colWidths = [];
 
+    private bool $autoFilter = false;
+
     public function __construct(string $name, XlsxWriter $writer)
     {
         // Sheet names: max 31 chars, no []:*?/\
@@ -26,6 +28,15 @@ class XlsxSheet
     public function getName(): string
     {
         return $this->name;
+    }
+
+    /**
+     * Enable auto-filter (sortable dropdown headers) on the header row.
+     */
+    public function enableAutoFilter(): self
+    {
+        $this->autoFilter = true;
+        return $this;
     }
 
     /**
@@ -108,7 +119,16 @@ class XlsxSheet
             $xml .= '</row>';
         }
 
-        $xml .= '</sheetData></worksheet>';
+        $xml .= '</sheetData>';
+
+        // Auto-filter: adds sortable dropdown headers in Excel
+        if ($this->autoFilter && !empty($this->rows) && !empty($this->rows[0]['cells'])) {
+            $lastCol = self::columnLetter(count($this->rows[0]['cells']) - 1);
+            $lastRow = count($this->rows);
+            $xml .= '<autoFilter ref="A1:' . $lastCol . $lastRow . '"/>';
+        }
+
+        $xml .= '</worksheet>';
 
         return $xml;
     }

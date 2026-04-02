@@ -73,9 +73,12 @@ foreach ($pending as $email) {
     try {
         $attachments = [];
         if (!empty($email['attachment_filename']) && !empty($email['attachment_base64'])) {
+            $contentType = str_ends_with($email['attachment_filename'], '.xlsx')
+                ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                : 'text/csv';
             $attachments[] = [
                 'content' => $email['attachment_base64'],
-                'contentType' => 'text/csv',
+                'contentType' => $contentType,
                 'encoding' => 'base64',
                 'filename' => $email['attachment_filename'],
             ];

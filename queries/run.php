@@ -86,6 +86,7 @@ foreach ($paramValues as $k => $v) {
     $csvParams['p_' . $k] = $v;
 }
 $csvUrl = $base . '/queries/export_csv.php?' . http_build_query($csvParams);
+$xlsxUrl = $base . '/queries/export_xlsx.php?' . http_build_query($csvParams);
 
 $page_title = 'Run: ' . $query['name'];
 include __DIR__ . '/../includes/header.php';
@@ -129,7 +130,10 @@ include __DIR__ . '/../includes/header.php';
                         </a>
                         <?php if ($results !== null && $rowCount > 0) : ?>
                             <a href="<?= htmlspecialchars($csvUrl) ?>" class="btn btn-outline-secondary btn-sm">
-                                <i class="bi bi-download me-1" aria-hidden="true"></i> CSV
+                                <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> CSV
+                            </a>
+                            <a href="<?= htmlspecialchars($xlsxUrl) ?>" class="btn btn-outline-success btn-sm">
+                                <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i> Excel
                             </a>
                         <?php endif; ?>
                     </div>
@@ -209,7 +213,10 @@ include __DIR__ . '/../includes/header.php';
                     </span>
                     <?php if ($rowCount > 0) : ?>
                         <a href="<?= htmlspecialchars($csvUrl) ?>" class="btn btn-outline-secondary btn-sm">
-                            <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
+                            <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> CSV
+                        </a>
+                        <a href="<?= htmlspecialchars($xlsxUrl) ?>" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i> Excel
                         </a>
                     <?php endif; ?>
                 </div>
