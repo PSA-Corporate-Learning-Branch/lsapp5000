@@ -3,6 +3,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/Parsedown.php';
 require_once __DIR__ . '/includes/github_client.php';
+require_once __DIR__ . '/includes/surveys_db.php';
 
 requireAuth();
 
@@ -409,7 +410,6 @@ if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
 // Look up survey if course has a CHEFS form ID
 $surveyLink = null;
 if (!empty($course['CHEFSFormID'])) {
-    require_once __DIR__ . '/includes/surveys_db.php';
     $svStmt = getSurveysDb()->prepare("SELECT id, name FROM surveys WHERE form_id = ?");
     $svStmt->execute([$course['CHEFSFormID']]);
     $surveyRow = $svStmt->fetch();
@@ -431,12 +431,27 @@ if (!empty($course['repository_url'])) {
 }
 
 $page_title = $course['CourseName'];
+
+// Main page tabs: info (default), survey, changes
+$mainTab = $_GET['tab'] ?? 'info';
+if (!in_array($mainTab, ['info', 'survey', 'changes'])) {
+    $mainTab = 'info';
+}
+$isMainTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
+
+// Existing htmx for class sub-tabs
 $isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['cl_tab']);
-if ($isHtmxRequest || $isHtmxPost) {
+if ($isHtmxRequest || $isHtmxPost || $isMainTabHtmx) {
     ob_start();
 } else {
     include 'includes/header.php';
 }
+
+// Has survey?
+$hasSurvey = !empty($surveyLink);
+// Has changes?
+$hasActiveChanges = !empty($activeChanges);
+$changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 ?>
 
 <div class="container-fluid">
@@ -956,6 +971,38 @@ if ($isHtmxRequest || $isHtmxPost) {
                 <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['CourseShort']) ?></p>
             <?php endif; ?>
 
+            <!-- Main tabs -->
+            <?php if ($isMainTabHtmx) { ob_end_clean(); } ?>
+            <div id="course-main-tabs">
+            <ul class="nav nav-tabs mb-3">
+                <li class="nav-item">
+                    <a class="nav-link <?= $mainTab === 'info' ? 'active' : '' ?>" <?= $mainTab === 'info' ? 'aria-current="page"' : '' ?>
+                       href="?id=<?= urlencode($courseId) ?>&tab=info"
+                       hx-get="?id=<?= urlencode($courseId) ?>&tab=info" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">Course Info</a>
+                </li>
+                <?php if ($hasSurvey) : ?>
+                <li class="nav-item">
+                    <a class="nav-link <?= $mainTab === 'survey' ? 'active' : '' ?>" <?= $mainTab === 'survey' ? 'aria-current="page"' : '' ?>
+                       href="?id=<?= urlencode($courseId) ?>&tab=survey"
+                       hx-get="?id=<?= urlencode($courseId) ?>&tab=survey" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Survey
+                    </a>
+                </li>
+                <?php endif; ?>
+                <li class="nav-item">
+                    <a class="nav-link <?= $mainTab === 'changes' ? 'active' : '' ?>" <?= $mainTab === 'changes' ? 'aria-current="page"' : '' ?>
+                       href="?id=<?= urlencode($courseId) ?>&tab=changes"
+                       hx-get="?id=<?= urlencode($courseId) ?>&tab=changes" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        Course Changes
+                        <?php if ($hasActiveChanges) : ?>
+                            <span class="badge text-bg-warning ms-1"><?= count($activeChanges) ?></span>
+                        <?php endif; ?>
+                    </a>
+                </li>
+            </ul>
+
+            <?php if ($mainTab === 'info') : ?>
+
             <div class="row g-2 mb-3">
                 <?php if ($course['Method']) : ?>
                 <div class="col">
@@ -1324,6 +1371,126 @@ if ($isHtmxRequest || $isHtmxPost) {
                 exit;
             } ?>
 
+            <?php endif; ?>
+            <?php // end of info tab ?>
+
+            <?php if ($mainTab === 'survey' && $hasSurvey) : ?>
+            <?php
+            // Load survey data inline
+            $svDb = getSurveysDb();
+            $svSurvey = $svDb->prepare("SELECT * FROM surveys WHERE id = ?");
+            $svSurvey->execute([$surveyLink['id']]);
+            $svSurvey = $svSurvey->fetch();
+
+            if ($svSurvey) :
+                $svQuestions = json_decode($svSurvey['questions_json'] ?? '[]', true) ?: [];
+
+                // Filters
+                $svClass = trim($_GET['sv_class'] ?? '');
+                $svStart = trim($_GET['sv_start'] ?? '');
+                $svEnd = trim($_GET['sv_end'] ?? '');
+
+                $svWhere = ['survey_id = ?'];
+                $svParams = [$surveyLink['id']];
+                if ($svClass) { $svWhere[] = 'class_code = ?'; $svParams[] = $svClass; }
+                if ($svStart) { $svWhere[] = 'submitted_at >= ?'; $svParams[] = $svStart; }
+                if ($svEnd) { $svWhere[] = 'submitted_at <= ?'; $svParams[] = $svEnd . ' 23:59:59'; }
+
+                $svStmt = $svDb->prepare("SELECT response_json, class_code, submitted_at FROM responses WHERE " . implode(' AND ', $svWhere) . " ORDER BY submitted_at DESC");
+                $svStmt->execute($svParams);
+                $svResponses = $svStmt->fetchAll();
+
+                $svClassCodes = $svDb->prepare("SELECT DISTINCT class_code FROM responses WHERE survey_id = ? AND class_code IS NOT NULL AND class_code != '' ORDER BY class_code");
+                $svClassCodes->execute([$surveyLink['id']]);
+                $svClassCodes = $svClassCodes->fetchAll(PDO::FETCH_COLUMN);
+
+                // Compile
+                $svCompiled = [];
+                foreach ($svResponses as $row) {
+                    $data = json_decode($row['response_json'], true);
+                    if (!$data) continue;
+                    foreach ($svQuestions as $key => $q) {
+                        $value = $data[$key] ?? null;
+                        if ($value === null || $value === '') continue;
+                        if (!isset($svCompiled[$key])) $svCompiled[$key] = ['total' => 0, 'values' => []];
+                        $svCompiled[$key]['total']++;
+                        if ($q['inputType'] === 'text') {
+                            $svCompiled[$key]['values'][] = $value;
+                        } else {
+                            $svCompiled[$key]['values'][$value] = ($svCompiled[$key]['values'][$value] ?? 0) + 1;
+                        }
+                    }
+                }
+                ?>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 mb-0"><?= htmlspecialchars($svSurvey['name'] ?: 'Survey Report') ?></h2>
+                    <div>
+                        <span class="badge bg-primary-subtle text-primary-emphasis"><?= count($svResponses) ?> responses</span>
+                        <a href="<?= $base ?>/surveys/report.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary btn-sm ms-2">Full Report</a>
+                    </div>
+                </div>
+
+                <?php if (empty($svResponses)) : ?>
+                    <p class="text-body-secondary">No survey responses yet.</p>
+                <?php else : ?>
+                    <?php foreach ($svQuestions as $key => $q) :
+                        if (!isset($svCompiled[$key])) continue;
+                        $data = $svCompiled[$key];
+                        ?>
+                        <?php if ($q['inputType'] === 'text') : ?>
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h3 class="h6 mb-0"><?= htmlspecialchars($q['label']) ?></h3>
+                                <span class="small text-body-secondary"><?= $data['total'] ?> responses</span>
+                            </div>
+                            <div class="card-body">
+                                <details>
+                                    <summary class="small fw-semibold mb-2" style="cursor: pointer;">Show all responses</summary>
+                                    <ul class="list-group list-group-flush small">
+                                        <?php foreach ($data['values'] as $text) : ?>
+                                        <li class="list-group-item"><?= htmlspecialchars($text) ?></li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </details>
+                            </div>
+                        </div>
+                        <?php else : ?>
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h3 class="h6 mb-0"><?= htmlspecialchars($q['label']) ?></h3>
+                                <span class="small text-body-secondary"><?= $data['total'] ?> responses</span>
+                            </div>
+                            <div class="card-body">
+                                <?php
+                                $options = $q['values'] ?? [];
+                                foreach ($options as $optKey => $optLabel) :
+                                    $count = $data['values'][$optKey] ?? 0;
+                                    $pct = $data['total'] > 0 ? round(($count / $data['total']) * 100) : 0;
+                                    ?>
+                                <div class="mb-2">
+                                    <div class="d-flex justify-content-between small">
+                                        <span><?= htmlspecialchars($optLabel) ?></span>
+                                        <span class="text-body-secondary"><?= $count ?> (<?= $pct ?>%)</span>
+                                    </div>
+                                    <div class="progress" style="height: 6px;">
+                                        <div class="progress-bar" style="width: <?= $pct ?>%;"></div>
+                                    </div>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if ($mainTab === 'changes') : ?>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0">Course Changes</h2>
+                <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success btn-sm">New Change Request</a>
+            </div>
+
             <!-- Active Change Requests -->
             <?php if (!empty($activeChanges)) : ?>
             <div class="card mb-3 border-warning-subtle">
@@ -1499,6 +1666,13 @@ if ($isHtmxRequest || $isHtmxPost) {
                 </div>
             </details>
             <?php endif; ?>
+            <?php endif; ?>
+            <?php // end of changes tab ?>
+
+            </div><!-- /#course-main-tabs -->
+            <?php if ($isMainTabHtmx) {
+                exit;
+            } ?>
 
         </div>
     </div>
