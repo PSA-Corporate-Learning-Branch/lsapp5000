@@ -20,7 +20,7 @@ UPLOADS_DIR="$STORAGE_DIR/uploads"
 # Schema files
 SCHEMA_FILE="database/schema.sql"
 LOG_SCHEMA_FILE="sync/schema.sql"
-IMPORT_SCRIPT="tools/clean_and_import.php"
+IMPORT_SCRIPT="tools/import_csv_data.php"
 
 echo "Course Management Database Setup"
 echo "================================"

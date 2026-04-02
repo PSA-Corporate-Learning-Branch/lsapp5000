@@ -53,7 +53,7 @@ The application follows a traditional PHP architecture with direct database quer
 3. **Authentication** (`includes/auth.php`): User authentication, RBAC (role-based access control), CSRF protection, and onboarding redirect
 4. **App Settings** (`includes/app_settings.php`): Encrypted key-value settings stored in `app_settings` table (libsodium)
 5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding, auditing, and team assignment
-6. **Data Import** (`tools/import_csv_data.php`): Imports CSV files from `data/` directory
+6. **Data Import** (`tools/import_csv_data.php`): Single entry point for importing all legacy data (CSV, JSON, course change requests, resource reviews). Delegates to `clean_and_import.php` which handles encoding detection and character normalization.
 7. **UI Pages**: Individual PHP files in root for different views:
    - `index.php`: Dashboard — people/teams/functions/collaborators widget cards, enlarged search bar, classes (upcoming/recent/enrolment chart), courses, partners, platforms, top 5 facilitators and administrators leaderboards. Executive Director displayed prominently above teams.
    - `courses.php`: Browse and search courses with sidebar filters (topic, audience, delivery, partner, platform)
