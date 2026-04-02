@@ -210,6 +210,18 @@ $topContributors = $db->query("
     LIMIT 3
 ")->fetchAll(PDO::FETCH_ASSOC);
 
+// Top course stewards
+$topStewards = $db->query("
+    SELECT cp.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image,
+           COUNT(*) as course_count
+    FROM courses_people cp
+    JOIN people p ON cp.IDIR = p.IDIR
+    WHERE cp.Role = 'Course Steward' AND p.Status = 'Active'
+    GROUP BY cp.IDIR
+    ORDER BY course_count DESC
+    LIMIT 3
+")->fetchAll(PDO::FETCH_ASSOC);
+
 // Recent classes (last 7 days)
 $recentClasses = $db->query("
     SELECT cl.ClassID, cl.CourseName, cl.StartDate, cl.StartTime,
@@ -1018,6 +1030,47 @@ $recentClasses = $db->query("
                 </div>
             </div>
         </div>
+
+        <!-- Top Stewards -->
+        <?php if (!empty($topStewards)) : ?>
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="h6 mb-0"><i class="bi bi-shield-check me-1" aria-hidden="true"></i> Top Course Stewards</h2>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                    <?php $rank = 0; foreach ($topStewards as $steward) :
+                        $rank++;
+                        $medalColor = match ($rank) {
+                            1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary'
+                        };
+                        ?>
+                    <div class="col">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($steward['IDIR']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                            <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
+                                <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
+                                    1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
+                                } ?></sup></div>
+                                <?php if (!empty($steward['profile_image'])) : ?>
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($steward['IDIR']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
+                                <?php else : ?>
+                                    <div class="mb-1"><?= profilePlaceholder(displayName($steward), 48) ?></div>
+                                <?php endif; ?>
+                                <div class="fw-semibold text-body small"><?= htmlspecialchars(displayName($steward)) ?></div>
+                                <div class="mt-1">
+                                    <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill"><?= $steward['course_count'] ?></span>
+                                    <span class="text-body-secondary small">courses</span>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                    <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 
