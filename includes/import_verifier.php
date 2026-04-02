@@ -866,6 +866,185 @@ function runAllVerifications(PDO $db, ?string $singleTable = null, bool $verbose
 }
 
 /**
+ * Compare courses and classes between legacy app CSV files and lsapp5000 database.
+ *
+ * @param PDO    $db          Database connection
+ * @param string $legacyDir   Path to legacy app data directory (e.g., '../lsapp/data/')
+ * @return array  Comparison results with classes and courses sections
+ */
+function runCrossSystemComparison(PDO $db, string $legacyDir): array
+{
+    $results = ['available' => false, 'classes' => null, 'courses' => null];
+
+    $classesFile = $legacyDir . 'classes.csv';
+    $coursesFile = $legacyDir . 'courses.csv';
+
+    if (!file_exists($classesFile) || !file_exists($coursesFile)) {
+        return $results;
+    }
+    $results['available'] = true;
+
+    // --- Classes comparison ---
+    $legacy = [];
+    $fh = fopen($classesFile, 'r');
+    $headers = fgetcsv($fh, 0, ',', '"', '');
+    $hCount = count($headers);
+    foreach ($headers as &$h) {
+        $h = trim($h);
+    }
+    unset($h);
+
+    $itemIdx = array_search('ItemCode', $headers);
+    $fields = ['Enrolled', 'ReservedSeats', 'PendingApproval', 'Waitlisted', 'Dropped', 'Status'];
+    $fieldIdx = [];
+    foreach ($fields as $f) {
+        $fieldIdx[$f] = array_search($f, $headers);
+    }
+
+    while ($row = fgetcsv($fh, 0, ',', '"', '')) {
+        if (count($row) < $hCount) {
+            continue;
+        }
+        $code = trim($row[$itemIdx] ?? '');
+        if (!$code) {
+            continue;
+        }
+        $entry = [];
+        foreach ($fields as $f) {
+            $entry[$f] = $f === 'Status' ? trim($row[$fieldIdx[$f]] ?? '') : (int)($row[$fieldIdx[$f]] ?? 0);
+        }
+        $legacy[$code] = $entry;
+    }
+    fclose($fh);
+
+    $db5k = [];
+    foreach ($db->query('SELECT ItemCode, Enrolled, ReservedSeats, PendingApproval, Waitlisted, Dropped, Status FROM classes WHERE ItemCode IS NOT NULL AND ItemCode != ""') as $r) {
+        $db5k[$r['ItemCode']] = $r;
+    }
+
+    $cMatch = 0;
+    $cMismatch = 0;
+    $cLegacyOnly = 0;
+    $cDbOnly = 0;
+    $cDiffs = [];
+    $allCodes = array_unique(array_merge(array_keys($legacy), array_keys($db5k)));
+    foreach ($allCodes as $code) {
+        $inL = isset($legacy[$code]);
+        $inD = isset($db5k[$code]);
+        if ($inL && !$inD) {
+            $cLegacyOnly++;
+            continue;
+        }
+        if (!$inL && $inD) {
+            $cDbOnly++;
+            continue;
+        }
+        $diffs = [];
+        foreach (['Enrolled', 'ReservedSeats', 'PendingApproval', 'Waitlisted', 'Dropped'] as $f) {
+            if ((int)$legacy[$code][$f] !== (int)$db5k[$code][$f]) {
+                $diffs[] = ['field' => $f, 'legacy' => $legacy[$code][$f], 'db' => $db5k[$code][$f]];
+            }
+        }
+        if (trim($legacy[$code]['Status']) !== trim($db5k[$code]['Status'])) {
+            $diffs[] = ['field' => 'Status', 'legacy' => $legacy[$code]['Status'], 'db' => $db5k[$code]['Status']];
+        }
+        if (empty($diffs)) {
+            $cMatch++;
+        } else {
+            $cMismatch++;
+            if (count($cDiffs) < 20) {
+                $cDiffs[] = ['code' => $code, 'diffs' => $diffs];
+            }
+        }
+    }
+    $results['classes'] = [
+        'total' => $cMatch + $cMismatch,
+        'match' => $cMatch,
+        'mismatch' => $cMismatch,
+        'legacyOnly' => $cLegacyOnly,
+        'dbOnly' => $cDbOnly,
+        'diffs' => $cDiffs,
+    ];
+
+    // --- Courses comparison ---
+    $legacyC = [];
+    $fh = fopen($coursesFile, 'r');
+    $headers = fgetcsv($fh, 0, ',', '"', '');
+    $hCount = count($headers);
+    foreach ($headers as &$h) {
+        $h = trim($h);
+    }
+    unset($h);
+
+    while ($row = fgetcsv($fh, 0, ',', '"', '')) {
+        if (count($row) < $hCount) {
+            continue;
+        }
+        $r = array_combine($headers, array_slice($row, 0, $hCount));
+        $id = trim($r['CourseID'] ?? '');
+        if ($id) {
+            $legacyC[$id] = $r;
+        }
+    }
+    fclose($fh);
+
+    $dbCourses = [];
+    foreach ($db->query('SELECT * FROM courses') as $r) {
+        $dbCourses[$r['CourseID']] = $r;
+    }
+
+    $courseFields = ['CourseName', 'Status', 'CourseDescription', 'CourseAbstract', 'Method', 'Topics', 'Audience', 'Keywords', 'Category', 'ItemCode', 'HUBInclude', 'Platform', 'LearningHubPartner', 'ELMCourseID', 'MinEnroll', 'MaxEnroll'];
+    $crMatch = 0;
+    $crMismatch = 0;
+    $crLOnly = 0;
+    $crDOnly = 0;
+    $fieldCounts = [];
+    $crDiffs = [];
+    $allIds = array_unique(array_merge(array_keys($legacyC), array_keys($dbCourses)));
+    foreach ($allIds as $id) {
+        $inL = isset($legacyC[$id]);
+        $inD = isset($dbCourses[$id]);
+        if ($inL && !$inD) {
+            $crLOnly++;
+            continue;
+        }
+        if (!$inL && $inD) {
+            $crDOnly++;
+            continue;
+        }
+        $diffs = [];
+        foreach ($courseFields as $f) {
+            $lv = trim($legacyC[$id][$f] ?? '');
+            $dv = trim($dbCourses[$id][$f] ?? '');
+            if ($lv !== $dv) {
+                $diffs[] = ['field' => $f, 'legacy' => mb_substr($lv, 0, 80), 'db' => mb_substr($dv, 0, 80)];
+                $fieldCounts[$f] = ($fieldCounts[$f] ?? 0) + 1;
+            }
+        }
+        if (empty($diffs)) {
+            $crMatch++;
+        } else {
+            $crMismatch++;
+            if (count($crDiffs) < 20) {
+                $crDiffs[] = ['id' => $id, 'name' => mb_substr(trim($legacyC[$id]['CourseName']), 0, 50), 'diffs' => $diffs];
+            }
+        }
+    }
+    arsort($fieldCounts);
+    $results['courses'] = [
+        'total' => $crMatch + $crMismatch,
+        'match' => $crMatch,
+        'mismatch' => $crMismatch,
+        'legacyOnly' => $crLOnly,
+        'dbOnly' => $crDOnly,
+        'fieldCounts' => $fieldCounts,
+        'diffs' => $crDiffs,
+    ];
+
+    return $results;
+}
+
+/**
  * Compute overall summary from individual results.
  *
  * @param array $results

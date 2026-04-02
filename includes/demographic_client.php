@@ -271,17 +271,21 @@ function extractLastName(array $record): string
 }
 
 /**
- * Extract an email address from the API response
+ * Extract an email address from the API response.
  *
- * Constructs from name fields if not directly available.
+ * Uses the email field directly from the API. Falls back to
+ * constructing from name fields if the field is missing.
  *
  * @param array $record The API record
  * @return string The email address
  */
 function extractEmail(array $record): string
 {
-    // The API doesn't seem to have a direct email field for the employee,
-    // but we can construct it from first/last name
+    if (!empty($record['email'])) {
+        return trim($record['email']);
+    }
+
+    // Fallback: construct from name (less reliable)
     $name = $record['name'] ?? '';
     if (str_contains($name, ',')) {
         $parts = explode(',', $name, 2);

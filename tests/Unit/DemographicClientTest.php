@@ -103,7 +103,19 @@ class DemographicClientTest extends TestCase
         $this->assertEquals('', extractDisplayName($record));
     }
 
-    public function testExtractEmailFromName(): void
+    public function testExtractEmailFromApiField(): void
+    {
+        $record = ['email' => 'Allan.Haggett@gov.bc.ca', 'name' => 'Haggett,Allan'];
+        $this->assertEquals('Allan.Haggett@gov.bc.ca', extractEmail($record));
+    }
+
+    public function testExtractEmailPrefersApiFieldOverName(): void
+    {
+        $record = ['email' => 'real.email@gov.bc.ca', 'name' => 'Haggett,Allan'];
+        $this->assertEquals('real.email@gov.bc.ca', extractEmail($record));
+    }
+
+    public function testExtractEmailFallsBackToName(): void
     {
         $record = ['name' => 'Haggett,Allan'];
         $this->assertEquals('Allan.Haggett@gov.bc.ca', extractEmail($record));

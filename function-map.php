@@ -120,7 +120,13 @@ if (isset($_GET['msg'])) {
 }
 
 // Load all functions grouped by category
-$functions = $db->query("SELECT * FROM functions ORDER BY category, name")->fetchAll(PDO::FETCH_ASSOC);
+$functions = $db->query("
+    SELECT f.*, COUNT(fp.person_id) as people_count
+    FROM functions f
+    LEFT JOIN functions_people fp ON f.id = fp.function_id
+    GROUP BY f.id
+    ORDER BY f.category, f.name
+")->fetchAll(PDO::FETCH_ASSOC);
 
 $categories = [];
 foreach ($functions as $fn) {
@@ -186,18 +192,35 @@ include 'includes/header.php';
             <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
                 <h2 class="h5 mb-4">Functions</h2>
 
-                <?php foreach ($categories as $catName => $catFunctions) : ?>
-                    <div class="mb-4">
-                        <div class="text-body-secondary text-uppercase small fw-bold mb-2"><?= htmlspecialchars($catName) ?></div>
-                        <div class="d-flex flex-column gap-1">
-                            <?php foreach ($catFunctions as $fn) : ?>
+                <?php foreach ($categories as $catName => $catFunctions) :
+                    $catHasSelected = false;
+                    foreach ($catFunctions as $fn) {
+                        if ($selectedId === (int)$fn['id']) {
+                            $catHasSelected = true;
+                            break;
+                        }
+                    }
+                    ?>
+                    <details class="mb-3" <?= $catHasSelected ? 'open' : '' ?>>
+                        <summary class="fw-semibold mb-1" style="cursor: pointer;">
+                            <?= htmlspecialchars($catName) ?>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill fw-normal ms-1"><?= count($catFunctions) ?></span>
+                        </summary>
+                        <div class="list-group list-group-flush mt-1">
+                            <?php foreach ($catFunctions as $fn) :
+                                $isSelected = $selectedId === (int)$fn['id'];
+                                $peopleCt = $fn['people_count'] ?? 0;
+                                ?>
                                 <a href="<?= $base ?>/function-map.php?id=<?= $fn['id'] ?>"
-                                   class="btn btn-sm text-start <?= $selectedId === (int)$fn['id'] ? 'btn-primary' : 'btn-outline-secondary' ?>">
-                                    <?= htmlspecialchars($fn['name']) ?>
+                                   class="list-group-item list-group-item-action py-2 px-3 d-flex justify-content-between align-items-center <?= $isSelected ? 'active' : '' ?>">
+                                    <span><?= htmlspecialchars($fn['name']) ?></span>
+                                    <?php if ($peopleCt > 0) : ?>
+                                        <span class="badge <?= $isSelected ? 'bg-light text-primary' : 'bg-secondary-subtle text-secondary-emphasis' ?> rounded-pill"><?= $peopleCt ?></span>
+                                    <?php endif; ?>
                                 </a>
                             <?php endforeach; ?>
                         </div>
-                    </div>
+                    </details>
                 <?php endforeach; ?>
 
                 <?php if (empty($categories)) : ?>

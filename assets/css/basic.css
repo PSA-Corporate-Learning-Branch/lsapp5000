@@ -21,5 +21,13 @@ html,body {
     font-family: "BCSans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background-color: var(--bs-body-bg);
     color: var(--bs-body-color);
+    min-height: 100vh;
+}
+body {
+    display: flex;
+    flex-direction: column;
+}
+body > main#main-content {
+    flex: 1;
 }
 

@@ -25,13 +25,20 @@ $summary = null;
 $singleTable = null;
 $verbose = false;
 $ran = false;
+$activeTab = $_GET['tab'] ?? 'import';
+$crossResults = null;
 
 if (isset($_GET['run'])) {
     $ran = true;
-    $singleTable = !empty($_GET['table']) ? $_GET['table'] : null;
-    $verbose = isset($_GET['verbose']);
-    $results = runAllVerifications($db, $singleTable, $verbose);
-    $summary = computeSummary($results);
+    if ($activeTab === 'cross') {
+        $legacyDir = dirname(__DIR__) . '/lsapp/data/';
+        $crossResults = runCrossSystemComparison($db, $legacyDir);
+    } else {
+        $singleTable = !empty($_GET['table']) ? $_GET['table'] : null;
+        $verbose = isset($_GET['verbose']);
+        $results = runAllVerifications($db, $singleTable, $verbose);
+        $summary = computeSummary($results);
+    }
 }
 
 // Get available tables for the filter dropdown
@@ -54,11 +61,23 @@ require_once __DIR__ . '/includes/header.php';
         </div>
     </div>
 
-    <!-- Run controls -->
+    <!-- Tabs -->
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <a class="nav-link <?= $activeTab === 'import' ? 'active' : '' ?>" href="?tab=import">CSV-to-DB Import</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link <?= $activeTab === 'cross' ? 'active' : '' ?>" href="?tab=cross">Cross-System (Legacy vs DB)</a>
+        </li>
+    </ul>
+
+    <?php if ($activeTab === 'import') : ?>
+    <!-- Import verification controls -->
     <div class="card mb-4">
         <div class="card-body">
             <form method="get" class="row g-3 align-items-end">
                 <input type="hidden" name="run" value="1">
+                <input type="hidden" name="tab" value="import">
                 <div class="col-auto">
                     <label for="table" class="form-label">Table (optional)</label>
                     <select name="table" id="table" class="form-select form-select-sm">
@@ -89,8 +108,118 @@ require_once __DIR__ . '/includes/header.php';
             </form>
         </div>
     </div>
+    <?php endif; ?>
 
-    <?php if ($ran && $results !== null && $summary !== null): ?>
+    <?php if ($activeTab === 'cross') : ?>
+    <!-- Cross-system comparison controls -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <p class="text-body-secondary mb-3">Compares course and class data between the legacy app CSV files and the lsapp5000 database. Both systems should be synced with the same ELM data before running.</p>
+            <form method="get">
+                <input type="hidden" name="run" value="1">
+                <input type="hidden" name="tab" value="cross">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="bi bi-play-fill"></i> Run Cross-System Comparison
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <?php if ($ran && $crossResults !== null) : ?>
+        <?php if (!$crossResults['available']) : ?>
+            <div class="alert alert-warning">Legacy data files not found. Expected at <code><?= htmlspecialchars(dirname(__DIR__) . '/lsapp/data/') ?></code></div>
+        <?php else : ?>
+
+            <!-- Classes -->
+            <?php $cl = $crossResults['classes']; ?>
+            <div class="card mb-4 <?= $cl['mismatch'] === 0 ? 'border-success' : 'border-warning' ?>">
+                <div class="card-header <?= $cl['mismatch'] === 0 ? 'bg-success-subtle' : 'bg-warning-subtle' ?> d-flex justify-content-between align-items-center">
+                    <h3 class="h6 mb-0">Classes (Enrolment &amp; Status)</h3>
+                    <span class="badge <?= $cl['mismatch'] === 0 ? 'text-bg-success' : 'text-bg-warning' ?>"><?= $cl['match'] ?>/<?= $cl['total'] ?> match</span>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center"><div class="small text-body-secondary">In Both</div><div class="fw-semibold"><?= number_format($cl['total']) ?></div></div></div>
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center border-success"><div class="small text-body-secondary">Match</div><div class="fw-semibold text-success"><?= number_format($cl['match']) ?></div></div></div>
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center <?= $cl['mismatch'] > 0 ? 'border-warning' : '' ?>"><div class="small text-body-secondary">Mismatch</div><div class="fw-semibold"><?= number_format($cl['mismatch']) ?></div></div></div>
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center"><div class="small text-body-secondary">Legacy Only</div><div class="fw-semibold"><?= $cl['legacyOnly'] ?></div></div></div>
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center"><div class="small text-body-secondary">DB Only</div><div class="fw-semibold"><?= $cl['dbOnly'] ?></div></div></div>
+                    </div>
+                    <?php if (!empty($cl['diffs'])) : ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered small mb-0">
+                            <thead><tr><th>ItemCode</th><th>Field</th><th>Legacy</th><th>DB</th></tr></thead>
+                            <tbody>
+                                <?php foreach ($cl['diffs'] as $d) : ?>
+                                    <?php foreach ($d['diffs'] as $diff) : ?>
+                                    <tr class="table-warning">
+                                        <td><code><?= htmlspecialchars($d['code']) ?></code></td>
+                                        <td><?= htmlspecialchars($diff['field']) ?></td>
+                                        <td><code><?= htmlspecialchars((string)$diff['legacy']) ?></code></td>
+                                        <td><code><?= htmlspecialchars((string)$diff['db']) ?></code></td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- Courses -->
+            <?php $cr = $crossResults['courses']; ?>
+            <div class="card mb-4 <?= $cr['mismatch'] === 0 ? 'border-success' : 'border-warning' ?>">
+                <div class="card-header <?= $cr['mismatch'] === 0 ? 'bg-success-subtle' : 'bg-warning-subtle' ?> d-flex justify-content-between align-items-center">
+                    <h3 class="h6 mb-0">Courses</h3>
+                    <span class="badge <?= $cr['mismatch'] === 0 ? 'text-bg-success' : 'text-bg-warning' ?>"><?= $cr['match'] ?>/<?= $cr['total'] ?> match</span>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center"><div class="small text-body-secondary">In Both</div><div class="fw-semibold"><?= number_format($cr['total']) ?></div></div></div>
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center border-success"><div class="small text-body-secondary">Match</div><div class="fw-semibold text-success"><?= number_format($cr['match']) ?></div></div></div>
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center <?= $cr['mismatch'] > 0 ? 'border-warning' : '' ?>"><div class="small text-body-secondary">Mismatch</div><div class="fw-semibold"><?= number_format($cr['mismatch']) ?></div></div></div>
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center"><div class="small text-body-secondary">Legacy Only</div><div class="fw-semibold"><?= $cr['legacyOnly'] ?></div></div></div>
+                        <div class="col-auto"><div class="border rounded p-2 px-3 text-center"><div class="small text-body-secondary">DB Only</div><div class="fw-semibold"><?= $cr['dbOnly'] ?></div></div></div>
+                    </div>
+
+                    <?php if (!empty($cr['fieldCounts'])) : ?>
+                    <h4 class="h6 mb-2">Mismatches by Field</h4>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <?php foreach ($cr['fieldCounts'] as $f => $c) : ?>
+                        <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($f) ?> <strong><?= $c ?></strong></span>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($cr['diffs'])) : ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered small mb-0">
+                            <thead><tr><th>CourseID</th><th>Course Name</th><th>Field</th><th>Legacy</th><th>DB</th></tr></thead>
+                            <tbody>
+                                <?php foreach ($cr['diffs'] as $d) : ?>
+                                    <?php foreach ($d['diffs'] as $diff) : ?>
+                                    <tr class="table-warning">
+                                        <td><code><?= htmlspecialchars($d['id']) ?></code></td>
+                                        <td><?= htmlspecialchars($d['name']) ?></td>
+                                        <td><?= htmlspecialchars($diff['field']) ?></td>
+                                        <td><code><?= htmlspecialchars(mb_substr((string)$diff['legacy'], 0, 60)) ?></code></td>
+                                        <td><code><?= htmlspecialchars(mb_substr((string)$diff['db'], 0, 60)) ?></code></td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+        <?php endif; ?>
+    <?php endif; ?>
+    <?php endif; ?>
+
+    <?php if ($activeTab === 'import' && $ran && $results !== null && $summary !== null): ?>
 
     <!-- Summary bar -->
     <?php
@@ -344,7 +473,7 @@ require_once __DIR__ . '/includes/header.php';
     </div>
     <?php endforeach; ?>
 
-    <?php elseif (!$ran): ?>
+    <?php elseif ($activeTab === 'import' && !$ran): ?>
     <div class="card">
         <div class="card-body text-center py-5 text-body-secondary">
             <i class="bi bi-database-check fs-1 d-block mb-3"></i>
