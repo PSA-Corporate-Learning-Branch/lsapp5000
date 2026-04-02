@@ -406,6 +406,18 @@ if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
     $launchUrl = $course['PathLive'];
 }
 
+// Look up survey if course has a CHEFS form ID
+$surveyLink = null;
+if (!empty($course['CHEFSFormID'])) {
+    require_once __DIR__ . '/includes/surveys_db.php';
+    $svStmt = getSurveysDb()->prepare("SELECT id, name FROM surveys WHERE form_id = ?");
+    $svStmt->execute([$course['CHEFSFormID']]);
+    $surveyRow = $svStmt->fetch();
+    if ($surveyRow) {
+        $surveyLink = ['id' => $surveyRow['id'], 'name' => $surveyRow['name']];
+    }
+}
+
 // Determine the display platform name
 $platformDisplay = $course['platform_name'] ?? $course['Platform'] ?? null;
 
@@ -452,6 +464,11 @@ if ($isHtmxRequest || $isHtmxPost) {
                 </a>
                     <?php endif;
                 endif; ?>
+                <?php if ($surveyLink) : ?>
+                <a href="<?= $base ?>/surveys/report.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary">
+                    <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Survey Report
+                </a>
+                <?php endif; ?>
             </div>
 
             <!-- Scheduling -->

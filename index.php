@@ -1062,13 +1062,13 @@ $recentClasses = $db->query("
                         $medalColor = match ($rank) {
                             1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary'
                         };
-                        ?>
+    ?>
                     <div class="col">
                         <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                             <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
                                 <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
                                     1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
-                                } ?></sup></div>
+                                                              } ?></sup></div>
                                 <?php if (!empty($person['profile_image'])) : ?>
                                     <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['IDIR']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
                                 <?php else : ?>

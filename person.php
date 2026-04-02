@@ -343,7 +343,7 @@ if (!empty($person['Role'])) {
                         'Program Lead' => 'secondary',
                         default => 'secondary',
                     };
-                    ?>
+    ?>
                 <div class="bg-<?= $roleColor ?>-subtle text-<?= $roleColor ?>-emphasis rounded-pill px-3 py-2 text-center">
                     <i class="bi <?= $roleIcon ?> me-1" aria-hidden="true"></i>
                     <span class="fw-semibold"><?= htmlspecialchars($role) ?></span>
@@ -351,17 +351,17 @@ if (!empty($person['Role'])) {
                 </div>
                 <?php endforeach; ?>
             </div>
-            <?php foreach ($roleGroups as $role => $roleCourses) :
-                $roleIcon = match ($role) {
-                    'Course Steward' => 'bi-shield-check',
-                    'Developer' => 'bi-code-slash',
-                    'Facilitator' => 'bi-easel',
-                    'Instructor' => 'bi-mortarboard',
-                    'Subject Matter Expert' => 'bi-lightbulb',
-                    'Program Lead' => 'bi-flag',
-                    default => 'bi-person-badge',
-                };
-                ?>
+                <?php foreach ($roleGroups as $role => $roleCourses) :
+                    $roleIcon = match ($role) {
+                        'Course Steward' => 'bi-shield-check',
+                        'Developer' => 'bi-code-slash',
+                        'Facilitator' => 'bi-easel',
+                        'Instructor' => 'bi-mortarboard',
+                        'Subject Matter Expert' => 'bi-lightbulb',
+                        'Program Lead' => 'bi-flag',
+                        default => 'bi-person-badge',
+                    };
+    ?>
                 <div class="mb-3">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <span class="small fw-semibold"><i class="bi <?= $roleIcon ?> me-1" aria-hidden="true"></i><?= htmlspecialchars($role) ?></span>
@@ -378,7 +378,7 @@ if (!empty($person['Role'])) {
                         <?php endif; ?>
                     </ul>
                 </div>
-            <?php endforeach; ?>
+                <?php endforeach; ?>
             <hr>
             <?php endif; ?>
 

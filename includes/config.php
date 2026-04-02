@@ -219,6 +219,16 @@ if (!defined('CONTENT_INVENTORY_DB_PATH')) {
 }
 
 /**
+ * SURVEYS_DB_PATH: Full path to the surveys SQLite database file
+ *
+ * Separate from the main database to avoid audit trigger overhead and
+ * write lock contention during bulk response syncs from CHEFS.
+ */
+if (!defined('SURVEYS_DB_PATH')) {
+    define('SURVEYS_DB_PATH', normalizePath(STORAGE_DIR . 'surveys.db'));
+}
+
+/**
  * CONTENT_INVENTORY_SOURCES: Registry of content folders to inventory.
  *
  * Each source has a key (used in DB, URLs), label, scan root, base URL, and trash root.
