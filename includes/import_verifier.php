@@ -326,6 +326,7 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
     $filePath = $dataDir . $mapping['source'];
     $table = $mapping['table'];
     $pkColumns = $mapping['pk'];
+    $numericColumns = $mapping['numericCols'] ?? [];
 
     $result = [
         'source'         => $mapping['source'],
@@ -411,6 +412,20 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
                     continue;
                 }
                 $csvVal = isset($row[$pkIndexes[$pkCol]]) ? trim($row[$pkIndexes[$pkCol]]) : '';
+
+                // Normalize role names for courses_people (migration renames these)
+                if ($table === 'courses_people' && $pkCol === 'Role') {
+                    $csvVal = match (strtolower($csvVal)) {
+                        'dev' => 'Developer',
+                        'steward' => 'Course Steward',
+                        'sme' => 'Subject Matter Expert',
+                        'facilitator' => 'Facilitator',
+                        'instructor' => 'Instructor',
+                        'program lead' => 'Program Lead',
+                        default => $csvVal,
+                    };
+                }
+
                 $whereParts[] = "$pkCol = :pk_$pkCol";
                 $whereParams[":pk_$pkCol"] = $csvVal;
             }
@@ -460,6 +475,30 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
                     continue;
                 }
                 if ($csvNorm === null && $dbNorm === '') {
+                    continue;
+                }
+
+                // Normalize whitespace (CSV often has leading/trailing spaces)
+                if (is_string($csvNorm) && is_string($dbNorm) && trim($csvNorm) === trim($dbNorm)) {
+                    continue;
+                }
+
+                // Normalize role names for courses_people (migration renames these)
+                if ($table === 'courses_people' && $dbColumn === 'Role') {
+                    $normalizedCsvRole = match (strtolower(trim($csvNorm ?? ''))) {
+                        'dev' => 'Developer',
+                        'steward' => 'Course Steward',
+                        'sme' => 'Subject Matter Expert',
+                        default => $csvNorm,
+                    };
+                    if ($normalizedCsvRole === $dbNorm) {
+                        continue;
+                    }
+                }
+
+                // Normalize leading zeros on numeric columns (e.g., "08" vs "8")
+                if (in_array($dbColumn, $numericColumns) && is_numeric($csvNorm) && is_numeric($dbNorm)
+                    && (int)$csvNorm === (int)$dbNorm) {
                     continue;
                 }
 
