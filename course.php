@@ -1422,65 +1422,175 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     }
                 }
                 ?>
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h5 mb-0"><?= htmlspecialchars($svSurvey['name'] ?: 'Survey Report') ?></h2>
-                    <div>
-                        <span class="badge bg-primary-subtle text-primary-emphasis"><?= count($svResponses) ?> responses</span>
-                        <a href="<?= $base ?>/surveys/report.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary btn-sm ms-2">Full Report</a>
+                <div class="row">
+                    <!-- Report content -->
+                    <div class="col-md-9">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h2 class="h5 mb-0"><?= htmlspecialchars($svSurvey['name'] ?: 'Survey Report') ?></h2>
+                            <span class="badge bg-primary-subtle text-primary-emphasis fs-6"><?= count($svResponses) ?> responses</span>
+                        </div>
+
+                        <?php if (empty($svResponses)) : ?>
+                            <div class="card">
+                                <div class="card-body text-center py-5 text-body-secondary">
+                                    <i class="bi bi-clipboard-data fs-1 d-block mb-3" aria-hidden="true"></i>
+                                    <p>No responses found<?= $svClass || $svStart || $svEnd ? ' for the selected filters' : '' ?>.</p>
+                                </div>
+                            </div>
+                        <?php else : ?>
+                            <?php foreach ($svQuestions as $key => $q) :
+                                if (!isset($svCompiled[$key])) {
+                                    continue;
+                                }
+                                $data = $svCompiled[$key];
+                                ?>
+                                <?php if ($q['inputType'] === 'text') : ?>
+                                <div class="card mb-3">
+                                    <div class="card-header">
+                                        <h3 class="h6 mb-0"><?= htmlspecialchars($q['label']) ?></h3>
+                                        <span class="small text-body-secondary"><?= $data['total'] ?> responses</span>
+                                    </div>
+                                    <div class="card-body">
+                                        <details>
+                                            <summary class="small fw-semibold mb-2" style="cursor: pointer;">Show all responses</summary>
+                                            <ul class="list-group list-group-flush small">
+                                                <?php foreach ($data['values'] as $text) : ?>
+                                                <li class="list-group-item"><?= htmlspecialchars($text) ?></li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        </details>
+                                    </div>
+                                </div>
+                                <?php else : ?>
+                                <div class="card mb-3">
+                                    <div class="card-header">
+                                        <h3 class="h6 mb-0"><?= htmlspecialchars($q['label']) ?></h3>
+                                        <span class="small text-body-secondary"><?= $data['total'] ?> responses</span>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <div class="col-md-5">
+                                                <canvas id="sv-chart-<?= htmlspecialchars($key) ?>" style="max-height: 200px;"></canvas>
+                                            </div>
+                                            <div class="col-md-7">
+                                                <?php
+                                                $options = $q['values'] ?? [];
+                                                foreach ($options as $optKey => $optLabel) :
+                                                    $count = $data['values'][$optKey] ?? 0;
+                                                    $pct = $data['total'] > 0 ? round(($count / $data['total']) * 100) : 0;
+                                                    ?>
+                                                <div class="mb-2">
+                                                    <div class="d-flex justify-content-between small">
+                                                        <span><?= htmlspecialchars($optLabel) ?></span>
+                                                        <span class="text-body-secondary"><?= $count ?> (<?= $pct ?>%)</span>
+                                                    </div>
+                                                    <div class="progress" style="height: 6px;">
+                                                        <div class="progress-bar" style="width: <?= $pct ?>%;"></div>
+                                                    </div>
+                                                </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Filters sidebar (right) -->
+                    <div class="col-md-3">
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h3 class="h6 mb-0">Filters</h3>
+                            </div>
+                            <div class="card-body">
+                                <form method="get">
+                                    <input type="hidden" name="id" value="<?= urlencode($courseId) ?>">
+                                    <input type="hidden" name="tab" value="survey">
+
+                                    <?php if (!empty($svClassCodes)) : ?>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-semibold">Class</label>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="sv_class" value="" id="sv-class-all" <?= !$svClass ? 'checked' : '' ?>>
+                                            <label class="form-check-label small" for="sv-class-all">All classes</label>
+                                        </div>
+                                        <?php foreach ($svClassCodes as $cc) : ?>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="sv_class" value="<?= htmlspecialchars($cc) ?>" id="sv-class-<?= md5($cc) ?>" <?= $svClass === $cc ? 'checked' : '' ?>>
+                                            <label class="form-check-label small" for="sv-class-<?= md5($cc) ?>"><?= htmlspecialchars($cc) ?></label>
+                                        </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <?php endif; ?>
+
+                                    <div class="mb-3">
+                                        <label for="sv_start" class="form-label small fw-semibold">From</label>
+                                        <input type="date" name="sv_start" id="sv_start" class="form-control form-control-sm" value="<?= htmlspecialchars($svStart) ?>">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="sv_end" class="form-label small fw-semibold">To</label>
+                                        <input type="date" name="sv_end" id="sv_end" class="form-control form-control-sm" value="<?= htmlspecialchars($svEnd) ?>">
+                                    </div>
+
+                                    <button type="submit" class="btn btn-primary btn-sm w-100 mb-2">Apply</button>
+                                    <a href="?id=<?= urlencode($courseId) ?>&tab=survey" class="btn btn-outline-secondary btn-sm w-100">Clear</a>
+                                </form>
+                            </div>
+                        </div>
+
+                        <?php if (!empty($svResponses)) : ?>
+                        <form method="post" action="<?= $base ?>/surveys/export-csv.php">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="id" value="<?= $surveyLink['id'] ?>">
+                            <input type="hidden" name="class" value="<?= htmlspecialchars($svClass) ?>">
+                            <input type="hidden" name="start" value="<?= htmlspecialchars($svStart) ?>">
+                            <input type="hidden" name="end" value="<?= htmlspecialchars($svEnd) ?>">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
+                                <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
+                            </button>
+                        </form>
+                        <?php endif; ?>
+
+                        <?php if (isAdmin()) : ?>
+                        <a href="<?= $base ?>/surveys/edit.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary btn-sm w-100 mt-2">
+                            <i class="bi bi-gear me-1" aria-hidden="true"></i> Manage Survey
+                        </a>
+                        <?php endif; ?>
                     </div>
                 </div>
 
-                <?php if (empty($svResponses)) : ?>
-                    <p class="text-body-secondary">No survey responses yet.</p>
-                <?php else : ?>
-                    <?php foreach ($svQuestions as $key => $q) :
-                        if (!isset($svCompiled[$key])) continue;
-                        $data = $svCompiled[$key];
-                        ?>
-                        <?php if ($q['inputType'] === 'text') : ?>
-                        <div class="card mb-3">
-                            <div class="card-header">
-                                <h3 class="h6 mb-0"><?= htmlspecialchars($q['label']) ?></h3>
-                                <span class="small text-body-secondary"><?= $data['total'] ?> responses</span>
-                            </div>
-                            <div class="card-body">
-                                <details>
-                                    <summary class="small fw-semibold mb-2" style="cursor: pointer;">Show all responses</summary>
-                                    <ul class="list-group list-group-flush small">
-                                        <?php foreach ($data['values'] as $text) : ?>
-                                        <li class="list-group-item"><?= htmlspecialchars($text) ?></li>
-                                        <?php endforeach; ?>
-                                    </ul>
-                                </details>
-                            </div>
-                        </div>
-                        <?php else : ?>
-                        <div class="card mb-3">
-                            <div class="card-header">
-                                <h3 class="h6 mb-0"><?= htmlspecialchars($q['label']) ?></h3>
-                                <span class="small text-body-secondary"><?= $data['total'] ?> responses</span>
-                            </div>
-                            <div class="card-body">
-                                <?php
-                                $options = $q['values'] ?? [];
-                                foreach ($options as $optKey => $optLabel) :
-                                    $count = $data['values'][$optKey] ?? 0;
-                                    $pct = $data['total'] > 0 ? round(($count / $data['total']) * 100) : 0;
-                                    ?>
-                                <div class="mb-2">
-                                    <div class="d-flex justify-content-between small">
-                                        <span><?= htmlspecialchars($optLabel) ?></span>
-                                        <span class="text-body-secondary"><?= $count ?> (<?= $pct ?>%)</span>
-                                    </div>
-                                    <div class="progress" style="height: 6px;">
-                                        <div class="progress-bar" style="width: <?= $pct ?>%;"></div>
-                                    </div>
-                                </div>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                        <?php endif; ?>
-                    <?php endforeach; ?>
+                <?php if (!empty($svResponses)) : ?>
+                <script src="<?= $base ?>/assets/vendor/chartjs/chart.umd.min.js"></script>
+                <script>
+                <?php
+                $svChartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
+                foreach ($svQuestions as $key => $q) :
+                    if ($q['inputType'] === 'text' || !isset($svCompiled[$key])) {
+                        continue;
+                    }
+                    $options = $q['values'] ?? [];
+                    $labels = [];
+                    $values = [];
+                    foreach ($options as $optKey => $optLabel) {
+                        $labels[] = $optLabel;
+                        $values[] = $svCompiled[$key]['values'][$optKey] ?? 0;
+                    }
+                    ?>
+                new Chart(document.getElementById(<?= json_encode('sv-chart-' . $key) ?>), {
+                    type: 'pie',
+                    data: {
+                        labels: <?= json_encode($labels) ?>,
+                        datasets: [{
+                            data: <?= json_encode($values) ?>,
+                            backgroundColor: <?= json_encode(array_slice($svChartColors, 0, count($labels))) ?>
+                        }]
+                    },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
+                });
+                <?php endforeach; ?>
+                </script>
                 <?php endif; ?>
             <?php endif; ?>
             <?php endif; ?>
