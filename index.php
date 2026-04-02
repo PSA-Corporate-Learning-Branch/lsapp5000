@@ -211,16 +211,28 @@ $topContributors = $db->query("
 ")->fetchAll(PDO::FETCH_ASSOC);
 
 // Top course stewards
-$topStewards = $db->query("
+// Top people by course team role (add roles here to show on dashboard)
+$topByRole = [];
+$dashboardRoles = [
+    'Course Steward' => ['icon' => 'bi-shield-check', 'color' => 'primary'],
+    'Developer' => ['icon' => 'bi-code-slash', 'color' => 'success'],
+];
+$topByRoleStmt = $db->prepare("
     SELECT cp.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image,
            COUNT(*) as course_count
     FROM courses_people cp
     JOIN people p ON cp.IDIR = p.IDIR
-    WHERE cp.Role = 'Course Steward' AND p.Status = 'Active'
+    JOIN courses c ON cp.CourseID = c.CourseID
+    WHERE cp.Role = ? AND p.Status = 'Active' AND c.Status = 'Active'
+    AND cp.Date = (SELECT MAX(cp2.Date) FROM courses_people cp2 WHERE cp2.CourseID = cp.CourseID AND cp2.Role = cp.Role)
     GROUP BY cp.IDIR
     ORDER BY course_count DESC
     LIMIT 3
-")->fetchAll(PDO::FETCH_ASSOC);
+");
+foreach ($dashboardRoles as $roleName => $roleMeta) {
+    $topByRoleStmt->execute([$roleName]);
+    $topByRole[$roleName] = $topByRoleStmt->fetchAll(PDO::FETCH_ASSOC);
+}
 
 // Recent classes (last 7 days)
 $recentClasses = $db->query("
@@ -1031,35 +1043,40 @@ $recentClasses = $db->query("
             </div>
         </div>
 
-        <!-- Top Stewards -->
-        <?php if (!empty($topStewards)) : ?>
+        <!-- Top by Course Team Role -->
+        <?php foreach ($topByRole as $roleName => $roleTop) :
+            if (empty($roleTop)) {
+                continue;
+            }
+            $rm = $dashboardRoles[$roleName];
+            ?>
         <div class="col-lg-6">
-            <div class="card">
+            <div class="card mb-3">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-shield-check me-1" aria-hidden="true"></i> Top Course Stewards</h2>
+                    <h2 class="h6 mb-0"><i class="bi <?= $rm['icon'] ?> me-1" aria-hidden="true"></i> Top <?= htmlspecialchars($roleName) ?>s</h2>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
-                    <?php $rank = 0; foreach ($topStewards as $steward) :
+                    <?php $rank = 0; foreach ($roleTop as $person) :
                         $rank++;
                         $medalColor = match ($rank) {
                             1 => 'warning', 2 => 'secondary', 3 => 'danger', default => 'body-secondary'
                         };
                         ?>
                     <div class="col">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($steward['IDIR']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                             <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
                                 <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
                                     1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
                                 } ?></sup></div>
-                                <?php if (!empty($steward['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($steward['IDIR']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
+                                <?php if (!empty($person['profile_image'])) : ?>
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['IDIR']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
                                 <?php else : ?>
-                                    <div class="mb-1"><?= profilePlaceholder(displayName($steward), 48) ?></div>
+                                    <div class="mb-1"><?= profilePlaceholder(displayName($person), 48) ?></div>
                                 <?php endif; ?>
-                                <div class="fw-semibold text-body small"><?= htmlspecialchars(displayName($steward)) ?></div>
+                                <div class="fw-semibold text-body small"><?= htmlspecialchars(displayName($person)) ?></div>
                                 <div class="mt-1">
-                                    <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill"><?= $steward['course_count'] ?></span>
+                                    <span class="badge bg-<?= $rm['color'] ?>-subtle text-<?= $rm['color'] ?>-emphasis rounded-pill"><?= $person['course_count'] ?></span>
                                     <span class="text-body-secondary small">courses</span>
                                 </div>
                             </div>
@@ -1070,7 +1087,7 @@ $recentClasses = $db->query("
                 </div>
             </div>
         </div>
-        <?php endif; ?>
+        <?php endforeach; ?>
     </div>
     <?php endif; ?>
 

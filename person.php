@@ -129,7 +129,7 @@ if (isset($_SESSION['settings_message'])) {
 // Can this user edit this profile?
 $canEdit = isAdmin() || getAuthenticatedUser() === $idir;
 
-// Get courses this person is associated with
+// Get courses this person is associated with (all assignments including historical)
 $coursesStmt = $db->prepare("
     SELECT c.*, cp.Role, cp.Date
     FROM courses_people cp
@@ -139,6 +139,18 @@ $coursesStmt = $db->prepare("
 ");
 $coursesStmt->execute([$idir]);
 $courses = $coursesStmt->fetchAll();
+
+// Get only CURRENT role assignments (most recent date per course+role)
+$currentRolesStmt = $db->prepare("
+    SELECT c.CourseID, c.CourseName, c.Featured, cp.Role, cp.Date
+    FROM courses_people cp
+    JOIN courses c ON c.CourseID = cp.CourseID
+    WHERE cp.IDIR = ? AND c.Status = 'Active'
+    AND cp.Date = (SELECT MAX(cp2.Date) FROM courses_people cp2 WHERE cp2.CourseID = cp.CourseID AND cp2.Role = cp.Role)
+    ORDER BY cp.Role, c.CourseName
+");
+$currentRolesStmt->execute([$idir]);
+$currentRoles = $currentRolesStmt->fetchAll();
 
 // Get classes this person is teaching/facilitating (Facilitating field stores space-separated IDIRs)
 $classesStmt = $db->prepare("
@@ -302,6 +314,71 @@ if (!empty($person['Role'])) {
                 </div>
             </div>
                 <?php endforeach; ?>
+            <?php endif; ?>
+
+            <?php if (!empty($currentRoles)) :
+                $roleGroups = [];
+                foreach ($currentRoles as $c) {
+                    $roleGroups[$c['Role']][] = $c;
+                }
+                ?>
+            <h2 class="h6 mb-3">Course Team Roles</h2>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <?php foreach ($roleGroups as $role => $roleCourses) :
+                    $roleIcon = match ($role) {
+                        'Course Steward' => 'bi-shield-check',
+                        'Developer' => 'bi-code-slash',
+                        'Facilitator' => 'bi-easel',
+                        'Instructor' => 'bi-mortarboard',
+                        'Subject Matter Expert' => 'bi-lightbulb',
+                        'Program Lead' => 'bi-flag',
+                        default => 'bi-person-badge',
+                    };
+                    $roleColor = match ($role) {
+                        'Course Steward' => 'primary',
+                        'Developer' => 'success',
+                        'Facilitator' => 'info',
+                        'Instructor' => 'warning',
+                        'Subject Matter Expert' => 'danger',
+                        'Program Lead' => 'secondary',
+                        default => 'secondary',
+                    };
+                    ?>
+                <div class="bg-<?= $roleColor ?>-subtle text-<?= $roleColor ?>-emphasis rounded-pill px-3 py-2 text-center">
+                    <i class="bi <?= $roleIcon ?> me-1" aria-hidden="true"></i>
+                    <span class="fw-semibold"><?= htmlspecialchars($role) ?></span>
+                    <span class="badge bg-<?= $roleColor ?> rounded-pill ms-1"><?= count($roleCourses) ?></span>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php foreach ($roleGroups as $role => $roleCourses) :
+                $roleIcon = match ($role) {
+                    'Course Steward' => 'bi-shield-check',
+                    'Developer' => 'bi-code-slash',
+                    'Facilitator' => 'bi-easel',
+                    'Instructor' => 'bi-mortarboard',
+                    'Subject Matter Expert' => 'bi-lightbulb',
+                    'Program Lead' => 'bi-flag',
+                    default => 'bi-person-badge',
+                };
+                ?>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-semibold"><i class="bi <?= $roleIcon ?> me-1" aria-hidden="true"></i><?= htmlspecialchars($role) ?></span>
+                        <span class="small text-body-secondary"><?= count($roleCourses) ?></span>
+                    </div>
+                    <ul class="list-unstyled small ms-1">
+                        <?php foreach (array_slice($roleCourses, 0, 5) as $rc) : ?>
+                        <li class="mb-1 text-truncate">
+                            <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($rc['CourseID']) ?>" class="text-decoration-none"><?= htmlspecialchars($rc['CourseName']) ?></a>
+                        </li>
+                        <?php endforeach; ?>
+                        <?php if (count($roleCourses) > 5) : ?>
+                        <li class="text-body-secondary">&hellip; and <?= count($roleCourses) - 5 ?> more</li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+            <?php endforeach; ?>
             <hr>
             <?php endif; ?>
 
@@ -340,18 +417,6 @@ if (!empty($person['Role'])) {
                 </dd>
             </dl>
 
-            <hr>
-
-            <h2 class="h6 mb-3">Statistics</h2>
-            <ul class="list-unstyled small">
-                <li class="d-flex justify-content-between mb-1">Courses Associated <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill"><?= $courseCount ?></span></li>
-                <li class="d-flex justify-content-between mb-1">Classes Facilitating <span class="badge bg-success-subtle text-success-emphasis rounded-pill"><?= $classCount ?></span></li>
-                <li class="d-flex justify-content-between mb-1">Classes Requested <span class="badge bg-info-subtle text-info-emphasis rounded-pill"><?= $requestedClassCount ?></span></li>
-                <li class="d-flex justify-content-between mb-1">Courses Requested <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill"><?= $requestedCourseCount ?></span></li>
-                <?php if ($openChangesCount > 0) : ?>
-                <li class="d-flex justify-content-between mb-1">Open Change Requests <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill"><?= $openChangesCount ?></span></li>
-                <?php endif; ?>
-            </ul>
         </div>
 
         <!-- Main Content -->
