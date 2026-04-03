@@ -19,6 +19,9 @@ $base = APP_BASE_PATH;
     <link href="<?= $base ?>/assets/css/basic.css" rel="stylesheet">
     <script src="<?= $base ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="<?= $base ?>/assets/vendor/htmx/htmx.min.js"></script>
+    <?php if (!empty($extraHeadScripts)) : foreach ($extraHeadScripts as $src) : ?>
+    <script src="<?= htmlspecialchars($src) ?>"></script>
+    <?php endforeach; endif; ?>
     <script>
         // CSRF token helper for AJAX requests
         window.csrfToken = '<?= generateCSRFToken() ?>';

@@ -444,6 +444,10 @@ $isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['cl_tab']);
 if ($isHtmxRequest || $isHtmxPost || $isMainTabHtmx) {
     ob_start();
 } else {
+    $extraHeadScripts = [];
+    if (!empty($surveyLink)) {
+        $extraHeadScripts[] = APP_BASE_PATH . '/assets/vendor/chartjs/chart.umd.min.js';
+    }
     include 'includes/header.php';
 }
 
@@ -1578,7 +1582,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </div>
 
                     <?php if (!empty($svResponses)) : ?>
-                <script src="<?= $base ?>/assets/vendor/chartjs/chart.umd.min.js"></script>
                 <script>
                         <?php
                         $svChartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
