@@ -1948,3 +1948,31 @@ CREATE TRIGGER audit_links_del AFTER DELETE ON links BEGIN
     VALUES ('links.deleted', 'links', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'category_id', OLD.category_id, 'title', OLD.title, 'url', OLD.url, 'description', OLD.description, 'sort_order', OLD.sort_order));
 END;
+
+-- =====================================================
+-- GITHUB DOCUMENTATION MIRROR
+-- =====================================================
+
+-- Local mirror of markdown docs from the GitHub repository.
+-- Populated by tools/github-docs-sync.php on a cron schedule.
+CREATE TABLE IF NOT EXISTS github_docs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    path TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    directory TEXT NOT NULL,
+    title TEXT NOT NULL,
+    content TEXT,
+    sha TEXT,
+    size INTEGER DEFAULT 0,
+    synced_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_github_docs_directory ON github_docs(directory);
+
+-- FTS5 full-text search across doc titles and content.
+-- Standalone table (not content-synced) — rebuilt by the sync tool after each run.
+CREATE VIRTUAL TABLE IF NOT EXISTS github_docs_fts USING fts5(
+    path UNINDEXED,
+    title,
+    content
+);

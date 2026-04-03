@@ -113,6 +113,28 @@ if (strlen($q) >= 2) {
     $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
     $stmt->execute();
     $results['venues'] = $stmt->fetchAll();
+
+    // --- Documentation (FTS5) ---
+    try {
+        $ftsDocQuery = '"' . str_replace('"', '""', $q) . '"';
+        $stmt = $db->prepare("
+            SELECT gd.path, gd.title, gd.directory,
+                   snippet(github_docs_fts, 2, '<mark>', '</mark>', '&hellip;', 30) AS snippet,
+                   bm25(github_docs_fts) AS rank
+            FROM github_docs_fts fts
+            JOIN github_docs gd ON gd.path = fts.path
+            WHERE github_docs_fts MATCH :q
+            ORDER BY rank
+            LIMIT :lim
+        ");
+        $stmt->bindValue(':q', $ftsDocQuery, PDO::PARAM_STR);
+        $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+        $stmt->execute();
+        $results['docs'] = $stmt->fetchAll();
+    } catch (PDOException $e) {
+        // github_docs_fts table may not exist yet
+        $results['docs'] = [];
+    }
 }
 
 $totalResults = 0;
@@ -321,6 +343,36 @@ require_once 'includes/header.php';
                             </div>
                             <?php if ($venue['ContactName']) : ?>
                                 <small class="text-body-secondary">Contact: <?= htmlspecialchars($venue['ContactName']) ?></small>
+                            <?php endif; ?>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php // --- Documentation Results --- ?>
+                <?php if (!empty($results['docs'])) : ?>
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0"><i class="bi bi-file-earmark-text-fill" aria-hidden="true"></i> Documentation</h2>
+                        <a href="<?= $base ?>/documentation/?q=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <?php foreach (array_slice($results['docs'], 0, $resultLimit) as $doc) :
+                            $docDirLabel = $doc['directory'] === 'docs' ? '' : str_replace('docs/', '', $doc['directory']);
+                            ?>
+                        <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($doc['path']) ?>"
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <strong><?= htmlspecialchars($doc['title']) ?></strong>
+                                    <?php if ($docDirLabel) : ?>
+                                        <span class="badge bg-body-secondary text-body-emphasis ms-1"><?= htmlspecialchars($docDirLabel) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <?php if ($doc['snippet']) : ?>
+                                <small class="text-body-secondary"><?= $doc['snippet'] ?></small>
                             <?php endif; ?>
                         </a>
                         <?php endforeach; ?>

@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
-require_once __DIR__ . '/../includes/github_client.php';
+require_once __DIR__ . '/../includes/Parsedown.php';
 
 requireAuth();
 
@@ -9,28 +9,136 @@ $base = APP_BASE_PATH;
 $owner = 'PSA-Corporate-Learning-Branch';
 $repo = 'lsapp5000';
 
-// Fetch docs directory listing from GitHub (cached 1 hour)
-$docsListing = getCachedRepoContents($owner, $repo, 'docs');
-$docFiles = [];
-$docDirs = [];
-if ($docsListing) {
-    foreach ($docsListing as $item) {
-        if ($item['type'] === 'file' && str_ends_with($item['name'], '.md')) {
-            $docFiles[] = $item;
-        } elseif ($item['type'] === 'dir') {
-            $docDirs[] = $item;
-        }
+// Current directory (default: docs root)
+$dir = trim($_GET['dir'] ?? '');
+$q = trim($_GET['q'] ?? '');
+$isRoot = ($dir === '' || $dir === 'docs');
+$currentDir = $dir ?: 'docs';
+
+// Check if github_docs table exists and has data
+$docCount = 0;
+try {
+    $docCount = (int)$db->query("SELECT COUNT(*) FROM github_docs")->fetchColumn();
+} catch (PDOException $e) {
+    // Table doesn't exist yet
+}
+
+// Last synced timestamp
+$lastSynced = null;
+if ($docCount > 0) {
+    $lastSynced = $db->query("SELECT MAX(synced_at) FROM github_docs")->fetchColumn();
+}
+
+// Fetch README.md for root view
+$readmeHtml = '';
+if ($isRoot && $docCount > 0) {
+    $readmeStmt = $db->prepare("SELECT content FROM github_docs WHERE path = 'docs/README.md'");
+    $readmeStmt->execute();
+    $readmeContent = $readmeStmt->fetchColumn();
+    if ($readmeContent) {
+        // Rewrite relative .md links to doc viewer
+        $readmeContent = preg_replace_callback(
+            '/\[([^\]]*)\]\((?!https?:\/\/)([^)]*\.md(?:#[^)]*)?)\)/',
+            function ($matches) use ($base) {
+                $linkTarget = $matches[2];
+                $anchor = '';
+                if (str_contains($linkTarget, '#')) {
+                    [$linkTarget, $anchor] = explode('#', $linkTarget, 2);
+                    $anchor = '#' . $anchor;
+                }
+                $docPath = 'docs/' . ltrim($linkTarget, './');
+                $docPath = preg_replace('#[^/]+/\.\./#', '', $docPath);
+                return '[' . $matches[1] . '](' . $base . '/documentation/github-doc.php?path=' . urlencode($docPath) . $anchor . ')';
+            },
+            $readmeContent
+        );
+        $parsedown = new Parsedown();
+        $readmeHtml = $parsedown->text($readmeContent);
+        $readmeHtml = str_replace('<table>', '<table class="table table-sm table-bordered">', $readmeHtml);
     }
-    // Sort files alphabetically, but put README.md first
-    usort($docFiles, function ($a, $b) {
-        if ($a['name'] === 'README.md') {
-            return -1;
+}
+
+// --- Search mode ---
+$searchResults = [];
+if ($q !== '' && strlen($q) >= 2 && $docCount > 0) {
+    $ftsQuery = '"' . str_replace('"', '""', $q) . '"';
+    try {
+        $stmt = $db->prepare("
+            SELECT gd.path, gd.name, gd.directory, gd.title, gd.size,
+                   snippet(github_docs_fts, 2, '<mark>', '</mark>', '&hellip;', 40) AS snippet,
+                   bm25(github_docs_fts) AS rank
+            FROM github_docs_fts fts
+            JOIN github_docs gd ON gd.path = fts.path
+            WHERE github_docs_fts MATCH :q
+            ORDER BY rank
+            LIMIT 30
+        ");
+        $stmt->execute([':q' => $ftsQuery]);
+        $searchResults = $stmt->fetchAll();
+    } catch (PDOException $e) {
+        // FTS table may not exist
+    }
+}
+
+// --- Directory browsing mode ---
+$subdirs = [];
+$files = [];
+if ($q === '' && $docCount > 0) {
+    // Get subdirectories of the current directory
+    // A subdirectory is any distinct directory value that starts with currentDir/
+    $prefix = $currentDir . '/';
+    $stmt = $db->prepare("
+        SELECT directory, COUNT(*) AS file_count
+        FROM github_docs
+        WHERE directory LIKE :prefix
+          AND directory != :currentDir
+        GROUP BY directory
+        ORDER BY directory
+    ");
+    $stmt->execute([':prefix' => $prefix . '%', ':currentDir' => $currentDir]);
+    $allSubdirs = $stmt->fetchAll();
+
+    // Only show immediate children (one level deep)
+    $seen = [];
+    foreach ($allSubdirs as $row) {
+        $relative = substr($row['directory'], strlen($prefix));
+        $firstSegment = explode('/', $relative)[0];
+        $fullPath = $prefix . $firstSegment;
+        if (!isset($seen[$fullPath])) {
+            $seen[$fullPath] = 0;
         }
-        if ($b['name'] === 'README.md') {
-            return 1;
-        }
-        return strcasecmp($a['name'], $b['name']);
-    });
+        $seen[$fullPath] += $row['file_count'];
+    }
+    foreach ($seen as $dirPath => $count) {
+        $subdirs[] = ['directory' => $dirPath, 'label' => basename($dirPath), 'file_count' => $count];
+    }
+
+    // Get files in the current directory
+    $stmt = $db->prepare("
+        SELECT path, name, title, size, synced_at
+        FROM github_docs
+        WHERE directory = :dir
+        ORDER BY
+            CASE WHEN name = 'README.md' THEN 0 ELSE 1 END,
+            title
+    ");
+    $stmt->execute([':dir' => $currentDir]);
+    $files = $stmt->fetchAll();
+}
+
+// Build breadcrumb segments
+$breadcrumbs = [];
+if (!$isRoot && $q === '') {
+    $segments = explode('/', $currentDir);
+    $cumulative = '';
+    foreach ($segments as $i => $segment) {
+        $cumulative .= ($cumulative !== '' ? '/' : '') . $segment;
+        $breadcrumbs[] = [
+            'label' => $segment === 'docs' ? 'docs' : $segment,
+            'dir' => $cumulative,
+            'active' => ($i === count($segments) - 1),
+        ];
+    }
 }
 
 $page_title = 'Documentation';
@@ -39,152 +147,207 @@ include __DIR__ . '/../includes/header.php';
 
 <div class="container py-4">
     <h1 class="mb-2">Documentation</h1>
-    <p class="text-body-secondary mb-4">Guides and reference material for the Corporate Learning Branch tools and systems.</p>
+    <p class="text-body-secondary mb-4">
+        <?php if ($docCount > 0) : ?>
+            From the <a href="https://github.com/<?= $owner ?>/<?= $repo ?>/tree/main/docs" target="_blank" rel="noopener"><code>docs/</code></a> directory on GitHub.
+            <?= $docCount ?> document<?= $docCount !== 1 ? 's' : '' ?> indexed.
+            <?php if ($lastSynced) : ?>
+                <span class="small">&middot; Last synced <?= htmlspecialchars(date('M j, Y g:ia', strtotime($lastSynced))) ?></span>
+            <?php endif; ?>
+        <?php else : ?>
+            Guides and reference material for the Corporate Learning Branch tools and systems.
+        <?php endif; ?>
+    </p>
 
-    <h2 class="h5 mb-3">Guides</h2>
-    <div class="row g-4 mb-5">
-        <div class="col-md-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h3 class="h6 card-title">
-                        <i class="bi bi-camera-video me-1" aria-hidden="true"></i> Video Embedding Guide
-                    </h3>
-                    <p class="card-text text-body-secondary small">How to embed videos from the Kepler server into LearningHUB courses and other platforms.</p>
-                </div>
-                <div class="card-footer bg-body-tertiary">
-                    <a href="<?= $base ?>/documentation/video-embedding-guide.php" class="btn btn-sm btn-outline-primary">Read Guide</a>
-                </div>
-            </div>
+    <?php if ($docCount > 0) : ?>
+
+    <!-- Search -->
+    <form method="get" class="mb-4">
+        <div class="input-group">
+            <input type="search" name="q" class="form-control"
+                   placeholder="Search documentation&hellip;"
+                   value="<?= htmlspecialchars($q) ?>"
+                   aria-label="Search documentation">
+            <button class="btn btn-outline-primary" type="submit">
+                <i class="bi bi-search" aria-hidden="true"></i> Search
+            </button>
+            <?php if ($q !== '') : ?>
+                <a href="<?= $base ?>/documentation/" class="btn btn-outline-secondary">Clear</a>
+            <?php endif; ?>
         </div>
-        <div class="col-md-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h3 class="h6 card-title">
-                        <i class="bi bi-server me-1" aria-hidden="true"></i> Kepler Server Access
-                    </h3>
-                    <p class="card-text text-body-secondary small">Connection details, access designees, and file management for the Kepler production server.</p>
-                </div>
-                <div class="card-footer bg-body-tertiary">
-                    <a href="<?= $base ?>/documentation/kepler.php" class="btn btn-sm btn-outline-primary">View Details</a>
-                </div>
+        <?php if ($q !== '' && strlen($q) < 2) : ?>
+            <div class="form-text text-warning">Search requires at least 2 characters.</div>
+        <?php endif; ?>
+    </form>
+
+    <?php if ($isRoot && $q === '' && isSuperUser()) : ?>
+    <div class="card mb-4">
+        <div class="card-body d-flex align-items-center justify-content-between">
+            <div>
+                <h2 class="h6 mb-1"><i class="bi bi-server me-2" aria-hidden="true"></i>Kepler Server Access</h2>
+                <p class="text-body-secondary small mb-0">Current designees, drive mapping, and access requests for the Kepler production server.</p>
             </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h3 class="h6 card-title">
-                        <i class="bi bi-graph-up me-1" aria-hidden="true"></i> Snowplow (GDX) Analytics
-                    </h3>
-                    <p class="card-text text-body-secondary small">Information about the Snowplow analytics pipeline and GDX Analytics integration.</p>
-                </div>
-                <div class="card-footer bg-body-tertiary">
-                    <a href="<?= $base ?>/documentation/snowplow.php" class="btn btn-sm btn-outline-primary">View Details</a>
-                </div>
-            </div>
+            <a href="<?= $base ?>/documentation/kepler.php" class="btn btn-outline-primary btn-sm text-nowrap">
+                <i class="bi bi-people me-1" aria-hidden="true"></i> View Designees
+            </a>
         </div>
     </div>
+    <?php endif; ?>
 
-    <?php if (!empty($docFiles)) : ?>
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h2 class="h5 mb-0">
-                <i class="bi bi-github me-1" aria-hidden="true"></i> Technical Documentation
-            </h2>
-            <p class="text-body-secondary small mb-0">From the <a href="https://github.com/<?= $owner ?>/<?= $repo ?>/tree/main/docs" target="_blank" rel="noopener"><code>docs/</code></a> directory on GitHub. Cached and rendered locally.</p>
-        </div>
-        <div class="d-flex gap-2">
-            <button type="button" class="btn btn-sm btn-outline-secondary" id="expandAllDocs">Expand All</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" id="collapseAllDocs">Collapse All</button>
-        </div>
-    </div>
+    <?php if ($q !== '') : ?>
+        <!-- Search Results -->
+        <h2 class="h5 mb-3">
+            <?php if (!empty($searchResults)) : ?>
+                <?= count($searchResults) ?> result<?= count($searchResults) !== 1 ? 's' : '' ?> for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
+            <?php else : ?>
+                No results for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
+            <?php endif; ?>
+        </h2>
 
-    <details class="mb-3 doc-section">
-        <summary class="p-2 bg-body-tertiary rounded">
-            <span class="fw-semibold">General</span>
-            <span class="badge text-bg-secondary ms-1"><?= count($docFiles) ?></span>
-        </summary>
-        <div class="list-group list-group-flush mt-1">
-            <?php foreach ($docFiles as $file) :
-                $label = str_replace(['-', '_'], ' ', basename($file['name'], '.md'));
-                $label = ucwords($label);
+        <?php if (!empty($searchResults)) : ?>
+        <div class="list-group mb-4">
+            <?php foreach ($searchResults as $result) :
+                $dirLabel = $result['directory'] === 'docs' ? '' : str_replace('docs/', '', $result['directory']);
                 ?>
-            <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($file['path']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+            <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($result['path']) ?>"
+               class="list-group-item list-group-item-action">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h3 class="h6 mb-1">
+                            <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>
+                            <?= htmlspecialchars($result['title']) ?>
+                        </h3>
+                        <?php if ($dirLabel) : ?>
+                            <span class="badge bg-body-secondary text-body-emphasis me-2"><?= htmlspecialchars($dirLabel) ?></span>
+                        <?php endif; ?>
+                        <span class="text-body-secondary small"><?= $result['snippet'] ?></span>
+                    </div>
+                    <span class="text-body-secondary small text-nowrap ms-3"><?= number_format(($result['size'] ?? 0) / 1024, 1) ?> KB</span>
+                </div>
+            </a>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+
+    <?php else : ?>
+        <!-- Directory Browser -->
+        <?php if (!$isRoot) : ?>
+        <!-- Breadcrumb -->
+        <nav aria-label="Documentation breadcrumb" class="mb-3">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="<?= $base ?>/documentation/">Documentation</a></li>
+                <?php foreach ($breadcrumbs as $bc) : ?>
+                    <?php if ($bc['active']) : ?>
+                        <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($bc['label']) ?></li>
+                    <?php else : ?>
+                        <li class="breadcrumb-item">
+                            <a href="<?= $base ?>/documentation/?dir=<?= urlencode($bc['dir']) ?>"><?= htmlspecialchars($bc['label']) ?></a>
+                        </li>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </ol>
+        </nav>
+        <?php endif; ?>
+
+        <?php if (!$isRoot) : ?>
+        <!-- Back link -->
+        <?php
+        $parentDir = dirname($currentDir);
+        $backUrl = ($parentDir === 'docs' || $parentDir === '.')
+            ? $base . '/documentation/'
+            : $base . '/documentation/?dir=' . urlencode($parentDir);
+        ?>
+        <a href="<?= $backUrl ?>" class="btn btn-sm btn-outline-secondary mb-3">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back
+        </a>
+        <?php endif; ?>
+
+        <!-- Subdirectories -->
+        <?php if (!empty($subdirs)) : ?>
+        <div class="row g-3 mb-4">
+            <?php foreach ($subdirs as $sub) : ?>
+            <div class="col-sm-6 col-md-4 col-lg-3">
+                <a href="<?= $base ?>/documentation/?dir=<?= urlencode($sub['directory']) ?>"
+                   class="card h-100 text-decoration-none border-0 bg-body-tertiary">
+                    <div class="card-body d-flex align-items-center">
+                        <i class="bi bi-folder-fill text-warning me-2 fs-5" aria-hidden="true"></i>
+                        <div>
+                            <div class="fw-semibold text-body"><?= htmlspecialchars(ucwords(str_replace(['-', '_'], ' ', $sub['label']))) ?></div>
+                            <small class="text-body-secondary"><?= $sub['file_count'] ?> doc<?= $sub['file_count'] !== 1 ? 's' : '' ?></small>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+
+        <!-- Files in current directory (skip README.md on root — rendered inline below) -->
+        <?php
+        $displayFiles = $isRoot ? array_filter($files, fn($f) => $f['name'] !== 'README.md') : $files;
+        ?>
+        <?php if (!empty($displayFiles)) : ?>
+        <div class="list-group mb-4">
+            <?php foreach ($displayFiles as $file) : ?>
+            <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($file['path']) ?>"
+               class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                 <div>
-                    <i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i><?= htmlspecialchars($label) ?>
+                    <i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>
+                    <span class="fw-medium"><?= htmlspecialchars($file['title']) ?></span>
                     <span class="text-body-secondary small ms-2"><?= htmlspecialchars($file['name']) ?></span>
                 </div>
                 <span class="text-body-secondary small"><?= number_format(($file['size'] ?? 0) / 1024, 1) ?> KB</span>
             </a>
             <?php endforeach; ?>
         </div>
-    </details>
+        <?php endif; ?>
 
-        <?php foreach ($docDirs as $dir) :
-            $dirLabel = str_replace(['-', '_'], ' ', $dir['name']);
-            $dirLabel = ucwords($dirLabel);
-            $dirContents = getCachedRepoContents($owner, $repo, $dir['path']);
-            $dirFiles = [];
-            if ($dirContents) {
-                foreach ($dirContents as $item) {
-                    if ($item['type'] === 'file' && str_ends_with($item['name'], '.md')) {
-                        $dirFiles[] = $item;
-                    }
-                }
-                usort($dirFiles, fn($a, $b) => strcasecmp($a['name'], $b['name']));
-            }
-            if (empty($dirFiles)) {
-                continue;
-            }
-            ?>
-    <details class="mb-3 doc-section">
-        <summary class="p-2 bg-body-tertiary rounded">
-            <i class="bi bi-folder me-1" aria-hidden="true"></i>
-            <span class="fw-semibold"><?= htmlspecialchars($dirLabel) ?></span>
-            <span class="badge text-bg-secondary ms-1"><?= count($dirFiles) ?></span>
-        </summary>
-        <div class="list-group list-group-flush mt-1">
-            <?php foreach ($dirFiles as $file) :
-                $fileLabel = str_replace(['-', '_'], ' ', basename($file['name'], '.md'));
-                $fileLabel = ucwords($fileLabel);
-                ?>
-            <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($file['path']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-                <div>
-                    <i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i><?= htmlspecialchars($fileLabel) ?>
-                    <span class="text-body-secondary small ms-2"><?= htmlspecialchars($file['name']) ?></span>
-                </div>
-                <span class="text-body-secondary small"><?= number_format(($file['size'] ?? 0) / 1024, 1) ?> KB</span>
-            </a>
-            <?php endforeach; ?>
+        <?php if ($isRoot && $readmeHtml) : ?>
+        <div class="markdown-body mt-4">
+            <?= $readmeHtml ?>
         </div>
-    </details>
-        <?php endforeach; ?>
+        <?php endif; ?>
 
-    <script>
-    (function () {
-        var sections = document.querySelectorAll('.doc-section');
-        var expandBtn = document.getElementById('expandAllDocs');
-        var collapseBtn = document.getElementById('collapseAllDocs');
-        if (!expandBtn || !collapseBtn) return;
-        expandBtn.addEventListener('click', function () {
-            sections.forEach(function (d) { d.open = true; });
-        });
-        collapseBtn.addEventListener('click', function () {
-            sections.forEach(function (d) { d.open = false; });
-        });
-    })();
-    </script>
+        <?php if (empty($subdirs) && empty($displayFiles) && !$readmeHtml) : ?>
+        <div class="text-center text-body-secondary py-5">
+            <i class="bi bi-folder2-open fs-1 d-block mb-3" aria-hidden="true"></i>
+            <p class="mb-0">No documents in this directory.</p>
+            <a href="<?= $base ?>/documentation/" class="btn btn-outline-primary mt-3">Back to Documentation</a>
+        </div>
+        <?php endif; ?>
 
-    <?php elseif (getGitHubConfig() === null) : ?>
+    <?php endif; ?>
+
+    <?php elseif ($docCount === 0) : ?>
     <div class="alert alert-info">
         <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-        GitHub API is not configured. Technical documentation from the repository will appear here once a token is set up in <a href="<?= $base ?>/settings/">Settings</a>.
-    </div>
-    <?php else : ?>
-    <div class="alert alert-warning">
-        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
-        Could not load documentation from GitHub. The API may be temporarily unavailable.
+        <strong>Documentation not yet synced.</strong>
+        Technical documentation from the GitHub repository will appear here once the sync tool has run.
+        <?php if (isSuperUser()) : ?>
+            <br><code>php tools/github-docs-sync.php</code>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 </div>
+
+<?php if ($readmeHtml) : ?>
+<style>
+.markdown-body { font-size: 0.95rem; line-height: 1.7; }
+.markdown-body h1 { font-size: 1.75rem; margin-top: 2rem; margin-bottom: 0.75rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--bs-border-color); }
+.markdown-body h2 { font-size: 1.4rem; margin-top: 1.75rem; margin-bottom: 0.6rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--bs-border-color); }
+.markdown-body h3 { font-size: 1.15rem; margin-top: 1.5rem; margin-bottom: 0.5rem; }
+.markdown-body h1:first-child { margin-top: 0; }
+.markdown-body p { margin-bottom: 0.75rem; }
+.markdown-body pre { background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: 0.375rem; padding: 1rem; overflow-x: auto; font-size: 0.85rem; margin-bottom: 1rem; }
+.markdown-body code { background: var(--bs-tertiary-bg); padding: 0.15rem 0.35rem; border-radius: 0.25rem; font-size: 0.875em; }
+.markdown-body pre code { background: none; padding: 0; font-size: inherit; }
+.markdown-body blockquote { border-left: 4px solid var(--bs-primary); padding: 0.5rem 1rem; margin: 1rem 0; background: var(--bs-tertiary-bg); border-radius: 0 0.375rem 0.375rem 0; }
+.markdown-body blockquote p:last-child { margin-bottom: 0; }
+.markdown-body ul, .markdown-body ol { padding-left: 1.5rem; margin-bottom: 0.75rem; }
+.markdown-body li { margin-bottom: 0.25rem; }
+.markdown-body hr { margin: 1.5rem 0; }
+.markdown-body .table th { background: var(--bs-tertiary-bg); }
+</style>
+<?php endif; ?>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

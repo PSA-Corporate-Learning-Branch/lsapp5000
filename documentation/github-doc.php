@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
-require_once __DIR__ . '/../includes/github_client.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
 
 requireAuth();
@@ -18,16 +17,24 @@ if (!$path || !str_ends_with($path, '.md') || !str_starts_with($path, 'docs/')) 
     exit;
 }
 
-$content = getCachedRepoFile($owner, $repo, $path);
+// Query from local database mirror
+$doc = null;
+try {
+    $stmt = $db->prepare("SELECT title, content, directory, synced_at FROM github_docs WHERE path = ?");
+    $stmt->execute([$path]);
+    $doc = $stmt->fetch();
+} catch (PDOException $e) {
+    // Table may not exist yet
+}
 
-if ($content === null) {
+if (!$doc) {
     $page_title = 'Document Not Found';
     include __DIR__ . '/../includes/header.php';
     ?>
     <div class="container py-5 text-center">
         <h1 class="mb-3">Document Not Found</h1>
-        <p class="text-body-secondary">Could not load <code><?= htmlspecialchars($path) ?></code> from GitHub.</p>
-        <p class="text-body-secondary">The GitHub API may not be configured, or the file may not exist.</p>
+        <p class="text-body-secondary">Could not find <code><?= htmlspecialchars($path) ?></code> in the local documentation mirror.</p>
+        <p class="text-body-secondary">The documentation may not have been synced yet.</p>
         <a href="<?= $base ?>/documentation/" class="btn btn-outline-primary">Back to Documentation</a>
     </div>
     <?php
@@ -35,11 +42,10 @@ if ($content === null) {
     exit;
 }
 
-// Extract title from first H1 line, or derive from filename
-$title = basename($path, '.md');
-if (preg_match('/^#\s+(.+)$/m', $content, $m)) {
-    $title = $m[1];
-}
+$content = $doc['content'];
+$title = $doc['title'];
+$docDirectory = $doc['directory'];
+$syncedAt = $doc['synced_at'];
 
 // Rewrite relative paths before Parsedown processes the markdown
 $dirPath = dirname($path);
@@ -116,24 +122,35 @@ include __DIR__ . '/../includes/header.php';
 
 <div class="container py-4">
     <?php
-    // Build breadcrumb — show subdirectory if nested (e.g. docs/guides/foo.md)
-    $pathParts = explode('/', $path);
-    $subDir = (count($pathParts) > 2) ? $pathParts[1] : null;
-    $subDirLabel = $subDir ? ucwords(str_replace(['-', '_'], ' ', $subDir)) : null;
+    // Build breadcrumb linking back to directory browser
+    $bcSegments = explode('/', $docDirectory);
+    $bcCumulative = '';
     ?>
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/documentation/">Documentation</a></li>
-            <?php if ($subDirLabel) : ?>
-                <li class="breadcrumb-item"><?= htmlspecialchars($subDirLabel) ?></li>
-            <?php endif; ?>
+            <?php foreach ($bcSegments as $i => $seg) :
+                $bcCumulative .= ($bcCumulative !== '' ? '/' : '') . $seg;
+                if ($i === 0 && $seg === 'docs') {
+                    continue; // skip root 'docs' — that's the Documentation link above
+                }
+                ?>
+                <li class="breadcrumb-item">
+                    <a href="<?= $base ?>/documentation/?dir=<?= urlencode($bcCumulative) ?>"><?= htmlspecialchars(ucwords(str_replace(['-', '_'], ' ', $seg))) ?></a>
+                </li>
+            <?php endforeach; ?>
             <li class="breadcrumb-item active"><?= htmlspecialchars($title) ?></li>
         </ol>
     </nav>
 
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span class="text-body-secondary small"><code><?= htmlspecialchars($path) ?></code></span>
+            <span class="text-body-secondary small">
+                <code><?= htmlspecialchars($path) ?></code>
+                <?php if ($syncedAt) : ?>
+                    &middot; Synced <?= htmlspecialchars(date('M j, Y g:ia', strtotime($syncedAt))) ?>
+                <?php endif; ?>
+            </span>
             <a href="<?= htmlspecialchars($githubUrl) ?>" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">
                 <i class="bi bi-github me-1" aria-hidden="true"></i>View on GitHub
             </a>

@@ -87,10 +87,10 @@ The application follows a traditional PHP architecture with direct database quer
    - `onboarding.php`: New user onboarding and access request flow
    - `requests.php`: Service requests routing (course changes, class bulk insert)
    - `bythenumbers.php`: Presentation-style analytics dashboard with scroll-snap slides
-   - `documentation/`: Documentation hub — moved guides here from root, GitHub docs viewer with Parsedown rendering
-   - `documentation/index.php`: Documentation hub index with GitHub repository docs listing
-   - `documentation/github-doc.php`: GitHub markdown document viewer with Parsedown rendering and internal link rewriting
-   - `documentation/github-image.php`: Image proxy for GitHub-hosted documentation images
+   - `documentation/`: Documentation hub — browsable directory UI backed by local SQLite mirror of GitHub `docs/`, full-text search, Parsedown rendering
+   - `documentation/index.php`: Documentation hub with directory browsing (`?dir=`), breadcrumbs, FTS search (`?q=`), and static guide cards
+   - `documentation/github-doc.php`: Markdown document viewer — reads from `github_docs` table, Parsedown rendering, image/link rewriting
+   - `documentation/github-image.php`: Image proxy for GitHub-hosted documentation images (file-cached, 24h TTL)
    - `documentation/kepler.php`: Kepler server access info and designee management (moved from root)
    - `documentation/snowplow.php`: Snowplow/GDX Analytics information page (moved from root)
    - `documentation/video-embedding-guide.php`: Help page for embedding videos (moved from root)
@@ -108,7 +108,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `content-inventory/`: Production /Learning folder inventory, file browser, and soft-delete pipeline (separate SQLite database: `content_inventory.db`)
    - `queries/`: Saved SQL query editor, runner, and CSV exporter with newsletter attachment integration (superadmin only)
    - `links/`: Footer link manager — categories, subcategories, and links with CRUD admin and arrow-based sorting
-   - `documentation/`: Documentation hub — GitHub docs viewer, guides (kepler, snowplow, video embedding, iCal subscribe)
+   - `documentation/`: Documentation hub — browsable directory UI, FTS search, GitHub docs mirror, guides (kepler, snowplow, video embedding, iCal subscribe)
    - `api/`: REST API with bearer token authentication, rate limiting, and 23+ endpoints for courses, classes, people, and partners
    - `openaccess/`: Public-facing course pages gated by shared access codes
    - `partners/`: Partner approval and management workflow with email notifications
@@ -118,7 +118,7 @@ The application follows a traditional PHP architecture with direct database quer
    - `email_service.php`: Email sending and template rendering
    - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
    - `helpers.php`: Utility functions auto-loaded via config — `classLocation()` (resolve venue vs platform from WebinarLink), `shortName()` (first name + last initial)
-   - `github_client.php`: GitHub API client for repository stats, docs viewer, and org info (credentials encrypted in app_settings)
+   - `github_client.php`: GitHub API client for repository stats, docs sync, and org info (credentials encrypted in app_settings)
    - `newsletter_db.php`: Separate PDO connection to the newsletter SQLite database
    - `Parsedown.php`: Markdown parsing library for notes, docs, and review rendering
    - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
@@ -195,6 +195,10 @@ The SQLite database contains the following main tables:
 **Saved queries:**
 - `saved_queries`: Named SQL SELECT queries with `{param}` placeholders, parameter definitions (JSON), and audit triggers
 
+**GitHub documentation mirror:**
+- `github_docs`: Local mirror of markdown files from the repository's `docs/` directory (path, title, content, SHA for change detection)
+- `github_docs_fts`: FTS5 virtual table for full-text search across doc titles and content (standalone, rebuilt by sync tool)
+
 Foreign key relationships are enforced between:
 - `classes` → `courses` and `venues`
 - `classes_changes` and `classes_notes` → `classes`
@@ -250,7 +254,7 @@ The setup script imports source data into the SQLite database for querying.
 - Audit log with automatic SQLite triggers on all business tables
 - Content inventory with filesystem scanning, source tracking, soft-delete pipeline, and cleanup tools
 - Saved SQL query editor with parameterized execution, CSV export, and newsletter attachment integration
-- Documentation hub with GitHub docs viewer, Parsedown rendering, and image proxy
+- Documentation hub with database-backed GitHub docs mirror, browsable directory UI, FTS search, and image proxy
 - Footer link manager with hierarchical categories and admin CRUD
 - REST API with bearer token auth and rate limiting (`api/`)
 - htmx progressive enhancement for in-place tab switching and form submissions
@@ -527,17 +531,23 @@ The link manager (`links/`) provides a CRUD interface for managing footer naviga
 
 ### Documentation Hub
 
-The documentation hub (`documentation/`) consolidates all documentation pages and provides a GitHub repository docs viewer.
+The documentation hub (`documentation/`) consolidates all documentation pages and provides a browsable, searchable mirror of the repository's `docs/` directory.
+
+**Architecture**: Markdown files from GitHub are mirrored into the `github_docs` table by a CLI sync tool. Pages query the database instead of the GitHub API, eliminating cold-cache latency. Full-text search uses an FTS5 virtual table (`github_docs_fts`). Documentation also appears in global search results (`search.php`).
 
 **Key files**:
-- `documentation/index.php` — hub index listing local guides and GitHub-hosted docs from the repository's `docs/` directory
-- `documentation/github-doc.php` — renders GitHub markdown documents using Parsedown with internal link rewriting for navigation within the hub
-- `documentation/github-image.php` — proxies images from GitHub for display in rendered documents
+- `documentation/index.php` — browsable directory UI with `?dir=` navigation, breadcrumbs, FTS search (`?q=`), and static guide cards
+- `documentation/github-doc.php` — renders markdown from `github_docs` table using Parsedown with image/link rewriting
+- `documentation/github-image.php` — proxies images from GitHub for display in rendered documents (file-cached, 24h TTL)
 - `documentation/kepler.php` — Kepler server access info and designee management (moved from root)
 - `documentation/snowplow.php` — Snowplow/GDX Analytics information page (moved from root)
 - `documentation/video-embedding-guide.php` — help page for embedding videos (moved from root)
 
-**Caching**: GitHub API responses are cached to `storage/cache/github/` to reduce API calls.
+**CLI sync tool** (`tools/github-docs-sync.php`): Walks the `docs/` tree via GitHub API, uses SHA-based change detection to skip unchanged files, upserts content, rebuilds the FTS index. Designed for cron (every 6 hours). Configurable via `--dry-run`, `--delay`, `--force` flags.
+
+**Cron example**: `0 */6 * * * cd /path/to/lsapp5000 && php tools/github-docs-sync.php >> storage/sync/logs/github-docs-sync.log 2>&1`
+
+**Migration**: `php tools/migrate_github_docs.php` — creates `github_docs` table and `github_docs_fts` virtual table.
 
 ### Taxonomy System
 
