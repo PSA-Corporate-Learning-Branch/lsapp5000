@@ -112,7 +112,7 @@ $base = APP_BASE_PATH;
     <nav class="navbar navbar-expand-lg px-3 py-2 mb-0 bg-body-tertiary border-bottom" aria-label="Main navigation">
         <div class="container-fluid px-0 px-lg-3">
             <a href="<?= $base ?>/" class="wordmark navbar-brand order-lg-first mx-1 me-lg-3">
-                <span class="fw-bold text-uppercase">Kepler</span>
+                <span class="fw-bold">LSApp</span>
             </a>
 
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
