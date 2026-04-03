@@ -297,7 +297,7 @@ $recentClasses = $db->query("
     <?php if ($executiveDirector) : ?>
     <div class="row g-3 mb-3 justify-content-center">
         <div class="col-xl-4 col-md-6">
-            <div class="card h-100 bg-dark-subtle">
+            <div class="card h-100 bg-body-tertiary">
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center gap-4">
                         <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
@@ -338,7 +338,7 @@ $recentClasses = $db->query("
             }
             ?>
             <div class="col-xl-4 col-md-6">
-                <div class="card h-100 bg-dark-subtle">
+                <div class="card h-100 bg-body-tertiary">
                     <div class="card-body py-4 px-4">
                         <div class="d-flex justify-content-between align-items-start mb-2">
                             <h3 class="h5 mb-0">
