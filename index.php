@@ -341,9 +341,9 @@ $recentClasses = $db->query("
                 <div class="card h-100 bg-body-tertiary">
                     <div class="card-body py-4 px-4">
                         <div class="d-flex justify-content-between align-items-start mb-2">
-                            <h3 class="h5 mb-0">
+                            <h2 class="h5 mb-0">
                                 <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
-                            </h3>
+                            </h2>
                         </div>
                         <?php if (!empty($team['description'])) : ?>
                             <p class="text-body-secondary mb-2"><?= htmlspecialchars($team['description']) ?></p>
