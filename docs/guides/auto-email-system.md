@@ -22,7 +22,7 @@ Emails never block the action that triggered them. If CHES is down or not config
 
 Navigate to **Emailer > Email Templates** (superadmin only) to manage notification templates.
 
-![Email templates list grouped by event trigger](../screenshots/email-templates.png)
+![Email templates list grouped by event trigger](../screenshots/email/email-templates.png)
 
 The template list shows:
 
@@ -34,7 +34,7 @@ The template list shows:
 
 Click a template to open the editor.
 
-![Email template editor with subject, body, and placeholder reference](../screenshots/email-template-edit.png)
+![Email template editor with subject, body, and placeholder reference](../screenshots/email/email-template-edit.png)
 
 Editable fields:
 
@@ -57,7 +57,7 @@ A reference panel on the right lists the available `{{placeholder}}` tokens for 
 
 Navigate to **Emailer > Email Templates > Log** to see a history of all send attempts.
 
-![Email log with filterable send history](../screenshots/email-log.png)
+![Email log with filterable send history](../screenshots/email/email-log.png)
 
 The log shows:
 

@@ -8,7 +8,7 @@ This guide covers the course catalog, class scheduling, venue management, and re
 
 Navigate to **Courses** from the main navigation to access the full catalog. The page uses a sidebar-and-table layout: filters on the left, course listings on the right.
 
-![Course catalog with sidebar filters](../screenshots/courses-list.png)
+![Course catalog with sidebar filters](../screenshots/courses/courses-list.png)
 
 The course list shows each course's name, status, delivery method, audience, topic, and platform. Active courses are displayed by default. Click any course row to expand an inline summary, or click the course name link to open its full detail page.
 
@@ -25,7 +25,7 @@ The sidebar provides several ways to narrow down the catalog:
 - **Partner** -- filter by the learning partner associated with the course.
 - **Platform** -- filter by hosting platform (ELM, Moodle, etc.).
 
-![Courses filtered by topic and delivery method](../screenshots/courses-filtered.png)
+![Courses filtered by topic and delivery method](../screenshots/courses/courses-filtered.png)
 
 Sorting options include **Recent First** (default, by last modification date), **Alphabetical**, and **Relevance** (when searching).
 
@@ -35,13 +35,13 @@ Sorting options include **Recent First** (default, by last modification date), *
 
 Click a course name to open its full detail page. This shows all metadata associated with the course.
 
-![Course detail page showing metadata and associated classes](../screenshots/course-view.png)
+![Course detail page showing metadata and associated classes](../screenshots/courses/course-view.png)
 
 The course detail page includes:
 
 - **Course information** -- name, short name, status, description (with Markdown rendering), abstract, and prerequisites
 - **Categorization** -- topic, audience, delivery method
-![Delivery method, topic, and audience displayed as taxonomy widgets on a course page](../screenshots/details/course-taxonomy-widgets.png)
+![Delivery method, topic, and audience displayed as taxonomy widgets on a course page](../screenshots/courses/course-taxonomy-widgets.png)
 - **Platform and partner** -- where the course is hosted and which partner delivers it
 - **Associated people** -- instructors, developers, and other roles linked to the course
 - **Scheduled classes** -- a list of all classes for this course, with dates, venues, and enrolment numbers
@@ -49,13 +49,13 @@ The course detail page includes:
 - **Development partners** -- organizations involved in building the course content
 - **Launch button** -- links directly to the course registration page or content (when a launch URL is configured)
 
-![Course sidebar action buttons](../screenshots/details/course-sidebar-actions.png)
+![Course sidebar action buttons](../screenshots/courses/course-sidebar-actions.png)
 
 ### Editing Courses
 
 From the course detail page, click **Edit** to modify course information. The edit page provides form fields for all course metadata.
 
-![Course edit form](../screenshots/course-edit.png)
+![Course edit form](../screenshots/courses/course-edit.png)
 
 Editable fields include:
 
@@ -83,7 +83,7 @@ Changes are saved immediately and recorded in the [Audit Log](admin/audit-log.md
 
 Users can submit a request for a new course to be added to the catalog. Navigate to **Requests > Course Request** or use the direct link.
 
-![Course request form](../screenshots/course-request.png)
+![Course request form](../screenshots/courses/course-request.png)
 
 The request form captures the essential information needed to evaluate and set up a new course: name, description, delivery method, audience, topic, and any notes about the request. Submitted requests appear on the **Requested Courses** page and on the [Admin Dashboard](admin/dashboard.md).
 
@@ -91,7 +91,7 @@ The request form captures the essential information needed to evaluate and set u
 
 Navigate to **Requested Courses** to see all courses with a status of "Requested". This page provides a focused view for reviewing and acting on course requests.
 
-![Requested courses list](../screenshots/requested-courses.png)
+![Requested courses list](../screenshots/courses/requested-courses.png)
 
 From this page, superadmins can open a requested course and either approve it (changing status to Active) or edit it to add missing details before activation.
 
@@ -101,7 +101,7 @@ From this page, superadmins can open a requested course and either approve it (c
 
 Navigate to **Upcoming Classes** to see all scheduled course instances with future dates.
 
-![Upcoming classes list](../screenshots/upcoming-classes.png)
+![Upcoming classes list](../screenshots/classes/upcoming-classes.png)
 
 The list shows:
 
@@ -117,7 +117,7 @@ Use the search field to find classes by course name or venue. Filter by date ran
 
 Click a class to view its full details.
 
-![Class detail page with enrolment breakdown](../screenshots/class-detail.png)
+![Class detail page with enrolment breakdown](../screenshots/classes/class-detail.png)
 
 Each class record shows:
 
@@ -141,7 +141,7 @@ The enrolment breakdown is updated during [Data Sync](data-sync.md) from the ELM
 
 For courses that run on a regular schedule, use **Bulk Insert** to create multiple class dates at once rather than adding them one by one.
 
-![Bulk insert class dates form](../screenshots/class-bulk-insert.png)
+![Bulk insert class dates form](../screenshots/classes/class-bulk-insert.png)
 
 To bulk insert class dates:
 
@@ -160,7 +160,7 @@ This is accessible from the **Requests** page or directly at `/class-bulk-insert
 
 Navigate to **Venues** to see all training locations in the system.
 
-![Venues list](../screenshots/venues-list.png)
+![Venues list](../screenshots/venues/venues-list.png)
 
 Each venue record includes:
 

@@ -15,7 +15,7 @@ After importing, the system publishes JSON feeds that the LearningHUB website co
 
 Navigate to **Sync** from the main navigation to access the sync dashboard.
 
-![Sync dashboard with upload forms and processing controls](../screenshots/sync-dashboard.png)
+![Sync dashboard with upload forms and processing controls](../screenshots/data-sync/sync-dashboard.png)
 
 The dashboard has three sections:
 
@@ -83,7 +83,7 @@ All changes are logged to a sync log file and recorded in the audit trail. The l
 
 The enrolment sync updates class-level numbers from a separate ELM query.
 
-![Enrolment sync upload form](../screenshots/sync-enrolment.png)
+![Enrolment sync upload form](../screenshots/data-sync/sync-enrolment.png)
 
 ### Running an Enrolment Sync
 
@@ -107,7 +107,7 @@ Classes that exist in the CSV but not in the database are logged as skipped (the
 
 Navigate to **Sync > History** to review all past sync runs.
 
-![Sync history showing past runs with change counts](../screenshots/sync-history.png)
+![Sync history showing past runs with change counts](../screenshots/data-sync/sync-history.png)
 
 The history page shows:
 

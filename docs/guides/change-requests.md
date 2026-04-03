@@ -12,7 +12,7 @@ This is distinct from class-level change tracking (`classes_changes`), which rec
 
 Navigate to **Course Changes** to see all open and recent change requests.
 
-![Change requests list with filters](../screenshots/change-requests-list.png)
+![Change requests list with filters](../screenshots/change-requests/change-requests-list.png)
 
 The list page uses the standard sidebar-and-table layout. Each row shows:
 
@@ -38,7 +38,7 @@ The sidebar provides filters for:
 
 Navigate to **Course Changes > Create New** to start a new request.
 
-![Create change request form](../screenshots/change-request-create.png)
+![Create change request form](../screenshots/change-requests/change-request-create.png)
 
 Fill in the following fields:
 
@@ -68,7 +68,7 @@ After submission, the request enters the workflow with status "Pending" and prog
 
 Each category has associated guidance text that helps the requester understand what information to provide and what the process involves.
 
-![Change request guidance page](../screenshots/change-request-guidance.png)
+![Change request guidance page](../screenshots/change-requests/change-request-guidance.png)
 
 The guidance page at `/course-changes/guidance.php` lists all categories with their descriptions and expected information. This is a useful reference when deciding which category to use or what details to include in the description.
 
@@ -103,7 +103,7 @@ Progress and approval are independent -- a request can be "In Progress" while st
 
 Click any request in the list to open its detail view.
 
-![Change request detail view with comments and timeline](../screenshots/change-request-view.png)
+![Change request detail view with comments and timeline](../screenshots/change-requests/change-request-view.png)
 
 The detail view shows:
 

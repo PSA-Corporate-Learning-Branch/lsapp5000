@@ -12,7 +12,7 @@ The tool is accessed at `/resource-review/` (outside the main application path, 
 
 Navigate to **Resource Review** to see the dashboard.
 
-![Resource reviews dashboard with filters](../screenshots/resource-reviews.png)
+![Resource reviews dashboard with filters](../screenshots/resource-reviews/resource-reviews.png)
 
 The dashboard uses the standard sidebar-and-table layout. Each review row shows:
 
@@ -36,7 +36,7 @@ The sidebar provides filters for:
 
 Navigate to **Resource Review > New Review** (or click "New Review" from the dashboard sidebar) to start a new review.
 
-![Resource review create form showing the four-part structure](../screenshots/resource-review-create.png)
+![Resource review create form showing the four-part structure](../screenshots/resource-reviews/resource-review-create.png)
 
 The review form has four parts, all on a single page.
 

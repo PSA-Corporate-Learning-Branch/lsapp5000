@@ -8,7 +8,7 @@ This guide covers the people directory, person profiles, profile photos, teams, 
 
 Navigate to **People** from the main navigation to see all staff and instructors.
 
-![People directory with search and filters](../screenshots/people-list.png)
+![People directory with search and filters](../screenshots/people/people-list.png)
 
 The directory uses the standard sidebar-and-table layout. The table shows each person's name, photo (or initials avatar), title, team, email, and status.
 
@@ -39,7 +39,7 @@ The people table includes a sortable **Access** column showing each person's per
 
 The column is sortable, so you can quickly find all admins or supers. The header bar also shows a coloured badge next to the logged-in user's name: red for Super, amber for Admin, no badge for User.
 
-![People directory showing leadership split with access column and role badges](../screenshots/details/people-leadership-table.png)
+![People directory showing leadership split with access column and role badges](../screenshots/people/people-leadership-table.png)
 
 To change a person's access level, open their profile, click **Edit**, and set the **Access Level** dropdown. Only Super users can change permission levels.
 
@@ -47,7 +47,7 @@ To change a person's access level, open their profile, click **Edit**, and set t
 
 Admins and Supers see an **Audit Batch** button in the page header. Clicking it runs a rate-limited batch of the people audit process from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Application Settings](admin/settings.md) for more on audit configuration.
 
-![Audit Batch button in the people page header](../screenshots/details/people-audit-button.png)
+![Audit Batch button in the people page header](../screenshots/people/people-audit-button.png)
 
 ## Person Profiles
 
@@ -55,11 +55,11 @@ Admins and Supers see an **Audit Batch** button in the page header. Clicking it 
 
 Click a name in the directory to open their full profile.
 
-![Person profile page with details and associated courses](../screenshots/person-view.png)
+![Person profile page with details and associated courses](../screenshots/people/person-view.png)
 
 The profile page shows:
 
-![Person profile card with photo, name, title, and team details](../screenshots/details/person-profile-card.png)
+![Person profile card with photo, name, title, and team details](../screenshots/people/person-profile-card.png)
 
 - **Profile photo** (or coloured initials avatar) -- the colour is consistent per person
 - **Name, preferred name, and pronouns**
@@ -74,7 +74,7 @@ The profile page shows:
 - **Last verified date** -- when their profile was last checked against the demographic API
 - **Audit flag** -- if the person was not found in the API, a warning badge is displayed
 
-![Person profile sidebar with actions and metadata](../screenshots/details/person-sidebar.png)
+![Person profile sidebar with actions and metadata](../screenshots/people/person-sidebar.png)
 
 ### Refreshing a Profile
 
@@ -86,7 +86,7 @@ If the person is not found in the API, their profile is flagged with a `not_foun
 
 Click **Edit** on the profile page to modify a person's information.
 
-![Person edit form with profile fields](../screenshots/person-edit.png)
+![Person edit form with profile fields](../screenshots/people/person-edit.png)
 
 Editable fields include:
 
@@ -124,7 +124,7 @@ To remove a photo, check "Remove current photo" on the edit page and save.
 
 Navigate to **Teams** to see all teams and their members.
 
-![Teams page showing team cards with member avatars](../screenshots/teams.png)
+![Teams page showing team cards with member avatars](../screenshots/teams/teams.png)
 
 Each team card shows:
 
@@ -134,7 +134,7 @@ Each team card shows:
 - Hovering an avatar shows the person's name and job title
 - Directors have a star indicator
 
-![Team card showing the Executive Director with prominent placement](../screenshots/details/teams-ed-card.png)
+![Team card showing the Executive Director with prominent placement](../screenshots/teams/teams-ed-card.png)
 
 Click a team card to see its full member list.
 
@@ -170,7 +170,7 @@ This means:
 
 Navigate to **Admin > Manage Teams** to manage team definitions.
 
-![Teams admin page for creating and editing teams](../screenshots/teams-admin.png)
+![Teams admin page for creating and editing teams](../screenshots/teams/teams-admin.png)
 
 From this page, superadmins can:
 
@@ -187,11 +187,11 @@ From this page, superadmins can:
 
 The function map at `/function-map.php` assigns people to operational roles independent of team membership. Functions represent responsibilities like "Sync coordinator", "Facilities contact", or "Communications lead".
 
-![Function map showing categories and assigned people](../screenshots/function-map.png)
+![Function map showing categories and assigned people](../screenshots/teams/function-map.png)
 
 Functions are grouped by category in the sidebar. Each function can have multiple people assigned. This is distinct from team membership -- a person on the Operations team might also be assigned to a Communications function.
 
-![Team functions display showing assigned people and roles](../screenshots/details/teams-functions.png)
+![Team functions display showing assigned people and roles](../screenshots/teams/teams-functions.png)
 
 ### Working with Functions
 

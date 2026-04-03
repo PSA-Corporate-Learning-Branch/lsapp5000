@@ -2,7 +2,7 @@
 
 Navigate to **Admin > Saved Queries** to create, save, and run SQL queries against the database. This is restricted to super users (level 2).
 
-![Saved queries list with search](../../screenshots/saved-queries.png)
+![Saved queries list with search](../../screenshots/saved-queries/saved-queries.png)
 
 ## Security
 
@@ -16,7 +16,7 @@ Saved queries execute against a **read-only** database connection. Three layers 
 
 Navigate to **New Query** to create a saved query.
 
-![Create saved query with SQL editor and parameter configuration](../../screenshots/saved-query-create.png)
+![Create saved query with SQL editor and parameter configuration](../../screenshots/saved-queries/saved-query-create.png)
 
 1. Enter a **name** and optional **description**
 2. Write the **SQL** using `{param_name}` syntax for configurable values:

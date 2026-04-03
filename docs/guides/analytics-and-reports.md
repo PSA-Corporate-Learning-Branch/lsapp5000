@@ -6,13 +6,13 @@ This guide covers the dashboard, the analytics presentation dashboard, the Keple
 
 The dashboard at `/index.php` is the landing page for the application. It provides a real-time overview of the branch's learning operations.
 
-![Dashboard showing teams, classes, courses, and partner widgets](../screenshots/dashboard.png)
+![Dashboard showing teams, classes, courses, and partner widgets](../screenshots/dashboard/dashboard.png)
 
 The dashboard supports both light and dark color modes.
 
-![Dashboard in dark mode](../screenshots/dashboard-dark.png)
+![Dashboard in dark mode](../screenshots/dashboard/dashboard-dark.png)
 
-![Dashboard widget cards showing key metrics](../screenshots/details/dashboard-widgets.png)
+![Dashboard widget cards showing key metrics](../screenshots/dashboard/dashboard-widgets.png)
 
 ### Teams Widget
 
@@ -25,7 +25,7 @@ The top of the dashboard shows a card for each team:
 - **Directors** have a star indicator on their avatar
 - Click a team card to navigate to the full team view
 
-![Executive Director card with prominent placement on the dashboard](../screenshots/details/dashboard-ed-card.png)
+![Executive Director card with prominent placement on the dashboard](../screenshots/dashboard/dashboard-ed-card.png)
 
 ### Classes Widget
 
@@ -56,7 +56,7 @@ The bottom of the dashboard shows:
 
 A search bar on the dashboard provides quick access to the [global search](admin/search.md), searching across courses, people, and classes using full-text search.
 
-![Global search bar on the dashboard](../screenshots/details/dashboard-search.png)
+![Global search bar on the dashboard](../screenshots/dashboard/dashboard-search.png)
 
 ## Analytics Presentation Dashboard
 

@@ -13,7 +13,7 @@ The application uses a three-tier role-based access control (RBAC) system. Permi
 ## Visual Indicators
 
 - **Header badge**: Super users see a red "Super" badge next to their name. Admins see an amber "Admin" badge. Regular users see no badge.
-![Header role badge showing the logged-in user's permission level](../screenshots/details/header-role-badge.png)
+![Header role badge showing the logged-in user's permission level](../screenshots/admin/header-role-badge.png)
 - **People directory**: The sortable "Access" column shows role badges for each person.
 - **Admin dropdown**: The Admin menu in the navigation bar is visible to Admins and Supers.
 

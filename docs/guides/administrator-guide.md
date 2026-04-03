@@ -8,11 +8,11 @@ This guide covers using the Course Management System to manage courses, classes,
 
 The application uses Windows Authentication (IDIR). You are automatically logged in based on your network credentials.
 
-If your account does not exist in the system yet, you will be directed to an onboarding page where you can request access. Corporate Learning staff are auto-approved; others submit a request for review. See [Onboarding](guides/admin/onboarding.md) for details.
+If your account does not exist in the system yet, you will be directed to an onboarding page where you can request access. Corporate Learning staff are auto-approved; others submit a request for review. See [Onboarding](admin/onboarding.md) for details.
 
 ### Dashboard
 
-![Dashboard](screenshots/dashboard.png)
+![Dashboard](../screenshots/dashboard/dashboard.png)
 
 The dashboard provides an overview of the branch: team cards with member avatars, upcoming and recent classes with a 12-month enrolment chart, course counts with topic breakdowns, and partner/platform summaries. A global search bar finds courses, people, and classes.
 
@@ -20,22 +20,22 @@ The dashboard provides an overview of the branch: team cards with member avatars
 
 | Guide | What It Covers |
 |-------|---------------|
-| [Courses and Classes](guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
-| [People and Teams](guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
-| [Change Requests](guides/change-requests.md) | Course modification workflow, comments, files, timeline |
-| [Data Sync](guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
-| [Auto Email System](guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |
-| [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
-| [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
-| [Admin Dashboard](guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
-| [Application Settings](guides/admin/settings.md) | Demographic API and CHES email configuration |
-| [Taxonomy Management](guides/admin/taxonomy.md) | Topics, audiences, delivery methods, platforms |
-| [Audit Log](guides/admin/audit-log.md) | Automatic change tracking and audit trail |
-| [Saved Queries](guides/admin/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
-| [Global Search](guides/admin/search.md) | Full-text search across courses, people, and classes |
-| [Onboarding](guides/admin/onboarding.md) | New user onboarding and access requests |
-| [Permission Levels](guides/permission-levels.md) | User, Admin, and Super access tiers |
-| [Analytics and Reports](guides/analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
+| [Courses and Classes](courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
+| [People and Teams](people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
+| [Change Requests](change-requests.md) | Course modification workflow, comments, files, timeline |
+| [Data Sync](data-sync.md) | ELM course sync, enrolment sync, feed publishing |
+| [Auto Email System](auto-email-system.md) | Automatic email notifications, templates, function-based routing |
+| [Newsletter Emailer](newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
+| [Resource Reviews](resource-reviews.md) | BCPS learning principle alignment reviews |
+| [Admin Dashboard](admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
+| [Application Settings](admin/settings.md) | Demographic API and CHES email configuration |
+| [Taxonomy Management](admin/taxonomy.md) | Topics, audiences, delivery methods, platforms |
+| [Audit Log](admin/audit-log.md) | Automatic change tracking and audit trail |
+| [Saved Queries](admin/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
+| [Global Search](admin/search.md) | Full-text search across courses, people, and classes |
+| [Onboarding](admin/onboarding.md) | New user onboarding and access requests |
+| [Permission Levels](permission-levels.md) | User, Admin, and Super access tiers |
+| [Analytics and Reports](analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
 
 ## Permission Levels
 

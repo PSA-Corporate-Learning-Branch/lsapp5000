@@ -23,6 +23,10 @@ const fs = require('fs');
 const BASE_URL = process.env.SCREENSHOT_BASE_URL || 'http://localhost:8383/lsapp';
 const SCREENSHOT_DIR = path.join(__dirname, '..', 'docs', 'screenshots');
 
+function sectionSlug(section) {
+    return section.toLowerCase().replace(/\s+/g, '-');
+}
+
 // All pages to capture - organized by section
 const pages = [
     // =========================================================================
@@ -525,8 +529,13 @@ async function captureScreenshots()
 
         const browserPage = await context.newPage();
         const url = `${BASE_URL}${page.path}`;
+        const slug = sectionSlug(page.section || 'other');
+        const sectionDir = path.join(SCREENSHOT_DIR, slug);
+        if (!fs.existsSync(sectionDir)) {
+            fs.mkdirSync(sectionDir, { recursive: true });
+        }
         const filename = `${page.name}.png`;
-        const filepath = path.join(SCREENSHOT_DIR, filename);
+        const filepath = path.join(sectionDir, filename);
 
         try {
             console.log(`Capturing: ${page.description}`);
@@ -592,8 +601,8 @@ async function captureScreenshots()
                 });
             }
 
-            console.log(`  Saved: ${filename}`);
-            results.push({ name: page.name, success: true, file: filename, page });
+            console.log(`  Saved: ${slug}/${filename}`);
+            results.push({ name: page.name, success: true, file: `${slug}/${filename}`, page });
 
         } catch (error) {
             console.error(`  ERROR: ${error.message}`);
@@ -601,7 +610,7 @@ async function captureScreenshots()
             // Capture debug screenshot on failure
             try {
                 const debugFilename = `debug-${page.name}.png`;
-                const debugFilepath = path.join(SCREENSHOT_DIR, debugFilename);
+                const debugFilepath = path.join(sectionDir, debugFilename);
                 await browserPage.screenshot({ path: debugFilepath, fullPage: true });
                 console.error(`  Debug screenshot saved: ${debugFilename}`);
 
@@ -653,12 +662,17 @@ async function captureScreenshots()
             throw new Error(`Redirected to ${currentUrl} — COURSE001 may not exist in the database. Ensure seed-lighthouse-data.php has been run.`);
         }
 
+        const wizDir = path.join(SCREENSHOT_DIR, 'change-requests');
+        if (!fs.existsSync(wizDir)) {
+            fs.mkdirSync(wizDir, { recursive: true });
+        }
+
         await wizPage.waitForSelector('.stepper', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
-        const step1File = path.join(SCREENSHOT_DIR, 'wizard-step1-category.png');
+        const step1File = path.join(wizDir, 'wizard-step1-category.png');
         await wizPage.screenshot({ path: step1File, fullPage: true });
         console.log('  Captured: Step 1 — Category');
-        results.push({ name: 'wizard-step1-category', success: true, file: 'wizard-step1-category.png',
+        results.push({ name: 'wizard-step1-category', success: true, file: 'change-requests/wizard-step1-category.png',
             page: { description: 'Wizard Step 1 — Category', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=1' } });
 
         // Submit step 1: click the first category's Select button
@@ -667,10 +681,10 @@ async function captureScreenshots()
         await wizPage.waitForURL(/step=2/, { timeout: 15000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
-        const step2File = path.join(SCREENSHOT_DIR, 'wizard-step2-scope.png');
+        const step2File = path.join(wizDir, 'wizard-step2-scope.png');
         await wizPage.screenshot({ path: step2File, fullPage: true });
         console.log('  Captured: Step 2 — Scope & Urgency');
-        results.push({ name: 'wizard-step2-scope', success: true, file: 'wizard-step2-scope.png',
+        results.push({ name: 'wizard-step2-scope', success: true, file: 'change-requests/wizard-step2-scope.png',
             page: { description: 'Wizard Step 2 — Scope & Urgency', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=2' } });
 
         // Submit step 2: select scope and continue
@@ -679,10 +693,10 @@ async function captureScreenshots()
         await wizPage.waitForURL(/step=3/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
-        const step3File = path.join(SCREENSHOT_DIR, 'wizard-step3-describe.png');
+        const step3File = path.join(wizDir, 'wizard-step3-describe.png');
         await wizPage.screenshot({ path: step3File, fullPage: true });
         console.log('  Captured: Step 3 — Describe');
-        results.push({ name: 'wizard-step3-describe', success: true, file: 'wizard-step3-describe.png',
+        results.push({ name: 'wizard-step3-describe', success: true, file: 'change-requests/wizard-step3-describe.png',
             page: { description: 'Wizard Step 3 — Describe', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=3' } });
 
         // Submit step 3: fill description (EasyMDE hides the textarea, fill underlying element)
@@ -694,10 +708,10 @@ async function captureScreenshots()
         await wizPage.waitForURL(/step=4/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
-        const step4File = path.join(SCREENSHOT_DIR, 'wizard-step4-approval.png');
+        const step4File = path.join(wizDir, 'wizard-step4-approval.png');
         await wizPage.screenshot({ path: step4File, fullPage: true });
         console.log('  Captured: Step 4 — Approval');
-        results.push({ name: 'wizard-step4-approval', success: true, file: 'wizard-step4-approval.png',
+        results.push({ name: 'wizard-step4-approval', success: true, file: 'change-requests/wizard-step4-approval.png',
             page: { description: 'Wizard Step 4 — Approval', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=4' } });
 
         // Submit step 4: continue with defaults
@@ -705,10 +719,10 @@ async function captureScreenshots()
         await wizPage.waitForURL(/step=5/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
-        const step5File = path.join(SCREENSHOT_DIR, 'wizard-step5-assignment.png');
+        const step5File = path.join(wizDir, 'wizard-step5-assignment.png');
         await wizPage.screenshot({ path: step5File, fullPage: true });
         console.log('  Captured: Step 5 — Assignment');
-        results.push({ name: 'wizard-step5-assignment', success: true, file: 'wizard-step5-assignment.png',
+        results.push({ name: 'wizard-step5-assignment', success: true, file: 'change-requests/wizard-step5-assignment.png',
             page: { description: 'Wizard Step 5 — Assignment', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=5' } });
 
         // Submit step 5: continue
@@ -716,10 +730,10 @@ async function captureScreenshots()
         await wizPage.waitForURL(/step=6/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
-        const step6File = path.join(SCREENSHOT_DIR, 'wizard-step6-links-files.png');
+        const step6File = path.join(wizDir, 'wizard-step6-links-files.png');
         await wizPage.screenshot({ path: step6File, fullPage: true });
         console.log('  Captured: Step 6 — Links & Files');
-        results.push({ name: 'wizard-step6-links-files', success: true, file: 'wizard-step6-links-files.png',
+        results.push({ name: 'wizard-step6-links-files', success: true, file: 'change-requests/wizard-step6-links-files.png',
             page: { description: 'Wizard Step 6 — Links & Files', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=6' } });
 
         // Submit step 6: continue
@@ -727,10 +741,10 @@ async function captureScreenshots()
         await wizPage.waitForURL(/step=7/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
-        const step7File = path.join(SCREENSHOT_DIR, 'wizard-step7-directions.png');
+        const step7File = path.join(wizDir, 'wizard-step7-directions.png');
         await wizPage.screenshot({ path: step7File, fullPage: true });
         console.log('  Captured: Step 7 — Final Directions');
-        results.push({ name: 'wizard-step7-directions', success: true, file: 'wizard-step7-directions.png',
+        results.push({ name: 'wizard-step7-directions', success: true, file: 'change-requests/wizard-step7-directions.png',
             page: { description: 'Wizard Step 7 — Final Directions', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=7' } });
 
         // Submit step 7: continue to review
@@ -738,10 +752,10 @@ async function captureScreenshots()
         await wizPage.waitForURL(/step=8/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
-        const step8File = path.join(SCREENSHOT_DIR, 'wizard-step8-review.png');
+        const step8File = path.join(wizDir, 'wizard-step8-review.png');
         await wizPage.screenshot({ path: step8File, fullPage: true });
         console.log('  Captured: Step 8 — Review & Notify');
-        results.push({ name: 'wizard-step8-review', success: true, file: 'wizard-step8-review.png',
+        results.push({ name: 'wizard-step8-review', success: true, file: 'change-requests/wizard-step8-review.png',
             page: { description: 'Wizard Step 8 — Review & Notify', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=8' } });
 
         await wizContext.close();
@@ -803,7 +817,7 @@ function generateIndex(screenshots)
 
 Generated: ${new Date().toISOString().split('T')[0]}
 
-These screenshots are automatically generated by \`scripts/capture-screenshots.js\`.
+These screenshots are automatically generated by \`scripts/capture-screenshots.js\`, organized into section folders.
 
 To regenerate locally:
 \`\`\`bash
@@ -813,34 +827,35 @@ php -S localhost:8000 &
 npm run screenshots
 \`\`\`
 
-## Table of Contents
-
+| Section | Screenshots | Folder |
+|---------|-------------|--------|
 `;
 
-    // Generate TOC
     for (const sectionName of Object.keys(sections)) {
-        const anchor = sectionName.toLowerCase().replace(/\s+/g, '-');
-        md += `- [${sectionName}](#${anchor})\n`;
-        for (const screenshot of sections[sectionName]) {
-            const pageAnchor = screenshot.page.description
-                .toLowerCase()
-                .replace(/[^a-z0-9\s-]/g, '')
-                .replace(/\s+/g, '-');
-            md += `  - [${screenshot.page.description}](#${pageAnchor})\n`;
-        }
+        const slug = sectionSlug(sectionName);
+        const count = sections[sectionName].length;
+        md += `| [${sectionName}](${slug}/) | ${count} | \`${slug}/\` |\n`;
     }
 
-    md += `\n---\n\n`;
+    md += `\n`;
 
-    // Generate sections with screenshots
+    // Generate per-section README files
     for (const sectionName of Object.keys(sections)) {
-        md += `## ${sectionName}\n\n`;
-
-        for (const screenshot of sections[sectionName]) {
-            md += `### ${screenshot.page.description}\n\n`;
-            md += `**Path:** \`${screenshot.page.path}\`\n\n`;
-            md += `![${screenshot.page.description}](${screenshot.file})\n\n`;
+        const slug = sectionSlug(sectionName);
+        const sectionDir = path.join(SCREENSHOT_DIR, slug);
+        if (!fs.existsSync(sectionDir)) {
+            fs.mkdirSync(sectionDir, { recursive: true });
         }
+
+        let sectionMd = `# ${sectionName}\n\n`;
+        for (const screenshot of sections[sectionName]) {
+            const filename = path.basename(screenshot.file);
+            sectionMd += `## ${screenshot.page.description}\n\n`;
+            sectionMd += `**Path:** \`${screenshot.page.path}\`\n\n`;
+            sectionMd += `![${screenshot.page.description}](${filename})\n\n`;
+        }
+
+        fs.writeFileSync(path.join(sectionDir, 'README.md'), sectionMd);
     }
 
     return md;

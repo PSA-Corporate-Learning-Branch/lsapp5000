@@ -2,7 +2,7 @@
 
 The global search at `/search.php` uses SQLite FTS5 full-text search to find results across courses, people, and classes.
 
-![Search results showing matches across courses, people, and classes](../../screenshots/search-results.png)
+![Search results showing matches across courses, people, and classes](../../screenshots/search/search-results.png)
 
 Access search from:
 

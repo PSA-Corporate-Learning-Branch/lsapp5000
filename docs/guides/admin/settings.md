@@ -2,7 +2,7 @@
 
 Navigate to **Admin > Settings** to configure system integrations. This area is restricted to super users (level 2).
 
-![Settings hub with configuration options](../../screenshots/settings.png)
+![Settings hub with configuration options](../../screenshots/admin/settings.png)
 
 The settings hub links to each configuration area.
 

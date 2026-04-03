@@ -4,11 +4,11 @@ LSApp Course Management System documentation.
 
 ## User Guides
 
-The [Administrator Guide](administrator-guide.md) is the starting point, with detailed guides for each area:
+The [Administrator Guide](guides/administrator-guide.md) is the starting point, with detailed guides for each area:
 
 | Guide | Description |
 |-------|-------------|
-| [Administrator Guide](administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
+| [Administrator Guide](guides/administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
 | [Courses and Classes](guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
 | [People and Teams](guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
 | [Change Requests](guides/change-requests.md) | Course modification workflow, comments, files, timeline |
@@ -30,24 +30,26 @@ The [Administrator Guide](administrator-guide.md) is the starting point, with de
 
 | Document | Audience | Description |
 |----------|----------|-------------|
-| [Development](development.md) | Developers | Container-based dev setup, code quality tools, project structure |
-| [Development (Native)](development-native.md) | Developers | Local PHP dev setup without containers |
-| [Deployment](deployment.md) | DevOps, sysadmins | Container, IIS, Apache, and Nginx deployment instructions |
-| [CI/CD & Developer Tooling](ci-cd.md) | Developers | GitHub workflows, accessibility testing, security scanning, screenshots |
-| [Testing](testing.md) | Developers | PHPUnit setup, running tests, test structure |
-| [Migration Runbook](migrations.md) | Developers, DevOps | All 30+ migration scripts: purpose, order, dependencies, operational tools |
+| [Development](development/development.md) | Developers | Container-based dev setup, code quality tools, project structure |
+| [Development (Native)](development/development-native.md) | Developers | Local PHP dev setup without containers |
+| [Deployment](development/deployment.md) | DevOps, sysadmins | Container, IIS, Apache, and Nginx deployment instructions |
+| [CI/CD & Developer Tooling](development/ci-cd.md) | Developers | GitHub workflows, accessibility testing, security scanning, screenshots |
+| [Testing](development/testing.md) | Developers | PHPUnit setup, running tests, test structure |
+| [Migration Runbook](development/migrations.md) | Developers, DevOps | All 30+ migration scripts: purpose, order, dependencies, operational tools |
 
 ## Reference
 
 | Document | Audience | Description |
 |----------|----------|-------------|
-| [API Reference](api.md) | Developers | REST API: 22 endpoints, token auth, rate limiting, pagination, filtering |
-| [Database Schema](schema.md) | Developers | Complete schema: all tables, columns, relationships, and separate databases |
-| [Email Notifications](email-notifications.md) | Developers, admins | CHES email integration, templates, placeholder tokens, adding new events |
-| [People Audit & Team Sync](people-audit.md) | Developers, admins | Demographic API audit, automatic team assignment, subscriber verification, cron |
-| [Logging Architecture](logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), rationale |
-| [Content Inventory](content-inventory.md) | Developers, admins | Production /Learning folder content inventory, file browser, soft-delete pipeline, scanner |
-| [Saved Queries](saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
+| [API Reference](reference/api.md) | Developers | REST API: 22 endpoints, token auth, rate limiting, pagination, filtering |
+| [Database Schema](reference/schema.md) | Developers | Complete schema: all tables, columns, relationships, and separate databases |
+| [Email Notifications](reference/email-notifications.md) | Developers, admins | CHES email integration, templates, placeholder tokens, adding new events |
+| [People Audit & Team Sync](reference/people-audit.md) | Developers, admins | Demographic API audit, automatic team assignment, subscriber verification, cron |
+| [Logging Architecture](development/logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), rationale |
+| [Content Inventory](reference/content-inventory.md) | Developers, admins | Production /Learning folder content inventory, file browser, soft-delete pipeline, scanner |
+| [Saved Queries](reference/saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
+| [Course Surveys](reference/surveys.md) | Developers, admins | Survey sub-app, data migration, analytics |
+| [The Story](reference/the-story.md) | Everyone | How LSApp came to be — paving the cow paths |
 
 ## Assessments and Reports
 

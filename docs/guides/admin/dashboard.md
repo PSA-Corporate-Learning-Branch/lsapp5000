@@ -2,7 +2,7 @@
 
 Navigate to **Admin** to see the admin dashboard.
 
-![Admin dashboard showing pending items and system status](../../screenshots/admin-dashboard.png)
+![Admin dashboard showing pending items and system status](../../screenshots/admin/admin-dashboard.png)
 
 The admin dashboard provides a centralized view of items needing attention:
 
@@ -15,6 +15,6 @@ The sidebar shows:
 - **Summary counts** -- quick totals for new requests, pending changes, and upcoming changes
 - **Admin team** -- all users with Admin or Super access, with profile photos, titles, and role badges. Contractors are grouped at the top.
 
-![Admin team list showing users with profile photos and role badges](../../screenshots/details/admin-team-list.png)
+![Admin team list showing users with profile photos and role badges](../../screenshots/admin/admin-team-list.png)
 
 This page requires admin (level 1) access. See [Permission Levels](../permission-levels.md) for details.

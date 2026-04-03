@@ -2,7 +2,7 @@
 
 Navigate to **Admin > Audit Log** to browse the complete change history. This requires admin (level 1) access.
 
-![Audit log with entity type and date filters](../../screenshots/audit-log.png)
+![Audit log with entity type and date filters](../../screenshots/admin/audit-log.png)
 
 All database changes are automatically tracked via SQLite triggers on business tables (INSERT, UPDATE, DELETE). The audit log is append-only and cannot be modified through the application.
 

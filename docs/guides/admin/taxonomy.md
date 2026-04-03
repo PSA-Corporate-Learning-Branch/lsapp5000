@@ -2,9 +2,9 @@
 
 Navigate to **Admin > Taxonomy** to manage the three taxonomies used for course categorization. This requires admin (level 1) access.
 
-![Taxonomy management page with topics, audiences, and delivery methods](../../screenshots/taxonomy.png)
+![Taxonomy management page with topics, audiences, and delivery methods](../../screenshots/admin/taxonomy.png)
 
-![Taxonomy management interface detail](../../screenshots/details/taxonomy-management.png)
+![Taxonomy management interface detail](../../screenshots/admin/taxonomy-management.png)
 
 The three taxonomies are:
 
