@@ -160,7 +160,6 @@ include __DIR__ . '/../includes/header.php';
     </p>
 
     <?php if ($docCount > 0) : ?>
-
     <!-- Search -->
     <form method="get" class="mb-4">
         <div class="input-group">
@@ -180,7 +179,7 @@ include __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </form>
 
-    <?php if ($isRoot && $q === '' && isSuperUser()) : ?>
+        <?php if ($isRoot && $q === '' && isSuperUser()) : ?>
     <div class="card mb-4">
         <div class="card-body d-flex align-items-center justify-content-between">
             <div>
@@ -192,9 +191,9 @@ include __DIR__ . '/../includes/header.php';
             </a>
         </div>
     </div>
-    <?php endif; ?>
+        <?php endif; ?>
 
-    <?php if ($q !== '') : ?>
+        <?php if ($q !== '') : ?>
         <!-- Search Results -->
         <h2 class="h5 mb-3">
             <?php if (!empty($searchResults)) : ?>
@@ -204,11 +203,11 @@ include __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </h2>
 
-        <?php if (!empty($searchResults)) : ?>
+            <?php if (!empty($searchResults)) : ?>
         <div class="list-group mb-4">
-            <?php foreach ($searchResults as $result) :
-                $dirLabel = $result['directory'] === 'docs' ? '' : str_replace('docs/', '', $result['directory']);
-                ?>
+                <?php foreach ($searchResults as $result) :
+                    $dirLabel = $result['directory'] === 'docs' ? '' : str_replace('docs/', '', $result['directory']);
+                    ?>
             <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($result['path']) ?>"
                class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between align-items-start">
@@ -225,13 +224,13 @@ include __DIR__ . '/../includes/header.php';
                     <span class="text-body-secondary small text-nowrap ms-3"><?= number_format(($result['size'] ?? 0) / 1024, 1) ?> KB</span>
                 </div>
             </a>
-            <?php endforeach; ?>
+                <?php endforeach; ?>
         </div>
-        <?php endif; ?>
+            <?php endif; ?>
 
-    <?php else : ?>
+        <?php else : ?>
         <!-- Directory Browser -->
-        <?php if (!$isRoot) : ?>
+            <?php if (!$isRoot) : ?>
         <!-- Breadcrumb -->
         <nav aria-label="Documentation breadcrumb" class="mb-3">
             <ol class="breadcrumb">
@@ -247,25 +246,25 @@ include __DIR__ . '/../includes/header.php';
                 <?php endforeach; ?>
             </ol>
         </nav>
-        <?php endif; ?>
+            <?php endif; ?>
 
-        <?php if (!$isRoot) : ?>
+            <?php if (!$isRoot) : ?>
         <!-- Back link -->
-        <?php
-        $parentDir = dirname($currentDir);
-        $backUrl = ($parentDir === 'docs' || $parentDir === '.')
-            ? $base . '/documentation/'
-            : $base . '/documentation/?dir=' . urlencode($parentDir);
-        ?>
+                <?php
+                $parentDir = dirname($currentDir);
+                $backUrl = ($parentDir === 'docs' || $parentDir === '.')
+                ? $base . '/documentation/'
+                : $base . '/documentation/?dir=' . urlencode($parentDir);
+                ?>
         <a href="<?= $backUrl ?>" class="btn btn-sm btn-outline-secondary mb-3">
             <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back
         </a>
-        <?php endif; ?>
+            <?php endif; ?>
 
         <!-- Subdirectories -->
-        <?php if (!empty($subdirs)) : ?>
+            <?php if (!empty($subdirs)) : ?>
         <div class="row g-3 mb-4">
-            <?php foreach ($subdirs as $sub) : ?>
+                <?php foreach ($subdirs as $sub) : ?>
             <div class="col-sm-6 col-md-4 col-lg-3">
                 <a href="<?= $base ?>/documentation/?dir=<?= urlencode($sub['directory']) ?>"
                    class="card h-100 text-decoration-none border-0 bg-body-tertiary">
@@ -278,17 +277,17 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </a>
             </div>
-            <?php endforeach; ?>
+                <?php endforeach; ?>
         </div>
-        <?php endif; ?>
+            <?php endif; ?>
 
         <!-- Files in current directory (skip README.md on root — rendered inline below) -->
-        <?php
-        $displayFiles = $isRoot ? array_filter($files, fn($f) => $f['name'] !== 'README.md') : $files;
-        ?>
-        <?php if (!empty($displayFiles)) : ?>
+            <?php
+            $displayFiles = $isRoot ? array_filter($files, fn($f) => $f['name'] !== 'README.md') : $files;
+            ?>
+            <?php if (!empty($displayFiles)) : ?>
         <div class="list-group mb-4">
-            <?php foreach ($displayFiles as $file) : ?>
+                <?php foreach ($displayFiles as $file) : ?>
             <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($file['path']) ?>"
                class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                 <div>
@@ -298,25 +297,25 @@ include __DIR__ . '/../includes/header.php';
                 </div>
                 <span class="text-body-secondary small"><?= number_format(($file['size'] ?? 0) / 1024, 1) ?> KB</span>
             </a>
-            <?php endforeach; ?>
+                <?php endforeach; ?>
         </div>
-        <?php endif; ?>
+            <?php endif; ?>
 
-        <?php if ($isRoot && $readmeHtml) : ?>
+            <?php if ($isRoot && $readmeHtml) : ?>
         <div class="markdown-body mt-4">
-            <?= $readmeHtml ?>
+                <?= $readmeHtml ?>
         </div>
-        <?php endif; ?>
+            <?php endif; ?>
 
-        <?php if (empty($subdirs) && empty($displayFiles) && !$readmeHtml) : ?>
+            <?php if (empty($subdirs) && empty($displayFiles) && !$readmeHtml) : ?>
         <div class="text-center text-body-secondary py-5">
             <i class="bi bi-folder2-open fs-1 d-block mb-3" aria-hidden="true"></i>
             <p class="mb-0">No documents in this directory.</p>
             <a href="<?= $base ?>/documentation/" class="btn btn-outline-primary mt-3">Back to Documentation</a>
         </div>
-        <?php endif; ?>
+            <?php endif; ?>
 
-    <?php endif; ?>
+        <?php endif; ?>
 
     <?php elseif ($docCount === 0) : ?>
     <div class="alert alert-info">

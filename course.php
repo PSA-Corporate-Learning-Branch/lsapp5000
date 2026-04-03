@@ -972,7 +972,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php endif; ?>
 
             <!-- Main tabs -->
-            <?php if ($isMainTabHtmx) { ob_end_clean(); } ?>
+            <?php if ($isMainTabHtmx) {
+                ob_end_clean();
+            } ?>
             <div id="course-main-tabs">
             <ul class="nav nav-tabs mb-3">
                 <li class="nav-item">
@@ -1002,7 +1004,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             </ul>
 
             <?php if ($mainTab === 'info') : ?>
-
             <div class="row g-2 mb-3">
                 <?php if ($course['Method']) : ?>
                 <div class="col">
@@ -1219,11 +1220,11 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             </div>
 
             <!-- Classes (only for delivery methods with scheduled sessions) -->
-            <?php if ($isHtmxRequest) {
-                ob_end_clean();
-            } ?>
+                <?php if ($isHtmxRequest) {
+                    ob_end_clean();
+                } ?>
             <div id="course-classes-tabs">
-            <?php if ($totalClasses > 0 && $hasCalendarDelivery) : ?>
+                <?php if ($totalClasses > 0 && $hasCalendarDelivery) : ?>
             <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h2 class="h5 mb-0">Classes <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= $totalClasses ?></span></h2>
@@ -1235,23 +1236,23 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" <?= $courseClassTab === 'calendar' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a></li>
                 </ul>
 
-                <?php if ($courseClassTab === 'calendar') :
-                    $cpM = $courseCalMonth - 1;
-                    $cpY = $courseCalYear;
-                    if ($cpM < 1) {
-                        $cpM = 12;
-                        $cpY--;
-                    }
-                    $cnM = $courseCalMonth + 1;
-                    $cnY = $courseCalYear;
-                    if ($cnM > 12) {
-                        $cnM = 1;
-                        $cnY++;
-                    }
-                    $cFirstDow = (int)date('w', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear));
-                    $cDaysInMonth = (int)date('t', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear));
-                    $cTodayDay = (date('n') == $courseCalMonth && date('Y') == $courseCalYear) ? (int)date('j') : 0;
-                    ?>
+                    <?php if ($courseClassTab === 'calendar') :
+                        $cpM = $courseCalMonth - 1;
+                        $cpY = $courseCalYear;
+                        if ($cpM < 1) {
+                            $cpM = 12;
+                            $cpY--;
+                        }
+                        $cnM = $courseCalMonth + 1;
+                        $cnY = $courseCalYear;
+                        if ($cnM > 12) {
+                            $cnM = 1;
+                            $cnY++;
+                        }
+                        $cFirstDow = (int)date('w', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear));
+                        $cDaysInMonth = (int)date('t', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear));
+                        $cTodayDay = (date('n') == $courseCalMonth && date('Y') == $courseCalYear) ? (int)date('j') : 0;
+                        ?>
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
                     <h3 class="h5 mb-0"><?= date('F Y', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear)) ?></h3>
@@ -1298,10 +1299,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </table>
                 </div>
 
-                <?php else :
-                    $displayList = $courseClassTab === 'past' ? $coursePast : $courseUpcoming;
-                    ?>
-                    <?php if (!empty($displayList)) : ?>
+                    <?php else :
+                        $displayList = $courseClassTab === 'past' ? $coursePast : $courseUpcoming;
+                        ?>
+                        <?php if (!empty($displayList)) : ?>
                 <div class="card">
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -1360,68 +1361,83 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         </div>
                     </div>
                 </div>
-                    <?php else : ?>
+                        <?php else : ?>
                 <p class="text-body-secondary">No <?= $courseClassTab ?> classes.</p>
+                        <?php endif; ?>
                     <?php endif; ?>
-                <?php endif; ?>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
             </div><!-- /#course-classes-tabs -->
-            <?php if ($isHtmxRequest) {
-                exit;
-            } ?>
+                <?php if ($isHtmxRequest) {
+                    exit;
+                } ?>
 
             <?php endif; ?>
             <?php // end of info tab ?>
 
             <?php if ($mainTab === 'survey' && $hasSurvey) : ?>
-            <?php
+                <?php
             // Load survey data inline
-            $svDb = getSurveysDb();
-            $svSurvey = $svDb->prepare("SELECT * FROM surveys WHERE id = ?");
-            $svSurvey->execute([$surveyLink['id']]);
-            $svSurvey = $svSurvey->fetch();
+                $svDb = getSurveysDb();
+                $svSurvey = $svDb->prepare("SELECT * FROM surveys WHERE id = ?");
+                $svSurvey->execute([$surveyLink['id']]);
+                $svSurvey = $svSurvey->fetch();
 
-            if ($svSurvey) :
-                $svQuestions = json_decode($svSurvey['questions_json'] ?? '[]', true) ?: [];
+                if ($svSurvey) :
+                    $svQuestions = json_decode($svSurvey['questions_json'] ?? '[]', true) ?: [];
 
-                // Filters
-                $svClass = trim($_GET['sv_class'] ?? '');
-                $svStart = trim($_GET['sv_start'] ?? '');
-                $svEnd = trim($_GET['sv_end'] ?? '');
+                    // Filters
+                    $svClass = trim($_GET['sv_class'] ?? '');
+                    $svStart = trim($_GET['sv_start'] ?? '');
+                    $svEnd = trim($_GET['sv_end'] ?? '');
 
-                $svWhere = ['survey_id = ?'];
-                $svParams = [$surveyLink['id']];
-                if ($svClass) { $svWhere[] = 'class_code = ?'; $svParams[] = $svClass; }
-                if ($svStart) { $svWhere[] = 'submitted_at >= ?'; $svParams[] = $svStart; }
-                if ($svEnd) { $svWhere[] = 'submitted_at <= ?'; $svParams[] = $svEnd . ' 23:59:59'; }
+                    $svWhere = ['survey_id = ?'];
+                    $svParams = [$surveyLink['id']];
+                    if ($svClass) {
+                        $svWhere[] = 'class_code = ?';
+                        $svParams[] = $svClass;
+                    }
+                    if ($svStart) {
+                        $svWhere[] = 'submitted_at >= ?';
+                        $svParams[] = $svStart;
+                    }
+                    if ($svEnd) {
+                        $svWhere[] = 'submitted_at <= ?';
+                        $svParams[] = $svEnd . ' 23:59:59';
+                    }
 
-                $svStmt = $svDb->prepare("SELECT response_json, class_code, submitted_at FROM responses WHERE " . implode(' AND ', $svWhere) . " ORDER BY submitted_at DESC");
-                $svStmt->execute($svParams);
-                $svResponses = $svStmt->fetchAll();
+                    $svStmt = $svDb->prepare("SELECT response_json, class_code, submitted_at FROM responses WHERE " . implode(' AND ', $svWhere) . " ORDER BY submitted_at DESC");
+                    $svStmt->execute($svParams);
+                    $svResponses = $svStmt->fetchAll();
 
-                $svClassCodes = $svDb->prepare("SELECT DISTINCT class_code FROM responses WHERE survey_id = ? AND class_code IS NOT NULL AND class_code != '' ORDER BY class_code");
-                $svClassCodes->execute([$surveyLink['id']]);
-                $svClassCodes = $svClassCodes->fetchAll(PDO::FETCH_COLUMN);
+                    $svClassCodes = $svDb->prepare("SELECT DISTINCT class_code FROM responses WHERE survey_id = ? AND class_code IS NOT NULL AND class_code != '' ORDER BY class_code");
+                    $svClassCodes->execute([$surveyLink['id']]);
+                    $svClassCodes = $svClassCodes->fetchAll(PDO::FETCH_COLUMN);
 
-                // Compile
-                $svCompiled = [];
-                foreach ($svResponses as $row) {
-                    $data = json_decode($row['response_json'], true);
-                    if (!$data) continue;
-                    foreach ($svQuestions as $key => $q) {
-                        $value = $data[$key] ?? null;
-                        if ($value === null || $value === '') continue;
-                        if (!isset($svCompiled[$key])) $svCompiled[$key] = ['total' => 0, 'values' => []];
-                        $svCompiled[$key]['total']++;
-                        if ($q['inputType'] === 'text') {
-                            $svCompiled[$key]['values'][] = $value;
-                        } else {
-                            $svCompiled[$key]['values'][$value] = ($svCompiled[$key]['values'][$value] ?? 0) + 1;
+                    // Compile
+                    $svCompiled = [];
+                    foreach ($svResponses as $row) {
+                        $data = json_decode($row['response_json'], true);
+                        if (!$data) {
+                            continue;
+                        }
+                        foreach ($svQuestions as $key => $q) {
+                            $value = $data[$key] ?? null;
+                            if ($value === null || $value === '') {
+                                continue;
+                            }
+                            if (!isset($svCompiled[$key])) {
+                                $svCompiled[$key] = ['total' => 0, 'values' => []];
+                            }
+                            $svCompiled[$key]['total']++;
+                            if ($q['inputType'] === 'text') {
+                                $svCompiled[$key]['values'][] = $value;
+                            } else {
+                                $svCompiled[$key]['values'][$value] = ($svCompiled[$key]['values'][$value] ?? 0) + 1;
+                            }
                         }
                     }
-                }
-                ?>
+                    ?>
                 <div class="row">
                     <!-- Report content -->
                     <div class="col-md-9">
@@ -1509,21 +1525,21 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                     <input type="hidden" name="id" value="<?= urlencode($courseId) ?>">
                                     <input type="hidden" name="tab" value="survey">
 
-                                    <?php if (!empty($svClassCodes)) : ?>
+                                        <?php if (!empty($svClassCodes)) : ?>
                                     <div class="mb-3">
                                         <label class="form-label small fw-semibold">Class</label>
                                         <div class="form-check">
                                             <input class="form-check-input" type="radio" name="sv_class" value="" id="sv-class-all" <?= !$svClass ? 'checked' : '' ?>>
                                             <label class="form-check-label small" for="sv-class-all">All classes</label>
                                         </div>
-                                        <?php foreach ($svClassCodes as $cc) : ?>
+                                            <?php foreach ($svClassCodes as $cc) : ?>
                                         <div class="form-check">
                                             <input class="form-check-input" type="radio" name="sv_class" value="<?= htmlspecialchars($cc) ?>" id="sv-class-<?= md5($cc) ?>" <?= $svClass === $cc ? 'checked' : '' ?>>
                                             <label class="form-check-label small" for="sv-class-<?= md5($cc) ?>"><?= htmlspecialchars($cc) ?></label>
                                         </div>
-                                        <?php endforeach; ?>
+                                            <?php endforeach; ?>
                                     </div>
-                                    <?php endif; ?>
+                                        <?php endif; ?>
 
                                     <div class="mb-3">
                                         <label for="sv_start" class="form-label small fw-semibold">From</label>
@@ -1540,9 +1556,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </div>
                         </div>
 
-                        <?php if (!empty($svResponses)) : ?>
+                            <?php if (!empty($svResponses)) : ?>
                         <form method="post" action="<?= $base ?>/surveys/export-csv.php">
-                            <?= csrfField() ?>
+                                <?= csrfField() ?>
                             <input type="hidden" name="id" value="<?= $surveyLink['id'] ?>">
                             <input type="hidden" name="class" value="<?= htmlspecialchars($svClass) ?>">
                             <input type="hidden" name="start" value="<?= htmlspecialchars($svStart) ?>">
@@ -1551,33 +1567,33 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
                             </button>
                         </form>
-                        <?php endif; ?>
+                            <?php endif; ?>
 
-                        <?php if (isAdmin()) : ?>
+                            <?php if (isAdmin()) : ?>
                         <a href="<?= $base ?>/surveys/edit.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary btn-sm w-100 mt-2">
                             <i class="bi bi-gear me-1" aria-hidden="true"></i> Manage Survey
                         </a>
-                        <?php endif; ?>
+                            <?php endif; ?>
                     </div>
                 </div>
 
-                <?php if (!empty($svResponses)) : ?>
+                    <?php if (!empty($svResponses)) : ?>
                 <script src="<?= $base ?>/assets/vendor/chartjs/chart.umd.min.js"></script>
                 <script>
-                <?php
-                $svChartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
-                foreach ($svQuestions as $key => $q) :
-                    if ($q['inputType'] === 'text' || !isset($svCompiled[$key])) {
-                        continue;
-                    }
-                    $options = $q['values'] ?? [];
-                    $labels = [];
-                    $values = [];
-                    foreach ($options as $optKey => $optLabel) {
-                        $labels[] = $optLabel;
-                        $values[] = $svCompiled[$key]['values'][$optKey] ?? 0;
-                    }
-                    ?>
+                        <?php
+                        $svChartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
+                        foreach ($svQuestions as $key => $q) :
+                            if ($q['inputType'] === 'text' || !isset($svCompiled[$key])) {
+                                continue;
+                            }
+                            $options = $q['values'] ?? [];
+                            $labels = [];
+                            $values = [];
+                            foreach ($options as $optKey => $optLabel) {
+                                $labels[] = $optLabel;
+                                $values[] = $svCompiled[$key]['values'][$optKey] ?? 0;
+                            }
+                            ?>
                 new Chart(document.getElementById(<?= json_encode('sv-chart-' . $key) ?>), {
                     type: 'pie',
                     data: {
@@ -1589,10 +1605,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     },
                     options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
                 });
-                <?php endforeach; ?>
+                        <?php endforeach; ?>
                 </script>
+                    <?php endif; ?>
                 <?php endif; ?>
-            <?php endif; ?>
             <?php endif; ?>
 
             <?php if ($mainTab === 'changes') : ?>
@@ -1602,7 +1618,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             </div>
 
             <!-- Active Change Requests -->
-            <?php if (!empty($activeChanges)) : ?>
+                <?php if (!empty($activeChanges)) : ?>
             <div class="card mb-3 border-warning-subtle">
                 <div class="card-header bg-warning-subtle">
                     <div class="d-flex justify-content-between align-items-center">
@@ -1642,10 +1658,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endforeach; ?>
                 </div>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <!-- Completed Change Requests -->
-            <?php if (!empty($completedChanges)) : ?>
+                <?php if (!empty($completedChanges)) : ?>
             <details class="mb-3">
                 <summary class="btn btn-outline-secondary btn-sm">
                     Completed Changes (<?= count($completedChanges) ?> recent)
@@ -1666,10 +1682,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </div>
                 </div>
             </details>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <!-- Sync History -->
-            <?php if (!empty($syncChanges)) : ?>
+                <?php if (!empty($syncChanges)) : ?>
             <details class="mb-3">
                 <summary class="btn btn-outline-secondary btn-sm">
                     Sync History (<?= count($syncChanges) ?> recent)
@@ -1712,10 +1728,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </div>
                 </div>
             </details>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <!-- Course Activity Timeline -->
-            <?php if (!empty($activityTimeline)) : ?>
+                <?php if (!empty($activityTimeline)) : ?>
             <details class="mb-3">
                 <summary class="btn btn-outline-secondary btn-sm">
                     Activity Timeline (<?= count($activityTimeline) ?> recent)
@@ -1775,7 +1791,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </div>
                 </div>
             </details>
-            <?php endif; ?>
+                <?php endif; ?>
             <?php endif; ?>
             <?php // end of changes tab ?>
 
