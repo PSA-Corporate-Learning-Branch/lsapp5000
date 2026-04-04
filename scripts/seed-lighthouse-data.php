@@ -2,17 +2,19 @@
 <?php
 
 /**
- * Seed Database for Lighthouse Accessibility Testing
+ * Seed Database for Lighthouse/Axe/Screenshot Testing
  *
- * Creates a fresh database with sample data for CI accessibility audits.
- * Used by GitHub Actions workflows.
+ * Creates a fresh database with realistic fake data for CI accessibility
+ * audits and screenshot captures. No PII — all names and details are fictional.
+ *
+ * Used by GitHub Actions workflows and local screenshot generation.
  */
 
 if (php_sapi_name() !== 'cli') {
     die('CLI only');
 }
 
-echo "Seeding database for Lighthouse accessibility testing...\n";
+echo "Seeding database for testing...\n";
 echo str_repeat('=', 60) . "\n\n";
 
 // Set up paths
@@ -28,7 +30,7 @@ if (!is_dir($storageDir)) {
 }
 
 // Create subdirectories
-foreach (['sync', 'sync/logs', 'uploads', 'uploads/course-changes'] as $subdir) {
+foreach (['sync', 'sync/logs', 'uploads', 'uploads/course-changes', 'cache/github'] as $subdir) {
     $path = $storageDir . '/' . $subdir;
     if (!is_dir($path)) {
         mkdir($path, 0755, true);
@@ -96,140 +98,317 @@ $db->exec($schema);
 echo "Database schema applied\n\n";
 
 // =============================================================================
-// Seed Test Data
+// Seed Realistic Fake Data
 // =============================================================================
 
 echo "Seeding test data...\n";
 $now = time();
 
-// Create test user (for authentication)
-$db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Super, role_level)
-    VALUES ('lighthouse-user', 'Admin', 'Lighthouse Test User', 'lighthouse@example.gov.bc.ca', 'Active', '1', 2)");
-echo "  Created lighthouse-user in people table\n";
+// Helper: generate a course ID in the ELM format
+function elmId(): string
+{
+    return date('YmdHis') . rand(100, 999);
+}
 
-// Create additional people for course assignments
-$db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Title, Pronouns, Super)
-    VALUES ('jsmith', 'Instructor', 'Jane Smith', 'jane.smith@example.gov.bc.ca', 'Active', 'Senior Facilitator', 'she/her', '1')");
-$db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Title)
-    VALUES ('mjohnson', 'Developer', 'Mike Johnson', 'mike.johnson@example.gov.bc.ca', 'Active', 'Learning Designer')");
-echo "  Created sample people records\n";
+$db->beginTransaction();
 
-// Create venues
-$db->exec("INSERT INTO venues (VenueID, VenueName, ContactName, BusinessPhone, Address, City, StateProvince, ZIPPostal, email, Active, Region)
-    VALUES (1, 'Victoria Conference Centre', 'John Doe', '250-555-0100', '720 Douglas St', 'Victoria', 'BC', 'V8W 3M7', 'bookings@vcc.example.com', 'Yes', 'Vancouver Island')");
-$db->exec("INSERT INTO venues (VenueID, VenueName, ContactName, BusinessPhone, Address, City, StateProvince, ZIPPostal, email, Active, Region)
-    VALUES (2, 'Vancouver Learning Hub', 'Sarah Lee', '604-555-0200', '999 Canada Pl', 'Vancouver', 'BC', 'V6C 3T4', 'venue@vlh.example.com', 'Yes', 'Lower Mainland')");
-echo "  Created sample venues\n";
+// -------------------------------------------------------------------------
+// People — 30 fictional staff across all teams
+// -------------------------------------------------------------------------
+$people = [
+    // Operations & Technology
+    ['jmoreau',  'Operations',     'Jordan Moreau',      'jordan.moreau@example.gov.bc.ca',      'Full Stack Developer',                   null,             'Active', 2, 'she/her'],
+    ['tkessler', 'Operations',     'Taylor Kessler',     'taylor.kessler@example.gov.bc.ca',     'Systems Administrator',                  null,             'Active', 1, 'they/them'],
+    ['rpatel',   'Operations',     'Ravi Patel',         'ravi.patel@example.gov.bc.ca',         'Web Developer',                          null,             'Active', 0, 'he/him'],
+    ['nwong',    'Operations',     'Nina Wong',          'nina.wong@example.gov.bc.ca',          'Director, Ops & Technology',              'Director',       'Active', 1, 'she/her'],
 
-// Create partners
-$db->exec("INSERT INTO partners (id, name, slug, description, link)
-    VALUES (1, 'BC Public Service Agency', 'bcpsa', 'The BC Public Service Agency provides corporate human resources services.', 'https://www2.gov.bc.ca/gov/content/careers-myhr/about-the-bc-public-service/bc-public-service-agency')");
-$db->exec("INSERT INTO partners (id, name, slug, description, link)
-    VALUES (2, 'Office of the Human Rights Commissioner', 'ohrc', 'Independent human rights body for British Columbia.', 'https://bchumanrights.ca')");
-echo "  Created sample partners\n";
+    // Corp Learning All Employees
+    ['clampard', 'Employees',      'Colette Lampard',    'colette.lampard@example.gov.bc.ca',    'Director, Corporate Learning',           'Executive Director', 'Active', 2, 'she/her'],
+    ['mredmond', 'Employees',      'Marcus Redmond',     'marcus.redmond@example.gov.bc.ca',     'Corporate Learning Specialist',          null,             'Active', 0, 'he/him'],
+    ['agraham',  'Employees',      'Anika Graham',       'anika.graham@example.gov.bc.ca',       'Corporate Learning Specialist',          null,             'Active', 0, 'she/her'],
+    ['snavarro', 'Employees',      'Sofia Navarro',      'sofia.navarro@example.gov.bc.ca',      'Program Coordinator',                    null,             'Active', 0, 'she/her'],
+    ['bfischer', 'Employees',      'Ben Fischer',        'ben.fischer@example.gov.bc.ca',        'Director, All Employees',                'Director',       'Active', 1, 'he/him'],
 
-// Create platforms
-$db->exec("INSERT INTO platforms (id, name, description, link)
-    VALUES ('moodle', 'Moodle LMS', 'Open-source learning management system', 'https://moodle.example.gov.bc.ca')");
-$db->exec("INSERT INTO platforms (id, name, description, link)
-    VALUES ('elm', 'Enterprise Learning Management', 'Corporate learning platform', 'https://learning.gov.bc.ca')");
-echo "  Created sample platforms\n";
+    // People Leaders
+    ['lchandra', 'Leaders',        'Lakshmi Chandra',    'lakshmi.chandra@example.gov.bc.ca',    'Director, People Leaders',               'Director',       'Active', 1, 'she/her'],
+    ['dtheriault','Leaders',       'Danielle Theriault', 'danielle.theriault@example.gov.bc.ca', 'Senior Learning Designer',               null,             'Active', 0, 'she/her'],
+    ['obenoit',  'Leaders',        'Olivier Benoit',     'olivier.benoit@example.gov.bc.ca',     'Learning Consultant',                    null,             'Active', 0, 'he/him'],
 
-// Create courses
-$db->exec("INSERT INTO courses (CourseID, Status, CourseName, CourseShort, CourseDescription, CourseAbstract, Featured, topic_id, audience_id, delivery_method_id, LearningHubPartner, MinEnroll, MaxEnroll)
-    VALUES ('COURSE001', 'Active', 'Introduction to Public Service', 'Intro PS', 'A comprehensive introduction to working in the BC Public Service, covering ethics, values, and workplace expectations.', 'Learn the fundamentals of public service work.', 'Yes', 1, 1, 3, 1, 10, 30)");
-$db->exec("INSERT INTO courses (CourseID, Status, CourseName, CourseShort, CourseDescription, Featured, topic_id, audience_id, delivery_method_id, MinEnroll, MaxEnroll)
-    VALUES ('COURSE002', 'Active', 'Leadership Essentials', 'Lead Essentials', 'Core leadership skills for new and aspiring people leaders in the public service.', 'No', 13, 4, 3, 8, 25)");
-$db->exec("INSERT INTO courses (CourseID, Status, CourseName, CourseShort, CourseDescription, Featured, topic_id, audience_id, delivery_method_id, MinEnroll, MaxEnroll)
-    VALUES ('COURSE003', 'Active', 'Indigenous Cultural Safety', 'ICS', 'Building cultural safety and humility in the workplace through understanding of Indigenous history and perspectives.', 'Yes', 10, 1, 1, 12, 35)");
-// Open Access test course (for axe/lighthouse audit of /openaccess/ pages)
-$db->exec("INSERT INTO courses (CourseID, Status, CourseName, CourseShort, CourseDescription, OpenAccessOptin, topic_id, audience_id, delivery_method_id, MinEnroll, MaxEnroll)
-    VALUES ('OA-TEST', 'Active', 'Open Access Test Course', 'Test OA', 'A test course for Open Access accessibility auditing.', 'Yes', 1, 1, 1, 5, 30)");
-echo "  Created sample courses\n";
+    // Coaching
+    ['kfairley', 'Coaching',       'Karen Fairley',      'karen.fairley@example.gov.bc.ca',      'Executive Coach',                        null,             'Active', 0, 'she/her'],
+    ['jmcintyre','Coaching',       'James McIntyre',     'james.mcintyre@example.gov.bc.ca',     'Leadership Coach',                       null,             'Active', 0, 'he/him'],
 
-// Open Access code (for /openaccess/ page to authenticate against)
+    // Leadership Development
+    ['pnguyen',  'LeadershipDev',  'Priya Nguyen',       'priya.nguyen@example.gov.bc.ca',       'Leadership Development Advisor',         null,             'Active', 0, 'she/her'],
+    ['aturner',  'LeadershipDev',  'Alex Turner',        'alex.turner@example.gov.bc.ca',        'Program Manager',                        null,             'Active', 0, 'they/them'],
+
+    // Governance
+    ['hmarshall','Governance',     'Hannah Marshall',    'hannah.marshall@example.gov.bc.ca',    'Director, Governance & Evaluation',      'Director',       'Active', 1, 'she/her'],
+    ['cdelgado', 'Governance',     'Carlos Delgado',     'carlos.delgado@example.gov.bc.ca',     'Evaluation Analyst',                     null,             'Active', 0, 'he/him'],
+    ['ewinters', 'Governance',     'Emma Winters',       'emma.winters@example.gov.bc.ca',       'Planning Officer',                       null,             'Active', 0, 'she/her'],
+
+    // Inactive
+    ['roldham',  'Operations',     'Rachel Oldham',      'rachel.oldham@example.gov.bc.ca',      'Former Web Developer',                   null,             'Inactive', 0, null],
+    ['tforbes',  'Employees',      'Trent Forbes',       'trent.forbes@example.gov.bc.ca',       'Former Coordinator',                     null,             'Inactive', 0, null],
+
+    // External / contractors
+    ['jcarter',  'External',       'Jesse Carter',       'jesse.carter@example.com',             'LMS Consultant',                         null,             'Active', 0, null],
+
+    // Facilitators (various teams)
+    ['mhoskins', 'Leaders',        'Morgan Hoskins',     'morgan.hoskins@example.gov.bc.ca',     'Senior Facilitator',                     null,             'Active', 0, 'she/her'],
+    ['abrown',   'Employees',      'Avery Brown',        'avery.brown@example.gov.bc.ca',        'Facilitator',                            null,             'Active', 0, 'they/them'],
+    ['lcooper',  'Leaders',        'Liam Cooper',        'liam.cooper@example.gov.bc.ca',        'Facilitator',                            null,             'Active', 0, 'he/him'],
+
+    // Lighthouse test user (for auth)
+    ['lighthouse-user', 'Operations', 'Lighthouse Test User', 'lighthouse@example.gov.bc.ca',    'Test Account',                           null,             'Active', 2, null],
+];
+
+$insertPerson = $db->prepare("
+    INSERT INTO people (IDIR, Role, Name, Email, Title, Director, Status, role_level, Pronouns)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+");
+foreach ($people as $p) {
+    $insertPerson->execute($p);
+}
+echo "  Created " . count($people) . " people\n";
+
+// -------------------------------------------------------------------------
+// Venues
+// -------------------------------------------------------------------------
+$venues = [
+    [1, 'Victoria Conference Centre',   'Maria Chen',     '250-555-0100', '720 Douglas St',   'Victoria',  'BC', 'V8W 3M7', 'bookings@vcc.example.com',   'Yes', 'Vancouver Island'],
+    [2, 'Vancouver Learning Centre',    'David Park',     '604-555-0200', '999 Canada Pl',    'Vancouver', 'BC', 'V6C 3T4', 'venue@vlc.example.com',      'Yes', 'Lower Mainland'],
+    [3, 'Kamloops Training Room',       'Sarah Mitchell', '250-555-0300', '300 Columbia St',  'Kamloops',  'BC', 'V2C 6L1', 'training@kt.example.com',    'Yes', 'Interior'],
+    [4, 'Nanaimo Provincial Building',  'Tom Larose',     '250-555-0400', '6475 Metral Dr',   'Nanaimo',   'BC', 'V9T 2L9', 'rooms@npb.example.com',      'Yes', 'Vancouver Island'],
+];
+$insertVenue = $db->prepare("INSERT INTO venues (VenueID, VenueName, ContactName, BusinessPhone, Address, City, StateProvince, ZIPPostal, email, Active, Region) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
+foreach ($venues as $v) {
+    $insertVenue->execute($v);
+}
+echo "  Created " . count($venues) . " venues\n";
+
+// -------------------------------------------------------------------------
+// Partners
+// -------------------------------------------------------------------------
+$partners = [
+    [1, 'PSA Corporate Learning Branch', 'psa-clb',   'Corporate learning and development services for the BC Public Service.'],
+    [2, 'House of Indigenous Learning',  'hoil',      'Indigenous-led learning programs for cultural safety and reconciliation.'],
+    [3, 'Digital Government',            'dg',        'Digital skills and tools training for government employees.'],
+    [4, 'Gender Equity Office',          'geo',       'Gender equity, diversity, and inclusion programs.'],
+    [5, 'Lean BC',                       'lean-bc',   'Lean management and continuous improvement training.'],
+    [6, 'Labour Relations',              'lr',        'Labour relations and collective agreement training.'],
+    [7, 'Workplace Health and Safety',   'whs',       'Occupational health and safety training programs.'],
+    [8, 'Service BC',                    'sbc',       'Customer service and front-line skills development.'],
+];
+$insertPartner = $db->prepare("INSERT INTO partners (id, name, slug, description) VALUES (?,?,?,?)");
+foreach ($partners as $p) {
+    $insertPartner->execute($p);
+}
+echo "  Created " . count($partners) . " partners\n";
+
+// -------------------------------------------------------------------------
+// Development Partners
+// -------------------------------------------------------------------------
+$db->exec("INSERT INTO development_partners (id, status, type, name, description, url, contact_name, contact_email)
+    VALUES (1, 'active', 'development', 'Toastmasters International', 'Public speaking and leadership development.', 'https://www.toastmasters.org', 'Regional Rep', 'region@toastmasters.example.com')");
+$db->exec("INSERT INTO development_partners (id, status, type, name, description, url, contact_name, contact_email)
+    VALUES (2, 'active', 'development', 'SDPR - Equity and Belonging', 'Social development and poverty reduction equity programs.', 'https://www2.gov.bc.ca/gov/content/governments/organizational-structure/ministries-organizations/ministries/social-development-poverty-reduction', 'Program Lead', 'equity@sdpr.example.gov.bc.ca')");
+echo "  Created 2 development partners\n";
+
+// -------------------------------------------------------------------------
+// Courses — 20 realistic courses
+// -------------------------------------------------------------------------
+$courses = [
+    // topic_id: 1=Being a PS Employee, 2=Communication, 3=EDI, 4=Ethics, 5=Finance, 6=Health/Safety,
+    //           8=HR Mgmt, 9=IT/Digital, 10=Indigenous, 11=Info Mgmt, 12=Innovation, 13=Leadership,
+    //           14=Policy, 15=Procurement, 16=Project Mgmt, 17=Respectful Workplaces
+    // audience_id: 1=All Employees, 2=Executive, 4=People Leaders, 6=Senior Leaders
+    // delivery_method_id: 1=Blended, 3=Classroom, 4=Curated Pathway, 5=Webinar, 6=eLearning
+    ['FCON',          'Active',    'Fierce Conversations',                                             'FCON',           'Classroom',  2,  4, 3, 'PSA Learning System',  1, 'A culture of higher performing teams of trusted feedback.', 10, 25, 'Yes'],
+    ['ISW',           'Active',    'Instructional Skills Workshop',                                    'ISW',            'Classroom',  2,  1, 3, 'PSA Learning System',  1, 'Intensive facilitation skills development program.',         8,  16, 'Yes'],
+    ['DEI-FOUND',     'Active',    'Diversity and Inclusion: Foundations for Executive and Senior Leaders', 'DEI Foundations', 'Webinar', 3, 6, 5, 'PSA Learning System', 1, 'Building inclusive leadership at the executive level.',     12, 35, 'Yes'],
+    ['DEI-ESS',       'Active',    'Diversity and Inclusion Essentials',                               'DEI Essentials', 'eLearning',  3,  1, 6, 'PSA Learning System',  1, 'Foundation course on diversity and inclusion for all staff.', 0, 0, 'Yes'],
+    ['AR-PATHWAY',    'Active',    'Anti-Racism in BCPS Pathway',                                     'ARPathway',      'Curated Pathway', 3, 1, 4, 'PSA Learning Curator', 1, 'Self-paced anti-racism learning pathway.', 0, 0, 'No'],
+    ['LEAN-TEAM',     'Active',    'Lean Daily Management - My Team',                                 'Lean Team',      'Classroom',  12, 4, 3, 'PSA Learning System',  5, 'Applying lean principles at the team level.',               10, 20, 'No'],
+    ['LEAN-ORG',      'Active',    'Lean Daily Management - My Organization',                         'Lean Org',       'Blended',    12, 6, 1, 'PSA Learning System',  5, 'Strategic lean management for senior leaders.',              8, 15, 'No'],
+    ['HOIL-COHORT',   'Active',    'House of Indigenous Learning - Cohort Information Sessions',       'HoIL Cohort',    'Webinar',   10,  1, 5, 'PSA Learning System',  2, 'Orientation sessions for Indigenous learning cohorts.',     15, 40, 'Yes'],
+    ['PM-200',        'Active',    'PM 200: Applied Project Management',                              'PM 200',         'Classroom', 16,  1, 3, 'PSA Learning System',  1, 'Applied project management skills for practitioners.',       12, 24, 'No'],
+    ['EI-HEALTH',     'Active',    'Health and Well-Being: Emotional Intelligence',                   'EI Health',      'Webinar',    6,  1, 5, 'PSA Learning System',  7, 'Building emotional intelligence for workplace wellness.',   15, 30, 'No'],
+    ['RETIRE-TRANS',  'Active',    'Successful Transition to Retirement',                             'Retire',         'Classroom',  6,  1, 3, 'PSA Learning System',  1, 'Planning for a successful transition to retirement.',       10, 25, 'No'],
+    ['PECSF-101',     'Active',    'PECSF 101 - Did You Know? Canvasser Training',                   'PECSF 101',      'Webinar',    1,  1, 5, 'PSA Learning System',  1, 'Volunteer canvasser training for PECSF campaigns.',         10, 50, 'No'],
+    ['IM-117',        'Active',    'IM 117 Information Management',                                   'IM 117',         'eLearning', 11,  1, 6, 'PSA Learning System',  1, 'Managing government information, privacy, access.',          0,  0, 'No'],
+    ['COACH-INTRO',   'Active',    'Introduction to Coaching in the Public Service',                  'Coaching Intro', 'Blended',   13,  4, 1, 'PSA Learning System',  1, 'Foundational coaching skills for people leaders.',          10, 20, 'No'],
+    ['DIGITAL-101',   'Active',    'Digital Foundations for Government',                              'Digital 101',    'eLearning',  9,  1, 6, 'PSA Learning System',  3, 'Core digital literacy for public service employees.',        0,  0, 'No'],
+    ['RESPECTFUL-WP', 'Active',    'Building Respectful Workplaces',                                  'Respectful WP',  'Webinar',   17,  1, 5, 'PSA Learning System',  1, 'Creating and maintaining respectful workplace environments.', 15, 35, 'Yes'],
+    ['ETHICS-101',    'Active',    'Ethics and Standards of Conduct',                                 'Ethics 101',     'eLearning',  4,  1, 6, 'PSA Learning System',  1, 'Understanding the Standards of Conduct for the BCPS.',       0,  0, 'No'],
+    ['WELCOME-BCPS',  'Active',    'Welcome to the BC Public Service Webinar',                        'Welcome BCPS',   'Webinar',    1,  1, 5, 'PSA Learning System',  1, 'Orientation for new BC Public Service employees.',          20, 100, 'Yes'],
+    ['OA-TEST',       'Active',    'Open Access Test Course',                                         'Test OA',        'eLearning',  1,  1, 6, 'PSA Learning System',  1, 'Open access course for testing.', 5, 30, 'No'],
+    ['REQ-COURSE',    'Requested', 'Procurement Best Practices',                                     'Proc Best',      'Classroom', 15,  1, 3, 'PSA Learning System',  1, 'Best practices in procurement and contracting.', 10, 25, 'No'],
+];
+
+$insertCourse = $db->prepare("
+    INSERT INTO courses (CourseID, Status, CourseName, CourseShort, Method, topic_id, audience_id, delivery_method_id, Platform, LearningHubPartner, CourseDescription, MinEnroll, MaxEnroll, Featured)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+");
+foreach ($courses as $c) {
+    $insertCourse->execute($c);
+}
+// Mark OA-TEST for open access
+$db->exec("UPDATE courses SET OpenAccessOptin = 'Yes' WHERE CourseID = 'OA-TEST'");
+$db->exec("UPDATE courses SET RequestedBy = 'lighthouse-user' WHERE CourseID = 'REQ-COURSE'");
+echo "  Created " . count($courses) . " courses\n";
+
+// Open Access code
 $db->exec("INSERT INTO app_settings (key, value) VALUES ('open_access_code', 'testcode')");
 $db->exec("INSERT INTO app_settings (key, value) VALUES ('open_access_code_created', '2025-01-01 00:00:00')");
 $db->exec("INSERT INTO app_settings (key, value) VALUES ('open_access_code_created_by', 'lighthouse-user')");
 $db->exec("INSERT INTO app_settings (key, value) VALUES ('open_access_code_history', '[]')");
-echo "  Seeded open access code in app_settings\n";
 
-// Create classes (upcoming)
+// -------------------------------------------------------------------------
+// Course team assignments
+// -------------------------------------------------------------------------
+$teamAssignments = [
+    ['FCON',         'Course Steward',       'mredmond',  '2024-11-07'],
+    ['FCON',         'Course Steward',       'jmoreau',   '2024-04-09'], // previous
+    ['FCON',         'Developer',            'bfischer',  '2024-04-09'],
+    ['ISW',          'Course Steward',       'agraham',   '2024-06-15'],
+    ['ISW',          'Developer',            'rpatel',    '2024-06-15'],
+    ['DEI-FOUND',    'Course Steward',       'bfischer',  '2024-04-09'],
+    ['DEI-FOUND',    'Developer',            'jmoreau',   '2024-04-09'],
+    ['DEI-ESS',      'Course Steward',       'bfischer',  '2024-04-09'],
+    ['HOIL-COHORT',  'Course Steward',       'snavarro',  '2024-08-01'],
+    ['HOIL-COHORT',  'Developer',            'rpatel',    '2024-08-01'],
+    ['LEAN-TEAM',    'Course Steward',       'ewinters',  '2024-05-01'],
+    ['LEAN-ORG',     'Course Steward',       'ewinters',  '2024-05-01'],
+    ['PM-200',       'Course Steward',       'bfischer',  '2024-04-09'],
+    ['EI-HEALTH',    'Course Steward',       'snavarro',  '2024-07-01'],
+    ['WELCOME-BCPS', 'Course Steward',       'agraham',   '2024-11-01'],
+    ['WELCOME-BCPS', 'Developer',            'jmoreau',   '2024-11-01'],
+    ['RESPECTFUL-WP','Course Steward',       'mredmond',  '2024-09-01'],
+    ['RESPECTFUL-WP','Developer',            'rpatel',    '2024-09-01'],
+    ['COACH-INTRO',  'Course Steward',       'kfairley',  '2024-10-01'],
+    ['DIGITAL-101',  'Course Steward',       'tkessler',  '2024-03-01'],
+    ['DIGITAL-101',  'Developer',            'jmoreau',   '2024-03-01'],
+];
+$insertTeam = $db->prepare("INSERT INTO courses_people (CourseID, Role, IDIR, Date) VALUES (?,?,?,?)");
+foreach ($teamAssignments as $t) {
+    $insertTeam->execute($t);
+}
+echo "  Created " . count($teamAssignments) . " course team assignments\n";
+
+// Link dev partners
+$db->exec("INSERT INTO courses_development_partners (course_id, development_partner_id) VALUES ('FCON', 1)");
+
+// -------------------------------------------------------------------------
+// Classes — mix of upcoming, past, completed
+// -------------------------------------------------------------------------
 $futureDate1 = date('Y-m-d', strtotime('+14 days'));
 $futureDate2 = date('Y-m-d', strtotime('+21 days'));
 $futureDate3 = date('Y-m-d', strtotime('+30 days'));
-$pastDate = date('Y-m-d', strtotime('-7 days'));
+$futureDate4 = date('Y-m-d', strtotime('+45 days'));
+$pastDate1 = date('Y-m-d', strtotime('-7 days'));
+$pastDate2 = date('Y-m-d', strtotime('-30 days'));
+$pastDate3 = date('Y-m-d', strtotime('-90 days'));
 
-$db->exec("INSERT INTO classes (ClassID, Status, CourseID, CourseName, StartDate, EndDate, VenueID, VenueName, VenueCity, MinEnroll, MaxEnroll, Enrolled, Facilitating)
-    VALUES ('CLASS001', 'Active', 'COURSE001', 'Introduction to Public Service', '$futureDate1', '$futureDate1', 1, 'Victoria Conference Centre', 'Victoria', 10, 30, 15, 'jsmith')");
-$db->exec("INSERT INTO classes (ClassID, Status, CourseID, CourseName, StartDate, EndDate, VenueID, VenueName, VenueCity, MinEnroll, MaxEnroll, Enrolled, Facilitating)
-    VALUES ('CLASS002', 'Active', 'COURSE002', 'Leadership Essentials', '$futureDate2', '$futureDate2', 2, 'Vancouver Learning Hub', 'Vancouver', 8, 25, 20, 'jsmith')");
-$db->exec("INSERT INTO classes (ClassID, Status, CourseID, CourseName, StartDate, EndDate, VenueID, VenueName, VenueCity, MinEnroll, MaxEnroll, Enrolled)
-    VALUES ('CLASS003', 'Active', 'COURSE003', 'Indigenous Cultural Safety', '$futureDate3', '$futureDate3', 1, 'Victoria Conference Centre', 'Victoria', 12, 35, 28)");
-$db->exec("INSERT INTO classes (ClassID, Status, CourseID, CourseName, StartDate, EndDate, VenueID, VenueName, VenueCity, MinEnroll, MaxEnroll, Enrolled)
-    VALUES ('CLASS004', 'Completed', 'COURSE001', 'Introduction to Public Service', '$pastDate', '$pastDate', 2, 'Vancouver Learning Hub', 'Vancouver', 10, 30, 25)");
-echo "  Created sample classes\n";
+$classes = [
+    ['CLS-001', 'Active',    'FCON',        'Fierce Conversations',                     $futureDate1, $futureDate1, 1, 'Victoria Conference Centre',  'Victoria',  10, 25, 18, 'mhoskins'],
+    ['CLS-002', 'Active',    'ISW',         'Instructional Skills Workshop',             $futureDate2, date('Y-m-d', strtotime('+25 days')), 2, 'Vancouver Learning Centre', 'Vancouver', 8, 16, 12, 'mhoskins abrown'],
+    ['CLS-003', 'Active',    'DEI-FOUND',   'Diversity and Inclusion: Foundations',      $futureDate3, $futureDate3, null, null, null, 12, 35, 28, 'lcooper'],
+    ['CLS-004', 'Active',    'WELCOME-BCPS','Welcome to the BC Public Service Webinar', $futureDate4, $futureDate4, null, null, null, 20, 100, 45, 'abrown'],
+    ['CLS-005', 'Closed',    'FCON',        'Fierce Conversations',                     $pastDate1,   $pastDate1,   2, 'Vancouver Learning Centre',   'Vancouver', 10, 25, 22, 'mhoskins'],
+    ['CLS-006', 'Closed',    'PM-200',      'PM 200: Applied Project Management',       $pastDate2,   $pastDate2,   1, 'Victoria Conference Centre',  'Victoria',  12, 24, 20, 'lcooper'],
+    ['CLS-007', 'Closed',    'LEAN-TEAM',   'Lean Daily Management - My Team',          $pastDate3,   $pastDate3,   3, 'Kamloops Training Room',      'Kamloops',  10, 20, 18, 'abrown'],
+    ['CLS-008', 'Active',    'EI-HEALTH',   'Health and Well-Being: Emotional Intelligence', $futureDate2, $futureDate2, null, null, null, 15, 30, 8, ''],
+    ['CLS-009', 'Active',    'RESPECTFUL-WP','Building Respectful Workplaces',          $futureDate3, $futureDate3, null, null, null, 15, 35, 22, 'mhoskins'],
+    ['CLS-010', 'Closed',    'DEI-ESS',     'Diversity and Inclusion Essentials',       $pastDate2,   $pastDate2,   null, null, null, 0, 0, 150, ''],
+];
+$insertClass = $db->prepare("INSERT INTO classes (ClassID, Status, CourseID, CourseName, StartDate, EndDate, VenueID, VenueName, VenueCity, MinEnroll, MaxEnroll, Enrolled, Facilitating) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
+foreach ($classes as $c) {
+    $insertClass->execute($c);
+}
+echo "  Created " . count($classes) . " classes\n";
 
-// Create course-people associations
-$db->exec("INSERT INTO courses_people (CourseID, Role, IDIR, Date)
-    VALUES ('COURSE001', 'Instructor', 'jsmith', '2024-01-15')");
-$db->exec("INSERT INTO courses_people (CourseID, Role, IDIR, Date)
-    VALUES ('COURSE001', 'Developer', 'mjohnson', '2024-01-10')");
-$db->exec("INSERT INTO courses_people (CourseID, Role, IDIR, Date)
-    VALUES ('COURSE002', 'Instructor', 'jsmith', '2024-02-01')");
-echo "  Created course-people associations\n";
-
-// Create change request categories for the wizard
+// -------------------------------------------------------------------------
+// Change request categories and sample requests
+// -------------------------------------------------------------------------
 $db->exec("INSERT INTO courses_changes_categories (category, summary, guidance, active, sort_order) VALUES
-    ('Content Update', 'Updates to existing course content, slides, or materials.', 'Use this category when course content needs to be revised, corrected, or refreshed.', 1, 1),
-    ('New Development', 'Creation of new course materials or modules.', 'Use this for entirely new content that does not yet exist.', 1, 2),
-    ('Technical Issue', 'Bugs, broken links, or platform problems.', 'Use this for issues that prevent learners from accessing or completing a course.', 1, 3)");
-echo "  Created change request categories\n";
+    ('Content Update', 'Updates to existing course content, slides, or materials.', 'Use this category when course content needs to be revised, corrected, or refreshed. Include details about which modules or sections need changes.', 1, 1),
+    ('Close Course', 'Deactivate a course that is no longer offered.', 'Use this when a course should be retired. All future classes will be cancelled.', 1, 2),
+    ('Name Change', 'Update the course title or short name.', 'Provide the current name and the new name. Name changes affect the LearningHUB and ELM.', 1, 3),
+    ('Open Course', 'Reactivate a previously closed course.', 'Use this to bring a course back into active status.', 1, 4),
+    ('Course Info Change', 'Update course metadata (description, audience, prerequisites).', 'Specify which fields need updating and provide the new values.', 1, 5),
+    ('Course Delivery Method Update', 'Change how a course is delivered.', 'Provide the current and proposed delivery methods and the rationale for the change.', 1, 6)");
 
-// Create a change request (static ID for audit scripts)
-$changeId = 'CHG-TEST-001';
+// Sample change requests
 $db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, date_created)
-    VALUES ('$changeId', 'COURSE001', 'Content Update', 'Update module 3 slides to reflect new policy changes from April 2024.', 'Minor', 'In Progress', 'lighthouse-user', $now)");
+    VALUES ('CHG-TEST-001', 'FCON', 'Content Update', 'Update module 3 slides to reflect new policy changes from April 2025. The current content references outdated guidelines.', 'Minor', 'In Progress', 'mredmond', $now)");
+$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, date_created)
+    VALUES ('CHG-TEST-002', 'DEI-FOUND', 'Content Update', 'Add new case studies reflecting recent legislative changes to the Human Rights Code.', 'Moderate', 'Not Started', 'bfischer', $now)");
+$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, date_created, assign_to)
+    VALUES ('CHG-TEST-003', 'LEAN-TEAM', 'Name Change', 'Rename from Lean Daily Management to Lean Leadership Fundamentals to better reflect the broadened scope.', 'Minor', 'In Review', 'ewinters', " . ($now - 86400 * 7) . ", 'hmarshall')");
 
-// Add a comment to the change request
-$db->exec("INSERT INTO courses_changes_comments (changeid, comment, created_by, created_at)
-    VALUES ('$changeId', 'Initial review completed. Waiting for SME feedback.', 'jsmith', $now)");
+// Comments and timeline
+$db->exec("INSERT INTO courses_changes_comments (changeid, comment, created_by, created_at) VALUES ('CHG-TEST-001', 'Initial review completed. Waiting for SME feedback on the updated guidelines.', 'agraham', $now)");
+$db->exec("INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at) VALUES ('CHG-TEST-001', 'progress', 'Not Started', 'In Progress', 'mredmond', $now)");
+echo "  Created change request categories and 3 sample requests\n";
 
-// Add timeline entry
-$db->exec("INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at)
-    VALUES ('$changeId', 'progress', 'Not Started', 'In Progress', 'lighthouse-user', $now)");
-echo "  Created sample change request with comments\n";
+// -------------------------------------------------------------------------
+// Functions
+// -------------------------------------------------------------------------
+$functions = [
+    [1,  'Learning Development and Delivery', 'Curriculum Management',           'Designing and maintaining learning curricula'],
+    [2,  'Learning Development and Delivery', 'Learning Development',            'Creating course content and materials'],
+    [3,  'Learning Development and Delivery', 'Course Facilitation',             'Delivering in-person and virtual training sessions'],
+    [4,  'Learning Development and Delivery', 'Strategy Development',            'Developing learning strategy and implementation plans'],
+    [5,  'Technology Support',                'Learning Technology Plan',         'Planning and evaluating learning technology platforms'],
+    [6,  'Technology Support',                'System Setup, Maintenance, and Governance', 'Maintaining and governing learning systems'],
+    [7,  'Technology Support',                'Development and Authoring',        'Building and maintaining web applications'],
+    [8,  'Strategy and Planning',             'Planning and Priorities',          'Strategic planning and priority alignment'],
+    [9,  'Strategy and Planning',             'Governance',                       'Policy oversight and governance frameworks'],
+    [10, 'Strategy and Planning',             'Consultation Services',            'Internal consulting and advisory services'],
+    [11, 'Learner Journey Management',        'Scheduling',                       'Coordinating class schedules and logistics'],
+    [12, 'Learner Journey Management',        'Learner Support',                  'Supporting learners through their development journey'],
+    [13, 'Learning Centre Operations',        'Project Management',              'Managing learning projects and initiatives'],
+    [14, 'Learning Centre Operations',        'Vendor Management',               'Managing external vendor relationships'],
+    [15, 'Coaching Services Operations',      'Coaching',                         'Providing coaching services to leaders'],
+    [16, 'Corporate Learning Evaluation',     'Analytics and Reporting',          'Learning analytics and outcome reporting'],
+];
+$insertFn = $db->prepare("INSERT INTO functions (id, category, name, description) VALUES (?,?,?,?)");
+foreach ($functions as $f) {
+    $insertFn->execute($f);
+}
 
-// Create development partners
-$db->exec("INSERT INTO development_partners (id, status, type, name, description, url, contact_name, contact_email)
-    VALUES (1, 'active', 'development', 'Test Development Partner', 'A sample development partner for accessibility testing.', 'https://example.gov.bc.ca', 'Pat Taylor', 'pat.taylor@example.gov.bc.ca')");
-$db->exec("INSERT INTO courses_development_partners (course_id, development_partner_id)
-    VALUES ('COURSE001', 1)");
-echo "  Created sample development partner\n";
+// Assign people to functions
+$fnAssignments = [
+    [3, 'mhoskins'], [3, 'abrown'], [3, 'lcooper'],
+    [7, 'jmoreau'], [7, 'rpatel'],
+    [6, 'tkessler'],
+    [1, 'dtheriault'], [2, 'dtheriault'],
+    [4, 'obenoit'],
+    [8, 'hmarshall'], [9, 'hmarshall'],
+    [10, 'ewinters'],
+    [11, 'snavarro'], [12, 'snavarro'],
+    [13, 'aturner'],
+    [15, 'kfairley'], [15, 'jmcintyre'],
+    [16, 'cdelgado'],
+];
+$insertFnPeople = $db->prepare("INSERT INTO functions_people (function_id, person_id) VALUES (?,?)");
+foreach ($fnAssignments as $fa) {
+    $insertFnPeople->execute($fa);
+}
+echo "  Created " . count($functions) . " functions with " . count($fnAssignments) . " assignments\n";
 
-// Create functions for the functional map
-$db->exec("INSERT INTO functions (id, category, name, description)
-    VALUES (1, 'Facilitation', 'Course Delivery', 'Deliver in-person and virtual training sessions')");
-$db->exec("INSERT INTO functions_people (function_id, person_id)
-    VALUES (1, 'jsmith')");
-echo "  Created sample function\n";
-
-// Add a team member (people.Role must match teams.id)
-$db->exec("INSERT INTO people (IDIR, Role, Name, Email, Status, Title, Director)
-    VALUES ('teamlead', 'Operations', 'Team Lead User', 'teamlead@example.gov.bc.ca', 'Active', 'Operations Lead', '1')");
-echo "  Created team member for teams page\n";
-
-// Create a requested course
-$db->exec("INSERT INTO courses (CourseID, Status, CourseName, CourseShort, CourseDescription, Featured, RequestedBy)
-    VALUES ('COURSE-REQ1', 'Requested', 'Requested Test Course', 'Req Test', 'A course request for accessibility testing.', 'No', 'lighthouse-user')");
-echo "  Created sample requested course\n";
-
+// -------------------------------------------------------------------------
 // Rebuild FTS index
-echo "\nRebuilding full-text search index...\n";
+// -------------------------------------------------------------------------
 $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('rebuild')");
 echo "  FTS index rebuilt\n";
 
-// Create content inventory database with sample data
+$db->commit();
+
+// =========================================================================
+// Content Inventory Database
+// =========================================================================
 echo "\nCreating content inventory database...\n";
 $liDbFile = $storageDir . '/content_inventory.db';
 if (file_exists($liDbFile)) {
@@ -241,86 +420,50 @@ $liDb->exec('PRAGMA journal_mode = WAL');
 $liDb->exec('PRAGMA foreign_keys = ON');
 
 $liDb->exec("CREATE TABLE IF NOT EXISTS files (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    full_path TEXT NOT NULL UNIQUE,
-    directory TEXT NOT NULL,
-    name TEXT NOT NULL,
-    extension TEXT,
-    size_bytes INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT,
-    modified_at TEXT,
-    accessed_at TEXT,
-    root_folder TEXT,
-    depth INTEGER NOT NULL DEFAULT 0,
-    is_junk INTEGER NOT NULL DEFAULT 0,
-    is_dead_tech INTEGER NOT NULL DEFAULT 0,
-    queue_status TEXT,
+    id INTEGER PRIMARY KEY AUTOINCREMENT, full_path TEXT NOT NULL UNIQUE, directory TEXT NOT NULL,
+    name TEXT NOT NULL, extension TEXT, size_bytes INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT, modified_at TEXT, accessed_at TEXT, root_folder TEXT,
+    depth INTEGER NOT NULL DEFAULT 0, is_junk INTEGER NOT NULL DEFAULT 0,
+    is_dead_tech INTEGER NOT NULL DEFAULT 0, queue_status TEXT,
     first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
     last_scanned_at TEXT NOT NULL DEFAULT (datetime('now')),
-    source TEXT NOT NULL DEFAULT 'learning'
-)");
+    source TEXT NOT NULL DEFAULT 'learning')");
 $liDb->exec("CREATE TABLE IF NOT EXISTS scan_runs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    started_at TEXT NOT NULL,
-    completed_at TEXT,
-    scan_type TEXT NOT NULL DEFAULT 'incremental',
-    files_scanned INTEGER DEFAULT 0,
-    files_added INTEGER DEFAULT 0,
-    files_updated INTEGER DEFAULT 0,
-    files_removed INTEGER DEFAULT 0,
-    total_files INTEGER DEFAULT 0,
-    total_size_bytes INTEGER DEFAULT 0,
-    status TEXT NOT NULL DEFAULT 'running',
-    error_message TEXT,
-    scan_root TEXT,
-    source TEXT NOT NULL DEFAULT 'learning'
-)");
-$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_extension (
-    extension TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (extension, source)
-)");
-$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_folder (
-    root_folder TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (root_folder, source)
-)");
-$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_modified_year (
-    modified_year TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (modified_year, source)
-)");
-$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_accessed_year (
-    accessed_year TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (accessed_year, source)
-)");
+    id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT NOT NULL, completed_at TEXT,
+    scan_type TEXT NOT NULL DEFAULT 'incremental', files_scanned INTEGER DEFAULT 0,
+    files_added INTEGER DEFAULT 0, files_updated INTEGER DEFAULT 0, files_removed INTEGER DEFAULT 0,
+    total_files INTEGER DEFAULT 0, total_size_bytes INTEGER DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'running', error_message TEXT, scan_root TEXT,
+    source TEXT NOT NULL DEFAULT 'learning')");
+$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_extension (extension TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (extension, source))");
+$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_folder (root_folder TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (root_folder, source))");
+$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_modified_year (modified_year TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (modified_year, source))");
+$liDb->exec("CREATE TABLE IF NOT EXISTS summary_by_accessed_year (accessed_year TEXT NOT NULL, file_count INTEGER NOT NULL, total_size_bytes INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'learning', PRIMARY KEY (accessed_year, source))");
 $liDb->exec("CREATE TABLE IF NOT EXISTS deletion_queue (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    file_id INTEGER NOT NULL,
-    original_path TEXT NOT NULL,
-    trash_path TEXT,
-    size_bytes INTEGER NOT NULL DEFAULT 0,
-    status TEXT NOT NULL DEFAULT 'pending'
-        CHECK(status IN ('pending','approved','rejected','completed','failed')),
-    reason TEXT,
-    flagged_by TEXT NOT NULL,
-    flagged_at TEXT NOT NULL DEFAULT (datetime('now')),
-    reviewed_by TEXT,
-    reviewed_at TEXT,
-    completed_at TEXT,
-    error_message TEXT,
-    batch_id TEXT,
-    source TEXT NOT NULL DEFAULT 'learning',
-    FOREIGN KEY (file_id) REFERENCES files(id)
-)");
+    id INTEGER PRIMARY KEY AUTOINCREMENT, file_id INTEGER NOT NULL, original_path TEXT NOT NULL,
+    trash_path TEXT, size_bytes INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','completed','failed')),
+    reason TEXT, flagged_by TEXT NOT NULL, flagged_at TEXT NOT NULL DEFAULT (datetime('now')),
+    reviewed_by TEXT, reviewed_at TEXT, completed_at TEXT, error_message TEXT, batch_id TEXT,
+    source TEXT NOT NULL DEFAULT 'learning', FOREIGN KEY (file_id) REFERENCES files(id))");
 
-// Insert sample files
 $sampleFiles = [
-    ['E:\\Learning\\test-course\\index.html', 'E:\\Learning\\test-course', 'index.html', '.html', 15000, 'test-course', 0, 0],
-    ['E:\\Learning\\test-course\\style.css', 'E:\\Learning\\test-course', 'style.css', '.css', 3000, 'test-course', 0, 0],
-    ['E:\\Learning\\test-course\\video.mp4', 'E:\\Learning\\test-course', 'video.mp4', '.mp4', 50000000, 'test-course', 0, 0],
-    ['E:\\Learning\\old-flash\\course.swf', 'E:\\Learning\\old-flash', 'course.swf', '.swf', 2000000, 'old-flash', 0, 1],
-    ['E:\\Learning\\junk\\Thumbs.db', 'E:\\Learning\\junk', 'Thumbs.db', '.db', 8000, 'junk', 1, 0],
+    ['E:\\Learning\\fierce-conversations\\index.html',   'E:\\Learning\\fierce-conversations', 'index.html',   '.html', 15000,    'fierce-conversations', 0, 0],
+    ['E:\\Learning\\fierce-conversations\\slides.pptx',  'E:\\Learning\\fierce-conversations', 'slides.pptx',  '.pptx', 2500000,  'fierce-conversations', 0, 0],
+    ['E:\\Learning\\fierce-conversations\\video.mp4',    'E:\\Learning\\fierce-conversations', 'video.mp4',    '.mp4',  85000000, 'fierce-conversations', 0, 0],
+    ['E:\\Learning\\dei-essentials\\module1.html',       'E:\\Learning\\dei-essentials',       'module1.html', '.html', 22000,    'dei-essentials',       0, 0],
+    ['E:\\Learning\\dei-essentials\\module2.html',       'E:\\Learning\\dei-essentials',       'module2.html', '.html', 18000,    'dei-essentials',       0, 0],
+    ['E:\\Learning\\old-flash\\legacy-course.swf',       'E:\\Learning\\old-flash',            'legacy-course.swf', '.swf', 3200000, 'old-flash',        0, 1],
+    ['E:\\Learning\\old-flash\\Thumbs.db',               'E:\\Learning\\old-flash',            'Thumbs.db',    '.db',   8000,     'old-flash',            1, 0],
+    ['E:\\Learning\\im-117\\scorm\\imsmanifest.xml',     'E:\\Learning\\im-117\\scorm',        'imsmanifest.xml', '.xml', 4500,   'im-117',               0, 0],
+    ['E:\\Learning\\im-117\\scorm\\content.html',        'E:\\Learning\\im-117\\scorm',        'content.html', '.html', 35000,    'im-117',               0, 0],
+    ['E:\\Learning\\welcome-bcps\\recording.mp4',        'E:\\Learning\\welcome-bcps',         'recording.mp4','.mp4',  120000000,'welcome-bcps',         0, 0],
 ];
-$insertFile = $liDb->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, is_junk, is_dead_tech) VALUES (?, ?, ?, ?, ?, '2024-01-15 10:00:00', '2024-06-20 14:30:00', '2025-01-10 09:00:00', ?, ?, ?)");
+$insertFile = $liDb->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, is_junk, is_dead_tech) VALUES (?, ?, ?, ?, ?, '2023-06-15 10:00:00', '2024-09-20 14:30:00', '2025-01-10 09:00:00', ?, ?, ?)");
 foreach ($sampleFiles as $f) {
     $insertFile->execute($f);
 }
 
-// Build summaries
 $liDb->exec("INSERT INTO summary_by_extension (extension, file_count, total_size_bytes, source)
     SELECT COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes), COALESCE(source, 'learning') FROM files GROUP BY extension, source");
 $liDb->exec("INSERT INTO summary_by_folder (root_folder, file_count, total_size_bytes, source)
@@ -329,23 +472,23 @@ $liDb->exec("INSERT INTO summary_by_modified_year (modified_year, file_count, to
     SELECT substr(modified_at, 1, 4), COUNT(*), SUM(size_bytes), COALESCE(source, 'learning') FROM files GROUP BY substr(modified_at, 1, 4), source");
 $liDb->exec("INSERT INTO summary_by_accessed_year (accessed_year, file_count, total_size_bytes)
     SELECT substr(accessed_at, 1, 4), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(accessed_at, 1, 4)");
-
-// Insert a scan run
 $liDb->exec("INSERT INTO scan_runs (started_at, completed_at, scan_type, files_scanned, files_added, total_files, total_size_bytes, status)
-    VALUES ('2026-03-24 22:00:00', '2026-03-24 22:01:00', 'csv_import', 5, 5, 5, 52026000, 'completed')");
+    VALUES ('2026-03-24 22:00:00', '2026-03-24 22:01:00', 'csv_import', 10, 10, 10, 210802500, 'completed')");
+echo "  Created content inventory DB with " . count($sampleFiles) . " sample files\n";
 
-echo "  Created content inventory DB with 5 sample files\n";
-
+// =========================================================================
+// Summary
+// =========================================================================
 echo "\n" . str_repeat('=', 60) . "\n";
-echo "Lighthouse database seeding complete!\n";
+echo "Database seeding complete!\n";
 echo "Database: $dbFile\n";
 echo "\nTest data includes:\n";
-echo "  - 4 people (including lighthouse-user for auth, team member)\n";
-echo "  - 2 venues\n";
-echo "  - 2 partners + 1 development partner\n";
-echo "  - 2 platforms\n";
-echo "  - 4 courses (3 active + 1 requested)\n";
-echo "  - 4 classes (3 upcoming, 1 past)\n";
-echo "  - 1 change request with comments\n";
-echo "  - 1 function with person assignment\n";
-echo "  - Learning inventory DB with 5 sample files\n";
+echo "  - " . count($people) . " people (across 7 teams, with ED and 4 directors)\n";
+echo "  - " . count($venues) . " venues\n";
+echo "  - " . count($partners) . " partners + 2 development partners\n";
+echo "  - " . count($courses) . " courses (18 active + 1 requested + 1 open access)\n";
+echo "  - " . count($classes) . " classes (4 upcoming, 3 past/closed)\n";
+echo "  - " . count($teamAssignments) . " course team assignments (with history)\n";
+echo "  - 3 change requests with comments and timeline\n";
+echo "  - " . count($functions) . " functions with " . count($fnAssignments) . " assignments\n";
+echo "  - Content inventory DB with " . count($sampleFiles) . " sample files\n";
