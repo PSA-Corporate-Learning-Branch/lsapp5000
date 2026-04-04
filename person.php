@@ -129,18 +129,19 @@ if (isset($_SESSION['settings_message'])) {
 // Can this user edit this profile?
 $canEdit = isAdmin() || getAuthenticatedUser() === $idir;
 
-// Get courses this person is associated with (all assignments including historical)
+// Get courses where this person is the CURRENT role holder (latest date for that course+role)
 $coursesStmt = $db->prepare("
     SELECT c.*, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.CourseID = cp.CourseID
-    WHERE cp.IDIR = ?
-    ORDER BY c.CourseName
+    WHERE cp.IDIR = ? AND c.Status = 'Active'
+    AND cp.Date = (SELECT MAX(cp2.Date) FROM courses_people cp2 WHERE cp2.CourseID = cp.CourseID AND cp2.Role = cp.Role)
+    ORDER BY cp.Role, c.CourseName
 ");
 $coursesStmt->execute([$idir]);
 $courses = $coursesStmt->fetchAll();
 
-// Get only CURRENT role assignments (most recent date per course+role)
+// Get only CURRENT role assignments (this person holds the latest date for that course+role)
 $currentRolesStmt = $db->prepare("
     SELECT c.CourseID, c.CourseName, c.Featured, cp.Role, cp.Date
     FROM courses_people cp
@@ -272,8 +273,15 @@ $requestedClassCount = count($requestedClasses);
 $requestedCourseCount = count($requestedCourses);
 $openChangesCount = count($openChanges);
 
+// Main tab (teams/facilitating/requests)
+$mainTab = $_GET['tab'] ?? 'teams';
+if (!in_array($mainTab, ['teams', 'facilitating', 'requests'])) {
+    $mainTab = 'teams';
+}
+
 $isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['cl_tab']);
-if ($isHtmxRequest) {
+$isMainTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
+if ($isHtmxRequest || $isMainTabHtmx) {
     ob_start();
 } else {
     require_once 'includes/header.php';
@@ -322,7 +330,7 @@ if (!empty($person['Role'])) {
                     $roleGroups[$c['Role']][] = $c;
                 }
                 ?>
-            <h2 class="h6 mb-3">Course Team Roles</h2>
+            <h2 class="h6 mb-2">Course Team Roles</h2>
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <?php foreach ($roleGroups as $role => $roleCourses) :
                     $roleIcon = match ($role) {
@@ -344,78 +352,55 @@ if (!empty($person['Role'])) {
                         default => 'secondary',
                     };
     ?>
-                <div class="bg-<?= $roleColor ?>-subtle text-<?= $roleColor ?>-emphasis rounded-pill px-3 py-2 text-center">
+                <a href="<?= APP_BASE_PATH ?>/course_roles.php?role=<?= urlencode($role) ?>" class="text-decoration-none bg-<?= $roleColor ?>-subtle text-<?= $roleColor ?>-emphasis rounded-pill px-3 py-2 text-center">
                     <i class="bi <?= $roleIcon ?> me-1" aria-hidden="true"></i>
                     <span class="fw-semibold"><?= htmlspecialchars($role) ?></span>
                     <span class="badge bg-<?= $roleColor ?> rounded-pill ms-1"><?= count($roleCourses) ?></span>
-                </div>
+                </a>
                 <?php endforeach; ?>
             </div>
-                <?php foreach ($roleGroups as $role => $roleCourses) :
-                    $roleIcon = match ($role) {
-                        'Course Steward' => 'bi-shield-check',
-                        'Developer' => 'bi-code-slash',
-                        'Facilitator' => 'bi-easel',
-                        'Instructor' => 'bi-mortarboard',
-                        'Subject Matter Expert' => 'bi-lightbulb',
-                        'Program Lead' => 'bi-flag',
-                        default => 'bi-person-badge',
-                    };
-    ?>
-                <div class="mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="small fw-semibold"><i class="bi <?= $roleIcon ?> me-1" aria-hidden="true"></i><?= htmlspecialchars($role) ?></span>
-                        <span class="small text-body-secondary"><?= count($roleCourses) ?></span>
-                    </div>
-                    <ul class="list-unstyled small ms-1">
-                        <?php foreach (array_slice($roleCourses, 0, 5) as $rc) : ?>
-                        <li class="mb-1 text-truncate">
-                            <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($rc['CourseID']) ?>" class="text-decoration-none"><?= htmlspecialchars($rc['CourseName']) ?></a>
-                        </li>
-                        <?php endforeach; ?>
-                        <?php if (count($roleCourses) > 5) : ?>
-                        <li class="text-body-secondary">&hellip; and <?= count($roleCourses) - 5 ?> more</li>
-                        <?php endif; ?>
-                    </ul>
-                </div>
-                <?php endforeach; ?>
-            <hr>
             <?php endif; ?>
 
-            <dl class="small mb-0">
-                <?php if (!empty($person['jobcode_desc'])) : ?>
-                <dt>Classification</dt>
-                <dd><?= htmlspecialchars($person['jobcode_desc']) ?></dd>
-                <?php endif; ?>
-
-                <dt>IDIR</dt>
-                <dd><code><?= htmlspecialchars($person['IDIR']) ?></code></dd>
-
-                <?php if (isAdmin() && !empty($person['GUID'])) : ?>
-                <dt>GUID</dt>
-                <dd><code><?= htmlspecialchars($person['GUID']) ?></code></dd>
-                <?php endif; ?>
-
-                <?php if (!empty($person['last_audited_at'])) : ?>
-                <dt>Last Verified</dt>
-                <dd>
-                    <?= date('M j, Y', strtotime($person['last_audited_at'])) ?>
-                </dd>
-                <?php endif; ?>
-
-                <dt>Last Accessed</dt>
-                <dd>
-                    <?php if (!empty($person['last_accessed_at'])) : ?>
-                        <?= date('M j, Y', strtotime($person['last_accessed_at'])) ?>
-                        <?php if (strtotime($person['last_accessed_at']) < strtotime('-6 months')) : ?>
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
-                        <?php endif; ?>
-                    <?php else : ?>
-                        <span class="text-body-secondary">Never</span>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
+            <table class="table table-sm table-borderless small mb-0">
+                <tbody>
+                    <?php if (!empty($person['jobcode_desc'])) : ?>
+                    <tr>
+                        <th class="text-body-secondary text-nowrap pe-3">Classification</th>
+                        <td><?= htmlspecialchars($person['jobcode_desc']) ?></td>
+                    </tr>
                     <?php endif; ?>
-                </dd>
-            </dl>
+                    <tr>
+                        <th class="text-body-secondary text-nowrap pe-3">IDIR</th>
+                        <td><code><?= htmlspecialchars($person['IDIR']) ?></code></td>
+                    </tr>
+                    <?php if (isAdmin() && !empty($person['GUID'])) : ?>
+                    <tr>
+                        <th class="text-body-secondary text-nowrap pe-3">GUID</th>
+                        <td><code><?= htmlspecialchars($person['GUID']) ?></code></td>
+                    </tr>
+                    <?php endif; ?>
+                    <?php if (!empty($person['last_audited_at'])) : ?>
+                    <tr>
+                        <th class="text-body-secondary text-nowrap pe-3">Last Verified</th>
+                        <td><?= date('M j, Y', strtotime($person['last_audited_at'])) ?></td>
+                    </tr>
+                    <?php endif; ?>
+                    <tr>
+                        <th class="text-body-secondary text-nowrap pe-3">Last Accessed</th>
+                        <td>
+                            <?php if (!empty($person['last_accessed_at'])) : ?>
+                                <?= date('M j, Y', strtotime($person['last_accessed_at'])) ?>
+                                <?php if (strtotime($person['last_accessed_at']) < strtotime('-6 months')) : ?>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
+                                <?php endif; ?>
+                            <?php else : ?>
+                                <span class="text-body-secondary">Never</span>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
 
         </div>
 
@@ -580,72 +565,65 @@ if (!empty($person['Role'])) {
 
                 <!-- Tables Column -->
                 <div class="col-md-8">
-                    <!-- Open Change Requests -->
-                    <?php if (!empty($openChanges)) : ?>
-                    <div class="card mb-4 border-warning-subtle">
-                        <div class="card-header bg-warning-subtle">
-                            <h2 class="h5 mb-0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Open Change Requests (<?= $openChangesCount ?>)</h2>
-                        </div>
-                        <div class="card-body p-0">
-                            <div class="table-responsive">
-                                <table class="table table-hover mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">Course</th>
-                                            <th scope="col">Progress</th>
-                                            <th scope="col">Created</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php foreach ($openChanges as $change) :
-                                            $progressBg = match ($change['progress']) {
-                                                'In Progress' => 'primary',
-                                                'Under Review' => 'info',
-                                                default => 'secondary',
-                                            };
-    ?>
-                                        <tr>
-                                            <td>
-                                                <a href="<?= APP_BASE_PATH ?>/course-changes/view.php?id=<?= urlencode($change['changeid']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($change['CourseName'] ?? $change['courseid']) ?>
-                                                </a>
-                                                <?php if ($change['category']) : ?>
-                                                    <br><span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($change['category']) ?></span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td>
-                                                <span class="badge bg-<?= $progressBg ?>-subtle text-<?= $progressBg ?>-emphasis"><?= htmlspecialchars($change['progress']) ?></span>
-                                                <?php if ($change['urgent']) : ?>
-                                                    <span class="badge bg-danger">Urgent</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td><?= $change['date_created'] ? date('M j, Y', strtotime($change['date_created'])) : '' ?></td>
-                                        </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                    <?php endif; ?>
+                    <?php if ($isMainTabHtmx) {
+                        ob_end_clean();
+                    } ?>
+                    <div id="person-main-tabs">
+                    <ul class="nav nav-tabs mb-3">
+                        <li class="nav-item">
+                            <a class="nav-link <?= $mainTab === 'teams' ? 'active' : '' ?>" <?= $mainTab === 'teams' ? 'aria-current="page"' : '' ?>
+                               href="?id=<?= urlencode($idir) ?>&tab=teams"
+                               hx-get="?id=<?= urlencode($idir) ?>&tab=teams" hx-target="#person-main-tabs" hx-swap="outerHTML" hx-push-url="true">
+                                <i class="bi bi-book me-1" aria-hidden="true"></i>Teams
+                                <?php if ($courseCount > 0) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= $courseCount ?></span><?php endif; ?>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= $mainTab === 'facilitating' ? 'active' : '' ?>" <?= $mainTab === 'facilitating' ? 'aria-current="page"' : '' ?>
+                               href="?id=<?= urlencode($idir) ?>&tab=facilitating"
+                               hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating" hx-target="#person-main-tabs" hx-swap="outerHTML" hx-push-url="true">
+                                <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Facilitating
+                                <?php if ($classCount > 0) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= $classCount ?></span><?php endif; ?>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= $mainTab === 'requests' ? 'active' : '' ?>" <?= $mainTab === 'requests' ? 'aria-current="page"' : '' ?>
+                               href="?id=<?= urlencode($idir) ?>&tab=requests"
+                               hx-get="?id=<?= urlencode($idir) ?>&tab=requests" hx-target="#person-main-tabs" hx-swap="outerHTML" hx-push-url="true">
+                                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Requests
+                                <?php if ($openChangesCount > 0) : ?><span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= $openChangesCount ?></span><?php endif; ?>
+                            </a>
+                        </li>
+                    </ul>
 
-                    <!-- Associated Courses -->
-                    <?php if (!empty($courses)) : ?>
-                    <div class="card mb-4">
+                    <?php if ($mainTab === 'teams') : ?>
+                    <!-- Associated Courses by Role -->
+                        <?php if (!empty($courses)) :
+                            $coursesByRole = [];
+                            foreach ($courses as $c) {
+                                $coursesByRole[$c['Role'] ?: 'Unassigned'][] = $c;
+                            }
+                            ?>
+                            <?php foreach ($coursesByRole as $roleName => $roleCourses) :
+                                $roleIcon = match ($roleName) {
+                                    'Course Steward' => 'bi-shield-check',
+                                    'Developer' => 'bi-code-slash',
+                                    'Facilitator' => 'bi-easel',
+                                    'Instructor' => 'bi-mortarboard',
+                                    'Subject Matter Expert' => 'bi-lightbulb',
+                                    'Program Lead' => 'bi-flag',
+                                    default => 'bi-person-badge',
+                                };
+                                ?>
+                    <div class="card mb-3">
                         <div class="card-header">
-                            <h2 class="h5 mb-0"><i class="bi bi-book" aria-hidden="true"></i> Associated Courses (<?= $courseCount ?>)</h2>
+                            <h2 class="h6 mb-0"><i class="bi <?= $roleIcon ?> me-1" aria-hidden="true"></i> <?= htmlspecialchars($roleName) ?> (<?= count($roleCourses) ?>)</h2>
                         </div>
                         <div class="card-body p-0">
                             <div class="table-responsive">
-                                <table class="table table-hover mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th>Course</th>
-                                            <th>Role</th>
-                                        </tr>
-                                    </thead>
+                                <table class="table table-hover table-sm mb-0">
                                     <tbody>
-                                        <?php foreach ($courses as $course) : ?>
+                                        <?php foreach ($roleCourses as $course) : ?>
                                         <tr>
                                             <td>
                                                 <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
@@ -655,11 +633,6 @@ if (!empty($person['Role'])) {
                                                     <i class="bi bi-star-fill text-warning ms-1" aria-hidden="true"></i>
                                                 <?php endif; ?>
                                             </td>
-                                            <td>
-                                                <?php if ($course['Role']) : ?>
-                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($course['Role']) ?></span>
-                                                <?php endif; ?>
-                                            </td>
                                         </tr>
                                         <?php endforeach; ?>
                                     </tbody>
@@ -667,30 +640,28 @@ if (!empty($person['Role'])) {
                             </div>
                         </div>
                     </div>
+                            <?php endforeach; ?>
+                        <?php else : ?>
+                    <p class="text-body-secondary">No current course team assignments.</p>
+                        <?php endif; ?>
                     <?php endif; ?>
-                </div>
-            </div>
 
-            <!-- Full-width tables below the 50/50 split -->
-
-            <!-- Classes Facilitating -->
-            <?php if ($isHtmxRequest) {
-                ob_end_clean();
-            } ?>
-            <div id="person-classes-tabs">
-            <?php if (!empty($allFacilClasses)) : ?>
-            <div class="mb-4">
-                <h2 class="h5 mb-3"><i class="bi bi-calendar-event" aria-hidden="true"></i> Classes Facilitating (<?= $classCount ?>)</h2>
-
-                <ul class="nav nav-tabs mb-3">
+                    <?php if ($mainTab === 'facilitating') : ?>
+                    <!-- Classes Facilitating -->
+                    <?php if ($isHtmxRequest) {
+                        ob_end_clean();
+                    } ?>
+                    <div id="person-classes-tabs">
+                    <?php if (!empty($allFacilClasses)) : ?>
+                <ul class="nav nav-tabs nav-tabs mb-3">
                     <li class="nav-item">
-                        <a class="nav-link <?= $facilClassTab === 'upcoming' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&cl_tab=upcoming" hx-get="?id=<?= urlencode($idir) ?>&cl_tab=upcoming" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($upcomingClasses) ?>)</a>
+                        <a class="nav-link <?= $facilClassTab === 'upcoming' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=upcoming" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=upcoming" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($upcomingClasses) ?>)</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $facilClassTab === 'past' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&cl_tab=past" hx-get="?id=<?= urlencode($idir) ?>&cl_tab=past" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($pastClasses) ?>)</a>
+                        <a class="nav-link <?= $facilClassTab === 'past' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=past" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=past" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($pastClasses) ?>)</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $facilClassTab === 'calendar' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&cl_tab=calendar" hx-get="?id=<?= urlencode($idir) ?>&cl_tab=calendar" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a>
+                        <a class="nav-link <?= $facilClassTab === 'calendar' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=calendar" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=calendar" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a>
                     </li>
                 </ul>
 
@@ -815,125 +786,170 @@ if (!empty($person['Role'])) {
                     <?php endif; ?>
                 <?php endif; ?>
             </div>
+            <?php else : ?>
+                    <p class="text-body-secondary">No classes to show.</p>
             <?php endif; ?>
             </div><!-- /#person-classes-tabs -->
             <?php if ($isHtmxRequest) {
                 exit;
             } ?>
+                    <?php endif; ?>
 
-            <!-- Classes Requested -->
-            <?php if (!empty($requestedClasses)) : ?>
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h2 class="h5 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Classes Requested (<?= $requestedClassCount ?>)</h2>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Class ID</th>
-                                    <th>Course</th>
-                                    <th>Requested</th>
-                                    <th>Start Date</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($requestedClasses as $class) : ?>
-                                <tr>
-                                    <td>
-                                        <a href="class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none">
-                                            <code><?= htmlspecialchars($class['ClassID']) ?></code>
-                                        </a>
-                                    </td>
-                                    <td><?= htmlspecialchars($class['CourseName'] ?? 'Unknown') ?></td>
-                                    <td>
-                                        <?php if (!empty($class['Requested'])) : ?>
-                                            <?= date('M j, Y', strtotime($class['Requested'])) ?>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <?php if (!empty($class['StartDate'])) : ?>
-                                            <?= date('M j, Y', strtotime($class['StartDate'])) ?>
-                                        <?php else : ?>
-                                            <span class="text-body-secondary">TBD</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <?php
-                                        $statusBg = match ($class['Status'] ?? '') {
-                                            'Confirmed' => 'success',
-                                            'Tentative' => 'warning',
-                                            default => 'secondary',
-                                        };
-    ?>
-                                        <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span>
-                                    </td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
+                    <?php if ($mainTab === 'requests') : ?>
+                    <!-- Open Change Requests -->
+                    <?php if (!empty($openChanges)) : ?>
+                    <div class="card mb-3 border-warning-subtle">
+                        <div class="card-header bg-warning-subtle">
+                            <h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Open Change Requests (<?= $openChangesCount ?>)</h2>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Course</th>
+                                            <th>Progress</th>
+                                            <th>Created</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($openChanges as $change) :
+                                            $progressBg = match ($change['progress']) {
+                                                'In Progress' => 'primary',
+                                                'Under Review' => 'info',
+                                                default => 'secondary',
+                                            };
+                                            ?>
+                                        <tr>
+                                            <td>
+                                                <a href="<?= APP_BASE_PATH ?>/course-changes/view.php?id=<?= urlencode($change['changeid']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($change['CourseName'] ?? $change['courseid']) ?>
+                                                </a>
+                                                <?php if ($change['category']) : ?>
+                                                    <br><span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($change['category']) ?></span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-<?= $progressBg ?>-subtle text-<?= $progressBg ?>-emphasis"><?= htmlspecialchars($change['progress']) ?></span>
+                                                <?php if ($change['urgent']) : ?>
+                                                    <span class="badge bg-danger">Urgent</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= $change['date_created'] ? date('M j, Y', strtotime($change['date_created'])) : '' ?></td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
-                </div>
-            </div>
-            <?php endif; ?>
+                    <?php endif; ?>
 
-            <!-- Courses Requested -->
-            <?php if (!empty($requestedCourses)) : ?>
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h2 class="h5 mb-0"><i class="bi bi-book-half" aria-hidden="true"></i> Courses Requested (<?= $requestedCourseCount ?>)</h2>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Course Name</th>
-                                    <th>Course ID</th>
-                                    <th>Requested</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($requestedCourses as $course) : ?>
-                                <tr>
-                                    <td>
-                                        <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
-                                            <?= htmlspecialchars($course['CourseName']) ?>
-                                        </a>
-                                        <?php if ($course['Featured'] === 'Yes' || $course['Featured'] === '1') : ?>
-                                            <i class="bi bi-star-fill text-warning ms-1" aria-hidden="true"></i>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td><code><?= htmlspecialchars($course['CourseID']) ?></code></td>
-                                    <td>
-                                        <?php if (!empty($course['Requested'])) : ?>
-                                            <?= date('M j, Y', strtotime($course['Requested'])) ?>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <?php
-                                        $statusBg = $course['Status'] === 'Active' ? 'success' : 'secondary';
-                                        ?>
-                                        <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['Status'] ?? 'Unknown') ?></span>
-                                    </td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
+                    <!-- Classes Requested -->
+                    <?php if (!empty($requestedClasses)) : ?>
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h2 class="h6 mb-0"><i class="bi bi-calendar-plus me-1" aria-hidden="true"></i> Classes Requested (<?= $requestedClassCount ?>)</h2>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Course</th>
+                                            <th>Start Date</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($requestedClasses as $class) : ?>
+                                        <tr>
+                                            <td>
+                                                <a href="class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($class['CourseName'] ?? 'Unknown') ?>
+                                                </a>
+                                            </td>
+                                            <td>
+                                                <?php if (!empty($class['StartDate'])) : ?>
+                                                    <?= date('M j, Y', strtotime($class['StartDate'])) ?>
+                                                <?php else : ?>
+                                                    <span class="text-body-secondary">TBD</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <?php
+                                                $statusBg = match ($class['Status'] ?? '') {
+                                                    'Confirmed' => 'success',
+                                                    'Tentative' => 'warning',
+                                                    default => 'secondary',
+                                                };
+                                                ?>
+                                                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span>
+                                            </td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
+                    <?php endif; ?>
+
+                    <!-- Courses Requested -->
+                    <?php if (!empty($requestedCourses)) : ?>
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h2 class="h6 mb-0"><i class="bi bi-book-half me-1" aria-hidden="true"></i> Courses Requested (<?= $requestedCourseCount ?>)</h2>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Course Name</th>
+                                            <th>Requested</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($requestedCourses as $course) : ?>
+                                        <tr>
+                                            <td>
+                                                <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['CourseName']) ?>
+                                                </a>
+                                            </td>
+                                            <td>
+                                                <?php if (!empty($course['Requested'])) : ?>
+                                                    <?= date('M j, Y', strtotime($course['Requested'])) ?>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <?php
+                                                $statusBg = $course['Status'] === 'Active' ? 'success' : 'secondary';
+                                                ?>
+                                                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['Status'] ?? 'Unknown') ?></span>
+                                            </td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+
+                    <?php if (empty($openChanges) && empty($requestedClasses) && empty($requestedCourses)) : ?>
+                    <p class="text-body-secondary">No requests to show.</p>
+                    <?php endif; ?>
+                    <?php endif; ?>
+
+                    </div><!-- /#person-main-tabs -->
+                    <?php if ($isMainTabHtmx) {
+                        exit;
+                    } ?>
                 </div>
             </div>
-            <?php endif; ?>
-
-            <!-- No associations message -->
-            <?php if (empty($courses) && empty($classes) && empty($requestedClasses) && empty($requestedCourses)) : ?>
-            <div class="alert alert-info">
-                <i class="bi bi-info-circle" aria-hidden="true"></i> This person has no course or class associations yet.
-            </div>
-            <?php endif; ?>
         </div>
     </div>
 </div>
