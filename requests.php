@@ -20,11 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     }
 }
 
-// Get active courses for the selector (include Method for JS filtering)
+// Get active PSA Learning System courses for the selector
 $coursesStmt = $db->query("
     SELECT CourseID, CourseName, Method, Platform
     FROM courses
-    WHERE Status = 'Active'
+    WHERE Status = 'Active' AND Platform = 'PSA Learning System'
     ORDER BY CourseName
 ");
 $courses = $coursesStmt->fetchAll();
@@ -108,17 +108,20 @@ include 'includes/header.php';
 
                     var classOfferingMethods = ['Classroom', 'Webinar', 'Blended'];
 
+                    function isPSAPlatform(opt) {
+                        return (opt.getAttribute('data-platform') || '') === 'PSA Learning System';
+                    }
+
                     function isClassOffering(opt) {
+                        if (!isPSAPlatform(opt)) return false;
                         var method = opt.getAttribute('data-method') || '';
-                        var platform = opt.getAttribute('data-platform') || '';
-                        if (platform !== 'PSA Learning System') return false;
                         for (var j = 0; j < classOfferingMethods.length; j++) {
                             if (method && method.indexOf(classOfferingMethods[j]) === 0) return true;
                         }
                         return false;
                     }
 
-                    function rebuildOptions(filterForOfferings) {
+                    function rebuildOptions(filter) {
                         // Remove all except placeholder
                         while (select.options.length > 1) {
                             select.remove(1);
@@ -126,7 +129,7 @@ include 'includes/header.php';
                         select.selectedIndex = 0;
 
                         for (var k = 0; k < allOptions.length; k++) {
-                            if (!filterForOfferings || isClassOffering(allOptions[k])) {
+                            if (!filter || filter(allOptions[k])) {
                                 select.appendChild(allOptions[k].cloneNode(true));
                             }
                         }
@@ -138,9 +141,9 @@ include 'includes/header.php';
                     function onTypeChange() {
                         section.style.display = '';
                         if (newClass.checked) {
-                            rebuildOptions(true);
+                            rebuildOptions(isClassOffering);
                         } else {
-                            rebuildOptions(false);
+                            rebuildOptions(isPSAPlatform);
                         }
                     }
 
