@@ -67,12 +67,18 @@ header('Content-Disposition: attachment; filename="' . $filename . '"');
 
 $out = fopen('php://output', 'w');
 
+// Skip metadata keys already represented as explicit columns
+$skipKeys = ['courseCode', 'classCode'];
+
 // Header row
 $headers = ['Submitted', 'Class Code', 'Course Code'];
 foreach ($questions as $key => $q) {
+    if (in_array($key, $skipKeys)) {
+        continue;
+    }
     $headers[] = $q['label'] ?? $key;
 }
-fputcsv($out, $headers);
+fputcsv($out, $headers, ',', '"', '');
 
 // Data rows
 foreach ($responses as $row) {
@@ -83,13 +89,16 @@ foreach ($responses as $row) {
         csvSafe($row['course_code'] ?? ''),
     ];
     foreach ($questions as $key => $q) {
+        if (in_array($key, $skipKeys)) {
+            continue;
+        }
         $val = $data[$key] ?? '';
         if (is_array($val)) {
             $val = implode(', ', $val);
         }
         $line[] = csvSafe((string)$val);
     }
-    fputcsv($out, $line);
+    fputcsv($out, $line, ',', '"', '');
 }
 
 fclose($out);

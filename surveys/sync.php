@@ -166,7 +166,12 @@ if ($error) {
     $_SESSION['survey_flash'] = ['type' => 'success', 'message' => "Synced. $added new responses ($total total from CHEFS)."];
 }
 
-header("Location: $base/surveys/edit.php?id=$id");
+$returnUrl = trim($_POST['return_url'] ?? '');
+if ($returnUrl && str_starts_with($returnUrl, $base)) {
+    header("Location: $returnUrl");
+} else {
+    header("Location: $base/surveys/edit.php?id=$id");
+}
 exit;
 
 // --- Helper functions ---
