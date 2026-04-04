@@ -141,7 +141,7 @@ function surveysSortLink(string $col, string $label, string $currentSort, string
                                     $courseName = $courseNames[$survey['course_id']] ?? null;
                                     $surveyName = $survey['name'] ?: 'Unnamed Survey';
                                     $displayName = $courseName ?: $surveyName;
-                                ?>
+    ?>
                                 <tr>
                                     <td>
                                         <a href="<?= $base ?>/course.php?id=<?= urlencode($survey['course_id']) ?>&tab=survey" class="text-decoration-none"><?= htmlspecialchars($displayName) ?></a>

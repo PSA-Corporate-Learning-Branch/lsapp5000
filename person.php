@@ -575,7 +575,9 @@ if (!empty($person['Role'])) {
                                href="?id=<?= urlencode($idir) ?>&tab=teams"
                                hx-get="?id=<?= urlencode($idir) ?>&tab=teams" hx-target="#person-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                                 <i class="bi bi-book me-1" aria-hidden="true"></i>Teams
-                                <?php if ($courseCount > 0) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= $courseCount ?></span><?php endif; ?>
+                                <?php if ($courseCount > 0) :
+                                    ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= $courseCount ?></span><?php
+                                endif; ?>
                             </a>
                         </li>
                         <li class="nav-item">
@@ -583,7 +585,9 @@ if (!empty($person['Role'])) {
                                href="?id=<?= urlencode($idir) ?>&tab=facilitating"
                                hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating" hx-target="#person-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                                 <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Facilitating
-                                <?php if ($classCount > 0) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= $classCount ?></span><?php endif; ?>
+                                <?php if ($classCount > 0) :
+                                    ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= $classCount ?></span><?php
+                                endif; ?>
                             </a>
                         </li>
                         <li class="nav-item">
@@ -591,7 +595,9 @@ if (!empty($person['Role'])) {
                                href="?id=<?= urlencode($idir) ?>&tab=requests"
                                hx-get="?id=<?= urlencode($idir) ?>&tab=requests" hx-target="#person-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                                 <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Requests
-                                <?php if ($openChangesCount > 0) : ?><span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= $openChangesCount ?></span><?php endif; ?>
+                                <?php if ($openChangesCount > 0) :
+                                    ?><span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= $openChangesCount ?></span><?php
+                                endif; ?>
                             </a>
                         </li>
                     </ul>
@@ -614,7 +620,7 @@ if (!empty($person['Role'])) {
                                     'Program Lead' => 'bi-flag',
                                     default => 'bi-person-badge',
                                 };
-                                ?>
+    ?>
                     <div class="card mb-3">
                         <div class="card-header">
                             <h2 class="h6 mb-0"><i class="bi <?= $roleIcon ?> me-1" aria-hidden="true"></i> <?= htmlspecialchars($roleName) ?> (<?= count($roleCourses) ?>)</h2>
@@ -648,11 +654,11 @@ if (!empty($person['Role'])) {
 
                     <?php if ($mainTab === 'facilitating') : ?>
                     <!-- Classes Facilitating -->
-                    <?php if ($isHtmxRequest) {
-                        ob_end_clean();
-                    } ?>
+                        <?php if ($isHtmxRequest) {
+                            ob_end_clean();
+                        } ?>
                     <div id="person-classes-tabs">
-                    <?php if (!empty($allFacilClasses)) : ?>
+                        <?php if (!empty($allFacilClasses)) : ?>
                 <ul class="nav nav-tabs nav-tabs mb-3">
                     <li class="nav-item">
                         <a class="nav-link <?= $facilClassTab === 'upcoming' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=upcoming" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=upcoming" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($upcomingClasses) ?>)</a>
@@ -665,23 +671,23 @@ if (!empty($person['Role'])) {
                     </li>
                 </ul>
 
-                <?php if ($facilClassTab === 'calendar') :
-                    $prevM = $facilCalMonth - 1;
-                    $prevY = $facilCalYear;
-                    if ($prevM < 1) {
-                        $prevM = 12;
-                        $prevY--;
-                    }
-                    $nextM = $facilCalMonth + 1;
-                    $nextY = $facilCalYear;
-                    if ($nextM > 12) {
-                        $nextM = 1;
-                        $nextY++;
-                    }
-                    $firstDow = (int)date('w', mktime(0, 0, 0, $facilCalMonth, 1, $facilCalYear));
-                    $daysInMonth = (int)date('t', mktime(0, 0, 0, $facilCalMonth, 1, $facilCalYear));
-                    $todayDay = (date('n') == $facilCalMonth && date('Y') == $facilCalYear) ? (int)date('j') : 0;
-                    ?>
+                            <?php if ($facilClassTab === 'calendar') :
+                                $prevM = $facilCalMonth - 1;
+                                $prevY = $facilCalYear;
+                                if ($prevM < 1) {
+                                    $prevM = 12;
+                                    $prevY--;
+                                }
+                                $nextM = $facilCalMonth + 1;
+                                $nextY = $facilCalYear;
+                                if ($nextM > 12) {
+                                    $nextM = 1;
+                                    $nextY++;
+                                }
+                                $firstDow = (int)date('w', mktime(0, 0, 0, $facilCalMonth, 1, $facilCalYear));
+                                $daysInMonth = (int)date('t', mktime(0, 0, 0, $facilCalMonth, 1, $facilCalYear));
+                                $todayDay = (date('n') == $facilCalMonth && date('Y') == $facilCalYear) ? (int)date('j') : 0;
+                                ?>
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <a href="?id=<?= urlencode($idir) ?>&cl_tab=calendar&cl_month=<?= $prevM ?>&cl_year=<?= $prevY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="?id=<?= urlencode($idir) ?>&cl_tab=calendar&cl_month=<?= $prevM ?>&cl_year=<?= $prevY ?>" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
                     <h3 class="h5 mb-0"><?= date('F Y', mktime(0, 0, 0, $facilCalMonth, 1, $facilCalYear)) ?></h3>
@@ -697,22 +703,22 @@ if (!empty($person['Role'])) {
                             </tr>
                         </thead>
                         <tbody>
-                            <?php $day = 1;
-                            $started = false;
-                            for ($week = 0; $week < 6 && $day <= $daysInMonth; $week++) : ?>
+                                <?php $day = 1;
+                                $started = false;
+                                for ($week = 0; $week < 6 && $day <= $daysInMonth; $week++) : ?>
                             <tr>
-                                <?php for ($dow = 0; $dow < 7; $dow++) :
-                                    if (!$started && $dow < $firstDow) : ?>
+                                    <?php for ($dow = 0; $dow < 7; $dow++) :
+                                        if (!$started && $dow < $firstDow) : ?>
                                 <td class="bg-body-tertiary p-1" style="height: 80px;"></td>
-                                        <?php continue;
-                                    endif;
-                                    $started = true;
-                                    if ($day > $daysInMonth) : ?>
+                                            <?php continue;
+                                        endif;
+                                        $started = true;
+                                        if ($day > $daysInMonth) : ?>
                                 <td class="bg-body-tertiary p-1"></td>
-                                        <?php continue;
-                                    endif;
-                                    $isToday = $day === $todayDay;
-                                    $dayCls = $facilCalClasses[$day] ?? []; ?>
+                                            <?php continue;
+                                        endif;
+                                        $isToday = $day === $todayDay;
+                                        $dayCls = $facilCalClasses[$day] ?? []; ?>
                                 <td class="p-1 align-top <?= $isToday ? 'bg-primary-subtle' : '' ?>" style="height: 80px;">
                                     <div class="d-flex justify-content-between">
                                         <span class="small fw-semibold <?= $isToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $day ?></span>
@@ -720,28 +726,28 @@ if (!empty($person['Role'])) {
                                             ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.6rem;"><?= count($dayCls) ?></span><?php
                                         endif; ?>
                                     </div>
-                                    <?php foreach (array_slice($dayCls, 0, 2) as $c) :
-                                        $sc = match ($c['Status'] ?? '') {
-                                            'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning'
-                                        }; ?>
+                                        <?php foreach (array_slice($dayCls, 0, 2) as $c) :
+                                            $sc = match ($c['Status'] ?? '') {
+                                                'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning'
+                                            }; ?>
                                     <a href="class.php?id=<?= urlencode($c['ClassID']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $sc ?>-subtle text-<?= $sc ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($c['CourseName'] ?? '') ?>"><?= htmlspecialchars(mb_strimwidth($c['CourseName'] ?? '', 0, 20, '...')) ?></a>
-                                    <?php endforeach; ?>
-                                    <?php if (count($dayCls) > 2) :
-                                        ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($dayCls) - 2 ?></span><?php
-                                    endif; ?>
+                                        <?php endforeach; ?>
+                                        <?php if (count($dayCls) > 2) :
+                                            ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($dayCls) - 2 ?></span><?php
+                                        endif; ?>
                                 </td>
-                                    <?php $day++; ?>
-                                <?php endfor; ?>
+                                        <?php $day++; ?>
+                                    <?php endfor; ?>
                             </tr>
-                            <?php endfor; ?>
+                                <?php endfor; ?>
                         </tbody>
                     </table>
                 </div>
 
-                <?php else :
-                    $displayClasses = $facilClassTab === 'past' ? $pastClasses : $upcomingClasses;
-                    ?>
-                    <?php if (!empty($displayClasses)) : ?>
+                            <?php else :
+                                $displayClasses = $facilClassTab === 'past' ? $pastClasses : $upcomingClasses;
+                                ?>
+                                <?php if (!empty($displayClasses)) : ?>
                 <div class="card">
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -781,23 +787,23 @@ if (!empty($person['Role'])) {
                         </div>
                     </div>
                 </div>
-                    <?php else : ?>
+                                <?php else : ?>
                 <p class="text-body-secondary">No <?= $facilClassTab ?> classes.</p>
-                    <?php endif; ?>
-                <?php endif; ?>
+                                <?php endif; ?>
+                            <?php endif; ?>
             </div>
-            <?php else : ?>
+                        <?php else : ?>
                     <p class="text-body-secondary">No classes to show.</p>
-            <?php endif; ?>
+                        <?php endif; ?>
             </div><!-- /#person-classes-tabs -->
-            <?php if ($isHtmxRequest) {
-                exit;
-            } ?>
+                        <?php if ($isHtmxRequest) {
+                            exit;
+                        } ?>
                     <?php endif; ?>
 
                     <?php if ($mainTab === 'requests') : ?>
                     <!-- Open Change Requests -->
-                    <?php if (!empty($openChanges)) : ?>
+                        <?php if (!empty($openChanges)) : ?>
                     <div class="card mb-3 border-warning-subtle">
                         <div class="card-header bg-warning-subtle">
                             <h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Open Change Requests (<?= $openChangesCount ?>)</h2>
@@ -819,7 +825,7 @@ if (!empty($person['Role'])) {
                                                 'Under Review' => 'info',
                                                 default => 'secondary',
                                             };
-                                            ?>
+    ?>
                                         <tr>
                                             <td>
                                                 <a href="<?= APP_BASE_PATH ?>/course-changes/view.php?id=<?= urlencode($change['changeid']) ?>" class="text-decoration-none">
@@ -843,10 +849,10 @@ if (!empty($person['Role'])) {
                             </div>
                         </div>
                     </div>
-                    <?php endif; ?>
+                        <?php endif; ?>
 
                     <!-- Classes Requested -->
-                    <?php if (!empty($requestedClasses)) : ?>
+                        <?php if (!empty($requestedClasses)) : ?>
                     <div class="card mb-3">
                         <div class="card-header">
                             <h2 class="h6 mb-0"><i class="bi bi-calendar-plus me-1" aria-hidden="true"></i> Classes Requested (<?= $requestedClassCount ?>)</h2>
@@ -883,7 +889,7 @@ if (!empty($person['Role'])) {
                                                     'Tentative' => 'warning',
                                                     default => 'secondary',
                                                 };
-                                                ?>
+    ?>
                                                 <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span>
                                             </td>
                                         </tr>
@@ -893,10 +899,10 @@ if (!empty($person['Role'])) {
                             </div>
                         </div>
                     </div>
-                    <?php endif; ?>
+                        <?php endif; ?>
 
                     <!-- Courses Requested -->
-                    <?php if (!empty($requestedCourses)) : ?>
+                        <?php if (!empty($requestedCourses)) : ?>
                     <div class="card mb-3">
                         <div class="card-header">
                             <h2 class="h6 mb-0"><i class="bi bi-book-half me-1" aria-hidden="true"></i> Courses Requested (<?= $requestedCourseCount ?>)</h2>
@@ -937,11 +943,11 @@ if (!empty($person['Role'])) {
                             </div>
                         </div>
                     </div>
-                    <?php endif; ?>
+                        <?php endif; ?>
 
-                    <?php if (empty($openChanges) && empty($requestedClasses) && empty($requestedCourses)) : ?>
+                        <?php if (empty($openChanges) && empty($requestedClasses) && empty($requestedCourses)) : ?>
                     <p class="text-body-secondary">No requests to show.</p>
-                    <?php endif; ?>
+                        <?php endif; ?>
                     <?php endif; ?>
 
                     </div><!-- /#person-main-tabs -->

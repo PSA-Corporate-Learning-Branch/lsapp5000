@@ -1599,7 +1599,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <i class="bi bi-gear me-1" aria-hidden="true"></i> Manage Survey
                         </a>
                         <form method="post" action="<?= $base ?>/surveys/sync.php">
-                            <?= csrfField() ?>
+                                <?= csrfField() ?>
                             <input type="hidden" name="id" value="<?= $surveyLink['id'] ?>">
                             <input type="hidden" name="return_url" value="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=survey">
                             <button type="submit" class="btn btn-outline-primary btn-sm w-100 mt-2">
