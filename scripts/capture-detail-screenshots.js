@@ -59,7 +59,7 @@ const captures = [
     // Course page - delivery/topic/audience widgets
     {
         name: 'course-taxonomy-widgets',
-        url: '/course.php?id=88',
+        url: '/course.php?id=FCON',
         selector: '.row.g-2.mb-3',
         section: 'courses',
         description: 'Delivery, Topic, and Audience widget cards',
@@ -67,7 +67,7 @@ const captures = [
     // Course page - sidebar action buttons
     {
         name: 'course-sidebar-actions',
-        url: '/course.php?id=88',
+        url: '/course.php?id=FCON',
         selector: '.col-md-3 .d-grid',
         section: 'courses',
         description: 'Launch, Request Change, Edit buttons',
@@ -75,7 +75,7 @@ const captures = [
     // Course page - steward/developer warnings
     {
         name: 'course-team-warnings',
-        url: '/course.php?id=88',
+        url: '/course.php?id=FCON',
         selector: '#team',
         section: 'courses',
         padding: 60,
@@ -120,7 +120,7 @@ const captures = [
     // Person page - profile card
     {
         name: 'person-profile-card',
-        url: '/person.php?id=ahaggett',
+        url: '/person.php?id=jmoreau',
         selector: '.col-md-4 .card',
         section: 'people',
         description: 'Person profile card with photo and contact info',
@@ -128,7 +128,7 @@ const captures = [
     // Person page - sidebar metadata
     {
         name: 'person-sidebar',
-        url: '/person.php?id=ahaggett',
+        url: '/person.php?id=jmoreau',
         selector: '.col-md-3',
         section: 'people',
         description: 'Person sidebar with functions, classification, stats',

@@ -78,7 +78,7 @@ const pages = [
     },
     {
         name: 'course-view',
-        path: '/course.php?id=COURSE001',
+        path: '/course.php?id=FCON',
         description: 'Course Details',
         section: 'Courses',
         waitFor: '.card',
@@ -86,7 +86,7 @@ const pages = [
     },
     {
         name: 'course-view-dark',
-        path: '/course.php?id=COURSE001',
+        path: '/course.php?id=FCON',
         description: 'Course Details (Dark Mode)',
         section: 'Courses',
         waitFor: '.card',
@@ -95,7 +95,7 @@ const pages = [
     },
     {
         name: 'course-edit',
-        path: '/course_edit.php?id=COURSE001',
+        path: '/course_edit.php?id=FCON',
         description: 'Edit Course',
         section: 'Courses',
         waitFor: 'form'
@@ -123,7 +123,7 @@ const pages = [
     },
     {
         name: 'class-detail',
-        path: '/class.php?id=CLASS001',
+        path: '/class.php?id=CLS-001',
         description: 'Class Details',
         section: 'Classes',
         waitFor: '.card',
@@ -131,7 +131,7 @@ const pages = [
     },
     {
         name: 'class-bulk-insert',
-        path: '/class-bulk-insert.php?courseid=COURSE001',
+        path: '/class-bulk-insert.php?courseid=FCON',
         description: 'Request Class Dates',
         section: 'Classes',
         waitFor: 'form'
@@ -174,14 +174,14 @@ const pages = [
     },
     {
         name: 'person-view',
-        path: '/person.php?id=jsmith',
+        path: '/person.php?id=jmoreau',
         description: 'Person Profile',
         section: 'People',
         waitFor: '.card'
     },
     {
         name: 'person-edit',
-        path: '/person_edit.php?id=jsmith',
+        path: '/person_edit.php?id=jmoreau',
         description: 'Edit Person',
         section: 'People',
         waitFor: 'form'
@@ -328,7 +328,7 @@ const pages = [
     },
     {
         name: 'course-roles-steward',
-        path: '/course_roles.php?role=steward',
+        path: '/course_roles.php?role=Course+Steward',
         description: 'Course Team Roles — Stewards',
         section: 'Course Team Roles',
         waitFor: 'table',
@@ -653,13 +653,13 @@ async function captureScreenshots()
         const wizPage = await wizContext.newPage();
 
         // Step 1: Load category selection (GET)
-        const step1Url = `${BASE_URL}/course-changes/create.php?courseid=COURSE001`;
+        const step1Url = `${BASE_URL}/course-changes/create.php?courseid=FCON`;
         await wizPage.goto(step1Url, { waitUntil: 'networkidle', timeout: 60000 });
 
         // Verify we didn't get redirected (course must exist in seeded data)
         const currentUrl = wizPage.url();
         if (!currentUrl.includes('create.php')) {
-            throw new Error(`Redirected to ${currentUrl} — COURSE001 may not exist in the database. Ensure seed-lighthouse-data.php has been run.`);
+            throw new Error(`Redirected to ${currentUrl} — FCON may not exist in the database. Ensure seed-lighthouse-data.php has been run.`);
         }
 
         const wizDir = path.join(SCREENSHOT_DIR, 'change-requests');
@@ -673,7 +673,7 @@ async function captureScreenshots()
         await wizPage.screenshot({ path: step1File, fullPage: true });
         console.log('  Captured: Step 1 — Category');
         results.push({ name: 'wizard-step1-category', success: true, file: 'change-requests/wizard-step1-category.png',
-            page: { description: 'Wizard Step 1 — Category', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=1' } });
+            page: { description: 'Wizard Step 1 — Category', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=1' } });
 
         // Submit step 1: click the first category's Select button
         const firstCategoryBtn = await wizPage.locator('form button[type="submit"]').first();
@@ -685,7 +685,7 @@ async function captureScreenshots()
         await wizPage.screenshot({ path: step2File, fullPage: true });
         console.log('  Captured: Step 2 — Scope & Urgency');
         results.push({ name: 'wizard-step2-scope', success: true, file: 'change-requests/wizard-step2-scope.png',
-            page: { description: 'Wizard Step 2 — Scope & Urgency', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=2' } });
+            page: { description: 'Wizard Step 2 — Scope & Urgency', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=2' } });
 
         // Submit step 2: select scope and continue
         await wizPage.selectOption('#scope', 'Moderate');
@@ -697,7 +697,7 @@ async function captureScreenshots()
         await wizPage.screenshot({ path: step3File, fullPage: true });
         console.log('  Captured: Step 3 — Describe');
         results.push({ name: 'wizard-step3-describe', success: true, file: 'change-requests/wizard-step3-describe.png',
-            page: { description: 'Wizard Step 3 — Describe', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=3' } });
+            page: { description: 'Wizard Step 3 — Describe', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=3' } });
 
         // Submit step 3: fill description (EasyMDE hides the textarea, fill underlying element)
         await wizPage.evaluate(() => {
@@ -712,7 +712,7 @@ async function captureScreenshots()
         await wizPage.screenshot({ path: step4File, fullPage: true });
         console.log('  Captured: Step 4 — Approval');
         results.push({ name: 'wizard-step4-approval', success: true, file: 'change-requests/wizard-step4-approval.png',
-            page: { description: 'Wizard Step 4 — Approval', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=4' } });
+            page: { description: 'Wizard Step 4 — Approval', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=4' } });
 
         // Submit step 4: continue with defaults
         await wizPage.click('button[type="submit"]');
@@ -723,7 +723,7 @@ async function captureScreenshots()
         await wizPage.screenshot({ path: step5File, fullPage: true });
         console.log('  Captured: Step 5 — Assignment');
         results.push({ name: 'wizard-step5-assignment', success: true, file: 'change-requests/wizard-step5-assignment.png',
-            page: { description: 'Wizard Step 5 — Assignment', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=5' } });
+            page: { description: 'Wizard Step 5 — Assignment', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=5' } });
 
         // Submit step 5: continue
         await wizPage.click('button[type="submit"]');
@@ -734,7 +734,7 @@ async function captureScreenshots()
         await wizPage.screenshot({ path: step6File, fullPage: true });
         console.log('  Captured: Step 6 — Links & Files');
         results.push({ name: 'wizard-step6-links-files', success: true, file: 'change-requests/wizard-step6-links-files.png',
-            page: { description: 'Wizard Step 6 — Links & Files', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=6' } });
+            page: { description: 'Wizard Step 6 — Links & Files', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=6' } });
 
         // Submit step 6: continue
         await wizPage.click('button[type="submit"]');
@@ -745,7 +745,7 @@ async function captureScreenshots()
         await wizPage.screenshot({ path: step7File, fullPage: true });
         console.log('  Captured: Step 7 — Final Directions');
         results.push({ name: 'wizard-step7-directions', success: true, file: 'change-requests/wizard-step7-directions.png',
-            page: { description: 'Wizard Step 7 — Final Directions', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=7' } });
+            page: { description: 'Wizard Step 7 — Final Directions', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=7' } });
 
         // Submit step 7: continue to review
         await wizPage.click('button[type="submit"]');
@@ -756,7 +756,7 @@ async function captureScreenshots()
         await wizPage.screenshot({ path: step8File, fullPage: true });
         console.log('  Captured: Step 8 — Review & Notify');
         results.push({ name: 'wizard-step8-review', success: true, file: 'change-requests/wizard-step8-review.png',
-            page: { description: 'Wizard Step 8 — Review & Notify', section: 'Change Requests', path: '/course-changes/create.php?courseid=COURSE001&step=8' } });
+            page: { description: 'Wizard Step 8 — Review & Notify', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=8' } });
 
         await wizContext.close();
     } catch (error) {
