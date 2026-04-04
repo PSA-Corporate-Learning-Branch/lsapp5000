@@ -143,9 +143,10 @@ $base = APP_BASE_PATH;
                             Courses
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="<?= $base ?>/courses.php">Course Catalog</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/">Course Changes</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/guidance.php">Course Change Guidance</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/courses.php">Catalog</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/surveys/">Surveys</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/">Changes</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/guidance.php">Change Guidance</a></li>
                         </ul>
                     </li>
                     <?php

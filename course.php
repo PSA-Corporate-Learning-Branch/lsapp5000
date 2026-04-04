@@ -125,21 +125,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
         }
-    } elseif ($action === 'remove_team_member') {
-        $memberIdir = trim($_POST['member_idir'] ?? '');
-        $memberRole = trim($_POST['member_role'] ?? '');
-        $memberDate = trim($_POST['member_date'] ?? '');
-        if ($memberIdir && $memberRole) {
-            $stmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?");
-            $stmt->execute([$courseId, $memberIdir, $memberRole, $memberDate]);
-            $noteMessage = 'Team member removed.';
-            $noteMessageType = 'warning';
-            $htmxSwapTarget = 'team';
-            if (!$isHtmxPost) {
-                $_SESSION['course_flash'] = $noteMessage;
-                $_SESSION['course_flash_type'] = $noteMessageType;
-                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
-                exit;
+    } elseif ($action === 'delete_team_history') {
+        // Hard delete — permanently removes a person from the team history. Admin only.
+        if (isAdmin()) {
+            $memberIdir = trim($_POST['member_idir'] ?? '');
+            $memberRole = trim($_POST['member_role'] ?? '');
+            $memberDate = trim($_POST['member_date'] ?? '');
+            if ($memberIdir && $memberRole) {
+                $stmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?");
+                $stmt->execute([$courseId, $memberIdir, $memberRole, $memberDate]);
+                $noteMessage = 'Team history entry permanently deleted.';
+                $noteMessageType = 'danger';
+                $htmxSwapTarget = 'team';
+                if (!$isHtmxPost) {
+                    $_SESSION['course_flash'] = $noteMessage;
+                    $_SESSION['course_flash_type'] = $noteMessageType;
+                    header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
+                    exit;
+                }
             }
         }
     } elseif ($action === 'delete_link') {
@@ -518,7 +521,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
                     <div class="text-body-secondary fw-semibold">Corporate Partner</div>
                     <div class="small">
-                        <a href="<?= $base ?>/partners/" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
+                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$course['LearningHubPartner'] ?>" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
                     </div>
                 </div>
                 <?php endif; ?>
@@ -592,20 +595,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     $current = $members[0];
                     $previous = array_slice($members, 1);
                     ?>
-                    <div class="mb-2 p-2 bg-body-tertiary rounded">
-                        <div class="d-flex justify-content-between align-items-start mb-1">
+                    <div class="mb-2 p-2 bg-body-secondary rounded">
+                        <div class="mb-1">
                             <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
-                            <?php if (isAdmin()) : ?>
-                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
-                                      hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="remove_team_member">
-                                    <input type="hidden" name="member_idir" value="<?= htmlspecialchars($current['IDIR']) ?>">
-                                    <input type="hidden" name="member_role" value="<?= htmlspecialchars($current['Role']) ?>">
-                                    <input type="hidden" name="member_date" value="<?= htmlspecialchars($current['Date']) ?>">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
-                                </form>
-                            <?php endif; ?>
                         </div>
                         <div class="d-flex align-items-center gap-2">
                             <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
@@ -627,14 +619,28 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <details class="mt-2">
                                 <summary class="text-body-secondary small" style="cursor: pointer;">Previous (<?= count($previous) ?>)</summary>
                                 <?php foreach ($previous as $prev) : ?>
-                                    <div class="d-flex align-items-center gap-2 mt-1 ms-2">
-                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
-                                            <?= profilePlaceholder(displayName($prev), 24) ?>
-                                        </a>
-                                        <div class="small text-body-secondary text-truncate">
-                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
-                                            <span class="text-body-tertiary"><?= htmlspecialchars($prev['Date']) ?></span>
+                                    <div class="d-flex align-items-center justify-content-between mt-1 ms-2">
+                                        <div class="d-flex align-items-center gap-2 text-truncate">
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                                                <?= profilePlaceholder(displayName($prev), 24) ?>
+                                            </a>
+                                            <div class="small text-body-secondary text-truncate">
+                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
+                                                <span class="text-body-tertiary"><?= htmlspecialchars($prev['Date']) ?></span>
+                                            </div>
                                         </div>
+                                        <?php if (isAdmin()) : ?>
+                                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="flex-shrink-0"
+                                              hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
+                                              hx-confirm="Permanently delete <?= htmlspecialchars(displayName($prev)) ?> from this role's history?">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="delete_team_history">
+                                            <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev['IDIR']) ?>">
+                                            <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
+                                            <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
+                                            <button type="submit" class="btn btn-sm text-danger py-0 px-1 border-0" aria-label="Delete from history" title="Delete from history"><i class="bi bi-trash3"></i></button>
+                                        </form>
+                                        <?php endif; ?>
                                     </div>
                                 <?php endforeach; ?>
                             </details>
@@ -680,14 +686,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 exit;
             } ?>
 
-            <?php if ($platformDisplay) : ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
-                <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-hdd-network me-1" aria-hidden="true"></i>Platform</div>
-                <div class="small">
-                    <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a>
-                </div>
-            </div>
-            <?php endif; ?>
 
             <?php if (!empty($course['repository_url'])) : ?>
             <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
@@ -1042,6 +1040,17 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </a>
                 </div>
                 <?php endif; ?>
+                <?php if ($platformDisplay) : ?>
+                <div class="col">
+                    <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <div class="card-body text-center py-3">
+                            <i class="bi bi-hdd-network fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
+                            <div class="small text-body-secondary">Platform</div>
+                            <div class="fw-semibold small text-body"><?= htmlspecialchars($platformDisplay) ?></div>
+                        </div>
+                    </a>
+                </div>
+                <?php endif; ?>
             </div>
 
             <div class="row">
@@ -1381,6 +1390,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php if ($mainTab === 'survey' && $hasSurvey) : ?>
                 <?php
+            // Flash message from sync
+                $svFlash = $_SESSION['survey_flash'] ?? null;
+                unset($_SESSION['survey_flash']);
+                if ($svFlash) : ?>
+                <div class="alert alert-<?= htmlspecialchars($svFlash['type']) ?> alert-dismissible mb-3" role="alert">
+                    <?= htmlspecialchars($svFlash['message']) ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                <?php endif; ?>
+                <?php
             // Load survey data inline
                 $svDb = getSurveysDb();
                 $svSurvey = $svDb->prepare("SELECT * FROM surveys WHERE id = ?");
@@ -1458,8 +1477,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 </div>
                             </div>
                         <?php else : ?>
-                            <?php foreach ($svQuestions as $key => $q) :
-                                if (!isset($svCompiled[$key])) {
+                            <?php
+                            $svSkipKeys = ['courseCode', 'classCode'];
+                            foreach ($svQuestions as $key => $q) :
+                                if (!isset($svCompiled[$key]) || in_array($key, $svSkipKeys)) {
                                     continue;
                                 }
                                 $data = $svCompiled[$key];
@@ -1577,6 +1598,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <a href="<?= $base ?>/surveys/edit.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary btn-sm w-100 mt-2">
                             <i class="bi bi-gear me-1" aria-hidden="true"></i> Manage Survey
                         </a>
+                        <form method="post" action="<?= $base ?>/surveys/sync.php">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="id" value="<?= $surveyLink['id'] ?>">
+                            <input type="hidden" name="return_url" value="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=survey">
+                            <button type="submit" class="btn btn-outline-primary btn-sm w-100 mt-2">
+                                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Sync Responses
+                            </button>
+                        </form>
                             <?php endif; ?>
                     </div>
                 </div>
