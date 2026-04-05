@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $messageType = 'success';
         } catch (PDOException $e) {
             $db->rollBack();
-            error_log("Partner request error: " . $e->getMessage());
+            app_log('error', 'Partner request error', ['error' => $e->getMessage()]);
             $message = 'An error occurred while submitting your request. Please try again.';
             $messageType = 'danger';
         }

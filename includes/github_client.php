@@ -181,7 +181,7 @@ function githubApiWrite(string $endpoint, array $data, string $method = 'POST'):
     curl_close($ch);
 
     if ($httpCode < 200 || $httpCode >= 300 || !$response) {
-        error_log("GitHub API $method $endpoint returned HTTP $httpCode: " . ($response ?: '(empty)'));
+        app_log('error', "GitHub API $method $endpoint failed", ['status' => $httpCode]);
         return null;
     }
 

@@ -90,6 +90,6 @@ try {
     ]);
 } catch (Exception $e) {
     $db->rollBack();
-    error_log('Course change update-claim failed: ' . $e->getMessage());
+    app_log('error', 'Course change update-claim failed', ['error' => $e->getMessage()]);
     echo json_encode(['success' => false, 'message' => 'Unable to update assignment right now.']);
 }

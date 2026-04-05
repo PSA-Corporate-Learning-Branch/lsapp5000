@@ -12,88 +12,23 @@
  * - Unauthenticated users can access the new partner request form
  */
 
-$sessionSecure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path' => '/',
-        'secure' => $sessionSecure,
-        'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
-    session_start();
-}
-
-require_once __DIR__ . '/../../includes/config.php';
-require_once __DIR__ . '/../../includes/db_connection.php';
-
-if (!headers_sent()) {
-    header('X-Content-Type-Options: nosniff');
-    header('X-Frame-Options: SAMEORIGIN');
-    header('Referrer-Policy: strict-origin-when-cross-origin');
-    header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
-}
+// Delegate core auth, sessions, CSRF, and security headers to the main app
+require_once __DIR__ . '/../../includes/auth.php';
 
 /**
- * Get the current IDIR username from REMOTE_USER
- *
- * @return string|null The username without IDIR prefix, or null if not set
+ * Get the current IDIR username (delegates to main auth).
  */
 function hubGetCurrentUser(): ?string
 {
-    $remoteUser = $_SERVER['REMOTE_USER'] ?? null;
-
-    if (!$remoteUser && (defined('TEST_MODE') || php_sapi_name() === 'cli-server')) {
-        $remoteUser = $_SERVER['PHP_AUTH_USER'] ?? null;
-    }
-
-    if (!$remoteUser && isset($_SESSION['dev_remote_user'])) {
-        $remoteUser = $_SESSION['dev_remote_user'];
-    }
-
-    if (!$remoteUser) {
-        return null;
-    }
-
-    // Strip IDIR\ prefix if present
-    if (stripos($remoteUser, 'IDIR\\') === 0) {
-        return substr($remoteUser, 5);
-    }
-
-    return $remoteUser;
+    return getAuthenticatedUser() ?: null;
 }
 
 /**
- * Check if the current user is an LSApp admin (exists in people table with Super=1)
- *
- * @return bool
+ * Check if the current user is an LSApp admin (role_level >= 1).
  */
 function hubIsAdmin(): bool
 {
-    global $db;
-    $idir = hubGetCurrentUser();
-    if (!$idir) {
-        return false;
-    }
-
-    // Cache in session
-    if (isset($_SESSION['hub_is_admin']) && $_SESSION['hub_user_idir'] === $idir) {
-        return $_SESSION['hub_is_admin'];
-    }
-
-    try {
-        $stmt = $db->prepare("SELECT Super FROM people WHERE IDIR = :idir LIMIT 1");
-        $stmt->execute([':idir' => $idir]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-        $isAdmin = $user && (int)$user['Super'] === 1;
-    } catch (PDOException $e) {
-        $isAdmin = false;
-    }
-
-    $_SESSION['hub_user_idir'] = $idir;
-    $_SESSION['hub_is_admin'] = $isAdmin;
-    return $isAdmin;
+    return isAdmin();
 }
 
 /**
@@ -215,42 +150,28 @@ function hubGetPartnerCourses(int $partnerId): array
 }
 
 /**
- * Generate a CSRF token (reuses session token if present)
- *
- * @return string The CSRF token
+ * Generate a CSRF token (delegates to main auth).
  */
 function hubCSRFToken(): string
 {
-    if (empty($_SESSION['csrf_token'])) {
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-    }
-    return $_SESSION['csrf_token'];
+    return generateCSRFToken();
 }
 
 /**
- * Get CSRF hidden input field HTML
- *
- * @return string HTML input element
+ * Get CSRF hidden input field HTML.
  */
 function hubCSRFField(): string
 {
-    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(hubCSRFToken()) . '">';
+    return csrfField();
 }
 
 /**
- * Verify CSRF token on POST requests
- *
- * @return void Dies with 403 if invalid
+ * Verify CSRF token on POST requests.
  */
 function hubRequireCSRF(): void
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         return;
     }
-
-    $token = $_POST['csrf_token'] ?? '';
-    if (empty($token) || empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
-        http_response_code(403);
-        die('Invalid security token. Please go back and try again.');
-    }
+    requireCSRFToken();
 }

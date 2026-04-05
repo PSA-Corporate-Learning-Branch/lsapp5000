@@ -104,7 +104,7 @@ foreach ($pending as $email) {
             ->execute([$e->getMessage(), $email['id']]);
 
         $failed++;
-        error_log("Newsletter queue: failed to send to {$email['recipient_email']}: " . $e->getMessage());
+        app_log('error', 'Newsletter queue: failed to send', ['recipient' => $email['recipient_email'], 'error' => $e->getMessage()]);
     }
 
     // Update campaign progress

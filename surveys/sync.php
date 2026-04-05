@@ -195,7 +195,7 @@ function chefsApiGet(string $url, string $authHeader): ?array
     curl_close($ch);
 
     if ($httpCode !== 200 || !$response) {
-        error_log("CHEFS API returned HTTP $httpCode for $url");
+        app_log('error', 'CHEFS API request failed', ['url' => $url, 'status' => $httpCode]);
         return null;
     }
 

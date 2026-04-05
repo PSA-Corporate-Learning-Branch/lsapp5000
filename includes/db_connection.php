@@ -32,7 +32,7 @@ try {
     $db->exec('PRAGMA foreign_keys = ON');
     $db->exec('PRAGMA journal_mode = WAL');
 } catch (PDOException $e) {
-    error_log("Database connection failed: " . $e->getMessage());
+    app_log('error', 'Database connection failed', ['error' => $e->getMessage()]);
     if (php_sapi_name() === 'cli') {
         die("Database connection failed. Check error log for details.\n");
     }

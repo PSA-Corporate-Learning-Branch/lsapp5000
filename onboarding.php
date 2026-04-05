@@ -152,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 exit;
             } catch (Exception $e) {
                 $db->rollBack();
-                error_log("Auto-approve failed for $username: " . $e->getMessage());
+                app_log('error', 'Auto-approve failed for $username', ['error' => $e->getMessage()]);
                 $message = 'An error occurred. Please try again.';
                 $messageType = 'danger';
             }
@@ -195,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 $stmt->execute([':idir' => $username]);
                 $existingRequest = $stmt->fetch(PDO::FETCH_ASSOC);
             } catch (Exception $e) {
-                error_log("Access request failed for $username: " . $e->getMessage());
+                app_log('error', 'Access request failed for $username', ['error' => $e->getMessage()]);
                 $message = 'An error occurred submitting your request. Please try again.';
                 $messageType = 'danger';
             }

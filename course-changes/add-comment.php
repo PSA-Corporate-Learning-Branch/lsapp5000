@@ -110,7 +110,7 @@ try {
         header('Location: view.php?id=' . urlencode($changeid));
     }
 } catch (Exception $e) {
-    error_log('Course change add-comment failed: ' . $e->getMessage());
+    app_log('error', 'Course change add-comment failed', ['error' => $e->getMessage()]);
     if (!empty($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json')) {
         echo json_encode(['success' => false, 'message' => 'Unable to save comment right now.']);
     } else {

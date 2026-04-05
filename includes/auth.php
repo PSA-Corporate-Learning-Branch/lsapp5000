@@ -11,8 +11,12 @@
  * - Super user: User has Super flag set to 1 in people table
  */
 
-$sessionSecure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+require_once __DIR__ . '/db_connection.php';
+
+// Use database-backed sessions for HA readiness (shared across pods)
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    require_once __DIR__ . '/session_handler.php';
+    $sessionSecure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',
@@ -20,10 +24,15 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
+    try {
+        $db->query("SELECT 1 FROM sessions LIMIT 0");
+        $handler = new DbSessionHandler($db);
+        session_set_save_handler($handler, true);
+    } catch (PDOException $e) {
+        // sessions table doesn't exist yet — fall back to file sessions
+    }
     session_start();
 }
-
-require_once __DIR__ . '/db_connection.php';
 
 if (!headers_sent()) {
     header('X-Content-Type-Options: nosniff');
@@ -90,7 +99,7 @@ function getUserData($idir)
 
         return $user ?: false;
     } catch (PDOException $e) {
-        error_log("Auth error: " . $e->getMessage());
+        app_log('error', 'Auth error', ['error' => $e->getMessage()]);
         return false;
     }
 }

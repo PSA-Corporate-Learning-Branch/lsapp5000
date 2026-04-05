@@ -206,7 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $requestMessageType = 'success';
                 } catch (Exception $e) {
                     $db->rollBack();
-                    error_log("Access request approval failed: " . $e->getMessage());
+                    app_log('error', 'Access request approval failed', ['error' => $e->getMessage()]);
                     $requestMessage = 'Failed to approve request. Please try again.';
                     $requestMessageType = 'danger';
                 }

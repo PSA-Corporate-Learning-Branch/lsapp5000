@@ -19,9 +19,18 @@ $devUser = getenv('DEV_USER') ?: 'IDIR\\ahaggett';  // Change default user here
 // Set REMOTE_USER in $_SERVER for authentication
 $_SERVER['REMOTE_USER'] = $devUser;
 
-// Set development encryption key if not already in environment
+// Set development encryption key if not already in environment.
+// Uses a persistent key file (gitignored) so encrypted settings survive restarts.
 if (!getenv('LSAPP_ENCRYPTION_KEY')) {
-    putenv('LSAPP_ENCRYPTION_KEY=viU7KbDH08d6cuvtN9ZW7xcxk8ETjE53BzwbZOgY0Cw=');
+    $devKeyFile = __DIR__ . '/storage/.dev_encryption_key';
+    if (file_exists($devKeyFile)) {
+        $devKey = trim(file_get_contents($devKeyFile));
+    } else {
+        $devKey = base64_encode(random_bytes(32));
+        @mkdir(dirname($devKeyFile), 0755, true);
+        file_put_contents($devKeyFile, $devKey);
+    }
+    putenv('LSAPP_ENCRYPTION_KEY=' . $devKey);
 }
 
 // Base paths (must match constants in config.php)

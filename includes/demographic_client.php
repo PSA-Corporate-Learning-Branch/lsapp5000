@@ -23,7 +23,7 @@ function queryDemographicAPI(string $idir): ?array
     $apiToken = getAppSetting('demographic_api_token_encrypted');
 
     if (!$apiUrl || !$apiToken) {
-        error_log("Demographic API not configured (missing URL or token)");
+        app_log('warning', 'Demographic API not configured (missing URL or token)');
         return null;
     }
 
@@ -48,20 +48,20 @@ function queryDemographicAPI(string $idir): ?array
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
     if (curl_errno($ch)) {
-        error_log("Demographic API request failed: " . curl_error($ch));
+        app_log('error', 'Demographic API request failed', ['error' => curl_error($ch)]);
         curl_close($ch);
         return null;
     }
     curl_close($ch);
 
     if ($httpCode !== 200) {
-        error_log("Demographic API returned HTTP $httpCode: $response");
+        app_log('error', 'Demographic API request failed', ['status' => $httpCode, 'response' => $response]);
         return null;
     }
 
     $data = json_decode($response, true);
     if (!is_array($data)) {
-        error_log("Demographic API returned invalid JSON");
+        app_log('error', 'Demographic API returned invalid JSON');
         return null;
     }
 
@@ -95,7 +95,7 @@ function queryDemographicAPIByEmail(string $email): ?array
     $apiToken = getAppSetting('demographic_api_token_encrypted');
 
     if (!$apiUrl || !$apiToken) {
-        error_log("Demographic API not configured (missing URL or token)");
+        app_log('warning', 'Demographic API not configured (missing URL or token)');
         return null;
     }
 
@@ -118,20 +118,20 @@ function queryDemographicAPIByEmail(string $email): ?array
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
     if (curl_errno($ch)) {
-        error_log("Demographic API request failed (email lookup $email): " . curl_error($ch));
+        app_log('error', 'Demographic API request failed (email lookup $email)', ['error' => curl_error($ch)]);
         curl_close($ch);
         return null;
     }
     curl_close($ch);
 
     if ($httpCode !== 200) {
-        error_log("Demographic API returned HTTP $httpCode (email lookup $email): $response");
+        app_log('error', 'Demographic API email lookup failed', ['email' => $email, 'status' => $httpCode]);
         return null;
     }
 
     $data = json_decode($response, true);
     if (!is_array($data)) {
-        error_log("Demographic API returned invalid JSON (email lookup $email)");
+        app_log('error', 'Demographic API returned invalid JSON', ['email' => $email]);
         return null;
     }
 
@@ -196,7 +196,7 @@ function queryDemographicAPIByEmailWithFallback(string $email, ?PDO $db = null):
     }
 
     // Retry with the canonical email
-    error_log("Email alias fallback: $email → $canonicalEmail");
+    app_log('info', 'Email alias fallback', ['from' => $email, 'to' => $canonicalEmail]);
     return queryDemographicAPIByEmail($canonicalEmail);
 }
 

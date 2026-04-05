@@ -84,7 +84,7 @@ try {
                 }
             }
         } catch (Exception $e) {
-            error_log("GitHub issue close failed for $changeid: " . $e->getMessage());
+            app_log('error', 'GitHub issue close failed for $changeid', ['error' => $e->getMessage()]);
         }
     }
 
@@ -132,6 +132,6 @@ try {
     ]);
 } catch (Exception $e) {
     $db->rollBack();
-    error_log('Course change update-progress failed: ' . $e->getMessage());
+    app_log('error', 'Course change update-progress failed', ['error' => $e->getMessage()]);
     echo json_encode(['success' => false, 'message' => 'Unable to update progress right now.']);
 }

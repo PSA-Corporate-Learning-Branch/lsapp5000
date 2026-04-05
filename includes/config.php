@@ -53,6 +53,9 @@ define('PROJECT_ROOT', dirname(__DIR__) . DIRECTORY_SEPARATOR);
 // Text sanitizer — normalizes Word/Outlook paste artifacts
 require_once __DIR__ . '/text_sanitizer.php';
 
+// Structured logger — writes to stderr for container-friendly logging
+require_once __DIR__ . '/logger.php';
+
 // Generic helpers
 require_once __DIR__ . '/helpers.php';
 
@@ -70,7 +73,7 @@ if (file_exists($localConfig)) {
  * Must NOT have a trailing slash.
  */
 if (!defined('APP_BASE_PATH')) {
-    define('APP_BASE_PATH', '/lsapp');
+    define('APP_BASE_PATH', getenv('APP_BASE_PATH') ?: '/lsapp');
 }
 
 /**
@@ -131,7 +134,8 @@ if (!defined('OPEN_ACCESS_PUBLIC_URL')) {
  * The path must end with a trailing directory separator.
  */
 if (!defined('STORAGE_DIR')) {
-    define('STORAGE_DIR', PROJECT_ROOT . 'storage' . DIRECTORY_SEPARATOR);
+    $envStorage = getenv('STORAGE_DIR');
+    define('STORAGE_DIR', $envStorage ? rtrim($envStorage, '/\\') . DIRECTORY_SEPARATOR : PROJECT_ROOT . 'storage' . DIRECTORY_SEPARATOR);
 }
 
 /**
@@ -156,7 +160,8 @@ if (!defined('APP_ENCRYPTION_KEY')) {
  * DATABASE_PATH: Full path to the SQLite database file
  */
 if (!defined('DATABASE_PATH')) {
-    define('DATABASE_PATH', normalizePath(STORAGE_DIR . 'course_management.db'));
+    $envDb = getenv('DATABASE_PATH');
+    define('DATABASE_PATH', $envDb ?: normalizePath(STORAGE_DIR . 'course_management.db'));
 }
 
 /**

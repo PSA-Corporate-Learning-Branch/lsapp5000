@@ -372,7 +372,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 } catch (Exception $e) {
                     // GitHub issue creation is best-effort — don't fail the request
-                    error_log("GitHub issue creation failed for $changeId: " . $e->getMessage());
+                    app_log('error', 'GitHub issue creation failed for $changeId', ['error' => $e->getMessage()]);
                 }
 
                 // Clean up session data

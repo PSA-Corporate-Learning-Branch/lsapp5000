@@ -29,7 +29,7 @@ if (php_sapi_name() === 'cli-server') {
 
                 if ($key === 'DEV_REMOTE_USER' && !isset($_SERVER['REMOTE_USER'])) {
                     $_SERVER['REMOTE_USER'] = $value;
-                    error_log("Dev Auth: Set REMOTE_USER to " . $value);
+                    app_log('debug', 'Dev Auth: Set REMOTE_USER', ['user' => $value]);
                 }
             }
         }
@@ -37,7 +37,7 @@ if (php_sapi_name() === 'cli-server') {
         // Fallback to environment variable or default
         if (!isset($_SERVER['REMOTE_USER'])) {
             $_SERVER['REMOTE_USER'] = getenv('DEV_USER') ?: 'IDIR\ahaggett';
-            error_log("Dev Auth: Using default REMOTE_USER: " . $_SERVER['REMOTE_USER']);
+            app_log('debug', 'Dev Auth: Using default REMOTE_USER', ['user' => $_SERVER['REMOTE_USER']]);
         }
     }
 }

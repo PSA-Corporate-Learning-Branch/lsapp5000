@@ -113,7 +113,7 @@ function repairDefaultEmailTemplates(): void
         ");
         $templates = $stmt->fetchAll();
     } catch (\Exception $e) {
-        error_log('Email service: failed to inspect default templates: ' . $e->getMessage());
+        app_log('error', 'Email service: failed to inspect default templates', ['error' => $e->getMessage()]);
         return;
     }
 
@@ -152,7 +152,7 @@ function repairDefaultEmailTemplates(): void
             $updateStmt = $db->prepare("UPDATE email_templates SET " . implode(', ', $updates) . " WHERE id = ?");
             $updateStmt->execute($params);
         } catch (\Exception $e) {
-            error_log("Email service: failed to repair template '$slug': " . $e->getMessage());
+            app_log('error', 'Email service: failed to repair template', ['slug' => $slug, 'error' => $e->getMessage()]);
         }
     }
 }
@@ -230,7 +230,7 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
         $stmt->execute([$eventTrigger]);
         $templates = $stmt->fetchAll();
     } catch (\Exception $e) {
-        error_log("Email service: failed to query templates for '$eventTrigger': " . $e->getMessage());
+        app_log('error', 'Email service: failed to query templates', ['trigger' => $eventTrigger, 'error' => $e->getMessage()]);
         return [];
     }
 
@@ -271,7 +271,7 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
             logEmailSend($tpl, $recipients, $context, 'sent', $txId);
             $results[] = ['slug' => $slug, 'status' => 'sent', 'txId' => $txId];
         } catch (\Exception $e) {
-            error_log("Email service: send failed for '$slug': " . $e->getMessage());
+            app_log('error', 'Email service: send failed', ['slug' => $slug, 'error' => $e->getMessage()]);
             logEmailSend($tpl, $recipients, $context, 'failed', '', $e->getMessage());
             $results[] = ['slug' => $slug, 'status' => 'failed', 'error' => $e->getMessage()];
         }
@@ -363,7 +363,7 @@ function logEmailSend(
             $sentBy,
         ]);
     } catch (\Exception $e) {
-        error_log("Email service: logging failed: " . $e->getMessage());
+        app_log('error', 'Email service: logging failed', ['error' => $e->getMessage()]);
     }
 }
 

@@ -111,7 +111,7 @@ function getAppSetting(string $key): ?string
 
         return $row['value'];
     } catch (PDOException $e) {
-        error_log("Failed to get app setting '$key': " . $e->getMessage());
+        app_log('error', 'Failed to get app setting', ['key' => $key, 'error' => $e->getMessage()]);
         return null;
     }
 }
@@ -140,7 +140,7 @@ function setAppSetting(string $key, string $value): bool
         $stmt->execute([':key' => $key, ':value' => $storedValue]);
         return true;
     } catch (Exception $e) {
-        error_log("Failed to set app setting '$key': " . $e->getMessage());
+        app_log('error', 'Failed to set app setting', ['key' => $key, 'error' => $e->getMessage()]);
         return false;
     }
 }
@@ -160,7 +160,7 @@ function deleteAppSetting(string $key): bool
         $stmt->execute([':key' => $key]);
         return true;
     } catch (PDOException $e) {
-        error_log("Failed to delete app setting '$key': " . $e->getMessage());
+        app_log('error', 'Failed to delete app setting', ['key' => $key, 'error' => $e->getMessage()]);
         return false;
     }
 }

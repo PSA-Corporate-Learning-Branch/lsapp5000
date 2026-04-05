@@ -176,7 +176,7 @@ function normalizeDatetime($dateStr)
         }
     } catch (Exception $e) {
         // If all parsing fails, log and return original
-        error_log("Failed to parse datetime: $dateStr");
+        app_log('warning', "Failed to parse datetime: $dateStr");
     }
 
     // Return original if we can't parse it

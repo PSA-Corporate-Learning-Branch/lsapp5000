@@ -3,83 +3,26 @@
 /**
  * Resource Review Authentication
  *
- * Uses the same IDIR REMOTE_USER mechanism as the main app.
- * Any authenticated user can create/view their own reviews.
- * Super users can view/edit all reviews.
+ * Delegates to the main app auth system for all authentication and RBAC.
+ * Provides review-specific wrapper functions for backward compatibility.
  */
 
-$sessionSecure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path' => '/',
-        'secure' => $sessionSecure,
-        'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
-    session_start();
-}
-
-require_once __DIR__ . '/../../includes/config.php';
-require_once __DIR__ . '/../../includes/db_connection.php';
-
-if (!headers_sent()) {
-    header('X-Content-Type-Options: nosniff');
-    header('X-Frame-Options: SAMEORIGIN');
-    header('Referrer-Policy: strict-origin-when-cross-origin');
-    header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
-}
+require_once __DIR__ . '/../../includes/auth.php';
 
 /**
- * Get the current IDIR username from REMOTE_USER (stripped of domain prefix).
+ * Get the current IDIR username (delegates to main auth).
  */
 function reviewGetCurrentUser(): ?string
 {
-    $remoteUser = $_SERVER['REMOTE_USER'] ?? null;
-
-    if (!$remoteUser && (defined('TEST_MODE') || php_sapi_name() === 'cli-server')) {
-        $remoteUser = $_SERVER['PHP_AUTH_USER'] ?? null;
-    }
-
-    if (!$remoteUser && isset($_SESSION['dev_remote_user'])) {
-        $remoteUser = $_SESSION['dev_remote_user'];
-    }
-
-    if (!$remoteUser) {
-        return null;
-    }
-
-    // Strip IDIR\ prefix
-    if (stripos($remoteUser, 'IDIR\\') === 0) {
-        return strtolower(substr($remoteUser, 5));
-    }
-
-    return strtolower($remoteUser);
+    return getAuthenticatedUser() ?: null;
 }
 
 /**
- * Check if the current user is a super user (Super in people table).
+ * Check if the current user is an admin (role_level >= 1).
  */
 function reviewIsAdmin(): bool
 {
-    if (isset($_SESSION['review_is_admin'])) {
-        return $_SESSION['review_is_admin'];
-    }
-
-    global $db;
-    $user = reviewGetCurrentUser();
-    if (!$user) {
-        return false;
-    }
-
-    $stmt = $db->prepare("SELECT Super FROM people WHERE LOWER(IDIR) = ?");
-    $stmt->execute([$user]);
-    $row = $stmt->fetch();
-    $isAdmin = $row && (int)$row['Super'] === 1;
-
-    $_SESSION['review_is_admin'] = $isAdmin;
-    return $isAdmin;
+    return isAdmin();
 }
 
 /**
@@ -97,7 +40,6 @@ function reviewRequireAuth(): void
 
 /**
  * Check if the current user can edit a specific review.
- * Owners and admins can edit.
  */
 function reviewCanEdit(string $createdBy): bool
 {
@@ -112,14 +54,11 @@ function reviewCanEdit(string $createdBy): bool
 }
 
 /**
- * Generate a CSRF token.
+ * Generate a CSRF token (delegates to main auth).
  */
 function reviewCSRFToken(): string
 {
-    if (empty($_SESSION['review_csrf_token'])) {
-        $_SESSION['review_csrf_token'] = bin2hex(random_bytes(32));
-    }
-    return $_SESSION['review_csrf_token'];
+    return generateCSRFToken();
 }
 
 /**
@@ -127,18 +66,13 @@ function reviewCSRFToken(): string
  */
 function reviewCSRFField(): string
 {
-    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(reviewCSRFToken()) . '">';
+    return csrfField();
 }
 
 /**
- * Verify the CSRF token from POST data. Exits on failure.
+ * Verify the CSRF token from POST data.
  */
 function reviewRequireCSRF(): void
 {
-    $token = $_POST['csrf_token'] ?? '';
-    if (!hash_equals(reviewCSRFToken(), $token)) {
-        http_response_code(403);
-        echo '<h1>403 Forbidden</h1><p>Invalid or missing CSRF token.</p>';
-        exit;
-    }
+    requireCSRFToken();
 }

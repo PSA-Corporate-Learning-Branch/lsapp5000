@@ -52,7 +52,7 @@ if (!function_exists('appAuditEvent')) {
                 ':context_json' => $context ? json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
             ]);
         } catch (Throwable $e) {
-            error_log('Failed to write app audit event: ' . $e->getMessage());
+            app_log('error', 'Failed to write app audit event', ['error' => $e->getMessage()]);
         }
     }
 }
