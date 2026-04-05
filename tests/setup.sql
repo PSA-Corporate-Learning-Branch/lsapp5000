@@ -1828,6 +1828,14 @@ CREATE TABLE course_team_roles (
     importance TEXT NOT NULL DEFAULT 'optional',
     sort_order INTEGER DEFAULT 0
 );
+INSERT INTO course_team_roles (name, description, importance, sort_order) VALUES
+('Course Steward', 'Primary point of accountability for a course.', 'required', 1),
+('Developer', 'Designs, builds, and maintains course content.', 'required', 2),
+('Facilitator', 'Delivers the course to learners.', 'recommended', 3),
+('Instructor', 'Subject-matter teacher for instructor-led courses.', 'recommended', 4),
+('Subject Matter Expert', 'Provides specialized knowledge to inform course content.', 'optional', 5),
+('Program Lead', 'Oversees a program of related courses.', 'optional', 6);
+
 CREATE TRIGGER audit_course_team_roles_ins AFTER INSERT ON course_team_roles BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('course_team_roles.inserted', 'course_team_roles', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),

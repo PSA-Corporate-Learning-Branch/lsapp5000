@@ -520,7 +520,22 @@ try {
     foreach ($roleNormalizations as $old => $new) {
         $db->prepare("UPDATE courses_people SET Role = ? WHERE Role = ?")->execute([$new, $old]);
     }
-    echo "✓ Normalized course team role names (dev→Developer, steward→Course Steward)\n\n";
+    echo "✓ Normalized course team role names (dev→Developer, steward→Course Steward)\n";
+
+    // Seed course team roles if empty
+    $roleCount = (int)$db->query("SELECT COUNT(*) FROM course_team_roles")->fetchColumn();
+    if ($roleCount === 0) {
+        $db->exec("INSERT INTO course_team_roles (name, description, importance, sort_order) VALUES
+            ('Course Steward', 'Primary point of accountability for a course.', 'required', 1),
+            ('Developer', 'Designs, builds, and maintains course content.', 'required', 2),
+            ('Facilitator', 'Delivers the course to learners.', 'recommended', 3),
+            ('Instructor', 'Subject-matter teacher for instructor-led courses.', 'recommended', 4),
+            ('Subject Matter Expert', 'Provides specialized knowledge to inform course content.', 'optional', 5),
+            ('Program Lead', 'Oversees a program of related courses.', 'optional', 6)");
+        echo "✓ Seeded 6 course team roles\n\n";
+    } else {
+        echo "  Course team roles already populated ($roleCount roles)\n\n";
+    }
 
     // Import functional map
     echo "=== Importing Functional Map ===\n\n";
