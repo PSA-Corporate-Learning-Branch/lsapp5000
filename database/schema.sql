@@ -65,7 +65,7 @@ CREATE TABLE topics (
     description TEXT,
     slug TEXT,
     display_order INTEGER DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
 );
 
 -- Populate topics
@@ -94,7 +94,7 @@ CREATE TABLE audiences (
     description TEXT,
     slug TEXT,
     display_order INTEGER DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
 );
 
 -- Populate audiences
@@ -111,7 +111,7 @@ CREATE TABLE delivery_methods (
     description TEXT,
     slug TEXT,
     display_order INTEGER DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
 );
 
 -- Populate delivery methods
@@ -412,7 +412,7 @@ CREATE TABLE platforms (
     link TEXT,
     slug TEXT,
     display_order INTEGER DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
 );
 
 
@@ -685,7 +685,7 @@ CREATE TABLE api_tokens (
     token_hash TEXT NOT NULL UNIQUE,
     idir TEXT NOT NULL REFERENCES people(IDIR),
     name TEXT NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME DEFAULT (datetime('now', 'localtime')),
     last_used_at DATETIME,
     expires_at DATETIME,
     rate_limit INTEGER DEFAULT 60
@@ -716,7 +716,7 @@ CREATE TABLE IF NOT EXISTS sync_runs (
     removed_from_hub INTEGER DEFAULT 0,
     error_message TEXT,
     log_file_path TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS course_changes (
@@ -730,7 +730,7 @@ CREATE TABLE IF NOT EXISTS course_changes (
     old_value TEXT,
     new_value TEXT,
     change_reason TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (sync_id) REFERENCES sync_runs(sync_id),
     FOREIGN KEY (course_id) REFERENCES courses(CourseID)
 );
@@ -764,8 +764,8 @@ CREATE TABLE IF NOT EXISTS email_templates (
     recipient_function_id INTEGER,
     from_email TEXT DEFAULT 'Corporate.Learning.NoReply@gov.bc.ca',
     is_active INTEGER DEFAULT 1,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME DEFAULT (datetime('now', 'localtime')),
+    updated_at DATETIME DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (recipient_function_id) REFERENCES functions(id)
 );
 
@@ -783,7 +783,7 @@ CREATE TABLE IF NOT EXISTS email_log (
     error_message TEXT,
     context_json TEXT,
     sent_by TEXT,
-    sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    sent_at DATETIME DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (template_id) REFERENCES email_templates(id)
 );
 

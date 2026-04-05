@@ -361,10 +361,15 @@ $activityStmt = $db->prepare("
            al.entity_id AS ref_id, al.action AS ref_label
     FROM audit_log al
     WHERE al.entity_type = 'courses' AND al.entity_id = :cid3
+    UNION ALL
+    SELECT 'team_change' AS type, al.created_at AS timestamp, al.actor AS actor,
+           al.context_json AS detail, al.entity_id AS ref_id, al.action AS ref_label
+    FROM audit_log al
+    WHERE al.entity_type = 'courses_people' AND al.context_json LIKE :cid4
     ORDER BY timestamp DESC
     LIMIT 50
 ");
-$activityStmt->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $courseId]);
+$activityStmt->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $courseId, ':cid4' => '%' . $courseId . '%']);
 $activityTimeline = $activityStmt->fetchAll();
 
 // Get course links
@@ -1006,51 +1011,36 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             </ul>
 
             <?php if ($mainTab === 'info') : ?>
+            <?php
+            $taxWidgets = [
+                ['value' => $course['Method'],  'label' => 'Delivery', 'icon' => 'bi-easel',       'param' => 'delivery[]'],
+                ['value' => $course['Topics'],  'label' => 'Topic',    'icon' => 'bi-bookmark',     'param' => 'topics[]'],
+                ['value' => $course['Audience'],'label' => 'Audience', 'icon' => 'bi-people',       'param' => 'audiences[]'],
+                ['value' => $platformDisplay,   'label' => 'Platform', 'icon' => 'bi-hdd-network',  'param' => 'platforms[]'],
+            ];
+            ?>
             <div class="row g-2 mb-3">
-                <?php if ($course['Method']) : ?>
+                <?php foreach ($taxWidgets as $tw) : ?>
                 <div class="col">
-                    <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($course['Method']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                    <?php if ($tw['value']) : ?>
+                    <a href="<?= $base ?>/courses.php?<?= $tw['param'] ?>=<?= urlencode($tw['value']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                         <div class="card-body text-center py-3">
-                            <i class="bi bi-easel fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
-                            <div class="small text-body-secondary">Delivery</div>
-                            <div class="fw-semibold small text-body"><?= htmlspecialchars($course['Method']) ?></div>
+                            <i class="bi <?= $tw['icon'] ?> fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
+                            <div class="small text-body-secondary"><?= $tw['label'] ?></div>
+                            <div class="fw-semibold small text-body"><?= htmlspecialchars($tw['value']) ?></div>
                         </div>
                     </a>
-                </div>
-                <?php endif; ?>
-                <?php if ($course['Topics']) : ?>
-                <div class="col">
-                    <a href="<?= $base ?>/courses.php?topics[]=<?= urlencode($course['Topics']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                    <?php else : ?>
+                    <div class="card h-100 border-warning-subtle">
                         <div class="card-body text-center py-3">
-                            <i class="bi bi-bookmark fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
-                            <div class="small text-body-secondary">Topic</div>
-                            <div class="fw-semibold small text-body"><?= htmlspecialchars($course['Topics']) ?></div>
+                            <i class="bi <?= $tw['icon'] ?> fs-4 text-warning d-block mb-1" aria-hidden="true"></i>
+                            <div class="small text-body-secondary"><?= $tw['label'] ?></div>
+                            <div class="fw-semibold small text-warning-emphasis">Not set</div>
                         </div>
-                    </a>
+                    </div>
+                    <?php endif; ?>
                 </div>
-                <?php endif; ?>
-                <?php if ($course['Audience']) : ?>
-                <div class="col">
-                    <a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($course['Audience']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
-                        <div class="card-body text-center py-3">
-                            <i class="bi bi-people fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
-                            <div class="small text-body-secondary">Audience</div>
-                            <div class="fw-semibold small text-body"><?= htmlspecialchars($course['Audience']) ?></div>
-                        </div>
-                    </a>
-                </div>
-                <?php endif; ?>
-                <?php if ($platformDisplay) : ?>
-                <div class="col">
-                    <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
-                        <div class="card-body text-center py-3">
-                            <i class="bi bi-hdd-network fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
-                            <div class="small text-body-secondary">Platform</div>
-                            <div class="fw-semibold small text-body"><?= htmlspecialchars($platformDisplay) ?></div>
-                        </div>
-                    </a>
-                </div>
-                <?php endif; ?>
+                <?php endforeach; ?>
             </div>
 
             <div class="row">
@@ -1776,12 +1766,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                     'comment' => 'bi-chat-text',
                                     'class_note' => 'bi-journal-text',
                                     'audit' => 'bi-shield-check',
+                                    'team_change' => 'bi-people',
                                     default => 'bi-circle',
                                 };
                                 $label = match ($event['type']) {
                                     'comment' => 'Comment on ' . htmlspecialchars($event['ref_label'] ?? ''),
                                     'class_note' => 'Class note',
                                     'audit' => ucfirst($event['ref_label'] ?? 'change'),
+                                    'team_change' => 'Team member ' . ($event['ref_label'] === 'insert' ? 'added' : ($event['ref_label'] === 'delete' ? 'removed' : 'updated')),
                                     default => $event['type'],
                                 };
                                 // Parse timestamp — could be unix int or datetime string
@@ -1798,6 +1790,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             if (count($fields) > 5) {
                 $detail .= ' +' . (count($fields) - 5) . ' more';
             }
+        }
+    }
+    if ($event['type'] === 'team_change' && $detail && $detail[0] === '{') {
+        $ctx = json_decode($detail, true);
+        if ($ctx) {
+            $detail = ($ctx['Role'] ?? 'Role') . ': ' . ($ctx['IDIR'] ?? '');
         }
     }
     ?>
