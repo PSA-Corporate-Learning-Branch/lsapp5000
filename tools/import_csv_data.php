@@ -679,6 +679,12 @@ try {
     echo "Active courses: $activeCount\n";
     echo "Learning Hub courses: $hubCount\n";
 
+    // Rebuild FTS index
+    echo "\nRebuilding full-text search index...\n";
+    $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('rebuild')");
+    $ftsCount = $db->query("SELECT COUNT(*) FROM courses_fts")->fetchColumn();
+    echo "✓ FTS index rebuilt ($ftsCount courses indexed)\n";
+
     echo "\n✓ Import completed successfully!\n";
 } catch (Exception $e) {
     echo "Error: " . $e->getMessage() . "\n";
