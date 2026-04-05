@@ -36,8 +36,8 @@ $db->exec("
         api_url TEXT DEFAULT 'https://submit.digital.gov.bc.ca/app/api/v1/forms',
         tracking_url TEXT,
         is_active INTEGER DEFAULT 1,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     )
 ");
 
@@ -48,8 +48,8 @@ $db->exec("
         newsletter_id INTEGER NOT NULL,
         status TEXT DEFAULT 'active',
         source TEXT DEFAULT 'form',
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
         UNIQUE(email, newsletter_id),
         FOREIGN KEY (newsletter_id) REFERENCES newsletters(id)
     )
@@ -61,7 +61,7 @@ $db->exec("
         email TEXT NOT NULL,
         newsletter_id INTEGER NOT NULL,
         action TEXT NOT NULL,
-        timestamp TEXT NOT NULL DEFAULT (datetime('now')),
+        timestamp TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
         submission_id TEXT,
         raw_data TEXT
     )
@@ -74,7 +74,7 @@ $db->exec("
         last_sync_timestamp TEXT,
         sync_type TEXT DEFAULT 'submissions',
         records_processed INTEGER DEFAULT 0,
-        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     )
 ");
 
@@ -97,7 +97,7 @@ $db->exec("
         paused_at TEXT,
         completed_at TEXT,
         error_message TEXT,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
         FOREIGN KEY (newsletter_id) REFERENCES newsletters(id)
     )
 ");
@@ -115,7 +115,7 @@ $db->exec("
         attempts INTEGER DEFAULT 0,
         ches_transaction_id TEXT,
         error_message TEXT,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
         sent_at TEXT,
         FOREIGN KEY (campaign_id) REFERENCES email_campaigns(id)
     )

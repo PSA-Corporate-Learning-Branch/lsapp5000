@@ -96,13 +96,13 @@ $updateFields = $db->prepare("
         level1_program = :l1_program, level2_division = :l2_division,
         level3_branch = :branch, jobcode_desc = :jobcode, GUID = COALESCE(:guid, GUID),
         Role = COALESCE(:role, Role),
-        last_audited_at = datetime('now'), audit_flag = :flag
+        last_audited_at = datetime('now', 'localtime'), audit_flag = :flag
     WHERE IDIR = :idir
 ");
 
 $updateAuditOnly = $db->prepare("
     UPDATE people
-    SET last_audited_at = datetime('now'), audit_flag = :flag
+    SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag
     WHERE IDIR = :idir
 ");
 

@@ -107,7 +107,7 @@ $foundPaths = [];
 
 $upsertStmt = $dryRun ? null : $db->prepare("
     INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
-    VALUES (:path, :name, :directory, :title, :content, :sha, :size, datetime('now'))
+    VALUES (:path, :name, :directory, :title, :content, :sha, :size, datetime('now', 'localtime'))
     ON CONFLICT(path) DO UPDATE SET
         name = excluded.name,
         directory = excluded.directory,
@@ -115,7 +115,7 @@ $upsertStmt = $dryRun ? null : $db->prepare("
         content = excluded.content,
         sha = excluded.sha,
         size = excluded.size,
-        synced_at = datetime('now')
+        synced_at = datetime('now', 'localtime')
 ");
 
 foreach ($foundFiles as $i => $file) {

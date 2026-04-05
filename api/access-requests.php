@@ -114,7 +114,7 @@ function updateRequest(?string $id): void
 
     $stmt = $db->prepare("
         UPDATE access_requests
-        SET status = :status, reviewed_by = :reviewed_by, reviewed_at = datetime('now')
+        SET status = :status, reviewed_by = :reviewed_by, reviewed_at = datetime('now', 'localtime')
         WHERE id = :id
     ");
     $stmt->execute([

@@ -484,7 +484,7 @@ function startSyncRun($db)
 {
     $stmt = $db->prepare("
         INSERT INTO sync_runs (started_at, status)
-        VALUES (datetime('now'), 'running')
+        VALUES (datetime('now', 'localtime'), 'running')
     ");
     $stmt->execute();
     return $db->lastInsertId();
@@ -494,7 +494,7 @@ function completeSyncRun($db, $syncId, $stats, $logFile = null)
 {
     $stmt = $db->prepare("
         UPDATE sync_runs SET
-            completed_at = datetime('now'),
+            completed_at = datetime('now', 'localtime'),
             status = 'completed',
             feed_courses_processed = :feed_processed,
             database_courses_checked = :db_checked,
@@ -528,7 +528,7 @@ function failSyncRun($db, $syncId, $errorMessage, $logFile = null)
     $message = substr($errorMessage ?? 'Unknown error', 0, 2000);
     $stmt = $db->prepare("
         UPDATE sync_runs SET
-            completed_at = datetime('now'),
+            completed_at = datetime('now', 'localtime'),
             status = 'error',
             error_message = :error_message,
             log_file_path = COALESCE(:log_file, log_file_path)

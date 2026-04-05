@@ -57,7 +57,7 @@ if ($action === 'create') {
             recommended_updates, recommended_updates_detail, uncompleted_update_risk,
             resource_redirect, resource_redirect_detail
         ) VALUES (
-            ?, ?, datetime('now'), ?,
+            ?, ?, datetime('now', 'localtime'), ?,
             ?, ?, ?, ?,
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?,
@@ -150,7 +150,7 @@ if ($action === 'update') {
 
     $stmt = $db->prepare("
         UPDATE resource_reviews SET
-            status = ?, updated_at = datetime('now'), updated_by = ?,
+            status = ?, updated_at = datetime('now', 'localtime'), updated_by = ?,
             resource_type = ?, course_id = ?, resource_name = ?, resource_owner = ?,
             delivery_method = ?, duration = ?, audience = ?, topic = ?,
             learning_outcomes = ?, notes = ?,

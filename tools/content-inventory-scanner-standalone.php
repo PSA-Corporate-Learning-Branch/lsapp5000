@@ -184,9 +184,9 @@ if ($fullScan && !$dryRun) {
 }
 
 // Prepare statements
-$insertStmt = $db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?)");
-$updateStmt = $db->prepare("UPDATE files SET size_bytes = ?, modified_at = ?, accessed_at = ?, is_junk = ?, is_dead_tech = ?, last_scanned_at = datetime('now') WHERE full_path = ?");
-$touchStmt = $db->prepare("UPDATE files SET last_scanned_at = datetime('now') WHERE full_path = ?");
+$insertStmt = $db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'), datetime('now', 'localtime'), ?)");
+$updateStmt = $db->prepare("UPDATE files SET size_bytes = ?, modified_at = ?, accessed_at = ?, is_junk = ?, is_dead_tech = ?, last_scanned_at = datetime('now', 'localtime') WHERE full_path = ?");
+$touchStmt = $db->prepare("UPDATE files SET last_scanned_at = datetime('now', 'localtime') WHERE full_path = ?");
 
 // Scan
 $stats = ['scanned' => 0, 'added' => 0, 'updated' => 0, 'unchanged' => 0];
@@ -291,7 +291,7 @@ try {
 } catch (Exception $e) {
     if (!$dryRun) {
         $db->rollBack();
-        $db->prepare("UPDATE scan_runs SET status = 'failed', error_message = ?, completed_at = datetime('now') WHERE id = ?")
+        $db->prepare("UPDATE scan_runs SET status = 'failed', error_message = ?, completed_at = datetime('now', 'localtime') WHERE id = ?")
            ->execute([$e->getMessage(), $scanRunId]);
     }
     echo "\nERROR: " . $e->getMessage() . "\n";
@@ -336,7 +336,7 @@ if (!$dryRun) {
     $totalFiles = (int) $db->query("SELECT COUNT(*) FROM files")->fetchColumn();
     $totalSizeBytes = (int) $db->query("SELECT SUM(size_bytes) FROM files")->fetchColumn();
 
-    $db->prepare("UPDATE scan_runs SET completed_at = datetime('now'), status = 'completed',
+    $db->prepare("UPDATE scan_runs SET completed_at = datetime('now', 'localtime'), status = 'completed',
         files_scanned = ?, files_added = ?, files_updated = ?, files_removed = ?,
         total_files = ?, total_size_bytes = ?
         WHERE id = ?")

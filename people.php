@@ -57,11 +57,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jobcode_desc = COALESCE(NULLIF(:jobcode, ''), jobcode_desc),
                 GUID = COALESCE(NULLIF(:guid, ''), GUID),
                 Role = COALESCE(:role, Role),
-                last_audited_at = datetime('now'), audit_flag = :flag
+                last_audited_at = datetime('now', 'localtime'), audit_flag = :flag
             WHERE IDIR = :idir
         ");
         $updateAuditOnlyStmt = $db->prepare("
-            UPDATE people SET last_audited_at = datetime('now'), audit_flag = :flag WHERE IDIR = :idir
+            UPDATE people SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag WHERE IDIR = :idir
         ");
 
         foreach ($batch as $idx => $p) {
@@ -179,7 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     // Update the request
                     $updStmt = $db->prepare("
-                        UPDATE access_requests SET status = 'Approved', reviewed_by = :by, reviewed_at = datetime('now')
+                        UPDATE access_requests SET status = 'Approved', reviewed_by = :by, reviewed_at = datetime('now', 'localtime')
                         WHERE id = :id
                     ");
                     $updStmt->execute([':by' => $currentIdir, ':id' => $requestId]);
@@ -212,7 +212,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             } elseif ($action === 'deny_request') {
                 $updStmt = $db->prepare("
-                    UPDATE access_requests SET status = 'Denied', reviewed_by = :by, reviewed_at = datetime('now')
+                    UPDATE access_requests SET status = 'Denied', reviewed_by = :by, reviewed_at = datetime('now', 'localtime')
                     WHERE id = :id
                 ");
                 $updStmt->execute([':by' => $currentIdir, ':id' => $requestId]);

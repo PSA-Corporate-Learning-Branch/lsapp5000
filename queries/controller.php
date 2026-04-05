@@ -126,7 +126,7 @@ switch ($action) {
             exit;
         }
 
-        $stmt = $db->prepare("UPDATE saved_queries SET name = ?, description = ?, sql_text = ?, parameters_json = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?");
+        $stmt = $db->prepare("UPDATE saved_queries SET name = ?, description = ?, sql_text = ?, parameters_json = ?, updated_by = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
         $stmt->execute([$name, $description, $sqlText, json_encode($paramDefs), $user, $id]);
 
         $_SESSION['sq_flash'] = ['type' => 'success', 'message' => "Query updated."];

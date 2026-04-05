@@ -49,7 +49,7 @@ if (empty($pending)) {
     // Mark any campaigns with no pending emails as completed
     $nlDb->exec("
         UPDATE email_campaigns
-        SET processing_status = 'completed', completed_at = datetime('now')
+        SET processing_status = 'completed', completed_at = datetime('now', 'localtime')
         WHERE processing_status IN ('pending', 'processing')
         AND id NOT IN (SELECT DISTINCT campaign_id FROM email_queue WHERE status = 'pending')
     ");
@@ -95,7 +95,7 @@ foreach ($pending as $email) {
 
         $txId = $result['txId'] ?? $result['messages'][0]['txId'] ?? '';
 
-        $nlDb->prepare("UPDATE email_queue SET status = 'sent', ches_transaction_id = ?, sent_at = datetime('now'), attempts = attempts + 1 WHERE id = ?")
+        $nlDb->prepare("UPDATE email_queue SET status = 'sent', ches_transaction_id = ?, sent_at = datetime('now', 'localtime'), attempts = attempts + 1 WHERE id = ?")
             ->execute([$txId, $email['id']]);
 
         $sent++;
@@ -122,7 +122,7 @@ $nlDb->exec("
 // Mark completed campaigns
 $nlDb->exec("
     UPDATE email_campaigns
-    SET processing_status = 'completed', completed_at = datetime('now')
+    SET processing_status = 'completed', completed_at = datetime('now', 'localtime')
     WHERE processing_status = 'processing'
     AND id NOT IN (SELECT DISTINCT campaign_id FROM email_queue WHERE status = 'pending')
 ");

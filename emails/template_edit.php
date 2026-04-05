@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 recipient_function_id = ?,
                 from_email = ?,
                 is_active = ?,
-                updated_at = datetime('now')
+                updated_at = datetime('now', 'localtime')
             WHERE slug = ?
         ");
         $stmt->execute([

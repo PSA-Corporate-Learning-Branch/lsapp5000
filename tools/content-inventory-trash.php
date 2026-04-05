@@ -74,7 +74,7 @@ if (empty($items)) {
 echo "Processing " . count($items) . " approved items...\n\n";
 
 $updateStmt = $db->prepare("
-    UPDATE deletion_queue SET status = 'completed', trash_path = ?, completed_at = datetime('now')
+    UPDATE deletion_queue SET status = 'completed', trash_path = ?, completed_at = datetime('now', 'localtime')
     WHERE id = ?
 ");
 $failStmt = $db->prepare("

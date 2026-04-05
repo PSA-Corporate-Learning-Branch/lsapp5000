@@ -302,7 +302,7 @@ CREATE TABLE courses_links (
     title TEXT NOT NULL,
     description TEXT,
     created_by TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     sort_order INTEGER DEFAULT 0,
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
@@ -315,7 +315,7 @@ CREATE TABLE courses_notes (
     CourseID TEXT NOT NULL,
     Note TEXT NOT NULL,
     created_by TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
 );
@@ -538,7 +538,7 @@ CREATE TABLE IF NOT EXISTS access_requests (
         CHECK(status IN ('Pending', 'Approved', 'Denied')),
     reviewed_by TEXT,
     reviewed_at TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_access_requests_status ON access_requests(status);
@@ -604,7 +604,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
     ip_address TEXT,
     changes_json TEXT,
     context_json TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_log_entity ON audit_log(entity_type, entity_id);
@@ -753,7 +753,7 @@ CREATE INDEX IF NOT EXISTS idx_files_changeid ON courses_changes_files(changeid)
 CREATE TABLE IF NOT EXISTS resource_reviews (
     review_id TEXT PRIMARY KEY,
     status TEXT NOT NULL DEFAULT 'Draft' CHECK(status IN ('Draft', 'Completed')),
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     created_by TEXT NOT NULL,
     updated_at TEXT,
     updated_by TEXT,
@@ -1754,8 +1754,8 @@ CREATE TABLE IF NOT EXISTS saved_queries (
     parameters_json TEXT,
     created_by TEXT NOT NULL,
     updated_by TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE TRIGGER audit_saved_queries_ins AFTER INSERT ON saved_queries BEGIN
@@ -1913,7 +1913,7 @@ CREATE TABLE IF NOT EXISTS github_docs (
     content TEXT,
     sha TEXT,
     size INTEGER DEFAULT 0,
-    synced_at TEXT NOT NULL DEFAULT (datetime('now'))
+    synced_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_github_docs_directory ON github_docs(directory);

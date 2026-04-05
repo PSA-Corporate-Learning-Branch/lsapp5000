@@ -144,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id, :prerequisites, :keywords,
                         :requested_by, :min_enroll, :max_enroll, :class_days,
-                        :start_time, :end_time, datetime('now'), :course_notes, :platform_id, :partner_id
+                        :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform_id, :partner_id
                     )
                 ");
                 $stmt->execute([

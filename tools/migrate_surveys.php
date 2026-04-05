@@ -35,8 +35,8 @@ $db->exec("CREATE TABLE IF NOT EXISTS surveys (
     questions_json TEXT,
     last_chefs_updated_at TEXT,
     last_responses_synced_at TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 )");
 echo "Created table: surveys\n";
 
@@ -50,7 +50,7 @@ $db->exec("CREATE TABLE IF NOT EXISTS responses (
     course_code TEXT,
     submitted_at TEXT NOT NULL,
     response_json TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     UNIQUE(survey_id, submission_id)
 )");
 echo "Created table: responses\n";
@@ -67,7 +67,7 @@ $db->exec("CREATE TABLE IF NOT EXISTS sync_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     survey_id INTEGER REFERENCES surveys(id),
     sync_type TEXT NOT NULL DEFAULT 'manual',
-    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    started_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     completed_at TEXT,
     responses_added INTEGER DEFAULT 0,
     responses_total INTEGER DEFAULT 0,

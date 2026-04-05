@@ -53,7 +53,7 @@ if ($exists) {
         CREATE TABLE resource_reviews (
             review_id TEXT PRIMARY KEY,
             status TEXT NOT NULL DEFAULT 'Draft' CHECK(status IN ('Draft', 'Completed')),
-            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
             created_by TEXT NOT NULL,
             updated_at TEXT,
             updated_by TEXT,

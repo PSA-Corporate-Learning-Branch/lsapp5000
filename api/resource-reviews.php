@@ -276,7 +276,7 @@ function updateReview(?string $id): void
         apiError('No fields to update', 422);
     }
 
-    $sets[] = "updated_at = datetime('now')";
+    $sets[] = "updated_at = datetime('now', 'localtime')";
     $sets[] = "updated_by = :_updated_by";
     $values[':_updated_by'] = $apiAuthUser;
 

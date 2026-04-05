@@ -45,12 +45,12 @@ if ($formSecret) {
     }
 
     $encrypted = encryptValue($formSecret);
-    $stmt = $sDb->prepare("UPDATE surveys SET form_secret_encrypted = ?, updated_at = datetime('now') WHERE id = ?");
+    $stmt = $sDb->prepare("UPDATE surveys SET form_secret_encrypted = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
     $stmt->execute([$encrypted, $id]);
 }
 
 // Update status
-$stmt = $sDb->prepare("UPDATE surveys SET status = ?, updated_at = datetime('now') WHERE id = ?");
+$stmt = $sDb->prepare("UPDATE surveys SET status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
 $stmt->execute([$status, $id]);
 
 $_SESSION['survey_flash'] = ['type' => 'success', 'message' => 'Survey updated.'];

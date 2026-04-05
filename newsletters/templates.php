@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new Exception('Name and HTML template are required.');
             }
 
-            $nlDb->prepare("UPDATE newsletter_templates SET name = ?, description = ?, html_template = ?, updated_at = datetime('now') WHERE id = ?")
+            $nlDb->prepare("UPDATE newsletter_templates SET name = ?, description = ?, html_template = ?, updated_at = datetime('now', 'localtime') WHERE id = ?")
                 ->execute([$name, $description, $htmlTemplate, $id]);
             $message = 'Template updated.';
             $messageType = 'success';

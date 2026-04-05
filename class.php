@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                         (creqID, ClassID, CourseName, StartDate, City, DateRequested,
                          RequestedBy, Status, CompletedBy, CompletedDate, Request,
                          RequestType, Response, Scheduled)
-                    VALUES (?, ?, ?, ?, ?, datetime('now'), ?, 'Pending', '', '', ?, ?, '', ?)
+                    VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'), ?, 'Pending', '', '', ?, ?, '', ?)
                 ");
                 $stmt->execute([
                     $creqId,
@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             $noteId = $userIdir . '-' . date('Ymd-His');
             $stmt = $db->prepare("
                 INSERT INTO classes_notes (creqID, ClassID, Date, NotedBy, Note)
-                VALUES (?, ?, datetime('now'), ?, ?)
+                VALUES (?, ?, datetime('now', 'localtime'), ?, ?)
             ");
             $stmt->execute([$noteId, $classId, $userIdir, $noteText]);
             $flashMessage = 'Note added.';
@@ -91,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
         if ($reqId) {
             $stmt = $db->prepare("
                 UPDATE classes_changes
-                SET Status = 'Completed', CompletedBy = ?, CompletedDate = datetime('now'), Response = ?
+                SET Status = 'Completed', CompletedBy = ?, CompletedDate = datetime('now', 'localtime'), Response = ?
                 WHERE creqID = ? AND ClassID = ?
             ");
             $stmt->execute([$userIdir, $response, $reqId, $classId]);
@@ -188,6 +188,7 @@ $classStmt = $db->prepare("
         c.ClassDays,
         c.StartTime as CourseStartTime,
         c.EndTime as CourseEndTime,
+        c.CHEFSFormID,
         v.VenueName,
         v.ContactName,
         v.BusinessPhone,
@@ -283,14 +284,24 @@ $notes = $notesStmt->fetchAll();
 $pendingChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') === 'Pending');
 $completedChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') !== 'Pending');
 
+// Is this class in the past?
+$isPast = !empty($class['EndDate']) && strtotime($class['EndDate']) < strtotime('today');
+
 // Status badge colour
 $statusColour = 'secondary';
 if ($class['Status'] === 'Active') {
-    $statusColour = 'success';
+    $statusColour = $isPast ? 'secondary' : 'success';
 } elseif ($class['Status'] === 'Inactive' || $class['Status'] === 'Cancelled') {
     $statusColour = 'danger';
 } elseif ($class['Status'] === 'Requested') {
     $statusColour = 'info';
+}
+
+// Build survey form URL if the course has a CHEFS form
+$surveyFormUrl = null;
+if (!empty($class['CHEFSFormID'])) {
+    $surveyFormUrl = 'https://submit.digital.gov.bc.ca/app/form/submit?f=' . urlencode($class['CHEFSFormID'])
+        . '&classCode=' . urlencode($class['ItemCode'] ?? $classId);
 }
 
 // Enrollment percentage
@@ -299,6 +310,25 @@ $progressClass = 'bg-success';
 if ($class['MaxEnroll'] && $class['Enrolled']) {
     $percentage = ($class['Enrolled'] / $class['MaxEnroll']) * 100;
     $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
+}
+
+// Check for survey responses for this class
+$classSurveyCount = 0;
+$classSurveyId = null;
+if (!empty($class['CHEFSFormID'])) {
+    try {
+        require_once __DIR__ . '/includes/surveys_db.php';
+        $svDb = getSurveysDb();
+        $svStmt = $svDb->prepare("SELECT s.id, COUNT(r.id) as cnt FROM surveys s LEFT JOIN responses r ON r.survey_id = s.id AND r.class_code = ? WHERE s.form_id = ? GROUP BY s.id");
+        $svStmt->execute([$class['ItemCode'] ?? $classId, $class['CHEFSFormID']]);
+        $svRow = $svStmt->fetch();
+        if ($svRow) {
+            $classSurveyId = $svRow['id'];
+            $classSurveyCount = (int)$svRow['cnt'];
+        }
+    } catch (Exception $e) {
+        // surveys DB may not exist
+    }
 }
 
 $parsedown = new Parsedown();
@@ -559,14 +589,21 @@ Edit Class
                     <?php endif; ?>
                 </div>
 
-                <div class="card mb-4 border-primary-subtle">
+                <?php if ($isPast) : ?>
+                <div class="alert alert-secondary d-flex align-items-center mb-3 py-2" role="status">
+                    <i class="bi bi-clock-history me-2 fs-5" aria-hidden="true"></i>
+                    <span>This class took place on <?= date('F j, Y', strtotime($class['StartDate'])) ?>.</span>
+                </div>
+                <?php endif; ?>
+
+                <div class="card mb-4 <?= $isPast ? '' : 'border-primary-subtle' ?>">
                     <div class="card-body p-4">
                         <div class="d-flex align-items-center gap-4">
-                            <div class="text-primary" style="font-size: 3rem;">
+                            <div class="<?= $isPast ? 'text-body-secondary' : 'text-primary' ?>" style="font-size: 3rem;">
                                 <i class="bi bi-calendar-event" aria-hidden="true"></i>
                             </div>
-                            <div>
-                                <div class="text-body-secondary text-uppercase fw-semibold mb-1"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'Class') ?> offering on</div>
+                            <div class="flex-grow-1">
+                                <div class="text-body-secondary text-uppercase fw-semibold mb-1"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'Class') ?> offering <?= $isPast ? 'on' : 'scheduled for' ?></div>
                                 <h2 class="h4 mb-1">
                                     <?= $class['StartDate'] ? date('l, F j, Y', strtotime($class['StartDate'])) : 'TBD' ?>
                                 </h2>
@@ -576,14 +613,31 @@ Edit Class
                                 <div class="fs-6 mt-2">
                                     <?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?>
                                 </div>
-                                <?php if ($class['WebinarLink']) : ?>
-                                <div class="mt-3">
+                                <?php if ($class['WebinarLink'] || $surveyFormUrl) : ?>
+                                <div class="mt-3 d-flex flex-wrap gap-2">
+                                    <?php if ($class['WebinarLink']) : ?>
                                     <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
                                         <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Join Webinar
                                     </a>
                                     <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($class['WebinarLink']) ?>" aria-label="Copy webinar link">
                                         <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy Link
                                     </button>
+                                    <?php endif; ?>
+                                    <?php if ($surveyFormUrl) : ?>
+                                    <a href="<?= htmlspecialchars($surveyFormUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline-success">
+                                        <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Evaluation Form
+                                    </a>
+                                    <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($surveyFormUrl) ?>" aria-label="Copy survey form link">
+                                        <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy
+                                    </button>
+                                    <?php endif; ?>
+                                </div>
+                                <?php endif; ?>
+                                <?php if ($classSurveyCount > 0 && $classSurveyId) : ?>
+                                <div class="mt-3">
+                                    <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($class['CourseID']) ?>&tab=survey&sv_class=<?= urlencode($class['ItemCode'] ?? $classId) ?>" class="text-decoration-none">
+                                        <i class="bi bi-bar-chart me-1" aria-hidden="true"></i><?= $classSurveyCount ?> survey response<?= $classSurveyCount !== 1 ? 's' : '' ?> — view report
+                                    </a>
                                 </div>
                                 <?php endif; ?>
                             </div>

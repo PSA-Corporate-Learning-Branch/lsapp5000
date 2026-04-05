@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ownerStmt->execute([$noteId]);
             $owner = $ownerStmt->fetchColumn();
             if ($owner === $currentUser || isAdmin()) {
-                $stmt = $db->prepare("UPDATE courses_notes SET Note = ?, updated_at = datetime('now') WHERE id = ?");
+                $stmt = $db->prepare("UPDATE courses_notes SET Note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
                 $stmt->execute([$noteText, $noteId]);
                 $noteMessage = 'Note updated.';
                 $noteMessageType = 'success';
@@ -89,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ownerStmt->execute([$linkId]);
             $owner = $ownerStmt->fetchColumn();
             if ($owner === $currentUser || isAdmin()) {
-                $stmt = $db->prepare("UPDATE courses_links SET url = ?, title = ?, description = ?, updated_at = datetime('now') WHERE id = ?");
+                $stmt = $db->prepare("UPDATE courses_links SET url = ?, title = ?, description = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
                 $stmt->execute([$linkUrl, $linkTitle, $linkDesc ?: null, $linkId]);
                 $noteMessage = 'Link updated.';
                 $noteMessageType = 'success';

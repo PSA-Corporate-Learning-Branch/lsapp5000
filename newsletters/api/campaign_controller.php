@@ -111,7 +111,7 @@ function handleSendBatch(PDO $db, int $campaignId): void
     $emails = $batchStmt->fetchAll();
 
     if (empty($emails)) {
-        $db->prepare("UPDATE email_campaigns SET processing_status = 'completed', completed_at = datetime('now') WHERE id = ?")->execute([$campaignId]);
+        $db->prepare("UPDATE email_campaigns SET processing_status = 'completed', completed_at = datetime('now', 'localtime') WHERE id = ?")->execute([$campaignId]);
         echo json_encode(['status' => 'completed', 'processed' => 0, 'message' => 'All emails sent']);
         return;
     }
@@ -149,7 +149,7 @@ function handleSendBatch(PDO $db, int $campaignId): void
             );
 
             $txId = $result['txId'] ?? $result['messages'][0]['txId'] ?? '';
-            $db->prepare("UPDATE email_queue SET status = 'sent', sent_at = datetime('now'), ches_transaction_id = ? WHERE id = ?")
+            $db->prepare("UPDATE email_queue SET status = 'sent', sent_at = datetime('now', 'localtime'), ches_transaction_id = ? WHERE id = ?")
                 ->execute([$txId, $email['id']]);
             $processed++;
         } catch (Exception $e) {
@@ -159,7 +159,7 @@ function handleSendBatch(PDO $db, int $campaignId): void
             $errors[] = "Failed: {$email['recipient_email']}: {$e->getMessage()}";
 
             if ($failed >= 5) {
-                $db->prepare("UPDATE email_campaigns SET processing_status = 'paused', paused_at = datetime('now') WHERE id = ?")->execute([$campaignId]);
+                $db->prepare("UPDATE email_campaigns SET processing_status = 'paused', paused_at = datetime('now', 'localtime') WHERE id = ?")->execute([$campaignId]);
                 echo json_encode(['status' => 'paused', 'processed' => $processed, 'failed' => $failed, 'errors' => $errors, 'message' => 'Paused due to failures']);
                 return;
             }
@@ -177,7 +177,7 @@ function handleSendBatch(PDO $db, int $campaignId): void
     $pendingCount = (int)$remaining->fetchColumn();
 
     if ($pendingCount === 0) {
-        $db->prepare("UPDATE email_campaigns SET processing_status = 'completed', completed_at = datetime('now') WHERE id = ?")->execute([$campaignId]);
+        $db->prepare("UPDATE email_campaigns SET processing_status = 'completed', completed_at = datetime('now', 'localtime') WHERE id = ?")->execute([$campaignId]);
         $status = 'completed';
     } else {
         $status = 'processing';
@@ -230,7 +230,7 @@ function handleGetStatus(PDO $db, int $campaignId): void
 
 function handlePause(PDO $db, int $campaignId): void
 {
-    $stmt = $db->prepare("UPDATE email_campaigns SET processing_status = 'paused', paused_at = datetime('now') WHERE id = ? AND processing_status = 'processing'");
+    $stmt = $db->prepare("UPDATE email_campaigns SET processing_status = 'paused', paused_at = datetime('now', 'localtime') WHERE id = ? AND processing_status = 'processing'");
     $stmt->execute([$campaignId]);
     echo json_encode(['success' => $stmt->rowCount() > 0, 'message' => $stmt->rowCount() > 0 ? 'Paused' : 'Not in processing state']);
 }
@@ -244,7 +244,7 @@ function handleResume(PDO $db, int $campaignId): void
 
 function handleCancel(PDO $db, int $campaignId): void
 {
-    $stmt = $db->prepare("UPDATE email_campaigns SET processing_status = 'cancelled', completed_at = datetime('now') WHERE id = ? AND processing_status IN ('pending', 'processing', 'paused')");
+    $stmt = $db->prepare("UPDATE email_campaigns SET processing_status = 'cancelled', completed_at = datetime('now', 'localtime') WHERE id = ? AND processing_status IN ('pending', 'processing', 'paused')");
     $stmt->execute([$campaignId]);
 
     if ($stmt->rowCount() > 0) {

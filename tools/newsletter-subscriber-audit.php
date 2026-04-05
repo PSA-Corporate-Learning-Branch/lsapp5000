@@ -109,20 +109,20 @@ echo "Found " . count($subscriptions) . " subscribers to audit.\n\n";
 // ----- Prepare statements -----
 $updateAudit = $nlDb->prepare("
     UPDATE subscriptions
-    SET last_audited_at = datetime('now'), audit_flag = :flag
+    SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag
     WHERE id = :id
 ");
 
 $unsubscribe = $nlDb->prepare("
     UPDATE subscriptions
     SET status = 'unsubscribed', audit_flag = :flag,
-        last_audited_at = datetime('now'), updated_at = datetime('now')
+        last_audited_at = datetime('now', 'localtime'), updated_at = datetime('now', 'localtime')
     WHERE id = :id
 ");
 
 $recordHistory = $nlDb->prepare("
     INSERT INTO subscription_history (email, newsletter_id, action, timestamp, submission_id, raw_data)
-    VALUES (:email, :newsletter_id, 'unsubscribe', datetime('now'), 'email-audit', :raw_data)
+    VALUES (:email, :newsletter_id, 'unsubscribe', datetime('now', 'localtime'), 'email-audit', :raw_data)
 ");
 
 // ----- Counters -----

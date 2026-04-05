@@ -109,7 +109,7 @@ try {
             $setClauses[] = "$col = ?";
             $setParams[] = $val;
         }
-        $setClauses[] = "updated_at = datetime('now')";
+        $setClauses[] = "updated_at = datetime('now', 'localtime')";
         $setParams[] = $id;
         $sDb->prepare("UPDATE surveys SET " . implode(', ', $setClauses) . " WHERE id = ?")->execute($setParams);
     }
@@ -146,7 +146,7 @@ try {
         $sDb->commit();
 
         // Update last synced
-        $sDb->prepare("UPDATE surveys SET last_responses_synced_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")
+        $sDb->prepare("UPDATE surveys SET last_responses_synced_at = datetime('now', 'localtime'), updated_at = datetime('now', 'localtime') WHERE id = ?")
             ->execute([$id]);
     }
 } catch (Exception $e) {
@@ -157,7 +157,7 @@ try {
 }
 
 // Log sync completion
-$sDb->prepare("UPDATE sync_runs SET completed_at = datetime('now'), responses_added = ?, responses_total = ?, status = ?, error_message = ? WHERE id = ?")
+$sDb->prepare("UPDATE sync_runs SET completed_at = datetime('now', 'localtime'), responses_added = ?, responses_total = ?, status = ?, error_message = ? WHERE id = ?")
     ->execute([$added, $total, $error ? 'failed' : 'completed', $error, $runId]);
 
 if ($error) {

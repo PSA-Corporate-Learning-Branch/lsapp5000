@@ -68,7 +68,7 @@ $db->exec("
             CHECK(status IN ('Pending', 'Approved', 'Denied')),
         reviewed_by TEXT,
         reviewed_at TEXT,
-        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     )
 ");
 

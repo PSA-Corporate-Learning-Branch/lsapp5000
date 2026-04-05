@@ -145,7 +145,7 @@ function repairDefaultEmailTemplates(): void
             continue;
         }
 
-        $updates[] = "updated_at = datetime('now')";
+        $updates[] = "updated_at = datetime('now', 'localtime')";
         $params[] = $template['id'];
 
         try {
@@ -347,7 +347,7 @@ function logEmailSend(
             INSERT INTO email_log
                 (template_id, template_slug, event_trigger, recipients, subject, body_preview,
                  status, ches_tx_id, error_message, context_json, sent_by, sent_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
         ");
         $stmt->execute([
             $template['id'],

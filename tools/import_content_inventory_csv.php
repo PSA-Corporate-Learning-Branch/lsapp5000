@@ -161,7 +161,7 @@ if (!$dryRun) {
     $db->prepare("DELETE FROM files WHERE source = ?")->execute([$source]);
     echo "Cleared existing '$source' file records.\n";
 
-    $db->prepare("INSERT INTO scan_runs (started_at, scan_type, scan_root, status, source) VALUES (datetime('now'), 'csv_import', ?, 'running', ?)")
+    $db->prepare("INSERT INTO scan_runs (started_at, scan_type, scan_root, status, source) VALUES (datetime('now', 'localtime'), 'csv_import', ?, 'running', ?)")
        ->execute([$csvPath, $source]);
     $scanRunId = $db->lastInsertId();
 }
@@ -190,7 +190,7 @@ foreach ($requiredColumns as $col) {
     }
 }
 
-$insert = $db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?)");
+$insert = $db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'), datetime('now', 'localtime'), ?)");
 
 $batchSize = 1000;
 $count = 0;
@@ -281,7 +281,7 @@ if (!$dryRun) {
     echo "  summary_by_accessed_year\n";
 
     // Update scan run
-    $db->prepare("UPDATE scan_runs SET completed_at = datetime('now'), status = 'completed',
+    $db->prepare("UPDATE scan_runs SET completed_at = datetime('now', 'localtime'), status = 'completed',
         files_scanned = ?, files_added = ?, total_files = ?, total_size_bytes = ?
         WHERE id = ?")
        ->execute([$count, $count, $count, $totalSize, $scanRunId]);

@@ -248,7 +248,7 @@ $stmt = $db->prepare("
         body_text = excluded.body_text,
         recipient_type = excluded.recipient_type,
         recipient_function_id = excluded.recipient_function_id,
-        updated_at = datetime('now')
+        updated_at = datetime('now', 'localtime')
 ");
 
 foreach ($templates as $t) {

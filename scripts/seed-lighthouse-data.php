@@ -425,8 +425,8 @@ $liDb->exec("CREATE TABLE IF NOT EXISTS files (
     created_at TEXT, modified_at TEXT, accessed_at TEXT, root_folder TEXT,
     depth INTEGER NOT NULL DEFAULT 0, is_junk INTEGER NOT NULL DEFAULT 0,
     is_dead_tech INTEGER NOT NULL DEFAULT 0, queue_status TEXT,
-    first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-    last_scanned_at TEXT NOT NULL DEFAULT (datetime('now')),
+    first_seen_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    last_scanned_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     source TEXT NOT NULL DEFAULT 'learning')");
 $liDb->exec("CREATE TABLE IF NOT EXISTS scan_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT NOT NULL, completed_at TEXT,
@@ -443,7 +443,7 @@ $liDb->exec("CREATE TABLE IF NOT EXISTS deletion_queue (
     id INTEGER PRIMARY KEY AUTOINCREMENT, file_id INTEGER NOT NULL, original_path TEXT NOT NULL,
     trash_path TEXT, size_bytes INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','completed','failed')),
-    reason TEXT, flagged_by TEXT NOT NULL, flagged_at TEXT NOT NULL DEFAULT (datetime('now')),
+    reason TEXT, flagged_by TEXT NOT NULL, flagged_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     reviewed_by TEXT, reviewed_at TEXT, completed_at TEXT, error_message TEXT, batch_id TEXT,
     source TEXT NOT NULL DEFAULT 'learning', FOREIGN KEY (file_id) REFERENCES files(id))");
 

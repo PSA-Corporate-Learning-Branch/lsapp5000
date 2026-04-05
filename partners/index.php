@@ -110,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $message = 'Contact name is required.';
             $messageType = 'danger';
         } else {
-            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, added_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))");
+            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, added_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))");
             $stmt->execute([$partnerId, $contactName, $contactEmail, $contactTitle, $contactRole, $contactIdir]);
             header("Location: {$base}/partners/?edit=$partnerId&contact_added=1");
             exit;

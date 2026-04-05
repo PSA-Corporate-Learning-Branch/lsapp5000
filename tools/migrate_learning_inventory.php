@@ -36,8 +36,8 @@ $db->exec("CREATE TABLE IF NOT EXISTS files (
     depth INTEGER NOT NULL DEFAULT 0,
     is_junk INTEGER NOT NULL DEFAULT 0,
     is_dead_tech INTEGER NOT NULL DEFAULT 0,
-    first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-    last_scanned_at TEXT NOT NULL DEFAULT (datetime('now'))
+    first_seen_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    last_scanned_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 )");
 echo "  Created table: files\n";
 

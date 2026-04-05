@@ -32,7 +32,7 @@ try {
             ip_address TEXT,
             changes_json TEXT,
             context_json TEXT,
-            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )
     ");
     echo "Table audit_log: OK\n";

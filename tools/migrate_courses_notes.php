@@ -52,7 +52,7 @@ if (!$tables) {
             CourseID TEXT NOT NULL,
             Note TEXT NOT NULL,
             created_by TEXT,
-            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
             updated_at TEXT,
             FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
         )

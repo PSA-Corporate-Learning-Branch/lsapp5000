@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
     $record = queryDemographicAPI($idir);
 
     if ($record === null) {
-        $db->prepare("UPDATE people SET last_audited_at = datetime('now'), audit_flag = 'not_found' WHERE IDIR = ?")->execute([$idir]);
+        $db->prepare("UPDATE people SET last_audited_at = datetime('now', 'localtime'), audit_flag = 'not_found' WHERE IDIR = ?")->execute([$idir]);
         $auditMessage = 'No record found in the employee directory for this IDIR.';
         $auditMessageType = 'warning';
     } else {
@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
                 jobcode_desc = COALESCE(NULLIF(:jobcode, ''), jobcode_desc),
                 GUID = COALESCE(NULLIF(:guid, ''), GUID),
                 Role = COALESCE(:role, Role),
-                last_audited_at = datetime('now'),
+                last_audited_at = datetime('now', 'localtime'),
                 audit_flag = :flag
             WHERE IDIR = :idir
         ");

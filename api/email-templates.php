@@ -122,7 +122,7 @@ function updateTemplate(?string $id): void
         apiError('No valid fields to update', 422);
     }
 
-    $sets[] = "updated_at = datetime('now')";
+    $sets[] = "updated_at = datetime('now', 'localtime')";
 
     $sql = "UPDATE email_templates SET " . implode(', ', $sets) . " WHERE id = :id";
     $db->prepare($sql)->execute($values);

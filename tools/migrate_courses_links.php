@@ -58,7 +58,7 @@ if (!$exists) {
             title TEXT NOT NULL,
             description TEXT,
             created_by TEXT,
-            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
             updated_at TEXT,
             sort_order INTEGER DEFAULT 0,
             FOREIGN KEY (CourseID) REFERENCES courses(CourseID)

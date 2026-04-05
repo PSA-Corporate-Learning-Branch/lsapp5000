@@ -109,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($newsletterId) {
             $stmt = $nlDb->prepare("
                 UPDATE newsletters SET name = ?, description = ?, form_id = ?, api_username = ?,
-                    api_password = ?, api_url = ?, tracking_url = ?, feature_image_url = ?, template_id = ?, updated_at = datetime('now')
+                    api_password = ?, api_url = ?, tracking_url = ?, feature_image_url = ?, template_id = ?, updated_at = datetime('now', 'localtime')
                 WHERE id = ?
             ");
             $stmt->execute([$name, $description, $formId, $apiUsername, $encryptedPassword, $apiUrl, $trackingUrl, $featureImageUrl, $templateId, $newsletterId]);

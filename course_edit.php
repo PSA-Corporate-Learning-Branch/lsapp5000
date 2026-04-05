@@ -127,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         legacy_content_folder = :legacy_content_folder,
                         legacy_content_source = :legacy_content_source,
                         Color = :color,
-                        Modified = datetime('now'),
+                        Modified = datetime('now', 'localtime'),
                         modifiedby = :modifiedby
                     WHERE CourseID = :course_id
                 ");
@@ -182,7 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         :topic_id, :audience_id, :delivery_method_id, :topics, :audience, :method,
                         :prerequisites, :keywords, :category, :platform, :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, :featured, :hub_include, :registration_link, :course_notes,
-                        :evaluations_link, :repository_url, :legacy_content_folder, :color, datetime('now'), datetime('now')
+                        :evaluations_link, :repository_url, :legacy_content_folder, :color, datetime('now', 'localtime'), datetime('now', 'localtime')
                     )
                 ");
 

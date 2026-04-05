@@ -65,15 +65,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isAdmin()) {
             $auditResults = ['active' => [], 'unsubscribed' => [], 'total' => count($batch)];
 
             $updateAuditStmt = $nlDb->prepare("
-                UPDATE subscriptions SET last_audited_at = datetime('now'), audit_flag = :flag WHERE id = :id
+                UPDATE subscriptions SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag WHERE id = :id
             ");
             $unsubStmt = $nlDb->prepare("
                 UPDATE subscriptions SET status = 'unsubscribed', audit_flag = :flag,
-                    last_audited_at = datetime('now'), updated_at = datetime('now') WHERE id = :id
+                    last_audited_at = datetime('now', 'localtime'), updated_at = datetime('now', 'localtime') WHERE id = :id
             ");
             $historyStmt = $nlDb->prepare("
                 INSERT INTO subscription_history (email, newsletter_id, action, timestamp, submission_id, raw_data)
-                VALUES (:email, :nid, 'unsubscribe', datetime('now'), 'email-audit', :raw_data)
+                VALUES (:email, :nid, 'unsubscribe', datetime('now', 'localtime'), 'email-audit', :raw_data)
             ");
 
             foreach ($batch as $idx => $sub) {
@@ -113,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isAdmin()) {
             }
         } elseif ($action === 'toggle_active') {
             $id = (int)$_POST['newsletter_id'];
-            $nlDb->prepare("UPDATE newsletters SET is_active = NOT is_active, updated_at = datetime('now') WHERE id = ?")->execute([$id]);
+            $nlDb->prepare("UPDATE newsletters SET is_active = NOT is_active, updated_at = datetime('now', 'localtime') WHERE id = ?")->execute([$id]);
             $message = 'Status updated.';
             $messageType = 'success';
         } elseif ($action === 'delete') {

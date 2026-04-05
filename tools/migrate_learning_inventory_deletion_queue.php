@@ -35,7 +35,7 @@ if ($exists) {
             CHECK(status IN ('pending','approved','rejected','completed','failed')),
         reason TEXT,
         flagged_by TEXT NOT NULL,
-        flagged_at TEXT NOT NULL DEFAULT (datetime('now')),
+        flagged_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
         reviewed_by TEXT,
         reviewed_at TEXT,
         completed_at TEXT,

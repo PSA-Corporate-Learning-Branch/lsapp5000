@@ -79,7 +79,7 @@ if (!in_array('display_order', $columns)) {
 if (!in_array('created_at', $columns)) {
     // SQLite ALTER TABLE doesn't support non-constant defaults, so use NULL default and backfill
     $db->exec("ALTER TABLE platforms ADD COLUMN created_at DATETIME");
-    $db->exec("UPDATE platforms SET created_at = datetime('now') WHERE created_at IS NULL");
+    $db->exec("UPDATE platforms SET created_at = datetime('now', 'localtime') WHERE created_at IS NULL");
     echo "  Added created_at column (backfilled with current timestamp)\n";
 } else {
     echo "  created_at column already exists\n";

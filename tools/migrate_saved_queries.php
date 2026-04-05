@@ -31,8 +31,8 @@ if ($exists) {
         parameters_json TEXT,
         created_by TEXT NOT NULL,
         updated_by TEXT,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     )");
     echo "  Created table: saved_queries\n";
 

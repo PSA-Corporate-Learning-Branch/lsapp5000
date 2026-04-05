@@ -122,7 +122,7 @@ function apiRequireAuth(bool|int $requiredLevel = false): void
         $apiTokenId = $row['id'];
 
         // Update last_used_at
-        $db->prepare("UPDATE api_tokens SET last_used_at = datetime('now') WHERE id = ?")->execute([$row['id']]);
+        $db->prepare("UPDATE api_tokens SET last_used_at = datetime('now', 'localtime') WHERE id = ?")->execute([$row['id']]);
 
         // Rate limiting
         apiEnforceRateLimit($row['id'], $row['rate_limit'] ?: 60);
@@ -198,7 +198,7 @@ function apiEnforceRateLimit(int $tokenId, int $limit): void
             $db->prepare("UPDATE api_rate_limits SET request_count = request_count + 1 WHERE token_id = ? AND window_start >= ?")
                 ->execute([$tokenId, $windowStart]);
         } else {
-            $db->prepare("INSERT INTO api_rate_limits (token_id, window_start, request_count) VALUES (?, datetime('now'), 1)")
+            $db->prepare("INSERT INTO api_rate_limits (token_id, window_start, request_count) VALUES (?, datetime('now', 'localtime'), 1)")
                 ->execute([$tokenId]);
         }
 

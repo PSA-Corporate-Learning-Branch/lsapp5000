@@ -93,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 // Insert into people as Active with team assignment
                 $stmt = $db->prepare("
                     INSERT INTO people (IDIR, Name, first_name, last_name, Email, Title, Status, Super, Role, level1_program, level2_division, level3_branch, GUID, last_audited_at)
-                    VALUES (:idir, :name, :first_name, :last_name, :email, :title, 'Active', '0', :role, :l1_program, :l2_division, :branch, :guid, datetime('now'))
+                    VALUES (:idir, :name, :first_name, :last_name, :email, :title, 'Active', '0', :role, :l1_program, :l2_division, :branch, :guid, datetime('now', 'localtime'))
                 ");
                 $stmt->execute([
                     ':idir' => $username,
@@ -112,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 // Record the auto-approved request
                 $stmt = $db->prepare("
                     INSERT INTO access_requests (idir, name, email, title, phone, department, division, branch, api_response_json, status, reviewed_by, reviewed_at)
-                    VALUES (:idir, :name, :email, :title, :phone, :dept, :div, :branch, :api_json, 'Approved', 'auto:corporate-learning', datetime('now'))
+                    VALUES (:idir, :name, :email, :title, :phone, :dept, :div, :branch, :api_json, 'Approved', 'auto:corporate-learning', datetime('now', 'localtime'))
                 ");
                 $stmt->execute([
                     ':idir' => $username,

@@ -31,8 +31,8 @@ if ($exists) {
         description TEXT,
         html_template TEXT NOT NULL,
         is_default INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     )");
     echo "  Created table: newsletter_templates\n";
 

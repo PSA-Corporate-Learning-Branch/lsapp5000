@@ -217,7 +217,7 @@ switch ($action) {
         $liDb->beginTransaction();
 
         $liDb->prepare(" // nosemgrep
-            UPDATE deletion_queue SET status = 'approved', reviewed_by = ?, reviewed_at = datetime('now')
+            UPDATE deletion_queue SET status = 'approved', reviewed_by = ?, reviewed_at = datetime('now', 'localtime')
             WHERE id IN ($placeholders) AND status = 'pending'
         ")->execute(array_merge([$user], $queueIds));
 
@@ -244,7 +244,7 @@ switch ($action) {
         $liDb->beginTransaction();
 
         $liDb->prepare(" // nosemgrep
-            UPDATE deletion_queue SET status = 'rejected', reviewed_by = ?, reviewed_at = datetime('now')
+            UPDATE deletion_queue SET status = 'rejected', reviewed_by = ?, reviewed_at = datetime('now', 'localtime')
             WHERE id IN ($placeholders) AND status = 'pending'
         ")->execute(array_merge([$user], $queueIds));
 
@@ -270,7 +270,7 @@ switch ($action) {
         $liDb->beginTransaction();
 
         $stmt = $liDb->prepare("
-            UPDATE deletion_queue SET status = 'approved', reviewed_by = ?, reviewed_at = datetime('now')
+            UPDATE deletion_queue SET status = 'approved', reviewed_by = ?, reviewed_at = datetime('now', 'localtime')
             WHERE batch_id = ? AND status = 'pending'
         ");
         $stmt->execute([$user, $batchId]);
@@ -297,7 +297,7 @@ switch ($action) {
         $liDb->beginTransaction();
 
         $stmt = $liDb->prepare("
-            UPDATE deletion_queue SET status = 'rejected', reviewed_by = ?, reviewed_at = datetime('now')
+            UPDATE deletion_queue SET status = 'rejected', reviewed_by = ?, reviewed_at = datetime('now', 'localtime')
             WHERE batch_id = ? AND status = 'pending'
         ");
         $stmt->execute([$user, $batchId]);

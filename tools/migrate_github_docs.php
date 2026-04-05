@@ -38,7 +38,7 @@ if ($tables) {
             content TEXT,
             sha TEXT,
             size INTEGER DEFAULT 0,
-            synced_at TEXT NOT NULL DEFAULT (datetime('now'))
+            synced_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )
     ");
     $db->exec("CREATE INDEX idx_github_docs_directory ON github_docs(directory)");
