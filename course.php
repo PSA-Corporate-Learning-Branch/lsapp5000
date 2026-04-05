@@ -447,9 +447,16 @@ if (!in_array($mainTab, ['info', 'survey', 'changes'])) {
 }
 $isMainTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
 
+// Changes sub-tabs: active, completed, timeline
+$changesTab = $_GET['ch_tab'] ?? 'active';
+if (!in_array($changesTab, ['active', 'completed', 'timeline'])) {
+    $changesTab = 'active';
+}
+$isChangesTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['ch_tab']);
+
 // Existing htmx for class sub-tabs
 $isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['cl_tab']);
-if ($isHtmxRequest || $isHtmxPost || $isMainTabHtmx) {
+if ($isHtmxRequest || $isHtmxPost || $isMainTabHtmx || $isChangesTabHtmx) {
     ob_start();
 } else {
     $extraHeadScripts = [];
@@ -1639,15 +1646,36 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success btn-sm">New Change Request</a>
             </div>
 
-            <!-- Active Change Requests -->
+            <?php if ($isChangesTabHtmx) {
+                ob_end_clean();
+            } ?>
+            <div id="course-changes-tabs">
+            <ul class="nav nav-tabs mb-3">
+                <li class="nav-item">
+                    <a class="nav-link <?= $changesTab === 'active' ? 'active' : '' ?>"
+                       href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=active"
+                       hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=active" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        Active <?php if (count($activeChanges) > 0) : ?><span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= count($activeChanges) ?></span><?php endif; ?>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $changesTab === 'completed' ? 'active' : '' ?>"
+                       href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=completed"
+                       hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=completed" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        Completed <?php if (count($completedChanges) > 0) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= count($completedChanges) ?></span><?php endif; ?>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $changesTab === 'timeline' ? 'active' : '' ?>"
+                       href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=timeline"
+                       hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=timeline" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        Timeline <?php if (count($activityTimeline) > 0) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= count($activityTimeline) ?></span><?php endif; ?>
+                    </a>
+                </li>
+            </ul>
+
+            <?php if ($changesTab === 'active') : ?>
                 <?php if (!empty($activeChanges)) : ?>
-            <div class="card mb-3 border-warning-subtle">
-                <div class="card-header bg-warning-subtle">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h2 class="h6 mb-0">Active Change Requests <span class="badge text-bg-warning"><?= count($activeChanges) ?></span></h2>
-                    </div>
-                </div>
-                <div class="card-body">
                     <?php foreach ($activeChanges as $change) : ?>
                         <div class="border rounded p-3 mb-2 <?= $change['urgent'] ? 'border-danger' : '' ?>">
                             <div class="d-flex justify-content-between align-items-start mb-1">
@@ -1678,41 +1706,31 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <p class="mb-0 text-body-secondary"><?= htmlspecialchars($shortDesc) ?></p>
                         </div>
                     <?php endforeach; ?>
-                </div>
-            </div>
+                <?php else : ?>
+                    <p class="text-body-secondary">No active change requests.</p>
                 <?php endif; ?>
+            <?php endif; ?>
 
-            <!-- Completed Change Requests -->
+            <?php if ($changesTab === 'completed') : ?>
                 <?php if (!empty($completedChanges)) : ?>
-            <details class="mb-3">
-                <summary class="btn btn-outline-secondary btn-sm">
-                    Completed Changes (<?= count($completedChanges) ?> recent)
-                </summary>
-                <div class="card mt-2">
-                    <div class="card-body">
-                        <?php foreach ($completedChanges as $change) : ?>
-                            <div class="border rounded p-2 mb-2 bg-success-subtle border-success-subtle">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <a href="<?= $base ?>/course-changes/view.php?id=<?= htmlspecialchars($change['changeid']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($change['category']) ?></a>
-                                        <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($change['scope'] ?? '') ?></span>
-                                    </div>
-                                    <small class="text-body-secondary">Closed <?= date('M j, Y', $change['date_modified']) ?></small>
+                    <?php foreach ($completedChanges as $change) : ?>
+                        <div class="border rounded p-2 mb-2 bg-success-subtle border-success-subtle">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="d-flex align-items-center gap-2">
+                                    <a href="<?= $base ?>/course-changes/view.php?id=<?= htmlspecialchars($change['changeid']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($change['category']) ?></a>
+                                    <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($change['scope'] ?? '') ?></span>
                                 </div>
+                                <small class="text-body-secondary">Closed <?= date('M j, Y', $change['date_modified']) ?></small>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            </details>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else : ?>
+                    <p class="text-body-secondary">No completed change requests.</p>
                 <?php endif; ?>
 
-            <!-- Sync History -->
                 <?php if (!empty($syncChanges)) : ?>
-            <details class="mb-3">
-                <summary class="btn btn-outline-secondary btn-sm">
-                    Sync History (<?= count($syncChanges) ?> recent)
-                </summary>
-                <div class="card mt-2">
+                <h3 class="h6 mt-4 mb-2">Sync History</h3>
+                <div class="card">
                     <div class="table-responsive">
                         <table class="table table-sm mb-0">
                             <thead>
@@ -1749,16 +1767,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <a href="<?= $base ?>/sync/history.php?course_id=<?= urlencode($courseId) ?>" class="small">View full sync history</a>
                     </div>
                 </div>
-            </details>
                 <?php endif; ?>
+            <?php endif; ?>
 
-            <!-- Course Activity Timeline -->
+            <?php if ($changesTab === 'timeline') : ?>
                 <?php if (!empty($activityTimeline)) : ?>
-            <details class="mb-3">
-                <summary class="btn btn-outline-secondary btn-sm">
-                    Activity Timeline (<?= count($activityTimeline) ?> recent)
-                </summary>
-                <div class="card mt-2">
+                <div class="card">
                     <div class="card-body p-0">
                         <div class="list-group list-group-flush">
                             <?php foreach ($activityTimeline as $event) :
@@ -1776,29 +1790,27 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                     'team_change' => 'Team member ' . ($event['ref_label'] === 'insert' ? 'added' : ($event['ref_label'] === 'delete' ? 'removed' : 'updated')),
                                     default => $event['type'],
                                 };
-                                // Parse timestamp — could be unix int or datetime string
                                 $ts = is_numeric($event['timestamp'])
                                     ? (int)$event['timestamp']
                                     : strtotime($event['timestamp']);
                                 $detail = $event['detail'] ?? '';
-                                // For audit entries, show a simplified version
-    if ($event['type'] === 'audit' && $detail && $detail[0] === '{') {
-        $changes = json_decode($detail, true);
-        if ($changes) {
-            $fields = array_keys($changes);
-            $detail = 'Changed: ' . implode(', ', array_slice($fields, 0, 5));
-            if (count($fields) > 5) {
-                $detail .= ' +' . (count($fields) - 5) . ' more';
-            }
-        }
-    }
-    if ($event['type'] === 'team_change' && $detail && $detail[0] === '{') {
-        $ctx = json_decode($detail, true);
-        if ($ctx) {
-            $detail = ($ctx['Role'] ?? 'Role') . ': ' . ($ctx['IDIR'] ?? '');
-        }
-    }
-    ?>
+                                if ($event['type'] === 'audit' && $detail && $detail[0] === '{') {
+                                    $changes = json_decode($detail, true);
+                                    if ($changes) {
+                                        $fields = array_keys($changes);
+                                        $detail = 'Changed: ' . implode(', ', array_slice($fields, 0, 5));
+                                        if (count($fields) > 5) {
+                                            $detail .= ' +' . (count($fields) - 5) . ' more';
+                                        }
+                                    }
+                                }
+                                if ($event['type'] === 'team_change' && $detail && $detail[0] === '{') {
+                                    $ctx = json_decode($detail, true);
+                                    if ($ctx) {
+                                        $detail = ($ctx['Role'] ?? 'Role') . ': ' . ($ctx['IDIR'] ?? '');
+                                    }
+                                }
+                                ?>
                                 <div class="list-group-item px-3 py-2">
                                     <div class="d-flex justify-content-between align-items-start">
                                         <div>
@@ -1810,18 +1822,23 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                         </div>
                                         <small class="text-body-secondary text-nowrap"><?= $ts ? date('M j, Y g:ia', $ts) : '' ?></small>
                                     </div>
-                                    <?php if ($detail && $event['type'] !== 'audit') : ?>
+                                    <?php if ($detail) : ?>
                                         <div class="small text-body-secondary mt-1"><?= htmlspecialchars(mb_strimwidth($detail, 0, 200, '...')) ?></div>
-                                    <?php elseif ($detail && $event['type'] === 'audit') : ?>
-                                        <div class="small text-body-secondary mt-1"><?= htmlspecialchars($detail) ?></div>
                                     <?php endif; ?>
                                 </div>
                             <?php endforeach; ?>
                         </div>
                     </div>
                 </div>
-            </details>
+                <?php else : ?>
+                    <p class="text-body-secondary">No activity recorded yet.</p>
                 <?php endif; ?>
+            <?php endif; ?>
+
+            </div><!-- /#course-changes-tabs -->
+            <?php if ($isChangesTabHtmx) {
+                exit;
+            } ?>
             <?php endif; ?>
             <?php // end of changes tab ?>
 
