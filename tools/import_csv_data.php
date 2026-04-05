@@ -575,6 +575,38 @@ try {
     }
     echo "\n";
 
+    // Import function descriptions and team associations from JSON
+    $functionsJsonFile = $dataDir . 'functions.json';
+    $functionsTeamsFile = $dataDir . 'functions_teams.json';
+
+    if (file_exists($functionsJsonFile)) {
+        $jsonFunctions = json_decode(file_get_contents($functionsJsonFile), true) ?: [];
+        $updateFn = $db->prepare("UPDATE functions SET category = ?, name = ?, description = ? WHERE id = ?");
+        $insertFn = $db->prepare("INSERT OR IGNORE INTO functions (id, category, name, description) VALUES (?, ?, ?, ?)");
+        $fnUpdated = 0;
+        foreach ($jsonFunctions as $fn) {
+            $updateFn->execute([$fn['category'], $fn['name'], $fn['description'] ?? '', $fn['id']]);
+            if ($updateFn->rowCount() === 0) {
+                $insertFn->execute([$fn['id'], $fn['category'], $fn['name'], $fn['description'] ?? '']);
+            }
+            $fnUpdated++;
+        }
+        echo "✓ Updated $fnUpdated functions from functions.json (descriptions + categories)\n";
+    }
+
+    if (file_exists($functionsTeamsFile)) {
+        $jsonTeams = json_decode(file_get_contents($functionsTeamsFile), true) ?: [];
+        $db->exec("DELETE FROM functions_teams");
+        $ftStmt = $db->prepare("INSERT OR IGNORE INTO functions_teams (function_id, team_id) VALUES (?, ?)");
+        $ftCount = 0;
+        foreach ($jsonTeams as $ft) {
+            $ftStmt->execute([$ft['function_id'], $ft['team_id']]);
+            $ftCount++;
+        }
+        echo "✓ Imported $ftCount function-team associations from functions_teams.json\n";
+    }
+    echo "\n";
+
     // Re-enable foreign keys
     $db->exec("PRAGMA foreign_keys = ON");
 

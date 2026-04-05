@@ -79,10 +79,11 @@ Run after the courses table is populated. Safe to re-run — drops and recreates
 | Script | Purpose | When to Use |
 |--------|---------|-------------|
 | `clean_and_import.php` | Imports CSV and JSON seed data into an empty database. Called by `setup.sh`. | Fresh setup only |
-| `import_csv_data.php` | Older CSV import script (superseded by `clean_and_import.php`) | Legacy — not normally needed |
-| `import_change_requests.php` | Imports course change requests from JSON files in `legacy-data/` | One-time legacy import |
+| `import_csv_data.php` | Main import: CSV data, function descriptions from `functions.json`, team associations from `functions_teams.json`, and course change requests | After database reset or re-import |
+| `import_change_requests.php` | Imports course change requests from JSON files in `legacy-data/` (called by `import_csv_data.php`) | Automatic — included in standard import |
 | `import_content_inventory_csv.php` | Seeds the content inventory database from a PowerShell-generated CSV | Initial content inventory setup |
-| `import_team_functions.php` | One-shot import of function-team associations from legacy app screenshots | One-time legacy import |
+
+**Important:** After any database re-import (e.g. after running `seed-lighthouse-data.php` for screenshots), run `php tools/import_csv_data.php` to restore all data including function descriptions, team associations, and change requests. Then run `php tools/migrate_role_level.php` to restore role levels from the legacy `Super` column.
 
 ## Operational Tools
 
