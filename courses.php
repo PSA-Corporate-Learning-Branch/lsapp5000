@@ -95,33 +95,62 @@ $searchQuery = "";
 $baseParams = [];
 
 if ($search) {
-    // Use FTS5 with BM25 ranking for search, with fallback for exact matches
-    $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
-                           c.Platform, c.LearningHubPartner, c.Status, c.Featured,
-                           c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
-                           c.HUBInclude, p.name as PartnerName, bm25(courses_fts) as rank
-                    FROM courses_fts fts
-                    JOIN courses c ON c.CourseID = fts.CourseID
-                    LEFT JOIN partners p ON c.LearningHubPartner = p.id
-                    WHERE courses_fts MATCH :search
-                    UNION
-                    SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
-                           c.Platform, c.LearningHubPartner, c.Status, c.Featured,
-                           c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
-                           c.HUBInclude, p.name as PartnerName, -100 as rank
-                    FROM courses c
-                    LEFT JOIN partners p ON c.LearningHubPartner = p.id
-                    WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start)
-                    AND c.CourseID NOT IN (
-                        SELECT c2.CourseID FROM courses_fts fts2
-                        JOIN courses c2 ON c2.CourseID = fts2.CourseID
+    // Sanitize search for FTS5: strip operators, wrap in quotes for phrase match
+    $ftsSearch = preg_replace('/[+\-*(){}[\]^~<>:;!@#$%&|\\\\\/]/', ' ', $search);
+    $ftsSearch = trim(preg_replace('/\s+/', ' ', $ftsSearch));
+    $ftsSearch = '"' . str_replace('"', '""', $ftsSearch) . '"';
+
+    // Try FTS5 first; fall back to LIKE-only if FTS fails
+    $useFts = true;
+    try {
+        $testStmt = $db->prepare("SELECT 1 FROM courses_fts WHERE courses_fts MATCH ? LIMIT 0");
+        $testStmt->execute([$ftsSearch]);
+    } catch (PDOException $e) {
+        $useFts = false;
+    }
+
+    if ($useFts) {
+        $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
+                               c.Platform, c.LearningHubPartner, c.Status, c.Featured,
+                               c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
+                               c.HUBInclude, p.name as PartnerName, bm25(courses_fts) as rank
+                        FROM courses_fts fts
+                        JOIN courses c ON c.CourseID = fts.CourseID
+                        LEFT JOIN partners p ON c.LearningHubPartner = p.id
                         WHERE courses_fts MATCH :search
-                    )";
-    $baseParams = [
-        ':search' => $search,
-        ':search_exact' => $search . '%',
-        ':search_start' => $search . '%'
-    ];
+                        UNION
+                        SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
+                               c.Platform, c.LearningHubPartner, c.Status, c.Featured,
+                               c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
+                               c.HUBInclude, p.name as PartnerName, -100 as rank
+                        FROM courses c
+                        LEFT JOIN partners p ON c.LearningHubPartner = p.id
+                        WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start)
+                        AND c.CourseID NOT IN (
+                            SELECT c2.CourseID FROM courses_fts fts2
+                            JOIN courses c2 ON c2.CourseID = fts2.CourseID
+                            WHERE courses_fts MATCH :search
+                        )";
+        $baseParams = [
+            ':search' => $ftsSearch,
+            ':search_exact' => '%' . $search . '%',
+            ':search_start' => $search . '%'
+        ];
+    } else {
+        // FTS unavailable or query invalid — fall back to LIKE
+        $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
+                               c.Platform, c.LearningHubPartner, c.Status, c.Featured,
+                               c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
+                               c.HUBInclude, p.name as PartnerName, 0 as rank
+                        FROM courses c
+                        LEFT JOIN partners p ON c.LearningHubPartner = p.id
+                        WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start
+                               OR c.CourseDescription LIKE :search_exact)";
+        $baseParams = [
+            ':search_exact' => '%' . $search . '%',
+            ':search_start' => $search . '%'
+        ];
+    }
 } else {
     // Regular query when no search term
     $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,

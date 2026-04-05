@@ -61,7 +61,8 @@ if ($isRoot && $docCount > 0) {
 // --- Search mode ---
 $searchResults = [];
 if ($q !== '' && strlen($q) >= 2 && $docCount > 0) {
-    $ftsQuery = '"' . str_replace('"', '""', $q) . '"';
+    $ftsSafe = preg_replace('/[+\-*(){}[\]^~<>:;!@#$%&|\\\\\/]/', ' ', $q);
+    $ftsQuery = '"' . str_replace('"', '""', trim(preg_replace('/\s+/', ' ', $ftsSafe))) . '"';
     try {
         $stmt = $db->prepare("
             SELECT gd.path, gd.name, gd.directory, gd.title, gd.size,

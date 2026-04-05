@@ -11,6 +11,10 @@ $base = APP_BASE_PATH;
 $results = [];
 $resultLimit = 8;
 
+// Sanitize search for FTS5: strip operators, wrap in quotes
+$ftsSafe = preg_replace('/[+\-*(){}[\]^~<>:;!@#$%&|\\\\\/]/', ' ', $q);
+$ftsSafe = '"' . str_replace('"', '""', trim(preg_replace('/\s+/', ' ', $ftsSafe))) . '"';
+
 if (strlen($q) >= 2) {
     $like = '%' . $q . '%';
 
@@ -28,35 +32,51 @@ if (strlen($q) >= 2) {
     $results['people'] = $stmt->fetchAll();
 
     // --- Courses (FTS5 + fallback) ---
-    $stmt = $db->prepare("
-        SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
-               p.name AS PartnerName, bm25(courses_fts) AS rank
-        FROM courses_fts fts
-        JOIN courses c ON c.CourseID = fts.CourseID
-        LEFT JOIN partners p ON c.LearningHubPartner = p.id
-        WHERE courses_fts MATCH :search
-        UNION
-        SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
-               p.name AS PartnerName, -100 AS rank
-        FROM courses c
-        LEFT JOIN partners p ON c.LearningHubPartner = p.id
-        WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like)
-        AND c.CourseID NOT IN (
-            SELECT c2.CourseID FROM courses_fts fts2
-            JOIN courses c2 ON c2.CourseID = fts2.CourseID
+    try {
+        $stmt = $db->prepare("
+            SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
+                   p.name AS PartnerName, bm25(courses_fts) AS rank
+            FROM courses_fts fts
+            JOIN courses c ON c.CourseID = fts.CourseID
+            LEFT JOIN partners p ON c.LearningHubPartner = p.id
             WHERE courses_fts MATCH :search
-        )
-        ORDER BY rank
-        LIMIT :lim
-    ");
-    // FTS5 search term — quote for safety
-    $ftsQuery = '"' . str_replace('"', '""', $q) . '"';
-    $stmt->bindValue(':search', $ftsQuery, PDO::PARAM_STR);
-    $stmt->bindValue(':exact', $like, PDO::PARAM_STR);
-    $stmt->bindValue(':like', $q . '%', PDO::PARAM_STR);
-    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
-    $stmt->execute();
-    $results['courses'] = $stmt->fetchAll();
+            UNION
+            SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
+                   p.name AS PartnerName, -100 AS rank
+            FROM courses c
+            LEFT JOIN partners p ON c.LearningHubPartner = p.id
+            WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like)
+            AND c.CourseID NOT IN (
+                SELECT c2.CourseID FROM courses_fts fts2
+                JOIN courses c2 ON c2.CourseID = fts2.CourseID
+                WHERE courses_fts MATCH :search
+            )
+            ORDER BY rank
+            LIMIT :lim
+        ");
+        $stmt->bindValue(':search', $ftsSafe, PDO::PARAM_STR);
+        $stmt->bindValue(':exact', $like, PDO::PARAM_STR);
+        $stmt->bindValue(':like', $q . '%', PDO::PARAM_STR);
+        $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+        $stmt->execute();
+        $results['courses'] = $stmt->fetchAll();
+    } catch (PDOException $e) {
+        // FTS query failed — fall back to LIKE only
+        $stmt = $db->prepare("
+            SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
+                   p.name AS PartnerName, 0 AS rank
+            FROM courses c
+            LEFT JOIN partners p ON c.LearningHubPartner = p.id
+            WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like)
+            ORDER BY c.CourseName
+            LIMIT :lim
+        ");
+        $stmt->bindValue(':exact', $like, PDO::PARAM_STR);
+        $stmt->bindValue(':like', $q . '%', PDO::PARAM_STR);
+        $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+        $stmt->execute();
+        $results['courses'] = $stmt->fetchAll();
+    }
 
     // --- Partners ---
     $stmt = $db->prepare("
@@ -116,7 +136,7 @@ if (strlen($q) >= 2) {
 
     // --- Documentation (FTS5) ---
     try {
-        $ftsDocQuery = '"' . str_replace('"', '""', $q) . '"';
+        $ftsDocQuery = $ftsSafe;
         $stmt = $db->prepare("
             SELECT gd.path, gd.title, gd.directory,
                    snippet(github_docs_fts, 2, '<mark>', '</mark>', '&hellip;', 30) AS snippet,
