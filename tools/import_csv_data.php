@@ -515,6 +515,13 @@ try {
         echo "\n\n";
     }
 
+    // Normalize course team role names from CSV shorthand
+    $roleNormalizations = ['dev' => 'Developer', 'steward' => 'Course Steward'];
+    foreach ($roleNormalizations as $old => $new) {
+        $db->prepare("UPDATE courses_people SET Role = ? WHERE Role = ?")->execute([$new, $old]);
+    }
+    echo "✓ Normalized course team role names (dev→Developer, steward→Course Steward)\n\n";
+
     // Import functional map
     echo "=== Importing Functional Map ===\n\n";
 
