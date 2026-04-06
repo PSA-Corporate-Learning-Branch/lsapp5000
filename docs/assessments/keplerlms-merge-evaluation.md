@@ -132,30 +132,58 @@ Everything above, plus rebuilding: 14 sub-applications, 39 database tables with 
 
 ---
 
-## What We Can Do Now to Prepare
+## Preparation Work Completed
 
-These changes to LSApp would make the eventual merge smoother, and are useful regardless:
+All five preparatory tasks have been implemented and are live in LSApp (2026-04-06):
 
-### 1. Add `course_model` and `folder_path` columns to courses
-```sql
-ALTER TABLE courses ADD COLUMN course_model TEXT DEFAULT 'catalog'
-    CHECK(course_model IN ('catalog', 'simple', 'advanced', 'cohort'));
-ALTER TABLE courses ADD COLUMN folder_path TEXT;
-ALTER TABLE courses ADD COLUMN revoke_access_on_completion INTEGER DEFAULT 0;
-```
-Most LSApp courses are `catalog` (metadata only, no hosted content). Courses that will be delivered get `simple`, `advanced`, or `cohort`. The `folder_path` points to content on Kepler's `/Learning/` directory — which LSApp already tracks via `legacy_content_folder`.
+### 1. Course delivery columns — DONE
+Added `course_model`, `folder_path`, and `revoke_access_on_completion` to the courses table. Existing courses default to `'catalog'`. Courses that will be delivered via the LMS get `'simple'`, `'advanced'`, or `'cohort'`. Also fixed a pre-existing bug where the `audit_courses_upd` trigger's OLD snapshot was missing `legacy_content_folder` and `legacy_content_source`.
 
-### 2. Create the enrollment schema
-Add the tables now (empty), so the schema is ready and migrations are written. The enrollment sync tool can come later.
+- Migration: `php tools/migrate_courses_kepler_columns.php`
+- Schema, test schema, and audit triggers all updated
+- 4 new unit tests covering defaults, CHECK constraint, and all valid model values
 
-### 3. Unify the email queue
-LSApp's `email_service.php` sends inline via CHES. Adding a queue table with retry logic (from KeplerLMS's pattern) would improve reliability and respect CHES rate limits. This is independently useful.
+### 2. Enrollment schema — DONE
+Nine new tables, all empty and ready: `enrollments`, `completions`, `cohorts`, `cohort_sessions`, `cohort_enrollments`, `session_attendance`, `cohort_completions`, `scorm_data`, `facilitators`. Adapted from KeplerLMS to LSApp conventions — TEXT IDIRs referencing `people(IDIR)`, TEXT CourseIDs referencing `courses(CourseID)`, datetime text timestamps. All tables have audit triggers (25 total).
 
-### 4. Add a `facilitators` concept to courses_people
-KeplerLMS has a separate `facilitators` table. LSApp already has `courses_people` with roles including "Facilitator" and "Instructor." No schema change needed — just ensure the role semantics match.
+- Migration: `php tools/migrate_enrollment_schema.php`
+- 35 new unit tests covering table existence, CRUD, CHECK constraints, UNIQUE constraints, foreign keys, and audit trigger verification
 
-### 5. Vendor the SCORM/H5P shims
-Copy `scorm-shim.js` and `h5p-shim.js` into `assets/vendor/` now. They're standalone files with no dependencies. Having them in the repo means course content on Kepler can start referencing them immediately.
+### 3. Email queue — DONE
+Added `email_queue` table with `pending`/`sent`/`failed` status, retry logic (up to 3 attempts), and CHES transaction ID tracking. New `queueEmail()` and `processEmailQueue()` functions in `email_service.php`. CLI processor at `tools/process_email_queue.php` with `--batch` and `--dry-run` flags, designed for cron. Existing `triggerEmailEvent()` unchanged — callers opt-in to queueing.
+
+- Migration: `php tools/migrate_email_queue.php`
+- Cron: `* * * * * php tools/process_email_queue.php`
+- 13 new unit tests covering schema, queueEmail(), processEmailQueue(), batch limits, and retry exhaustion
+
+### 4. Facilitators — DONE (verified)
+LSApp's `courses_people` already has "Facilitator" and "Instructor" roles for course-level assignment. The new `facilitators` table (from Task 2) handles cohort-level facilitator assignment. Both levels are covered.
+
+### 5. SCORM/H5P shims — DONE
+Copied `scorm-shim.js` and `h5p-shim.js` unmodified from KeplerLMS into `assets/vendor/kepler/`. Course content on Kepler can reference these immediately. The shims accept configuration via `window.KEPLER_SCORM_CONFIG` and `window.KEPLER_H5P_CONFIG` — no hardcoded paths.
+
+**Test suite grew from 446 to 499 tests, all passing.**
+
+---
+
+## What Comes Next
+
+With the scaffolding in place, the merge work has a clear sequence:
+
+### Step 1: Enrollment sync CLI tool
+`tools/elm-enrollment-sync.php` — the keystone. Pulls enrollment records from CData/PeopleSoft (same API pattern as the existing people audit), upserts into `people` and `enrollments`, queues welcome emails. KeplerLMS's `sync.php` (~400 lines) is the reference. Without learners in the enrollments table, nothing else has data to work with.
+
+### Step 2: SCORM API endpoint
+`api/scorm.php` — the backend for the shim already in `assets/vendor/kepler/`. Handles LMSInitialize, LMSGetValue, LMSSetValue, LMSCommit against the `scorm_data` table. KeplerLMS's `scorm_api.php` (~300 lines) is the reference.
+
+### Step 3: Course gate
+`includes/course_gate.php` — the enrollment check that protects course content. Verifies authentication + active enrollment, makes user/enrollment data available to the course HTML. Adapts KeplerLMS's gate to use LSApp's `people` table and RBAC.
+
+### Step 4: Completion handler
+`api/complete.php` or similar — records completion in the `completions` table, posts back to ELM via CData, queues confirmation email. KeplerLMS's `complete.php` (~400 lines) is the reference.
+
+### Step 5: Cohort admin pages
+UI for creating cohorts, defining sessions, assigning facilitators, marking attendance. This is the largest task but the tables and audit triggers are already in place.
 
 ---
 
