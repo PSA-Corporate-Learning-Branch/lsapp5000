@@ -498,11 +498,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </a>
                     <?php endif;
                 endif; ?>
-                <?php if ($surveyLink) : ?>
-                <a href="<?= $base ?>/surveys/report.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary">
-                    <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Survey Report
-                </a>
-                <?php endif; ?>
             </div>
 
             <!-- Scheduling -->
@@ -531,9 +526,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
                 <?php if ($course['partner_name']) : ?>
                 <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
-                    <div class="text-body-secondary fw-semibold">Corporate Partner</div>
-                    <div class="small">
-                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$course['LearningHubPartner'] ?>" class="text-decoration-none"><?= htmlspecialchars($course['partner_name']) ?></a>
+                    <div class="text-body-secondary small"><i class="bi bi-building me-1" aria-hidden="true"></i>Corporate Partner</div>
+                    <div>
+                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$course['LearningHubPartner'] ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($course['partner_name']) ?></a>
                     </div>
                 </div>
                 <?php endif; ?>
