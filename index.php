@@ -658,7 +658,7 @@ $recentClasses = $db->query("
                        hx-get="?tax=<?= $key ?>" hx-target="#dashboard-taxonomy" hx-swap="outerHTML">
                         <i class="bi <?= $tax['icon'] ?> me-2" aria-hidden="true"></i><?= $tax['label'] ?>
                         <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill ms-1"><?= count($tax['items']) ?></span>
-                        <div class="small text-body-secondary fw-normal mt-1"><?= $tax['desc'] ?></div>
+                        <div class="small fw-normal mt-1"><?= $tax['desc'] ?></div>
                     </a>
                     <?php endforeach; ?>
                 </div>

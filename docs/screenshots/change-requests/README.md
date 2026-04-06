@@ -30,21 +30,3 @@
 
 ![Change Request Guidance](change-request-guidance.png)
 
-## Wizard Step 1 — Category
-
-**Path:** `/course-changes/create.php?courseid=FCON&step=1`
-
-![Wizard Step 1 — Category](wizard-step1-category.png)
-
-## Wizard Step 2 — Scope & Urgency
-
-**Path:** `/course-changes/create.php?courseid=FCON&step=2`
-
-![Wizard Step 2 — Scope & Urgency](wizard-step2-scope.png)
-
-## Wizard Step 3 — Describe
-
-**Path:** `/course-changes/create.php?courseid=FCON&step=3`
-
-![Wizard Step 3 — Describe](wizard-step3-describe.png)
-
