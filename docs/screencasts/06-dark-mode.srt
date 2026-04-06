@@ -1,0 +1,11 @@
+1
+00:00:00,607 --> 00:00:03,607
+Dark mode — automatic color scheme support
+
+2
+00:00:03,610 --> 00:00:06,610
+All pages adapt to the system color preference
+
+3
+00:00:09,821 --> 00:00:12,821
+Course catalog in dark mode

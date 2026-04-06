@@ -1,0 +1,23 @@
+1
+00:00:00,545 --> 00:00:03,545
+People Directory — all staff and collaborators
+
+2
+00:00:03,548 --> 00:00:06,548
+Leadership table and sortable staff directory
+
+3
+00:00:07,066 --> 00:00:10,066
+Opening a person profile
+
+4
+00:00:10,158 --> 00:00:13,158
+Profile card, sidebar metadata, and course team roles
+
+5
+00:00:12,172 --> 00:00:15,172
+Facilitating tab — classes this person is teaching
+
+6
+00:00:14,708 --> 00:00:17,708
+Teams tab — current course team assignments

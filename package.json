@@ -8,7 +8,9 @@
     "lighthouse": "node scripts/lighthouse-audit.js",
     "screenshots": "bash scripts/take-screenshots.sh",
     "screenshots:capture-only": "node scripts/capture-screenshots.js",
-    "screenshots:install": "npx playwright install chromium"
+    "screenshots:install": "npx playwright install chromium",
+    "screencast": "bash scripts/take-screencast.sh",
+    "screencast:capture-only": "node scripts/capture-screencast.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",

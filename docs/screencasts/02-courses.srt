@@ -1,0 +1,23 @@
+1
+00:00:00,562 --> 00:00:03,562
+Course Catalog — browse and filter all courses
+
+2
+00:00:03,596 --> 00:00:06,596
+Searching the catalog for "leadership"
+
+3
+00:00:06,691 --> 00:00:09,691
+Opening a course to view details
+
+4
+00:00:09,790 --> 00:00:12,790
+Course details — taxonomy widgets, description, team
+
+5
+00:00:11,901 --> 00:00:14,901
+Course notes, links, and class schedule
+
+6
+00:00:15,529 --> 00:00:18,529
+Course Changes tab — active requests and timeline

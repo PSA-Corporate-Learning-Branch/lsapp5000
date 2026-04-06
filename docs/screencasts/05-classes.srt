@@ -1,0 +1,19 @@
+1
+00:00:00,577 --> 00:00:03,577
+Classes — upcoming and past class offerings
+
+2
+00:00:03,604 --> 00:00:06,604
+Calendar view — classes by month
+
+3
+00:00:06,143 --> 00:00:09,143
+Back to upcoming classes list
+
+4
+00:00:08,179 --> 00:00:11,179
+Opening class details — enrolment, facilitators, venue
+
+5
+00:00:11,310 --> 00:00:14,310
+Class detail page with enrolment breakdown

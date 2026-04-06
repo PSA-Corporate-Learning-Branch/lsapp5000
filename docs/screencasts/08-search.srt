@@ -1,0 +1,15 @@
+1
+00:00:00,535 --> 00:00:03,535
+Global Search — full-text search across all content
+
+2
+00:00:02,559 --> 00:00:05,559
+Typing a search query...
+
+3
+00:00:04,484 --> 00:00:07,484
+Results from People, Courses, Partners, and Documentation
+
+4
+00:00:09,599 --> 00:00:12,599
+Each result links directly to the relevant page

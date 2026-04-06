@@ -1,0 +1,39 @@
+1
+00:00:00,695 --> 00:00:03,695
+Dashboard — Corporate Learning Branch overview
+
+2
+00:00:03,697 --> 00:00:06,697
+Team cards with member avatars and directors
+
+3
+00:00:05,820 --> 00:00:08,820
+People, Teams, Functions, and Collaborators at a glance
+
+4
+00:00:07,931 --> 00:00:10,931
+Top corporate learning partners
+
+5
+00:00:10,285 --> 00:00:13,285
+Upcoming classes, recent classes, and enrolment trends
+
+6
+00:00:12,639 --> 00:00:15,639
+Course categorization — browse by taxonomy
+
+7
+00:00:16,530 --> 00:00:19,530
+Switching to Delivery Methods taxonomy
+
+8
+00:00:18,584 --> 00:00:21,584
+Browsing learning Topics with course counts
+
+9
+00:00:20,621 --> 00:00:23,621
+LearningHUB, PSA Learning System, and PSA Moodle
+
+10
+00:00:22,976 --> 00:00:25,976
+Top facilitators and administrators leaderboards
