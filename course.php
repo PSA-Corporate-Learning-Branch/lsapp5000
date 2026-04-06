@@ -1014,16 +1014,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </a>
                 </li>
                 <?php endif; ?>
-                <?php if ($hasReviews) : ?>
                 <li class="nav-item">
                     <a class="nav-link <?= $mainTab === 'reviews' ? 'active' : '' ?>" <?= $mainTab === 'reviews' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=reviews"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=reviews" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Reviews
+                        <?php if ($hasReviews) : ?>
                         <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill ms-1"><?= count($courseReviews) ?></span>
+                        <?php endif; ?>
                     </a>
                 </li>
-                <?php endif; ?>
                 <li class="nav-item">
                     <a class="nav-link <?= $mainTab === 'changes' ? 'active' : '' ?>" <?= $mainTab === 'changes' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=changes"
@@ -1659,13 +1659,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php endif; ?>
             <?php endif; ?>
 
-            <?php if ($mainTab === 'reviews' && $hasReviews) : ?>
+            <?php if ($mainTab === 'reviews') : ?>
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h2 class="h5 mb-0">Resource Reviews</h2>
                 <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success btn-sm">
                     <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Review
                 </a>
             </div>
+                <?php if ($hasReviews) : ?>
             <div class="table-responsive">
                 <table class="table table-sm align-middle">
                     <thead>
@@ -1722,6 +1723,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </tbody>
                 </table>
             </div>
+                <?php else : ?>
+            <p class="text-body-secondary">No resource reviews yet for this course.</p>
+                <?php endif; ?>
             <?php endif; ?>
 
             <?php if ($mainTab === 'changes') : ?>
