@@ -19,6 +19,9 @@ $devUser = getenv('DEV_USER') ?: 'IDIR\\ahaggett';  // Change default user here
 // Set REMOTE_USER in $_SERVER for authentication
 $_SERVER['REMOTE_USER'] = $devUser;
 
+// Suppress PHP version disclosure
+header_remove('X-Powered-By');
+
 // Set development encryption key if not already in environment.
 // Uses a persistent key file (gitignored) so encrypted settings survive restarts.
 if (!getenv('LSAPP_ENCRYPTION_KEY')) {
@@ -100,6 +103,34 @@ if ($resolvedPath === false) {
         return true;
     }
 } elseif (strpos($resolvedPath, $projectRoot) !== 0) {
+    http_response_code(403);
+    echo '403 Forbidden';
+    return true;
+}
+
+// Block sensitive paths — prevent access to project infrastructure files
+$blockedPrefixes = ['/.git/', '/.github/', '/storage/', '/tests/', '/vendor/composer/'];
+$blockedFiles = [
+    '/composer.json', '/composer.lock', '/phpunit.xml', '/phpstan.neon',
+    '/.gitignore', '/.DS_Store', '/.env', '/.phpunit.result.cache',
+    '/package-lock.json', '/CLAUDE.md',
+];
+$blockedExtensions = ['db', 'sqlite', 'sql'];
+$normalizedFile = strtolower($filePath);
+foreach ($blockedPrefixes as $prefix) {
+    if (strpos($normalizedFile, $prefix) === 0) {
+        http_response_code(403);
+        echo '403 Forbidden';
+        return true;
+    }
+}
+if (in_array($filePath, $blockedFiles, true)) {
+    http_response_code(403);
+    echo '403 Forbidden';
+    return true;
+}
+$fileExt = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+if (in_array($fileExt, $blockedExtensions, true)) {
     http_response_code(403);
     echo '403 Forbidden';
     return true;

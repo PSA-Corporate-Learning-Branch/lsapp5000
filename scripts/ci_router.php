@@ -13,9 +13,27 @@
 // Set REMOTE_USER for authentication
 $_SERVER['REMOTE_USER'] = 'IDIR\\lighthouse-user';
 
+// Suppress PHP version disclosure
+header_remove('X-Powered-By');
+
 // Let the built-in server handle static files (CSS, JS, images)
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $file = __DIR__ . '/../' . ltrim($path, '/');
+
+// Block sensitive paths
+$lowerPath = strtolower($path);
+$blockedPrefixes = ['/.git/', '/.github/', '/storage/', '/tests/', '/vendor/composer/'];
+$blockedExts = ['db', 'sqlite', 'sql'];
+foreach ($blockedPrefixes as $bp) {
+    if (strpos($lowerPath, $bp) === 0) {
+        http_response_code(403);
+        return true;
+    }
+}
+if (in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), $blockedExts, true)) {
+    http_response_code(403);
+    return true;
+}
 
 if ($path !== '/' && is_file($file)) {
     return false; // serve static file as-is
