@@ -114,7 +114,7 @@ The application follows a traditional PHP architecture with direct database quer
 9. **Helper Libraries** (`includes/`):
    - `audit_service.php`: Audit logging service
    - `ches_client.php`: CHES email service client
-   - `email_service.php`: Email sending and template rendering
+   - `email_service.php`: Email sending, template rendering, and queue helpers (`queueEmail`, `processEmailQueue`)
    - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
    - `helpers.php`: Utility functions auto-loaded via config — `classLocation()` (resolve venue vs platform from WebinarLink), `shortName()` (first name + last initial)
    - `github_client.php`: GitHub API client for repository stats, docs sync, and org info (credentials encrypted in app_settings)
@@ -187,6 +187,7 @@ The SQLite database contains the following main tables:
 **Email:**
 - `email_templates`: Editable email notification templates with placeholder tokens
 - `email_log`: Audit trail of every email send attempt
+- `email_queue`: Outbound emails pending async delivery via CHES (status: pending/sent/failed, retry up to max_attempts)
 
 **Reviews:**
 - `resource_reviews`: Learning resource alignment reviews against BCPS principles
@@ -241,7 +242,7 @@ The setup script imports source data into the SQLite database for querying.
 - Course change request system (categories, comments, files, timeline)
 - Class change request tracking and notes system
 - Course team roles management with importance levels (required/recommended/optional) and steward/developer warnings
-- Email notifications via CHES with editable templates and send log
+- Email notifications via CHES with editable templates, send log, and async queue with retry
 - Taxonomy management (topics, audiences, delivery methods, platforms) with descriptions
 - Data sync from ELM with history, logging, and JSON feed publishing
 - Learning Hub integration — partner portal, course publishing
@@ -384,13 +385,19 @@ The sync system (`sync/`) imports course and enrolment data from external learni
 
 ### Email Notifications
 
-The system sends templated email notifications via CHES (Common Hosted Email Service).
+The system sends templated email notifications via CHES (Common Hosted Email Service). Template-based emails are sent inline via `triggerEmailEvent()`. An email queue is also available for callers that prefer async delivery with retry logic.
 
-**Key files**: `includes/ches_client.php` (CHES API client), `includes/email_service.php` (template rendering and sending), `emails/index.php` (template dashboard/log), `emails/template_edit.php` (edit templates).
+**Key files**: `includes/ches_client.php` (CHES API client), `includes/email_service.php` (template rendering, sending, and queue helpers), `emails/index.php` (template dashboard/log), `emails/template_edit.php` (edit templates).
 
-**Tables**: `email_templates` (editable templates with `{{placeholder}}` tokens), `email_log` (audit trail of sends).
+**Tables**: `email_templates` (editable templates with `{{placeholder}}` tokens), `email_log` (audit trail of sends), `email_queue` (outbound emails pending async delivery).
 
 **Configuration**: CHES credentials stored encrypted in `app_settings`. Configured via `settings/ches-email.php`. Email redirect for dev/testing via `config.local.php`.
+
+**Email queue**: Callers use `queueEmail($db, ...)` to insert emails for deferred sending. The CLI tool `tools/process_email_queue.php` fetches pending emails, sends via CHES, and retries failures up to `max_attempts` (default 3). Supports `--batch=N` and `--dry-run` flags. Respects CHES rate limits (30/min) and stops on 429 errors.
+
+**Cron example**: `* * * * * cd /path/to/lsapp5000 && php tools/process_email_queue.php >> storage/sync/logs/email-queue.log 2>&1`
+
+**Migration**: `php tools/migrate_email_queue.php` -- creates `email_queue` table and updates `email_log` status CHECK constraint to include 'queued'.
 
 ### Scheduled Newsletter Campaigns
 

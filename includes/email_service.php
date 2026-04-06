@@ -367,6 +367,152 @@ function logEmailSend(
     }
 }
 
+// =====================================================
+// EMAIL QUEUE — additive helpers for async sending
+// =====================================================
+
+/**
+ * Insert an email into the queue for asynchronous delivery.
+ *
+ * @param PDO    $db             Database connection
+ * @param string $recipientEmail Recipient email address
+ * @param string $recipientName  Recipient display name (optional)
+ * @param string $subject        Email subject
+ * @param string $bodyText       Plain text body (required)
+ * @param string $bodyHtml       HTML body (optional)
+ * @param string|null $contextJson  Optional JSON metadata for logging/debugging
+ * @return int   The queue row ID
+ */
+function queueEmail(PDO $db, string $recipientEmail, string $recipientName, string $subject, string $bodyText, string $bodyHtml = '', ?string $contextJson = null): int
+{
+    $stmt = $db->prepare("
+        INSERT INTO email_queue
+            (recipient_email, recipient_name, subject, body_text, body_html, context_json)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ");
+    $stmt->execute([
+        trim($recipientEmail),
+        trim($recipientName),
+        $subject,
+        $bodyText,
+        $bodyHtml,
+        $contextJson,
+    ]);
+
+    return (int) $db->lastInsertId();
+}
+
+/**
+ * Process pending emails from the queue, sending each via CHES.
+ *
+ * Respects CHES rate limits (default 30 emails/minute). Emails that fail
+ * are retried up to max_attempts times before being marked as permanently failed.
+ *
+ * @param PDO  $db        Database connection
+ * @param int  $batchSize Maximum emails to process in this run (default 30)
+ * @param bool $dryRun    If true, skip actual sending but still log what would happen
+ * @return array{sent: int, failed: int, skipped: int, errors: string[]}
+ */
+function processEmailQueue(PDO $db, int $batchSize = 30, bool $dryRun = false): array
+{
+    $stats = ['sent' => 0, 'failed' => 0, 'skipped' => 0, 'errors' => []];
+
+    // Fetch pending emails that have not exhausted their retry attempts
+    $stmt = $db->prepare("
+        SELECT *
+        FROM email_queue
+        WHERE status = 'pending'
+          AND attempts < max_attempts
+        ORDER BY created_at ASC
+        LIMIT ?
+    ");
+    $stmt->execute([$batchSize]);
+    $emails = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    if (empty($emails)) {
+        return $stats;
+    }
+
+    $ches = getCHESClient();
+    if (!$ches && !$dryRun) {
+        $stats['errors'][] = 'CHES not configured';
+        return $stats;
+    }
+
+    $fromEmail = 'Corporate.Learning.NoReply@gov.bc.ca';
+
+    // Redirect support: swap recipients with test addresses in dev/test
+    $redirectList = getEmailRedirectList();
+
+    $updateSent = $db->prepare("
+        UPDATE email_queue
+        SET status = 'sent',
+            attempts = attempts + 1,
+            ches_tx_id = ?,
+            sent_at = datetime('now', 'localtime')
+        WHERE id = ?
+    ");
+
+    $updateFailed = $db->prepare("
+        UPDATE email_queue
+        SET attempts = attempts + 1,
+            last_error = ?,
+            status = CASE WHEN attempts + 1 >= max_attempts THEN 'failed' ELSE 'pending' END
+        WHERE id = ?
+    ");
+
+    foreach ($emails as $email) {
+        $recipientEmail = $email['recipient_email'];
+        $subject = $email['subject'];
+
+        if ($dryRun) {
+            $stats['sent']++;
+            continue;
+        }
+
+        // Apply email redirect for testing
+        $sendTo = [$recipientEmail];
+        $sendSubject = $subject;
+        if ($redirectList) {
+            $sendSubject = '[TEST -> ' . $recipientEmail . '] ' . $subject;
+            $sendTo = $redirectList;
+        }
+
+        try {
+            $response = $ches->sendEmail(
+                $sendTo,
+                $sendSubject,
+                $email['body_text'],
+                $email['body_html'] ?: '',
+                $fromEmail
+            );
+
+            $txId = $response['txId'] ?? '';
+            $updateSent->execute([$txId, $email['id']]);
+            $stats['sent']++;
+        } catch (\Exception $e) {
+            $error = $e->getMessage();
+            $updateFailed->execute([$error, $email['id']]);
+
+            $attemptAfter = $email['attempts'] + 1;
+            if ($attemptAfter >= $email['max_attempts']) {
+                $stats['failed']++;
+                $stats['errors'][] = "#{$email['id']} to {$recipientEmail}: {$error}";
+            } else {
+                $stats['skipped']++;
+            }
+
+            // Stop processing on rate-limit errors to avoid hammering the API
+            if (stripos($error, 'rate') !== false || stripos($error, '429') !== false) {
+                $stats['errors'][] = 'Rate limit hit, stopping batch';
+                break;
+            }
+        }
+    }
+
+    return $stats;
+}
+
 /**
  * Get the email redirect list for testing.
  *

@@ -81,7 +81,7 @@ $db->exec("
         recipients TEXT,
         subject TEXT,
         body_preview TEXT,
-        status TEXT NOT NULL CHECK(status IN ('sent', 'failed', 'skipped')),
+        status TEXT NOT NULL CHECK(status IN ('sent', 'failed', 'skipped', 'queued')),
         ches_tx_id TEXT,
         error_message TEXT,
         context_json TEXT,
