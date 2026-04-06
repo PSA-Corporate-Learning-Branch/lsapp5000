@@ -113,7 +113,7 @@ $blockedPrefixes = ['/.git/', '/.github/', '/storage/', '/tests/', '/vendor/comp
 $blockedFiles = [
     '/composer.json', '/composer.lock', '/phpunit.xml', '/phpstan.neon',
     '/.gitignore', '/.DS_Store', '/.env', '/.phpunit.result.cache',
-    '/package-lock.json', '/CLAUDE.md',
+    '/package.json', '/package-lock.json', '/CLAUDE.md',
 ];
 $blockedExtensions = ['db', 'sqlite', 'sql'];
 $normalizedFile = strtolower($filePath);
