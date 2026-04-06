@@ -105,7 +105,7 @@ Each term in the word clouds is a link that navigates to the course catalog pre-
 
 ## Kepler Server
 
-The Kepler page at `/documentation/kepler.php` provides reference information for the production KEPLER Windows server. This is an informational page, not an interactive tool.
+The [Kepler guide](kepler.md) provides reference information for the production KEPLER Windows server including drive mapping, access requests, and the Snowplow analytics code snippet.
 
 The page shows:
 

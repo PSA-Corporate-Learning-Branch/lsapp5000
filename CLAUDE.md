@@ -91,7 +91,6 @@ The application follows a traditional PHP architecture with direct database quer
    - `documentation/index.php`: Documentation hub with directory browsing (`?dir=`), breadcrumbs, FTS search (`?q=`), and static guide cards
    - `documentation/github-doc.php`: Markdown document viewer — reads from `github_docs` table, Parsedown rendering, image/link rewriting
    - `documentation/github-image.php`: Image proxy for GitHub-hosted documentation images (file-cached, 24h TTL)
-   - `documentation/kepler.php`: Kepler server access info and designee management (moved from root)
    - `documentation/snowplow.php`: Snowplow/GDX Analytics information page (moved from root)
    - `documentation/video-embedding-guide.php`: Help page for embedding videos (moved from root)
    - `documentation/ical-subscribe.php`: User guide for subscribing to iCalendar class feeds
@@ -539,7 +538,6 @@ The documentation hub (`documentation/`) consolidates all documentation pages an
 - `documentation/index.php` — browsable directory UI with `?dir=` navigation, breadcrumbs, FTS search (`?q=`), and static guide cards
 - `documentation/github-doc.php` — renders markdown from `github_docs` table using Parsedown with image/link rewriting
 - `documentation/github-image.php` — proxies images from GitHub for display in rendered documents (file-cached, 24h TTL)
-- `documentation/kepler.php` — Kepler server access info and designee management (moved from root)
 - `documentation/snowplow.php` — Snowplow/GDX Analytics information page (moved from root)
 - `documentation/video-embedding-guide.php` — help page for embedding videos (moved from root)
 

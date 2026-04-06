@@ -180,20 +180,6 @@ include __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </form>
 
-        <?php if ($isRoot && $q === '' && isSuperUser()) : ?>
-    <div class="card mb-4">
-        <div class="card-body d-flex align-items-center justify-content-between">
-            <div>
-                <h2 class="h6 mb-1"><i class="bi bi-server me-2" aria-hidden="true"></i>Kepler Server Access</h2>
-                <p class="text-body-secondary small mb-0">Current designees, drive mapping, and access requests for the Kepler production server.</p>
-            </div>
-            <a href="<?= $base ?>/documentation/kepler.php" class="btn btn-outline-primary btn-sm text-nowrap">
-                <i class="bi bi-people me-1" aria-hidden="true"></i> View Designees
-            </a>
-        </div>
-    </div>
-        <?php endif; ?>
-
         <?php if ($q !== '') : ?>
         <!-- Search Results -->
         <h2 class="h5 mb-3">

@@ -23,7 +23,7 @@ include __DIR__ . '/../includes/header.php';
 
             <h1 class="mb-4">Video Embedding Guide</h1>
 
-            <p>Our document server called "<a href="<?= $base ?>/documentation/kepler.php">Kepler</a>" is used to host video files.</p>
+            <p>Our document server called "<a href="<?= $base ?>/documentation/github-doc.php?path=docs/guides/kepler.md">Kepler</a>" is used to host video files.</p>
             <p>Kepler is split into two partitions, one is IDIR protected, the other is open to the public:</p>
             <ul>
                 <li>IDIR-protected: <code>https://gww.bcpublicservice.gov.bc.ca/learning/</code></li>
