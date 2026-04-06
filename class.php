@@ -286,6 +286,7 @@ $completedChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') !== 'P
 
 // Is this class in the past?
 $isPast = !empty($class['EndDate']) && strtotime($class['EndDate']) < strtotime('today');
+$isCancelled = $class['Status'] === 'Inactive' || $class['Status'] === 'Cancelled';
 
 // Status badge colour
 $statusColour = 'secondary';
@@ -589,7 +590,12 @@ Edit Class
                     <?php endif; ?>
                 </div>
 
-                <?php if ($isPast) : ?>
+                <?php if ($isCancelled) : ?>
+                <div class="alert alert-danger d-flex align-items-center mb-3 py-2" role="status">
+                    <i class="bi bi-x-circle me-2 fs-5" aria-hidden="true"></i>
+                    <span>This class was cancelled.</span>
+                </div>
+                <?php elseif ($isPast) : ?>
                 <div class="alert alert-secondary d-flex align-items-center mb-3 py-2" role="status">
                     <i class="bi bi-clock-history me-2 fs-5" aria-hidden="true"></i>
                     <span>This class took place on <?= date('F j, Y', strtotime($class['StartDate'])) ?>.</span>
