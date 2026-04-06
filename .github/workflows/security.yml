@@ -122,6 +122,100 @@ jobs:
           find . -type f -name "*.php" -perm /o+w -not -path "./vendor/*" 2>/dev/null | head -20 || true
           echo "Permission check complete."
 
+  nuclei:
+    runs-on: ubuntu-latest
+    name: Nuclei Vulnerability Scan
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: sqlite3, pdo_sqlite
+
+      - name: Initialize test database
+        run: php scripts/seed-lighthouse-data.php
+
+      - name: Start PHP server
+        run: |
+          DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
+          CONTENT_INVENTORY_DB_PATH=${{ github.workspace }}/storage/test_content_inventory.db \
+          php -S localhost:8000 scripts/ci_router.php > /tmp/php-server.log 2>&1 &
+          sleep 3
+
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/)
+          echo "Server returned HTTP $HTTP_CODE"
+          if [ "$HTTP_CODE" != "200" ]; then
+            cat /tmp/php-server.log
+            exit 1
+          fi
+
+      - name: Install Nuclei
+        run: |
+          curl -sL https://github.com/projectdiscovery/nuclei/releases/latest/download/nuclei_$(curl -sL https://api.github.com/repos/projectdiscovery/nuclei/releases/latest | grep tag_name | cut -d '"' -f 4 | tr -d v)_linux_amd64.zip -o nuclei.zip
+          unzip -o nuclei.zip nuclei
+          chmod +x nuclei
+          ./nuclei -update-templates 2>&1 | tail -3
+
+      - name: Build target list
+        run: |
+          cat > /tmp/targets.txt <<'EOF'
+          http://localhost:8000/
+          http://localhost:8000/courses.php
+          http://localhost:8000/course.php?id=COURSE001
+          http://localhost:8000/classes.php
+          http://localhost:8000/people.php
+          http://localhost:8000/search.php?q=test
+          http://localhost:8000/teams.php
+          http://localhost:8000/api/courses
+          http://localhost:8000/api/people
+          http://localhost:8000/documentation/
+          http://localhost:8000/course-changes/
+          EOF
+
+      - name: Run Nuclei scan
+        run: |
+          # Scan for medium+ severity vulnerabilities
+          ./nuclei -l /tmp/targets.txt -t http/ \
+            -severity medium,high,critical \
+            -stats -silent \
+            -o reports/nuclei-results.txt 2>&1 | tail -20
+
+          # Check for findings
+          if [ -s reports/nuclei-results.txt ]; then
+            echo "::error::Nuclei found vulnerabilities:"
+            cat reports/nuclei-results.txt
+            exit 1
+          else
+            echo "No medium/high/critical vulnerabilities found."
+          fi
+
+      - name: Run OWASP injection tests
+        run: |
+          ./nuclei -l /tmp/targets.txt \
+            -tags xss,sqli,ssti,ssrf,lfi,rce \
+            -stats -silent \
+            -o reports/nuclei-injection-results.txt 2>&1 | tail -20
+
+          if [ -s reports/nuclei-injection-results.txt ]; then
+            echo "::error::Injection vulnerabilities found:"
+            cat reports/nuclei-injection-results.txt
+            exit 1
+          else
+            echo "No injection vulnerabilities found."
+          fi
+
+      - name: Upload Nuclei results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nuclei-results
+          path: reports/nuclei-*.txt
+          retention-days: 30
+
   semgrep:
     runs-on: ubuntu-latest
     name: OWASP Security Scan (Semgrep)
