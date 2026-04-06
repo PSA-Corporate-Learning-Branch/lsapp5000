@@ -47,13 +47,10 @@ jobs:
 
       - name: Start PHP server
         run: |
-          # Create .env file for dev authentication
-          echo "DEV_REMOTE_USER=lighthouse-user" > .env
-
-          # Start PHP server with test database
+          # Start PHP server with test database and CI router for auth
           DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
           CONTENT_INVENTORY_DB_PATH=${{ github.workspace }}/storage/test_content_inventory.db \
-          php -S localhost:8000 > /tmp/php-server.log 2>&1 &
+          php -S localhost:8000 scripts/ci_router.php > /tmp/php-server.log 2>&1 &
           sleep 3
 
           # Verify server is responding
