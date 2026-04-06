@@ -137,7 +137,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                     <?php if (!empty($previous)) : ?>
                     <details class="mt-1">
-                        <summary class="text-body-tertiary small">Previous (<?= count($previous) ?>)</summary>
+                        <summary class="text-body-secondary small">Previous (<?= count($previous) ?>)</summary>
                         <?php foreach ($previous as $prev) : ?>
                         <div class="small text-body-secondary ms-3">
                             <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
