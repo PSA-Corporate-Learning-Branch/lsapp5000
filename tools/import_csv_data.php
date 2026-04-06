@@ -757,7 +757,7 @@ try {
                 }
                 return (is_string($v) && in_array($v, ['Yes', 'No'], true)) ? $v : null;
             };
-            $combineSupport = function (object $d, string $prefix) use ($cleanRvText): ?string {
+            $combineSupport = function (object $d, string $prefix): ?string {
                 $parts = [];
                 foreach (['SupportYes', 'SupportNo', 'Support'] as $i => $suffix) {
                     $key = $prefix . $suffix;
