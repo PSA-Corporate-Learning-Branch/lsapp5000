@@ -515,6 +515,17 @@ try {
         echo "\n\n";
     }
 
+    // Backfill taxonomy FK columns from text values (CSV stores text, not IDs)
+    $db->exec("UPDATE courses SET topic_id = (SELECT id FROM topics WHERE name = courses.Topics) WHERE Topics IS NOT NULL AND Topics != '' AND (topic_id IS NULL OR topic_id = '')");
+    $db->exec("UPDATE courses SET audience_id = (SELECT id FROM audiences WHERE name = courses.Audience) WHERE Audience IS NOT NULL AND Audience != '' AND (audience_id IS NULL OR audience_id = '')");
+    $db->exec("UPDATE courses SET delivery_method_id = (SELECT id FROM delivery_methods WHERE name = courses.Method) WHERE Method IS NOT NULL AND Method != '' AND (delivery_method_id IS NULL OR delivery_method_id = '')");
+    echo "✓ Backfilled taxonomy FK columns (topic_id, audience_id, delivery_method_id)\n";
+
+    // Backfill role_level from legacy Super column (CSV has Super but not role_level)
+    $db->exec("UPDATE people SET role_level = 2 WHERE Super = '1' AND (role_level IS NULL OR role_level = 0)");
+    $superCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level >= 1")->fetchColumn();
+    echo "✓ Backfilled role_level from Super column ($superCount elevated users)\n";
+
     // Normalize course team role names from CSV shorthand
     $roleNormalizations = ['dev' => 'Developer', 'steward' => 'Course Steward'];
     foreach ($roleNormalizations as $old => $new) {
