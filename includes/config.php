@@ -151,6 +151,13 @@ if (!defined('STORAGE_DIR')) {
  */
 if (!defined('APP_ENCRYPTION_KEY')) {
     $envKey = getenv('LSAPP_ENCRYPTION_KEY');
+    // Fall back to dev key file for CLI tools (dev_router.php handles web requests)
+    if (($envKey === false || $envKey === '') && php_sapi_name() === 'cli') {
+        $devKeyFile = (defined('STORAGE_DIR') ? STORAGE_DIR : PROJECT_ROOT . 'storage' . DIRECTORY_SEPARATOR) . '.dev_encryption_key';
+        if (file_exists($devKeyFile)) {
+            $envKey = trim(file_get_contents($devKeyFile));
+        }
+    }
     if ($envKey !== false && $envKey !== '') {
         define('APP_ENCRYPTION_KEY', $envKey);
     }
