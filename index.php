@@ -480,7 +480,9 @@ $recentClasses = $db->query("
             $totalPartnerCount = (int)$db->query("SELECT COUNT(*) FROM partners WHERE status = 'active' AND name != 'Unknown'")->fetchColumn();
             $otherPartnerCount = $totalPartnerCount - 1 - count($topPartners); // minus CLB minus top 4
             ?>
-            <a href="<?= $base ?>/partners/" class="text-decoration-none small"><i class="bi bi-building me-1" aria-hidden="true"></i>All Corporate Learning Partners <?php if ($otherPartnerCount > 0) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= $otherPartnerCount ?> more</span><?php endif; ?></a>
+            <a href="<?= $base ?>/partners/" class="text-decoration-none small"><i class="bi bi-building me-1" aria-hidden="true"></i>All Corporate Learning Partners <?php if ($otherPartnerCount > 0) :
+                ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= $otherPartnerCount ?> more</span><?php
+                     endif; ?></a>
         </div>
     </div>
     <?php endif; ?>
