@@ -7,14 +7,39 @@ use PDO;
 
 class EnrollmentsAndCohortsTest extends TestCase
 {
+    private string $testGuid = 'ABC12345-6789-0000-1111-222233334444';
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->loadFixture('basic_data.sql');
         $this->db->exec("DELETE FROM audit_log");
+        // Create a test learner for FK references
+        $this->db->prepare("INSERT OR IGNORE INTO learners (guid, idir, email, first_name, last_name) VALUES (?, ?, ?, ?, ?)")
+            ->execute([$this->testGuid, 'testlearner', 'learner@example.com', 'Test', 'Learner']);
+        $this->db->exec("DELETE FROM audit_log");
     }
 
     // ── Table existence ─────────────────────────────────────────
+
+    public function testLearnersTableExists(): void
+    {
+        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='learners'")->fetchColumn();
+        $this->assertEquals('learners', $table);
+    }
+
+    public function testInsertAndRetrieveLearner(): void
+    {
+        $row = $this->db->query("SELECT * FROM learners WHERE guid = '{$this->testGuid}'")->fetch();
+        $this->assertEquals('testlearner', $row['idir']);
+        $this->assertEquals('learner@example.com', $row['email']);
+    }
+
+    public function testLearnerGuidUnique(): void
+    {
+        $this->expectException(\PDOException::class);
+        $this->db->exec("INSERT INTO learners (guid, idir) VALUES ('{$this->testGuid}', 'other')");
+    }
 
     public function testEnrollmentsTableExists(): void
     {
@@ -74,9 +99,9 @@ class EnrollmentsAndCohortsTest extends TestCase
 
     public function testInsertAndRetrieveEnrollment(): void
     {
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
 
-        $row = $this->db->query("SELECT * FROM enrollments WHERE person_idir = 'TEST001'")->fetch();
+        $row = $this->db->query("SELECT * FROM enrollments WHERE learner_guid = '{$this->testGuid}'")->fetch();
         $this->assertEquals('COURSE001', $row['course_id']);
         $this->assertEquals('active', $row['status']);
         $this->assertNotNull($row['enrolled_at']);
@@ -85,33 +110,33 @@ class EnrollmentsAndCohortsTest extends TestCase
     public function testEnrollmentStatusCheckConstraint(): void
     {
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id, status) VALUES ('TEST001', 'COURSE001', 'invalid')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id, status) VALUES ('{$this->testGuid}', 'COURSE001', 'invalid')");
     }
 
     public function testEnrollmentUniqueConstraint(): void
     {
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
     }
 
-    public function testEnrollmentForeignKeyPerson(): void
+    public function testEnrollmentForeignKeyLearner(): void
     {
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('NONEXISTENT', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('NONEXISTENT-GUID', 'COURSE001')");
     }
 
     public function testEnrollmentForeignKeyCourse(): void
     {
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'NONEXISTENT')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'NONEXISTENT')");
     }
 
     // ── Completions ─────────────────────────────────────────────
 
     public function testCompletionLinksToEnrollment(): void
     {
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
         $enrollmentId = $this->db->lastInsertId();
 
         $this->db->exec("INSERT INTO completions (enrollment_id) VALUES ($enrollmentId)");
@@ -123,7 +148,7 @@ class EnrollmentsAndCohortsTest extends TestCase
 
     public function testCompletionUniquePerEnrollment(): void
     {
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
         $id = $this->db->lastInsertId();
         $this->db->exec("INSERT INTO completions (enrollment_id) VALUES ($id)");
 
@@ -177,10 +202,10 @@ class EnrollmentsAndCohortsTest extends TestCase
         $this->db->exec("INSERT INTO cohorts (course_id, name) VALUES ('COURSE001', 'Test Cohort')");
         $cohortId = $this->db->lastInsertId();
 
-        $this->db->exec("INSERT INTO cohort_enrollments (cohort_id, person_idir) VALUES ($cohortId, 'TEST001')");
+        $this->db->exec("INSERT INTO cohort_enrollments (cohort_id, learner_guid) VALUES ($cohortId, '{$this->testGuid}')");
         $row = $this->db->query("SELECT * FROM cohort_enrollments WHERE cohort_id = $cohortId")->fetch();
 
-        $this->assertEquals('TEST001', $row['person_idir']);
+        $this->assertEquals($this->testGuid, $row['learner_guid']);
         $this->assertEquals('active', $row['status']);
     }
 
@@ -188,10 +213,10 @@ class EnrollmentsAndCohortsTest extends TestCase
     {
         $this->db->exec("INSERT INTO cohorts (course_id, name) VALUES ('COURSE001', 'Test')");
         $cohortId = $this->db->lastInsertId();
-        $this->db->exec("INSERT INTO cohort_enrollments (cohort_id, person_idir) VALUES ($cohortId, 'TEST001')");
+        $this->db->exec("INSERT INTO cohort_enrollments (cohort_id, learner_guid) VALUES ($cohortId, '{$this->testGuid}')");
 
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO cohort_enrollments (cohort_id, person_idir) VALUES ($cohortId, 'TEST001')");
+        $this->db->exec("INSERT INTO cohort_enrollments (cohort_id, learner_guid) VALUES ($cohortId, '{$this->testGuid}')");
     }
 
     public function testCohortEnrollmentStatusCheck(): void
@@ -200,7 +225,7 @@ class EnrollmentsAndCohortsTest extends TestCase
         $cohortId = $this->db->lastInsertId();
 
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO cohort_enrollments (cohort_id, person_idir, status) VALUES ($cohortId, 'TEST001', 'invalid')");
+        $this->db->exec("INSERT INTO cohort_enrollments (cohort_id, learner_guid, status) VALUES ($cohortId, '{$this->testGuid}', 'invalid')");
     }
 
     // ── Session attendance ──────────────────────────────────────
@@ -212,7 +237,7 @@ class EnrollmentsAndCohortsTest extends TestCase
         $this->db->exec("INSERT INTO cohort_sessions (cohort_id, name, session_number) VALUES ($cohortId, 'S1', 1)");
         $sessionId = $this->db->lastInsertId();
 
-        $this->db->exec("INSERT INTO session_attendance (session_id, person_idir, status) VALUES ($sessionId, 'TEST001', 'present')");
+        $this->db->exec("INSERT INTO session_attendance (session_id, learner_guid, status) VALUES ($sessionId, '{$this->testGuid}', 'present')");
         $row = $this->db->query("SELECT * FROM session_attendance WHERE session_id = $sessionId")->fetch();
 
         $this->assertEquals('present', $row['status']);
@@ -226,7 +251,7 @@ class EnrollmentsAndCohortsTest extends TestCase
         $sessionId = $this->db->lastInsertId();
 
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO session_attendance (session_id, person_idir, status) VALUES ($sessionId, 'TEST001', 'late')");
+        $this->db->exec("INSERT INTO session_attendance (session_id, learner_guid, status) VALUES ($sessionId, '{$this->testGuid}', 'late')");
     }
 
     public function testSessionAttendanceUnique(): void
@@ -235,17 +260,17 @@ class EnrollmentsAndCohortsTest extends TestCase
         $cohortId = $this->db->lastInsertId();
         $this->db->exec("INSERT INTO cohort_sessions (cohort_id, name, session_number) VALUES ($cohortId, 'S1', 1)");
         $sessionId = $this->db->lastInsertId();
-        $this->db->exec("INSERT INTO session_attendance (session_id, person_idir, status) VALUES ($sessionId, 'TEST001', 'present')");
+        $this->db->exec("INSERT INTO session_attendance (session_id, learner_guid, status) VALUES ($sessionId, '{$this->testGuid}', 'present')");
 
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO session_attendance (session_id, person_idir, status) VALUES ($sessionId, 'TEST001', 'absent')");
+        $this->db->exec("INSERT INTO session_attendance (session_id, learner_guid, status) VALUES ($sessionId, '{$this->testGuid}', 'absent')");
     }
 
     // ── SCORM data ──────────────────────────────────────────────
 
     public function testScormDataLinksToEnrollment(): void
     {
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
         $enrollmentId = $this->db->lastInsertId();
 
         $this->db->exec("INSERT INTO scorm_data (enrollment_id, lesson_status, score_raw) VALUES ($enrollmentId, 'completed', 85.5)");
@@ -257,7 +282,7 @@ class EnrollmentsAndCohortsTest extends TestCase
 
     public function testScormDataUniquePerEnrollment(): void
     {
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
         $id = $this->db->lastInsertId();
         $this->db->exec("INSERT INTO scorm_data (enrollment_id) VALUES ($id)");
 
@@ -272,40 +297,40 @@ class EnrollmentsAndCohortsTest extends TestCase
         $this->db->exec("INSERT INTO cohorts (course_id, name) VALUES ('COURSE001', 'Test')");
         $cohortId = $this->db->lastInsertId();
 
-        $this->db->exec("INSERT INTO facilitators (person_idir, cohort_id) VALUES ('TEST001', $cohortId)");
+        $this->db->exec("INSERT INTO facilitators (learner_guid, cohort_id) VALUES ('{$this->testGuid}', $cohortId)");
         $row = $this->db->query("SELECT * FROM facilitators WHERE cohort_id = $cohortId")->fetch();
 
-        $this->assertEquals('TEST001', $row['person_idir']);
+        $this->assertEquals($this->testGuid, $row['learner_guid']);
     }
 
     public function testFacilitatorUniqueConstraint(): void
     {
         $this->db->exec("INSERT INTO cohorts (course_id, name) VALUES ('COURSE001', 'Test')");
         $cohortId = $this->db->lastInsertId();
-        $this->db->exec("INSERT INTO facilitators (person_idir, cohort_id) VALUES ('TEST001', $cohortId)");
+        $this->db->exec("INSERT INTO facilitators (learner_guid, cohort_id) VALUES ('{$this->testGuid}', $cohortId)");
 
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO facilitators (person_idir, cohort_id) VALUES ('TEST001', $cohortId)");
+        $this->db->exec("INSERT INTO facilitators (learner_guid, cohort_id) VALUES ('{$this->testGuid}', $cohortId)");
     }
 
     // ── Audit triggers ──────────────────────────────────────────
 
     public function testEnrollmentAuditOnInsert(): void
     {
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
 
         $row = $this->db->query("SELECT * FROM audit_log WHERE entity_type = 'enrollments' ORDER BY id DESC LIMIT 1")->fetch();
         $this->assertEquals('enrollments.inserted', $row['event_type']);
         $this->assertEquals('insert', $row['action']);
 
         $ctx = json_decode($row['context_json'], true);
-        $this->assertEquals('TEST001', $ctx['person_idir']);
+        $this->assertEquals($this->testGuid, $ctx['learner_guid']);
         $this->assertEquals('COURSE001', $ctx['course_id']);
     }
 
     public function testEnrollmentAuditOnUpdate(): void
     {
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
         $id = $this->db->lastInsertId();
         $this->db->exec("DELETE FROM audit_log");
 
@@ -332,7 +357,7 @@ class EnrollmentsAndCohortsTest extends TestCase
 
     public function testEnrollmentAuditOnDelete(): void
     {
-        $this->db->exec("INSERT INTO enrollments (person_idir, course_id) VALUES ('TEST001', 'COURSE001')");
+        $this->db->exec("INSERT INTO enrollments (learner_guid, course_id) VALUES ('{$this->testGuid}', 'COURSE001')");
         $id = $this->db->lastInsertId();
         $this->db->exec("DELETE FROM audit_log");
 
@@ -342,6 +367,6 @@ class EnrollmentsAndCohortsTest extends TestCase
         $this->assertEquals('delete', $row['action']);
 
         $ctx = json_decode($row['context_json'], true);
-        $this->assertEquals('TEST001', $ctx['person_idir']);
+        $this->assertEquals($this->testGuid, $ctx['learner_guid']);
     }
 }

@@ -48,7 +48,7 @@ class DatabaseConnectionTest extends TestCase
             'sync_runs', 'course_changes',
             'api_tokens', 'api_rate_limits',
             'email_templates', 'email_log', 'email_queue',
-            'enrollments', 'completions', 'cohorts',
+            'learners', 'enrollments', 'completions', 'cohorts',
             'cohort_sessions', 'cohort_enrollments',
             'session_attendance', 'cohort_completions',
             'scorm_data', 'facilitators',
