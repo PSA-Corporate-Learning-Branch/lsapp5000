@@ -467,11 +467,8 @@ document.addEventListener('DOMContentLoaded', function () {
     stepperItems.forEach(function (el) {
         el.style.cursor = 'pointer';
         el.addEventListener('click', function () {
-            var target = parseInt(el.dataset.step);
-            if (target <= current) {
-                current = target;
-                showStep(current);
-            }
+            current = parseInt(el.dataset.step);
+            showStep(current);
         });
     });
 
