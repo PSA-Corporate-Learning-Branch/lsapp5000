@@ -525,9 +525,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- Partners -->
             <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
                 <?php if ($course['partner_name']) : ?>
-                <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
-                    <div class="text-body-secondary small"><i class="bi bi-building me-1" aria-hidden="true"></i>Corporate Partner</div>
+                <div class="p-2 bg-body-secondary rounded mb-2 mt-4 d-flex align-items-center gap-2">
+                    <i class="bi bi-building fs-3 text-body-secondary" aria-hidden="true"></i>
                     <div>
+                        <div class="text-body-secondary small">Corporate Partner</div>
                         <a href="<?= $base ?>/partner_view.php?id=<?= (int)$course['LearningHubPartner'] ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($course['partner_name']) ?></a>
                     </div>
                 </div>
