@@ -192,6 +192,9 @@ CREATE TABLE courses (
     repository_url TEXT,
     legacy_content_folder TEXT,
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
+    course_model TEXT DEFAULT 'catalog' CHECK(course_model IN ('catalog', 'simple', 'advanced', 'cohort')),
+    folder_path TEXT,
+    revoke_access_on_completion INTEGER DEFAULT 0,
     CHEFSFormID TEXT,
     modifiedby TEXT,
     FOREIGN KEY (LearningHubPartner) REFERENCES partners(id),
@@ -574,7 +577,7 @@ CREATE TABLE IF NOT EXISTS email_log (
     recipients TEXT,
     subject TEXT,
     body_preview TEXT,
-    status TEXT NOT NULL CHECK(status IN ('sent', 'failed', 'skipped')),
+    status TEXT NOT NULL CHECK(status IN ('sent', 'failed', 'skipped', 'queued')),
     ches_tx_id TEXT,
     error_message TEXT,
     context_json TEXT,
@@ -589,6 +592,27 @@ CREATE INDEX IF NOT EXISTS idx_email_log_event ON email_log(event_trigger);
 CREATE INDEX IF NOT EXISTS idx_email_log_status ON email_log(status);
 CREATE INDEX IF NOT EXISTS idx_email_log_sent_at ON email_log(sent_at);
 CREATE INDEX IF NOT EXISTS idx_email_log_template ON email_log(template_id);
+
+-- Email queue — outbound emails pending delivery via CHES
+CREATE TABLE IF NOT EXISTS email_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipient_email TEXT NOT NULL,
+    recipient_name TEXT,
+    subject TEXT NOT NULL,
+    body_text TEXT NOT NULL,
+    body_html TEXT,
+    status TEXT DEFAULT 'pending' CHECK(status IN ('pending', 'sent', 'failed')),
+    attempts INTEGER DEFAULT 0,
+    max_attempts INTEGER DEFAULT 3,
+    last_error TEXT,
+    ches_tx_id TEXT,
+    context_json TEXT,
+    created_at DATETIME DEFAULT (datetime('now', 'localtime')),
+    sent_at DATETIME
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_queue_status ON email_queue(status);
+CREATE INDEX IF NOT EXISTS idx_email_queue_created ON email_queue(created_at);
 
 -- =====================================================
 -- AUDIT EVENT LOG
@@ -994,7 +1018,8 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'HubIncludeSync', NEW.HubIncludeSync, 'HubIncludePersist', NEW.HubIncludePersist,
                 'HubPersistMessage', NEW.HubPersistMessage,
                 'HubIncludePersistState', NEW.HubIncludePersistState,
-                'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source)));
+                'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
+                'course_model', NEW.course_model, 'folder_path', NEW.folder_path, 'revoke_access_on_completion', NEW.revoke_access_on_completion)));
 END;
 CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1028,7 +1053,8 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'HubIncludeSync', OLD.HubIncludeSync, 'HubIncludePersist', OLD.HubIncludePersist,
                     'HubPersistMessage', OLD.HubPersistMessage,
                     'HubIncludePersistState', OLD.HubIncludePersistState,
-                    'repository_url', OLD.repository_url)),
+                    'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
+                    'course_model', OLD.course_model, 'folder_path', OLD.folder_path, 'revoke_access_on_completion', OLD.revoke_access_on_completion)),
             json_patch(json_patch(
                 json_object('CourseID', NEW.CourseID, 'Status', NEW.Status, 'CourseName', NEW.CourseName,
                     'CourseShort', NEW.CourseShort, 'ItemCode', NEW.ItemCode, 'ClassTimes', NEW.ClassTimes,
@@ -1057,7 +1083,8 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'HubIncludeSync', NEW.HubIncludeSync, 'HubIncludePersist', NEW.HubIncludePersist,
                     'HubPersistMessage', NEW.HubPersistMessage,
                     'HubIncludePersistState', NEW.HubIncludePersistState,
-                    'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source))));
+                    'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
+                    'course_model', NEW.course_model, 'folder_path', NEW.folder_path, 'revoke_access_on_completion', NEW.revoke_access_on_completion))));
 END;
 CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1090,7 +1117,8 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'HubIncludeSync', OLD.HubIncludeSync, 'HubIncludePersist', OLD.HubIncludePersist,
                 'HubPersistMessage', OLD.HubPersistMessage,
                 'HubIncludePersistState', OLD.HubIncludePersistState,
-                'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source)));
+                'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
+                'course_model', OLD.course_model, 'folder_path', OLD.folder_path, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
 END;
 
 -- classes (split json_object into batches via json_patch to stay under 100-arg limit)
@@ -1931,6 +1959,407 @@ CREATE VIRTUAL TABLE IF NOT EXISTS github_docs_fts USING fts5(
     title,
     content
 );
+
+-- =====================================================
+-- ENROLLMENT / COHORT / SCORM TABLES
+-- Adapted from KeplerLMS for learning delivery tracking.
+-- =====================================================
+
+-- Enrollments: user-course enrollment records
+CREATE TABLE IF NOT EXISTS enrollments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_idir TEXT NOT NULL,
+    course_id TEXT NOT NULL,
+    elm_enrolment_id INTEGER,
+    class_code TEXT,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'completed')),
+    enrolled_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (person_idir) REFERENCES people(IDIR),
+    FOREIGN KEY (course_id) REFERENCES courses(CourseID),
+    UNIQUE(person_idir, course_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_enrollments_person ON enrollments(person_idir);
+CREATE INDEX IF NOT EXISTS idx_enrollments_course ON enrollments(course_id);
+CREATE INDEX IF NOT EXISTS idx_enrollments_status ON enrollments(status);
+
+-- Completions: course completion records (one per enrollment)
+CREATE TABLE IF NOT EXISTS completions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    enrollment_id INTEGER NOT NULL,
+    completed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    posted_to_elm INTEGER DEFAULT 0,
+    posted_at TEXT,
+    post_response TEXT,
+    FOREIGN KEY (enrollment_id) REFERENCES enrollments(id),
+    UNIQUE(enrollment_id)
+);
+
+-- Cohorts: groups of learners taking a course together
+CREATE TABLE IF NOT EXISTS cohorts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    elm_course_id TEXT,
+    completion_mode TEXT DEFAULT 'attendance' CHECK (completion_mode IN ('content', 'attendance', 'hybrid')),
+    sessions_required INTEGER,
+    auto_complete INTEGER DEFAULT 1,
+    excused_counts INTEGER DEFAULT 1,
+    facilitator_name TEXT,
+    facilitator_email TEXT,
+    start_date TEXT,
+    end_date TEXT,
+    notes TEXT,
+    active INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT,
+    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cohorts_course ON cohorts(course_id);
+CREATE INDEX IF NOT EXISTS idx_cohorts_elm_course_id ON cohorts(elm_course_id);
+
+-- Cohort sessions: individual meetings within a cohort
+-- Named cohort_sessions to avoid collision with the PHP sessions table.
+CREATE TABLE IF NOT EXISTS cohort_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cohort_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    session_number INTEGER NOT NULL,
+    session_date TEXT,
+    duration_minutes INTEGER,
+    location TEXT,
+    meeting_link TEXT,
+    materials TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (cohort_id) REFERENCES cohorts(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cohort_sessions_cohort ON cohort_sessions(cohort_id);
+CREATE INDEX IF NOT EXISTS idx_cohort_sessions_date ON cohort_sessions(session_date);
+
+-- Cohort enrollments: users enrolled in a specific cohort
+CREATE TABLE IF NOT EXISTS cohort_enrollments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cohort_id INTEGER NOT NULL,
+    person_idir TEXT NOT NULL,
+    elm_enrolment_id TEXT,
+    status TEXT DEFAULT 'active' CHECK (status IN ('active', 'completed', 'withdrawn')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT,
+    FOREIGN KEY (cohort_id) REFERENCES cohorts(id),
+    FOREIGN KEY (person_idir) REFERENCES people(IDIR),
+    UNIQUE(cohort_id, person_idir)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cohort_enrollments_cohort ON cohort_enrollments(cohort_id);
+CREATE INDEX IF NOT EXISTS idx_cohort_enrollments_person ON cohort_enrollments(person_idir);
+
+-- Session attendance: per-session attendance tracking
+CREATE TABLE IF NOT EXISTS session_attendance (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    person_idir TEXT NOT NULL,
+    status TEXT DEFAULT 'unmarked' CHECK (status IN ('unmarked', 'present', 'absent', 'excused')),
+    marked_by TEXT,
+    marked_at TEXT,
+    notes TEXT,
+    FOREIGN KEY (session_id) REFERENCES cohort_sessions(id),
+    FOREIGN KEY (person_idir) REFERENCES people(IDIR),
+    UNIQUE(session_id, person_idir)
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_attendance_session ON session_attendance(session_id);
+CREATE INDEX IF NOT EXISTS idx_session_attendance_person ON session_attendance(person_idir);
+
+-- Cohort completions: completion records for cohort enrollments
+CREATE TABLE IF NOT EXISTS cohort_completions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cohort_enrollment_id INTEGER NOT NULL UNIQUE,
+    completed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    completion_type TEXT NOT NULL CHECK (completion_type IN ('content', 'attendance', 'hybrid', 'admin')),
+    completed_by TEXT,
+    sessions_total INTEGER,
+    sessions_attended INTEGER,
+    sessions_required INTEGER,
+    content_completed_at TEXT,
+    posted_to_elm INTEGER DEFAULT 0,
+    posted_at TEXT,
+    post_response TEXT,
+    notes TEXT,
+    FOREIGN KEY (cohort_enrollment_id) REFERENCES cohort_enrollments(id)
+);
+
+-- SCORM data: SCORM 1.2 runtime data per enrollment
+CREATE TABLE IF NOT EXISTS scorm_data (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    enrollment_id INTEGER NOT NULL,
+    lesson_status TEXT,
+    lesson_location TEXT,
+    score_raw REAL,
+    score_min REAL,
+    score_max REAL,
+    total_time TEXT,
+    suspend_data TEXT,
+    entry TEXT,
+    exit_status TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (enrollment_id) REFERENCES enrollments(id),
+    UNIQUE(enrollment_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_scorm_data_enrollment ON scorm_data(enrollment_id);
+
+-- Facilitators: cohort facilitator assignments
+CREATE TABLE IF NOT EXISTS facilitators (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_idir TEXT NOT NULL,
+    cohort_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    created_by TEXT,
+    FOREIGN KEY (person_idir) REFERENCES people(IDIR),
+    FOREIGN KEY (cohort_id) REFERENCES cohorts(id),
+    UNIQUE(person_idir, cohort_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_facilitators_person ON facilitators(person_idir);
+CREATE INDEX IF NOT EXISTS idx_facilitators_cohort ON facilitators(cohort_id);
+
+-- Audit triggers: enrollments
+CREATE TRIGGER audit_enrollments_ins AFTER INSERT ON enrollments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('enrollments.inserted', 'enrollments', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'person_idir', NEW.person_idir, 'course_id', NEW.course_id,
+            'elm_enrolment_id', NEW.elm_enrolment_id, 'class_code', NEW.class_code, 'status', NEW.status));
+END;
+CREATE TRIGGER audit_enrollments_upd AFTER UPDATE ON enrollments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('enrollments.updated', 'enrollments', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'person_idir', OLD.person_idir, 'course_id', OLD.course_id,
+                'elm_enrolment_id', OLD.elm_enrolment_id, 'class_code', OLD.class_code, 'status', OLD.status,
+                'updated_at', OLD.updated_at),
+            json_object('id', NEW.id, 'person_idir', NEW.person_idir, 'course_id', NEW.course_id,
+                'elm_enrolment_id', NEW.elm_enrolment_id, 'class_code', NEW.class_code, 'status', NEW.status,
+                'updated_at', NEW.updated_at)));
+END;
+CREATE TRIGGER audit_enrollments_del AFTER DELETE ON enrollments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('enrollments.deleted', 'enrollments', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'person_idir', OLD.person_idir, 'course_id', OLD.course_id,
+            'elm_enrolment_id', OLD.elm_enrolment_id, 'class_code', OLD.class_code, 'status', OLD.status));
+END;
+
+-- Audit triggers: completions
+CREATE TRIGGER audit_completions_ins AFTER INSERT ON completions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('completions.inserted', 'completions', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'enrollment_id', NEW.enrollment_id, 'completed_at', NEW.completed_at,
+            'posted_to_elm', NEW.posted_to_elm));
+END;
+CREATE TRIGGER audit_completions_upd AFTER UPDATE ON completions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('completions.updated', 'completions', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'enrollment_id', OLD.enrollment_id, 'completed_at', OLD.completed_at,
+                'posted_to_elm', OLD.posted_to_elm, 'posted_at', OLD.posted_at, 'post_response', OLD.post_response),
+            json_object('id', NEW.id, 'enrollment_id', NEW.enrollment_id, 'completed_at', NEW.completed_at,
+                'posted_to_elm', NEW.posted_to_elm, 'posted_at', NEW.posted_at, 'post_response', NEW.post_response)));
+END;
+CREATE TRIGGER audit_completions_del AFTER DELETE ON completions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('completions.deleted', 'completions', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'enrollment_id', OLD.enrollment_id, 'completed_at', OLD.completed_at,
+            'posted_to_elm', OLD.posted_to_elm));
+END;
+
+-- Audit triggers: cohorts
+CREATE TRIGGER audit_cohorts_ins AFTER INSERT ON cohorts BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('cohorts.inserted', 'cohorts', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'course_id', NEW.course_id, 'name', NEW.name,
+            'elm_course_id', NEW.elm_course_id, 'completion_mode', NEW.completion_mode,
+            'sessions_required', NEW.sessions_required, 'active', NEW.active));
+END;
+CREATE TRIGGER audit_cohorts_upd AFTER UPDATE ON cohorts BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('cohorts.updated', 'cohorts', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'course_id', OLD.course_id, 'name', OLD.name,
+                'elm_course_id', OLD.elm_course_id, 'completion_mode', OLD.completion_mode,
+                'sessions_required', OLD.sessions_required, 'auto_complete', OLD.auto_complete,
+                'excused_counts', OLD.excused_counts, 'facilitator_name', OLD.facilitator_name,
+                'facilitator_email', OLD.facilitator_email, 'start_date', OLD.start_date,
+                'end_date', OLD.end_date, 'notes', OLD.notes, 'active', OLD.active,
+                'updated_at', OLD.updated_at),
+            json_object('id', NEW.id, 'course_id', NEW.course_id, 'name', NEW.name,
+                'elm_course_id', NEW.elm_course_id, 'completion_mode', NEW.completion_mode,
+                'sessions_required', NEW.sessions_required, 'auto_complete', NEW.auto_complete,
+                'excused_counts', NEW.excused_counts, 'facilitator_name', NEW.facilitator_name,
+                'facilitator_email', NEW.facilitator_email, 'start_date', NEW.start_date,
+                'end_date', NEW.end_date, 'notes', NEW.notes, 'active', NEW.active,
+                'updated_at', NEW.updated_at)));
+END;
+CREATE TRIGGER audit_cohorts_del AFTER DELETE ON cohorts BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('cohorts.deleted', 'cohorts', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'course_id', OLD.course_id, 'name', OLD.name,
+            'elm_course_id', OLD.elm_course_id, 'active', OLD.active));
+END;
+
+-- Audit triggers: cohort_sessions
+CREATE TRIGGER audit_cohort_sessions_ins AFTER INSERT ON cohort_sessions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('cohort_sessions.inserted', 'cohort_sessions', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'cohort_id', NEW.cohort_id, 'name', NEW.name,
+            'session_number', NEW.session_number, 'session_date', NEW.session_date,
+            'duration_minutes', NEW.duration_minutes, 'location', NEW.location,
+            'meeting_link', NEW.meeting_link));
+END;
+CREATE TRIGGER audit_cohort_sessions_upd AFTER UPDATE ON cohort_sessions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('cohort_sessions.updated', 'cohort_sessions', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'cohort_id', OLD.cohort_id, 'name', OLD.name,
+                'session_number', OLD.session_number, 'session_date', OLD.session_date,
+                'duration_minutes', OLD.duration_minutes, 'location', OLD.location,
+                'meeting_link', OLD.meeting_link, 'materials', OLD.materials, 'notes', OLD.notes),
+            json_object('id', NEW.id, 'cohort_id', NEW.cohort_id, 'name', NEW.name,
+                'session_number', NEW.session_number, 'session_date', NEW.session_date,
+                'duration_minutes', NEW.duration_minutes, 'location', NEW.location,
+                'meeting_link', NEW.meeting_link, 'materials', NEW.materials, 'notes', NEW.notes)));
+END;
+CREATE TRIGGER audit_cohort_sessions_del AFTER DELETE ON cohort_sessions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('cohort_sessions.deleted', 'cohort_sessions', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'cohort_id', OLD.cohort_id, 'name', OLD.name,
+            'session_number', OLD.session_number, 'session_date', OLD.session_date));
+END;
+
+-- Audit triggers: cohort_enrollments
+CREATE TRIGGER audit_cohort_enrollments_ins AFTER INSERT ON cohort_enrollments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('cohort_enrollments.inserted', 'cohort_enrollments', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'cohort_id', NEW.cohort_id, 'person_idir', NEW.person_idir,
+            'elm_enrolment_id', NEW.elm_enrolment_id, 'status', NEW.status));
+END;
+CREATE TRIGGER audit_cohort_enrollments_upd AFTER UPDATE ON cohort_enrollments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('cohort_enrollments.updated', 'cohort_enrollments', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'cohort_id', OLD.cohort_id, 'person_idir', OLD.person_idir,
+                'elm_enrolment_id', OLD.elm_enrolment_id, 'status', OLD.status, 'updated_at', OLD.updated_at),
+            json_object('id', NEW.id, 'cohort_id', NEW.cohort_id, 'person_idir', NEW.person_idir,
+                'elm_enrolment_id', NEW.elm_enrolment_id, 'status', NEW.status, 'updated_at', NEW.updated_at)));
+END;
+CREATE TRIGGER audit_cohort_enrollments_del AFTER DELETE ON cohort_enrollments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('cohort_enrollments.deleted', 'cohort_enrollments', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'cohort_id', OLD.cohort_id, 'person_idir', OLD.person_idir,
+            'elm_enrolment_id', OLD.elm_enrolment_id, 'status', OLD.status));
+END;
+
+-- Audit triggers: session_attendance
+CREATE TRIGGER audit_session_attendance_ins AFTER INSERT ON session_attendance BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('session_attendance.inserted', 'session_attendance', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'session_id', NEW.session_id, 'person_idir', NEW.person_idir,
+            'status', NEW.status, 'marked_by', NEW.marked_by));
+END;
+CREATE TRIGGER audit_session_attendance_upd AFTER UPDATE ON session_attendance BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('session_attendance.updated', 'session_attendance', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'session_id', OLD.session_id, 'person_idir', OLD.person_idir,
+                'status', OLD.status, 'marked_by', OLD.marked_by, 'marked_at', OLD.marked_at, 'notes', OLD.notes),
+            json_object('id', NEW.id, 'session_id', NEW.session_id, 'person_idir', NEW.person_idir,
+                'status', NEW.status, 'marked_by', NEW.marked_by, 'marked_at', NEW.marked_at, 'notes', NEW.notes)));
+END;
+CREATE TRIGGER audit_session_attendance_del AFTER DELETE ON session_attendance BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('session_attendance.deleted', 'session_attendance', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'session_id', OLD.session_id, 'person_idir', OLD.person_idir,
+            'status', OLD.status, 'marked_by', OLD.marked_by));
+END;
+
+-- Audit triggers: cohort_completions
+CREATE TRIGGER audit_cohort_completions_ins AFTER INSERT ON cohort_completions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('cohort_completions.inserted', 'cohort_completions', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'cohort_enrollment_id', NEW.cohort_enrollment_id,
+            'completed_at', NEW.completed_at, 'completion_type', NEW.completion_type,
+            'completed_by', NEW.completed_by, 'posted_to_elm', NEW.posted_to_elm));
+END;
+CREATE TRIGGER audit_cohort_completions_upd AFTER UPDATE ON cohort_completions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('cohort_completions.updated', 'cohort_completions', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'cohort_enrollment_id', OLD.cohort_enrollment_id,
+                'completed_at', OLD.completed_at, 'completion_type', OLD.completion_type,
+                'completed_by', OLD.completed_by, 'sessions_total', OLD.sessions_total,
+                'sessions_attended', OLD.sessions_attended, 'sessions_required', OLD.sessions_required,
+                'content_completed_at', OLD.content_completed_at, 'posted_to_elm', OLD.posted_to_elm,
+                'posted_at', OLD.posted_at, 'notes', OLD.notes),
+            json_object('id', NEW.id, 'cohort_enrollment_id', NEW.cohort_enrollment_id,
+                'completed_at', NEW.completed_at, 'completion_type', NEW.completion_type,
+                'completed_by', NEW.completed_by, 'sessions_total', NEW.sessions_total,
+                'sessions_attended', NEW.sessions_attended, 'sessions_required', NEW.sessions_required,
+                'content_completed_at', NEW.content_completed_at, 'posted_to_elm', NEW.posted_to_elm,
+                'posted_at', NEW.posted_at, 'notes', NEW.notes)));
+END;
+CREATE TRIGGER audit_cohort_completions_del AFTER DELETE ON cohort_completions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('cohort_completions.deleted', 'cohort_completions', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'cohort_enrollment_id', OLD.cohort_enrollment_id,
+            'completed_at', OLD.completed_at, 'completion_type', OLD.completion_type,
+            'posted_to_elm', OLD.posted_to_elm));
+END;
+
+-- Audit triggers: scorm_data
+CREATE TRIGGER audit_scorm_data_ins AFTER INSERT ON scorm_data BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scorm_data.inserted', 'scorm_data', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'enrollment_id', NEW.enrollment_id,
+            'lesson_status', NEW.lesson_status, 'score_raw', NEW.score_raw));
+END;
+CREATE TRIGGER audit_scorm_data_upd AFTER UPDATE ON scorm_data BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('scorm_data.updated', 'scorm_data', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'enrollment_id', OLD.enrollment_id,
+                'lesson_status', OLD.lesson_status, 'lesson_location', OLD.lesson_location,
+                'score_raw', OLD.score_raw, 'score_min', OLD.score_min, 'score_max', OLD.score_max,
+                'total_time', OLD.total_time, 'suspend_data', OLD.suspend_data,
+                'entry', OLD.entry, 'exit_status', OLD.exit_status, 'updated_at', OLD.updated_at),
+            json_object('id', NEW.id, 'enrollment_id', NEW.enrollment_id,
+                'lesson_status', NEW.lesson_status, 'lesson_location', NEW.lesson_location,
+                'score_raw', NEW.score_raw, 'score_min', NEW.score_min, 'score_max', NEW.score_max,
+                'total_time', NEW.total_time, 'suspend_data', NEW.suspend_data,
+                'entry', NEW.entry, 'exit_status', NEW.exit_status, 'updated_at', NEW.updated_at)));
+END;
+CREATE TRIGGER audit_scorm_data_del AFTER DELETE ON scorm_data BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scorm_data.deleted', 'scorm_data', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'enrollment_id', OLD.enrollment_id,
+            'lesson_status', OLD.lesson_status, 'score_raw', OLD.score_raw));
+END;
+
+-- Audit triggers: facilitators
+CREATE TRIGGER audit_facilitators_ins AFTER INSERT ON facilitators BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('facilitators.inserted', 'facilitators', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'person_idir', NEW.person_idir, 'cohort_id', NEW.cohort_id,
+            'created_by', NEW.created_by));
+END;
+CREATE TRIGGER audit_facilitators_del AFTER DELETE ON facilitators BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('facilitators.deleted', 'facilitators', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'person_idir', OLD.person_idir, 'cohort_id', OLD.cohort_id,
+            'created_by', OLD.created_by));
+END;
 
 -- Sessions (database-backed PHP sessions)
 CREATE TABLE IF NOT EXISTS sessions (
