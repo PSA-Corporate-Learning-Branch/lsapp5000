@@ -11,12 +11,14 @@
  * Uses Bootstrap Icons (already loaded globally) instead of Font Awesome.
  * Gracefully degrades: without JS, the plain textarea works fine.
  */
-document.addEventListener('DOMContentLoaded', function () {
+function initEasyMDE(root) {
     if (typeof EasyMDE === 'undefined') return;
 
-    var textareas = document.querySelectorAll('textarea[data-easymde]');
+    var textareas = (root || document).querySelectorAll('textarea[data-easymde]');
 
     textareas.forEach(function (textarea) {
+        // Don't double-initialize
+        if (textarea._easymde) return;
         // Don't initialize on readonly or disabled textareas
         if (textarea.readOnly || textarea.disabled) return;
 
@@ -97,5 +99,13 @@ document.addEventListener('DOMContentLoaded', function () {
             ta.setAttribute('aria-hidden', 'true');
             ta.setAttribute('tabindex', '-1');
         });
+
+        textarea._easymde = editor;
     });
-});
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function () { initEasyMDE(); });
+
+// Re-initialize after htmx swaps in new content
+document.addEventListener('htmx:afterSettle', function () { initEasyMDE(); });
