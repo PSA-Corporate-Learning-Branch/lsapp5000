@@ -658,6 +658,184 @@ try {
         echo "  - ⚠️ {$changeResults['skipped']} files skipped due to errors\n";
     }
 
+    // Import resource reviews from legacy JSON
+    $reviewDir = IMPORT_DATA_DIR . 'reviews';
+    if (is_dir($reviewDir)) {
+        echo "\n=== Importing Resource Reviews ===\n";
+        $reviewFiles = glob($reviewDir . '/*.json');
+        // Sort: modified versions first so base files (latest) overwrite
+        usort($reviewFiles, function (string $a, string $b): int {
+            $aHasMod = strpos(basename($a), '-modified-') !== false;
+            $bHasMod = strpos(basename($b), '-modified-') !== false;
+            if ($aHasMod !== $bHasMod) {
+                return $aHasMod ? -1 : 1;
+            }
+            return strcmp($a, $b);
+        });
+
+        $rvInsert = $db->prepare("
+            INSERT OR REPLACE INTO resource_reviews (
+                review_id, status, created_at, created_by, updated_at, updated_by,
+                resource_type, course_id, resource_name, resource_owner,
+                delivery_method, duration, audience, topic, learning_outcomes, notes,
+                measurable_outcomes, organizational_baseline, learning_metric, support_changing_skills,
+                principle_learner_centre, principle_learner_centre_support,
+                principle_business_priority, principle_business_priority_support,
+                principle_available_jit, principle_available_jit_support,
+                principle_empower_growth, principle_empower_growth_support,
+                principle_promote_connectedness, principle_promote_connectedness_support,
+                principle_anchor_content, principle_anchor_content_support,
+                principle_encourage_reflection, principle_encourage_reflection_support,
+                principle_overall_percent,
+                meets_accessibility, meets_accessibility_detail,
+                missing_content, missing_content_detail,
+                reduces_risk, reduces_risk_detail,
+                significant_reach, significant_reach_detail,
+                recommended_updates, recommended_updates_detail, uncompleted_update_risk,
+                resource_redirect, resource_redirect_detail
+            ) VALUES (
+                :review_id, :status, :created_at, :created_by, :updated_at, :updated_by,
+                :resource_type, :course_id, :resource_name, :resource_owner,
+                :delivery_method, :duration, :audience, :topic, :learning_outcomes, :notes,
+                :measurable_outcomes, :organizational_baseline, :learning_metric, :support_changing_skills,
+                :principle_learner_centre, :principle_learner_centre_support,
+                :principle_business_priority, :principle_business_priority_support,
+                :principle_available_jit, :principle_available_jit_support,
+                :principle_empower_growth, :principle_empower_growth_support,
+                :principle_promote_connectedness, :principle_promote_connectedness_support,
+                :principle_anchor_content, :principle_anchor_content_support,
+                :principle_encourage_reflection, :principle_encourage_reflection_support,
+                :principle_overall_percent,
+                :meets_accessibility, :meets_accessibility_detail,
+                :missing_content, :missing_content_detail,
+                :reduces_risk, :reduces_risk_detail,
+                :significant_reach, :significant_reach_detail,
+                :recommended_updates, :recommended_updates_detail, :uncompleted_update_risk,
+                :resource_redirect, :resource_redirect_detail
+            )
+        ");
+
+        $rvCount = 0;
+        $rvSkipped = 0;
+        foreach ($reviewFiles as $file) {
+            $data = json_decode(file_get_contents($file));
+            if (!$data || empty($data->AuditID)) {
+                $rvSkipped++;
+                continue;
+            }
+
+            $resourceType = ($data->resourceType ?? 'Course') === 'Course' ? 'Corporate catalog course' : ($data->resourceType ?? 'Course');
+            $updatedAt = null;
+            $editedBy = null;
+            if (!empty($data->edited)) {
+                $ts = $data->edited;
+                if (preg_match('/^(\d{4}-\d{2}-\d{2}):?(\d{6})$/', $ts, $m)) {
+                    $updatedAt = $m[1] . ' ' . substr($m[2], 0, 2) . ':' . substr($m[2], 2, 2) . ':' . substr($m[2], 4, 2);
+                } elseif (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/', $ts)) {
+                    $updatedAt = $ts;
+                }
+                $editedBy = $data->editedby ?? null;
+            }
+            $courseId = !empty($data->LSAppCourseid) ? $data->LSAppCourseid : null;
+            $overallPct = !empty($data->BCPSPrincipleOverallPercent) ? (int)$data->BCPSPrincipleOverallPercent : null;
+            if ($overallPct !== null && !in_array($overallPct, [25, 50, 75, 100], true)) {
+                $overallPct = null;
+            }
+
+            // Helper closures for review field extraction
+            $cleanRvText = fn(?string $v) => ($v === null || $v === '') ? null : trim(html_entity_decode($v, ENT_QUOTES, 'UTF-8'));
+            $cleanYN = fn(?string $v) => ($v === 'Yes' || $v === 'No') ? $v : null;
+            $cleanUpdates = fn(?string $v) => ($v === 'Critical Updates' || $v === 'If Time Allows') ? $v : null;
+            $extractPrinciple = function (mixed $v): ?string {
+                if (is_array($v)) {
+                    $hasYes = in_array('Yes', $v, true);
+                    $hasNo = in_array('No', $v, true);
+                    if ($hasYes && $hasNo) {
+                        return 'Yes & No';
+                    }
+                    return $hasYes ? 'Yes' : ($hasNo ? 'No' : null);
+                }
+                return (is_string($v) && in_array($v, ['Yes', 'No'], true)) ? $v : null;
+            };
+            $combineSupport = function (object $d, string $prefix) use ($cleanRvText): ?string {
+                $parts = [];
+                foreach (['SupportYes', 'SupportNo', 'Support'] as $i => $suffix) {
+                    $key = $prefix . $suffix;
+                    if (!empty($d->$key)) {
+                        if ($i < 2) {
+                            $parts[] = html_entity_decode($d->$key, ENT_QUOTES, 'UTF-8');
+                        } elseif (empty($parts)) {
+                            $parts[] = html_entity_decode($d->$key, ENT_QUOTES, 'UTF-8');
+                        }
+                    }
+                }
+                $text = trim(implode("\n\n", $parts));
+                return $text !== '' ? $text : null;
+            };
+
+            try {
+                $rvInsert->execute([
+                    ':review_id' => $data->AuditID,
+                    ':status' => ($data->Status ?? '') === 'Completed' ? 'Completed' : 'Draft',
+                    ':created_at' => $data->created ?? date('Y-m-d H:i:s'),
+                    ':created_by' => $data->createdby ?? 'unknown',
+                    ':updated_at' => $updatedAt,
+                    ':updated_by' => $editedBy,
+                    ':resource_type' => $resourceType,
+                    ':course_id' => $courseId,
+                    ':resource_name' => $cleanRvText($data->ResourceName ?? null) ?: 'Untitled',
+                    ':resource_owner' => $cleanRvText($data->ResourceOwner ?? null),
+                    ':delivery_method' => $cleanRvText($data->DeliveryMethod ?? null),
+                    ':duration' => $cleanRvText($data->Duration ?? null),
+                    ':audience' => $cleanRvText($data->Audience ?? null),
+                    ':topic' => $cleanRvText($data->Topic ?? null),
+                    ':learning_outcomes' => $cleanRvText($data->OverallCourseOutcomes ?? null),
+                    ':notes' => $cleanRvText($data->Notes ?? null),
+                    ':measurable_outcomes' => $cleanRvText($data->MeasurableOutcomesForOrganization ?? null),
+                    ':organizational_baseline' => $cleanRvText($data->CurrentOrganizationalMeasureBaseline ?? null),
+                    ':learning_metric' => $cleanRvText($data->LearningMetric ?? null),
+                    ':support_changing_skills' => $cleanRvText($data->SupportChangingSkills ?? null),
+                    ':principle_learner_centre' => $extractPrinciple($data->BCPSPrincipleLearnerCentre ?? null),
+                    ':principle_learner_centre_support' => $combineSupport($data, 'BCPSPrincipleLearnerCentre'),
+                    ':principle_business_priority' => $extractPrinciple($data->BCPSPrincipleAlignedBusinessPriority ?? null),
+                    ':principle_business_priority_support' => $combineSupport($data, 'BCPSPrincipleAlignedBusinessPriority'),
+                    ':principle_available_jit' => $extractPrinciple($data->BCPSPrincipleAvailableJIT ?? null),
+                    ':principle_available_jit_support' => $combineSupport($data, 'BCPSPrincipleAvailableJIT'),
+                    ':principle_empower_growth' => $extractPrinciple($data->BCPSPrincipleEmpowerGrowth ?? null),
+                    ':principle_empower_growth_support' => $combineSupport($data, 'BCPSPrincipleEmpowerGrowth'),
+                    ':principle_promote_connectedness' => $extractPrinciple($data->BCPSPrinciplePromoteConnectness ?? null),
+                    ':principle_promote_connectedness_support' => $combineSupport($data, 'BCPSPrinciplePromoteConnectness'),
+                    ':principle_anchor_content' => $extractPrinciple($data->BCPSPrincipleAnchorEstablishedContent ?? null),
+                    ':principle_anchor_content_support' => $combineSupport($data, 'BCPSPrincipleAnchorEstablishedContent'),
+                    ':principle_encourage_reflection' => $extractPrinciple($data->BCPSPrincipleEncourageReflection ?? null),
+                    ':principle_encourage_reflection_support' => $combineSupport($data, 'BCPSPrincipleEncourageReflection'),
+                    ':principle_overall_percent' => $overallPct,
+                    ':meets_accessibility' => $cleanYN($data->MeetAccessibilityStandards ?? null),
+                    ':meets_accessibility_detail' => $cleanRvText($data->MeetAccessibilityStandardsElaborate ?? null),
+                    ':missing_content' => $cleanYN($data->MissingKeyContent ?? null),
+                    ':missing_content_detail' => $cleanRvText($data->MissingKeyContentElaborate ?? null),
+                    ':reduces_risk' => $cleanYN($data->ReduceRisk ?? null),
+                    ':reduces_risk_detail' => $cleanRvText($data->ReduceRiskElaborate ?? null),
+                    ':significant_reach' => $cleanYN($data->SignificantReach ?? null),
+                    ':significant_reach_detail' => $cleanRvText($data->SignificantReachElaborate ?? null),
+                    ':recommended_updates' => $cleanUpdates($data->WhatUpdates ?? null),
+                    ':recommended_updates_detail' => $cleanRvText($data->WhatUpdatesElaborate ?? null),
+                    ':uncompleted_update_risk' => $cleanRvText($data->UncompletedUpdateRisk ?? null),
+                    ':resource_redirect' => $cleanYN($data->ResourceRedirect ?? null),
+                    ':resource_redirect_detail' => $cleanRvText($data->ResourceRedirectElaborate ?? null),
+                ]);
+                $rvCount++;
+            } catch (PDOException $e) {
+                echo "  ERROR: " . basename($file) . ": " . $e->getMessage() . "\n";
+            }
+        }
+        echo "✓ Imported $rvCount reviews from " . count($reviewFiles) . " JSON files";
+        if ($rvSkipped > 0) {
+            echo " ($rvSkipped skipped)";
+        }
+        echo "\n";
+    }
+
     // Display summary
     echo "\n=== Import Summary ===\n";
     $tables = array_merge(array_values($jsonFiles), array_values($csvFiles));
@@ -672,6 +850,14 @@ try {
         echo sprintf("%-20s: %d records\n", 'functions', $count);
         $count = $db->query("SELECT COUNT(*) FROM functions_people")->fetchColumn();
         echo sprintf("%-20s: %d records\n", 'functions_people', $count);
+    } catch (PDOException $e) {
+        // Table might not exist yet
+    }
+
+    // Add resource reviews to summary
+    try {
+        $count = $db->query("SELECT COUNT(*) FROM resource_reviews")->fetchColumn();
+        echo sprintf("%-20s: %d records\n", 'resource_reviews', $count);
     } catch (PDOException $e) {
         // Table might not exist yet
     }

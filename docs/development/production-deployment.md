@@ -103,7 +103,8 @@ Or manually:
 # Create database from schema
 sqlite3 D:\inetpub\data\lsapp\course_management.db < database\schema.sql
 
-# Import seed data
+# Import seed data (includes CSV/JSON people, courses, classes, venues,
+# partners, functions, course change requests, and resource reviews)
 php tools/import_csv_data.php
 
 # Set up full-text search
