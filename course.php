@@ -426,6 +426,17 @@ if (!empty($course['CHEFSFormID'])) {
     }
 }
 
+// Fetch resource reviews linked to this course
+$reviewsStmt = $db->prepare("
+    SELECT review_id, status, resource_name, resource_type, created_by, created_at,
+           principle_overall_percent, recommended_updates
+    FROM resource_reviews
+    WHERE course_id = ?
+    ORDER BY created_at DESC
+");
+$reviewsStmt->execute([$courseId]);
+$courseReviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
+
 // Determine the display platform name
 $platformDisplay = $course['platform_name'] ?? $course['Platform'] ?? null;
 
@@ -440,9 +451,9 @@ if (!empty($course['repository_url'])) {
 
 $page_title = $course['CourseName'];
 
-// Main page tabs: info (default), survey, changes
+// Main page tabs: info (default), survey, reviews, changes
 $mainTab = $_GET['tab'] ?? 'info';
-if (!in_array($mainTab, ['info', 'survey', 'changes'])) {
+if (!in_array($mainTab, ['info', 'survey', 'reviews', 'changes'])) {
     $mainTab = 'info';
 }
 $isMainTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
@@ -468,6 +479,8 @@ if ($isHtmxRequest || $isHtmxPost || $isMainTabHtmx || $isChangesTabHtmx) {
 
 // Has survey?
 $hasSurvey = !empty($surveyLink);
+// Has reviews?
+$hasReviews = !empty($courseReviews);
 // Has changes?
 $hasActiveChanges = !empty($activeChanges);
 $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
@@ -998,6 +1011,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                        href="?id=<?= urlencode($courseId) ?>&tab=survey"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=survey" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Survey
+                    </a>
+                </li>
+                <?php endif; ?>
+                <?php if ($hasReviews) : ?>
+                <li class="nav-item">
+                    <a class="nav-link <?= $mainTab === 'reviews' ? 'active' : '' ?>" <?= $mainTab === 'reviews' ? 'aria-current="page"' : '' ?>
+                       href="?id=<?= urlencode($courseId) ?>&tab=reviews"
+                       hx-get="?id=<?= urlencode($courseId) ?>&tab=reviews" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Reviews
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill ms-1"><?= count($courseReviews) ?></span>
                     </a>
                 </li>
                 <?php endif; ?>
@@ -1634,6 +1657,71 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </script>
                     <?php endif; ?>
                 <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if ($mainTab === 'reviews' && $hasReviews) : ?>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0">Resource Reviews</h2>
+                <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success btn-sm">
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Review
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Resource</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Alignment</th>
+                            <th>Updates</th>
+                            <th>Reviewed By</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($courseReviews as $rv) : ?>
+                        <tr>
+                            <td>
+                                <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/view.php?id=<?= urlencode($rv['review_id']) ?>" class="text-decoration-none fw-medium">
+                                    <?= htmlspecialchars($rv['resource_name']) ?>
+                                </a>
+                            </td>
+                            <td class="small text-body-secondary"><?= htmlspecialchars($rv['resource_type'] ?? '') ?></td>
+                            <td>
+                                <?php if ($rv['status'] === 'Completed') : ?>
+                                    <span class="badge bg-success-subtle text-success-emphasis">Completed</span>
+                                <?php else : ?>
+                                    <span class="badge bg-warning-subtle text-warning-emphasis">Draft</span>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <?php if ($rv['principle_overall_percent']) : ?>
+                                    <span class="fw-semibold"><?= (int)$rv['principle_overall_percent'] ?>%</span>
+                                <?php else : ?>
+                                    <span class="text-body-secondary">&mdash;</span>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <?php if ($rv['recommended_updates'] === 'Critical Updates') : ?>
+                                    <span class="badge bg-danger-subtle text-danger-emphasis">Critical</span>
+                                <?php elseif ($rv['recommended_updates'] === 'If Time Allows') : ?>
+                                    <span class="badge bg-info-subtle text-info-emphasis">If Time Allows</span>
+                                <?php else : ?>
+                                    <span class="text-body-secondary">&mdash;</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="small">
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($rv['created_by']) ?>" class="text-decoration-none">
+                                    <?= htmlspecialchars($rv['created_by']) ?>
+                                </a>
+                            </td>
+                            <td class="small text-body-secondary text-nowrap"><?= date('M j, Y', strtotime($rv['created_at'])) ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
             <?php endif; ?>
 
             <?php if ($mainTab === 'changes') : ?>
