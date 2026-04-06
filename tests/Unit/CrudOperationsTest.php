@@ -84,6 +84,44 @@ class CrudOperationsTest extends TestCase
         $this->assertFalse($course);
     }
 
+    public function testCourseModelDefaults(): void
+    {
+        $stmt = $this->db->query("SELECT course_model, revoke_access_on_completion FROM courses WHERE CourseID = 'COURSE001'");
+        $course = $stmt->fetch();
+
+        $this->assertEquals('catalog', $course['course_model']);
+        $this->assertEquals(0, $course['revoke_access_on_completion']);
+    }
+
+    public function testCreateCourseWithDeliveryColumns(): void
+    {
+        $this->db->prepare("INSERT INTO courses (CourseID, CourseName, course_model, folder_path, revoke_access_on_completion) VALUES (?, ?, ?, ?, ?)")
+            ->execute(['LMS001', 'SCORM Course', 'advanced', '/learning/scorm-course', 1]);
+
+        $course = $this->db->query("SELECT * FROM courses WHERE CourseID = 'LMS001'")->fetch();
+
+        $this->assertEquals('advanced', $course['course_model']);
+        $this->assertEquals('/learning/scorm-course', $course['folder_path']);
+        $this->assertEquals(1, $course['revoke_access_on_completion']);
+    }
+
+    public function testCourseModelCheckConstraint(): void
+    {
+        $this->expectException(\PDOException::class);
+        $this->db->exec("INSERT INTO courses (CourseID, CourseName, course_model) VALUES ('BAD001', 'Bad', 'invalid')");
+    }
+
+    public function testCourseModelAllValidValues(): void
+    {
+        foreach (['catalog', 'simple', 'advanced', 'cohort'] as $i => $model) {
+            $this->db->prepare("INSERT INTO courses (CourseID, CourseName, course_model) VALUES (?, ?, ?)")
+                ->execute(["MODEL{$i}", "Model Test {$model}", $model]);
+        }
+
+        $count = (int) $this->db->query("SELECT COUNT(*) FROM courses WHERE CourseID LIKE 'MODEL%'")->fetchColumn();
+        $this->assertEquals(4, $count);
+    }
+
     public function testCreateClass(): void
     {
         $classData = [

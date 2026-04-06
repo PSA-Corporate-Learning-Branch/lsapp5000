@@ -45,7 +45,13 @@ class DatabaseConnectionTest extends TestCase
             'functions', 'functions_people', 'teams',
             'courses_changes', 'courses_changes_categories',
             'courses_changes_comments', 'courses_changes_timeline',
-            'sync_runs', 'course_changes'
+            'sync_runs', 'course_changes',
+            'api_tokens', 'api_rate_limits',
+            'email_templates', 'email_log', 'email_queue',
+            'enrollments', 'completions', 'cohorts',
+            'cohort_sessions', 'cohort_enrollments',
+            'session_attendance', 'cohort_completions',
+            'scorm_data', 'facilitators',
         ];
 
         $stmt = $this->db->query("SELECT name FROM sqlite_master WHERE type='table'");
