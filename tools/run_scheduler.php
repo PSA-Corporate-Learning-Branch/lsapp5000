@@ -20,6 +20,8 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/scheduler.php';
 
+date_default_timezone_set('America/Vancouver');
+
 $dryRun = in_array('--dry-run', $argv ?? []);
 $projectRoot = dirname(__DIR__) . '/';
 $lockDir = STORAGE_DIR . 'scheduler/locks/';

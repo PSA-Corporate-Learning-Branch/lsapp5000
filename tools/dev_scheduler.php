@@ -19,6 +19,8 @@ enforceCliOnly();
  *   Terminal 2: php tools/dev_scheduler.php
  */
 
+date_default_timezone_set('America/Vancouver');
+
 echo "Development scheduler started — running every 60 seconds (Ctrl+C to stop)\n";
 echo str_repeat('-', 60) . "\n";
 
