@@ -164,6 +164,16 @@ if ($selectedId) {
         ");
         $teamsStmt->execute([$selectedId]);
         $assignedTeams = $teamsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Email templates that target this function
+        $emailStmt = $db->prepare("
+            SELECT id, slug, name, event_trigger
+            FROM email_templates
+            WHERE recipient_type = 'function' AND recipient_function_id = ?
+            ORDER BY event_trigger, slug
+        ");
+        $emailStmt->execute([$selectedId]);
+        $linkedTemplates = $emailStmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
 
@@ -360,6 +370,19 @@ include 'includes/header.php';
                         <?php if ($selectedFunction['description']) : ?>
                             <div class="card-body border-bottom">
                                 <p class="mb-0 text-body-secondary"><?= htmlspecialchars($selectedFunction['description']) ?></p>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($linkedTemplates)) : ?>
+                            <div class="card-body border-bottom">
+                                <div class="d-flex flex-wrap gap-2 align-items-center">
+                                    <span class="text-body-secondary small">Email notifications:</span>
+                                    <?php foreach ($linkedTemplates as $tpl) : ?>
+                                        <a href="<?= $base ?>/emails/?template=<?= $tpl['id'] ?>" class="badge bg-info-subtle text-info-emphasis text-decoration-none">
+                                            <?= htmlspecialchars($tpl['name']) ?>
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
                             </div>
                         <?php endif; ?>
 
