@@ -27,6 +27,8 @@ if (!$taskKey) {
 $db = new PDO('sqlite:' . DATABASE_PATH);
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$db->exec('PRAGMA journal_mode = WAL');
+$db->exec('PRAGMA busy_timeout = 5000');
 
 $db->sqliteCreateFunction('audit_actor', fn () => 'run_task', 0);
 $db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
@@ -62,7 +64,11 @@ if (!$task) {
 
 $projectRoot = dirname(__DIR__) . '/';
 $command = PHP_BINARY . ' ' . $projectRoot . $task['command'];
+$schedule = $task['schedule'];
 $now = new DateTimeImmutable();
+
+// Close DB before running subprocess to avoid "database is locked"
+$db = null;
 
 echo "Running: {$task['label']} ({$task['command']})\n";
 
@@ -98,8 +104,36 @@ if ($output) {
     file_put_contents($logFile, "--- " . $now->format('Y-m-d H:i:s') . " (manual) ---\n" . $output . "\n\n", FILE_APPEND);
 }
 
+// Reopen DB to record results
+$db = new PDO('sqlite:' . DATABASE_PATH);
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$db->exec('PRAGMA journal_mode = WAL');
+$db->exec('PRAGMA busy_timeout = 5000');
+$db->sqliteCreateFunction('audit_actor', fn () => 'run_task', 0);
+$db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
+$db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
+    if ($oldJson === null || $newJson === null) {
+        return null;
+    }
+    $old = json_decode($oldJson, true) ?? [];
+    $new = json_decode($newJson, true) ?? [];
+    $diff = [];
+    foreach ($old as $key => $val) {
+        $newVal = $new[$key] ?? null;
+        if ((string)($val ?? '') !== (string)($newVal ?? '')) {
+            $diff[$key] = ['old' => $val, 'new' => $newVal];
+        }
+    }
+    foreach ($new as $key => $val) {
+        if (!array_key_exists($key, $old)) {
+            $diff[$key] = ['old' => null, 'new' => $val];
+        }
+    }
+    return $diff ? json_encode($diff) : null;
+}, 2);
+
 // Update task record
-$nextRun = nextRunTime($task['schedule'], $now);
+$nextRun = nextRunTime($schedule, $now);
 $db->prepare("UPDATE scheduled_tasks SET last_run_at = ?, last_duration_seconds = ?, last_exit_code = ?, last_output = ?, next_run_at = ? WHERE key = ?")
     ->execute([$now->format('Y-m-d H:i:s'), $duration, $exitCode, $lastOutput, $nextRun->format('Y-m-d H:i:s'), $taskKey]);
 
