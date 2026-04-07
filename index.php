@@ -123,6 +123,23 @@ try {
     // Newsletter DB may not exist
 }
 
+// Course team roles with assignment counts and missing counts for steward/developer
+$courseTeamRoles = $db->query("
+    SELECT ctr.name, ctr.description, ctr.importance, ctr.sort_order,
+           COUNT(DISTINCT cp.IDIR) as people_count
+    FROM course_team_roles ctr
+    LEFT JOIN courses_people cp ON cp.Role = ctr.name
+    GROUP BY ctr.id
+    HAVING people_count > 0
+    ORDER BY ctr.sort_order
+")->fetchAll();
+$missingCounts = [];
+foreach (['Course Steward', 'Developer'] as $role) {
+    $stmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE Status = 'Active' AND CourseID NOT IN (SELECT DISTINCT CourseID FROM courses_people WHERE Role = ?)");
+    $stmt->execute([$role]);
+    $missingCounts[$role] = (int)$stmt->fetchColumn();
+}
+
 // Enrolment over time — last 12 months (including current month)
 $enrolmentRaw = $db->query("
     SELECT strftime('%Y-%m', StartDate) as month,
@@ -273,12 +290,20 @@ $recentClasses = $db->query("
 
 <div class="container-fluid mt-4">
     <h1 class="mb-3 text-center">Corporate Learning Branch</h1>
-    <form method="get" action="<?= $base ?>/search.php" role="search" class="mb-4 mx-auto" style="max-width: 600px;">
-        <div class="input-group input-group-lg">
-            <span class="input-group-text bg-body-tertiary border-end-0"><i class="bi bi-search text-body-secondary" aria-hidden="true"></i></span>
-            <input type="search" name="q" class="form-control border-start-0 bg-body-tertiary" placeholder="Search courses, people, classes&hellip;" aria-label="Search">
+    <div class="row g-3 mb-3 justify-content-center">
+        <div class="col-xl-4 col-md-6">
+            <div class="card bg-dark-subtle">
+                <div class="card-body">
+                    <form method="get" action="<?= $base ?>/search.php" role="search">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text border-end-0"><i class="bi bi-search text-body-secondary" aria-hidden="true"></i></span>
+                            <input type="search" name="q" class="form-control border-start-0" placeholder="Search courses, people, classes&hellip;" aria-label="Search">
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
-    </form>
+    </div>
 
     <!-- People & Teams -->
     <?php
@@ -335,7 +360,7 @@ $recentClasses = $db->query("
                             <?php endif; ?>
                         </a>
                         <div>
-                            <span class="badge bg-primary-subtle text-primary-emphasis mb-1">Executive Director</span>
+                            <span class="badge bg-secondary-subtle text-body-emphasis fs-6 mb-1">Executive Director</span>
                             <h2 class="h5 mb-0">
                                 <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
                             </h2>
@@ -481,13 +506,11 @@ $recentClasses = $db->query("
                 <div class="col-md-3">
                     <a href="<?= $base ?>/courses.php?partners[]=<?= (int)$tp['id'] ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                         <div class="card-body py-3">
-                            <div class="d-flex justify-content-between align-items-start mb-1">
-                                <span class="fw-semibold text-body"><?= htmlspecialchars($tp['name']) ?></span>
-                                <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill"><?= $tp['course_count'] ?></span>
-                            </div>
+                            <div class="fw-semibold text-body mb-1"><?= htmlspecialchars($tp['name']) ?></div>
                             <?php if ($tp['description']) : ?>
-                            <p class="small text-body-secondary mb-0"><?= htmlspecialchars(mb_strimwidth($tp['description'], 0, 100, '...')) ?></p>
+                            <p class="small text-body-secondary mb-2"><?= htmlspecialchars(mb_strimwidth($tp['description'], 0, 100, '...')) ?></p>
                             <?php endif; ?>
+                            <span class="badge bg-secondary-subtle text-body-emphasis fs-6"><?= $tp['course_count'] ?> courses</span>
                         </div>
                     </a>
                 </div>
@@ -506,16 +529,127 @@ $recentClasses = $db->query("
     </div>
     <?php endif; ?>
 
+    <!-- Course Team Roles -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h2 class="h5 mb-0"><a href="<?= $base ?>/course_roles.php" class="text-decoration-none text-reset">Course Team Roles</a></h2>
+        </div>
+        <div class="card-body">
+            <?php
+            $primaryRoles = array_filter($courseTeamRoles, fn ($r) => in_array($r['name'], ['Course Steward', 'Developer']));
+            $otherRoles = array_filter($courseTeamRoles, fn ($r) => !in_array($r['name'], ['Course Steward', 'Developer']));
+            ?>
+            <div class="row g-3 mb-3">
+                <?php foreach ($primaryRoles as $role) : ?>
+                <div class="col-md-6">
+                    <a href="<?= $base ?>/course_roles.php?role=<?= urlencode($role['name']) ?>" class="card bg-body-tertiary-subtle h-100 text-decoration-none text-reset">
+                        <div class="card-header">
+                            <h3 class="h6 mb-0"><?= htmlspecialchars($role['name']) ?> <span class="badge bg-secondary-subtle text-body-emphasis"><?= $role['people_count'] ?> courses assigned</span></h3>
+                        </div>
+                        <div class="card-body">
+                            <?php if (!empty($role['description'])) : ?>
+                                <p class="text-body-secondary mb-2"><?= htmlspecialchars($role['description']) ?></p>
+                            <?php endif; ?>
+                            <?php if (isset($missingCounts[$role['name']]) && $missingCounts[$role['name']] > 0) : ?>
+                                <span class="badge bg-warning-subtle text-warning-emphasis"><?= $missingCounts[$role['name']] ?> active courses without</span>
+                            <?php else : ?>
+                                <span class="badge bg-success-subtle text-success-emphasis">All active courses covered</span>
+                            <?php endif; ?>
+                        </div>
+                    </a>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php if (!empty($otherRoles)) : ?>
+            <div class="row g-3">
+                <?php foreach ($otherRoles as $role) : ?>
+                <div class="col-md-3">
+                    <div class="d-flex justify-content-between align-items-center p-2 bg-body-tertiary-subtle rounded">
+                        <span class="small"><?= htmlspecialchars($role['name']) ?></span>
+                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $role['people_count'] ?></span>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <!-- Course Categorization -->
+    <?php
+    $taxonomies = [
+        'audiences' => ['label' => 'Audiences', 'icon' => 'bi-people-fill', 'desc' => 'Who the courses are designed for.', 'items' => $audiencesList, 'param' => 'audiences[]', 'link' => null],
+        'delivery' => ['label' => 'Delivery Methods', 'icon' => 'bi-laptop-fill', 'desc' => 'How courses are delivered to learners.', 'items' => $deliveryMethodsList, 'param' => 'delivery[]', 'link' => null],
+        'platforms' => ['label' => 'Platforms', 'icon' => 'bi-grid-3x3-gap-fill', 'desc' => 'Systems and tools where courses are hosted or delivered.', 'items' => $platformsList, 'param' => 'platforms[]', 'link' => null],
+        'topics' => ['label' => 'Topics', 'icon' => 'bi-diagram-3-fill', 'desc' => 'Learning topics that courses are organized under.', 'items' => $topicsList, 'param' => 'topics[]', 'link' => null],
+    ];
+    $activeTax = $_GET['tax'] ?? 'audiences';
+    if (!isset($taxonomies[$activeTax])) {
+        $activeTax = 'audiences';
+    }
+    if ($isTaxHtmx) {
+        ob_end_clean();
+    }
+    ?>
+
+    <div id="dashboard-taxonomy">
+    <div class="card mb-4">
+        <div class="card-header">
+            <h2 class="h5 mb-0"><a href="<?= $base ?>/courses.php" class="text-decoration-none text-reset">Course Categorization</a> <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= number_format($activeCoursesCount) ?> active courses</span></h2>
+        </div>
+        <div class="row g-0">
+            <div class="col-md-3 border-end">
+                <div class="nav flex-column nav-pills p-3">
+                    <?php foreach ($taxonomies as $key => $tax) : ?>
+                    <a href="?tax=<?= $key ?>" class="nav-link text-start <?= $key === $activeTax ? 'active' : '' ?>"
+                       hx-get="?tax=<?= $key ?>" hx-target="#dashboard-taxonomy" hx-swap="outerHTML">
+                        <i class="bi <?= $tax['icon'] ?> me-2" aria-hidden="true"></i><?= $tax['label'] ?>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill ms-1"><?= count($tax['items']) ?></span>
+                        <div class="small fw-normal mt-1"><?= $tax['desc'] ?></div>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="col-md-9">
+                <div class="p-3">
+                    <?php
+                    $tax = $taxonomies[$activeTax];
+                    ?>
+                    <div class="list-group list-group-flush">
+                        <?php foreach ($tax['items'] as $item) :
+                            if ($tax['link']) {
+                                $href = $base . '/' . $tax['link'] . (int)$item['id'];
+                            } else {
+                                $href = $base . '/courses.php?' . $tax['param'] . '=' . urlencode($item['name']);
+                            }
+                            ?>
+                        <a href="<?= $href ?>" class="list-group-item list-group-item-action">
+                            <div class="fw-medium"><?= htmlspecialchars($item['name']) ?> <span class="badge bg-secondary-subtle text-body-emphasis rounded-pill"><?= (int)$item['course_count'] ?></span></div>
+                            <?php if (!empty($item['description'])) : ?>
+                            <div class="small text-body-secondary"><?= htmlspecialchars($item['description']) ?></div>
+                            <?php endif; ?>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    <?php if ($isTaxHtmx) {
+        exit;
+    } ?>
+
     <!-- Classes — Upcoming / Recent / Enrolment chart -->
     <div class="card mb-4">
     <div class="card-header">
-        <h2 class="h5 mb-0"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Webinars and In-person Classes <span class="badge bg-success-subtle text-success-emphasis rounded-pill ms-1"><?= number_format($upcomingClassesTotal) ?> upcoming</span></h2>
+        <h2 class="h5 mb-0"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Webinars and In-person Classes <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= number_format($upcomingClassesTotal) ?> upcoming</span></h2>
     </div>
     <div class="card-body">
     <div class="row g-3">
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
-                <div class="card-header bg-success-subtle">
+                <div class="card-header">
                     <h3 class="h6 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Upcoming Classes</h3>
                 </div>
                 <div class="card-body">
@@ -545,7 +679,7 @@ $recentClasses = $db->query("
 
         <div class="col-lg-4 col-md-6">
             <div class="card h-100">
-                <div class="card-header bg-info-subtle">
+                <div class="card-header">
                     <h3 class="h6 mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Classes (Last 7 Days)</h3>
                 </div>
                 <div class="card-body">
@@ -649,86 +783,19 @@ $recentClasses = $db->query("
     </div>
     </div>
 
-    <!-- Course Categorization -->
-    <?php
-    $taxonomies = [
-        'audiences' => ['label' => 'Audiences', 'icon' => 'bi-people-fill', 'desc' => 'Who the courses are designed for.', 'items' => $audiencesList, 'param' => 'audiences[]', 'link' => null],
-        'delivery' => ['label' => 'Delivery Methods', 'icon' => 'bi-laptop-fill', 'desc' => 'How courses are delivered to learners.', 'items' => $deliveryMethodsList, 'param' => 'delivery[]', 'link' => null],
-        'platforms' => ['label' => 'Platforms', 'icon' => 'bi-grid-3x3-gap-fill', 'desc' => 'Systems and tools where courses are hosted or delivered.', 'items' => $platformsList, 'param' => 'platforms[]', 'link' => null],
-        'topics' => ['label' => 'Topics', 'icon' => 'bi-diagram-3-fill', 'desc' => 'Learning topics that courses are organized under.', 'items' => $topicsList, 'param' => 'topics[]', 'link' => null],
-    ];
-    $activeTax = $_GET['tax'] ?? 'audiences';
-    if (!isset($taxonomies[$activeTax])) {
-        $activeTax = 'audiences';
-    }
-    if ($isTaxHtmx) {
-        ob_end_clean();
-    }
-    ?>
-
-    <div id="dashboard-taxonomy">
-    <div class="card mb-4">
-        <div class="card-header">
-            <h2 class="h5 mb-0"><a href="<?= $base ?>/courses.php" class="text-decoration-none text-reset">Course Categorization</a> <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill fs-6"><?= number_format($activeCoursesCount) ?> active courses</span></h2>
-        </div>
-        <div class="row g-0">
-            <div class="col-md-3 border-end">
-                <div class="nav flex-column nav-pills p-3">
-                    <?php foreach ($taxonomies as $key => $tax) : ?>
-                    <a href="?tax=<?= $key ?>" class="nav-link text-start <?= $key === $activeTax ? 'active' : '' ?>"
-                       hx-get="?tax=<?= $key ?>" hx-target="#dashboard-taxonomy" hx-swap="outerHTML">
-                        <i class="bi <?= $tax['icon'] ?> me-2" aria-hidden="true"></i><?= $tax['label'] ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill ms-1"><?= count($tax['items']) ?></span>
-                        <div class="small fw-normal mt-1"><?= $tax['desc'] ?></div>
-                    </a>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-            <div class="col-md-9">
-                <div class="p-3">
-                    <?php
-                    $tax = $taxonomies[$activeTax];
-                    ?>
-                    <div class="list-group list-group-flush">
-                        <?php foreach ($tax['items'] as $item) :
-                            if ($tax['link']) {
-                                $href = $base . '/' . $tax['link'] . (int)$item['id'];
-                            } else {
-                                $href = $base . '/courses.php?' . $tax['param'] . '=' . urlencode($item['name']);
-                            }
-                            ?>
-                        <a href="<?= $href ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-start">
-                            <div>
-                                <div class="fw-medium"><?= htmlspecialchars($item['name']) ?></div>
-                                <?php if (!empty($item['description'])) : ?>
-                                <div class="small text-body-secondary"><?= htmlspecialchars($item['description']) ?></div>
-                                <?php endif; ?>
-                            </div>
-                            <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill ms-2"><?= (int)$item['course_count'] ?></span>
-                        </a>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    </div>
-    <?php if ($isTaxHtmx) {
-        exit;
-    } ?>
-
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="card h-100">
+                <div class="card-header">
+                    <h3 class="h5 mb-0">Learning<strong>HUB</strong> <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= (int)$cardCounts['hub_courses'] ?> courses</span></h3>
+                </div>
                 <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h3 class="h5 mb-3">Learning<strong>HUB</strong></h3>
-                        <span class="badge bg-primary fs-5"><?= (int)$cardCounts['hub_courses'] ?> courses</span>
-                    </div>
                     <p>The PSA Corporate Learning Branch and its partners offer hundreds of courses, available to all BCPS employees. The Learning<strong>HUB</strong> is the place to see that full catalogue of corporate offerings.</p>
                     <h4 class="h6 fw-bold">Not sure where to start?</h4>
-                    <p>Get the details on <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/foundational-corporate-learning/" target="_blank">Mandatory and Foundational learning</a> for all employees and people leaders in their first year and beyond.</p>
-                    <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/" class="btn btn-primary" target="_blank" rel="noopener">
+                    <p class="mb-0">Get the details on <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/foundational-corporate-learning/" target="_blank">Mandatory and Foundational learning</a> for all employees and people leaders in their first year and beyond.</p>
+                </div>
+                <div class="card-footer">
+                    <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/" class="btn btn-outline-primary" target="_blank" rel="noopener">
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Visit the Learning<strong>HUB</strong>
                     </a>
                 </div>
@@ -736,13 +803,14 @@ $recentClasses = $db->query("
         </div>
         <div class="col-md-4">
             <div class="card h-100">
+                <div class="card-header">
+                    <h3 class="h5 mb-0">PSA Learning System (ELM) <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= (int)$cardCounts['psals_courses'] ?> courses</span></h3>
+                </div>
                 <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h3 class="h5 mb-3">PSA Learning System (ELM)</h3>
-                        <span class="badge bg-primary fs-5"><?= (int)$cardCounts['psals_courses'] ?> courses</span>
-                    </div>
-                    <p>The PSA Learning System, also known as "ELM," is the BC Gov's primary course registration system and provides a learning record for employees.</p>
-                    <a href="https://learning.gov.bc.ca/CHIPSPLM/signon.html" class="btn btn-primary" target="_blank" rel="noopener">
+                    <p class="mb-0">The PSA Learning System, also known as "ELM," is the BC Gov's primary course registration system and provides a learning record for employees.</p>
+                </div>
+                <div class="card-footer">
+                    <a href="https://learning.gov.bc.ca/CHIPSPLM/signon.html" class="btn btn-outline-primary" target="_blank" rel="noopener">
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Visit PSA Learning System
                     </a>
                 </div>
@@ -750,13 +818,14 @@ $recentClasses = $db->query("
         </div>
         <div class="col-md-4">
             <div class="card h-100">
+                <div class="card-header">
+                    <h3 class="h5 mb-0">PSA Moodle <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= (int)$cardCounts['moodle_courses'] ?> courses</span></h3>
+                </div>
                 <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h3 class="h5 mb-3">PSA Moodle</h3>
-                        <span class="badge bg-primary fs-5"><?= (int)$cardCounts['moodle_courses'] ?> courses</span>
-                    </div>
-                    <p>PSA Moodle is a virtual learning environment that hosts several different courses, including Curated Pathways and Micro-learning. We self-manage PSA Moodle on the BC Gov Private Cloud and it is fully integrated with PSA Learning System (ELM) via Datamart API endpoints.</p>
-                    <a href="https://learning.gww.gov.bc.ca/login/index.php" class="btn btn-primary" target="_blank" rel="noopener">
+                    <p class="mb-0">PSA Moodle is a virtual learning environment that hosts several different courses, including Curated Pathways and Micro-learning. We self-manage PSA Moodle on the BC Gov Private Cloud and it is fully integrated with PSA Learning System (ELM) via Datamart API endpoints.</p>
+                </div>
+                <div class="card-footer">
+                    <a href="https://learning.gww.gov.bc.ca/login/index.php" class="btn btn-outline-primary" target="_blank" rel="noopener">
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Visit PSA Moodle
                     </a>
                 </div>
@@ -764,41 +833,50 @@ $recentClasses = $db->query("
         </div>
     </div>
 
-    <h2 class="h5 text-body-secondary mb-3">LSApp Features</h2>
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h3 class="h6 mb-2"><i class="bi bi-envelope me-1" aria-hidden="true"></i> Emailer</h3>
-                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $newsletterCount ?> newsletters</span>
-                    </div>
-                    <p class="small text-body-secondary mb-2">Newsletter campaigns, subscriber management, and automated email notifications via CHES.</p>
-                    <a href="<?= $base ?>/newsletters/" class="small text-decoration-none">Manage newsletters and campaigns</a>
-                </div>
-            </div>
+    <div class="card mb-4">
+        <div class="card-header">
+            <h2 class="h5 mb-0">LSApp Features</h2>
         </div>
-        <div class="col-md-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h3 class="h6 mb-2"><i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Resource Reviews</h3>
-                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $reviewCount ?> reviews</span>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="card h-100 bg-body-tertiary-subtle">
+                        <div class="card-header">
+                            <h3 class="h6 mb-0"><i class="bi bi-envelope me-1" aria-hidden="true"></i> Emailer <span class="badge bg-secondary-subtle text-body-emphasis fs-6"><?= $newsletterCount ?> newsletters</span></h3>
+                        </div>
+                        <div class="card-body">
+                            <p class="small text-body-secondary mb-0">Newsletter campaigns, subscriber management, and automated email notifications via CHES.</p>
+                        </div>
+                        <div class="card-footer">
+                            <a href="<?= $base ?>/newsletters/" class="small text-decoration-none">Manage newsletters and campaigns</a>
+                        </div>
                     </div>
-                    <p class="small text-body-secondary mb-2">Evaluate learning resources against the BCPS Corporate Learning Framework principles.</p>
-                    <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/" class="small text-decoration-none">Create or view resource reviews</a>
                 </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h3 class="h6 mb-2"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> Documentation</h3>
-                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $docsCount ?> docs</span>
+                <div class="col-md-4">
+                    <div class="card h-100 bg-body-tertiary-subtle">
+                        <div class="card-header">
+                            <h3 class="h6 mb-0"><i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Resource Reviews <span class="badge bg-secondary-subtle text-body-emphasis fs-6"><?= $reviewCount ?> reviews</span></h3>
+                        </div>
+                        <div class="card-body">
+                            <p class="small text-body-secondary mb-0">Evaluate learning resources against the BCPS Corporate Learning Framework principles.</p>
+                        </div>
+                        <div class="card-footer">
+                            <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/" class="small text-decoration-none">Create or view resource reviews</a>
+                        </div>
                     </div>
-                    <p class="small text-body-secondary mb-2">Guides, technical reference, and assessment documents for CLB tools and systems.</p>
-                    <a href="<?= $base ?>/documentation/" class="small text-decoration-none">Browse documentation</a>
+                </div>
+                <div class="col-md-4">
+                    <div class="card h-100 bg-body-tertiary-subtle">
+                        <div class="card-header">
+                            <h3 class="h6 mb-0"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> Documentation <span class="badge bg-secondary-subtle text-body-emphasis fs-6"><?= $docsCount ?> docs</span></h3>
+                        </div>
+                        <div class="card-body">
+                            <p class="small text-body-secondary mb-0">Guides, technical reference, and assessment documents for CLB tools and systems.</p>
+                        </div>
+                        <div class="card-footer">
+                            <a href="<?= $base ?>/documentation/" class="small text-decoration-none">Browse documentation</a>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
