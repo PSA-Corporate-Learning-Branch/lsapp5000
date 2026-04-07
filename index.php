@@ -104,6 +104,25 @@ $platformsList = $db->query("
     ORDER BY course_count DESC, p.name
 ")->fetchAll();
 
+// Card counts for platform and feature sections (single query)
+$cardCounts = $db->query("
+    SELECT
+        SUM(CASE WHEN HUBInclude = 'Yes' AND Status = 'Active' THEN 1 ELSE 0 END) as hub_courses,
+        SUM(CASE WHEN Platform = 'PSA Learning System' AND Status = 'Active' THEN 1 ELSE 0 END) as psals_courses,
+        SUM(CASE WHEN isMoodle IN ('1', 'Yes') AND Status = 'Active' THEN 1 ELSE 0 END) as moodle_courses
+    FROM courses
+")->fetch();
+$reviewCount = (int)$db->query("SELECT COUNT(*) FROM resource_reviews")->fetchColumn();
+$docsCount = (int)$db->query("SELECT COUNT(*) FROM github_docs")->fetchColumn();
+$newsletterCount = 0;
+try {
+    $nlDb = new PDO('sqlite:' . STORAGE_DIR . 'newsletters.db');
+    $newsletterCount = (int)$nlDb->query("SELECT COUNT(*) FROM newsletters")->fetchColumn();
+    $nlDb = null;
+} catch (\Exception $e) {
+    // Newsletter DB may not exist
+}
+
 // Enrolment over time — last 12 months (including current month)
 $enrolmentRaw = $db->query("
     SELECT strftime('%Y-%m', StartDate) as month,
@@ -702,7 +721,10 @@ $recentClasses = $db->query("
         <div class="col-md-4">
             <div class="card h-100">
                 <div class="card-body">
-                    <h3 class="h5 mb-3">Learning<strong>HUB</strong></h3>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h3 class="h5 mb-3">Learning<strong>HUB</strong></h3>
+                        <span class="badge bg-primary fs-5"><?= (int)$cardCounts['hub_courses'] ?> courses</span>
+                    </div>
                     <p>The PSA Corporate Learning Branch and its partners offer hundreds of courses, available to all BCPS employees. The Learning<strong>HUB</strong> is the place to see that full catalogue of corporate offerings.</p>
                     <h4 class="h6 fw-bold">Not sure where to start?</h4>
                     <p>Get the details on <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/foundational-corporate-learning/" target="_blank">Mandatory and Foundational learning</a> for all employees and people leaders in their first year and beyond.</p>
@@ -715,7 +737,10 @@ $recentClasses = $db->query("
         <div class="col-md-4">
             <div class="card h-100">
                 <div class="card-body">
-                    <h3 class="h5 mb-3">PSA Learning System (ELM)</h3>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h3 class="h5 mb-3">PSA Learning System (ELM)</h3>
+                        <span class="badge bg-primary fs-5"><?= (int)$cardCounts['psals_courses'] ?> courses</span>
+                    </div>
                     <p>The PSA Learning System, also known as "ELM," is the BC Gov's primary course registration system and provides a learning record for employees.</p>
                     <a href="https://learning.gov.bc.ca/CHIPSPLM/signon.html" class="btn btn-primary" target="_blank" rel="noopener">
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Visit PSA Learning System
@@ -726,7 +751,10 @@ $recentClasses = $db->query("
         <div class="col-md-4">
             <div class="card h-100">
                 <div class="card-body">
-                    <h3 class="h5 mb-3">PSA Moodle</h3>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h3 class="h5 mb-3">PSA Moodle</h3>
+                        <span class="badge bg-primary fs-5"><?= (int)$cardCounts['moodle_courses'] ?> courses</span>
+                    </div>
                     <p>PSA Moodle is a virtual learning environment that hosts several different courses, including Curated Pathways and Micro-learning. We self-manage PSA Moodle on the BC Gov Private Cloud and it is fully integrated with PSA Learning System (ELM) via Datamart API endpoints.</p>
                     <a href="https://learning.gww.gov.bc.ca/login/index.php" class="btn btn-primary" target="_blank" rel="noopener">
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Visit PSA Moodle
@@ -736,11 +764,15 @@ $recentClasses = $db->query("
         </div>
     </div>
 
+    <h2 class="h5 text-body-secondary mb-3">LSApp Features</h2>
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="card h-100">
                 <div class="card-body">
-                    <h3 class="h6 mb-2"><i class="bi bi-envelope me-1" aria-hidden="true"></i> Emailer</h3>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h3 class="h6 mb-2"><i class="bi bi-envelope me-1" aria-hidden="true"></i> Emailer</h3>
+                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $newsletterCount ?> newsletters</span>
+                    </div>
                     <p class="small text-body-secondary mb-2">Newsletter campaigns, subscriber management, and automated email notifications via CHES.</p>
                     <a href="<?= $base ?>/newsletters/" class="small text-decoration-none">Manage newsletters and campaigns</a>
                 </div>
@@ -749,7 +781,10 @@ $recentClasses = $db->query("
         <div class="col-md-4">
             <div class="card h-100">
                 <div class="card-body">
-                    <h3 class="h6 mb-2"><i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Resource Reviews</h3>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h3 class="h6 mb-2"><i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Resource Reviews</h3>
+                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $reviewCount ?> reviews</span>
+                    </div>
                     <p class="small text-body-secondary mb-2">Evaluate learning resources against the BCPS Corporate Learning Framework principles.</p>
                     <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/" class="small text-decoration-none">Create or view resource reviews</a>
                 </div>
@@ -758,7 +793,10 @@ $recentClasses = $db->query("
         <div class="col-md-4">
             <div class="card h-100">
                 <div class="card-body">
-                    <h3 class="h6 mb-2"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> Documentation</h3>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h3 class="h6 mb-2"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> Documentation</h3>
+                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $docsCount ?> docs</span>
+                    </div>
                     <p class="small text-body-secondary mb-2">Guides, technical reference, and assessment documents for CLB tools and systems.</p>
                     <a href="<?= $base ?>/documentation/" class="small text-decoration-none">Browse documentation</a>
                 </div>
