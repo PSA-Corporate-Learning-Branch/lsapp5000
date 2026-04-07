@@ -593,6 +593,31 @@ CREATE INDEX IF NOT EXISTS idx_email_log_status ON email_log(status);
 CREATE INDEX IF NOT EXISTS idx_email_log_sent_at ON email_log(sent_at);
 CREATE INDEX IF NOT EXISTS idx_email_log_template ON email_log(template_id);
 
+-- Seed default email templates
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
+('partner-request-team-notify', 'partner.requested', 'Partner Request — Team Notification', 'Notifies superusers when a new partner request is submitted.', 'New Learning Partner Request: {{partner_name}}', '', '', 'superusers', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('partner-request-confirmation', 'partner.requested', 'Partner Request — Submitter Confirmation', 'Confirms receipt of a partner request.', 'Your Learning Partner Request Has Been Received', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('partner-approved-team-notify', 'partner.approved', 'Partner Approved — Team Notification', 'Notifies superusers when a partner is approved.', 'Learning Partner Approved: {{partner_name}}', '', '', 'superusers', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('partner-approved-welcome', 'partner.approved', 'Partner Approved — Welcome Email', 'Welcome email to approved partner contacts.', 'Welcome to BC Public Service Learning Partners — {{partner_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('partner-course-submitted-confirmation', 'partner.course_submitted', 'Partner Course Submitted — Confirmation', 'Confirms course submission to the partner.', 'Course Submitted for Review: {{course_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('partner-course-submitted-team-notify', 'partner.course_submitted', 'Partner Course Submitted — Team Notification', 'Notifies Partnership Management of new submission.', 'New Partner Course Submission: {{course_name}} ({{partner_name}})', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('partner-course-approved', 'partner.course_approved', 'Partner Course Approved — Partner Notification', 'Notifies partner contacts of approval.', 'Course Approved: {{course_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('partner-course-published-team-notify', 'partner.course_approved', 'Partner Course Published — Team Notification', 'Notifies Partnership Management of published course.', 'Partner Course Published: {{course_name}} ({{partner_name}})', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('account-created-welcome', 'account.created', 'Account Activated — Welcome', 'Welcome email when account is activated.', 'Welcome to LSApp — Your Account is Active', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('account-created-admin-notify', 'account.created', 'Account Activated — Admin Notification', 'Notifies admin team of new account.', 'New Account Activated: {{user_name}} ({{user_idir}})', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('account-requested-confirmation', 'account.requested', 'Access Requested — Confirmation', 'Confirms access request received.', 'Your LSApp Access Request Has Been Received', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('account-requested-admin-notify', 'account.requested', 'Access Requested — Admin Notification', 'Notifies admin team of access request.', 'New Access Request: {{user_name}} ({{user_idir}})', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-requested-confirmation', 'course.requested', 'Course Requested — Confirmation', 'Confirms course request to requester.', 'Course Request Submitted: {{course_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-requested-admin-notify', 'course.requested', 'Course Requested — Admin Notification', 'Notifies admins of new course request.', 'New Course Request: {{course_name}}', '', '', 'superusers', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-requested-team-notify', 'course.requested.team', 'Course Requested — Team Notification', 'Notifies team members added to a course request.', 'You have been added to a new course: {{course_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-change-created-confirmation', 'course.change.created', 'Change Request Created — Confirmation', 'Confirms change request submitted.', 'Change Request Submitted: {{course_name}} — {{category}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-change-created-pool', 'course.change.created', 'Course Change Created — Developer Pool', 'Notifies developer pool of new change request.', 'New Course Change Request: {{course_name}} ({{category}})', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-change-created-assignee', 'course.change.created', 'Course Change Created — Assignee Notification', 'Notifies assignee of new change request.', 'Course Change Assigned to You: {{course_name}} ({{category}})', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-change-comment', 'course.change.comment', 'Change Request — New Comment', 'Notifies stakeholders of new comment.', 'New Comment on Change Request: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-change-assigned', 'course.change.assigned', 'Change Request — Assigned', 'Notifies assignee when request is claimed.', 'Change Request Assigned to You: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-change-progress', 'course.change.progress', 'Change Request — Progress Updated', 'Notifies stakeholders of progress update.', 'Change Request Updated: {{course_name}} — {{progress}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-change-closed', 'course.change.closed', 'Change Request — Closed', 'Notifies stakeholders when request is closed.', 'Change Request Closed: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+
 -- Email queue — outbound emails pending delivery via CHES
 CREATE TABLE IF NOT EXISTS email_queue (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

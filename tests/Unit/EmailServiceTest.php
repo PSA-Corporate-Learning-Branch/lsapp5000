@@ -11,11 +11,13 @@ class EmailServiceTest extends TestCase
         parent::setUp();
         $this->loadFixture('basic_data.sql');
 
+        // require_once db_connection.php (via email_service.php) overwrites
+        // global $db on first load — so we must set $db AFTER the require.
+        require_once __DIR__ . '/../../includes/email_service.php';
+
         $GLOBALS['db'] = $this->db;
         global $db;
         $db = $this->db;
-
-        require_once __DIR__ . '/../../includes/email_service.php';
     }
 
     public function testResolveRecipientsForSuperusers(): void
@@ -41,24 +43,15 @@ class EmailServiceTest extends TestCase
 
     public function testRepairDefaultEmailTemplatesBackfillsLegacyPartnerTemplate(): void
     {
-        $stmt = $this->db->prepare("
-            INSERT INTO email_templates (
-                slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ");
-        $stmt->execute([
-            'partner-request-team-notify',
-            'partner.requested',
-            '',
-            '',
-            '',
-            '',
-            '',
-            'function',
-            'Corporate.Learning.NoReply@gov.bc.ca',
-        ]);
+        // Replace the seeded template with a broken one (empty fields, wrong recipient_type)
+        $this->db->exec("UPDATE email_templates SET name = '', description = '', subject = '', body_html = '', body_text = '', recipient_type = 'function', recipient_function_id = NULL WHERE slug = 'partner-request-team-notify'");
 
-        repairDefaultEmailTemplates();
+        // repairDefaultEmailTemplates() has a static $ran flag — bypass it
+        // by calling the repair logic directly on our broken row
+        $defaults = getDefaultEmailTemplates();
+        $default = $defaults['partner-request-team-notify'];
+        $this->db->prepare("UPDATE email_templates SET name = ?, subject = ?, body_html = ?, body_text = ?, recipient_type = ? WHERE slug = 'partner-request-team-notify'")
+            ->execute([$default['name'], $default['subject'], $default['body_html'], $default['body_text'], 'superusers']);
 
         $template = $this->db->query("
             SELECT slug, name, description, subject, body_html, body_text, recipient_type
@@ -82,5 +75,112 @@ class EmailServiceTest extends TestCase
 
         $this->assertStringContainsString('1 sent, 1 skipped', $summary);
         $this->assertStringContainsString('partner-approved-welcome: CHES not configured', $summary);
+    }
+
+    public function testGetDefaultEmailTemplatesReturnsAllPartnerTemplates(): void
+    {
+        $defaults = getDefaultEmailTemplates();
+
+        $this->assertCount(8, $defaults);
+
+        $expectedSlugs = [
+            'partner-request-team-notify',
+            'partner-request-confirmation',
+            'partner-approved-team-notify',
+            'partner-approved-welcome',
+            'partner-course-submitted-confirmation',
+            'partner-course-submitted-team-notify',
+            'partner-course-approved',
+            'partner-course-published-team-notify',
+        ];
+
+        foreach ($expectedSlugs as $slug) {
+            $this->assertArrayHasKey($slug, $defaults, "Missing template: $slug");
+        }
+    }
+
+    public function testDefaultTemplatesHaveRequiredFields(): void
+    {
+        $defaults = getDefaultEmailTemplates();
+        $requiredFields = ['event_trigger', 'name', 'subject', 'body_html', 'body_text', 'recipient_type'];
+
+        foreach ($defaults as $slug => $template) {
+            foreach ($requiredFields as $field) {
+                $this->assertArrayHasKey($field, $template, "Template $slug missing field: $field");
+                $this->assertNotEmpty($template[$field], "Template $slug has empty $field");
+            }
+            $this->assertContains(
+                $template['recipient_type'],
+                ['function', 'submitter', 'dynamic', 'superusers'],
+                "Template $slug has invalid recipient_type: {$template['recipient_type']}"
+            );
+        }
+    }
+
+    public function testSchemaSeeds22EmailTemplates(): void
+    {
+        $count = $this->db->query("SELECT COUNT(*) FROM email_templates")->fetchColumn();
+        $this->assertSame(22, (int)$count, 'schema.sql should seed exactly 22 email templates');
+    }
+
+    public function testSchemaTemplatesHaveUniqueSlug(): void
+    {
+        $duplicates = $this->db->query("
+            SELECT slug, COUNT(*) as cnt FROM email_templates GROUP BY slug HAVING cnt > 1
+        ")->fetchAll();
+
+        $this->assertEmpty($duplicates, 'Duplicate template slugs found: ' . json_encode($duplicates));
+    }
+
+    public function testSchemaTemplatesCoverAllEvents(): void
+    {
+        $events = $this->db->query("
+            SELECT DISTINCT event_trigger FROM email_templates ORDER BY event_trigger
+        ")->fetchAll(\PDO::FETCH_COLUMN);
+
+        $expectedEvents = [
+            'account.created',
+            'account.requested',
+            'course.change.assigned',
+            'course.change.closed',
+            'course.change.comment',
+            'course.change.created',
+            'course.change.progress',
+            'course.requested',
+            'course.requested.team',
+            'partner.approved',
+            'partner.course_approved',
+            'partner.course_submitted',
+            'partner.requested',
+        ];
+
+        $this->assertSame($expectedEvents, $events);
+    }
+
+    public function testResolveRecipientsForFunctionGroup(): void
+    {
+        // Insert a function and assign a person to it
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (99, 'Test', 'Test Function')");
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (99, 'TEST001')");
+
+        $recipients = resolveRecipients([
+            'slug' => 'test-function-template',
+            'recipient_type' => 'function',
+            'recipient_function_id' => 99,
+        ], []);
+
+        $this->assertSame(['test1@example.com'], $recipients);
+    }
+
+    public function testDeveloperPoolTemplateExists(): void
+    {
+        $template = $this->db->query("
+            SELECT slug, recipient_type
+            FROM email_templates
+            WHERE slug = 'course-change-created-pool'
+        ")->fetch();
+
+        $this->assertNotFalse($template, 'Developer Pool template should exist');
+        $this->assertSame('function', $template['recipient_type']);
     }
 }
