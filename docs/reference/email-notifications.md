@@ -156,7 +156,8 @@ When active:
 | Slug | Event | Recipients | Purpose |
 |------|-------|------------|---------|
 | `course-change-created-confirmation` | `course.change.created` | Submitter | Confirm change request submitted |
-| `course-change-created-notify` | `course.change.created` | Dynamic (team + assignee) | Notify course team and assignee |
+| `course-change-created-pool` | `course.change.created` | Function (Developer Pool, id=27) | Notify developer pool of new request |
+| `course-change-created-assignee` | `course.change.created` | Dynamic (assignee) | Notify assignee of new request |
 | `course-change-comment` | `course.change.comment` | Dynamic (stakeholders) | Notify stakeholders of new comment |
 | `course-change-assigned` | `course.change.assigned` | Dynamic (assignee) | Notify assignee when request is claimed |
 | `course-change-progress` | `course.change.progress` | Dynamic (stakeholders) | Notify stakeholders of progress update |

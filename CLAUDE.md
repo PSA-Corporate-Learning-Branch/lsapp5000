@@ -419,7 +419,8 @@ The system sends templated email notifications via CHES (Common Hosted Email Ser
 | `course.requested` | `course-requested-admin-notify` | superusers | `course_request.php` |
 | `course.requested.team` | `course-requested-team-notify` | dynamic (team members) | `course_request.php` |
 | `course.change.created` | `course-change-created-confirmation` | submitter | `course-changes/controller.php` |
-| `course.change.created` | `course-change-created-notify` | dynamic (team + assignee) | `course-changes/controller.php` |
+| `course.change.created` | `course-change-created-pool` | function (Developer Pool, id=27) | `course-changes/controller.php` |
+| `course.change.created` | `course-change-created-assignee` | dynamic (assignee) | `course-changes/controller.php` |
 | `course.change.comment` | `course-change-comment` | dynamic (stakeholders) | `course-changes/add-comment.php` |
 | `course.change.assigned` | `course-change-assigned` | dynamic (assignee) | `course-changes/update-claim.php` |
 | `course.change.progress` | `course-change-progress` | dynamic (stakeholders) | `course-changes/update-progress.php` |

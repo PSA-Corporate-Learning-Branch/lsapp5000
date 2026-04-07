@@ -983,11 +983,18 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Change Request Submitted\n\nCourse: {{course_name}}\nCategory: {{category}}\nScope: {{scope}}\nAssigned to: {{assignee_name}}\n\n{{description_preview}}\n\nView: {{view_url}}',
  'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
 
-('course-change-created-notify', 'course.change.created', 'Change Request Created — Stakeholder Notification',
- 'Notifies course team members and assignee when a change request is created.',
- 'New Change Request: {{course_name}} — {{category}}',
- '<h2>New Change Request</h2><p><strong>{{creator_name}}</strong> has submitted a change request for <strong>{{course_name}}</strong>.</p><p><strong>Category:</strong> {{category}}<br><strong>Scope:</strong> {{scope}}<br><strong>Assigned to:</strong> {{assignee_name}}</p><p>{{description_preview}}</p><p><a href="{{view_url}}">View Change Request</a></p>',
- 'New Change Request\n\nCreated by: {{creator_name}}\nCourse: {{course_name}}\nCategory: {{category}}\nScope: {{scope}}\nAssigned to: {{assignee_name}}\n\n{{description_preview}}\n\nView: {{view_url}}',
+('course-change-created-pool', 'course.change.created', 'Course Change Created — Developer Pool',
+ 'Notifies the developer pool when a new course change request is created.',
+ 'New Course Change Request: {{course_name}} ({{category}})',
+ '<h2>New Course Change Request</h2><p>A new <strong>{{category}}</strong> request has been created for <strong>{{course_name}}</strong>.</p><p><strong>Scope:</strong> {{scope}}<br><strong>Created by:</strong> {{creator_name}}</p><p>{{description_preview}}</p><p><a href="{{view_url}}">View Change Request</a></p>',
+ 'New Course Change Request\n\nCategory: {{category}}\nCourse: {{course_name}}\nScope: {{scope}}\nCreated by: {{creator_name}}\n\n{{description_preview}}\n\nView: {{view_url}}',
+ 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('course-change-created-assignee', 'course.change.created', 'Course Change Created — Assignee Notification',
+ 'Notifies the assigned person when a course change request is created and assigned to them.',
+ 'Course Change Assigned to You: {{course_name}} ({{category}})',
+ '<h2>Course Change Request Assigned to You</h2><p>A <strong>{{category}}</strong> request for <strong>{{course_name}}</strong> has been assigned to you by {{creator_name}}.</p><p><strong>Scope:</strong> {{scope}}</p><p>{{description_preview}}</p><p><a href="{{view_url}}">View Change Request</a></p>',
+ 'Course Change Request Assigned to You\n\nCategory: {{category}}\nCourse: {{course_name}}\nScope: {{scope}}\nAssigned by: {{creator_name}}\n\n{{description_preview}}\n\nView: {{view_url}}',
  'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 
 ('course-change-comment', 'course.change.comment', 'Change Request — New Comment',
