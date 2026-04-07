@@ -407,7 +407,7 @@ include 'includes/header.php';
                 <div class="alert alert-info mb-4" role="alert">
                     <strong>PSA Learning System course.</strong>
                     This course is synced from ELM (ID: <?= htmlspecialchars($course['ELMCourseID']) ?>). Fields managed by the sync are locked and must be changed via the
-                    <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="alert-link">course change request</a> process or directly in
+                    <a href="<?= APP_BASE_PATH ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="alert-link">course change request</a> process or directly in
                     <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="alert-link">ELM</a>.
                 </div>
                 <?php endif; ?>
@@ -428,7 +428,9 @@ include 'includes/header.php';
                                             <div class="mb-3">
                                                 <label for="course_name" class="form-label">Course Name <span class="text-danger">*</span></label>
                                                 <input type="text" class="form-control" id="course_name" name="course_name"
-                                                       value="<?= htmlspecialchars($course['CourseName'] ?? '') ?>" required<?= $elmLock ?>><?php if ($isElmCourse) : ?><input type="hidden" name="course_name" value="<?= htmlspecialchars($course['CourseName'] ?? '') ?>"><?php endif; ?>
+                                                       value="<?= htmlspecialchars($course['CourseName'] ?? '') ?>" required<?= $elmLock ?>><?php if ($isElmCourse) :
+                                                            ?><input type="hidden" name="course_name" value="<?= htmlspecialchars($course['CourseName'] ?? '') ?>"><?php
+                                                              endif; ?>
                                             </div>
                                         </div>
                                         <div class="col-md-6">
@@ -451,7 +453,9 @@ include 'includes/header.php';
                                         <div class="col-md-6">
                                             <div class="mb-3">
                                                 <label for="status" class="form-label">Status <span class="text-danger">*</span></label>
-                                                <?php if ($isElmCourse) : ?><input type="hidden" name="status" value="<?= htmlspecialchars($course['Status'] ?? '') ?>"><?php endif; ?>
+                                                <?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="status" value="<?= htmlspecialchars($course['Status'] ?? '') ?>"><?php
+                                                endif; ?>
                                                 <select class="form-select" id="status" name="<?= $isElmCourse ? '' : 'status' ?>" required<?= $elmLock ?>>
                                                     <option value="">Select status...</option>
                                                     <option value="Active" <?= ($course['Status'] ?? '') === 'Active' ? 'selected' : '' ?>>Active</option>
@@ -469,7 +473,9 @@ include 'includes/header.php';
                                         <div class="col-md-4">
                                             <div class="mb-3">
                                                 <label for="topic_id" class="form-label">Topic</label>
-                                                <?php if ($isElmCourse) : ?><input type="hidden" name="topic_id" value="<?= htmlspecialchars($course['topic_id'] ?? '') ?>"><?php endif; ?>
+                                                <?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="topic_id" value="<?= htmlspecialchars($course['topic_id'] ?? '') ?>"><?php
+                                                endif; ?>
                                                 <select class="form-select" id="topic_id" name="<?= $isElmCourse ? '' : 'topic_id' ?>"<?= $elmLock ?>>
                                                     <option value="">Select topic...</option>
                                                     <?php foreach ($topics as $topic) : ?>
@@ -484,7 +490,9 @@ include 'includes/header.php';
                                         <div class="col-md-4">
                                             <div class="mb-3">
                                                 <label for="audience_id" class="form-label">Target Audience</label>
-                                                <?php if ($isElmCourse) : ?><input type="hidden" name="audience_id" value="<?= htmlspecialchars($course['audience_id'] ?? '') ?>"><?php endif; ?>
+                                                <?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="audience_id" value="<?= htmlspecialchars($course['audience_id'] ?? '') ?>"><?php
+                                                endif; ?>
                                                 <select class="form-select" id="audience_id" name="<?= $isElmCourse ? '' : 'audience_id' ?>"<?= $elmLock ?>>
                                                     <option value="">Select audience...</option>
                                                     <?php foreach ($audiences as $audience) : ?>
@@ -499,7 +507,9 @@ include 'includes/header.php';
                                         <div class="col-md-4">
                                             <div class="mb-3">
                                                 <label for="delivery_method_id" class="form-label">Delivery Method</label>
-                                                <?php if ($isElmCourse) : ?><input type="hidden" name="delivery_method_id" value="<?= htmlspecialchars($course['delivery_method_id'] ?? '') ?>"><?php endif; ?>
+                                                <?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="delivery_method_id" value="<?= htmlspecialchars($course['delivery_method_id'] ?? '') ?>"><?php
+                                                endif; ?>
                                                 <select class="form-select" id="delivery_method_id" name="<?= $isElmCourse ? '' : 'delivery_method_id' ?>"<?= $elmLock ?>>
                                                     <option value="">Select method...</option>
                                                     <?php foreach ($deliveryMethods as $method) : ?>
@@ -515,7 +525,9 @@ include 'includes/header.php';
                                     
                                     <div class="mb-3">
                                         <label for="course_description" class="form-label">Course Description</label>
-                                        <?php if ($isElmCourse) : ?><input type="hidden" name="course_description" value="<?= htmlspecialchars($course['CourseDescription'] ?? '') ?>"><?php endif; ?>
+                                        <?php if ($isElmCourse) :
+                                            ?><input type="hidden" name="course_description" value="<?= htmlspecialchars($course['CourseDescription'] ?? '') ?>"><?php
+                                        endif; ?>
                                         <textarea class="form-control" id="course_description" name="<?= $isElmCourse ? '' : 'course_description' ?>"
                                                   rows="4"<?= $isElmCourse ? $elmLock : ' data-easymde' ?>><?= htmlspecialchars($course['CourseDescription'] ?? '') ?></textarea>
                                     </div>
@@ -535,7 +547,9 @@ include 'includes/header.php';
                                     <div class="mb-0">
                                         <label for="keywords" class="form-label">Keywords</label>
                                         <input type="text" class="form-control" id="keywords" name="keywords"
-                                               value="<?= htmlspecialchars($course['Keywords'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) : ?><input type="hidden" name="keywords" value="<?= htmlspecialchars($course['Keywords'] ?? '') ?>"><?php endif; ?>
+                                               value="<?= htmlspecialchars($course['Keywords'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="keywords" value="<?= htmlspecialchars($course['Keywords'] ?? '') ?>"><?php
+                                                      endif; ?>
                                         <div class="form-text">Comma-separated keywords for search</div>
                                     </div>
                                 </div>
@@ -552,13 +566,17 @@ include 'includes/header.php';
                                             <div class="mb-3">
                                                 <label for="category" class="form-label">Category</label>
                                                 <input type="text" class="form-control" id="category" name="category"
-                                                       value="<?= htmlspecialchars($course['Category'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) : ?><input type="hidden" name="category" value="<?= htmlspecialchars($course['Category'] ?? '') ?>"><?php endif; ?>
+                                                       value="<?= htmlspecialchars($course['Category'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
+                                                            ?><input type="hidden" name="category" value="<?= htmlspecialchars($course['Category'] ?? '') ?>"><?php
+                                                              endif; ?>
                                             </div>
                                         </div>
                                         <div class="col-md-6">
                                             <div class="mb-3">
                                                 <label for="platform" class="form-label">Platform</label>
-                                                <?php if ($isElmCourse) : ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['Platform'] ?? '') ?>"><?php endif; ?>
+                                                <?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['Platform'] ?? '') ?>"><?php
+                                                endif; ?>
                                                 <select class="form-select" id="platform" name="<?= $isElmCourse ? '' : 'platform' ?>"<?= $elmLock ?>>
                                                     <option value="">— Select —</option>
                                                     <?php
@@ -668,7 +686,9 @@ include 'includes/header.php';
                                     
                                     <div class="mb-3">
                                         <label for="hub_include" class="form-label">Include in Learning Hub</label>
-                                        <?php if ($isElmCourse) : ?><input type="hidden" name="hub_include" value="<?= htmlspecialchars($course['HUBInclude'] ?? '') ?>"><?php endif; ?>
+                                        <?php if ($isElmCourse) :
+                                            ?><input type="hidden" name="hub_include" value="<?= htmlspecialchars($course['HUBInclude'] ?? '') ?>"><?php
+                                        endif; ?>
                                         <select class="form-select" id="hub_include" name="<?= $isElmCourse ? '' : 'hub_include' ?>"<?= $elmLock ?>>
                                             <option value="">Not Set</option>
                                             <option value="Yes" <?= ($course['HUBInclude'] ?? '') === 'Yes' ? 'selected' : '' ?>>Yes</option>
@@ -679,7 +699,9 @@ include 'includes/header.php';
                                     <div class="mb-3">
                                         <label for="registration_link" class="form-label">Registration Link</label>
                                         <input type="url" class="form-control" id="registration_link" name="registration_link"
-                                               value="<?= htmlspecialchars($course['RegistrationLink'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) : ?><input type="hidden" name="registration_link" value="<?= htmlspecialchars($course['RegistrationLink'] ?? '') ?>"><?php endif; ?>
+                                               value="<?= htmlspecialchars($course['RegistrationLink'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="registration_link" value="<?= htmlspecialchars($course['RegistrationLink'] ?? '') ?>"><?php
+                                                      endif; ?>
                                     </div>
                                     
                                     <div class="mb-3">

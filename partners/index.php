@@ -715,10 +715,9 @@ include __DIR__ . '/../includes/header.php';
             <!-- LIST: Default view (tabbed)                                   -->
             <!-- ============================================================ -->
             <?php else : ?>
-
                 <?php if ($activeTab === 'partners') : ?>
                 <!-- ======== TAB: Partners ======== -->
-                <?php if (!empty($partners)) : ?>
+                    <?php if (!empty($partners)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -806,7 +805,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </div>
-                <?php else : ?>
+                    <?php else : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-body text-center py-5">
                     <p class="h5 text-body-secondary mb-3">No partners found</p>
@@ -815,11 +814,11 @@ include __DIR__ . '/../includes/header.php';
                                                                                   endif; ?>.</p>
                 </div>
             </div>
-                <?php endif; ?>
+                    <?php endif; ?>
 
                 <?php elseif ($activeTab === 'courses') : ?>
                 <!-- ======== TAB: Course Submissions ======== -->
-                <?php if (!empty($pendingCourses)) : ?>
+                    <?php if (!empty($pendingCourses)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Partner Course Submissions <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingCourses) ?></span></h2>
@@ -883,18 +882,18 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </div>
-                <?php else : ?>
+                    <?php else : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-body text-center py-5">
                     <p class="h5 text-body-secondary mb-3">No pending course submissions</p>
                     <p class="text-body-secondary mb-0">Partner course submissions requiring review will appear here.</p>
                 </div>
             </div>
-                <?php endif; ?>
+                    <?php endif; ?>
 
                 <?php elseif ($activeTab === 'requests') : ?>
                 <!-- ======== TAB: Partner Requests ======== -->
-                <?php if (!empty($pendingRequests)) : ?>
+                    <?php if (!empty($pendingRequests)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Pending Partner Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?></span></h2>
@@ -946,16 +945,16 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </div>
-                <?php else : ?>
+                    <?php else : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-body text-center py-5">
                     <p class="h5 text-body-secondary mb-3">No pending partner requests</p>
                     <p class="text-body-secondary mb-0">New partnership requests will appear here for review.</p>
                 </div>
             </div>
-                <?php endif; ?>
+                    <?php endif; ?>
 
-                <?php if (!empty($rejectedPartners)) : ?>
+                    <?php if (!empty($rejectedPartners)) : ?>
             <details class="mt-4">
                 <summary class="h5 fw-semibold mb-3">Rejected Requests <span class="badge bg-danger-subtle text-danger-emphasis"><?= count($rejectedPartners) ?></span></summary>
                 <div class="card bg-body-tertiary-subtle">
@@ -997,7 +996,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </details>
-                <?php endif; ?>
+                    <?php endif; ?>
 
                 <?php endif; ?>
             <?php endif; ?>

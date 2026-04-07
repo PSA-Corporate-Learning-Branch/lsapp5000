@@ -174,6 +174,67 @@ Avoid:
 - feed publication helpers and registration URL logic
 - content inventory, saved queries, resource reviews, and XLSX writer behavior
 
+## Test-Driven Development
+
+We follow a test-driven development (TDD) approach for new features. The core cycle is:
+
+1. **Red** — Write a failing test that describes the expected behavior
+2. **Green** — Write the minimal code to make the test pass
+3. **Refactor** — Clean up while the tests still pass
+
+### When to write tests first
+
+TDD is most valuable — and expected — for code with clear inputs and outputs:
+
+- **Database logic** — status transitions, CRUD operations, foreign key behavior
+- **Email triggers** — which events fire, recipient resolution, template coverage
+- **Business rules** — access control checks, approval workflows, field locking
+- **API endpoints** — request/response shape, auth boundaries, error handling
+
+For example, before building a course approval workflow, write:
+
+```php
+public function testApprovingPartnerCourseSetsStatusToActive(): void
+{
+    // Insert a requested course
+    $this->db->exec("INSERT INTO courses (CourseID, Status, LearningHubPartner) VALUES ('C1', 'Request', 1)");
+
+    // Simulate approval
+    $this->db->exec("UPDATE courses SET Status = 'Active' WHERE CourseID = 'C1' AND Status IN ('Request', 'Requested')");
+
+    $status = $this->db->query("SELECT Status FROM courses WHERE CourseID = 'C1'")->fetchColumn();
+    $this->assertSame('Active', $status);
+}
+```
+
+Then build the handler that makes it pass.
+
+### When tests alongside is fine
+
+Pure UI changes — adding a tab, changing a button class, adjusting column widths — don't need test-first. Write integration tests alongside or immediately after for:
+
+- Page rendering (does the page load without errors)
+- Form submissions (does the POST handler redirect correctly)
+- Conditional UI (does the ELM banner appear for PSALS courses)
+
+### Keeping test infrastructure in sync
+
+When making changes that affect the test environment:
+
+- **New email templates** — add to `tests/setup.sql` seed data and assert the count in `EmailServiceTest`
+- **Schema changes** — update `tests/setup.sql` to match `database/schema.sql` (columns, triggers, constraints)
+- **New events** — add a test that the event trigger has matching templates with correct recipient types
+
+### Why this matters
+
+Without test-first, bugs surface late:
+
+- A nested `<form>` inside another form caused updates to silently delete courses — a test asserting "update preserves the course" would have caught this immediately
+- A migration rewrite dropped the Developer Pool email template — a test asserting template count and slugs would have failed on the commit that lost it
+- An email service `require_once` was overwriting the test database connection — only caught when new tests were added
+
+TDD catches these at the moment they're introduced, not after users report data loss.
+
 ## Gaps Worth Expanding Next
 
 - request-level coverage for more state-changing APIs beyond `api/people.php`
