@@ -214,11 +214,28 @@ Permanently deletes files that have been in the trash staging folder for N days 
 
 ## Adding a New Task
 
+### Via the Admin UI (quickest)
+
 1. Create the CLI tool in `tools/` following the existing pattern (`enforceCliOnly()`, `--dry-run` support, output to stdout)
-2. Add a row to the `scheduled_tasks` table (via migration or admin UI)
-3. Add the seed to `database/schema.sql` and `tests/setup.sql`
-4. Update the test in `tests/Unit/ScheduledTasksTest.php` (seed count assertion)
-5. The scheduler picks it up automatically on the next run
+2. Go to **Settings > Scheduled Tasks** and click **New Task**
+3. Fill in the key (lowercase with underscores, e.g. `my_cleanup`), label, command path, cron schedule, and platform
+4. The scheduler picks it up automatically on the next run
+
+Tasks created through the UI are stored in the database only. They will be lost if the database is rebuilt from scratch. If the task should survive a fresh install, also add it to the schema seeds (see below).
+
+### Persisting in schema (for fresh installs)
+
+If the task should exist on every new deployment:
+
+1. Add an `INSERT OR IGNORE` row to `database/schema.sql` in the `scheduled_tasks` seed block
+2. Add the same row to `tests/setup.sql`
+3. Update the seed count assertion in `tests/Unit/ScheduledTasksTest.php` (`testScheduledTasksSeedsNineTasks` — rename and bump the count)
+4. Add the key to the expected keys array in `testScheduledTasksSeedKeys`
+5. Add a migration script row (or use the admin UI) for existing deployments
+
+### Editing and deleting tasks
+
+All tasks — seeded or manually created — can be edited and deleted through the admin UI. Click **Edit** on any task row to change its label, command, schedule, or platform. The **Delete** button is on the edit form.
 
 ## Monitoring
 
