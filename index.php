@@ -460,7 +460,7 @@ $recentClasses = $db->query("
             <div class="row g-3">
                 <?php foreach ($topPartners as $tp) : ?>
                 <div class="col-md-3">
-                    <a href="<?= $base ?>/courses.php?partner=<?= (int)$tp['id'] ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                    <a href="<?= $base ?>/courses.php?partners[]=<?= (int)$tp['id'] ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                         <div class="card-body py-3">
                             <div class="d-flex justify-content-between align-items-start mb-1">
                                 <span class="fw-semibold text-body"><?= htmlspecialchars($tp['name']) ?></span>
