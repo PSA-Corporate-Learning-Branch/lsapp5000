@@ -399,6 +399,34 @@ The system sends templated email notifications via CHES (Common Hosted Email Ser
 
 **Migration**: `php tools/migrate_email_queue.php` -- creates `email_queue` table and updates `email_log` status CHECK constraint to include 'queued'.
 
+**Email templates** (21 seeded in `schema.sql`, editable via `/emails/`):
+
+| Event | Slug | Recipient | Trigger Location |
+|---|---|---|---|
+| `partner.requested` | `partner-request-team-notify` | superusers | `learninghub/partners/new-partner-form.php` |
+| `partner.requested` | `partner-request-confirmation` | submitter | `learninghub/partners/new-partner-form.php` |
+| `partner.approved` | `partner-approved-team-notify` | superusers | `partners/index.php` |
+| `partner.approved` | `partner-approved-welcome` | dynamic (partner contacts) | `partners/index.php` |
+| `partner.course_submitted` | `partner-course-submitted-confirmation` | submitter | `learninghub/partners/dashboard.php` |
+| `partner.course_submitted` | `partner-course-submitted-team-notify` | function (Partnership Mgmt, id=35) | `learninghub/partners/dashboard.php` |
+| `partner.course_approved` | `partner-course-approved` | dynamic (partner contacts) | `partners/index.php` |
+| `partner.course_approved` | `partner-course-published-team-notify` | function (Partnership Mgmt, id=35) | `partners/index.php` |
+| `account.created` | `account-created-welcome` | submitter | `onboarding.php`, `people.php` |
+| `account.created` | `account-created-admin-notify` | function (Onboarding) | `onboarding.php`, `people.php` |
+| `account.requested` | `account-requested-confirmation` | submitter | `onboarding.php` |
+| `account.requested` | `account-requested-admin-notify` | function (Onboarding) | `onboarding.php` |
+| `course.requested` | `course-requested-confirmation` | submitter | `course_request.php` |
+| `course.requested` | `course-requested-admin-notify` | superusers | `course_request.php` |
+| `course.requested.team` | `course-requested-team-notify` | dynamic (team members) | `course_request.php` |
+| `course.change.created` | `course-change-created-confirmation` | submitter | `course-changes/controller.php` |
+| `course.change.created` | `course-change-created-notify` | dynamic (team + assignee) | `course-changes/controller.php` |
+| `course.change.comment` | `course-change-comment` | dynamic (stakeholders) | `course-changes/add-comment.php` |
+| `course.change.assigned` | `course-change-assigned` | dynamic (assignee) | `course-changes/update-claim.php` |
+| `course.change.progress` | `course-change-progress` | dynamic (stakeholders) | `course-changes/update-progress.php` |
+| `course.change.closed` | `course-change-closed` | dynamic (stakeholders) | `course-changes/update-progress.php` |
+
+**Migrations**: `php tools/migrate_partner_course_emails.php`, `php tools/migrate_course_change_emails.php`, `php tools/migrate_onboarding_email_templates.php`, `php tools/migrate_onboarding_emails_v2.php`
+
 ### Scheduled Newsletter Campaigns
 
 Newsletter sends can be scheduled for future delivery instead of sending immediately. When composing a newsletter, the "Schedule for later" option allows setting a date/time and optional recurrence (weekly, biweekly, monthly).

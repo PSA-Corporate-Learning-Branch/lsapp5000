@@ -121,6 +121,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         $db->prepare("DELETE FROM partner_contacts WHERE id = ?")->execute([$contactId]);
         header("Location: {$base}/partners/?edit=$partnerId&contact_deleted=1");
         exit;
+    } elseif ($action === 'approve_course') {
+        $courseId = $_POST['course_id'] ?? '';
+        if ($courseId) {
+            $db->prepare("UPDATE courses SET Status = 'Active', Modified = datetime('now', 'localtime') WHERE CourseID = ? AND Status IN ('Request', 'Requested')")->execute([$courseId]);
+
+            // Send approval emails
+            require_once __DIR__ . '/../includes/email_service.php';
+            $courseStmt = $db->prepare("SELECT c.CourseName, c.LearningHubPartner, p.name as partner_name FROM courses c LEFT JOIN partners p ON c.LearningHubPartner = p.id WHERE c.CourseID = ?");
+            $courseStmt->execute([$courseId]);
+            $courseData = $courseStmt->fetch(PDO::FETCH_ASSOC);
+
+            if ($courseData && $courseData['LearningHubPartner']) {
+                $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND email IS NOT NULL AND email != ''");
+                $contactStmt->execute([$courseData['LearningHubPartner']]);
+                $contactEmails = array_column($contactStmt->fetchAll(), 'email');
+
+                $authUser = getCurrentUser();
+                $userName = $authUser['Name'] ?? $authUser['IDIR'] ?? 'Admin';
+                $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $courseData['LearningHubPartner'];
+
+                $emailResults = triggerEmailEvent('partner.course_approved', [
+                    'course_name' => $courseData['CourseName'] ?? '',
+                    'partner_name' => $courseData['partner_name'] ?? '',
+                    'approved_by' => $userName,
+                    'dashboard_url' => $dashboardUrl,
+                ], $contactEmails);
+
+                $message = 'Course approved. ' . summarizeEmailTriggerResults($emailResults);
+            } else {
+                $message = 'Course approved.';
+            }
+            $messageType = 'success';
+        }
+    } elseif ($action === 'reject_course') {
+        $courseId = $_POST['course_id'] ?? '';
+        if ($courseId) {
+            $db->prepare("UPDATE courses SET Status = 'Draft', Modified = datetime('now', 'localtime') WHERE CourseID = ? AND Status IN ('Request', 'Requested')")->execute([$courseId]);
+            $message = 'Course returned to draft.';
+            $messageType = 'success';
+        }
     }
 }
 
@@ -134,6 +174,12 @@ if (isset($_GET['created'])) {
 } elseif (isset($_GET['contact_deleted'])) {
     $message = 'Contact removed.';
     $messageType = 'success';
+}
+
+// Active tab
+$activeTab = $_GET['tab'] ?? 'partners';
+if (!in_array($activeTab, ['partners', 'courses', 'requests'])) {
+    $activeTab = 'partners';
 }
 
 // Filter parameters
@@ -200,6 +246,32 @@ if ($isAdmin) {
     $rejectedPartners = $rejectedStmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
+// Load pending course submissions from partners
+$pendingCourses = [];
+if ($isAdmin) {
+    $courseStmt = $db->query("
+        SELECT c.CourseID, c.CourseName, c.Status, c.Platform, c.Method, c.Requested, c.RequestedBy,
+               p.name as partner_name, p.id as partner_id
+        FROM courses c
+        JOIN partners p ON c.LearningHubPartner = p.id
+        WHERE c.Status IN ('Request', 'Requested')
+        ORDER BY c.Requested DESC
+    ");
+    $pendingCourses = $courseStmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// Load admin contacts for each partner (keyed by partner ID)
+$partnerAdminContacts = [];
+if (!empty($partners)) {
+    $partnerIds = array_column($partners, 'id');
+    $placeholders = implode(',', array_fill(0, count($partnerIds), '?'));
+    $contactStmt = $db->prepare("SELECT partner_id, name, email, title, role FROM partner_contacts WHERE partner_id IN ($placeholders) ORDER BY name");
+    $contactStmt->execute($partnerIds);
+    foreach ($contactStmt->fetchAll(PDO::FETCH_ASSOC) as $contact) {
+        $partnerAdminContacts[$contact['partner_id']][] = $contact;
+    }
+}
+
 // Admin: edit mode
 $editPartner = null;
 $editContacts = [];
@@ -245,6 +317,7 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h5 mb-4">Filters</h2>
 
             <form method="get" action="">
+                <input type="hidden" name="tab" value="<?= htmlspecialchars($activeTab) ?>">
                 <div class="mb-4">
                     <label for="search" class="form-label">Search</label>
                     <input type="text" class="form-control" id="search" name="search"
@@ -290,9 +363,6 @@ include __DIR__ . '/../includes/header.php';
                         <p class="text-body-secondary mb-0">External organizations providing learning opportunities</p>
                     </div>
                     <div class="d-flex align-items-center gap-3">
-                        <?php if ($isAdmin && count($pendingRequests) > 0 && $statusFilter !== 'requested') : ?>
-                            <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?> pending</span>
-                        <?php endif; ?>
                         <span class="text-body-emphasis"><strong><?= count($partners) ?></strong> partner<?= count($partners) !== 1 ? 's' : '' ?></span>
                         <?php if ($isAdmin && !$editPartner && !$createMode && !$viewRequest) : ?>
                             <a href="<?= $base ?>/partners/?create" class="btn btn-primary">Add Partner</a>
@@ -300,6 +370,31 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </div>
+
+            <?php if ($isAdmin && !$editPartner && !$createMode && !$viewRequest) : ?>
+            <!-- Tabs -->
+            <ul class="nav nav-tabs mb-4">
+                <li class="nav-item">
+                    <a class="nav-link <?= $activeTab === 'partners' ? 'active' : '' ?>" href="<?= $base ?>/partners/?tab=partners">Partners</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $activeTab === 'courses' ? 'active' : '' ?>" href="<?= $base ?>/partners/?tab=courses">
+                        Course Submissions
+                        <?php if (count($pendingCourses) > 0) : ?>
+                            <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingCourses) ?></span>
+                        <?php endif; ?>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $activeTab === 'requests' ? 'active' : '' ?>" href="<?= $base ?>/partners/?tab=requests">
+                        Partner Requests
+                        <?php if (count($pendingRequests) > 0) : ?>
+                            <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?></span>
+                        <?php endif; ?>
+                    </a>
+                </li>
+            </ul>
+            <?php endif; ?>
 
             <?php if ($message) : ?>
                 <div class="alert alert-<?= htmlspecialchars($messageType) ?>"><?= htmlspecialchars($message) ?></div>
@@ -615,65 +710,12 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- ============================================================ -->
-            <!-- LIST: Default view                                            -->
+            <!-- LIST: Default view (tabbed)                                   -->
             <!-- ============================================================ -->
             <?php else : ?>
-            <!-- Admin: Pending Requests (shown regardless of status filter) -->
-                <?php if ($isAdmin && !empty($pendingRequests) && $statusFilter !== 'requested') : ?>
-            <div class="card bg-body-tertiary-subtle mb-4">
-                <div class="card-header">
-                    <h2 class="h5 mb-0">Pending Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?></span></h2>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-dark-subtle">
-                                <tr>
-                                    <th scope="col">Partner Name</th>
-                                    <th scope="col">Description</th>
-                                    <th scope="col" class="text-center">Contacts</th>
-                                    <th scope="col">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($pendingRequests as $request) : ?>
-                                <tr>
-                                    <td>
-                                        <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="text-decoration-none">
-                                            <strong><?= htmlspecialchars($request['name']) ?></strong>
-                                        </a>
-                                    </td>
-                                    <td><span class="text-body-secondary"><?= htmlspecialchars(mb_strimwidth($request['description'] ?? '', 0, 100, '...')) ?></span></td>
-                                    <td class="text-center">
-                                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $request['contact_count'] ?></span>
-                                    </td>
-                                    <td>
-                                        <div class="d-flex gap-1">
-                                            <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="btn btn-sm btn-outline-primary">Review</a>
-                                            <form method="post" class="d-inline">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="approve">
-                                                <input type="hidden" name="id" value="<?= $request['id'] ?>">
-                                                <button type="submit" class="btn btn-sm btn-success">Approve</button>
-                                            </form>
-                                            <form method="post" class="d-inline">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="reject">
-                                                <input type="hidden" name="id" value="<?= $request['id'] ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-                <?php endif; ?>
 
-            <!-- Partner List -->
+                <?php if ($activeTab === 'partners') : ?>
+                <!-- ======== TAB: Partners ======== -->
                 <?php if (!empty($partners)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-body p-0">
@@ -682,7 +724,8 @@ include __DIR__ . '/../includes/header.php';
                             <thead class="table-dark-subtle">
                                 <tr>
                                     <th scope="col">Name</th>
-                                    <th scope="col">Contact</th>
+                                    <th scope="col">Employee-Facing Contact</th>
+                                    <th scope="col">Admin Contacts</th>
                                     <th scope="col" class="text-center">Courses</th>
                                     <th scope="col" class="text-center">Active</th>
                                     <th scope="col">Actions</th>
@@ -695,9 +738,6 @@ include __DIR__ . '/../includes/header.php';
                                         <a href="<?= $base ?>/partner_view.php?id=<?= $partner['id'] ?>" class="text-decoration-none">
                                             <strong><?= htmlspecialchars($partner['name']) ?></strong>
                                         </a>
-                                        <?php if ($partner['contact_count'] > 0) : ?>
-                                            <br><small class="text-body-secondary"><?= $partner['contact_count'] ?> contact<?= $partner['contact_count'] !== 1 ? 's' : '' ?></small>
-                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <?php if ($partner['employee_facing_contact']) : ?>
@@ -708,6 +748,26 @@ include __DIR__ . '/../includes/header.php';
                                             <?php else : ?>
                                                 <?= htmlspecialchars($partner['employee_facing_contact']) ?>
                                             <?php endif; ?>
+                                        <?php else : ?>
+                                            <span class="text-body-secondary">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php
+                                        $adminContacts = $partnerAdminContacts[$partner['id']] ?? [];
+                                        if (!empty($adminContacts)) : ?>
+                                            <?php foreach ($adminContacts as $ac) : ?>
+                                                <div>
+                                                    <?php if (!empty($ac['email'])) : ?>
+                                                        <a href="mailto:<?= htmlspecialchars($ac['email']) ?>" class="text-decoration-none"><?= htmlspecialchars($ac['name']) ?></a>
+                                                    <?php else : ?>
+                                                        <?= htmlspecialchars($ac['name']) ?>
+                                                    <?php endif; ?>
+                                                    <?php if (!empty($ac['role'])) : ?>
+                                                        <small class="text-body-secondary">(<?= htmlspecialchars($ac['role']) ?>)</small>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endforeach; ?>
                                         <?php else : ?>
                                             <span class="text-body-secondary">—</span>
                                         <?php endif; ?>
@@ -755,9 +815,146 @@ include __DIR__ . '/../includes/header.php';
             </div>
                 <?php endif; ?>
 
-            <!-- Admin: Rejected (collapsed) -->
-                <?php if ($isAdmin && !empty($rejectedPartners) && $statusFilter !== 'rejected') : ?>
-            <details>
+                <?php elseif ($activeTab === 'courses') : ?>
+                <!-- ======== TAB: Course Submissions ======== -->
+                <?php if (!empty($pendingCourses)) : ?>
+            <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Partner Course Submissions <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingCourses) ?></span></h2>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-dark-subtle">
+                                <tr>
+                                    <th scope="col">Course Name</th>
+                                    <th scope="col">Partner</th>
+                                    <th scope="col">Platform</th>
+                                    <th scope="col">Delivery</th>
+                                    <th scope="col">Submitted</th>
+                                    <th scope="col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($pendingCourses as $course) : ?>
+                                <tr>
+                                    <td>
+                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                            <strong><?= htmlspecialchars($course['CourseName']) ?></strong>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <a href="<?= $base ?>/partner_view.php?id=<?= $course['partner_id'] ?>" class="text-decoration-none">
+                                            <?= htmlspecialchars($course['partner_name']) ?>
+                                        </a>
+                                    </td>
+                                    <td><?= htmlspecialchars($course['Platform'] ?? '') ?: '<span class="text-body-secondary">—</span>' ?></td>
+                                    <td><?= htmlspecialchars($course['Method'] ?? '') ?: '<span class="text-body-secondary">—</span>' ?></td>
+                                    <td>
+                                        <?php if ($course['Requested']) : ?>
+                                            <span class="text-body-secondary"><?= htmlspecialchars(date('M j, Y', strtotime($course['Requested']))) ?></span>
+                                        <?php else : ?>
+                                            <span class="text-body-secondary">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex gap-1">
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="btn btn-sm btn-outline-primary">Review</a>
+                                            <form method="post" action="<?= $base ?>/partners/?tab=courses" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="approve_course">
+                                                <input type="hidden" name="course_id" value="<?= htmlspecialchars($course['CourseID']) ?>">
+                                                <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                                            </form>
+                                            <form method="post" action="<?= $base ?>/partners/?tab=courses" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="reject_course">
+                                                <input type="hidden" name="course_id" value="<?= htmlspecialchars($course['CourseID']) ?>">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Return to Draft</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+                <?php else : ?>
+            <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card-body text-center py-5">
+                    <p class="h5 text-body-secondary mb-3">No pending course submissions</p>
+                    <p class="text-body-secondary mb-0">Partner course submissions requiring review will appear here.</p>
+                </div>
+            </div>
+                <?php endif; ?>
+
+                <?php elseif ($activeTab === 'requests') : ?>
+                <!-- ======== TAB: Partner Requests ======== -->
+                <?php if (!empty($pendingRequests)) : ?>
+            <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Pending Partner Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?></span></h2>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-dark-subtle">
+                                <tr>
+                                    <th scope="col">Partner Name</th>
+                                    <th scope="col">Description</th>
+                                    <th scope="col" class="text-center">Contacts</th>
+                                    <th scope="col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($pendingRequests as $request) : ?>
+                                <tr>
+                                    <td>
+                                        <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="text-decoration-none">
+                                            <strong><?= htmlspecialchars($request['name']) ?></strong>
+                                        </a>
+                                    </td>
+                                    <td><span class="text-body-secondary"><?= htmlspecialchars(mb_strimwidth($request['description'] ?? '', 0, 100, '...')) ?></span></td>
+                                    <td class="text-center">
+                                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $request['contact_count'] ?></span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex gap-1">
+                                            <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="btn btn-sm btn-outline-primary">Review</a>
+                                            <form method="post" action="<?= $base ?>/partners/?tab=requests" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="approve">
+                                                <input type="hidden" name="id" value="<?= $request['id'] ?>">
+                                                <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                                            </form>
+                                            <form method="post" action="<?= $base ?>/partners/?tab=requests" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="reject">
+                                                <input type="hidden" name="id" value="<?= $request['id'] ?>">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+                <?php else : ?>
+            <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card-body text-center py-5">
+                    <p class="h5 text-body-secondary mb-3">No pending partner requests</p>
+                    <p class="text-body-secondary mb-0">New partnership requests will appear here for review.</p>
+                </div>
+            </div>
+                <?php endif; ?>
+
+                <?php if (!empty($rejectedPartners)) : ?>
+            <details class="mt-4">
                 <summary class="h5 fw-semibold mb-3">Rejected Requests <span class="badge bg-danger-subtle text-danger-emphasis"><?= count($rejectedPartners) ?></span></summary>
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
@@ -782,7 +979,7 @@ include __DIR__ . '/../includes/header.php';
                                         <td>
                                             <div class="d-flex gap-1">
                                                 <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="btn btn-sm btn-outline-secondary">Review</a>
-                                                <form method="post" class="d-inline">
+                                                <form method="post" action="<?= $base ?>/partners/?tab=requests" class="d-inline">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="approve">
                                                     <input type="hidden" name="id" value="<?= $request['id'] ?>">
@@ -800,6 +997,7 @@ include __DIR__ . '/../includes/header.php';
             </details>
                 <?php endif; ?>
 
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     </div>

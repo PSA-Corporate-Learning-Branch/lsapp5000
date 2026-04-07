@@ -31,54 +31,57 @@ $contacts = hubGetPartnerContacts($partnerId);
 $coursesByStatus = hubGetPartnerCourses($partnerId);
 $userPartners = hubGetUserPartners();
 
-// Load lookup data for the edit form
-$db = new PDO('sqlite:' . DATABASE_PATH);
-$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+// Use the shared DB connection (registers audit_actor/audit_ip for triggers)
+require_once __DIR__ . '/../../includes/db_connection.php';
 
 $platforms = $db->query("SELECT id, name FROM platforms ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $deliveryMethods = $db->query("SELECT DISTINCT Method FROM courses WHERE Method IS NOT NULL AND Method != '' ORDER BY Method")->fetchAll(PDO::FETCH_COLUMN);
 $topics = $db->query("SELECT DISTINCT Topics FROM courses WHERE Topics IS NOT NULL AND Topics != '' ORDER BY Topics")->fetchAll(PDO::FETCH_COLUMN);
 $audiences = $db->query("SELECT DISTINCT Audience FROM courses WHERE Audience IS NOT NULL AND Audience != '' ORDER BY Audience")->fetchAll(PDO::FETCH_COLUMN);
 
-// Handle edit form submission
+// Helper: generate a URL slug from a course name
+function hubGenerateSlug(string $text): string
+{
+    $text = strtolower($text);
+    $text = preg_replace('/[^a-z0-9-]+/', '-', $text);
+    $text = preg_replace('/-+/', '-', $text);
+    return trim($text, '-');
+}
+
+// Handle form submissions
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
     hubRequireCSRF();
 
     $action = $_POST['action'] ?? '';
-    $courseId = $_POST['CourseID'] ?? '';
 
-    if ($action === 'update' && $courseId) {
-        // Verify course belongs to this partner
-        $checkStmt = $db->prepare("SELECT CourseID, Status FROM courses WHERE CourseID = ? AND LearningHubPartner = ?");
-        $checkStmt->execute([$courseId, $partnerId]);
-        $existingCourse = $checkStmt->fetch(PDO::FETCH_ASSOC);
+    if ($action === 'create') {
+        $courseName = sanitizeText($_POST['CourseName'] ?? '');
+        $newStatus = $_POST['Status'] ?? 'Draft';
+        if (!in_array($newStatus, ['Draft', 'Request'])) {
+            $newStatus = 'Draft';
+        }
 
-        if ($existingCourse) {
-            $updateStmt = $db->prepare("
-                UPDATE courses SET
-                    CourseName = :CourseName,
-                    CourseDescription = :CourseDescription,
-                    Method = :Method,
-                    Platform = :Platform,
-                    RegistrationLink = :RegistrationLink,
-                    Audience = :Audience,
-                    Topics = :Topics,
-                    Keywords = :Keywords,
-                    HubExpirationDate = :HubExpirationDate,
-                    Status = :Status,
-                    Modified = :Modified
-                WHERE CourseID = :CourseID AND LearningHubPartner = :PartnerId
+        if (!empty($courseName)) {
+            $courseId = date('YmdHis') . rand(100, 999);
+            $slug = hubGenerateSlug($courseName);
+
+            $insertStmt = $db->prepare("
+                INSERT INTO courses (
+                    CourseID, Status, CourseName, CourseDescription, Method, Platform,
+                    RegistrationLink, Audience, Topics, Keywords, HubExpirationDate,
+                    CourseNameSlug, LearningHubPartner, HUBInclude, Requested, RequestedBy, Modified
+                ) VALUES (
+                    :CourseID, :Status, :CourseName, :CourseDescription, :Method, :Platform,
+                    :RegistrationLink, :Audience, :Topics, :Keywords, :HubExpirationDate,
+                    :CourseNameSlug, :PartnerId, 'Yes', :Requested, :RequestedBy, :Modified
+                )
             ");
 
-            // Determine allowed status changes
-            $newStatus = $_POST['Status'] ?? $existingCourse['Status'];
-            // Partners can only set Draft or Request (not Active)
-            if (!in_array($newStatus, ['Draft', 'Request', 'Requested'])) {
-                $newStatus = $existingCourse['Status'];
-            }
-
-            $updateStmt->execute([
-                ':CourseName' => sanitizeText($_POST['CourseName'] ?? ''),
+            $now = date('Y-m-d H:i:s');
+            $insertStmt->execute([
+                ':CourseID' => $courseId,
+                ':Status' => $newStatus,
+                ':CourseName' => $courseName,
                 ':CourseDescription' => sanitizeText($_POST['CourseDescription'] ?? ''),
                 ':Method' => $_POST['Method'] ?? '',
                 ':Platform' => $_POST['Platform'] ?? '',
@@ -87,17 +90,138 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 ':Topics' => $_POST['Topics'] ?? '',
                 ':Keywords' => sanitizeText($_POST['Keywords'] ?? ''),
                 ':HubExpirationDate' => $_POST['HubExpirationDate'] ?? '',
-                ':Status' => $newStatus,
-                ':Modified' => date('Y-m-d H:i:s'),
-                ':CourseID' => $courseId,
+                ':CourseNameSlug' => $slug,
                 ':PartnerId' => $partnerId,
+                ':Requested' => $now,
+                ':RequestedBy' => $currentUser,
+                ':Modified' => $now,
             ]);
 
-            header('Location: ' . $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId . '&message=CourseUpdated');
+            // If submitting for review, send email notifications
+            if ($newStatus === 'Request') {
+                require_once __DIR__ . '/../../includes/email_service.php';
+                $submitterContact = null;
+                foreach ($contacts as $c) {
+                    if (!empty($c['idir']) && strtolower($c['idir']) === strtolower($currentUser ?? '')) {
+                        $submitterContact = $c;
+                        break;
+                    }
+                }
+                triggerEmailEvent('partner.course_submitted', [
+                    'course_name' => $courseName,
+                    'partner_name' => $partner['name'],
+                    'submitter_name' => $submitterContact['name'] ?? $currentUser,
+                    'submitter_email' => $submitterContact['email'] ?? '',
+                    'dashboard_url' => $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId,
+                    'admin_url' => APP_BASE_PATH . '/partners/?tab=courses',
+                ]);
+            }
+
+            if ($newStatus === 'Draft') {
+                header('Location: ' . $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId . '&edit=' . urlencode($courseId) . '&message=CourseCreated');
+            } else {
+                header('Location: ' . $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId . '&message=CourseCreated');
+            }
             exit;
+        }
+    } elseif ($action === 'update') {
+        $courseId = $_POST['CourseID'] ?? '';
+        if ($courseId) {
+            // Verify course belongs to this partner
+            $checkStmt = $db->prepare("SELECT CourseID, Status FROM courses WHERE CourseID = ? AND LearningHubPartner = ?");
+            $checkStmt->execute([$courseId, $partnerId]);
+            $existingCourse = $checkStmt->fetch(PDO::FETCH_ASSOC);
+
+            if ($existingCourse) {
+                // Determine allowed status changes
+                $newStatus = $_POST['Status'] ?? $existingCourse['Status'];
+                if (!in_array($newStatus, ['Draft', 'Request', 'Requested'])) {
+                    $newStatus = $existingCourse['Status'];
+                }
+
+                // Update slug if course name changed
+                $newName = sanitizeText($_POST['CourseName'] ?? '');
+                $slug = hubGenerateSlug($newName);
+
+                $updateStmt = $db->prepare("
+                    UPDATE courses SET
+                        CourseName = :CourseName,
+                        CourseDescription = :CourseDescription,
+                        Method = :Method,
+                        Platform = :Platform,
+                        RegistrationLink = :RegistrationLink,
+                        Audience = :Audience,
+                        Topics = :Topics,
+                        Keywords = :Keywords,
+                        HubExpirationDate = :HubExpirationDate,
+                        CourseNameSlug = :CourseNameSlug,
+                        Status = :Status,
+                        Modified = :Modified
+                    WHERE CourseID = :CourseID AND LearningHubPartner = :PartnerId
+                ");
+
+                $updateStmt->execute([
+                    ':CourseName' => $newName,
+                    ':CourseDescription' => sanitizeText($_POST['CourseDescription'] ?? ''),
+                    ':Method' => $_POST['Method'] ?? '',
+                    ':Platform' => $_POST['Platform'] ?? '',
+                    ':RegistrationLink' => trim($_POST['RegistrationLink'] ?? ''),
+                    ':Audience' => $_POST['Audience'] ?? '',
+                    ':Topics' => $_POST['Topics'] ?? '',
+                    ':Keywords' => sanitizeText($_POST['Keywords'] ?? ''),
+                    ':HubExpirationDate' => $_POST['HubExpirationDate'] ?? '',
+                    ':CourseNameSlug' => $slug,
+                    ':Status' => $newStatus,
+                    ':Modified' => date('Y-m-d H:i:s'),
+                    ':CourseID' => $courseId,
+                    ':PartnerId' => $partnerId,
+                ]);
+
+                // If status changed to Request, send email notifications
+                $wasRequest = in_array($existingCourse['Status'], ['Request', 'Requested']);
+                if ($newStatus === 'Request' && !$wasRequest) {
+                    require_once __DIR__ . '/../../includes/email_service.php';
+                    $submitterContact = null;
+                    foreach ($contacts as $c) {
+                        if (!empty($c['idir']) && strtolower($c['idir']) === strtolower($currentUser ?? '')) {
+                            $submitterContact = $c;
+                            break;
+                        }
+                    }
+                    triggerEmailEvent('partner.course_submitted', [
+                        'course_name' => $newName,
+                        'partner_name' => $partner['name'],
+                        'submitter_name' => $submitterContact['name'] ?? $currentUser,
+                        'submitter_email' => $submitterContact['email'] ?? '',
+                        'dashboard_url' => $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId,
+                        'admin_url' => APP_BASE_PATH . '/partners/?tab=courses',
+                    ]);
+                }
+
+                header('Location: ' . $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId . '&message=CourseUpdated');
+                exit;
+            }
+        }
+    } elseif ($action === 'delete') {
+        $courseId = $_POST['CourseID'] ?? '';
+        if ($courseId) {
+            // Only allow deleting Draft courses owned by this partner
+            $checkStmt = $db->prepare("SELECT CourseID FROM courses WHERE CourseID = ? AND LearningHubPartner = ? AND Status = 'Draft'");
+            $checkStmt->execute([$courseId, $partnerId]);
+            if ($checkStmt->fetch()) {
+                $db->prepare("DELETE FROM courses_people WHERE CourseID = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses_notes WHERE CourseID = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses_links WHERE CourseID = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses WHERE CourseID = ?")->execute([$courseId]);
+                header('Location: ' . $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId . '&message=CourseDeleted');
+                exit;
+            }
         }
     }
 }
+
+// Check if creating a new course
+$createMode = isset($_GET['new']) && !$accessDenied;
 
 // Check if editing a specific course
 $editCourseId = $_GET['edit'] ?? '';
@@ -107,27 +231,42 @@ if ($editCourseId && !$accessDenied) {
     foreach ($coursesByStatus as $courses) {
         foreach ($courses as $c) {
             if ($c['CourseID'] === $editCourseId) {
-                $editCourse = $c;
+                // PSALS courses are managed in ELM, not here
+                if ($c['Platform'] !== 'PSA Learning System') {
+                    $editCourse = $c;
+                }
                 break 2;
             }
         }
     }
 }
 
-// Build courses grouped by platform for display
-$allCourses = [];
+// Separate drafts from the rest, then group the rest by platform
+$draftCourses = [];
+$nonDraftCourses = [];
 foreach ($coursesByStatus as $courses) {
     foreach ($courses as $c) {
-        $allCourses[] = $c;
+        if (in_array($c['Status'], ['Draft', 'Request', 'Requested'])) {
+            $draftCourses[] = $c;
+        } else {
+            $nonDraftCourses[] = $c;
+        }
     }
 }
+$allCourses = array_merge($draftCourses, $nonDraftCourses);
 
 $coursesByPlatform = [];
-foreach ($allCourses as $course) {
+foreach ($nonDraftCourses as $course) {
     $platform = $course['Platform'] ?: 'No Platform';
     $coursesByPlatform[$platform][] = $course;
 }
 ksort($coursesByPlatform);
+// Move "No Platform" to the end
+if (isset($coursesByPlatform['No Platform'])) {
+    $noPlatform = $coursesByPlatform['No Platform'];
+    unset($coursesByPlatform['No Platform']);
+    $coursesByPlatform['No Platform'] = $noPlatform;
+}
 
 // Check for flash messages
 $message = '';
@@ -136,6 +275,7 @@ if (isset($_GET['message'])) {
     $message = match ($_GET['message']) {
         'CourseCreated' => 'Course has been created successfully.',
         'CourseUpdated' => 'Course has been updated successfully.',
+        'CourseDeleted' => 'Draft course has been deleted.',
         'ContactRetired' => 'Contact has been retired successfully.',
         default => '',
     };
@@ -162,6 +302,7 @@ include __DIR__ . '/../includes/header.php';
                             $totalCourses = count($allCourses);
                             ?>
                             <span class="text-body-emphasis"><strong><?= $totalCourses ?></strong> course<?= $totalCourses !== 1 ? 's' : '' ?></span>
+                            <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&new" class="btn btn-primary">New Course</a>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -276,7 +417,118 @@ include __DIR__ . '/../includes/header.php';
                     <!-- Main: Course Lists -->
                     <div class="col-md-8">
 
-                        <?php if ($editCourse) : ?>
+                        <?php if ($createMode) : ?>
+                            <!-- New Course Form -->
+                            <div class="card bg-body-tertiary-subtle mb-4">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <h2 class="h5 mb-0">New Course</h2>
+                                    <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="btn btn-sm btn-outline-secondary">Cancel</a>
+                                </div>
+                                <div class="card-body">
+                                    <form method="post" action="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>">
+                                        <?= hubCSRFField() ?>
+                                        <input type="hidden" name="action" value="create">
+
+                                        <div class="mb-3 p-3 bg-body-secondary-subtle rounded">
+                                            <label class="form-label fw-semibold">Status</label>
+                                            <div>
+                                                <div class="form-check form-check-inline">
+                                                    <input class="form-check-input" type="radio" name="Status" id="newStatusDraft" value="Draft" checked>
+                                                    <label class="form-check-label" for="newStatusDraft">
+                                                        <strong>Draft</strong>
+                                                        <small class="d-block text-body-secondary">Save and keep working on this course</small>
+                                                    </label>
+                                                </div>
+                                                <div class="form-check form-check-inline">
+                                                    <input class="form-check-input" type="radio" name="Status" id="newStatusRequest" value="Request">
+                                                    <label class="form-check-label" for="newStatusRequest">
+                                                        <strong>Request</strong>
+                                                        <small class="d-block text-body-secondary">Submit for review and approval</small>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="newCourseName" class="form-label fw-semibold">Course Name <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" id="newCourseName" name="CourseName" required>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="newCourseDescription" class="form-label fw-semibold">Course Description <span class="text-danger">*</span></label>
+                                            <p class="text-body-secondary small mb-2">Use <a href="https://www.markdownguide.org/" target="_blank" rel="noopener">Markdown</a> formatting for rich text.</p>
+                                            <textarea class="form-control" id="newCourseDescription" name="CourseDescription" rows="6" required></textarea>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col-md-6 mb-3">
+                                                <label for="newMethod" class="form-label fw-semibold">Delivery Method <span class="text-danger">*</span></label>
+                                                <select class="form-select" id="newMethod" name="Method" required>
+                                                    <option value="">-- Select --</option>
+                                                    <?php foreach ($deliveryMethods as $dm) : ?>
+                                                        <option value="<?= htmlspecialchars($dm) ?>"><?= htmlspecialchars($dm) ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label for="newPlatform" class="form-label fw-semibold">Platform <span class="text-danger">*</span></label>
+                                                <select class="form-select" id="newPlatform" name="Platform" required>
+                                                    <option value="">-- Select --</option>
+                                                    <?php foreach ($platforms as $pl) : ?>
+                                                        <option value="<?= htmlspecialchars($pl['name']) ?>"><?= htmlspecialchars($pl['name']) ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="newRegistrationLink" class="form-label fw-semibold">Registration Link</label>
+                                            <p class="text-body-secondary small mb-2">Where the "Launch" button goes to.</p>
+                                            <input type="url" class="form-control" id="newRegistrationLink" name="RegistrationLink" placeholder="https://...">
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col-md-6 mb-3">
+                                                <label for="newAudience" class="form-label fw-semibold">Audience <span class="text-danger">*</span></label>
+                                                <select class="form-select" id="newAudience" name="Audience" required>
+                                                    <option value="">-- Select --</option>
+                                                    <?php foreach ($audiences as $a) : ?>
+                                                        <option value="<?= htmlspecialchars($a) ?>"><?= htmlspecialchars($a) ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label for="newTopics" class="form-label fw-semibold">Topic <span class="text-danger">*</span></label>
+                                                <select class="form-select" id="newTopics" name="Topics" required>
+                                                    <option value="">-- Select --</option>
+                                                    <?php foreach ($topics as $t) : ?>
+                                                        <option value="<?= htmlspecialchars($t) ?>"><?= htmlspecialchars($t) ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="newKeywords" class="form-label fw-semibold">Keywords</label>
+                                            <p class="text-body-secondary small mb-2">Comma-separated words learners might search for. Not displayed publicly.</p>
+                                            <input type="text" class="form-control" id="newKeywords" name="Keywords" placeholder="keyword1, keyword2, ...">
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="newHubExpirationDate" class="form-label fw-semibold">Expiration Date</label>
+                                            <p class="text-body-secondary small mb-2">After this date, the course will be removed from search results and its page will no longer show a "Launch" button.</p>
+                                            <input type="date" class="form-control" id="newHubExpirationDate" name="HubExpirationDate">
+                                        </div>
+
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" class="btn btn-primary">Create Course</button>
+                                            <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="btn btn-outline-secondary">Cancel</a>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+
+                        <?php elseif ($editCourse) : ?>
                             <!-- Edit Course Form -->
                             <?php
                             $isDraft = in_array($editCourse['Status'], ['Draft', 'Request', 'Requested']);
@@ -411,12 +663,66 @@ include __DIR__ . '/../includes/header.php';
                                         <div class="d-flex gap-2">
                                             <button type="submit" class="btn btn-primary">Update Course</button>
                                             <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="btn btn-outline-secondary">Cancel</a>
+                                            <?php if ($editCourse['Status'] === 'Draft') : ?>
+                                                <form method="post" action="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="ms-auto">
+                                                    <?= hubCSRFField() ?>
+                                                    <input type="hidden" name="action" value="delete">
+                                                    <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['CourseID']) ?>">
+                                                    <button type="submit" class="btn btn-outline-danger">Delete Draft</button>
+                                                </form>
+                                            <?php endif; ?>
                                         </div>
                                     </form>
                                 </div>
                             </div>
 
                         <?php else : ?>
+                            <!-- Drafts & Pending -->
+                            <?php if (!empty($draftCourses)) : ?>
+                                <div class="card bg-body-tertiary-subtle mb-4">
+                                    <div class="card-header d-flex justify-content-between align-items-center">
+                                        <h2 class="h6 mb-0">Drafts &amp; Pending</h2>
+                                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= count($draftCourses) ?></span>
+                                    </div>
+                                    <div class="card-body p-0">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover mb-0">
+                                                <colgroup>
+                                                    <col>
+                                                    <col style="width: 120px;">
+                                                    <col style="width: 140px;">
+                                                </colgroup>
+                                                <thead class="table-dark-subtle">
+                                                    <tr>
+                                                        <th scope="col">Course</th>
+                                                        <th scope="col">Status</th>
+                                                        <th scope="col">Actions</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <?php foreach ($draftCourses as $course) : ?>
+                                                        <?php
+                                                        $statusBadge = match ($course['Status']) {
+                                                            'Draft' => 'bg-secondary-subtle text-body-emphasis',
+                                                            'Request', 'Requested' => 'bg-warning-subtle text-warning-emphasis',
+                                                            default => 'bg-secondary-subtle text-body-emphasis',
+                                                        }; ?>
+                                                        <tr>
+                                                            <td><?= htmlspecialchars($course['CourseName']) ?></td>
+                                                            <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['Status']) ?></span></td>
+                                                            <td>
+                                                                <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['CourseID']) ?>"
+                                                                   class="btn btn-sm btn-outline-primary">Edit</a>
+                                                            </td>
+                                                        </tr>
+                                                    <?php endforeach; ?>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+
                             <!-- Course List Grouped by Platform -->
                             <?php if (empty($allCourses)) : ?>
                                 <div class="card bg-body-tertiary-subtle mb-4">
@@ -434,6 +740,11 @@ include __DIR__ . '/../includes/header.php';
                                         <div class="card-body p-0">
                                             <div class="table-responsive">
                                                 <table class="table table-hover mb-0">
+                                                    <colgroup>
+                                                        <col>
+                                                        <col style="width: 120px;">
+                                                        <col style="width: 140px;">
+                                                    </colgroup>
                                                     <thead class="table-dark-subtle">
                                                         <tr>
                                                             <th scope="col">Course</th>
@@ -452,19 +763,29 @@ include __DIR__ . '/../includes/header.php';
                                                             }; ?>
                                                             <tr>
                                                                 <td>
-                                                                    <?= htmlspecialchars($course['CourseName']) ?>
+                                                                    <?php if ($course['Status'] === 'Active' && !empty($course['CourseNameSlug'])) : ?>
+                                                                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['CourseNameSlug']) ?>/" class="text-decoration-none">
+                                                                            <?= htmlspecialchars($course['CourseName']) ?>
+                                                                        </a>
+                                                                    <?php else : ?>
+                                                                        <?= htmlspecialchars($course['CourseName']) ?>
+                                                                    <?php endif; ?>
                                                                     <?php if ($course['HUBInclude'] === 'Yes' || $course['HUBInclude'] === '1') : ?>
                                                                         <span class="badge bg-success-subtle text-success-emphasis ms-1">HUB</span>
                                                                     <?php endif; ?>
                                                                 </td>
                                                                 <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['Status']) ?></span></td>
                                                                 <td>
-                                                                    <div class="d-flex gap-1">
+                                                                    <?php if ($course['Platform'] === 'PSA Learning System') : ?>
+                                                                        <?php if (!empty($course['ELMCourseID'])) : ?>
+                                                                            <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Edit in ELM</a>
+                                                                        <?php else : ?>
+                                                                            <span class="text-body-secondary small">Managed in ELM</span>
+                                                                        <?php endif; ?>
+                                                                    <?php else : ?>
                                                                         <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['CourseID']) ?>"
                                                                            class="btn btn-sm btn-outline-primary">Edit</a>
-                                                                        <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"
-                                                                           class="btn btn-sm btn-outline-secondary">View</a>
-                                                                    </div>
+                                                                    <?php endif; ?>
                                                                 </td>
                                                             </tr>
                                                         <?php endforeach; ?>

@@ -159,9 +159,11 @@ if [ $? -eq 0 ]; then
     echo "Importing resource reviews from legacy JSON..."
     php tools/migrate_resource_reviews.php
 
-    echo "Seeding onboarding email templates..."
+    echo "Seeding email templates..."
     php tools/migrate_onboarding_email_templates.php
     php tools/migrate_onboarding_emails_v2.php
+    php tools/migrate_partner_course_emails.php
+    php tools/migrate_course_change_emails.php
 
     echo "Adding GitHub issue tracking to change requests..."
     php tools/migrate_change_request_github.php

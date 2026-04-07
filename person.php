@@ -303,6 +303,7 @@ if (!empty($person['Role'])) {
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
             <?php if (!empty($personFunctions)) : ?>
+            <div class="mb-3">
             <h2 class="h6 mb-2">Functions</h2>
                 <?php
                 $fnsByCategory = [];
@@ -322,6 +323,7 @@ if (!empty($person['Role'])) {
                 </div>
             </div>
                 <?php endforeach; ?>
+            </div>
             <?php endif; ?>
 
             <?php if (!empty($currentRoles)) :

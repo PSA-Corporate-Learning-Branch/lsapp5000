@@ -497,7 +497,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Launch Course
                     </a>
                 <?php endif; ?>
-                <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success">Request Change</a>
+                <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">Request Change</a>
+                <?php if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) : ?>
+                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Edit in ELM
+                    </a>
+                <?php endif; ?>
+                
                 <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
                 <?php
                 $courseMethod = strtolower($course['Method'] ?? '');

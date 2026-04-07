@@ -37,7 +37,11 @@ For each template:
 | `emails/index.php` | Admin UI — template list grouped by event |
 | `emails/template_edit.php` | Admin UI — edit template subject, body, recipients |
 | `emails/log.php` | Admin UI — filterable log of all send attempts |
-| `tools/migrate_email_tables.php` | Migration script — creates tables and seeds default templates |
+| `tools/migrate_email_tables.php` | Migration — creates tables and seeds partner templates |
+| `tools/migrate_onboarding_email_templates.php` | Migration — seeds onboarding templates |
+| `tools/migrate_onboarding_emails_v2.php` | Migration — enriches onboarding templates, assigns function group |
+| `tools/migrate_partner_course_emails.php` | Migration — seeds partner course submission/approval templates |
+| `tools/migrate_course_change_emails.php` | Migration — seeds course request and change request templates |
 
 ### Database Tables
 
@@ -110,14 +114,53 @@ When active:
 
 ## Default Templates
 
-The migration seeds four templates for partner lifecycle events:
+21 templates are seeded in `database/schema.sql` and enriched by migrations in `setup.sh`. All are editable via the admin UI.
+
+### Partner Lifecycle
 
 | Slug | Event | Recipients | Purpose |
 |------|-------|------------|---------|
-| `partner-request-team-notify` | `partner.requested` | Superusers | Notify admins of a new request |
+| `partner-request-team-notify` | `partner.requested` | Superusers | Notify admins of a new partner request |
 | `partner-request-confirmation` | `partner.requested` | Submitter | Confirm receipt to the person who submitted |
 | `partner-approved-team-notify` | `partner.approved` | Superusers | Notify admins that a partner was approved |
-| `partner-approved-welcome` | `partner.approved` | Dynamic (partner contacts) | Welcome email to the approved partner's contacts |
+| `partner-approved-welcome` | `partner.approved` | Dynamic (partner contacts) | Welcome email to approved partner's contacts |
+
+### Partner Course Submissions
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `partner-course-submitted-confirmation` | `partner.course_submitted` | Submitter | Confirm course submission to the partner contact |
+| `partner-course-submitted-team-notify` | `partner.course_submitted` | Function (Partnership Mgmt, id=35) | Notify partnership management of new submission |
+| `partner-course-approved` | `partner.course_approved` | Dynamic (partner contacts) | Tell partner their course is approved, live within 24hrs |
+| `partner-course-published-team-notify` | `partner.course_approved` | Function (Partnership Mgmt, id=35) | Notify partnership management of published course |
+
+### Onboarding & Access Requests
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `account-created-welcome` | `account.created` | Submitter | Welcome email when account is activated |
+| `account-created-admin-notify` | `account.created` | Function (Onboarding) | Notify onboarding team of new account |
+| `account-requested-confirmation` | `account.requested` | Submitter | Confirm access request received |
+| `account-requested-admin-notify` | `account.requested` | Function (Onboarding) | Notify onboarding team of pending request |
+
+### Course Requests
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `course-requested-confirmation` | `course.requested` | Submitter | Confirm new course request to requester |
+| `course-requested-admin-notify` | `course.requested` | Superusers | Notify admins of new course request |
+| `course-requested-team-notify` | `course.requested.team` | Dynamic (team members) | Notify team members added to the course |
+
+### Course Change Requests
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `course-change-created-confirmation` | `course.change.created` | Submitter | Confirm change request submitted |
+| `course-change-created-notify` | `course.change.created` | Dynamic (team + assignee) | Notify course team and assignee |
+| `course-change-comment` | `course.change.comment` | Dynamic (stakeholders) | Notify stakeholders of new comment |
+| `course-change-assigned` | `course.change.assigned` | Dynamic (assignee) | Notify assignee when request is claimed |
+| `course-change-progress` | `course.change.progress` | Dynamic (stakeholders) | Notify stakeholders of progress update |
+| `course-change-closed` | `course.change.closed` | Dynamic (stakeholders) | Notify stakeholders when request is closed |
 
 ## Admin UI
 
@@ -137,57 +180,69 @@ Filterable table of all send attempts. Filter by event trigger, status, and date
 
 ## Integration Points
 
-### Current Events
+### Trigger Locations
 
-**Partner requested** — triggered in `learninghub/partners/new-partner-form.php` after a new partner request is committed:
-```php
-require_once __DIR__ . '/../../includes/email_service.php';
-triggerEmailEvent('partner.requested', [
-    'partner_name'   => $name,
-    'contact_name'   => $contactName,
-    'contact_email'  => $contactEmail,
-    'submitter_email' => $contactEmail,
-    'admin_url'      => APP_BASE_PATH . '/partners/?view=' . $newPartnerId,
-]);
-```
+| Event | Triggered In |
+|-------|-------------|
+| `partner.requested` | `learninghub/partners/new-partner-form.php` — after partner request committed |
+| `partner.approved` | `partners/index.php` — after admin approves a partner |
+| `partner.course_submitted` | `learninghub/partners/dashboard.php` — when partner submits course for review |
+| `partner.course_approved` | `partners/index.php` — after admin approves a partner course |
+| `account.created` | `onboarding.php` — auto-approved CL staff; `people.php` — manual approval |
+| `account.requested` | `onboarding.php` — non-CL user submits access request |
+| `course.requested` | `course_request.php` — new course service request submitted |
+| `course.requested.team` | `course_request.php` — notify team members added to the course |
+| `course.change.created` | `course-changes/controller.php` — change request created |
+| `course.change.comment` | `course-changes/add-comment.php` — comment added |
+| `course.change.assigned` | `course-changes/update-claim.php` — request claimed/assigned |
+| `course.change.progress` | `course-changes/update-progress.php` — progress updated |
+| `course.change.closed` | `course-changes/update-progress.php` — request closed |
 
-**Partner approved** — triggered in `partners/index.php` after an admin approves a partner:
-```php
-require_once __DIR__ . '/../includes/email_service.php';
-triggerEmailEvent('partner.approved', [
-    'partner_name'  => $approvedPartner['name'],
-    'dashboard_url' => $dashboardUrl,
-    'approved_by'   => $userName,
-], $contactEmails);  // dynamic recipients: partner contact emails
-```
+### Placeholder Tokens by Event
+
+**Partner events** (`partner.requested`, `partner.approved`): `partner_name`, `contact_name`, `contact_email`, `submitter_email`, `admin_url`, `dashboard_url`, `approved_by`
+
+**Partner course events** (`partner.course_submitted`, `partner.course_approved`): `course_name`, `partner_name`, `submitter_name`, `submitter_email`, `dashboard_url`, `admin_url`, `approved_by`
+
+**Account events** (`account.created`, `account.requested`): `user_name`, `user_idir`, `user_email`, `user_title`, `user_division`, `user_branch`, `creation_method`, `app_url`, `profile_url`, `review_url`, `submitter_email`
+
+**Course request events** (`course.requested`, `course.requested.team`): `course_name`, `course_id`, `requested_by`, `course_url`, `submitter_email`
+
+**Course change events** (`course.change.*`): `changeid`, `course_name`, `category`, `scope`, `description_preview`, `creator_name`, `assignee_name`, `commenter_name`, `comment_preview`, `progress`, `view_url`, `submitter_email`
 
 ### Adding a New Event
 
-1. **Define the event name** — use dot notation (e.g., `course.change-request-created`)
+1. **Define the event name** — use dot notation (e.g., `course.change.reopened`)
 
-2. **Add template(s)** — insert rows into `email_templates` via the migration script or directly in the admin UI. Define the subject, body with `{{placeholders}}`, and recipient type.
+2. **Add template(s)** — insert rows into `email_templates` via a migration script or directly in the admin UI. Define the subject, body with `{{placeholders}}`, and recipient type.
 
 3. **Trigger the event** — call `triggerEmailEvent()` at the appropriate point in your code:
    ```php
    require_once __DIR__ . '/includes/email_service.php';
-   triggerEmailEvent('course.change-request-created', [
+   triggerEmailEvent('course.change.reopened', [
        'course_name'     => $courseName,
-       'change_type'     => $category,
-       'submitter_email'  => $userEmail,
-       'request_url'     => APP_BASE_PATH . '/course-changes/view.php?id=' . $changeId,
+       'category'        => $category,
+       'submitter_email' => $userEmail,
+       'view_url'        => APP_BASE_PATH . '/course-changes/view.php?id=' . $changeId,
    ]);
    ```
 
-4. **Update the placeholder reference** — add the new event's placeholders to the reference panel in `emails/template_edit.php`
+4. **Add to schema.sql** — so fresh installs get the template seeded automatically.
+
+5. **Update the placeholder reference** — add the new event's placeholders to the reference panel in `emails/template_edit.php`
 
 ## Database Migration
 
-For existing databases, run the migration script:
+For existing databases, run the migration scripts:
 
 ```bash
-php tools/migrate_email_tables.php
+php tools/migrate_email_tables.php                # creates tables, seeds partner templates
+php tools/migrate_onboarding_email_templates.php   # seeds onboarding templates
+php tools/migrate_onboarding_emails_v2.php         # enriches onboarding templates, sets function group
+php tools/migrate_partner_course_emails.php        # seeds partner course submission/approval templates
+php tools/migrate_course_change_emails.php         # seeds course request and change request templates
 ```
 
-This creates the `email_templates` and `email_log` tables and seeds the four default templates. Safe to run multiple times (uses `CREATE TABLE IF NOT EXISTS` and `INSERT OR IGNORE`).
+All use `INSERT OR IGNORE` and are safe to run multiple times.
 
-For new installations, the tables are included in `database/schema.sql` and created automatically during setup.
+For new installations, all 21 templates are seeded by `database/schema.sql` and the migrations in `scripts/setup.sh` enrich them with full content and function group assignments.
