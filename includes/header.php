@@ -12,8 +12,18 @@ $base = APP_BASE_PATH;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= isset($page_title) ? htmlspecialchars($page_title) . ' - PSA Corporate Learning Branch - Kepler' : 'PSA Corporate Learning Branch - Kepler' ?></title>
-    <script>/* Bootstrap 5.3 requires JS for color mode auto-detection — data-bs-theme="auto" is not supported */
-    document.documentElement.setAttribute('data-bs-theme', window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
+    <script>
+    /* Bootstrap 5.3 color mode: check localStorage, fall back to OS preference */
+    (function() {
+        var stored = localStorage.getItem('theme');
+        if (stored === 'light' || stored === 'dark') {
+            document.documentElement.setAttribute('data-bs-theme', stored);
+        } else {
+            document.documentElement.setAttribute('data-bs-theme',
+                window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        }
+    })();
+    </script>
     <link href="<?= $base ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= $base ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link href="<?= $base ?>/assets/css/basic.css" rel="stylesheet">
@@ -117,7 +127,7 @@ $base = APP_BASE_PATH;
     <nav class="navbar navbar-expand-lg px-3 py-2 mb-0 bg-body-tertiary border-bottom" aria-label="Main navigation">
         <div class="container-fluid px-0 px-lg-3">
             <a href="<?= $base ?>/" class="wordmark navbar-brand order-lg-first mx-1 me-lg-3">
-                <span class="fw-bold">Kepler</span><small>LMS</small>
+                <span class="fw-bold">Kepler</span><span class="wordmark-lms">LMS</span>
             </a>
 
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
@@ -216,16 +226,17 @@ $base = APP_BASE_PATH;
                     </li>
                     <?php endif; ?>
                     <li class="nav-item">
-                        <a class="nav-link" href="<?= $base ?>/search.php" aria-label="Search">
-                            <i class="bi bi-search" aria-hidden="true"></i>
+                        <a class="nav-link" href="<?= $base ?>/search.php">
+                            <i class="bi bi-search me-1" aria-hidden="true"></i>Search
                         </a>
                     </li>
                 </ul>
 
-                <!-- User info and requests -->
-                <div class="navbar-text ms-auto d-flex align-items-center gap-2">
+                <!-- User area -->
+                <ul class="navbar-nav ms-auto align-items-center gap-3">
                     <?php if ($authUser) : ?>
-                        <span class="text-body-secondary">
+                    <li class="nav-item">
+                        <a class="nav-link py-0" href="<?= $base ?>/person.php?id=<?= urlencode($authUser['IDIR']) ?>">
                             <?php if (!empty($authUser['profile_image'])) : ?>
                                 <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($authUser['IDIR']) ?>"
                                      alt="" class="rounded-circle me-1" width="24" height="24"
@@ -233,17 +244,74 @@ $base = APP_BASE_PATH;
                             <?php else : ?>
                                 <?= profilePlaceholder(displayName($authUser), 24) ?>
                             <?php endif; ?>
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($authUser['IDIR']) ?>"><?= htmlspecialchars(displayName($authUser)) ?></a>
+                            <?= htmlspecialchars(displayName($authUser)) ?>
                             <?php if (isSuperUser()) : ?>
-                                <span class="badge bg-danger-subtle text-danger-emphasis ms-1">Super</span>
+                                <span class="badge bg-secondary-subtle text-body-emphasis">Super</span>
                             <?php elseif (isAdmin()) : ?>
-                                <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Admin</span>
+                                <span class="badge bg-secondary-subtle text-body-emphasis">Admin</span>
                             <?php endif; ?>
-                        </span>
-                        <a role="button" class="btn btn-sm btn-primary" href="<?= $base ?>/requests.php">Requests</a>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="btn btn-sm btn-outline-primary" href="<?= $base ?>/requests.php"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Requests</a>
+                    </li>
                     <?php endif; ?>
-                </div>
+                    <!-- Color mode switcher -->
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle py-0" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Toggle color mode" id="theme-toggle">
+                            <i class="bi bi-circle-half" aria-hidden="true"></i>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><button class="dropdown-item" type="button" data-theme-value="light"><i class="bi bi-sun me-2" aria-hidden="true"></i>Light</button></li>
+                            <li><button class="dropdown-item" type="button" data-theme-value="dark"><i class="bi bi-moon-stars me-2" aria-hidden="true"></i>Dark</button></li>
+                            <li><button class="dropdown-item" type="button" data-theme-value="auto"><i class="bi bi-circle-half me-2" aria-hidden="true"></i>Auto</button></li>
+                        </ul>
+                    </li>
+                </ul>
             </div>
         </div>
     </nav>
+    <script>
+    (function() {
+        var icons = { light: 'bi-sun', dark: 'bi-moon-stars', auto: 'bi-circle-half' };
+        var toggle = document.getElementById('theme-toggle');
+        if (!toggle) return;
+        var icon = toggle.querySelector('i');
+
+        function applyTheme(mode) {
+            if (mode === 'auto') {
+                var resolved = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-bs-theme', resolved);
+                localStorage.removeItem('theme');
+            } else {
+                document.documentElement.setAttribute('data-bs-theme', mode);
+                localStorage.setItem('theme', mode);
+            }
+            icon.className = 'bi ' + (icons[mode] || icons.auto);
+            toggle.querySelectorAll('.dropdown-item').forEach(function(item) {
+                item.classList.toggle('active', item.getAttribute('data-theme-value') === mode);
+            });
+        }
+
+        // Set initial icon based on current state
+        var stored = localStorage.getItem('theme');
+        var current = stored || 'auto';
+        icon.className = 'bi ' + (icons[current] || icons.auto);
+
+        // Mark active item and handle clicks
+        toggle.closest('.dropdown').querySelectorAll('[data-theme-value]').forEach(function(btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-theme-value') === current);
+            btn.addEventListener('click', function() {
+                applyTheme(this.getAttribute('data-theme-value'));
+            });
+        });
+
+        // Listen for OS theme changes when in auto mode
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
+            if (!localStorage.getItem('theme')) {
+                document.documentElement.setAttribute('data-bs-theme', this.matches ? 'dark' : 'light');
+            }
+        });
+    })();
+    </script>
     <main id="main-content">
