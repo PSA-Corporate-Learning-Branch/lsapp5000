@@ -428,6 +428,22 @@ The system sends templated email notifications via CHES (Common Hosted Email Ser
 
 **Migrations**: `php tools/migrate_partner_course_emails.php`, `php tools/migrate_course_change_emails.php`, `php tools/migrate_onboarding_email_templates.php`, `php tools/migrate_onboarding_emails_v2.php`
 
+### Unified Task Scheduler
+
+All scheduled background tasks are managed through a single database table (`scheduled_tasks`) and executed by one gateway script (`tools/run_scheduler.php`). This replaces individual crontab entries with a database-driven schedule configurable through the admin UI at `/settings/scheduler.php`.
+
+**Single cron entry**: `* * * * * cd /path/to/lsapp5000 && php tools/run_scheduler.php >> storage/sync/logs/scheduler.log 2>&1`
+
+**Key files**: `includes/scheduler.php` (cron expression matching), `tools/run_scheduler.php` (gateway), `settings/scheduler.php` (admin UI), `tools/migrate_scheduled_tasks.php` (migration)
+
+**Concurrency**: Global scheduler lock + per-task lock files via `flock()` in `storage/scheduler/locks/`. Lock files auto-release on crash.
+
+**Platform filtering**: Tasks have a `platform` column (`any`, `linux`, `windows`). The scheduler auto-detects the current platform and skips non-matching tasks.
+
+**Admin UI** (`/settings/scheduler.php`, super-admin only): View all tasks with status, enable/disable toggle, "Run Now" button, last output expandable.
+
+**Migration**: `php tools/migrate_scheduled_tasks.php`
+
 ### Scheduled Newsletter Campaigns
 
 Newsletter sends can be scheduled for future delivery instead of sending immediately. When composing a newsletter, the "Schedule for later" option allows setting a date/time and optional recurrence (weekly, biweekly, monthly).

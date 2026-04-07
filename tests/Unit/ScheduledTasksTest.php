@@ -1,0 +1,254 @@
+<?php
+
+namespace App\Tests\Unit;
+
+use App\Tests\TestCase;
+use DateTimeImmutable;
+
+class ScheduledTasksTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        require_once __DIR__ . '/../../includes/scheduler.php';
+    }
+
+    // ── Schema tests ───────────────────────────────────────
+
+    public function testScheduledTasksTableExists(): void
+    {
+        $tables = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='scheduled_tasks'")->fetchColumn();
+        $this->assertSame('scheduled_tasks', $tables);
+    }
+
+    public function testScheduledTasksSeedsNineTasks(): void
+    {
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
+        $this->assertSame(9, $count);
+    }
+
+    public function testScheduledTasksSeedKeys(): void
+    {
+        $keys = $this->db->query("SELECT key FROM scheduled_tasks ORDER BY sort_order")->fetchAll(\PDO::FETCH_COLUMN);
+        $expected = [
+            'email_queue',
+            'scheduled_campaigns',
+            'subscriber_audit',
+            'people_audit',
+            'github_docs_sync',
+            'unassigned_reminder',
+            'content_folder_scan',
+            'content_inventory_trash',
+            'content_inventory_purge',
+        ];
+        $this->assertSame($expected, $keys);
+    }
+
+    public function testScheduledTasksDefaultValues(): void
+    {
+        $task = $this->db->query("SELECT * FROM scheduled_tasks WHERE key = 'email_queue'")->fetch();
+        $this->assertSame(1, (int)$task['enabled']);
+        $this->assertNull($task['last_run_at']);
+        $this->assertNull($task['last_exit_code']);
+        $this->assertNull($task['last_output']);
+        $this->assertSame('any', $task['platform']);
+    }
+
+    public function testScheduledTasksPlatformCheckConstraint(): void
+    {
+        $this->expectException(\PDOException::class);
+        $this->db->exec("INSERT INTO scheduled_tasks (key, label, command, schedule, platform) VALUES ('test', 'Test', 'test.php', '* * * * *', 'invalid')");
+    }
+
+    public function testScheduledTasksAcceptsAllPlatformValues(): void
+    {
+        foreach (['any', 'linux', 'windows'] as $i => $platform) {
+            $this->db->prepare("INSERT INTO scheduled_tasks (key, label, command, schedule, platform, sort_order) VALUES (?, ?, 'test.php', '* * * * *', ?, ?)")
+                ->execute(["test_$platform", "Test $platform", $platform, 100 + $i]);
+        }
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks WHERE key LIKE 'test_%'")->fetchColumn();
+        $this->assertSame(3, $count);
+    }
+
+    public function testWindowsTasksExist(): void
+    {
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks WHERE platform = 'windows'")->fetchColumn();
+        $this->assertSame(3, $count);
+    }
+
+    // ── isDue() tests ──────────────────────────────────────
+
+    public function testEveryMinuteIsAlwaysDue(): void
+    {
+        $this->assertTrue(isDue('* * * * *', new DateTimeImmutable('2026-04-07 14:23:00')));
+        $this->assertTrue(isDue('* * * * *', new DateTimeImmutable('2026-01-01 00:00:00')));
+        $this->assertTrue(isDue('* * * * *', new DateTimeImmutable('2026-12-31 23:59:00')));
+    }
+
+    public function testEveryFifteenMinutes(): void
+    {
+        $this->assertTrue(isDue('*/15 * * * *', new DateTimeImmutable('2026-04-07 10:00:00')));
+        $this->assertTrue(isDue('*/15 * * * *', new DateTimeImmutable('2026-04-07 10:15:00')));
+        $this->assertTrue(isDue('*/15 * * * *', new DateTimeImmutable('2026-04-07 10:30:00')));
+        $this->assertTrue(isDue('*/15 * * * *', new DateTimeImmutable('2026-04-07 10:45:00')));
+        $this->assertFalse(isDue('*/15 * * * *', new DateTimeImmutable('2026-04-07 10:07:00')));
+        $this->assertFalse(isDue('*/15 * * * *', new DateTimeImmutable('2026-04-07 10:22:00')));
+    }
+
+    public function testHourlyAtMinuteZero(): void
+    {
+        $this->assertTrue(isDue('0 * * * *', new DateTimeImmutable('2026-04-07 08:00:00')));
+        $this->assertTrue(isDue('0 * * * *', new DateTimeImmutable('2026-04-07 23:00:00')));
+        $this->assertFalse(isDue('0 * * * *', new DateTimeImmutable('2026-04-07 08:01:00')));
+        $this->assertFalse(isDue('0 * * * *', new DateTimeImmutable('2026-04-07 08:30:00')));
+    }
+
+    public function testDailyAtSixAm(): void
+    {
+        $this->assertTrue(isDue('0 6 * * *', new DateTimeImmutable('2026-04-07 06:00:00')));
+        $this->assertFalse(isDue('0 6 * * *', new DateTimeImmutable('2026-04-07 07:00:00')));
+        $this->assertFalse(isDue('0 6 * * *', new DateTimeImmutable('2026-04-07 06:01:00')));
+        $this->assertFalse(isDue('0 6 * * *', new DateTimeImmutable('2026-04-07 05:00:00')));
+    }
+
+    public function testEverySixHours(): void
+    {
+        $this->assertTrue(isDue('0 */6 * * *', new DateTimeImmutable('2026-04-07 00:00:00')));
+        $this->assertTrue(isDue('0 */6 * * *', new DateTimeImmutable('2026-04-07 06:00:00')));
+        $this->assertTrue(isDue('0 */6 * * *', new DateTimeImmutable('2026-04-07 12:00:00')));
+        $this->assertTrue(isDue('0 */6 * * *', new DateTimeImmutable('2026-04-07 18:00:00')));
+        $this->assertFalse(isDue('0 */6 * * *', new DateTimeImmutable('2026-04-07 03:00:00')));
+        $this->assertFalse(isDue('0 */6 * * *', new DateTimeImmutable('2026-04-07 09:00:00')));
+    }
+
+    public function testWeeklyMondayNineAm(): void
+    {
+        // 2026-04-06 is a Monday
+        $this->assertTrue(isDue('0 9 * * 1', new DateTimeImmutable('2026-04-06 09:00:00')));
+        // Tuesday
+        $this->assertFalse(isDue('0 9 * * 1', new DateTimeImmutable('2026-04-07 09:00:00')));
+        // Monday wrong hour
+        $this->assertFalse(isDue('0 9 * * 1', new DateTimeImmutable('2026-04-06 10:00:00')));
+        // Monday wrong minute
+        $this->assertFalse(isDue('0 9 * * 1', new DateTimeImmutable('2026-04-06 09:01:00')));
+    }
+
+    public function testWeeklySunday(): void
+    {
+        // 0 4 * * 0 — Sunday at 4am (content_inventory_purge schedule)
+        // 2026-04-05 is a Sunday (wait, need to verify)
+        // Actually 2026-04-05 is a Sunday, 2026-04-12 is a Sunday
+        $this->assertTrue(isDue('0 4 * * 0', new DateTimeImmutable('2026-04-05 04:00:00')));
+        $this->assertFalse(isDue('0 4 * * 0', new DateTimeImmutable('2026-04-06 04:00:00'))); // Monday
+        $this->assertFalse(isDue('0 4 * * 0', new DateTimeImmutable('2026-04-05 05:00:00'))); // Sunday wrong hour
+    }
+
+    public function testSpecificMinute(): void
+    {
+        $this->assertTrue(isDue('30 * * * *', new DateTimeImmutable('2026-04-07 10:30:00')));
+        $this->assertFalse(isDue('30 * * * *', new DateTimeImmutable('2026-04-07 10:31:00')));
+    }
+
+    public function testDayOfMonth(): void
+    {
+        // First of the month at midnight
+        $this->assertTrue(isDue('0 0 1 * *', new DateTimeImmutable('2026-04-01 00:00:00')));
+        $this->assertFalse(isDue('0 0 1 * *', new DateTimeImmutable('2026-04-02 00:00:00')));
+    }
+
+    public function testSpecificMonth(): void
+    {
+        // January 1st at midnight
+        $this->assertTrue(isDue('0 0 1 1 *', new DateTimeImmutable('2026-01-01 00:00:00')));
+        $this->assertFalse(isDue('0 0 1 1 *', new DateTimeImmutable('2026-02-01 00:00:00')));
+    }
+
+    // ── nextRunTime() tests ────────────────────────────────
+
+    public function testNextRunForEveryMinute(): void
+    {
+        $next = nextRunTime('* * * * *', new DateTimeImmutable('2026-04-07 10:30:00'));
+        $this->assertSame('2026-04-07 10:31', $next->format('Y-m-d H:i'));
+    }
+
+    public function testNextRunForHourly(): void
+    {
+        $next = nextRunTime('0 * * * *', new DateTimeImmutable('2026-04-07 10:30:00'));
+        $this->assertSame('2026-04-07 11:00', $next->format('Y-m-d H:i'));
+    }
+
+    public function testNextRunForDailyWhenPastToday(): void
+    {
+        $next = nextRunTime('0 6 * * *', new DateTimeImmutable('2026-04-07 10:00:00'));
+        $this->assertSame('2026-04-08 06:00', $next->format('Y-m-d H:i'));
+    }
+
+    public function testNextRunForDailyWhenBeforeToday(): void
+    {
+        $next = nextRunTime('0 6 * * *', new DateTimeImmutable('2026-04-07 05:00:00'));
+        $this->assertSame('2026-04-07 06:00', $next->format('Y-m-d H:i'));
+    }
+
+    public function testNextRunForWeeklyTask(): void
+    {
+        // From Tuesday, next Monday 9am
+        $next = nextRunTime('0 9 * * 1', new DateTimeImmutable('2026-04-07 10:00:00'));
+        $this->assertSame('2026-04-13 09:00', $next->format('Y-m-d H:i'));
+    }
+
+    // ── CRUD tests ─────────────────────────────────────────
+
+    public function testCreateTask(): void
+    {
+        $this->db->prepare("INSERT INTO scheduled_tasks (key, label, command, schedule, platform, sort_order) VALUES (?, ?, ?, ?, ?, ?)")
+            ->execute(['test_task', 'Test Task', 'tools/test.php', '0 12 * * *', 'any', 99]);
+
+        $task = $this->db->query("SELECT * FROM scheduled_tasks WHERE key = 'test_task'")->fetch();
+        $this->assertSame('Test Task', $task['label']);
+        $this->assertSame('tools/test.php', $task['command']);
+        $this->assertSame('0 12 * * *', $task['schedule']);
+        $this->assertSame(1, (int)$task['enabled']);
+    }
+
+    public function testCreateTaskDuplicateKeyFails(): void
+    {
+        $this->expectException(\PDOException::class);
+        $this->db->exec("INSERT INTO scheduled_tasks (key, label, command, schedule) VALUES ('email_queue', 'Duplicate', 'test.php', '* * * * *')");
+    }
+
+    public function testUpdateTask(): void
+    {
+        $this->db->prepare("UPDATE scheduled_tasks SET label = ?, schedule = ? WHERE key = ?")
+            ->execute(['Updated Label', '0 12 * * *', 'email_queue']);
+
+        $task = $this->db->query("SELECT * FROM scheduled_tasks WHERE key = 'email_queue'")->fetch();
+        $this->assertSame('Updated Label', $task['label']);
+        $this->assertSame('0 12 * * *', $task['schedule']);
+    }
+
+    public function testDeleteTask(): void
+    {
+        $this->db->exec("DELETE FROM scheduled_tasks WHERE key = 'email_queue'");
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks WHERE key = 'email_queue'")->fetchColumn();
+        $this->assertSame(0, $count);
+    }
+
+    public function testDeleteTaskReducesCount(): void
+    {
+        $before = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
+        $this->db->exec("DELETE FROM scheduled_tasks WHERE key = 'content_inventory_purge'");
+        $after = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
+        $this->assertSame($before - 1, $after);
+    }
+
+    public function testToggleEnabled(): void
+    {
+        $this->db->prepare("UPDATE scheduled_tasks SET enabled = 0 WHERE key = ?")->execute(['email_queue']);
+        $disabled = $this->db->query("SELECT enabled FROM scheduled_tasks WHERE key = 'email_queue'")->fetchColumn();
+        $this->assertSame(0, (int)$disabled);
+
+        $this->db->prepare("UPDATE scheduled_tasks SET enabled = 1 WHERE key = ?")->execute(['email_queue']);
+        $enabled = $this->db->query("SELECT enabled FROM scheduled_tasks WHERE key = 'email_queue'")->fetchColumn();
+        $this->assertSame(1, (int)$enabled);
+    }
+}

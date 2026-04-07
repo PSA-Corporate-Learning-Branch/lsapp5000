@@ -164,6 +164,7 @@ if [ $? -eq 0 ]; then
     php tools/migrate_onboarding_emails_v2.php
     php tools/migrate_partner_course_emails.php
     php tools/migrate_course_change_emails.php
+    php tools/migrate_scheduled_tasks.php
 
     echo "Adding GitHub issue tracking to change requests..."
     php tools/migrate_change_request_github.php

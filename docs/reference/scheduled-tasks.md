@@ -1,233 +1,251 @@
-# Scheduled Tasks Index
+# Scheduled Tasks
 
-Every CLI tool designed for automated execution via cron (Linux) or Windows Task Scheduler. All scripts live in the `tools/` directory, support `--dry-run` for previewing without side effects, and log to `storage/sync/logs/`.
+All background tasks are managed through a unified scheduler. One cron entry replaces individual crontab lines for each task. Schedules, enable/disable, and monitoring are controlled through the admin UI at **Settings > Scheduled Tasks**.
 
-## Quick Reference
+## Unified Scheduler
 
-| Schedule | Script | Purpose |
-|----------|--------|---------|
-| Every minute | `process_email_queue.php` | Send queued emails via CHES |
-| Every 5-15 min | `process-scheduled-campaigns.php` | Fire due newsletter campaigns |
-| Hourly | `newsletter-subscriber-audit.php` | Verify subscriber emails against PSA API |
-| Daily | `people-audit.php` | Reconcile people records against PSA API |
-| Every 6 hours | `github-docs-sync.php` | Mirror docs/ from GitHub into database |
-| Weekly (Mon 9am) | `unassigned-changes-reminder.php` | Email leadership about unassigned change requests |
-| Nightly | `content-folder-scan.php` | Scan production content folders into inventory DB |
-| Nightly | `content-inventory-trash.php` | Move approved deletions to trash staging folder |
-| Weekly | `content-inventory-purge.php` | Permanently delete files in trash 30+ days |
+The scheduler gateway runs every minute and checks which tasks are due based on their cron expressions in the `scheduled_tasks` database table.
+
+**Setup (one-time):**
+```
+* * * * * cd /path/to/lsapp5000 && php tools/run_scheduler.php >> storage/sync/logs/scheduler.log 2>&1
+```
+
+On Windows (Task Scheduler), set `php tools/run_scheduler.php` to run every minute with the working directory set to the project root.
+
+That single entry handles all 9 tasks. No other cron lines are needed.
+
+**Dry run:**
+```bash
+php tools/run_scheduler.php --dry-run
+```
+
+### How It Works
+
+1. The gateway acquires a global lock (`storage/scheduler/locks/scheduler.lock`) to prevent overlapping runs
+2. It queries `scheduled_tasks` for enabled tasks matching the current platform
+3. For each task due now, it acquires a per-task lock and runs the command as a subprocess
+4. Exit code, duration, and tail output are recorded in the database
+5. The next scheduled run time is computed and stored
+6. Lock files use `flock()` — automatically released if the process crashes
+
+### Admin UI
+
+**Settings > Scheduled Tasks** (`/settings/scheduler.php`, super-admin only):
+
+- View all tasks with schedule, platform, last run status, and next run time
+- Enable/disable tasks with a toggle
+- "Run Now" to execute a task immediately
+- Expand "Last output" to see the tail of the most recent run
+
+### Database Table
+
+```sql
+scheduled_tasks (
+    key TEXT PRIMARY KEY,       -- e.g. 'email_queue'
+    label TEXT NOT NULL,        -- Human-readable name
+    command TEXT NOT NULL,       -- Relative path from project root
+    schedule TEXT NOT NULL,      -- 5-field cron expression
+    platform TEXT DEFAULT 'any', -- 'any', 'linux', or 'windows'
+    enabled INTEGER DEFAULT 1,
+    last_run_at TEXT,
+    last_duration_seconds REAL,
+    last_exit_code INTEGER,
+    last_output TEXT,            -- Tail 4KB of stdout/stderr
+    next_run_at TEXT,
+    sort_order INTEGER DEFAULT 0
+)
+```
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `tools/run_scheduler.php` | Gateway script — the single cron entry point |
+| `includes/scheduler.php` | `isDue()` and `nextRunTime()` cron expression functions |
+| `settings/scheduler.php` | Admin UI for managing tasks |
+| `tools/migrate_scheduled_tasks.php` | Migration — creates table, seeds tasks, audit triggers |
 
 ---
 
-## Email Queue Processor
+## Task Reference
 
+### Quick Reference
+
+| Key | Schedule | Platform | Purpose |
+|-----|----------|----------|---------|
+| `email_queue` | `* * * * *` | Any | Send queued emails via CHES |
+| `scheduled_campaigns` | `*/15 * * * *` | Any | Fire due newsletter campaigns |
+| `subscriber_audit` | `0 * * * *` | Any | Verify subscriber emails against PSA API |
+| `people_audit` | `0 6 * * *` | Any | Reconcile people records against PSA API |
+| `github_docs_sync` | `0 */6 * * *` | Any | Mirror docs/ from GitHub into database |
+| `unassigned_reminder` | `0 9 * * 1` | Any | Email leadership about unassigned change requests |
+| `content_folder_scan` | `0 2 * * *` | Windows | Scan production content folders into inventory DB |
+| `content_inventory_trash` | `0 3 * * *` | Windows | Move approved deletions to trash staging folder |
+| `content_inventory_purge` | `0 4 * * 0` | Windows | Permanently delete files in trash 30+ days |
+
+---
+
+### Email Queue Processor
+
+**Key:** `email_queue`
 **Script:** `tools/process_email_queue.php`
-**Schedule:** Every minute
-**Platform:** Linux (cron)
+**Default schedule:** Every minute (`* * * * *`)
 
 Sends queued outbound emails via the CHES API, respecting the rate limit of 30 emails/minute. Retries failures up to `max_attempts` (default 3). Stops immediately on HTTP 429 responses.
 
-```
-* * * * * cd /path/to/lsapp5000 && php tools/process_email_queue.php >> storage/sync/logs/email-queue.log 2>&1
-```
-
-**Options:**
-- `--batch=N` — override batch size (default 30)
-- `--dry-run` — preview without sending
+**Options:** `--batch=N` (default 30), `--dry-run`
+**Database:** `course_management.db` (`email_queue` table)
 
 ---
 
-## Scheduled Campaign Processor
+### Scheduled Campaign Processor
 
+**Key:** `scheduled_campaigns`
 **Script:** `tools/process-scheduled-campaigns.php`
-**Schedule:** Every 5-15 minutes
-**Platform:** Linux (cron)
+**Default schedule:** Every 15 minutes (`*/15 * * * *`)
 
 Checks for newsletter campaigns with a `scheduled_for` datetime that has passed, queues the emails for delivery, then the email queue processor handles actual sending. For recurring campaigns (weekly, biweekly, monthly), automatically creates the next occurrence.
 
-```
-*/15 * * * * cd /path/to/lsapp5000 && php tools/process-scheduled-campaigns.php >> storage/sync/logs/scheduled-campaigns.log 2>&1
-```
-
-**Options:**
-- `--dry-run` — preview what would be processed without sending
-
+**Options:** `--dry-run`
 **Database:** `newsletters.db` (`email_campaigns` table)
 
 ---
 
-## Newsletter Subscriber Audit
+### Newsletter Subscriber Audit
 
+**Key:** `subscriber_audit`
 **Script:** `tools/newsletter-subscriber-audit.php`
-**Schedule:** Hourly
-**Platform:** Linux (cron)
+**Default schedule:** Hourly (`0 * * * *`)
 
 Verifies that newsletter subscriber email addresses belong to active government employees by querying the PSA demographic API. Only audits `@gov.bc.ca` addresses on type='newsletter' lists. Subscribers not found or with inactive EMPL_STATUS are automatically unsubscribed and flagged.
 
 At 15 emails/hour, a list of 5,000 subscribers is fully audited in ~14 days.
 
-```
-0 * * * * cd /path/to/lsapp5000 && php tools/newsletter-subscriber-audit.php >> storage/sync/logs/subscriber-audit.log 2>&1
-```
-
-**Options:**
-- `--batch=N` — emails per run (default 15)
-- `--delay=N` — seconds between API requests (default 0.3)
-- `--stale-days=N` — re-audit interval (default 30)
-- `--dry-run` — preview without changes
-
-**Database:** `newsletters.db` (`subscriptions` table: `last_audited_at`, `audit_flag`)
-
----
-
-## People Audit
-
-**Script:** `tools/people-audit.php`
-**Schedule:** Daily (e.g., 6am)
-**Platform:** Linux (cron)
-
-Reconciles people records against the PSA demographic API (`Datamart_ELM_peoplesoft_employee_demographic`). Updates name, email, title, phone, team assignment, and EMPL_STATUS. People with `contractor_org` set are skipped (not government employees). People not found are flagged `audit_flag = 'not_found'`; unexpected EMPL_STATUS values are flagged as `empl_status_<value>`.
-
-At 10 people/day, a team of 300 is fully audited every 30 days.
-
-```
-0 6 * * * cd /path/to/lsapp5000 && php tools/people-audit.php >> storage/sync/logs/people-audit.log 2>&1
-```
-
-**Options:**
-- `--batch=N` — people per run (default 10)
-- `--delay=N` — seconds between API requests (default 1.5)
-- `--stale-days=N` — re-audit interval (default 30)
-- `--dry-run` — preview without writing changes
-
+**Options:** `--batch=N` (default 15), `--delay=N` (default 0.3s), `--stale-days=N` (default 30), `--dry-run`
+**Database:** `newsletters.db` (`subscriptions` table)
 **Requires:** PSA demographic API credentials configured in Settings.
 
 ---
 
-## GitHub Documentation Sync
+### People Audit
 
+**Key:** `people_audit`
+**Script:** `tools/people-audit.php`
+**Default schedule:** Daily at 6am (`0 6 * * *`)
+
+Reconciles people records against the PSA demographic API. Updates name, email, title, phone, team assignment, and EMPL_STATUS. People with `contractor_org` set are skipped (not government employees). People not found are flagged `audit_flag = 'not_found'`; unexpected EMPL_STATUS values are flagged as `empl_status_<value>`.
+
+At 10 people/day, a team of 300 is fully audited every 30 days.
+
+**Options:** `--batch=N` (default 10), `--delay=N` (default 1.5s), `--stale-days=N` (default 30), `--dry-run`
+**Database:** `course_management.db` (`people` table)
+**Requires:** PSA demographic API credentials configured in Settings.
+
+---
+
+### GitHub Documentation Sync
+
+**Key:** `github_docs_sync`
 **Script:** `tools/github-docs-sync.php`
-**Schedule:** Every 6 hours
-**Platform:** Linux (cron)
+**Default schedule:** Every 6 hours (`0 */6 * * *`)
 
 Mirrors markdown files from the repository's `docs/` directory into the `github_docs` table via the GitHub API. Uses SHA-based change detection to skip unchanged files, upserts content, and rebuilds the FTS5 index for full-text search in the documentation hub.
 
-```
-0 */6 * * * cd /path/to/lsapp5000 && php tools/github-docs-sync.php >> storage/sync/logs/github-docs-sync.log 2>&1
-```
-
-**Options:**
-- `--force` — re-fetch all files regardless of SHA
-- `--delay=N` — seconds between API requests (default 0.5)
-- `--dry-run` — preview without writing changes
-
+**Options:** `--force` (re-fetch all), `--delay=N` (default 0.5s), `--dry-run`
+**Database:** `course_management.db` (`github_docs` table)
 **Requires:** GitHub API credentials configured in Settings.
 
 ---
 
-## Unassigned Change Request Reminder
+### Unassigned Change Request Reminder
 
+**Key:** `unassigned_reminder`
 **Script:** `tools/unassigned-changes-reminder.php`
-**Schedule:** Weekly (Monday 9am)
-**Platform:** Linux (cron)
+**Default schedule:** Monday at 9am (`0 9 * * 1`)
 
 Sends an email to leadership (superusers) listing all open course change requests that have no assignee. Supports the workflow where the Learning Support Team creates requests and leadership reviews the backlog weekly.
 
-```
-0 9 * * 1 cd /path/to/lsapp5000 && php tools/unassigned-changes-reminder.php >> storage/sync/logs/unassigned-reminder.log 2>&1
-```
-
-**Options:**
-- `--dry-run` — preview without sending
+**Options:** `--dry-run`
 
 ---
 
-## Content Folder Scanner
+### Content Folder Scanner
 
+**Key:** `content_folder_scan`
 **Script:** `tools/content-folder-scan.php`
-**Schedule:** Nightly
-**Platform:** Windows (Task Scheduler)
+**Default schedule:** Nightly at 2am (`0 2 * * *`)
+**Platform:** Windows only
 
 Scans the production `/Learning` folder (48GB, 260,000+ files) on the KEPLER Windows server and stores file metadata in the content inventory database. Supports incremental (default) and full re-scan modes. Skips files already in the deletion pipeline. Rebuilds summary tables after each run.
 
-```
-php C:\path\to\lsapp5000\tools\content-folder-scan.php >> C:\path\to\storage\sync\logs\content-scan.log 2>&1
-```
-
-**Options:**
-- `--source=learning|public` — which content folder to scan (default `learning`)
-- `--full` — full re-scan instead of incremental
-- `--scan-root=PATH` — override the scan root directory
-- `--batch=N` — commit every N files (default 1000)
-- `--delay=N` — milliseconds between batches (default 50)
-- `--dry-run` — preview without changes
-
+**Options:** `--source=learning|public`, `--full`, `--scan-root=PATH`, `--batch=N` (default 1000), `--delay=N` (ms, default 50), `--dry-run`
 **Database:** `content_inventory.db`
 
 ---
 
-## Content Inventory Trash Mover
+### Content Inventory Trash Mover
 
+**Key:** `content_inventory_trash`
 **Script:** `tools/content-inventory-trash.php`
-**Schedule:** Nightly (after scanner)
-**Platform:** Windows (Task Scheduler)
+**Default schedule:** Nightly at 3am (`0 3 * * *`)
+**Platform:** Windows only
 
-Processes approved items from the deletion queue by moving files from production content folders to a dated trash staging folder (`_trash/YYYY-MM-DD/...`), preserving directory structure for potential restore. Handles same-volume `rename()` with cross-volume `copy()`+`unlink()` fallback.
+Processes approved items from the deletion queue by moving files from production content folders to a dated trash staging folder (`_trash/YYYY-MM-DD/...`), preserving directory structure for potential restore.
 
-```
-php C:\path\to\lsapp5000\tools\content-inventory-trash.php >> C:\path\to\storage\sync\logs\content-trash.log 2>&1
-```
-
-**Options:**
-- `--batch=N` — limit to N items per run
-- `--dry-run` — preview without moving files
-
+**Options:** `--batch=N`, `--dry-run`
 **Database:** `content_inventory.db` (`deletion_queue` table)
 
 ---
 
-## Content Inventory Purge
+### Content Inventory Purge
 
+**Key:** `content_inventory_purge`
 **Script:** `tools/content-inventory-purge.php`
-**Schedule:** Weekly
-**Platform:** Windows (Task Scheduler)
+**Default schedule:** Sunday at 4am (`0 4 * * 0`)
+**Platform:** Windows only
 
 Permanently deletes files that have been in the trash staging folder for N days (default 30) and removes their records from the database. Cleans up empty directories left behind.
 
-```
-php C:\path\to\lsapp5000\tools\content-inventory-purge.php >> C:\path\to\storage\sync\logs\content-purge.log 2>&1
-```
-
-**Options:**
-- `--days=N` — retention period in days (default 30)
-- `--dry-run` — preview without deleting
-
+**Options:** `--days=N` (default 30), `--dry-run`
 **Database:** `content_inventory.db` (`deletion_queue` table)
 
 ---
 
-## Environment Notes
+## Adding a New Task
 
-### Linux (cron)
+1. Create the CLI tool in `tools/` following the existing pattern (`enforceCliOnly()`, `--dry-run` support, output to stdout)
+2. Add a row to the `scheduled_tasks` table (via migration or admin UI)
+3. Add the seed to `database/schema.sql` and `tests/setup.sql`
+4. Update the test in `tests/Unit/ScheduledTasksTest.php` (seed count assertion)
+5. The scheduler picks it up automatically on the next run
 
-All Linux cron jobs use the pattern:
-```
-SCHEDULE cd /path/to/lsapp5000 && php tools/SCRIPT.php >> storage/sync/logs/LOGFILE.log 2>&1
-```
+## Monitoring
 
-The `STORAGE_DIR` environment variable can be set if the storage directory is outside the project root.
+The admin UI at **Settings > Scheduled Tasks** shows last run status, duration, and exit code for each task. For deeper inspection:
 
-### Windows (Task Scheduler)
+- **Scheduler log:** `storage/sync/logs/scheduler.log` — one line per task per run
+- **Per-task logs:** `storage/sync/logs/{task_key}.log` — full output of each run
+- **Last output:** Viewable in the admin UI (expandable per task, stores last 4KB)
 
-Content inventory tools run on the KEPLER Windows server where the production content folders are accessible. Use Windows Task Scheduler with:
-- **Program:** `php`
-- **Arguments:** `C:\path\to\lsapp5000\tools\SCRIPT.php`
-- **Start in:** `C:\path\to\lsapp5000`
-
-### Monitoring
-
-All scripts write timestamped output to their log files. Errors are written to stderr (captured by `2>&1`). Scripts exit with code 0 on success, non-zero on failure.
-
-To verify a script is running on schedule, check the log file modification time or tail the last few lines:
+To verify the scheduler is running:
 ```bash
-tail -20 storage/sync/logs/people-audit.log
+tail -20 storage/sync/logs/scheduler.log
 ```
+
+## Cron Expression Reference
+
+The scheduler supports standard 5-field cron expressions: `minute hour day-of-month month day-of-week`
+
+| Expression | Meaning |
+|------------|---------|
+| `* * * * *` | Every minute |
+| `*/15 * * * *` | Every 15 minutes |
+| `0 * * * *` | Hourly (at minute 0) |
+| `0 6 * * *` | Daily at 6:00 |
+| `0 */6 * * *` | Every 6 hours |
+| `0 9 * * 1` | Monday at 9:00 |
+| `0 4 * * 0` | Sunday at 4:00 |
+| `0 0 1 * *` | First of the month at midnight |
+
+Supported syntax: `*` (any), `N` (exact value), `*/N` (step/interval).

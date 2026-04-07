@@ -593,6 +593,35 @@ CREATE INDEX IF NOT EXISTS idx_email_log_status ON email_log(status);
 CREATE INDEX IF NOT EXISTS idx_email_log_sent_at ON email_log(sent_at);
 CREATE INDEX IF NOT EXISTS idx_email_log_template ON email_log(template_id);
 
+-- Scheduled tasks
+CREATE TABLE IF NOT EXISTS scheduled_tasks (
+    key TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    command TEXT NOT NULL,
+    schedule TEXT NOT NULL,
+    platform TEXT DEFAULT 'any' CHECK(platform IN ('any', 'linux', 'windows')),
+    enabled INTEGER DEFAULT 1,
+    last_run_at TEXT,
+    last_duration_seconds REAL,
+    last_exit_code INTEGER,
+    last_output TEXT,
+    next_run_at TEXT,
+    sort_order INTEGER DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_enabled ON scheduled_tasks(enabled);
+
+INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, sort_order) VALUES
+    ('email_queue',              'Process Email Queue',           'tools/process_email_queue.php --batch=30',    '* * * * *',    'any',     1),
+    ('scheduled_campaigns',      'Process Scheduled Campaigns',   'tools/process-scheduled-campaigns.php',       '*/15 * * * *', 'any',     2),
+    ('subscriber_audit',         'Newsletter Subscriber Audit',   'tools/newsletter-subscriber-audit.php',       '0 * * * *',    'any',     3),
+    ('people_audit',             'People Audit',                  'tools/people-audit.php',                      '0 6 * * *',    'any',     4),
+    ('github_docs_sync',         'GitHub Docs Sync',              'tools/github-docs-sync.php',                  '0 */6 * * *',  'any',     5),
+    ('unassigned_reminder',      'Unassigned Changes Reminder',   'tools/unassigned-changes-reminder.php',       '0 9 * * 1',   'any',     6),
+    ('content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '0 2 * * *',   'windows', 7),
+    ('content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 8),
+    ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 9);
+
 -- Seed default email templates
 INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
 ('partner-request-team-notify', 'partner.requested', 'Partner Request — Team Notification', 'Notifies superusers when a new partner request is submitted.', 'New Learning Partner Request: {{partner_name}}', '', '', 'superusers', 'Corporate.Learning.NoReply@gov.bc.ca'),

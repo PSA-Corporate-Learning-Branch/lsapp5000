@@ -38,6 +38,9 @@ $base = APP_BASE_PATH;
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/github.php">GitHub</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>
+                    </li>
                 </ul>
             </div>
 
@@ -129,6 +132,32 @@ $base = APP_BASE_PATH;
                             <div class="card-footer">
                                 <a href="<?= $base ?>/settings/github.php" class="btn btn-sm btn-outline-primary">
                                     Configure
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Scheduled Tasks Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-clock-history"></i> Scheduled Tasks</h2>
+                                <p class="card-text text-body-secondary">
+                                    Automated background tasks running on a schedule.
+                                </p>
+                                <div class="mb-3">
+                                    <?php
+                                    $taskCount = $db->query("SELECT COUNT(*) FROM scheduled_tasks WHERE enabled = 1")->fetchColumn();
+                                    $failedCount = $db->query("SELECT COUNT(*) FROM scheduled_tasks WHERE enabled = 1 AND last_exit_code > 0")->fetchColumn();
+                                    ?>
+                                    <span class="badge bg-success"><?= $taskCount ?> active</span>
+                                    <?php if ($failedCount > 0) : ?>
+                                        <span class="badge bg-danger"><?= $failedCount ?> failed</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/scheduler.php" class="btn btn-sm btn-outline-primary">
+                                    Manage
                                 </a>
                             </div>
                         </div>
