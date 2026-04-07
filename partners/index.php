@@ -255,6 +255,8 @@ if ($isAdmin) {
         FROM courses c
         JOIN partners p ON c.LearningHubPartner = p.id
         WHERE c.Status IN ('Request', 'Requested')
+          AND c.Platform != 'PSA Learning System'
+          AND p.name != 'PSA Corporate Learning Branch'
         ORDER BY c.Requested DESC
     ");
     $pendingCourses = $courseStmt->fetchAll(PDO::FETCH_ASSOC);

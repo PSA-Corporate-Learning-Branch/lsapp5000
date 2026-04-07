@@ -34,6 +34,14 @@ $userPartners = hubGetUserPartners();
 // Use the shared DB connection (registers audit_actor/audit_ip for triggers)
 require_once __DIR__ . '/../../includes/db_connection.php';
 
+// Check if current user exists in the people table (LSApp user)
+$isLsappUser = false;
+if ($currentUser) {
+    $pStmt = $db->prepare("SELECT 1 FROM people WHERE IDIR = ? LIMIT 1");
+    $pStmt->execute([$currentUser]);
+    $isLsappUser = (bool)$pStmt->fetchColumn();
+}
+
 $platforms = $db->query("SELECT id, name FROM platforms ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $deliveryMethods = $db->query("SELECT DISTINCT Method FROM courses WHERE Method IS NOT NULL AND Method != '' ORDER BY Method")->fetchAll(PDO::FETCH_COLUMN);
 $topics = $db->query("SELECT DISTINCT Topics FROM courses WHERE Topics IS NOT NULL AND Topics != '' ORDER BY Topics")->fetchAll(PDO::FETCH_COLUMN);
@@ -242,12 +250,19 @@ if ($editCourseId && !$accessDenied) {
 }
 
 // Separate drafts from the rest, then group the rest by platform
+$showInactive = isset($_GET['show_inactive']);
 $draftCourses = [];
 $nonDraftCourses = [];
+$inactiveCount = 0;
 foreach ($coursesByStatus as $courses) {
     foreach ($courses as $c) {
         if (in_array($c['Status'], ['Draft', 'Request', 'Requested'])) {
             $draftCourses[] = $c;
+        } elseif ($c['Status'] === 'Inactive') {
+            $inactiveCount++;
+            if ($showInactive) {
+                $nonDraftCourses[] = $c;
+            }
         } else {
             $nonDraftCourses[] = $c;
         }
@@ -457,7 +472,7 @@ include __DIR__ . '/../includes/header.php';
                                         <div class="mb-3">
                                             <label for="newCourseDescription" class="form-label fw-semibold">Course Description <span class="text-danger">*</span></label>
                                             <p class="text-body-secondary small mb-2">Use <a href="https://www.markdownguide.org/" target="_blank" rel="noopener">Markdown</a> formatting for rich text.</p>
-                                            <textarea class="form-control" id="newCourseDescription" name="CourseDescription" rows="6" required></textarea>
+                                            <textarea class="form-control" id="newCourseDescription" name="CourseDescription" rows="6" data-easymde></textarea>
                                         </div>
 
                                         <div class="row">
@@ -580,7 +595,7 @@ include __DIR__ . '/../includes/header.php';
                                             <label for="CourseDescription" class="form-label fw-semibold">Course Description</label>
                                             <p class="text-body-secondary small mb-2">Use <a href="https://www.markdownguide.org/" target="_blank" rel="noopener">Markdown</a> formatting for rich text.</p>
                                             <textarea class="form-control" id="CourseDescription" name="CourseDescription"
-                                                      rows="6" required><?= htmlspecialchars($editCourse['CourseDescription'] ?? '') ?></textarea>
+                                                      rows="6" data-easymde><?= htmlspecialchars($editCourse['CourseDescription'] ?? '') ?></textarea>
                                         </div>
 
                                         <div class="row">
@@ -663,16 +678,16 @@ include __DIR__ . '/../includes/header.php';
                                         <div class="d-flex gap-2">
                                             <button type="submit" class="btn btn-primary">Update Course</button>
                                             <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="btn btn-outline-secondary">Cancel</a>
-                                            <?php if ($editCourse['Status'] === 'Draft') : ?>
-                                                <form method="post" action="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="ms-auto">
-                                                    <?= hubCSRFField() ?>
-                                                    <input type="hidden" name="action" value="delete">
-                                                    <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['CourseID']) ?>">
-                                                    <button type="submit" class="btn btn-outline-danger">Delete Draft</button>
-                                                </form>
-                                            <?php endif; ?>
                                         </div>
                                     </form>
+                                    <?php if ($editCourse['Status'] === 'Draft') : ?>
+                                        <form method="post" action="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="mt-3 text-end">
+                                            <?= hubCSRFField() ?>
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['CourseID']) ?>">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Delete Draft</button>
+                                        </form>
+                                    <?php endif; ?>
                                 </div>
                             </div>
 
@@ -690,7 +705,7 @@ include __DIR__ . '/../includes/header.php';
                                                 <colgroup>
                                                     <col>
                                                     <col style="width: 120px;">
-                                                    <col style="width: 140px;">
+                                                    <col style="width: 180px;">
                                                 </colgroup>
                                                 <thead class="table-dark-subtle">
                                                     <tr>
@@ -711,8 +726,14 @@ include __DIR__ . '/../includes/header.php';
                                                             <td><?= htmlspecialchars($course['CourseName']) ?></td>
                                                             <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['Status']) ?></span></td>
                                                             <td>
-                                                                <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['CourseID']) ?>"
-                                                                   class="btn btn-sm btn-outline-primary">Edit</a>
+                                                                <div class="d-flex gap-1">
+                                                                    <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['CourseID']) ?>"
+                                                                       class="btn btn-sm btn-outline-primary">Edit</a>
+                                                                    <?php if ($isLsappUser) : ?>
+                                                                        <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"
+                                                                           class="btn btn-sm btn-outline-secondary">LSApp</a>
+                                                                    <?php endif; ?>
+                                                                </div>
                                                             </td>
                                                         </tr>
                                                     <?php endforeach; ?>
@@ -720,6 +741,20 @@ include __DIR__ . '/../includes/header.php';
                                             </table>
                                         </div>
                                     </div>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($inactiveCount > 0) : ?>
+                                <div class="mb-3 text-end">
+                                    <?php if ($showInactive) : ?>
+                                        <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="form-check-label text-body-secondary small text-decoration-none">
+                                            <input type="checkbox" class="form-check-input" checked disabled> Show <?= $inactiveCount ?> inactive course<?= $inactiveCount !== 1 ? 's' : '' ?>
+                                        </a>
+                                    <?php else : ?>
+                                        <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&show_inactive" class="form-check-label text-body-secondary small text-decoration-none">
+                                            <input type="checkbox" class="form-check-input" disabled> Show <?= $inactiveCount ?> inactive course<?= $inactiveCount !== 1 ? 's' : '' ?>
+                                        </a>
+                                    <?php endif; ?>
                                 </div>
                             <?php endif; ?>
 
@@ -743,7 +778,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <colgroup>
                                                         <col>
                                                         <col style="width: 120px;">
-                                                        <col style="width: 140px;">
+                                                        <col style="width: 180px;">
                                                     </colgroup>
                                                     <thead class="table-dark-subtle">
                                                         <tr>
@@ -753,14 +788,32 @@ include __DIR__ . '/../includes/header.php';
                                                         </tr>
                                                     </thead>
                                                     <tbody>
-                                                        <?php foreach ($courses as $course) : ?>
+                                                        <?php
+                                                        $courseCount = count($courses);
+                                                        $limit = 5;
+                                                        foreach ($courses as $i => $course) : ?>
                                                             <?php
                                                             $statusBadge = match ($course['Status']) {
                                                                 'Draft' => 'bg-secondary-subtle text-body-emphasis',
                                                                 'Request', 'Requested' => 'bg-warning-subtle text-warning-emphasis',
                                                                 'Active' => 'bg-success-subtle text-success-emphasis',
                                                                 default => 'bg-secondary-subtle text-body-emphasis',
-                                                            }; ?>
+                                                            };
+                                                            if ($i === $limit && $courseCount > $limit) : ?>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <details>
+                                                    <summary class="px-3 py-2 text-body-secondary small"><?= $courseCount - $limit ?> more course<?= ($courseCount - $limit) !== 1 ? 's' : '' ?></summary>
+                                                    <div class="table-responsive">
+                                                        <table class="table table-hover mb-0">
+                                                            <colgroup>
+                                                                <col>
+                                                                <col style="width: 120px;">
+                                                                <col style="width: 180px;">
+                                                            </colgroup>
+                                                            <tbody>
+                                                            <?php endif; ?>
                                                             <tr>
                                                                 <td>
                                                                     <?php if ($course['Status'] === 'Active' && !empty($course['CourseNameSlug'])) : ?>
@@ -776,22 +829,31 @@ include __DIR__ . '/../includes/header.php';
                                                                 </td>
                                                                 <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['Status']) ?></span></td>
                                                                 <td>
-                                                                    <?php if ($course['Platform'] === 'PSA Learning System') : ?>
-                                                                        <?php if (!empty($course['ELMCourseID'])) : ?>
-                                                                            <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Edit in ELM</a>
+                                                                    <div class="d-flex gap-1">
+                                                                        <?php if ($course['Platform'] === 'PSA Learning System') : ?>
+                                                                            <?php if (!empty($course['ELMCourseID'])) : ?>
+                                                                                <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Edit in ELM</a>
+                                                                            <?php else : ?>
+                                                                                <span class="text-body-secondary small">Managed in ELM</span>
+                                                                            <?php endif; ?>
                                                                         <?php else : ?>
-                                                                            <span class="text-body-secondary small">Managed in ELM</span>
+                                                                            <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['CourseID']) ?>"
+                                                                               class="btn btn-sm btn-outline-primary">Edit</a>
                                                                         <?php endif; ?>
-                                                                    <?php else : ?>
-                                                                        <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['CourseID']) ?>"
-                                                                           class="btn btn-sm btn-outline-primary">Edit</a>
-                                                                    <?php endif; ?>
+                                                                        <?php if ($isLsappUser) : ?>
+                                                                            <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"
+                                                                               class="btn btn-sm btn-outline-secondary">LSApp</a>
+                                                                        <?php endif; ?>
+                                                                    </div>
                                                                 </td>
                                                             </tr>
                                                         <?php endforeach; ?>
                                                     </tbody>
                                                 </table>
                                             </div>
+                                            <?php if ($courseCount > $limit) : ?>
+                                                </details>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 <?php endforeach; ?>
@@ -804,4 +866,5 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php include __DIR__ . '/../../includes/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
