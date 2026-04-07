@@ -34,9 +34,12 @@ php tools/run_scheduler.php --dry-run
 **Settings > Scheduled Tasks** (`/settings/scheduler.php`, super-admin only):
 
 - View all tasks with schedule, platform, last run status, and next run time
-- Enable/disable tasks with a toggle
-- "Run Now" to execute a task immediately
-- Expand "Last output" to see the tail of the most recent run
+- **Create** new tasks (key, label, command, schedule, platform)
+- **Edit** any task's label, command, schedule, or platform
+- **Delete** tasks that are no longer needed
+- **Enable/disable** tasks with a toggle
+- **Run Now** fires a task in the background via `tools/run_task.php`, which executes the command and records exit code, duration, and output to the database. Refresh the page to see results.
+- Expand "Last output" to see the tail (4KB) of the most recent run
 
 ### Database Table
 
@@ -62,8 +65,10 @@ scheduled_tasks (
 | File | Purpose |
 |------|---------|
 | `tools/run_scheduler.php` | Gateway script — the single cron entry point |
+| `tools/run_task.php` | Run a single task by key and record results to DB |
+| `tools/dev_scheduler.php` | Development loop — runs the scheduler every 60s in the foreground |
 | `includes/scheduler.php` | `isDue()` and `nextRunTime()` cron expression functions |
-| `settings/scheduler.php` | Admin UI for managing tasks |
+| `settings/scheduler.php` | Admin UI — CRUD, enable/disable, Run Now |
 | `tools/migrate_scheduled_tasks.php` | Migration — creates table, seeds tasks, audit triggers |
 
 ---
@@ -236,6 +241,29 @@ If the task should exist on every new deployment:
 ### Editing and deleting tasks
 
 All tasks — seeded or manually created — can be edited and deleted through the admin UI. Click **Edit** on any task row to change its label, command, schedule, or platform. The **Delete** button is on the edit form.
+
+### Running a task manually
+
+From the admin UI, click **Run Now** on any task. The task runs in the background and records its results to the database — refresh the page to see the outcome.
+
+From the command line:
+```bash
+php tools/run_task.php email_queue
+php tools/run_task.php github_docs_sync
+```
+
+This runs the task synchronously, writes output to the per-task log file, and updates `last_run_at`, `last_exit_code`, `last_duration_seconds`, and `last_output` in the database.
+
+## Development
+
+During local development, start the scheduler loop in a second terminal alongside the PHP dev server:
+
+```
+Terminal 1: php -S localhost:8383 dev_router.php
+Terminal 2: php tools/dev_scheduler.php
+```
+
+`dev_scheduler.php` runs the gateway every 60 seconds in the foreground, printing output to the terminal. Ctrl+C to stop.
 
 ## Monitoring
 

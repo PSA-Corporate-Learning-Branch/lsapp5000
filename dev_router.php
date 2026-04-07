@@ -8,6 +8,9 @@
  * Usage:
  *   php -S localhost:8383 dev_router.php
  *
+ * To run scheduled tasks locally, start the dev scheduler in a second terminal:
+ *   php tools/dev_scheduler.php
+ *
  * You can set the user via:
  * - Environment variable: DEV_USER="IDIR\\ahaggett" php -S localhost:8383 dev_router.php
  * - Or modify the default user below

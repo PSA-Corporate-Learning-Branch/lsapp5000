@@ -1,0 +1,107 @@
+<?php
+
+require_once __DIR__ . '/../includes/runtime_guard.php';
+enforceCliOnly();
+
+/**
+ * Run a single scheduled task by key and record the result.
+ *
+ * Used by the admin UI "Run Now" button to execute a task in the
+ * background while still capturing exit code, duration, and output
+ * back to the scheduled_tasks table.
+ *
+ * Usage:
+ *   php tools/run_task.php email_queue
+ *   php tools/run_task.php github_docs_sync
+ */
+
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/scheduler.php';
+
+$taskKey = $argv[1] ?? '';
+if (!$taskKey) {
+    echo "Usage: php tools/run_task.php <task_key>\n";
+    exit(1);
+}
+
+$db = new PDO('sqlite:' . DATABASE_PATH);
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+
+$db->sqliteCreateFunction('audit_actor', fn () => 'run_task', 0);
+$db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
+$db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
+    if ($oldJson === null || $newJson === null) {
+        return null;
+    }
+    $old = json_decode($oldJson, true) ?? [];
+    $new = json_decode($newJson, true) ?? [];
+    $diff = [];
+    foreach ($old as $key => $val) {
+        $newVal = $new[$key] ?? null;
+        if ((string)($val ?? '') !== (string)($newVal ?? '')) {
+            $diff[$key] = ['old' => $val, 'new' => $newVal];
+        }
+    }
+    foreach ($new as $key => $val) {
+        if (!array_key_exists($key, $old)) {
+            $diff[$key] = ['old' => null, 'new' => $val];
+        }
+    }
+    return $diff ? json_encode($diff) : null;
+}, 2);
+
+$stmt = $db->prepare("SELECT * FROM scheduled_tasks WHERE key = ?");
+$stmt->execute([$taskKey]);
+$task = $stmt->fetch();
+
+if (!$task) {
+    echo "Task not found: $taskKey\n";
+    exit(1);
+}
+
+$projectRoot = dirname(__DIR__) . '/';
+$command = PHP_BINARY . ' ' . $projectRoot . $task['command'];
+$now = new DateTimeImmutable();
+
+echo "Running: {$task['label']} ({$task['command']})\n";
+
+$startTime = microtime(true);
+
+$descriptors = [
+    0 => ['pipe', 'r'],
+    1 => ['pipe', 'w'],
+    2 => ['pipe', 'w'],
+];
+
+$process = proc_open($command, $descriptors, $pipes, $projectRoot);
+if (!is_resource($process)) {
+    echo "Failed to start process.\n";
+    exit(1);
+}
+
+fclose($pipes[0]);
+$stdout = stream_get_contents($pipes[1]);
+$stderr = stream_get_contents($pipes[2]);
+fclose($pipes[1]);
+fclose($pipes[2]);
+
+$exitCode = proc_close($process);
+$duration = round(microtime(true) - $startTime, 2);
+
+$output = trim($stdout . ($stderr ? "\n--- STDERR ---\n" . $stderr : ''));
+$lastOutput = mb_strlen($output) > 4096 ? '...' . mb_substr($output, -4093) : $output;
+
+// Append to per-task log file
+$logFile = STORAGE_DIR . 'sync/logs/' . $task['key'] . '.log';
+if ($output) {
+    file_put_contents($logFile, "--- " . $now->format('Y-m-d H:i:s') . " (manual) ---\n" . $output . "\n\n", FILE_APPEND);
+}
+
+// Update task record
+$nextRun = nextRunTime($task['schedule'], $now);
+$db->prepare("UPDATE scheduled_tasks SET last_run_at = ?, last_duration_seconds = ?, last_exit_code = ?, last_output = ?, next_run_at = ? WHERE key = ?")
+    ->execute([$now->format('Y-m-d H:i:s'), $duration, $exitCode, $lastOutput, $nextRun->format('Y-m-d H:i:s'), $taskKey]);
+
+echo "Complete: exit=$exitCode ({$duration}s)\n";
+exit($exitCode);

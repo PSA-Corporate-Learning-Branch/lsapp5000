@@ -35,6 +35,9 @@ STORAGE_DIR=/var/www/data/lsapp/ ./scripts/setup.sh
 # Start PHP development server (via dev router)
 php -S localhost:8383 dev_router.php
 
+# In a second terminal, start the task scheduler loop
+php tools/dev_scheduler.php
+
 # Override the authenticated user (defaults to IDIR\ahaggett)
 DEV_USER="IDIR\otheruser" php -S localhost:8383 dev_router.php
 

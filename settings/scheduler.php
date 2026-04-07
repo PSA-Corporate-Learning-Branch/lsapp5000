@@ -32,39 +32,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($task) {
             $projectRoot = dirname(__DIR__) . '/';
-            $command = PHP_BINARY . ' ' . $projectRoot . $task['command'];
-            $startTime = microtime(true);
+            $runTaskScript = $projectRoot . 'tools/run_task.php';
+            $command = PHP_BINARY . ' ' . escapeshellarg($runTaskScript) . ' ' . escapeshellarg($taskKey);
 
-            $descriptors = [
-                0 => ['pipe', 'r'],
-                1 => ['pipe', 'w'],
-                2 => ['pipe', 'w'],
-            ];
-
-            $process = proc_open($command, $descriptors, $pipes, $projectRoot);
-            if (is_resource($process)) {
-                fclose($pipes[0]);
-                $stdout = stream_get_contents($pipes[1]);
-                $stderr = stream_get_contents($pipes[2]);
-                fclose($pipes[1]);
-                fclose($pipes[2]);
-                $exitCode = proc_close($process);
-                $duration = round(microtime(true) - $startTime, 2);
-
-                $output = trim($stdout . ($stderr ? "\n--- STDERR ---\n" . $stderr : ''));
-                $lastOutput = mb_strlen($output) > 4096 ? '...' . mb_substr($output, -4093) : $output;
-
-                $now = new DateTimeImmutable();
-                $nextRun = nextRunTime($task['schedule'], $now);
-                $db->prepare("UPDATE scheduled_tasks SET last_run_at = ?, last_duration_seconds = ?, last_exit_code = ?, last_output = ?, next_run_at = ? WHERE key = ?")
-                    ->execute([$now->format('Y-m-d H:i:s'), $duration, $exitCode, $lastOutput, $nextRun->format('Y-m-d H:i:s'), $taskKey]);
-
-                $message = "Ran {$task['label']}: exit code $exitCode ({$duration}s)";
-                $messageType = $exitCode === 0 ? 'success' : 'danger';
+            // Fire in background via run_task.php which updates the DB after completion
+            if (PHP_OS_FAMILY === 'Windows') {
+                $bgCommand = "start /B $command > NUL 2>&1";
             } else {
-                $message = "Failed to start: {$task['label']}";
-                $messageType = 'danger';
+                $bgCommand = "$command > /dev/null 2>&1 &";
             }
+            exec($bgCommand);
+
+            $message = "Started: {$task['label']}. Refresh this page to see results.";
+            $messageType = 'info';
         }
     } elseif ($action === 'create') {
         $newKey = trim($_POST['key'] ?? '');
