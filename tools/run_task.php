@@ -18,8 +18,6 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/scheduler.php';
 
-date_default_timezone_set('America/Vancouver');
-
 $taskKey = $argv[1] ?? '';
 if (!$taskKey) {
     echo "Usage: php tools/run_task.php <task_key>\n";

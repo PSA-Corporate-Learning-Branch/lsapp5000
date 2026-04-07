@@ -14,7 +14,7 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/config.php';
 
 // Set Pacific timezone for all date/time operations
-date_default_timezone_set('America/Vancouver');
+// Timezone set in config.php
 
 // Ensure sync directory exists
 ensureDirectoryExists(SYNC_DIR);

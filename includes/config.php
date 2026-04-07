@@ -17,6 +17,9 @@
  * define('STORAGE_DIR', 'D:\\inetpub\\data\\lsapp\\');
  */
 
+// Application timezone — used for all date/time operations and logging
+date_default_timezone_set('America/Vancouver');
+
 /**
  * Normalize a file path to use the correct directory separator for the current OS.
  * Ensures consistent path handling across Windows and Unix systems.

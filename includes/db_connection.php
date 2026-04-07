@@ -19,7 +19,7 @@ if (file_exists($containerAuth)) {
 }
 
 // Set Pacific timezone for all date/time operations
-date_default_timezone_set('America/Vancouver');
+// Timezone set in config.php
 
 $dbFile = (defined('TEST_MODE') && TEST_MODE && defined('TEST_DB_PATH'))
     ? TEST_DB_PATH
