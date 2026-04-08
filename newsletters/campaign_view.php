@@ -8,6 +8,7 @@
  */
 
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/newsletter_db.php';
 
 requireAuth();
@@ -41,6 +42,74 @@ $campaign = $stmt->fetch();
 if (!$campaign) {
     header('Location: ' . $base . '/newsletters/');
     exit;
+}
+
+$isScheduled = $campaign['processing_status'] === 'scheduled';
+
+// Handle POST actions for scheduled campaigns
+$message = '';
+$messageType = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isScheduled) {
+    requireCSRFToken();
+    $action = $_POST['action'] ?? '';
+
+    try {
+        if ($action === 'update_schedule') {
+            $newSubject = sanitizeText($_POST['subject'] ?? '');
+            $newScheduledFor = trim($_POST['scheduled_for'] ?? '');
+            $newFrequency = trim($_POST['schedule_frequency'] ?? '') ?: null;
+            $newDay = isset($_POST['schedule_day']) && $_POST['schedule_day'] !== ''
+                ? (int) $_POST['schedule_day'] : null;
+            $newTime = trim($_POST['schedule_time'] ?? '08:00');
+
+            if (empty($newSubject)) {
+                throw new Exception('Subject is required.');
+            }
+            if (empty($newScheduledFor)) {
+                throw new Exception('Scheduled date/time is required.');
+            }
+
+            $newScheduledFor = date(
+                'Y-m-d H:i:s',
+                strtotime($newScheduledFor)
+            );
+
+            $nlDb->prepare(
+                "UPDATE email_campaigns
+                 SET subject = ?, scheduled_for = ?,
+                     schedule_frequency = ?,
+                     schedule_day = ?, schedule_time = ?
+                 WHERE id = ? AND processing_status = 'scheduled'"
+            )->execute([
+                $newSubject, $newScheduledFor,
+                $newFrequency, $newDay, $newTime,
+                $campaignId,
+            ]);
+
+            $message = 'Schedule updated.';
+            $messageType = 'success';
+
+            // Refresh campaign data
+            $stmt->execute([$campaignId]);
+            $campaign = $stmt->fetch();
+        } elseif ($action === 'cancel') {
+            $nlDb->prepare(
+                "UPDATE email_campaigns
+                 SET processing_status = 'cancelled'
+                 WHERE id = ? AND processing_status = 'scheduled'"
+            )->execute([$campaignId]);
+
+            $message = 'Scheduled campaign cancelled.';
+            $messageType = 'success';
+
+            $stmt->execute([$campaignId]);
+            $campaign = $stmt->fetch();
+            $isScheduled = false;
+        }
+    } catch (Exception $e) {
+        $message = $e->getMessage();
+        $messageType = 'danger';
+    }
 }
 
 // Progress calculation
@@ -98,6 +167,7 @@ $statusBg = match ($campaign['processing_status']) {
     'processing' => 'info',
     'pending' => 'secondary',
     'paused' => 'warning',
+    'scheduled' => 'info',
     'failed', 'cancelled' => 'danger',
     default => 'secondary',
 };
@@ -125,7 +195,14 @@ include __DIR__ . '/../includes/header.php';
                         <h1 class="mb-1"><?= htmlspecialchars($campaign['subject']) ?></h1>
                         <p class="text-body-secondary mb-0">
                             <?= htmlspecialchars($campaign['newsletter_name'] ?? '') ?>
-                            &middot; <?= $campaign['sent_at'] ? date('M j, Y g:i A', strtotime($campaign['sent_at'])) : '—' ?>
+                            <?php if ($campaign['sent_at']) : ?>
+                                &middot; Sent <?= date('M j, Y g:i A', strtotime($campaign['sent_at'])) ?>
+                            <?php elseif ($isScheduled && $campaign['scheduled_for']) : ?>
+                                &middot; <i class="bi bi-clock me-1" aria-hidden="true"></i>Scheduled for <?= date('M j, Y g:i A', strtotime($campaign['scheduled_for'])) ?>
+                                <?php if ($campaign['schedule_frequency']) : ?>
+                                    (<?= htmlspecialchars($campaign['schedule_frequency']) ?>)
+                                <?php endif; ?>
+                            <?php endif; ?>
                             &middot; From: <?= htmlspecialchars($campaign['from_email']) ?>
                         </p>
                     </div>
@@ -139,6 +216,81 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </div>
+
+            <?php if ($message) : ?>
+                <div class="alert alert-<?= htmlspecialchars($messageType) ?>" role="alert">
+                    <?= htmlspecialchars($message) ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($isScheduled) : ?>
+            <!-- Edit Scheduled Campaign -->
+            <div class="card mb-4 border-info">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="h6 mb-0">Edit Schedule</h2>
+                    <form method="post" class="d-inline">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="cancel">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                onclick="return confirm('Cancel this scheduled campaign?')">
+                            <i class="bi bi-x-circle me-1" aria-hidden="true"></i> Cancel Campaign
+                        </button>
+                    </form>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="update_schedule">
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="subject" class="form-label">Subject</label>
+                                <input type="text" class="form-control" id="subject" name="subject"
+                                       value="<?= htmlspecialchars($campaign['subject']) ?>" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="scheduled_for" class="form-label">Send Date &amp; Time</label>
+                                <input type="datetime-local" class="form-control" id="scheduled_for" name="scheduled_for"
+                                       value="<?= date('Y-m-d\TH:i', strtotime($campaign['scheduled_for'])) ?>" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="schedule_frequency" class="form-label">Repeat</label>
+                                <select class="form-select" id="schedule_frequency" name="schedule_frequency">
+                                    <option value="">One-time</option>
+                                    <option value="weekly" <?= ($campaign['schedule_frequency'] ?? '') === 'weekly' ? 'selected' : '' ?>>Weekly</option>
+                                    <option value="biweekly" <?= ($campaign['schedule_frequency'] ?? '') === 'biweekly' ? 'selected' : '' ?>>Biweekly</option>
+                                    <option value="monthly" <?= ($campaign['schedule_frequency'] ?? '') === 'monthly' ? 'selected' : '' ?>>Monthly</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="schedule_day" class="form-label">Day</label>
+                                <select class="form-select" id="schedule_day" name="schedule_day">
+                                    <option value="">N/A</option>
+                                        <?php
+                                        $days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+                                        foreach ($days as $i => $d) :
+                                            $sel = (string)($campaign['schedule_day'] ?? '') === (string)$i ? 'selected' : '';
+                                            ?>
+                                        <option value="<?= $i ?>" <?= $sel ?>><?= $d ?></option>
+                                        <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="schedule_time" class="form-label">Time</label>
+                                <input type="time" class="form-control" id="schedule_time" name="schedule_time"
+                                       value="<?= htmlspecialchars($campaign['schedule_time'] ?? '08:00') ?>">
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Update Schedule
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <?php endif; ?>
 
             <!-- Delivery Stats Cards -->
             <div class="row g-3 mb-4">

@@ -542,7 +542,15 @@ include __DIR__ . '/../includes/header.php';
                                             <?php endif; ?>
                                         </td>
                                         <td><?= $c['sent_to_count'] ?></td>
-                                        <td><?= $c['sent_at'] ? date('M j, Y', strtotime($c['sent_at'])) : '—' ?></td>
+                                        <td>
+                                            <?php if ($c['sent_at']) : ?>
+                                                <?= date('M j, Y', strtotime($c['sent_at'])) ?>
+                                            <?php elseif ($pStatus === 'scheduled' && $c['scheduled_for']) : ?>
+                                                <i class="bi bi-clock me-1" aria-hidden="true"></i><?= date('M j, g:ia', strtotime($c['scheduled_for'])) ?>
+                                            <?php else : ?>
+                                                —
+                                            <?php endif; ?>
+                                        </td>
                                         <td>
                                             <?php if (in_array($pStatus, ['pending', 'processing', 'paused'], true)) : ?>
                                             <a href="<?= $base ?>/newsletters/campaign_monitor.php?campaign_id=<?= $c['id'] ?>" class="btn btn-sm btn-outline-primary">Monitor</a>

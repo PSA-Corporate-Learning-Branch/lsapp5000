@@ -163,6 +163,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new Exception('Scheduled date/time is required.');
             }
 
+            // Normalize datetime-local "T" separator to space for SQLite comparison
+            $scheduledFor = date('Y-m-d H:i:s', strtotime($scheduledFor));
+
             $now = date('Y-m-d H:i:s');
 
             $campStmt = $nlDb->prepare("
