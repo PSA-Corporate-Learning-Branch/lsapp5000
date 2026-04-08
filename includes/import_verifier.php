@@ -174,7 +174,11 @@ function readCsvFile(string $filePath): array
  */
 function getTableColumns(PDO $db, string $tableName): array
 {
-    $result = $db->query("PRAGMA table_info(" . $tableName . ")");
+    if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $tableName)) {
+        throw new InvalidArgumentException('Invalid table name.');
+    }
+
+    $result = $db->query('PRAGMA table_info("' . $tableName . '")');
     $cols = [];
     while ($row = $result->fetch(PDO::FETCH_ASSOC)) {
         $cols[] = $row['name'];

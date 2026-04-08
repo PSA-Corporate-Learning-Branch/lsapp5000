@@ -32,7 +32,10 @@ function getDatabaseSchema(PDO $db): array
 
     $schema = [];
     foreach ($tables as $table) {
-        $columns = $db->query("PRAGMA table_info('$table')")->fetchAll(PDO::FETCH_ASSOC);
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $table)) {
+            continue;
+        }
+        $columns = $db->query('PRAGMA table_info("' . $table . '")')->fetchAll(PDO::FETCH_ASSOC);
         $schema[$table] = $columns;
     }
     return $schema;

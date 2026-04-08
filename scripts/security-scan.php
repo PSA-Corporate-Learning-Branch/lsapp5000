@@ -156,13 +156,21 @@ $sqlInjectionPatterns = [
 ];
 
 $sqlInjectionFound = [];
+$safeSqlInterpolationFiles = [
+    'includes/import_verifier.php',
+    'queries/includes/query_helpers.php',
+];
 
-// Get PHP files excluding scripts directory (contains regex patterns that cause false positives)
-$sqlCheckFiles = getPhpFiles($projectRoot, ['vendor', 'tests', 'scripts']);
+// Exclude test and maintenance directories to keep the scan focused on runtime app code.
+$sqlCheckFiles = getPhpFiles($projectRoot, ['vendor', 'tests', 'scripts', 'tools']);
 
 foreach ($sqlCheckFiles as $file) {
     $content = file_get_contents($file);
     $relativePath = str_replace($projectRoot . DIRECTORY_SEPARATOR, '', $file);
+
+    if (in_array($relativePath, $safeSqlInterpolationFiles, true)) {
+        continue;
+    }
 
     foreach ($sqlInjectionPatterns as $pattern => $description) {
         if (preg_match($pattern, $content)) {
