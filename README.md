@@ -2,75 +2,52 @@
 
 A PHP-based course management system for administering courses, classes, venues, and instructors. Built with SQLite for simple deployment and Bootstrap 5.3 for the UI.
 
-## Tech Stack
-
-| Component | Technology |
-|-----------|------------|
-| Backend | PHP 8.4 |
-| Database | SQLite 3.43 |
-| Frontend | Bootstrap 5.3, vanilla HTML/CSS |
-| Container | Podman / Docker |
-| Server | IIS (production), Apache (container), PHP built-in server (dev) |
-
-## Quick Start
-
-### Container (Recommended)
-
-```bash
-podman-compose up -d --build
-# Access at http://localhost:8765
-```
-
-### Local Development
-
-```bash
-composer install
-./scripts/setup.sh
-php -S localhost:8383 dev_router.php
-```
-
-See [Development Guide](docs/development.md) for detailed setup instructions.
-
 ## Documentation
 
 Full documentation index: **[docs/README.md](docs/README.md)**
 
 | Guide | Description |
 |-------|-------------|
-| [Administrator Guide](docs/administrator-guide.md) | Using the app: courses, classes, people, teams, sync, analytics, newsletters |
-| [Development](docs/development.md) | Container-based dev setup, code quality tools, project structure |
-| [Development (Native)](docs/development-native.md) | Local PHP dev setup without containers |
-| [Deployment](docs/deployment.md) | Container, Windows/IIS, Apache/Nginx deployment |
-| [CI/CD & Tooling](docs/ci-cd.md) | GitHub workflows, accessibility testing, security scanning, screenshots |
-| [API Reference](docs/api.md) | REST API: 22 endpoints, token auth, rate limiting |
-| [Database Schema](docs/schema.md) | All tables, columns, relationships, and separate databases |
-| [People Audit](docs/people-audit.md) | Demographic API sync, automatic team assignment, cron setup |
-| [Migration Runbook](docs/migrations.md) | All 30+ migration scripts with purpose, order, and dependencies |
-| [Email Notifications](docs/email-notifications.md) | CHES email integration, templates, admin UI |
-| [Content Inventory](docs/content-inventory.md) | Production /Learning folder inventory and cleanup tools |
-| [Saved Queries](docs/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
-| [Testing](docs/testing.md) | PHPUnit setup, test structure |
+| [Administrator Guide](docs/guides/administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
+| [Courses and Classes](docs/guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
+| [People and Teams](docs/guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
+| [Change Requests](docs/guides/change-requests.md) | Course modification workflow, comments, files, timeline |
+| [Data Sync](docs/guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
+| [Auto Email System](docs/guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |
+| [Newsletter Emailer](docs/guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
+| [Resource Reviews](docs/guides/resource-reviews.md) | BCPS learning principle alignment reviews |
+| [Admin and Settings Overview](docs/guides/admin-and-settings.md) | High-level map of admin-only tools and settings areas |
+| [Admin Dashboard](docs/guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
+| [Application Settings](docs/guides/admin/settings.md) | Demographic API, CHES email, and scheduled task configuration |
+| [Taxonomy Management](docs/guides/admin/taxonomy.md) | Topics, audiences, delivery methods, platforms |
+| [Audit Log](docs/guides/admin/audit-log.md) | Automatic change tracking and audit trail |
+| [Saved Queries](docs/guides/admin/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
+| [Global Search](docs/guides/admin/search.md) | Full-text search across courses, people, and classes |
+| [Onboarding](docs/guides/admin/onboarding.md) | New user onboarding and access requests |
+| [Permission Levels](docs/guides/permission-levels.md) | User, Admin, and Super access tiers |
+| [Analytics and Reports](docs/guides/analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
+| [Kepler / LMS Notes](docs/guides/kepler.md) | Legacy/Kepler-specific operational notes and context |
+| [Snowplow Guide](docs/guides/snowplow.md) | Snowplow event tracking and analytics notes |
+| [Survey Migration Guide](docs/guides/survey-migration-guide.md) | Survey migration process and considerations |
+| [Video Embedding Guide](docs/guides/video-embedding.md) | Video embed patterns and implementation notes |
 
 Strategic assessments and migration plans are in [docs/assessments/](docs/assessments/).
 
 ## Key Features
 
-- **Course Catalog**: Browse, search, and filter courses with full-text search (FTS5)
-- **Class Scheduling**: Manage scheduled course instances with venue and enrolment tracking
-- **People Management**: Track instructors, developers, and staff with demographic API audit
-- **Change Request System**: Structured workflow for course modifications with comments, files, and timeline
-- **Email Notifications**: Templated emails via CHES with admin UI and audit log
-- **Resource Reviews**: Evaluate learning resources against BCPS learning principles
-- **Data Sync**: Import and synchronize with ELM/PeopleSoft, JSON feed publishing
-- **Learning Hub Integration**: Partner portal, course publishing, development partners
-- **Taxonomy Management**: Topics, audiences, and delivery methods with descriptions
-- **Analytics Dashboard**: Presentation-style stats view (`bythenumbers.php`)
-- **Audit Log**: Automatic change tracking via SQLite triggers on all business tables
-- **Newsletter System**: Campaign management with separate database
-- **Content Inventory**: Production folder analysis, file browser, and soft-delete cleanup pipeline
-- **Saved Queries**: SQL query editor with parameters, CSV export, and newsletter attachment
-- **REST API**: 22 endpoints with dual auth (browser session + Bearer token), rate limiting, pagination
-- **Profile Images**: Photo upload with crop UI, initials-based avatar placeholders
+- **Course Catalog and Editor**: Browse, search, filter, and edit courses with FTS5 search, course team assignments, LearningHUB fields, GitHub links, open access flags, and ELM-aware locking
+- **Class Scheduling and Operations**: Manage scheduled offerings with venues, enrolment limits, bulk insert, exports, and class lifecycle tracking
+- **People, Teams, and Functions**: Maintain staff profiles, photos, branch/team mapping, function assignments, and demographic API audit workflows
+- **Course Change Workflow**: Structured request intake, comments, attachments, assignment, progress tracking, and guidance for governed course changes
+- **Newsletter and Email Platform**: CHES-backed notification templates, queued email delivery, scheduled newsletter campaigns, subscriber reconfirmation, and send/audit logs
+- **LearningHUB and Open Access Publishing**: Partner-linked course publishing, feed generation, open access course lookup, and related integration fields
+- **Saved Queries and Reporting**: Parameterized read-only SQL queries, CSV export, newsletter attachments, dashboard metrics, and presentation-style analytics
+- **Content Inventory and Cleanup**: Production content-folder scanning, browser/search, deletion queue, trash staging, and purge pipeline
+- **Taxonomy, Venues, Partners, and Admin CRUD**: Manage controlled vocabularies, venues, corporate partners, development partners, and supporting admin records
+- **Documentation and Resource Review Tools**: GitHub-backed documentation hub plus BCPS learning principle resource reviews
+- **Audit, Security, and Access Control**: Trigger-based audit logging, CSRF protection, RBAC, onboarding/access requests, bearer-token API auth, and rate limiting
+- **Unified Scheduler and Background Tasks**: Admin-managed scheduled tasks for audits, sync, email queue processing, content inventory jobs, and reminder automation
+- **REST API**: Session and bearer-token access for courses, classes, teams, partners, venues, settings, tokens, resource reviews, access requests, and more
 
 ## Project Structure
 
@@ -98,6 +75,35 @@ lsapp5000/
 ├── reports/                # Audit output (gitignored)
 └── tests/                  # PHPUnit tests
 ```
+
+## Tech Stack
+
+| Component | Technology |
+|-----------|------------|
+| Backend | PHP 8.4 |
+| Database | SQLite 3.43 |
+| Frontend | Bootstrap 5.3, vanilla HTML/CSS |
+| Container | Podman / Docker |
+| Server | IIS (production), Apache (container), PHP built-in server (dev) |
+
+## Quick Start
+
+### Container (Recommended)
+
+```bash
+podman-compose up -d --build
+# Access at http://localhost:8765
+```
+
+### Local Development
+
+```bash
+composer install
+./scripts/setup.sh
+php -S localhost:8383 dev_router.php
+```
+
+See [Development Guide](docs/development/development.md) for detailed setup instructions.
 
 ## Development Commands
 
@@ -141,7 +147,7 @@ Create `config.local.php` to override default paths:
 define('STORAGE_DIR', '/var/www/data/lsapp/');
 ```
 
-See [Deployment Guide](docs/deployment.md) for environment-specific configuration.
+See [Deployment Guide](docs/development/deployment.md) for environment-specific configuration.
 
 ## License
 

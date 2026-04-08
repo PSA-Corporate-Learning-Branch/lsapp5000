@@ -6,6 +6,20 @@ Navigate to **Admin > Settings** to configure system integrations. This area is 
 
 The settings hub links to each configuration area.
 
+## Scheduled Tasks
+
+The settings area also includes **Scheduled Tasks**, which is the admin UI for the unified background job scheduler. Super users can review task status, enable or disable jobs, adjust schedules, and run tasks manually without editing server cron entries directly.
+
+This covers recurring operational jobs such as:
+
+- email queue delivery
+- scheduled newsletter campaigns
+- people and subscriber audits
+- GitHub documentation sync
+- content inventory maintenance tasks
+
+For task definitions, scheduler behavior, cron setup, and the full task catalog, see [Scheduled Tasks Reference](../../reference/scheduled-tasks.md).
+
 ## Demographic API
 
 The demographic API connection is used for:
