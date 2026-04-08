@@ -16,6 +16,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Auto Email System](guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |
 | [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
 | [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
+| [Admin and Settings Overview](guides/admin-and-settings.md) | High-level map of admin-only tools and settings areas |
 | [Admin Dashboard](guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
 | [Application Settings](guides/admin/settings.md) | Demographic API and CHES email configuration |
 | [Taxonomy Management](guides/admin/taxonomy.md) | Topics, audiences, delivery methods, platforms |
@@ -25,6 +26,10 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Onboarding](guides/admin/onboarding.md) | New user onboarding and access requests |
 | [Permission Levels](guides/permission-levels.md) | User, Admin, and Super access tiers |
 | [Analytics and Reports](guides/analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
+| [Kepler / LMS Notes](guides/kepler.md) | Legacy/Kepler-specific operational notes and context |
+| [Snowplow Guide](guides/snowplow.md) | Snowplow event tracking and analytics notes |
+| [Survey Migration Guide](guides/survey-migration-guide.md) | Survey migration process and considerations |
+| [Video Embedding Guide](guides/video-embedding.md) | Video embed patterns and implementation notes |
 
 ## Developer Guides
 
@@ -33,6 +38,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Development](development/development.md) | Developers | Container-based dev setup, code quality tools, project structure |
 | [Development (Native)](development/development-native.md) | Developers | Local PHP dev setup without containers |
 | [Deployment](development/deployment.md) | DevOps, sysadmins | Container, IIS, Apache, and Nginx deployment instructions |
+| [Production Deployment](development/production-deployment.md) | DevOps, sysadmins | Production-specific deployment and operational guidance |
 | [CI/CD & Developer Tooling](development/ci-cd.md) | Developers | GitHub workflows, accessibility testing, security scanning, screenshots |
 | [Testing](development/testing.md) | Developers | PHPUnit setup, running tests, test structure |
 | [Migration Runbook](development/migrations.md) | Developers, DevOps | All 30+ migration scripts: purpose, order, dependencies, operational tools |
@@ -49,6 +55,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Content Inventory](reference/content-inventory.md) | Developers, admins | Production /Learning folder content inventory, file browser, soft-delete pipeline, scanner |
 | [Saved Queries](reference/saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
 | [Course Surveys](reference/surveys.md) | Developers, admins | Survey sub-app, data migration, analytics |
+| [Scheduled Tasks](reference/scheduled-tasks.md) | Developers, admins | Background tasks, scheduler cadence, and operational notes |
 | [The Story](reference/the-story.md) | Everyone | How LSApp came to be — paving the cow paths |
 
 ## Assessments and Reports
@@ -68,10 +75,39 @@ Strategic evaluations, migration plans, and architectural analyses.
 | [ELM Class Components](assessments/elm-class-components-plan.md) | Mar 2026 | ELM class components architecture plan |
 | [Content Inventory Content Indexing](assessments/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |
 | [API Architecture](assessments/api-architecture.md) | Mar 2026 | REST API design: 3 approaches evaluated, per-entity files selected |
+| [Framework Assessment](assessments/framework-assessment.md) | Jan 2026 | Comparative framework assessment and implementation fit |
+| [KeplerLMS Merge Evaluation](assessments/keplerlms-merge-evaluation.md) | Jan 2026 | Evaluation of merging with or diverging from KeplerLMS |
+| [Course Change Process Assessment](assessments/course-change-process-assessment.md) | Mar 2026 | Assessment of the course change workflow and pain points |
+| [Course Change Process Follow-up](assessments/course-change-process-followup.md) | Mar 2026 | Follow-up recommendations after the course change assessment |
 | [Systems Map](assessments/systems-map.md) | Mar 2026 | System integration diagram and data flow |
 | [Security Audit](assessments/security-audit-2026-03-26.md) | Mar 2026 | Full security audit with OWASP findings and remediation |
+| [Penetration Testing Plan](assessments/penetration-testing-plan.md) | Apr 2026 | Planned penetration testing scope and approach |
+| [Penetration Test Results](assessments/penetration-test-results-2026-04-06.md) | Apr 2026 | Nuclei scan results, findings, and remediations |
+| [Privacy Impact Assessment](assessments/privacy-impact-assessment-2026.md) | 2026 | Privacy considerations and impact review |
+| [Security Threat Risk Assessment](assessments/security-threat-risk-assessment-2026.md) | 2026 | Threat and risk analysis for the application |
+| [OKRI Alignment](assessments/okri-alignment.md) | 2026 | Alignment with OKRs / strategic objectives |
+| [Post-Launch Decommission Assessment](assessments/post-launch-decommission-assessment-2026-04-08.md) | Apr 2026 | Post-launch review of migration-only code to archive or delete |
 
 ## Other
 
+- **[CL-course-change-process.docx](CL-course-change-process.docx)** — Legacy Word document artifact for the course change process
 - **[screenshots/](screenshots/)** — 50 application screenshots (auto-generated)
-- **[archive/](archive/)** — Superseded documentation
+- **[screenshots/README.md](screenshots/README.md)** — Screenshot set index
+- **[screenshots/admin/README.md](screenshots/admin/README.md)** — Admin screenshots
+- **[screenshots/change-requests/README.md](screenshots/change-requests/README.md)** — Change request screenshots
+- **[screenshots/classes/README.md](screenshots/classes/README.md)** — Class screenshots
+- **[screenshots/content-inventory/README.md](screenshots/content-inventory/README.md)** — Content inventory screenshots
+- **[screenshots/course-team-roles/README.md](screenshots/course-team-roles/README.md)** — Course team role screenshots
+- **[screenshots/courses/README.md](screenshots/courses/README.md)** — Course screenshots
+- **[screenshots/dashboard/README.md](screenshots/dashboard/README.md)** — Dashboard screenshots
+- **[screenshots/data-sync/README.md](screenshots/data-sync/README.md)** — Data sync screenshots
+- **[screenshots/email/README.md](screenshots/email/README.md)** — Email screenshots
+- **[screenshots/partners/README.md](screenshots/partners/README.md)** — Partner screenshots
+- **[screenshots/people/README.md](screenshots/people/README.md)** — People screenshots
+- **[screenshots/resource-reviews/README.md](screenshots/resource-reviews/README.md)** — Resource review screenshots
+- **[screenshots/saved-queries/README.md](screenshots/saved-queries/README.md)** — Saved query screenshots
+- **[screenshots/search/README.md](screenshots/search/README.md)** — Search screenshots
+- **[screenshots/teams/README.md](screenshots/teams/README.md)** — Team screenshots
+- **[screenshots/venues/README.md](screenshots/venues/README.md)** — Venue screenshots
+- **[screencasts/](screencasts/)** — Recorded walkthrough videos and caption files
+- **[archive/](archive/)** — Superseded or historical documents retained for reference
