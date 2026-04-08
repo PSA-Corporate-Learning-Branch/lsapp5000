@@ -116,12 +116,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $existing = $check->fetch();
 
                 if (!$existing) {
-                    $nlDb->prepare("INSERT INTO subscriptions (email, status, source, newsletter_id, created_at, updated_at) VALUES (?, 'active', 'form', ?, ?, ?)")
-                        ->execute([$email, $newsletterId, $now, $now]);
+                    $nlDb->prepare("INSERT INTO subscriptions (email, status, source, newsletter_id, confirmed_at, created_at, updated_at) VALUES (?, 'active', 'form', ?, ?, ?, ?)")
+                        ->execute([$email, $newsletterId, $now, $now, $now]);
                     $subscribed++;
                 } elseif ($existing['status'] === 'unsubscribed') {
-                    $nlDb->prepare("UPDATE subscriptions SET status = 'active', updated_at = ? WHERE email = ? AND newsletter_id = ?")
-                        ->execute([$now, $email, $newsletterId]);
+                    $nlDb->prepare("UPDATE subscriptions SET status = 'active', confirmed_at = ?, reconfirm_stage = 0, reconfirm_token = NULL, reconfirm_token_created_at = NULL, updated_at = ? WHERE email = ? AND newsletter_id = ?")
+                        ->execute([$now, $now, $email, $newsletterId]);
                     $subscribed++;
                 }
             }

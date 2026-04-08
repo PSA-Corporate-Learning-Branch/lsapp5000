@@ -475,6 +475,27 @@ Newsletter subscriber email addresses are periodically verified against the PSA 
 
 **Migration**: `php tools/migrate_newsletter_subscriber_audit.php` — adds audit columns and index to subscriptions.
 
+### Subscriber Re-Confirmation
+
+Newsletter subscribers who have been on a list for 6+ months without confirming are progressively prompted across consecutive campaign sends. The system uses a 3-stage state machine on the `subscriptions` table:
+
+- **Stage 0** — confirmed / not yet due (default)
+- **Stage 1** — soft ask: green banner injected at top of email asking subscriber to click a confirmation link
+- **Stage 2** — warning: amber banner warning this is their last chance before removal
+- **Unsubscribe** — subscriber is automatically unsubscribed and sent a final notice with a re-subscribe link
+
+Stage advances happen at queue time (in `send_newsletter.php` and `process-scheduled-campaigns.php`). A 24-hour guard prevents rapid sends from double-advancing. Only applies to `newsletters.type = 'newsletter'` (not one-off sends).
+
+**Confirmation endpoint** (`newsletters/confirm.php`): Public page (no auth required). Validates token, resets `reconfirm_stage` to 0 and `confirmed_at` to now. Tokens expire after 90 days.
+
+**Shared logic** (`newsletters/includes/reconfirmation.php`): `processReconfirmationStage()`, `renderReconfirmationBanner()`, `renderReconfirmationBannerText()`, `injectReconfirmationBanner()`, `renderUnsubscribeNoticeHtml()`, `renderUnsubscribeNoticeText()`.
+
+**Columns** (on `subscriptions` table in newsletters.db): `confirmed_at` (last confirmation timestamp, seeded from `created_at`), `reconfirm_stage` (0/1/2), `reconfirm_token` (64 hex chars), `reconfirm_token_created_at`.
+
+**Resubscription paths**: All three paths (manual add in `newsletter_dashboard.php`, CSV import in `import_csv.php`, CHEFs sync in `sync_subscriptions.php`) reset `confirmed_at` and `reconfirm_stage` when reactivating an unsubscribed email.
+
+**Migration**: `php tools/migrate_reconfirmation.php` — adds columns, seeds `confirmed_at`, creates indexes.
+
 ### Saved Queries
 
 The saved queries sub-app (`queries/`) provides a superadmin-only interface for writing, saving, and running SQL SELECT queries against the main database with parameterized inputs and CSV export.

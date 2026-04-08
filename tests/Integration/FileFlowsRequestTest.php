@@ -59,7 +59,13 @@ class FileFlowsRequestTest extends TestCase
                 source TEXT,
                 newsletter_id INTEGER NOT NULL,
                 created_at TEXT,
-                updated_at TEXT
+                updated_at TEXT,
+                last_audited_at TEXT,
+                audit_flag TEXT,
+                confirmed_at TEXT,
+                reconfirm_stage INTEGER DEFAULT 0,
+                reconfirm_token TEXT,
+                reconfirm_token_created_at TEXT
             );
             CREATE TABLE subscription_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

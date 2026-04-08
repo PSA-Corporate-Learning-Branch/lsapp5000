@@ -156,8 +156,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
         $seen = []; // Deduplicate within the file
 
         $checkStmt = $nlDb->prepare("SELECT status FROM subscriptions WHERE email = ? AND newsletter_id = ?");
-        $insertStmt = $nlDb->prepare("INSERT INTO subscriptions (email, status, source, newsletter_id, created_at, updated_at) VALUES (?, 'active', 'csv', ?, ?, ?)");
-        $updateStmt = $nlDb->prepare("UPDATE subscriptions SET status = 'active', updated_at = ?, source = 'csv' WHERE email = ? AND newsletter_id = ?");
+        $insertStmt = $nlDb->prepare("INSERT INTO subscriptions (email, status, source, newsletter_id, confirmed_at, created_at, updated_at) VALUES (?, 'active', 'csv', ?, ?, ?, ?)");
+        $updateStmt = $nlDb->prepare("UPDATE subscriptions SET status = 'active', confirmed_at = ?, reconfirm_stage = 0, reconfirm_token = NULL, reconfirm_token_created_at = NULL, updated_at = ?, source = 'csv' WHERE email = ? AND newsletter_id = ?");
         $historyStmt = $nlDb->prepare("INSERT INTO subscription_history (email, newsletter_id, action, timestamp, submission_id, raw_data) VALUES (?, ?, 'subscribe', ?, 'csv-import', ?)");
 
         $nlDb->beginTransaction();
@@ -194,14 +194,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
 
             if ($existing) {
                 if ($existing['status'] !== 'active') {
-                    $updateStmt->execute([$now, $email, $newsletterId]);
+                    $updateStmt->execute([$now, $now, $email, $newsletterId]);
                     $historyStmt->execute([$email, $newsletterId, $now, json_encode(['source' => 'csv', 'reactivated' => true])]);
                     $stats['reactivated']++;
                 } else {
                     $stats['skipped']++;
                 }
             } else {
-                $insertStmt->execute([$email, $newsletterId, $now, $now]);
+                $insertStmt->execute([$email, $newsletterId, $now, $now, $now]);
                 $historyStmt->execute([$email, $newsletterId, $now, json_encode(['source' => 'csv'])]);
                 $stats['added']++;
             }

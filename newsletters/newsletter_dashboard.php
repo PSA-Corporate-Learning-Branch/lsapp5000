@@ -108,12 +108,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($existing && $existing['status'] === 'active') {
                 throw new Exception('Email is already subscribed.');
             } elseif ($existing) {
-                $nlDb->prepare("UPDATE subscriptions SET status = 'active', updated_at = ? WHERE email = ? AND newsletter_id = ?")
-                    ->execute([$now, $email, $newsletterId]);
+                $nlDb->prepare("UPDATE subscriptions SET status = 'active', confirmed_at = ?, reconfirm_stage = 0, reconfirm_token = NULL, reconfirm_token_created_at = NULL, updated_at = ? WHERE email = ? AND newsletter_id = ?")
+                    ->execute([$now, $now, $email, $newsletterId]);
                 $message = 'Email reactivated.';
             } else {
-                $nlDb->prepare("INSERT INTO subscriptions (email, status, source, newsletter_id, created_at, updated_at) VALUES (?, 'active', 'manual', ?, ?, ?)")
-                    ->execute([$email, $newsletterId, $now, $now]);
+                $nlDb->prepare("INSERT INTO subscriptions (email, status, source, newsletter_id, confirmed_at, created_at, updated_at) VALUES (?, 'active', 'manual', ?, ?, ?, ?)")
+                    ->execute([$email, $newsletterId, $now, $now, $now]);
                 $message = 'Subscriber added.';
             }
 
@@ -160,7 +160,7 @@ if ($searchQuery !== '') {
     $sanitizedSearch = preg_replace('/[^a-zA-Z0-9@._\-+]/', '', substr($searchQuery, 0, 100));
     $sanitizedSearch = str_replace(['%', '_'], ['\\%', '\\_'], $sanitizedSearch);
     $lookupStmt = $nlDb->prepare("
-        SELECT email, status, created_at, updated_at, last_audited_at, audit_flag
+        SELECT email, status, created_at, updated_at, last_audited_at, audit_flag, confirmed_at, reconfirm_stage
         FROM subscriptions
         WHERE newsletter_id = ? AND email LIKE ? ESCAPE '\\'
         ORDER BY email
@@ -190,6 +190,20 @@ $months = [];
 foreach ($historyRaw as $row) {
     $months[$row['month']][$row['action']] = (int)$row['count'];
 }
+
+// Reconfirmation stats
+$reconfirmStmt = $nlDb->prepare("
+    SELECT reconfirm_stage, COUNT(*) as count
+    FROM subscriptions
+    WHERE newsletter_id = ? AND status = 'active' AND reconfirm_stage > 0
+    GROUP BY reconfirm_stage
+");
+$reconfirmStmt->execute([$newsletterId]);
+$reconfirmCounts = [];
+while ($row = $reconfirmStmt->fetch()) {
+    $reconfirmCounts[(int) $row['reconfirm_stage']] = (int) $row['count'];
+}
+$pendingReconfirm = array_sum($reconfirmCounts);
 
 // Recent audit removals
 $auditRemovalsStmt = $nlDb->prepare("
@@ -266,6 +280,9 @@ include __DIR__ . '/../includes/header.php';
                                     };
     ?>
                                     <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($flagLabel) ?></span>
+                                <?php endif; ?>
+                                <?php if (($sub['reconfirm_stage'] ?? 0) > 0) : ?>
+                                    <span class="badge bg-<?= (int) $sub['reconfirm_stage'] === 2 ? 'warning' : 'info' ?>-subtle text-<?= (int) $sub['reconfirm_stage'] === 2 ? 'warning' : 'info' ?>-emphasis"><?= (int) $sub['reconfirm_stage'] === 1 ? 'Reconfirm: Asked' : 'Reconfirm: Final Warning' ?></span>
                                 <?php endif; ?>
                                 <span class="text-body-secondary">since <?= date('M j, Y', strtotime($sub['created_at'])) ?></span>
                             </div>
@@ -396,6 +413,22 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
                     </div>
+                    <?php if (!$isOneOff && $pendingReconfirm > 0) : ?>
+                    <div class="col-md-3">
+                        <div class="card h-100 border-warning">
+                            <div class="card-body text-center">
+                                <div class="fs-2 fw-bold text-warning-emphasis"><?= number_format($pendingReconfirm) ?></div>
+                                <div class="small text-body-secondary">Pending Reconfirmation</div>
+                                <?php if (!empty($reconfirmCounts[1])) : ?>
+                                    <div class="small text-body-secondary"><?= $reconfirmCounts[1] ?> asked</div>
+                                <?php endif; ?>
+                                <?php if (!empty($reconfirmCounts[2])) : ?>
+                                    <div class="small text-warning-emphasis"><?= $reconfirmCounts[2] ?> final warning</div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <!-- List Health & Audit Removals -->

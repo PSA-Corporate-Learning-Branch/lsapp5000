@@ -53,14 +53,14 @@ Click a newsletter name to open its dashboard. This is the central hub for manag
 
 The dashboard shows:
 
-- **Summary cards** — active subscribers, unsubscribed count, total all-time, campaigns sent
+- **Summary cards** — active subscribers, unsubscribed count, total all-time, campaigns sent, and (if any) pending reconfirmation count with stage breakdown
 - **List Activity (Last 12 Months)** — monthly table showing subscriptions, removals, and net change per month
 - **Recent Audit Removals** — subscribers removed by the automated audit process, with reasons
 - **Recent Campaigns** — table of past sends with subject, status, recipient count, and date
 
 The sidebar provides:
 
-- **Lookup Email** — search for a specific subscriber to check their status, audit flag, and subscription date. Results show action buttons to remove or reactivate.
+- **Lookup Email** — search for a specific subscriber to check their status, audit flag, reconfirmation stage, and subscription date. Results show action buttons to remove or reactivate.
 - **Add Subscriber** — enter an email address to add manually
 - **Import CSV** — link to the CSV import page
 - **Export Active (CSV)** — download the current active subscriber list
@@ -292,6 +292,66 @@ On the `subscriptions` table in `newsletters.db`:
 - `audit_flag` — null (clean), `not_found`, or the `EMPL_STATUS` value (e.g., `I`, `T`)
 
 These are visible when looking up a subscriber in the newsletter dashboard sidebar.
+
+## Subscriber Re-Confirmation
+
+The re-confirmation system complements the demographic API audit by catching subscribers who are still active government employees but have stopped reading. It applies a rolling 6-month confirmation cycle to all `newsletter`-type lists (one-off sends are not affected).
+
+### How It Works
+
+After a subscriber has been on a list for 6 months without confirming, the system progressively prompts them across consecutive campaign sends:
+
+1. **First ask (stage 1)** — a green banner is injected at the top of the email: *"Still reading? Click here to confirm your subscription."* The subscriber's status is recorded as "Asked" on the dashboard.
+
+2. **Warning (stage 2)** — if the subscriber doesn't click the confirmation link before the next campaign send, the banner changes to amber: *"Action required: confirm your subscription to keep receiving this newsletter. If you don't confirm, you will be removed."*
+
+3. **Unsubscribe (stage 3)** — if the subscriber still hasn't confirmed by the next send, they are automatically unsubscribed. Instead of the newsletter content, they receive a final notice explaining they've been removed, with a link to the CHEFs subscription form (if configured) so they can re-subscribe if they choose.
+
+At any point during stages 1 or 2, clicking the confirmation link immediately resets the 6-month clock. The subscriber returns to normal status and won't be prompted again for another 6 months.
+
+### Confirmation Link
+
+The confirmation link in the email banner points to `/newsletters/confirm.php?token=...`. This is a public page — no IDIR authentication is required, since the link is clicked from an email. The page:
+
+- Validates the token (64-character hex string)
+- Checks it hasn't expired (90-day token lifetime)
+- Resets the subscriber's confirmation clock
+- Shows a branded success page
+
+### Safeguards
+
+- **24-hour guard** — if two campaigns are sent within 24 hours, the system will not double-advance a subscriber's stage. They see the same banner both times.
+- **Per-newsletter** — re-confirmation is tracked independently per newsletter. A subscriber on two lists can be at different stages on each.
+- **Resubscription resets the clock** — if a subscriber is unsubscribed by re-confirmation and later re-subscribes (via manual add, CSV import, or CHEFs form sync), their `confirmed_at` date is reset and the 6-month cycle starts fresh.
+
+### Dashboard Visibility
+
+When any active subscribers are pending re-confirmation, a **Pending Reconfirmation** card appears on the newsletter dashboard with a warning border, showing:
+
+- Total count of subscribers in the re-confirmation flow
+- Breakdown by stage (e.g., "12 asked, 3 final warning")
+
+The subscriber lookup in the sidebar also shows a badge indicating the re-confirmation stage:
+
+- **Reconfirm: Asked** (info badge) — stage 1, first prompt sent
+- **Reconfirm: Final Warning** (warning badge) — stage 2, last chance
+
+### Re-Confirmation Columns
+
+On the `subscriptions` table in `newsletters.db`:
+
+- `confirmed_at` — when the subscriber last confirmed (initially seeded from `created_at`)
+- `reconfirm_stage` — `0` (confirmed/not due), `1` (first ask sent), `2` (warning sent)
+- `reconfirm_token` — the confirmation token included in banner links
+- `reconfirm_token_created_at` — when the token was generated (for 90-day expiry)
+
+### Migration
+
+```
+php tools/migrate_reconfirmation.php
+```
+
+Adds the four columns, seeds `confirmed_at` for existing subscribers, and creates indexes. Idempotent — safe to run multiple times.
 
 ## Cross-References
 

@@ -20,6 +20,7 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/newsletter_db.php';
+require_once __DIR__ . '/../newsletters/includes/reconfirmation.php';
 
 $dryRun = in_array('--dry-run', $argv ?? []);
 
@@ -34,7 +35,7 @@ $now = date('Y-m-d H:i:s');
 
 // Find due scheduled campaigns
 $stmt = $nlDb->prepare("
-    SELECT c.*, n.name as newsletter_name, n.tracking_url
+    SELECT c.*, n.name as newsletter_name, n.tracking_url, n.type as newsletter_type, n.form_id as newsletter_form_id
     FROM email_campaigns c
     JOIN newsletters n ON c.newsletter_id = n.id
     WHERE c.processing_status = 'scheduled' AND c.scheduled_for IS NOT NULL AND c.scheduled_for <= ?
@@ -112,9 +113,38 @@ foreach ($dueCampaigns as $campaign) {
         ");
 
         $trackingUrl = $campaign['tracking_url'] ?? '';
+        $nlType = $campaign['newsletter_type'] ?? 'newsletter';
+        $nlFormId = $campaign['newsletter_form_id'] ?? null;
+        $nlName = $campaign['newsletter_name'] ?? '';
+        $noticeSubject = '[Notice] You have been unsubscribed from ' . $nlName;
 
         foreach ($subscribers as $email) {
+            // Reconfirmation check
+            $reconfirm = processReconfirmationStage($nlDb, $email, $campaign['newsletter_id'], $nlType);
+
+            if ($reconfirm['action'] === 'unsubscribe') {
+                $finalHtml = renderUnsubscribeNoticeHtml($nlName, $nlFormId);
+                $finalText = renderUnsubscribeNoticeText($nlName, $nlFormId);
+                $qStmt->execute([
+                    $campaign['id'], $email, $noticeSubject, $finalHtml,
+                    $finalText, $campaign['from_email'], $now,
+                    null, null,
+                ]);
+                echo "  RECONFIRM: Unsubscribed $email (no confirmation after warnings)\n";
+                continue;
+            }
+
             $bodyForRecipient = $campaign['html_body'];
+            $textBodyForRecipient = $campaign['text_body'];
+
+            // Inject reconfirmation banner if needed
+            if ($reconfirm['action'] === 'banner_soft' || $reconfirm['action'] === 'banner_warning') {
+                $bannerHtml = renderReconfirmationBanner($reconfirm['stage'], $reconfirm['token']);
+                $bannerText = renderReconfirmationBannerText($reconfirm['stage'], $reconfirm['token']);
+                $bodyForRecipient = injectReconfirmationBanner($bodyForRecipient, $bannerHtml);
+                $textBodyForRecipient = $bannerText . "\n\n" . $textBodyForRecipient;
+            }
+
             if ($trackingUrl) {
                 $hash = md5($email . $campaign['newsletter_id'] . $campaign['id']);
                 $pixel = '<img src="' . htmlspecialchars($trackingUrl) . '?id=' . $hash . '&amp;e=' . urlencode($email) . '&amp;n=' . $campaign['newsletter_id'] . '&amp;c=' . $campaign['id'] . '" width="1" height="1" alt="">';
@@ -126,7 +156,7 @@ foreach ($dueCampaigns as $campaign) {
 
             $qStmt->execute([
                 $campaign['id'], $email, $campaign['subject'], $bodyForRecipient,
-                $campaign['text_body'], $campaign['from_email'], $now,
+                $textBodyForRecipient, $campaign['from_email'], $now,
                 $attachmentFilename, $attachmentBase64,
             ]);
         }

@@ -9,6 +9,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/newsletter_db.php';
 require_once __DIR__ . '/includes/template_renderer.php';
+require_once __DIR__ . '/includes/reconfirmation.php';
 
 requireAuth();
 
@@ -218,9 +219,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ");
 
                 $trackingUrl = $newsletter['tracking_url'] ?? '';
+                $nlType = $newsletter['type'] ?? 'newsletter';
+                $nlFormId = $newsletter['form_id'] ?? null;
+                $nlName = $newsletter['name'] ?? '';
+
+                // Separate statement for final unsubscribe notice emails
+                $noticeSubject = '[Notice] You have been unsubscribed from ' . $nlName;
 
                 foreach ($activeSubscribers as $email) {
+                    // Reconfirmation check
+                    $reconfirm = processReconfirmationStage($nlDb, $email, $newsletterId, $nlType);
+
+                    if ($reconfirm['action'] === 'unsubscribe') {
+                        // Subscriber has been unsubscribed — queue a final notice instead
+                        $finalHtml = renderUnsubscribeNoticeHtml($nlName, $nlFormId);
+                        $finalText = renderUnsubscribeNoticeText($nlName, $nlFormId);
+                        $qStmt->execute([$campaignId, $email, $noticeSubject, $finalHtml, $finalText, $fromEmail, $now, null, null]);
+                        continue;
+                    }
+
                     $bodyForRecipient = $htmlBody;
+                    $textBodyForRecipient = $textBody;
+
+                    // Inject reconfirmation banner if needed
+                    if ($reconfirm['action'] === 'banner_soft' || $reconfirm['action'] === 'banner_warning') {
+                        $bannerHtml = renderReconfirmationBanner($reconfirm['stage'], $reconfirm['token']);
+                        $bannerText = renderReconfirmationBannerText($reconfirm['stage'], $reconfirm['token']);
+                        $bodyForRecipient = injectReconfirmationBanner($bodyForRecipient, $bannerHtml);
+                        $textBodyForRecipient = $bannerText . "\n\n" . $textBodyForRecipient;
+                    }
+
                     if ($trackingUrl) {
                         $hash = md5($email . $newsletterId . $campaignId);
                         $pixel = '<img src="' . htmlspecialchars($trackingUrl) . '?id=' . $hash . '&amp;e=' . urlencode($email) . '&amp;n=' . $newsletterId . '&amp;c=' . $campaignId . '" width="1" height="1" alt="">';
@@ -230,7 +258,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         }
                     }
 
-                    $qStmt->execute([$campaignId, $email, $subject, $bodyForRecipient, $textBody, $fromEmail, $now, $attachmentFilename, $attachmentBase64]);
+                    $qStmt->execute([$campaignId, $email, $subject, $bodyForRecipient, $textBodyForRecipient, $fromEmail, $now, $attachmentFilename, $attachmentBase64]);
                 }
 
                 $nlDb->commit();
