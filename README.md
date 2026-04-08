@@ -1,6 +1,6 @@
 # LSApp - Course Management System
 
-A PHP-based course management system for administering courses, classes, venues, and instructors. Built with SQLite for simple deployment and Bootstrap 5.3 for the UI.
+LSApp is the central operating application for the Corporate Learning Branch (CLB), bringing course administration, class scheduling, people and team management, change workflows, communications, and reporting into one system. It connects to major branch dependencies and shared services including ELM/PeopleSoft, CHES, the demographic API, GitHub, and LearningHUB while reusing common platform components such as audit logging, scheduling, token-based API access, and shared admin tooling.
 
 ## Documentation
 
