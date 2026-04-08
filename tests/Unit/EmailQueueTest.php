@@ -147,6 +147,59 @@ class EmailQueueTest extends TestCase
 
     // ── email_log status ────────────────────────────────────────
 
+    // ── Email redirect for newsletters ────────────────────────
+
+    public function testGetEmailRedirectListReturnsEmptyByDefault(): void
+    {
+        $this->assertSame([], getEmailRedirectList());
+    }
+
+    public function testGetEmailRedirectListReadsFromAppSettings(): void
+    {
+        $this->db->exec("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('email_redirect', 'dev@example.com, test@example.com')");
+        $list = getEmailRedirectList();
+        $this->assertSame(['dev@example.com', 'test@example.com'], $list);
+    }
+
+    public function testEmailRedirectSwapsRecipientAndPrefixesSubject(): void
+    {
+        // Simulate what newsletters/process_email_queue.php does
+        $this->db->exec("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('email_redirect', 'dev@example.com')");
+
+        $originalRecipient = 'real-subscriber@gov.bc.ca';
+        $originalSubject = 'Weekly Newsletter';
+
+        $sendTo = [$originalRecipient];
+        $subject = $originalSubject;
+        $redirectList = getEmailRedirectList();
+        if ($redirectList) {
+            $subject = '[TEST → ' . $originalRecipient . '] ' . $subject;
+            $sendTo = $redirectList;
+        }
+
+        $this->assertSame(['dev@example.com'], $sendTo);
+        $this->assertSame('[TEST → real-subscriber@gov.bc.ca] Weekly Newsletter', $subject);
+    }
+
+    public function testNoRedirectSendsToOriginalRecipient(): void
+    {
+        // No redirect configured — app_settings empty
+        $originalRecipient = 'real-subscriber@gov.bc.ca';
+        $subject = 'Weekly Newsletter';
+
+        $sendTo = [$originalRecipient];
+        $redirectList = getEmailRedirectList();
+        if ($redirectList) {
+            $subject = '[TEST → ' . $originalRecipient . '] ' . $subject;
+            $sendTo = $redirectList;
+        }
+
+        $this->assertSame(['real-subscriber@gov.bc.ca'], $sendTo);
+        $this->assertSame('Weekly Newsletter', $subject);
+    }
+
+    // ── email_log status ────────────────────────────────────────
+
     public function testEmailLogAcceptsQueuedStatus(): void
     {
         $this->db->exec("

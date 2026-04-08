@@ -20,6 +20,7 @@ enforceCliOnly();
  */
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/email_service.php';
 require_once __DIR__ . '/../includes/newsletter_db.php';
 require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/db_connection.php';
@@ -84,9 +85,18 @@ foreach ($pending as $email) {
             ];
         }
 
+        // Redirect: swap recipients with test addresses in dev/testing
+        $sendTo = [$email['recipient_email']];
+        $subject = $email['subject'];
+        $redirectList = getEmailRedirectList();
+        if ($redirectList) {
+            $subject = '[TEST → ' . $email['recipient_email'] . '] ' . $subject;
+            $sendTo = $redirectList;
+        }
+
         $result = $chesClient->sendEmail(
-            [$email['recipient_email']],
-            $email['subject'],
+            $sendTo,
+            $subject,
             $email['text_body'] ?? '',
             $email['html_body'],
             $email['from_email'],
