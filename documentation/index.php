@@ -9,6 +9,27 @@ $base = APP_BASE_PATH;
 $owner = 'PSA-Corporate-Learning-Branch';
 $repo = 'lsapp5000';
 
+function normalizeDocPath(string $path): string
+{
+    $segments = preg_split('#/+#', trim($path, '/')) ?: [];
+    $normalized = [];
+
+    foreach ($segments as $segment) {
+        if ($segment === '' || $segment === '.') {
+            continue;
+        }
+        if ($segment === '..') {
+            if (!empty($normalized)) {
+                array_pop($normalized);
+            }
+            continue;
+        }
+        $normalized[] = $segment;
+    }
+
+    return implode('/', $normalized);
+}
+
 // Current directory (default: docs root)
 $dir = trim($_GET['dir'] ?? '');
 $q = trim($_GET['q'] ?? '');
@@ -46,8 +67,7 @@ if ($isRoot && $docCount > 0) {
                     [$linkTarget, $anchor] = explode('#', $linkTarget, 2);
                     $anchor = '#' . $anchor;
                 }
-                $docPath = 'docs/' . ltrim($linkTarget, './');
-                $docPath = preg_replace('#[^/]+/\.\./#', '', $docPath);
+                $docPath = normalizeDocPath('docs/' . ltrim($linkTarget, './'));
                 return '[' . $matches[1] . '](' . $base . '/documentation/github-doc.php?path=' . urlencode($docPath) . $anchor . ')';
             },
             $readmeContent

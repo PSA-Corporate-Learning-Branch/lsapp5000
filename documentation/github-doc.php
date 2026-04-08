@@ -9,7 +9,29 @@ $base = APP_BASE_PATH;
 $owner = 'PSA-Corporate-Learning-Branch';
 $repo = 'lsapp5000';
 
+function normalizeDocPath(string $path): string
+{
+    $segments = preg_split('#/+#', trim($path, '/')) ?: [];
+    $normalized = [];
+
+    foreach ($segments as $segment) {
+        if ($segment === '' || $segment === '.') {
+            continue;
+        }
+        if ($segment === '..') {
+            if (!empty($normalized)) {
+                array_pop($normalized);
+            }
+            continue;
+        }
+        $normalized[] = $segment;
+    }
+
+    return implode('/', $normalized);
+}
+
 $path = trim($_GET['path'] ?? '', '/');
+$path = normalizeDocPath($path);
 
 // Only allow docs/ directory files ending in .md
 if (!$path || !str_ends_with($path, '.md') || !str_starts_with($path, 'docs/')) {
@@ -54,8 +76,7 @@ $dirPath = dirname($path);
 $content = preg_replace_callback(
     '/!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/',
     function ($matches) use ($base, $dirPath) {
-        $imgPath = $dirPath . '/' . $matches[2];
-        $imgPath = preg_replace('#[^/]+/\.\./#', '', $imgPath);
+        $imgPath = normalizeDocPath($dirPath . '/' . $matches[2]);
         return '![' . $matches[1] . '](' . $base . '/documentation/github-image.php?path=' . urlencode($imgPath) . ')';
     },
     $content
@@ -72,8 +93,7 @@ $content = preg_replace_callback(
             [$linkTarget, $anchor] = explode('#', $linkTarget, 2);
             $anchor = '#' . $anchor;
         }
-        $docPath = $dirPath . '/' . $linkTarget;
-        $docPath = preg_replace('#[^/]+/\.\./#', '', $docPath);
+        $docPath = normalizeDocPath($dirPath . '/' . $linkTarget);
         return '[' . $matches[1] . '](' . $base . '/documentation/github-doc.php?path=' . urlencode($docPath) . $anchor . ')';
     },
     $content

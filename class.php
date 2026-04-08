@@ -287,15 +287,40 @@ $completedChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') !== 'P
 // Is this class in the past?
 $isPast = !empty($class['EndDate']) && strtotime($class['EndDate']) < strtotime('today');
 $isCancelled = $class['Status'] === 'Inactive' || $class['Status'] === 'Cancelled';
+$classStatus = (string)($class['Status'] ?? '');
 
 // Status badge colour
 $statusColour = 'secondary';
-if ($class['Status'] === 'Active') {
+if ($classStatus === 'Active') {
     $statusColour = $isPast ? 'secondary' : 'success';
-} elseif ($class['Status'] === 'Inactive' || $class['Status'] === 'Cancelled') {
+} elseif ($classStatus === 'Inactive' || $classStatus === 'Cancelled') {
     $statusColour = 'danger';
-} elseif ($class['Status'] === 'Requested') {
+} elseif ($classStatus === 'Requested') {
     $statusColour = 'info';
+}
+
+$statusPanel = null;
+if ($classStatus !== '' && $classStatus !== 'Active') {
+    $statusPanel = match ($classStatus) {
+        'Cancelled', 'Inactive' => [
+            'card' => 'border-danger bg-danger-subtle text-danger-emphasis',
+            'badge' => 'bg-danger text-white',
+            'headline' => 'This class is not active.',
+            'detail' => 'Treat this offering as cancelled/inactive. Do not assume it is still running or available for normal delivery actions.',
+        ],
+        'Requested' => [
+            'card' => 'border-info bg-info-subtle text-info-emphasis',
+            'badge' => 'bg-info text-dark',
+            'headline' => 'This class is still in request status.',
+            'detail' => 'It has not reached active delivery status yet. Timing, staffing, and operational details may still change.',
+        ],
+        default => [
+            'card' => 'border-warning bg-warning-subtle text-warning-emphasis',
+            'badge' => 'bg-warning text-dark',
+            'headline' => 'This class is not in active status.',
+            'detail' => 'Review the class state before taking action. This record should not be treated as a normal active offering.',
+        ],
+    };
 }
 
 // Build survey form URL if the course has a CHEFS form
@@ -340,6 +365,17 @@ include 'includes/header.php';
         <div class="row">
             <!-- Sidebar -->
             <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+                <?php if ($statusPanel !== null) : ?>
+                <div class="p-3 rounded border border-2 <?= $statusPanel['card'] ?> mb-3 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <h2 class="h6 text-uppercase mb-0">Class Status</h2>
+                        <span class="badge <?= $statusPanel['badge'] ?>"><?= htmlspecialchars($classStatus) ?></span>
+                    </div>
+                    <p class="fw-semibold mb-1"><?= htmlspecialchars($statusPanel['headline']) ?></p>
+                    <p class="small mb-0"><?= htmlspecialchars($statusPanel['detail']) ?></p>
+                </div>
+                <?php endif; ?>
+
                 <!-- Enrollment -->
                 <div class="p-3 bg-body-secondary rounded mb-3">
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
