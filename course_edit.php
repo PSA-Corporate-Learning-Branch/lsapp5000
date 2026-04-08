@@ -35,18 +35,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $classDays = trim($_POST['class_days'] ?? '');
     $startTime = trim($_POST['start_time'] ?? '');
     $endTime = trim($_POST['end_time'] ?? '');
-    $featured = $_POST['featured'] ?? '';
     $hubInclude = $_POST['hub_include'] ?? '';
     $registrationLink = trim($_POST['registration_link'] ?? '');
-    $courseNotes = sanitizeText($_POST['course_notes'] ?? '');
-    $evaluationsLink = trim($_POST['evaluations_link'] ?? '');
     $repositoryUrl = trim($_POST['repository_url'] ?? '');
     $legacyContentFolder = trim($_POST['legacy_content_folder'] ?? '');
     $legacyContentSource = trim($_POST['legacy_content_source'] ?? 'learning');
     if (getContentInventorySource($legacyContentSource) === null) {
         $legacyContentSource = 'learning';
     }
-    $color = trim($_POST['color'] ?? '');
+    $hubExpirationDate = trim($_POST['hub_expiration_date'] ?? '');
+    $openAccessOptin = $_POST['open_access_optin'] ?? '';
+    $courseNameSlug = trim($_POST['course_name_slug'] ?? '');
+    $chefsFormId = trim($_POST['chefs_form_id'] ?? '');
+    $learningHubPartner = $_POST['learning_hub_partner'] ?? '';
+    $elmCourseId = trim($_POST['elm_course_id'] ?? '');
+    $hubIncludePersist = $_POST['hub_include_persist'] ?? '';
+    $hubPersistMessage = sanitizeText($_POST['hub_persist_message'] ?? '');
+    $elearning = trim($_POST['elearning'] ?? '');
+    $courseModel = $_POST['course_model'] ?? 'catalog';
+    if (!in_array($courseModel, ['catalog', 'simple', 'advanced', 'cohort'])) {
+        $courseModel = 'catalog';
+    }
+    $isMoodle = $_POST['is_moodle'] ?? '';
 
     // Validation
     if (empty($courseName)) {
@@ -118,15 +128,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ClassDays = :class_days,
                         StartTime = :start_time,
                         EndTime = :end_time,
-                        Featured = :featured,
                         HUBInclude = :hub_include,
                         RegistrationLink = :registration_link,
-                        CourseNotes = :course_notes,
-                        EvaluationsLink = :evaluations_link,
                         repository_url = :repository_url,
                         legacy_content_folder = :legacy_content_folder,
                         legacy_content_source = :legacy_content_source,
-                        Color = :color,
+                        HubExpirationDate = :hub_expiration_date,
+                        OpenAccessOptin = :open_access_optin,
+                        CourseNameSlug = :course_name_slug,
+                        CHEFSFormID = :chefs_form_id,
+                        LearningHubPartner = :learning_hub_partner,
+                        ELMCourseID = :elm_course_id,
+                        HubIncludePersist = :hub_include_persist,
+                        HubPersistMessage = :hub_persist_message,
+                        elearning = :elearning,
+                        course_model = :course_model,
+                        isMoodle = :is_moodle,
                         Modified = datetime('now', 'localtime'),
                         modifiedby = :modifiedby
                     WHERE CourseID = :course_id
@@ -154,15 +171,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':class_days' => $classDays ?: null,
                     ':start_time' => $startTime ?: null,
                     ':end_time' => $endTime ?: null,
-                    ':featured' => $featured ?: null,
                     ':hub_include' => $hubInclude ?: null,
                     ':registration_link' => $registrationLink ?: null,
-                    ':course_notes' => $courseNotes ?: null,
-                    ':evaluations_link' => $evaluationsLink ?: null,
                     ':repository_url' => $repositoryUrl ?: null,
                     ':legacy_content_folder' => $legacyContentFolder ?: null,
                     ':legacy_content_source' => $legacyContentSource,
-                    ':color' => $color ?: null,
+                    ':hub_expiration_date' => $hubExpirationDate ?: null,
+                    ':open_access_optin' => $openAccessOptin ?: null,
+                    ':course_name_slug' => $courseNameSlug ?: null,
+                    ':chefs_form_id' => $chefsFormId ?: null,
+                    ':learning_hub_partner' => $learningHubPartner ?: null,
+                    ':elm_course_id' => $elmCourseId ?: null,
+                    ':hub_include_persist' => $hubIncludePersist ?: null,
+                    ':hub_persist_message' => $hubPersistMessage ?: null,
+                    ':elearning' => $elearning ?: null,
+                    ':course_model' => $courseModel,
+                    ':is_moodle' => $isMoodle ?: null,
                     ':modifiedby' => getAuthenticatedUser(),
                     ':course_id' => $courseId
                 ]);
@@ -175,14 +199,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         CourseID, Status, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract,
                         topic_id, audience_id, delivery_method_id, Topics, Audience, Method,
                         Prerequisites, Keywords, Category, Platform, MinEnroll, MaxEnroll, ClassDays,
-                        StartTime, EndTime, Featured, HUBInclude, RegistrationLink, CourseNotes,
-                        EvaluationsLink, repository_url, legacy_content_folder, Color, Requested, Modified
+                        StartTime, EndTime, HUBInclude, RegistrationLink,
+                        repository_url, legacy_content_folder, legacy_content_source,
+                        HubExpirationDate, OpenAccessOptin, CourseNameSlug, CHEFSFormID,
+                        LearningHubPartner, ELMCourseID, HubIncludePersist, HubPersistMessage,
+                        elearning, course_model, isMoodle, Requested, Modified
                     ) VALUES (
                         :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id, :topics, :audience, :method,
                         :prerequisites, :keywords, :category, :platform, :min_enroll, :max_enroll, :class_days,
-                        :start_time, :end_time, :featured, :hub_include, :registration_link, :course_notes,
-                        :evaluations_link, :repository_url, :legacy_content_folder, :color, datetime('now', 'localtime'), datetime('now', 'localtime')
+                        :start_time, :end_time, :hub_include, :registration_link,
+                        :repository_url, :legacy_content_folder, :legacy_content_source,
+                        :hub_expiration_date, :open_access_optin, :course_name_slug, :chefs_form_id,
+                        :learning_hub_partner, :elm_course_id, :hub_include_persist, :hub_persist_message,
+                        :elearning, :course_model, :is_moodle, datetime('now', 'localtime'), datetime('now', 'localtime')
                     )
                 ");
 
@@ -209,14 +239,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':class_days' => $classDays ?: null,
                     ':start_time' => $startTime ?: null,
                     ':end_time' => $endTime ?: null,
-                    ':featured' => $featured ?: null,
                     ':hub_include' => $hubInclude ?: null,
                     ':registration_link' => $registrationLink ?: null,
-                    ':course_notes' => $courseNotes ?: null,
-                    ':evaluations_link' => $evaluationsLink ?: null,
                     ':repository_url' => $repositoryUrl ?: null,
                     ':legacy_content_folder' => $legacyContentFolder ?: null,
-                    ':color' => $color ?: null
+                    ':legacy_content_source' => $legacyContentSource,
+                    ':hub_expiration_date' => $hubExpirationDate ?: null,
+                    ':open_access_optin' => $openAccessOptin ?: null,
+                    ':course_name_slug' => $courseNameSlug ?: null,
+                    ':chefs_form_id' => $chefsFormId ?: null,
+                    ':learning_hub_partner' => $learningHubPartner ?: null,
+                    ':elm_course_id' => $elmCourseId ?: null,
+                    ':hub_include_persist' => $hubIncludePersist ?: null,
+                    ':hub_persist_message' => $hubPersistMessage ?: null,
+                    ':elearning' => $elearning ?: null,
+                    ':course_model' => $courseModel,
+                    ':is_moodle' => $isMoodle ?: null,
                 ]);
 
                 $courseId = $newCourseId; // Set for success message link
@@ -350,8 +388,141 @@ include 'includes/header.php';
 ?>
     
     <div class="container-fluid">
-        <div class="row justify-content-center">
-            <div class="col-lg-10">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+                <?php if ($courseId) : ?>
+                    <div class="d-grid gap-2 mb-3">
+                        <a href="course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>" class="btn btn-outline-primary">View Course</a>
+                        <a href="<?= APP_BASE_PATH ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">Request Change</a>
+                    </div>
+                <?php endif; ?>
+
+                <?php
+                $isElmCourse = $courseId && ($course['Platform'] ?? '') === 'PSA Learning System' && !empty($course['ELMCourseID']);
+                $elmLock = $isElmCourse ? ' disabled' : '';
+                ?>
+
+                <?php if ($isElmCourse) : ?>
+                <div class="alert alert-info small" role="alert">
+                    <strong>ELM-synced course.</strong> Some fields are locked. Edit via
+                    <a href="<?= APP_BASE_PATH ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="alert-link">change request</a> or
+                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="alert-link">ELM</a>.
+                </div>
+                <?php endif; ?>
+
+                <h2 class="h6 text-body-secondary text-uppercase mt-3 mb-2">Course Settings</h2>
+                <div class="mb-3">
+                    <label for="repository_url" class="form-label small"><i class="bi bi-github" aria-hidden="true"></i> Repository</label>
+                    <input type="url" class="form-control form-control-sm" id="repository_url" name="repository_url" form="course-form"
+                           value="<?= htmlspecialchars($course['repository_url'] ?? '') ?>"
+                           placeholder="https://github.com/org/repo">
+                </div>
+                <div class="mb-3">
+                    <label for="legacy_content_folder" class="form-label small"><i class="bi bi-folder" aria-hidden="true"></i> Legacy Content</label>
+                    <div class="input-group input-group-sm">
+                        <select class="form-select" name="legacy_content_source" id="legacy_content_source" form="course-form" style="max-width: 120px;">
+                            <?php foreach (CONTENT_INVENTORY_SOURCES as $srcKey => $srcCfg) : ?>
+                                <option value="<?= htmlspecialchars($srcKey) ?>"
+                                    <?= ($course['legacy_content_source'] ?? 'learning') === $srcKey ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($srcCfg['label']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <input type="text" class="form-control" id="legacy_content_folder" name="legacy_content_folder" form="course-form"
+                               value="<?= htmlspecialchars($course['legacy_content_folder'] ?? '') ?>"
+                               placeholder="e.g. BRIW">
+                    </div>
+                </div>
+
+                <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">System</h2>
+                <div class="mb-3">
+                    <label for="elm_course_id" class="form-label small">ELM Course ID</label>
+                    <input type="text" class="form-control form-control-sm" id="elm_course_id" name="elm_course_id" form="course-form"
+                           value="<?= htmlspecialchars($course['ELMCourseID'] ?? '') ?>">
+                </div>
+                <div class="mb-3">
+                    <label for="chefs_form_id" class="form-label small">CHEFS Form ID</label>
+                    <input type="text" class="form-control form-control-sm" id="chefs_form_id" name="chefs_form_id" form="course-form"
+                           value="<?= htmlspecialchars($course['CHEFSFormID'] ?? '') ?>">
+                </div>
+                <div class="mb-3">
+                    <label for="elearning" class="form-label small">eLearning URL</label>
+                    <input type="url" class="form-control form-control-sm" id="elearning" name="elearning" form="course-form"
+                           value="<?= htmlspecialchars($course['elearning'] ?? '') ?>">
+                </div>
+                <div class="mb-3">
+                    <label for="course_model" class="form-label small">Course Model</label>
+                    <select class="form-select form-select-sm" id="course_model" name="course_model" form="course-form">
+                        <?php foreach (['catalog', 'simple', 'advanced', 'cohort'] as $model) : ?>
+                            <option value="<?= $model ?>" <?= ($course['course_model'] ?? 'catalog') === $model ? 'selected' : '' ?>><?= ucfirst($model) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="is_moodle" class="form-label small">Moodle Integration</label>
+                    <select class="form-select form-select-sm" id="is_moodle" name="is_moodle" form="course-form">
+                        <option value="">No</option>
+                        <option value="1" <?= in_array($course['isMoodle'] ?? '', ['1', 'Yes']) ? 'selected' : '' ?>>Yes</option>
+                    </select>
+                </div>
+
+                <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">LearningHUB</h2>
+                <div class="mb-3">
+                    <label for="learning_hub_partner" class="form-label small">Learning Partner</label>
+                    <?php $partnerOptions = $db->query("SELECT id, name FROM partners WHERE status = 'active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC); ?>
+                    <select class="form-select form-select-sm" id="learning_hub_partner" name="learning_hub_partner" form="course-form">
+                        <option value="">None</option>
+                        <?php foreach ($partnerOptions as $po) : ?>
+                            <option value="<?= $po['id'] ?>" <?= ($course['LearningHubPartner'] ?? '') == $po['id'] ? 'selected' : '' ?>><?= htmlspecialchars($po['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="hub_include" class="form-label small">Include in HUB</label>
+                    <?php if ($isElmCourse) : ?>
+                        <input type="hidden" name="hub_include" value="<?= htmlspecialchars($course['HUBInclude'] ?? '') ?>" form="course-form">
+                    <?php endif; ?>
+                    <select class="form-select form-select-sm" id="hub_include" name="<?= $isElmCourse ? '' : 'hub_include' ?>" form="course-form"<?= $elmLock ?>>
+                        <option value="">Not Set</option>
+                        <option value="Yes" <?= ($course['HUBInclude'] ?? '') === 'Yes' ? 'selected' : '' ?>>Yes</option>
+                        <option value="No" <?= ($course['HUBInclude'] ?? '') === 'No' ? 'selected' : '' ?>>No</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="course_name_slug" class="form-label small">URL Slug</label>
+                    <input type="text" class="form-control form-control-sm" id="course_name_slug" name="course_name_slug" form="course-form"
+                           value="<?= htmlspecialchars($course['CourseNameSlug'] ?? '') ?>" placeholder="auto-generated">
+                </div>
+                <div class="mb-3">
+                    <label for="hub_expiration_date" class="form-label small">Expiration Date</label>
+                    <input type="date" class="form-control form-control-sm" id="hub_expiration_date" name="hub_expiration_date" form="course-form"
+                           value="<?= htmlspecialchars($course['HubExpirationDate'] ?? '') ?>">
+                </div>
+                <div class="mb-3">
+                    <label for="hub_include_persist" class="form-label small">Persist on HUB</label>
+                    <select class="form-select form-select-sm" id="hub_include_persist" name="hub_include_persist" form="course-form">
+                        <option value="">No</option>
+                        <option value="Yes" <?= ($course['HubIncludePersist'] ?? '') === 'Yes' ? 'selected' : '' ?>>Yes</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="hub_persist_message" class="form-label small">Persist Message</label>
+                    <input type="text" class="form-control form-control-sm" id="hub_persist_message" name="hub_persist_message" form="course-form"
+                           value="<?= htmlspecialchars($course['HubPersistMessage'] ?? '') ?>">
+                </div>
+                <div class="mb-3">
+                    <label for="open_access_optin" class="form-label small">Open Access</label>
+                    <select class="form-select form-select-sm" id="open_access_optin" name="open_access_optin" form="course-form">
+                        <option value="">Not Opted In</option>
+                        <option value="Yes" <?= in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true']) ? 'selected' : '' ?>>Opted In</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <!-- Main Content -->
+            <div class="col p-4">
                 <!-- Header -->
                 <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                     <nav aria-label="breadcrumb">
@@ -365,15 +536,12 @@ include 'includes/header.php';
                             <?php endif; ?>
                         </ol>
                     </nav>
-                    
+
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
                             <h1 class="mb-3"><?= $courseId ? 'Edit Course' : 'Add New Course' ?></h1>
                             <p class="text-body-secondary mb-0"><?= $courseId ? 'Update course information and settings' : 'Create a new course in the catalog' ?></p>
                         </div>
-                        <?php if ($courseId) : ?>
-                            <a href="course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>" class="btn btn-outline-secondary">View Course</a>
-                        <?php endif; ?>
                     </div>
                 </div>
                 
@@ -399,24 +567,8 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <?php
-                $isElmCourse = $courseId && ($course['Platform'] ?? '') === 'PSA Learning System' && !empty($course['ELMCourseID']);
-                $elmLock = $isElmCourse ? ' disabled' : '';
-                ?>
-                <?php if ($isElmCourse) : ?>
-                <div class="alert alert-info mb-4" role="alert">
-                    <strong>PSA Learning System course.</strong>
-                    This course is synced from ELM (ID: <?= htmlspecialchars($course['ELMCourseID']) ?>). Fields managed by the sync are locked and must be changed via the
-                    <a href="<?= APP_BASE_PATH ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="alert-link">course change request</a> process or directly in
-                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="alert-link">ELM</a>.
-                </div>
-                <?php endif; ?>
-
-                <form method="post">
+                <form method="post" id="course-form">
                     <?= csrfField() ?>
-                    <div class="row">
-                        <!-- Left Column -->
-                        <div class="col-md-8">
                             <!-- Basic Information Card -->
                             <div class="card bg-body-tertiary-subtle mb-4">
                                 <div class="card-header">
@@ -667,100 +819,6 @@ include 'includes/header.php';
                             </div>
                         </div>
                         
-                        <!-- Right Column -->
-                        <div class="col-md-4">
-                            <!-- Settings Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4">
-                                <div class="card-header">
-                                    <h2 class="h5 mb-0">Course Settings</h2>
-                                </div>
-                                <div class="card-body">
-                                    <div class="mb-3">
-                                        <label for="featured" class="form-label">Featured Course</label>
-                                        <select class="form-select" id="featured" name="featured">
-                                            <option value="">Not Set</option>
-                                            <option value="Yes" <?= ($course['Featured'] ?? '') === 'Yes' ? 'selected' : '' ?>>Yes</option>
-                                            <option value="No" <?= ($course['Featured'] ?? '') === 'No' ? 'selected' : '' ?>>No</option>
-                                        </select>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="hub_include" class="form-label">Include in Learning Hub</label>
-                                        <?php if ($isElmCourse) :
-                                            ?><input type="hidden" name="hub_include" value="<?= htmlspecialchars($course['HUBInclude'] ?? '') ?>"><?php
-                                        endif; ?>
-                                        <select class="form-select" id="hub_include" name="<?= $isElmCourse ? '' : 'hub_include' ?>"<?= $elmLock ?>>
-                                            <option value="">Not Set</option>
-                                            <option value="Yes" <?= ($course['HUBInclude'] ?? '') === 'Yes' ? 'selected' : '' ?>>Yes</option>
-                                            <option value="No" <?= ($course['HUBInclude'] ?? '') === 'No' ? 'selected' : '' ?>>No</option>
-                                        </select>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="registration_link" class="form-label">Registration Link</label>
-                                        <input type="url" class="form-control" id="registration_link" name="registration_link"
-                                               value="<?= htmlspecialchars($course['RegistrationLink'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
-                                                    ?><input type="hidden" name="registration_link" value="<?= htmlspecialchars($course['RegistrationLink'] ?? '') ?>"><?php
-                                                      endif; ?>
-                                    </div>
-                                    
-                                    <div class="mb-3">
-                                        <label for="evaluations_link" class="form-label">Evaluations Link</label>
-                                        <input type="url" class="form-control" id="evaluations_link" name="evaluations_link"
-                                               value="<?= htmlspecialchars($course['EvaluationsLink'] ?? '') ?>">
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label for="repository_url" class="form-label"><i class="bi bi-github" aria-hidden="true"></i> Repository</label>
-                                        <input type="url" class="form-control" id="repository_url" name="repository_url"
-                                               value="<?= htmlspecialchars($course['repository_url'] ?? '') ?>"
-                                               placeholder="https://github.com/org/repo">
-                                        <div class="form-text">GitHub repository for course materials or eLearning source code.</div>
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label for="legacy_content_folder" class="form-label"><i class="bi bi-folder" aria-hidden="true"></i> Legacy Content Folder</label>
-                                        <div class="input-group">
-                                            <select class="form-select" name="legacy_content_source" id="legacy_content_source" aria-label="Content source" style="max-width: 200px;">
-                                                <?php foreach (CONTENT_INVENTORY_SOURCES as $srcKey => $srcCfg) : ?>
-                                                    <option value="<?= htmlspecialchars($srcKey) ?>"
-                                                        <?= ($course['legacy_content_source'] ?? 'learning') === $srcKey ? 'selected' : '' ?>>
-                                                        <?= htmlspecialchars($srcCfg['label']) ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                            <input type="text" class="form-control" id="legacy_content_folder" name="legacy_content_folder"
-                                                   value="<?= htmlspecialchars($course['legacy_content_folder'] ?? '') ?>"
-                                                   placeholder="e.g. BRIW or BRIW/Module1">
-                                        </div>
-                                        <div class="form-text">Folder path in the selected content folder. Links to the <a href="<?= APP_BASE_PATH ?>/content-inventory/folder-detail.php">Content Inventory</a>.</div>
-                                    </div>
-
-                                    <div class="mb-0">
-                                        <label for="color" class="form-label">Course Color</label>
-                                        <input type="color" class="form-control form-control-color" id="color" name="color" 
-                                               value="<?= htmlspecialchars($course['Color'] ?? '#ffffff') ?>">
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <!-- Notes Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4">
-                                <div class="card-header">
-                                    <h2 class="h5 mb-0">Course Notes</h2>
-                                </div>
-                                <div class="card-body">
-                                    <div class="mb-0">
-                                        <label for="course_notes" class="form-label">Internal Notes</label>
-                                        <textarea class="form-control" id="course_notes" name="course_notes" 
-                                                  rows="4"><?= htmlspecialchars($course['CourseNotes'] ?? '') ?></textarea>
-                                        <div class="form-text">Internal notes not visible to learners</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
                     <!-- Submit Section -->
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body text-center">
