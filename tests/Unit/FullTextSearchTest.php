@@ -68,6 +68,17 @@ class FullTextSearchTest extends TestCase
         $this->assertEquals('COURSE001', $results[0]['CourseID']);
     }
 
+    public function testFtsUpdateTriggerHandlesCourseShortChanges(): void
+    {
+        $this->db->exec("UPDATE courses SET CourseShort = 'LEAD-101' WHERE CourseID = 'COURSE001'");
+
+        $stmt = $this->db->query("SELECT * FROM courses_fts WHERE courses_fts MATCH '\"LEAD-101\"'");
+        $results = $stmt->fetchAll();
+
+        $this->assertNotEmpty($results, 'FTS should reflect updated course short names');
+        $this->assertEquals('COURSE001', $results[0]['CourseID']);
+    }
+
     public function testFtsDeleteTrigger(): void
     {
         // First verify the course is in FTS via a join

@@ -479,26 +479,68 @@ CREATE VIRTUAL TABLE courses_fts USING fts5(
 
 -- FTS Triggers to keep the FTS table in sync
 CREATE TRIGGER courses_fts_insert AFTER INSERT ON courses BEGIN
-    INSERT INTO courses_fts(CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
-    VALUES (new.CourseID, new.CourseName, new.CourseShort, new.CourseDescription, new.CourseAbstract, new.Topics, new.Audience, new.Keywords, new.Prerequisites);
+    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
+    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.CourseDescription, new.CourseAbstract, new.Topics, new.Audience, new.Keywords, new.Prerequisites);
 END;
 
 CREATE TRIGGER courses_fts_update AFTER UPDATE ON courses BEGIN
-    UPDATE courses_fts SET
-        CourseID = new.CourseID,
-        CourseName = new.CourseName,
-        CourseShort = new.CourseShort,
-        CourseDescription = new.CourseDescription,
-        CourseAbstract = new.CourseAbstract,
-        Topics = new.Topics,
-        Audience = new.Audience,
-        Keywords = new.Keywords,
-        Prerequisites = new.Prerequisites
-    WHERE CourseID = old.CourseID;
+    INSERT INTO courses_fts(
+        courses_fts,
+        rowid,
+        CourseID,
+        CourseName,
+        CourseShort,
+        CourseDescription,
+        CourseAbstract,
+        Topics,
+        Audience,
+        Keywords,
+        Prerequisites
+    )
+    VALUES (
+        'delete',
+        old.rowid,
+        old.CourseID,
+        old.CourseName,
+        old.CourseShort,
+        old.CourseDescription,
+        old.CourseAbstract,
+        old.Topics,
+        old.Audience,
+        old.Keywords,
+        old.Prerequisites
+    );
+    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
+    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.CourseDescription, new.CourseAbstract, new.Topics, new.Audience, new.Keywords, new.Prerequisites);
 END;
 
 CREATE TRIGGER courses_fts_delete AFTER DELETE ON courses BEGIN
-    DELETE FROM courses_fts WHERE CourseID = old.CourseID;
+    INSERT INTO courses_fts(
+        courses_fts,
+        rowid,
+        CourseID,
+        CourseName,
+        CourseShort,
+        CourseDescription,
+        CourseAbstract,
+        Topics,
+        Audience,
+        Keywords,
+        Prerequisites
+    )
+    VALUES (
+        'delete',
+        old.rowid,
+        old.CourseID,
+        old.CourseName,
+        old.CourseShort,
+        old.CourseDescription,
+        old.CourseAbstract,
+        old.Topics,
+        old.Audience,
+        old.Keywords,
+        old.Prerequisites
+    );
 END;
 
 -- =====================================================
