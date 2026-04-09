@@ -137,5 +137,5 @@ If you discover a security vulnerability, please report it via:
 
 ---
 
-*Last updated: 2026-02-03*
-*Security scan: 0 high, 0 medium (after remediation), 6 accepted low-risk items*
+*Last updated: 2026-04-08*
+*Current posture: no known high-severity application issue from the latest follow-up review; 3 medium findings remain open (saved-query CSV formula injection, non-cryptographic open access code generation, and public iCal metadata exposure)*

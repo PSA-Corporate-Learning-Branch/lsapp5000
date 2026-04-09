@@ -3,6 +3,7 @@
 **Date:** 2026-03-26
 **Scope:** Full application including new API layer, profile images, and dashboard features
 **Overall Risk:** MEDIUM (before fixes) -> LOW (after critical fixes)
+**Status Update:** 2026-04-08 follow-up review completed. No known high-severity application issue remains from that follow-up pass, but three medium findings remain open.
 
 ## Executive Summary
 
@@ -168,6 +169,44 @@ The audit log API returns raw `changes_json` and `context_json` which could cont
 FTS5 MATCH accepts special syntax (wildcards, boolean operators, column filters) that could be used to craft expensive queries or probe the index structure. The search input is parameterized (no SQL injection) but FTS5 syntax is passed through.
 
 **Fix:** Wrap FTS5 queries in try/catch (already done in search.php) and add input sanitization to strip FTS5 operators if not desired.
+
+### M5. Saved Query CSV Export Formula Injection
+
+**Severity:** MEDIUM
+**Files:** `queries/includes/query_helpers.php`, `queries/export_csv.php`
+
+Saved query CSV exports stream database values directly into CSV cells. Spreadsheet programs such as Excel and LibreOffice will evaluate cells beginning with `=`, `+`, `-`, or `@` as formulas. If an attacker can get crafted content into exported data, an administrator opening the CSV may trigger formula execution or exfiltration.
+
+**Why this matters:** The saved query feature is admin-facing and explicitly used for exports. This is a realistic admin-targeted attack path, especially if exported datasets include user-controlled text fields.
+
+**Fix:** Apply the same formula-injection protection already documented for surveys exports: prefix dangerous user-controlled cells with a tab or single quote before writing CSV output.
+
+### M6. Open Access Code Uses Non-Cryptographic Generation
+
+**Severity:** MEDIUM
+**Files:** `open-access-code-manager.php`, `openaccess/index.php`
+
+The open access portal relies on a single shared bearer-style access code. That code is currently generated with `str_shuffle()`, which is not a cryptographically secure random source.
+
+**Why this matters:** The code protects public-facing course access and is embedded in shared partner links. Even though the code length reduces casual guessing risk, the primitive is weaker than the sensitivity of the control warrants.
+
+**Fix:** Replace `str_shuffle()` with `random_int()`/`random_bytes()` based selection from the approved character set. Keep the code length and usability characteristics the same.
+
+### M7. Public iCal Feed Exposes More Operational Metadata Than Intended
+
+**Severity:** MEDIUM
+**Files:** `classes-ical.php`
+
+The iCal feed is unauthenticated and includes more than just course names and dates. It exposes venue/location details, enrolment counts, item codes, class statuses including `Pending` and `Requested`, and links back to authenticated class detail pages.
+
+**Why this matters:** This is an avoidable information-disclosure surface for internal operational data. The code comments describe the feed as exposing only non-sensitive schedule information, but the implementation goes further.
+
+**Fix:** Reduce the feed to the minimum needed for calendar subscriptions. Recommended changes:
+
+- Include only `Active` classes
+- Remove enrolment counts and item codes
+- Remove authenticated back-links if they are not useful to calendar subscribers
+- Reassess whether venue/location details should be public on the unauthenticated feed
 
 ---
 
