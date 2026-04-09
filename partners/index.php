@@ -736,14 +736,14 @@ include __DIR__ . '/../includes/header.php';
                                 <?php foreach ($partners as $partner) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/partner_view.php?id=<?= $partner['id'] ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/partner_view.php?id=<?= $partner['id'] ?>">
                                             <strong><?= htmlspecialchars($partner['name']) ?></strong>
                                         </a>
                                     </td>
                                     <td>
                                         <?php if ($partner['employee_facing_contact']) : ?>
                                             <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)) : ?>
-                                                <a href="mailto:<?= htmlspecialchars($partner['employee_facing_contact']) ?>" class="text-decoration-none">
+                                                <a href="mailto:<?= htmlspecialchars($partner['employee_facing_contact']) ?>">
                                                     <?= htmlspecialchars($partner['employee_facing_contact']) ?>
                                                 </a>
                                             <?php else : ?>
@@ -760,7 +760,7 @@ include __DIR__ . '/../includes/header.php';
                                             <?php foreach ($adminContacts as $ac) : ?>
                                                 <div>
                                                     <?php if (!empty($ac['email'])) : ?>
-                                                        <a href="mailto:<?= htmlspecialchars($ac['email']) ?>" class="text-decoration-none"><?= htmlspecialchars($ac['name']) ?></a>
+                                                        <a href="mailto:<?= htmlspecialchars($ac['email']) ?>"><?= htmlspecialchars($ac['name']) ?></a>
                                                     <?php else : ?>
                                                         <?= htmlspecialchars($ac['name']) ?>
                                                     <?php endif; ?>
@@ -840,12 +840,12 @@ include __DIR__ . '/../includes/header.php';
                                 <?php foreach ($pendingCourses as $course) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>">
                                             <strong><?= htmlspecialchars($course['CourseName']) ?></strong>
                                         </a>
                                     </td>
                                     <td>
-                                        <a href="<?= $base ?>/partner_view.php?id=<?= $course['partner_id'] ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/partner_view.php?id=<?= $course['partner_id'] ?>">
                                             <?= htmlspecialchars($course['partner_name']) ?>
                                         </a>
                                     </td>
@@ -913,7 +913,7 @@ include __DIR__ . '/../includes/header.php';
                                 <?php foreach ($pendingRequests as $request) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>">
                                             <strong><?= htmlspecialchars($request['name']) ?></strong>
                                         </a>
                                     </td>

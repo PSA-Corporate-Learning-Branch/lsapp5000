@@ -167,7 +167,7 @@ include 'includes/header.php';
                                     <?php foreach ($courses as $course) : ?>
                                     <tr>
                                         <td>
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>">
                                                 <strong><?= htmlspecialchars($course['CourseName']) ?></strong>
                                             </a>
                                             <?php if ($course['CourseShort']) : ?>
