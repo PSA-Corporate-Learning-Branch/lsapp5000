@@ -334,9 +334,13 @@ include __DIR__ . '/../includes/header.php';
                         <ul class="list-group list-group-flush">
                             <?php foreach ($links as $link) : ?>
                                 <li class="list-group-item">
-                                    <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener noreferrer">
-                                        <?= htmlspecialchars($link['description'] ?: $link['url']) ?>
-                                    </a>
+                                    <?php if (isSafeExternalUrl($link['url'] ?? '')) : ?>
+                                        <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener noreferrer">
+                                            <?= htmlspecialchars($link['description'] ?: $link['url']) ?>
+                                        </a>
+                                    <?php else : ?>
+                                        <span class="text-body-secondary"><?= htmlspecialchars($link['description'] ?: 'Invalid link removed') ?></span>
+                                    <?php endif; ?>
                                 </li>
                             <?php endforeach; ?>
                         </ul>

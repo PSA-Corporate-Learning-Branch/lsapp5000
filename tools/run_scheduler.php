@@ -75,6 +75,8 @@ $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $new
 // Determine current platform
 $currentPlatform = PHP_OS_FAMILY === 'Windows' ? 'windows' : 'linux';
 
+syncScheduledTaskDefinitions($db);
+
 // Load enabled tasks for this platform
 $stmt = $db->prepare("
     SELECT * FROM scheduled_tasks
@@ -93,9 +95,16 @@ foreach ($tasks as $task) {
     }
 
     $key = $task['key'];
+    $taskDefinition = scheduledTaskDefinition($key);
+
+    if ($taskDefinition === null) {
+        echo "  SKIP (untrusted task key): {$key}\n";
+        $skipped++;
+        continue;
+    }
 
     if ($dryRun) {
-        echo "  WOULD RUN: {$task['label']} ({$task['command']})\n";
+        echo "  WOULD RUN: {$task['label']} (" . scheduledTaskCommandDisplay($taskDefinition) . ")\n";
         $ran++;
         continue;
     }
@@ -111,7 +120,6 @@ foreach ($tasks as $task) {
 
     echo "  RUN: {$task['label']}... ";
 
-    $command = PHP_BINARY . ' ' . $projectRoot . $task['command'];
     $startTime = microtime(true);
 
     // Execute as subprocess, capture output
@@ -121,7 +129,7 @@ foreach ($tasks as $task) {
         2 => ['pipe', 'w'],
     ];
 
-    $process = proc_open($command, $descriptors, $pipes, $projectRoot);
+    $process = proc_open($taskDefinition['command'], $descriptors, $pipes, $projectRoot, null, ['bypass_shell' => true]);
     if (!is_resource($process)) {
         echo "FAILED (could not start process)\n";
         flock($taskLock, LOCK_UN);

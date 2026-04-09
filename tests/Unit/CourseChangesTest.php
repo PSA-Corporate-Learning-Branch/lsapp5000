@@ -9,6 +9,7 @@ class CourseChangesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        require_once __DIR__ . '/../../includes/helpers.php';
         $this->loadFixture('basic_data.sql');
     }
 
@@ -160,6 +161,19 @@ class CourseChangesTest extends TestCase
 
         $this->assertEquals('https://example.com/doc', $link['url']);
         $this->assertEquals('Reference document', $link['description']);
+    }
+
+    public function testSafeCourseChangeLinksAllowHttpAndHttps(): void
+    {
+        $this->assertTrue(isSafeExternalUrl('https://example.com/doc'));
+        $this->assertTrue(isSafeExternalUrl('http://example.com/doc'));
+    }
+
+    public function testSafeCourseChangeLinksRejectActiveContentSchemes(): void
+    {
+        $this->assertFalse(isSafeExternalUrl('javascript:alert(1)'));
+        $this->assertFalse(isSafeExternalUrl('data:text/html,<script>alert(1)</script>'));
+        $this->assertFalse(isSafeExternalUrl('file:///etc/passwd'));
     }
 
     public function testDefaultCategoriesExist(): void

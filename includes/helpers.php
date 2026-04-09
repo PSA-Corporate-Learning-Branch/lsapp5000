@@ -67,3 +67,26 @@ function classLocation(array $class): string
     }
     return $venue ?: $city ?: 'TBD';
 }
+
+/**
+ * Validate that a URL is an absolute HTTP(S) link.
+ *
+ * Rejects active-content or local schemes such as javascript:, data:, and file:.
+ */
+function isSafeExternalUrl(string $url): bool
+{
+    $url = trim($url);
+    if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL)) {
+        return false;
+    }
+
+    $parts = parse_url($url);
+    $scheme = strtolower($parts['scheme'] ?? '');
+    $host = $parts['host'] ?? '';
+
+    if (!in_array($scheme, ['http', 'https'], true)) {
+        return false;
+    }
+
+    return $host !== '';
+}

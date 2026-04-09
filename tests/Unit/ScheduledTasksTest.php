@@ -44,6 +44,28 @@ class ScheduledTasksTest extends TestCase
         $this->assertSame($expected, $keys);
     }
 
+    public function testScheduledTaskRegistryMatchesSeededKeys(): void
+    {
+        $registryKeys = array_keys(scheduledTaskRegistry());
+        $dbKeys = $this->db->query("SELECT key FROM scheduled_tasks ORDER BY sort_order")->fetchAll(\PDO::FETCH_COLUMN);
+
+        $this->assertSame($dbKeys, $registryKeys);
+    }
+
+    public function testKnownTaskReturnsTrustedCommandArguments(): void
+    {
+        $task = scheduledTaskRegistry()['email_queue'];
+        $projectRoot = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
+
+        $this->assertSame('Process Email Queue', $task['label']);
+        $this->assertSame([PHP_BINARY, $projectRoot . 'tools/process_email_queue.php', '--batch=30'], $task['command']);
+    }
+
+    public function testUnknownTaskKeyHasNoTrustedCommandDefinition(): void
+    {
+        $this->assertNull(scheduledTaskDefinition('not_a_real_task'));
+    }
+
     public function testScheduledTasksDefaultValues(): void
     {
         $task = $this->db->query("SELECT * FROM scheduled_tasks WHERE key = 'email_queue'")->fetch();
@@ -198,24 +220,6 @@ class ScheduledTasksTest extends TestCase
 
     // ── CRUD tests ─────────────────────────────────────────
 
-    public function testCreateTask(): void
-    {
-        $this->db->prepare("INSERT INTO scheduled_tasks (key, label, command, schedule, platform, sort_order) VALUES (?, ?, ?, ?, ?, ?)")
-            ->execute(['test_task', 'Test Task', 'tools/test.php', '0 12 * * *', 'any', 99]);
-
-        $task = $this->db->query("SELECT * FROM scheduled_tasks WHERE key = 'test_task'")->fetch();
-        $this->assertSame('Test Task', $task['label']);
-        $this->assertSame('tools/test.php', $task['command']);
-        $this->assertSame('0 12 * * *', $task['schedule']);
-        $this->assertSame(1, (int)$task['enabled']);
-    }
-
-    public function testCreateTaskDuplicateKeyFails(): void
-    {
-        $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO scheduled_tasks (key, label, command, schedule) VALUES ('email_queue', 'Duplicate', 'test.php', '* * * * *')");
-    }
-
     public function testUpdateTask(): void
     {
         $this->db->prepare("UPDATE scheduled_tasks SET label = ?, schedule = ? WHERE key = ?")
@@ -224,21 +228,6 @@ class ScheduledTasksTest extends TestCase
         $task = $this->db->query("SELECT * FROM scheduled_tasks WHERE key = 'email_queue'")->fetch();
         $this->assertSame('Updated Label', $task['label']);
         $this->assertSame('0 12 * * *', $task['schedule']);
-    }
-
-    public function testDeleteTask(): void
-    {
-        $this->db->exec("DELETE FROM scheduled_tasks WHERE key = 'email_queue'");
-        $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks WHERE key = 'email_queue'")->fetchColumn();
-        $this->assertSame(0, $count);
-    }
-
-    public function testDeleteTaskReducesCount(): void
-    {
-        $before = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
-        $this->db->exec("DELETE FROM scheduled_tasks WHERE key = 'content_inventory_purge'");
-        $after = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
-        $this->assertSame($before - 1, $after);
     }
 
     public function testToggleEnabled(): void

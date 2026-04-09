@@ -9,13 +9,20 @@ $base = APP_BASE_PATH;
 $message = '';
 $messageType = '';
 
+syncScheduledTaskDefinitions($db);
+$registry = scheduledTaskRegistry();
+
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
     $action = $_POST['action'] ?? '';
     $taskKey = $_POST['key'] ?? '';
+    $taskDefinition = $taskKey !== '' ? scheduledTaskDefinition($taskKey) : null;
 
-    if ($action === 'toggle' && $taskKey) {
+    if (($action === 'toggle' || $action === 'run_now' || $action === 'update') && $taskDefinition === null) {
+        $message = 'That task is not part of the trusted scheduler registry.';
+        $messageType = 'danger';
+    } elseif ($action === 'toggle' && $taskKey) {
         $current = $db->prepare("SELECT enabled FROM scheduled_tasks WHERE key = ?");
         $current->execute([$taskKey]);
         $row = $current->fetch();
@@ -46,64 +53,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = "Started: {$task['label']}. Refresh this page to see results.";
             $messageType = 'info';
         }
-    } elseif ($action === 'create') {
-        $newKey = trim($_POST['key'] ?? '');
-        $label = sanitizeText($_POST['label'] ?? '');
-        $command = trim($_POST['command'] ?? '');
-        $schedule = trim($_POST['schedule'] ?? '');
-        $platform = $_POST['platform'] ?? 'any';
-
-        if (!$newKey || !$label || !$command || !$schedule) {
-            $message = 'Key, label, command, and schedule are required.';
-            $messageType = 'danger';
-        } elseif (!preg_match('/^[a-z0-9_]+$/', $newKey)) {
-            $message = 'Key must be lowercase alphanumeric with underscores only.';
-            $messageType = 'danger';
-        } elseif (!preg_match('/^[0-9*\/,\- ]+$/', $schedule) || count(preg_split('/\s+/', $schedule)) !== 5) {
-            $message = 'Invalid cron expression.';
-            $messageType = 'danger';
-        } elseif (!in_array($platform, ['any', 'linux', 'windows'])) {
-            $message = 'Invalid platform.';
-            $messageType = 'danger';
-        } else {
-            $existing = $db->prepare("SELECT 1 FROM scheduled_tasks WHERE key = ?");
-            $existing->execute([$newKey]);
-            if ($existing->fetchColumn()) {
-                $message = "Task key '$newKey' already exists.";
-                $messageType = 'danger';
-            } else {
-                $maxSort = (int)$db->query("SELECT COALESCE(MAX(sort_order), 0) FROM scheduled_tasks")->fetchColumn();
-                $db->prepare("INSERT INTO scheduled_tasks (key, label, command, schedule, platform, sort_order) VALUES (?, ?, ?, ?, ?, ?)")
-                    ->execute([$newKey, $label, $command, $schedule, $platform, $maxSort + 1]);
-                $message = "Task '$label' created.";
-                $messageType = 'success';
-            }
-        }
     } elseif ($action === 'update' && $taskKey) {
-        $label = sanitizeText($_POST['label'] ?? '');
-        $command = trim($_POST['command'] ?? '');
         $schedule = trim($_POST['schedule'] ?? '');
-        $platform = $_POST['platform'] ?? 'any';
 
-        if (!$label || !$command || !$schedule) {
-            $message = 'Label, command, and schedule are required.';
+        if (!$schedule) {
+            $message = 'Schedule is required.';
             $messageType = 'danger';
         } elseif (!preg_match('/^[0-9*\/,\- ]+$/', $schedule) || count(preg_split('/\s+/', $schedule)) !== 5) {
             $message = 'Invalid cron expression.';
             $messageType = 'danger';
-        } elseif (!in_array($platform, ['any', 'linux', 'windows'])) {
-            $message = 'Invalid platform.';
-            $messageType = 'danger';
         } else {
-            $db->prepare("UPDATE scheduled_tasks SET label = ?, command = ?, schedule = ?, platform = ? WHERE key = ?")
-                ->execute([$label, $command, $schedule, $platform, $taskKey]);
-            $message = "Task '$label' updated.";
+            $db->prepare("UPDATE scheduled_tasks SET schedule = ? WHERE key = ?")
+                ->execute([$schedule, $taskKey]);
+            $message = "Updated schedule for '{$taskDefinition['label']}'.";
             $messageType = 'success';
         }
-    } elseif ($action === 'delete' && $taskKey) {
-        $db->prepare("DELETE FROM scheduled_tasks WHERE key = ?")->execute([$taskKey]);
-        $message = "Task '$taskKey' deleted.";
-        $messageType = 'success';
     }
 
     header("Location: {$base}/settings/scheduler.php" . ($message ? '?msg=' . urlencode($message) . '&mt=' . $messageType : ''));
@@ -117,16 +81,30 @@ if (isset($_GET['msg'])) {
 }
 
 // Load tasks
-$tasks = $db->query("SELECT * FROM scheduled_tasks ORDER BY sort_order")->fetchAll();
+$allTasks = $db->query("SELECT * FROM scheduled_tasks ORDER BY sort_order")->fetchAll();
+$tasks = [];
+$orphanTasks = [];
+foreach ($allTasks as $task) {
+    $definition = scheduledTaskDefinition($task['key']);
+    if ($definition === null) {
+        $orphanTasks[] = $task;
+        continue;
+    }
+    $task['trusted_command'] = scheduledTaskCommandDisplay($definition);
+    $tasks[] = $task;
+}
 
 // Edit mode
 $editTask = null;
 if (isset($_GET['edit'])) {
     $editStmt = $db->prepare("SELECT * FROM scheduled_tasks WHERE key = ?");
     $editStmt->execute([$_GET['edit']]);
-    $editTask = $editStmt->fetch();
+    $candidate = $editStmt->fetch();
+    if ($candidate && scheduledTaskDefinition($candidate['key']) !== null) {
+        $candidate['trusted_command'] = scheduledTaskCommandDisplay(scheduledTaskDefinition($candidate['key']));
+        $editTask = $candidate;
+    }
 }
-$createMode = isset($_GET['create']);
 
 // Human-readable schedule descriptions
 function describeSchedule(string $schedule): string
@@ -201,14 +179,9 @@ include __DIR__ . '/../includes/header.php';
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <h1 class="mb-2">Scheduled Tasks</h1>
-                            <p class="text-body-secondary mb-0">Manage automated background tasks. One cron entry runs them all.</p>
+                            <p class="text-body-secondary mb-0">Manage schedules for the trusted background tasks shipped with the app. One cron entry runs them all.</p>
                         </div>
-                        <div class="d-flex align-items-center gap-3">
-                            <code class="small">* * * * * php tools/run_scheduler.php</code>
-                            <?php if (!$editTask && !$createMode) : ?>
-                                <a href="<?= $base ?>/settings/scheduler.php?create" class="btn btn-primary">New Task</a>
-                            <?php endif; ?>
-                        </div>
+                        <code class="small">* * * * * php tools/run_scheduler.php</code>
                     </div>
                 </div>
 
@@ -216,52 +189,13 @@ include __DIR__ . '/../includes/header.php';
                     <div class="alert alert-<?= htmlspecialchars($messageType) ?>"><?= htmlspecialchars($message) ?></div>
                 <?php endif; ?>
 
-                <?php if ($createMode) : ?>
-                <!-- Create Task Form -->
-                <div class="card bg-body-tertiary-subtle mb-4">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h5 mb-0">New Task</h2>
-                        <a href="<?= $base ?>/settings/scheduler.php" class="btn btn-sm btn-outline-secondary">Cancel</a>
-                    </div>
-                    <div class="card-body">
-                        <form method="post">
-                            <?= csrfField() ?>
-                            <input type="hidden" name="action" value="create">
-                            <div class="row">
-                                <div class="col-md-4 mb-3">
-                                    <label for="key" class="form-label">Key <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" id="key" name="key" required pattern="[a-z0-9_]+" placeholder="my_task">
-                                    <div class="form-text">Lowercase, underscores only. Used as the lock file name and log file name.</div>
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <label for="label" class="form-label">Label <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" id="label" name="label" required placeholder="My Background Task">
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <label for="platform" class="form-label">Platform</label>
-                                    <select class="form-select" id="platform" name="platform">
-                                        <option value="any">Any</option>
-                                        <option value="linux">Linux</option>
-                                        <option value="windows">Windows</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="command" class="form-label">Command <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="command" name="command" required placeholder="tools/my_task.php --batch=10">
-                                <div class="form-text">Relative path from project root. The scheduler prepends <code>php</code> and the project path.</div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="schedule" class="form-label">Schedule <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="schedule" name="schedule" required placeholder="0 */6 * * *" pattern="[0-9*/,\- ]+">
-                                <div class="form-text">5-field cron expression: <code>minute hour day-of-month month day-of-week</code></div>
-                            </div>
-                            <button type="submit" class="btn btn-primary">Create Task</button>
-                        </form>
-                    </div>
+                <?php if (!empty($orphanTasks)) : ?>
+                <div class="alert alert-warning">
+                    Ignoring <?= count($orphanTasks) ?> database task<?= count($orphanTasks) === 1 ? '' : 's' ?> that are not in the trusted code registry.
                 </div>
+                <?php endif; ?>
 
-                <?php elseif ($editTask) : ?>
+                <?php if ($editTask) : ?>
                 <!-- Edit Task Form -->
                 <div class="card bg-body-tertiary-subtle mb-4">
                     <div class="card-header d-flex justify-content-between align-items-center">
@@ -274,26 +208,18 @@ include __DIR__ . '/../includes/header.php';
                             <input type="hidden" name="action" value="update">
                             <input type="hidden" name="key" value="<?= htmlspecialchars($editTask['key']) ?>">
                             <div class="row">
-                                <div class="col-md-4 mb-3">
+                                <div class="col-md-3 mb-3">
                                     <label class="form-label">Key</label>
                                     <input type="text" class="form-control" value="<?= htmlspecialchars($editTask['key']) ?>" disabled>
                                 </div>
-                                <div class="col-md-4 mb-3">
-                                    <label for="edit_label" class="form-label">Label <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" id="edit_label" name="label" required value="<?= htmlspecialchars($editTask['label']) ?>">
+                                <div class="col-md-5 mb-3">
+                                    <label class="form-label">Trusted Command</label>
+                                    <input type="text" class="form-control" value="<?= htmlspecialchars($editTask['trusted_command']) ?>" disabled>
                                 </div>
                                 <div class="col-md-4 mb-3">
-                                    <label for="edit_platform" class="form-label">Platform</label>
-                                    <select class="form-select" id="edit_platform" name="platform">
-                                        <option value="any" <?= $editTask['platform'] === 'any' ? 'selected' : '' ?>>Any</option>
-                                        <option value="linux" <?= $editTask['platform'] === 'linux' ? 'selected' : '' ?>>Linux</option>
-                                        <option value="windows" <?= $editTask['platform'] === 'windows' ? 'selected' : '' ?>>Windows</option>
-                                    </select>
+                                    <label class="form-label">Platform</label>
+                                    <input type="text" class="form-control" value="<?= htmlspecialchars(ucfirst($editTask['platform'])) ?>" disabled>
                                 </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="edit_command" class="form-label">Command <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="edit_command" name="command" required value="<?= htmlspecialchars($editTask['command']) ?>">
                             </div>
                             <div class="mb-3">
                                 <label for="edit_schedule" class="form-label">Schedule <span class="text-danger">*</span></label>
@@ -304,13 +230,6 @@ include __DIR__ . '/../includes/header.php';
                                 <button type="submit" class="btn btn-primary">Save Changes</button>
                                 <a href="<?= $base ?>/settings/scheduler.php" class="btn btn-outline-secondary">Cancel</a>
                             </div>
-                        </form>
-                        <hr>
-                        <form method="post" class="text-end">
-                            <?= csrfField() ?>
-                            <input type="hidden" name="action" value="delete">
-                            <input type="hidden" name="key" value="<?= htmlspecialchars($editTask['key']) ?>">
-                            <button type="submit" class="btn btn-outline-danger btn-sm">Delete Task</button>
                         </form>
                     </div>
                 </div>
@@ -335,7 +254,7 @@ include __DIR__ . '/../includes/header.php';
                                         <tr class="<?= $task['enabled'] ? '' : 'table-secondary' ?>">
                                             <td>
                                                 <strong><?= htmlspecialchars($task['label']) ?></strong>
-                                                <br><code class="small text-body-secondary"><?= htmlspecialchars($task['command']) ?></code>
+                                                <br><code class="small text-body-secondary"><?= htmlspecialchars($task['trusted_command']) ?></code>
                                             </td>
                                             <td>
                                                 <span class="small"><?= htmlspecialchars(describeSchedule($task['schedule'])) ?></span>

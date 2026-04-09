@@ -56,21 +56,26 @@ $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $new
 $stmt = $db->prepare("SELECT * FROM scheduled_tasks WHERE key = ?");
 $stmt->execute([$taskKey]);
 $task = $stmt->fetch();
+$taskDefinition = scheduledTaskDefinition($taskKey);
 
 if (!$task) {
     echo "Task not found: $taskKey\n";
     exit(1);
 }
 
+if ($taskDefinition === null) {
+    echo "Task is not in the trusted registry: $taskKey\n";
+    exit(1);
+}
+
 $projectRoot = dirname(__DIR__) . '/';
-$command = PHP_BINARY . ' ' . $projectRoot . $task['command'];
 $schedule = $task['schedule'];
 $now = new DateTimeImmutable();
 
 // Close DB before running subprocess to avoid "database is locked"
 $db = null;
 
-echo "Running: {$task['label']} ({$task['command']})\n";
+echo "Running: {$task['label']} (" . scheduledTaskCommandDisplay($taskDefinition) . ")\n";
 
 $startTime = microtime(true);
 
@@ -80,7 +85,7 @@ $descriptors = [
     2 => ['pipe', 'w'],
 ];
 
-$process = proc_open($command, $descriptors, $pipes, $projectRoot);
+$process = proc_open($taskDefinition['command'], $descriptors, $pipes, $projectRoot, null, ['bypass_shell' => true]);
 if (!is_resource($process)) {
     echo "Failed to start process.\n";
     exit(1);

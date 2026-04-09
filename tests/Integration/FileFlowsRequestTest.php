@@ -149,4 +149,31 @@ class FileFlowsRequestTest extends TestCase
         $this->assertSame('csv', $subscriptions[0]['source']);
         $this->assertSame(2, $historyCount);
     }
+
+    public function testCourseChangeCreateRejectsUnsafeLinkScheme(): void
+    {
+        $response = $this->requestPage(
+            'course-changes/controller.php',
+            [],
+            [
+                'action' => 'create',
+                'courseid' => 'COURSE001',
+                'category' => 'Content Update',
+                'description' => 'Legitimate change request description',
+                'scope' => 'Minor',
+                'approval_status' => 'Not Required',
+                'hyperlinks' => ['javascript:alert(1)'],
+                'descriptions' => ['Malicious'],
+                'csrf_token' => 'change-csrf',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'change-csrf']
+        );
+
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM courses_changes")->fetchColumn();
+
+        $this->assertSame(302, $response['status']);
+        $this->assertSame(0, $count);
+        $this->assertSame('One or more links use an invalid or unsafe URL.', $response['session']['error'] ?? null);
+    }
 }

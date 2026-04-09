@@ -8,6 +8,146 @@
  */
 
 /**
+ * Trusted scheduled task registry.
+ *
+ * Commands are defined in code, not the database, so the scheduler UI can
+ * manage operational metadata without becoming a general-purpose command runner.
+ *
+ * @return array<string, array{label: string, command: list<string>, schedule: string, platform: string, sort_order: int}>
+ */
+function scheduledTaskRegistry(): array
+{
+    $projectRoot = defined('PROJECT_ROOT') ? PROJECT_ROOT : dirname(__DIR__) . DIRECTORY_SEPARATOR;
+
+    return [
+        'email_queue' => [
+            'label' => 'Process Email Queue',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/process_email_queue.php', '--batch=30'],
+            'schedule' => '* * * * *',
+            'platform' => 'any',
+            'sort_order' => 1,
+        ],
+        'scheduled_campaigns' => [
+            'label' => 'Process Scheduled Campaigns',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/process-scheduled-campaigns.php'],
+            'schedule' => '*/15 * * * *',
+            'platform' => 'any',
+            'sort_order' => 2,
+        ],
+        'subscriber_audit' => [
+            'label' => 'Newsletter Subscriber Audit',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/newsletter-subscriber-audit.php'],
+            'schedule' => '0 * * * *',
+            'platform' => 'any',
+            'sort_order' => 3,
+        ],
+        'people_audit' => [
+            'label' => 'People Audit',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/people-audit.php'],
+            'schedule' => '0 6 * * *',
+            'platform' => 'any',
+            'sort_order' => 4,
+        ],
+        'github_docs_sync' => [
+            'label' => 'GitHub Docs Sync',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/github-docs-sync.php'],
+            'schedule' => '0 */6 * * *',
+            'platform' => 'any',
+            'sort_order' => 5,
+        ],
+        'unassigned_reminder' => [
+            'label' => 'Unassigned Changes Reminder',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/unassigned-changes-reminder.php'],
+            'schedule' => '0 9 * * 1',
+            'platform' => 'any',
+            'sort_order' => 6,
+        ],
+        'content_folder_scan' => [
+            'label' => 'Content Folder Scan',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/content-folder-scan.php'],
+            'schedule' => '0 2 * * *',
+            'platform' => 'windows',
+            'sort_order' => 7,
+        ],
+        'content_inventory_trash' => [
+            'label' => 'Content Inventory Trash Mover',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/content-inventory-trash.php'],
+            'schedule' => '0 3 * * *',
+            'platform' => 'windows',
+            'sort_order' => 8,
+        ],
+        'content_inventory_purge' => [
+            'label' => 'Content Inventory Purge',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/content-inventory-purge.php', '--days=30'],
+            'schedule' => '0 4 * * 0',
+            'platform' => 'windows',
+            'sort_order' => 9,
+        ],
+    ];
+}
+
+/**
+ * Resolve a trusted scheduled task definition by key.
+ *
+ * @return array{label: string, command: list<string>, schedule: string, platform: string, sort_order: int}|null
+ */
+function scheduledTaskDefinition(string $key): ?array
+{
+    $registry = scheduledTaskRegistry();
+    return $registry[$key] ?? null;
+}
+
+/**
+ * Human-readable representation of a trusted scheduled task command.
+ */
+function scheduledTaskCommandDisplay(array $taskDefinition): string
+{
+    $parts = $taskDefinition['command'];
+    $display = [];
+
+    foreach ($parts as $index => $part) {
+        if ($index === 0 && $part === PHP_BINARY) {
+            $display[] = 'php';
+            continue;
+        }
+        if (defined('PROJECT_ROOT') && str_starts_with($part, PROJECT_ROOT)) {
+            $display[] = ltrim(substr($part, strlen(PROJECT_ROOT)), DIRECTORY_SEPARATOR);
+            continue;
+        }
+        $display[] = $part;
+    }
+
+    return implode(' ', $display);
+}
+
+/**
+ * Ensure the scheduled_tasks table contains the trusted task set.
+ *
+ * Inserts missing trusted tasks and refreshes code-owned metadata, while
+ * preserving admin-managed fields like schedule, enabled state, and run history.
+ */
+function syncScheduledTaskDefinitions(\PDO $db): void
+{
+    $registry = scheduledTaskRegistry();
+
+    $insert = $db->prepare("
+        INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, sort_order)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ");
+    $update = $db->prepare("
+        UPDATE scheduled_tasks
+        SET label = ?, command = ?, platform = ?, sort_order = ?
+        WHERE key = ?
+    ");
+
+    foreach ($registry as $key => $task) {
+        $commandString = scheduledTaskCommandDisplay($task);
+        $insert->execute([$key, $task['label'], $commandString, $task['schedule'], $task['platform'], $task['sort_order']]);
+        $update->execute([$task['label'], $commandString, $task['platform'], $task['sort_order'], $key]);
+    }
+}
+
+/**
  * Check if a 5-field cron expression is due at a given time.
  *
  * Supports: * (any), N (exact), and * /N (step) syntax.

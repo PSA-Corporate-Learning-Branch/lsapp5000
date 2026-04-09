@@ -101,6 +101,9 @@ function processLinks($changeid, $postData, $existingLinks, $changedBy)
             $description = filter_var(trim($description), FILTER_SANITIZE_SPECIAL_CHARS);
 
             if (!empty($link)) {
+                if (!isSafeExternalUrl($link)) {
+                    throw new InvalidArgumentException('One or more links use an invalid or unsafe URL.');
+                }
                 $stmt = $db->prepare("
                     INSERT INTO courses_changes_links (changeid, url, description, created_at)
                     VALUES (?, ?, ?, ?)
@@ -381,6 +384,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['success'] = 'Change request created successfully!';
                 header('Location: view.php?id=' . urlencode($changeId) . '&new=1');
                 exit;
+            } catch (InvalidArgumentException $e) {
+                $db->rollBack();
+                $_SESSION['error'] = $e->getMessage();
+                header('Location: create.php?courseid=' . urlencode($courseid));
+                exit;
             } catch (Exception $e) {
                 $db->rollBack();
                 $_SESSION['error'] = 'Error creating change request: ' . $e->getMessage();
@@ -461,6 +469,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $_SESSION['success'] = 'Change request updated successfully!';
                 header('Location: view.php?id=' . urlencode($changeId));
+                exit;
+            } catch (InvalidArgumentException $e) {
+                $db->rollBack();
+                $_SESSION['error'] = $e->getMessage();
+                header('Location: edit.php?id=' . urlencode($changeId));
                 exit;
             } catch (Exception $e) {
                 $db->rollBack();
