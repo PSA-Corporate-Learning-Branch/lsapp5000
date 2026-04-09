@@ -340,7 +340,8 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <h2 class="h6 text-body-secondary text-uppercase mt-3 mb-2">Course Settings</h2>
+                <div class="bg-body-secondary rounded p-3 mb-3">
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">Course Settings</h2>
                 <div class="mb-3">
                     <label for="learning_hub_partner" class="form-label small">Learning Partner</label>
                     <?php $partnerOptions = $db->query("SELECT id, name FROM partners WHERE status = 'active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC); ?>
@@ -373,8 +374,11 @@ include 'includes/header.php';
                                placeholder="e.g. BRIW">
                     </div>
                 </div>
-
-                <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">System</h2>
+                <div class="form-check mb-3">
+                    <input type="checkbox" class="form-check-input" id="open_access_optin" name="open_access_optin" value="Yes" form="course-form"
+                           <?= in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true']) ? 'checked' : '' ?>>
+                    <label for="open_access_optin" class="form-check-label small">Open Access</label>
+                </div>
                 <div class="mb-3">
                     <label for="elm_course_id" class="form-label small">ELM Course ID</label>
                     <input type="text" class="form-control form-control-sm" id="elm_course_id" name="elm_course_id" form="course-form"
@@ -392,9 +396,11 @@ include 'includes/header.php';
                            <?= in_array($course['isMoodle'] ?? '', ['1', 'Yes']) ? 'checked' : '' ?>>
                     <label for="is_moodle" class="form-check-label small">Moodle Integration</label>
                 </div>
+                </div>
 
-                <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">LearningHUB</h2>
-                
+                <div class="bg-body-secondary rounded p-3 mb-3">
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">LearningHUB</h2>
+
                 <div class="form-check mb-3">
                     <?php if ($isElmCourse) : ?>
                         <input type="hidden" name="hub_include" value="<?= htmlspecialchars($course['HUBInclude'] ?? '') ?>" form="course-form">
@@ -403,11 +409,8 @@ include 'includes/header.php';
                            <?= ($course['HUBInclude'] ?? '') === 'Yes' ? 'checked' : '' ?><?= $elmLock ?>>
                     <label for="hub_include" class="form-check-label small">Include in HUB</label>
                 </div>
-                <div class="mb-3">
-                    <label for="course_name_slug" class="form-label small">URL Slug</label>
-                    <input type="text" class="form-control form-control-sm" id="course_name_slug" name="course_name_slug" form="course-form"
-                           value="<?= htmlspecialchars($course['CourseNameSlug'] ?? '') ?>" placeholder="auto-generated">
-                </div>
+                <!-- URL Slug: auto-generated, not user-editable -->
+                <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['CourseNameSlug'] ?? '') ?>" form="course-form">
                 <div class="mb-3">
                     <label for="hub_expiration_date" class="form-label small">Expiration Date</label>
                     <input type="date" class="form-control form-control-sm" id="hub_expiration_date" name="hub_expiration_date" form="course-form"
@@ -423,10 +426,6 @@ include 'includes/header.php';
                     <input type="text" class="form-control form-control-sm" id="hub_persist_message" name="hub_persist_message" form="course-form"
                            value="<?= htmlspecialchars($course['HubPersistMessage'] ?? '') ?>">
                 </div>
-                <div class="form-check mb-3">
-                    <input type="checkbox" class="form-check-input" id="open_access_optin" name="open_access_optin" value="Yes" form="course-form"
-                           <?= in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true']) ? 'checked' : '' ?>>
-                    <label for="open_access_optin" class="form-check-label small">Open Access</label>
                 </div>
 
             </div>
