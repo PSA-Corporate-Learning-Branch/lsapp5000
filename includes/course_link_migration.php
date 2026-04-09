@@ -1,0 +1,94 @@
+<?php
+
+/**
+ * Legacy course columns that should be normalized into courses_links.
+ */
+function getLegacyCourseLinkFieldMap(): array
+{
+    return [
+        'RegistrationLink' => 'Registration Link',
+        'EvaluationsLink' => 'Evaluations Link',
+        'ELM' => 'ELM Direct Link',
+        'elearning' => 'eLearning / Webinar Link',
+        'PathLAN' => 'LAN Path',
+        'PathStaging' => 'Staging Path',
+        'PathLive' => 'Production Path',
+        'PathNIK' => 'Kepler (NIK) Path',
+        'repository_url' => 'Repository',
+    ];
+}
+
+/**
+ * Copy legacy URL fields from courses into courses_links.
+ *
+ * Safe to re-run: existing (CourseID, url) pairs are skipped.
+ *
+ * @return array{migrated:int,skipped_flag:int,skipped_exists:int,per_field:array<string,int>}
+ */
+function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): array
+{
+    $fieldMap = getLegacyCourseLinkFieldMap();
+    $skipValues = ['yes', 'no', '0', '1', 'testing', 'test', 'n/a', 'na', 'none', 'tbd'];
+
+    $insertStmt = $db->prepare("
+        INSERT INTO courses_links (CourseID, url, title, description, created_by, sort_order)
+        VALUES (:course, :url, :title, :description, :created_by, :sort_order)
+    ");
+
+    $checkStmt = $db->prepare("
+        SELECT COUNT(*) FROM courses_links WHERE CourseID = ? AND url = ?
+    ");
+
+    $stats = [
+        'migrated' => 0,
+        'skipped_flag' => 0,
+        'skipped_exists' => 0,
+        'per_field' => [],
+    ];
+
+    $sortOrder = 0;
+
+    foreach ($fieldMap as $column => $title) {
+        $sortOrder += 10;
+        $rows = $db->query("
+            SELECT CourseID, $column AS link_value
+            FROM courses
+            WHERE $column IS NOT NULL AND TRIM($column) <> ''
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $fieldCount = 0;
+        foreach ($rows as $row) {
+            $value = trim((string)($row['link_value'] ?? ''));
+            if ($value === '') {
+                continue;
+            }
+
+            if (in_array(strtolower($value), $skipValues, true)) {
+                $stats['skipped_flag']++;
+                continue;
+            }
+
+            $checkStmt->execute([$row['CourseID'], $value]);
+            if ((int)$checkStmt->fetchColumn() > 0) {
+                $stats['skipped_exists']++;
+                continue;
+            }
+
+            $insertStmt->execute([
+                ':course' => $row['CourseID'],
+                ':url' => $value,
+                ':title' => $title,
+                ':description' => "Migrated from $column field",
+                ':created_by' => $createdBy,
+                ':sort_order' => $sortOrder,
+            ]);
+
+            $fieldCount++;
+            $stats['migrated']++;
+        }
+
+        $stats['per_field'][$column] = $fieldCount;
+    }
+
+    return $stats;
+}

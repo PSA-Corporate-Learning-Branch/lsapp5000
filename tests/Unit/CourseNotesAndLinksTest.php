@@ -4,6 +4,8 @@ namespace App\Tests\Unit;
 
 use App\Tests\TestCase;
 
+require_once __DIR__ . '/../../includes/course_link_migration.php';
+
 class CourseNotesAndLinksTest extends TestCase
 {
     protected function setUp(): void
@@ -190,6 +192,41 @@ class CourseNotesAndLinksTest extends TestCase
         $stmt = $this->db->prepare("SELECT description FROM courses_links WHERE url = ?");
         $stmt->execute(['https://nodesc.com']);
         $this->assertNull($stmt->fetchColumn());
+    }
+
+    public function testLegacyCourseLinkMigrationBackfillsCourseLinks(): void
+    {
+        $this->db->exec("
+            UPDATE courses
+            SET RegistrationLink = 'https://example.com/register',
+                elearning = 'https://example.com/launch',
+                repository_url = 'https://github.com/example/repo'
+            WHERE CourseID = 'COURSE001'
+        ");
+
+        $stats = migrateLegacyCourseLinks($this->db, 'test-import');
+
+        $stmt = $this->db->prepare("
+            SELECT title, url, created_by
+            FROM courses_links
+            WHERE CourseID = ?
+            ORDER BY sort_order, title
+        ");
+        $stmt->execute(['COURSE001']);
+        $links = $stmt->fetchAll();
+
+        $this->assertSame(3, $stats['migrated']);
+        $this->assertSame('Registration Link', $links[0]['title']);
+        $this->assertSame('https://example.com/register', $links[0]['url']);
+        $this->assertSame('eLearning / Webinar Link', $links[1]['title']);
+        $this->assertSame('https://example.com/launch', $links[1]['url']);
+        $this->assertSame('Repository', $links[2]['title']);
+        $this->assertSame('https://github.com/example/repo', $links[2]['url']);
+        $this->assertSame('test-import', $links[2]['created_by']);
+
+        $rerun = migrateLegacyCourseLinks($this->db, 'test-import');
+        $this->assertSame(0, $rerun['migrated']);
+        $this->assertGreaterThanOrEqual(3, $rerun['skipped_exists']);
     }
 
     // ── Course Team (courses_people with freeform roles) ────────────────

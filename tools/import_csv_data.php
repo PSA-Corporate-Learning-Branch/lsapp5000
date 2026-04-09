@@ -11,6 +11,7 @@ enforceCliOnly();
 
 // Load application configuration
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/course_link_migration.php';
 
 // Set Pacific timezone for all date/time operations
 // Timezone set in config.php
@@ -532,6 +533,9 @@ try {
         $db->prepare("UPDATE courses_people SET Role = ? WHERE Role = ?")->execute([$new, $old]);
     }
     echo "✓ Normalized course team role names (dev→Developer, steward→Course Steward)\n";
+
+    $linkStats = migrateLegacyCourseLinks($db, 'csv-import');
+    echo "✓ Backfilled courses_links from legacy course URL fields ({$linkStats['migrated']} migrated, {$linkStats['skipped_exists']} duplicates skipped, {$linkStats['skipped_flag']} flag values skipped)\n";
 
     // Seed course team roles if empty
     $roleCount = (int)$db->query("SELECT COUNT(*) FROM course_team_roles")->fetchColumn();

@@ -17,74 +17,20 @@ enforceCliOnly();
 
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/course_link_migration.php';
 
 echo "Migrating existing course links into courses_links table\n";
 echo str_repeat('-', 50) . "\n";
 
-$fieldMap = [
-    'RegistrationLink' => 'Registration Link',
-    'EvaluationsLink'  => 'Evaluations Link',
-    'ELM'              => 'ELM Direct Link',
-    'elearning'        => 'eLearning / Webinar Link',
-    'PathLAN'          => 'LAN Path',
-    'PathStaging'      => 'Staging Path',
-    'PathLive'         => 'Production Path',
-    'PathNIK'          => 'Kepler (NIK) Path',
-    'repository_url'   => 'Repository',
-];
-
-// Values that are flags, not links — skip these
-$skipValues = ['yes', 'no', '0', '1', 'testing', 'test', 'n/a', 'na', 'none', 'tbd'];
-
-$insertStmt = $db->prepare("
-    INSERT INTO courses_links (CourseID, url, title, description, created_by, sort_order)
-    VALUES (:course, :url, :title, :desc, 'migration', :sort)
-");
-
-$checkStmt = $db->prepare("
-    SELECT COUNT(*) FROM courses_links WHERE CourseID = ? AND url = ?
-");
-
-$stats = ['migrated' => 0, 'skipped_flag' => 0, 'skipped_exists' => 0];
-$sortOrder = 0;
-
+[$fieldMap, $stats] = [getLegacyCourseLinkFieldMap(), migrateLegacyCourseLinks($db)];
 foreach ($fieldMap as $column => $title) {
-    $sortOrder += 10;
-    $rows = $db->query("
-        SELECT CourseID, $column AS link_value
+    $count = $stats['per_field'][$column] ?? 0;
+    $sourceCount = (int)$db->query("
+        SELECT COUNT(*)
         FROM courses
-        WHERE $column IS NOT NULL AND $column <> ''
-    ")->fetchAll();
-
-    $count = 0;
-    foreach ($rows as $row) {
-        $value = trim($row['link_value']);
-
-        // Skip flag values
-        if (in_array(strtolower($value), $skipValues, true)) {
-            $stats['skipped_flag']++;
-            continue;
-        }
-
-        // Check if already migrated
-        $checkStmt->execute([$row['CourseID'], $value]);
-        if ((int)$checkStmt->fetchColumn() > 0) {
-            $stats['skipped_exists']++;
-            continue;
-        }
-
-        $insertStmt->execute([
-            ':course' => $row['CourseID'],
-            ':url' => $value,
-            ':title' => $title,
-            ':desc' => "Migrated from $column field",
-            ':sort' => $sortOrder,
-        ]);
-        $count++;
-        $stats['migrated']++;
-    }
-
-    echo "  $column ($title): $count link(s) migrated from " . count($rows) . " non-empty rows\n";
+        WHERE $column IS NOT NULL AND TRIM($column) <> ''
+    ")->fetchColumn();
+    echo "  $column ($title): $count link(s) migrated from $sourceCount non-empty rows\n";
 }
 
 echo "\nSummary:\n";
