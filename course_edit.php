@@ -378,12 +378,10 @@ include 'includes/header.php';
                 </div>
                 <!-- Course Model: hidden until feature is fully implemented -->
                 <input type="hidden" name="course_model" value="<?= htmlspecialchars($course['course_model'] ?? 'catalog') ?>" form="course-form">
-                <div class="mb-3">
-                    <label for="is_moodle" class="form-label small">Moodle Integration</label>
-                    <select class="form-select form-select-sm" id="is_moodle" name="is_moodle" form="course-form">
-                        <option value="">No</option>
-                        <option value="1" <?= in_array($course['isMoodle'] ?? '', ['1', 'Yes']) ? 'selected' : '' ?>>Yes</option>
-                    </select>
+                <div class="form-check mb-3">
+                    <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" form="course-form"
+                           <?= in_array($course['isMoodle'] ?? '', ['1', 'Yes']) ? 'checked' : '' ?>>
+                    <label for="is_moodle" class="form-check-label small">Moodle Integration</label>
                 </div>
 
                 <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">LearningHUB</h2>
@@ -397,16 +395,13 @@ include 'includes/header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="mb-3">
-                    <label for="hub_include" class="form-label small">Include in HUB</label>
+                <div class="form-check mb-3">
                     <?php if ($isElmCourse) : ?>
                         <input type="hidden" name="hub_include" value="<?= htmlspecialchars($course['HUBInclude'] ?? '') ?>" form="course-form">
                     <?php endif; ?>
-                    <select class="form-select form-select-sm" id="hub_include" name="<?= $isElmCourse ? '' : 'hub_include' ?>" form="course-form"<?= $elmLock ?>>
-                        <option value="">Not Set</option>
-                        <option value="Yes" <?= ($course['HUBInclude'] ?? '') === 'Yes' ? 'selected' : '' ?>>Yes</option>
-                        <option value="No" <?= ($course['HUBInclude'] ?? '') === 'No' ? 'selected' : '' ?>>No</option>
-                    </select>
+                    <input type="checkbox" class="form-check-input" id="hub_include" name="<?= $isElmCourse ? '' : 'hub_include' ?>" value="Yes" form="course-form"
+                           <?= ($course['HUBInclude'] ?? '') === 'Yes' ? 'checked' : '' ?><?= $elmLock ?>>
+                    <label for="hub_include" class="form-check-label small">Include in HUB</label>
                 </div>
                 <div class="mb-3">
                     <label for="course_name_slug" class="form-label small">URL Slug</label>
@@ -418,12 +413,10 @@ include 'includes/header.php';
                     <input type="date" class="form-control form-control-sm" id="hub_expiration_date" name="hub_expiration_date" form="course-form"
                            value="<?= htmlspecialchars($course['HubExpirationDate'] ?? '') ?>">
                 </div>
-                <div class="mb-3">
-                    <label for="hub_include_persist" class="form-label small">Persist on HUB</label>
-                    <select class="form-select form-select-sm" id="hub_include_persist" name="hub_include_persist" form="course-form">
-                        <option value="">No</option>
-                        <option value="Yes" <?= ($course['HubIncludePersist'] ?? '') === 'Yes' ? 'selected' : '' ?>>Yes</option>
-                    </select>
+                <div class="form-check mb-3">
+                    <input type="checkbox" class="form-check-input" id="hub_include_persist" name="hub_include_persist" value="Yes" form="course-form"
+                           <?= ($course['HubIncludePersist'] ?? '') === 'Yes' ? 'checked' : '' ?>>
+                    <label for="hub_include_persist" class="form-check-label small">Persist on HUB</label>
                 </div>
                 <div class="mb-3">
                     <label for="hub_persist_message" class="form-label small">Persist Message</label>
