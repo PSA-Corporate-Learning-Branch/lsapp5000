@@ -341,7 +341,16 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <h2 class="h6 text-body-secondary text-uppercase mt-3 mb-2">Course Settings</h2>
-                
+                <div class="mb-3">
+                    <label for="learning_hub_partner" class="form-label small">Learning Partner</label>
+                    <?php $partnerOptions = $db->query("SELECT id, name FROM partners WHERE status = 'active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC); ?>
+                    <select class="form-select form-select-sm" id="learning_hub_partner" name="learning_hub_partner" form="course-form">
+                        <option value="">None</option>
+                        <?php foreach ($partnerOptions as $po) : ?>
+                            <option value="<?= $po['id'] ?>" <?= ($course['LearningHubPartner'] ?? '') == $po['id'] ? 'selected' : '' ?>><?= htmlspecialchars($po['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
                 <div class="mb-3">
                     <label for="repository_url" class="form-label small"><i class="bi bi-github" aria-hidden="true"></i> Repository</label>
                     <input type="url" class="form-control form-control-sm" id="repository_url" name="repository_url" form="course-form"
@@ -385,16 +394,7 @@ include 'includes/header.php';
                 </div>
 
                 <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">LearningHUB</h2>
-                <div class="mb-3">
-                    <label for="learning_hub_partner" class="form-label small">Learning Partner</label>
-                    <?php $partnerOptions = $db->query("SELECT id, name FROM partners WHERE status = 'active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC); ?>
-                    <select class="form-select form-select-sm" id="learning_hub_partner" name="learning_hub_partner" form="course-form">
-                        <option value="">None</option>
-                        <?php foreach ($partnerOptions as $po) : ?>
-                            <option value="<?= $po['id'] ?>" <?= ($course['LearningHubPartner'] ?? '') == $po['id'] ? 'selected' : '' ?>><?= htmlspecialchars($po['name']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+                
                 <div class="form-check mb-3">
                     <?php if ($isElmCourse) : ?>
                         <input type="hidden" name="hub_include" value="<?= htmlspecialchars($course['HUBInclude'] ?? '') ?>" form="course-form">
@@ -423,12 +423,10 @@ include 'includes/header.php';
                     <input type="text" class="form-control form-control-sm" id="hub_persist_message" name="hub_persist_message" form="course-form"
                            value="<?= htmlspecialchars($course['HubPersistMessage'] ?? '') ?>">
                 </div>
-                <div class="mb-3">
-                    <label for="open_access_optin" class="form-label small">Open Access</label>
-                    <select class="form-select form-select-sm" id="open_access_optin" name="open_access_optin" form="course-form">
-                        <option value="">Not Opted In</option>
-                        <option value="Yes" <?= in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true']) ? 'selected' : '' ?>>Opted In</option>
-                    </select>
+                <div class="form-check mb-3">
+                    <input type="checkbox" class="form-check-input" id="open_access_optin" name="open_access_optin" value="Yes" form="course-form"
+                           <?= in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true']) ? 'checked' : '' ?>>
+                    <label for="open_access_optin" class="form-check-label small">Open Access</label>
                 </div>
 
             </div>
