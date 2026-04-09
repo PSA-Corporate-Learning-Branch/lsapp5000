@@ -70,6 +70,9 @@ function cleanString($str)
 
     $str = str_replace(array_keys($replacements), array_values($replacements), $str);
 
+    // Decode HTML entities (e.g. &apos; &amp; &quot;) that appear in source data
+    $str = html_entity_decode($str, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
     // Remove any remaining non-printable characters except newlines and tabs
     $str = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $str);
 
