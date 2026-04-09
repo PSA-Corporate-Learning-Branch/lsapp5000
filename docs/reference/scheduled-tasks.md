@@ -2,6 +2,8 @@
 
 All background tasks are managed through a unified scheduler. One cron entry replaces individual crontab lines for each task. Schedules, enable/disable, and monitoring are controlled through the admin UI at **Settings > Scheduled Tasks**.
 
+Task definitions are now **code-defined**, not browser-defined. The admin UI can manage operational settings for trusted tasks, but it cannot create arbitrary new commands to run on the host.
+
 ## Unified Scheduler
 
 The scheduler gateway runs every minute and checks which tasks are due based on their cron expressions in the `scheduled_tasks` database table.
@@ -23,23 +25,34 @@ php tools/run_scheduler.php --dry-run
 ### How It Works
 
 1. The gateway acquires a global lock (`storage/scheduler/locks/scheduler.lock`) to prevent overlapping runs
-2. It queries `scheduled_tasks` for enabled tasks matching the current platform
-3. For each task due now, it acquires a per-task lock and runs the command as a subprocess
-4. Exit code, duration, and tail output are recorded in the database
-5. The next scheduled run time is computed and stored
-6. Lock files use `flock()` — automatically released if the process crashes
+2. It synchronizes the `scheduled_tasks` table with the trusted task registry in `includes/scheduler.php`
+3. It queries `scheduled_tasks` for enabled tasks matching the current platform
+4. For each task due now, it acquires a per-task lock and resolves the task key against the trusted registry
+5. The task is executed as a subprocess using a predefined argv array, not a free-form shell command from the database
+6. Exit code, duration, and tail output are recorded in the database
+7. The next scheduled run time is computed and stored
+8. Lock files use `flock()` — automatically released if the process crashes
+
+### Security Model
+
+- The scheduler database table stores **operational metadata** such as schedule, enabled state, run history, and sort order
+- The actual executable command for each task is defined in code via `scheduledTaskRegistry()` in `includes/scheduler.php`
+- `tools/run_scheduler.php` and `tools/run_task.php` refuse to run task keys that are not present in that trusted registry
+- Tasks are launched with a predefined argument list, not a shell-expanded command string
+- The admin UI no longer supports creating, deleting, or editing arbitrary commands
+
+This keeps the scheduler useful for infrastructure admins without turning the web UI into a general-purpose command runner.
 
 ### Admin UI
 
 **Settings > Scheduled Tasks** (`/settings/scheduler.php`, super-admin only):
 
-- View all tasks with schedule, platform, last run status, and next run time
-- **Create** new tasks (key, label, command, schedule, platform)
-- **Edit** any task's label, command, schedule, or platform
-- **Delete** tasks that are no longer needed
+- View all trusted tasks with schedule, platform, last run status, and next run time
+- **Edit** a task's schedule
 - **Enable/disable** tasks with a toggle
-- **Run Now** fires a task in the background via `tools/run_task.php`, which executes the command and records exit code, duration, and output to the database. Refresh the page to see results.
+- **Run Now** fires a task in the background via `tools/run_task.php`, which executes the trusted task definition and records exit code, duration, and output to the database. Refresh the page to see results.
 - Expand "Last output" to see the tail (4KB) of the most recent run
+- If the database contains task rows that are not in the trusted code registry, the UI ignores them and shows a warning
 
 ### Database Table
 
@@ -47,7 +60,7 @@ php tools/run_scheduler.php --dry-run
 scheduled_tasks (
     key TEXT PRIMARY KEY,       -- e.g. 'email_queue'
     label TEXT NOT NULL,        -- Human-readable name
-    command TEXT NOT NULL,       -- Relative path from project root
+    command TEXT NOT NULL,      -- Display-only mirror of the trusted code definition
     schedule TEXT NOT NULL,      -- 5-field cron expression
     platform TEXT DEFAULT 'any', -- 'any', 'linux', or 'windows'
     enabled INTEGER DEFAULT 1,
@@ -67,8 +80,8 @@ scheduled_tasks (
 | `tools/run_scheduler.php` | Gateway script — the single cron entry point |
 | `tools/run_task.php` | Run a single task by key and record results to DB |
 | `tools/dev_scheduler.php` | Development loop — runs the scheduler every 60s in the foreground |
-| `includes/scheduler.php` | `isDue()` and `nextRunTime()` cron expression functions |
-| `settings/scheduler.php` | Admin UI — CRUD, enable/disable, Run Now |
+| `includes/scheduler.php` | Cron helpers plus the trusted task registry |
+| `settings/scheduler.php` | Admin UI — schedule editing, enable/disable, Run Now |
 | `tools/migrate_scheduled_tasks.php` | Migration — creates table, seeds tasks, audit triggers |
 
 ---
@@ -219,28 +232,21 @@ Permanently deletes files that have been in the trash staging folder for N days 
 
 ## Adding a New Task
 
-### Via the Admin UI (quickest)
+Tasks are added through code, not the admin UI.
 
 1. Create the CLI tool in `tools/` following the existing pattern (`enforceCliOnly()`, `--dry-run` support, output to stdout)
-2. Go to **Settings > Scheduled Tasks** and click **New Task**
-3. Fill in the key (lowercase with underscores, e.g. `my_cleanup`), label, command path, cron schedule, and platform
-4. The scheduler picks it up automatically on the next run
+2. Add the task definition to `scheduledTaskRegistry()` in `includes/scheduler.php`
+3. Add or update the seeded row in `tests/setup.sql`
+4. Update the scheduler tests in `tests/Unit/ScheduledTasksTest.php`
+5. If existing deployments need the row inserted immediately rather than waiting for scheduler sync, update the migration or run a one-time data fix
 
-Tasks created through the UI are stored in the database only. They will be lost if the database is rebuilt from scratch. If the task should survive a fresh install, also add it to the schema seeds (see below).
+On the next scheduler run, `syncScheduledTaskDefinitions()` will insert missing trusted tasks into `scheduled_tasks` and refresh code-owned metadata such as label, command display string, platform, and sort order.
 
-### Persisting in schema (for fresh installs)
+### Editing tasks
 
-If the task should exist on every new deployment:
+Trusted tasks can have their **schedule** changed through the admin UI. Enable/disable and Run Now are also available there.
 
-1. Add an `INSERT OR IGNORE` row to `database/schema.sql` in the `scheduled_tasks` seed block
-2. Add the same row to `tests/setup.sql`
-3. Update the seed count assertion in `tests/Unit/ScheduledTasksTest.php` (`testScheduledTasksSeedsNineTasks` — rename and bump the count)
-4. Add the key to the expected keys array in `testScheduledTasksSeedKeys`
-5. Add a migration script row (or use the admin UI) for existing deployments
-
-### Editing and deleting tasks
-
-All tasks — seeded or manually created — can be edited and deleted through the admin UI. Click **Edit** on any task row to change its label, command, schedule, or platform. The **Delete** button is on the edit form.
+Task keys, commands, platform ownership, and existence in the system are controlled in code.
 
 ### Running a task manually
 
@@ -253,6 +259,8 @@ php tools/run_task.php github_docs_sync
 ```
 
 This runs the task synchronously, writes output to the per-task log file, and updates `last_run_at`, `last_exit_code`, `last_duration_seconds`, and `last_output` in the database.
+
+If the key is not present in the trusted registry, the runner refuses to execute it.
 
 ## Development
 
