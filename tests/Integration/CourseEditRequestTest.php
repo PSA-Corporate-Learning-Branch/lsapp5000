@@ -30,9 +30,7 @@ class CourseEditRequestTest extends TestCase
                 'topic_id' => '13',
                 'audience_id' => '1',
                 'delivery_method_id' => '1',
-                'prerequisites' => 'Bring context',
                 'keywords' => 'leadership,testing',
-                'category' => 'Leadership',
                 'platform' => 'PSA Learning System',
                 'min_enroll' => '5',
                 'max_enroll' => '25',
@@ -52,7 +50,6 @@ class CourseEditRequestTest extends TestCase
                 'elm_course_id' => 'ELM-123',
                 'hub_include_persist' => 'Yes',
                 'hub_persist_message' => 'Keep visible after archive',
-                'elearning' => 'https://example.com/elearning',
                 'course_model' => 'invalid-model',
                 'is_moodle' => '1',
             ],
@@ -62,12 +59,12 @@ class CourseEditRequestTest extends TestCase
 
         $course = $this->db->query("
             SELECT CourseName, CourseShort, ItemCode, Status, CourseDescription, CourseAbstract,
-                   topic_id, audience_id, delivery_method_id, Prerequisites, Keywords, Category,
+                   topic_id, audience_id, delivery_method_id, Keywords,
                    Platform, MinEnroll, MaxEnroll, ClassDays, StartTime, EndTime, HUBInclude,
                    RegistrationLink, repository_url, legacy_content_folder, legacy_content_source,
                    HubExpirationDate, OpenAccessOptin, CourseNameSlug, CHEFSFormID,
                    LearningHubPartner, ELMCourseID, HubIncludePersist, HubPersistMessage,
-                   elearning, course_model, isMoodle
+                   course_model, isMoodle
             FROM courses
             WHERE CourseID = 'COURSE001'
         ")->fetch();
@@ -88,9 +85,7 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame(13, (int) $course['topic_id']);
         $this->assertSame(1, (int) $course['audience_id']);
         $this->assertSame(1, (int) $course['delivery_method_id']);
-        $this->assertSame('Bring context', $course['Prerequisites']);
         $this->assertSame('leadership,testing', $course['Keywords']);
-        $this->assertSame('Leadership', $course['Category']);
         $this->assertSame('PSA Learning System', $course['Platform']);
         $this->assertSame(5, (int) $course['MinEnroll']);
         $this->assertSame(25, (int) $course['MaxEnroll']);
@@ -110,7 +105,6 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('ELM-123', $course['ELMCourseID']);
         $this->assertSame('Yes', $course['HubIncludePersist']);
         $this->assertSame('Keep visible after archive', $course['HubPersistMessage']);
-        $this->assertSame('https://example.com/elearning', $course['elearning']);
         $this->assertSame('catalog', $course['course_model']);
         $this->assertSame('1', (string) $course['isMoodle']);
         $this->assertSame('TEST002', $developer, 'Course edit should not alter course team assignments.');

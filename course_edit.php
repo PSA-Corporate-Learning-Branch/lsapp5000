@@ -24,9 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $topicId = $_POST['topic_id'] ?? '';
     $audienceId = $_POST['audience_id'] ?? '';
     $deliveryMethodId = $_POST['delivery_method_id'] ?? '';
-    $prerequisites = sanitizeText($_POST['prerequisites'] ?? '');
     $keywords = sanitizeText($_POST['keywords'] ?? '');
-    $category = sanitizeText($_POST['category'] ?? '');
     $platform = trim($_POST['platform'] ?? '');
     $minEnroll = (int)($_POST['min_enroll'] ?? 0);
     $maxEnroll = (int)($_POST['max_enroll'] ?? 0);
@@ -49,7 +47,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $elmCourseId = trim($_POST['elm_course_id'] ?? '');
     $hubIncludePersist = $_POST['hub_include_persist'] ?? '';
     $hubPersistMessage = sanitizeText($_POST['hub_persist_message'] ?? '');
-    $elearning = trim($_POST['elearning'] ?? '');
     $courseModel = $_POST['course_model'] ?? 'catalog';
     if (!in_array($courseModel, ['catalog', 'simple', 'advanced', 'cohort'])) {
         $courseModel = 'catalog';
@@ -117,9 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         Topics = :topics,
                         Audience = :audience,
                         Method = :method,
-                        Prerequisites = :prerequisites,
                         Keywords = :keywords,
-                        Category = :category,
                         Platform = :platform,
                         MinEnroll = :min_enroll,
                         MaxEnroll = :max_enroll,
@@ -139,7 +134,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ELMCourseID = :elm_course_id,
                         HubIncludePersist = :hub_include_persist,
                         HubPersistMessage = :hub_persist_message,
-                        elearning = :elearning,
                         course_model = :course_model,
                         isMoodle = :is_moodle,
                         Modified = datetime('now', 'localtime'),
@@ -160,9 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':topics' => $topicName ?: null,
                     ':audience' => $audienceName ?: null,
                     ':method' => $methodName ?: null,
-                    ':prerequisites' => $prerequisites ?: null,
                     ':keywords' => $keywords ?: null,
-                    ':category' => $category ?: null,
                     ':platform' => $platform ?: null,
                     ':min_enroll' => $minEnroll ?: null,
                     ':max_enroll' => $maxEnroll ?: null,
@@ -182,7 +174,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':elm_course_id' => $elmCourseId ?: null,
                     ':hub_include_persist' => $hubIncludePersist ?: null,
                     ':hub_persist_message' => $hubPersistMessage ?: null,
-                    ':elearning' => $elearning ?: null,
                     ':course_model' => $courseModel,
                     ':is_moodle' => $isMoodle ?: null,
                     ':modifiedby' => getAuthenticatedUser(),
@@ -196,21 +187,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     INSERT INTO courses (
                         CourseID, Status, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract,
                         topic_id, audience_id, delivery_method_id, Topics, Audience, Method,
-                        Prerequisites, Keywords, Category, Platform, MinEnroll, MaxEnroll, ClassDays,
+                        Keywords, Platform, MinEnroll, MaxEnroll, ClassDays,
                         StartTime, EndTime, HUBInclude, RegistrationLink,
                         repository_url, legacy_content_folder, legacy_content_source,
                         HubExpirationDate, OpenAccessOptin, CourseNameSlug, CHEFSFormID,
                         LearningHubPartner, ELMCourseID, HubIncludePersist, HubPersistMessage,
-                        elearning, course_model, isMoodle, Requested, Modified
+                        course_model, isMoodle, Requested, Modified
                     ) VALUES (
                         :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id, :topics, :audience, :method,
-                        :prerequisites, :keywords, :category, :platform, :min_enroll, :max_enroll, :class_days,
+                        :keywords, :platform, :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, :hub_include, :registration_link,
                         :repository_url, :legacy_content_folder, :legacy_content_source,
                         :hub_expiration_date, :open_access_optin, :course_name_slug, :chefs_form_id,
                         :learning_hub_partner, :elm_course_id, :hub_include_persist, :hub_persist_message,
-                        :elearning, :course_model, :is_moodle, datetime('now', 'localtime'), datetime('now', 'localtime')
+                        :course_model, :is_moodle, datetime('now', 'localtime'), datetime('now', 'localtime')
                     )
                 ");
 
@@ -228,9 +219,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':topics' => $topicName ?: null,
                     ':audience' => $audienceName ?: null,
                     ':method' => $methodName ?: null,
-                    ':prerequisites' => $prerequisites ?: null,
                     ':keywords' => $keywords ?: null,
-                    ':category' => $category ?: null,
                     ':platform' => $platform ?: null,
                     ':min_enroll' => $minEnroll ?: null,
                     ':max_enroll' => $maxEnroll ?: null,
@@ -250,7 +239,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':elm_course_id' => $elmCourseId ?: null,
                     ':hub_include_persist' => $hubIncludePersist ?: null,
                     ':hub_persist_message' => $hubPersistMessage ?: null,
-                    ':elearning' => $elearning ?: null,
                     ':course_model' => $courseModel,
                     ':is_moodle' => $isMoodle ?: null,
                 ]);
@@ -300,7 +288,6 @@ if ($courseId) {
         'topic_id' => '',
         'audience_id' => '',
         'delivery_method_id' => '',
-        'Prerequisites' => '',
         'Keywords' => '',
         'Category' => '',
         'Platform' => '',
@@ -355,6 +342,23 @@ include 'includes/header.php';
 
                 <h2 class="h6 text-body-secondary text-uppercase mt-3 mb-2">Course Settings</h2>
                 <div class="mb-3">
+                    <label for="platform" class="form-label">Platform</label>
+                    <?php if ($isElmCourse) :
+                        ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['Platform'] ?? '') ?>"><?php
+                    endif; ?>
+                    <select class="form-select" id="platform" name="<?= $isElmCourse ? '' : 'platform' ?>"<?= $elmLock ?>>
+                        <option value="">— Select —</option>
+                        <?php
+                        $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
+                        foreach ($platformOptions as $plat) : ?>
+                            <option value="<?= htmlspecialchars($plat['name']) ?>"
+                                <?= ($course['Platform'] ?? '') === $plat['name'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($plat['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="mb-3">
                     <label for="repository_url" class="form-label small"><i class="bi bi-github" aria-hidden="true"></i> Repository</label>
                     <input type="url" class="form-control form-control-sm" id="repository_url" name="repository_url" form="course-form"
                            value="<?= htmlspecialchars($course['repository_url'] ?? '') ?>"
@@ -387,11 +391,6 @@ include 'includes/header.php';
                     <label for="chefs_form_id" class="form-label small">CHEFS Form ID</label>
                     <input type="text" class="form-control form-control-sm" id="chefs_form_id" name="chefs_form_id" form="course-form"
                            value="<?= htmlspecialchars($course['CHEFSFormID'] ?? '') ?>">
-                </div>
-                <div class="mb-3">
-                    <label for="elearning" class="form-label small">eLearning URL</label>
-                    <input type="url" class="form-control form-control-sm" id="elearning" name="elearning" form="course-form"
-                           value="<?= htmlspecialchars($course['elearning'] ?? '') ?>">
                 </div>
                 <div class="mb-3">
                     <label for="course_model" class="form-label small">Course Model</label>
@@ -539,7 +538,7 @@ include 'includes/header.php';
                                     <div class="row">
                                         <div class="col-md-6">
                                             <div class="mb-3">
-                                                <label for="item_code" class="form-label">Item Code</label>
+                                                <label for="item_code" class="form-label">ELM Item Code</label>
                                                 <input type="text" class="form-control" id="item_code" name="item_code" 
                                                        value="<?= htmlspecialchars($course['ItemCode'] ?? '') ?>">
                                             </div>
@@ -632,12 +631,6 @@ include 'includes/header.php';
                                                   rows="3" data-easymde><?= htmlspecialchars($course['CourseAbstract'] ?? '') ?></textarea>
                                     </div>
                                     
-                                    <div class="mb-3">
-                                        <label for="prerequisites" class="form-label">Prerequisites</label>
-                                        <textarea class="form-control" id="prerequisites" name="prerequisites" 
-                                                  rows="2"><?= htmlspecialchars($course['Prerequisites'] ?? '') ?></textarea>
-                                    </div>
-                                    
                                     <div class="mb-0">
                                         <label for="keywords" class="form-label">Keywords</label>
                                         <input type="text" class="form-control" id="keywords" name="keywords"
@@ -656,34 +649,6 @@ include 'includes/header.php';
                                 </div>
                                 <div class="card-body">
                                     <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="category" class="form-label">Category</label>
-                                                <input type="text" class="form-control" id="category" name="category"
-                                                       value="<?= htmlspecialchars($course['Category'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
-                                                            ?><input type="hidden" name="category" value="<?= htmlspecialchars($course['Category'] ?? '') ?>"><?php
-                                                              endif; ?>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="platform" class="form-label">Platform</label>
-                                                <?php if ($isElmCourse) :
-                                                    ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['Platform'] ?? '') ?>"><?php
-                                                endif; ?>
-                                                <select class="form-select" id="platform" name="<?= $isElmCourse ? '' : 'platform' ?>"<?= $elmLock ?>>
-                                                    <option value="">— Select —</option>
-                                                    <?php
-                                                    $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
-                                                    foreach ($platformOptions as $plat) : ?>
-                                                        <option value="<?= htmlspecialchars($plat['name']) ?>"
-                                                            <?= ($course['Platform'] ?? '') === $plat['name'] ? 'selected' : '' ?>>
-                                                            <?= htmlspecialchars($plat['name']) ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </div>
-                                        </div>
                                     </div>
                                     
                                     <div class="row">
