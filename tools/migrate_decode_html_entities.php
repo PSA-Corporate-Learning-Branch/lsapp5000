@@ -50,10 +50,14 @@ foreach ($targets as $table => $columns) {
 
         foreach ($columns as $col) {
             $original = $row[$col];
-            if ($original === null) continue;
+            if ($original === null) {
+                continue;
+            }
 
             // Only process if it actually contains an HTML entity
-            if (!preg_match($entityPattern, $original)) continue;
+            if (!preg_match($entityPattern, $original)) {
+                continue;
+            }
 
             $decoded = html_entity_decode($original, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             if ($decoded !== $original) {
@@ -62,7 +66,9 @@ foreach ($targets as $table => $columns) {
             }
         }
 
-        if (empty($updates)) continue;
+        if (empty($updates)) {
+            continue;
+        }
 
         if ($dryRun) {
             echo "  [dry-run] $pkCol={$row[$pkCol]}: would update " . implode(', ', array_keys(array_diff_key($params, [':pk' => 1]))) . "\n";

@@ -395,9 +395,15 @@ include 'includes/header.php';
                     This course is managed by <strong><?= htmlspecialchars($partnerName) ?></strong>. Be careful editing &mdash; changes may conflict with the partner administrator's work.
                     <?php if ($partnerContacts) : ?>
                     <hr class="my-2">
-                    <?php foreach ($partnerContacts as $pc) : ?>
-                        <div><?php if ($pc['email'] && $pc['email'] !== 'unknown@gov.bc.ca') : ?><a href="mailto:<?= htmlspecialchars($pc['email']) ?>" class="alert-link"><?= htmlspecialchars($pc['name']) ?></a><?php else : ?><?= htmlspecialchars($pc['name']) ?><?php endif; ?><?php if ($pc['title'] && $pc['title'] !== 'Unknown') : ?> <span class="text-body-secondary">&mdash; <?= htmlspecialchars($pc['title']) ?></span><?php endif; ?></div>
-                    <?php endforeach; ?>
+                        <?php foreach ($partnerContacts as $pc) : ?>
+                        <div><?php if ($pc['email'] && $pc['email'] !== 'unknown@gov.bc.ca') :
+                            ?><a href="mailto:<?= htmlspecialchars($pc['email']) ?>" class="alert-link"><?= htmlspecialchars($pc['name']) ?></a><?php
+                             else :
+                                    ?><?= htmlspecialchars($pc['name']) ?><?php
+                             endif; ?><?php if ($pc['title'] && $pc['title'] !== 'Unknown') :
+    ?> <span class="text-body-secondary">&mdash; <?= htmlspecialchars($pc['title']) ?></span><?php
+                             endif; ?></div>
+                        <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
                 <?php endif; ?>
