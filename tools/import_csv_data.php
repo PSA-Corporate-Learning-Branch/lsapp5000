@@ -394,6 +394,47 @@ try {
         echo "Warning: File $guidanceFile not found, skipping...\n\n";
     }
 
+    // Import footer links
+    echo "=== Importing Footer Links ===\n\n";
+
+    $linksFile = $dataDir . 'footer-links.json';
+    if (file_exists($linksFile)) {
+        $linksData = json_decode(file_get_contents($linksFile), true);
+
+        if ($linksData === null) {
+            echo "Warning: Failed to decode JSON from $linksFile, skipping...\n\n";
+        } else {
+            $db->exec("DELETE FROM links");
+            $db->exec("DELETE FROM link_categories");
+
+            $catStmt = $db->prepare("INSERT INTO link_categories (id, name, parent_id, sort_order) VALUES (:id, :name, :parent_id, :sort_order)");
+            foreach ($linksData['categories'] as $cat) {
+                $catStmt->execute([
+                    ':id' => $cat['id'],
+                    ':name' => cleanString($cat['name']),
+                    ':parent_id' => $cat['parent_id'],
+                    ':sort_order' => $cat['sort_order']
+                ]);
+            }
+
+            $linkStmt = $db->prepare("INSERT INTO links (id, category_id, title, url, description, sort_order) VALUES (:id, :category_id, :title, :url, :description, :sort_order)");
+            foreach ($linksData['links'] as $link) {
+                $linkStmt->execute([
+                    ':id' => $link['id'],
+                    ':category_id' => $link['category_id'],
+                    ':title' => cleanString($link['title']),
+                    ':url' => trim($link['url']),
+                    ':description' => cleanString($link['description'] ?? null),
+                    ':sort_order' => $link['sort_order']
+                ]);
+            }
+
+            echo "✓ Imported " . count($linksData['categories']) . " categories and " . count($linksData['links']) . " links\n\n";
+        }
+    } else {
+        echo "Warning: File $linksFile not found, skipping...\n\n";
+    }
+
     // Import CSV files
     echo "=== Importing CSV files ===\n\n";
 

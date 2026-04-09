@@ -1,0 +1,19 @@
+{
+    "categories": [
+        {"id": 1, "name": "Platforms", "parent_id": null, "sort_order": 0},
+        {"id": 2, "name": "Support", "parent_id": null, "sort_order": 1},
+        {"id": 3, "name": "Communications", "parent_id": null, "sort_order": 2}
+    ],
+    "links": [
+        {"id": 1, "category_id": 1, "title": "PSA Learning System (ELM)", "url": "https://learning.gov.bc.ca/CHIPSPLM/signon.html", "description": null, "sort_order": 0},
+        {"id": 2, "category_id": 1, "title": "LearningHUB", "url": "https://corporatelearning.gww.gov.bc.ca/learninghub/", "description": null, "sort_order": 0},
+        {"id": 3, "category_id": 1, "title": "RightNow (CRM)", "url": "https://gww.bcpublicservice.gov.bc.ca/lsapp/dashboard.php#", "description": null, "sort_order": 0},
+        {"id": 10, "category_id": 1, "title": "PSA Moodle", "url": "https://learning.gww.gov.bc.ca", "description": null, "sort_order": 0},
+        {"id": 5, "category_id": 2, "title": "Ask MyHR", "url": "https://sfs7.gov.bc.ca/affwebservices/public/saml2sso?SPID=urn:ca:bc:gov:customerportal:prod", "description": null, "sort_order": 0},
+        {"id": 6, "category_id": 2, "title": "Time & Pay", "url": "https://timepay.gov.bc.ca/", "description": null, "sort_order": 0},
+        {"id": 7, "category_id": 2, "title": "Corporate Supply Arrangement", "url": "https://corporatelearning.gww.gov.bc.ca/corporate-supply-arrangement/", "description": null, "sort_order": 0},
+        {"id": 4, "category_id": 3, "title": "Compass Gov-wide Intranet", "url": "https://compass.gww.gov.bc.ca/", "description": null, "sort_order": 0},
+        {"id": 8, "category_id": 3, "title": "PSA Insider - PSA-wide Intranet", "url": "https://insider.gww.gov.bc.ca/", "description": null, "sort_order": 0},
+        {"id": 9, "category_id": 3, "title": "Corporate Learning Branch - Intranet", "url": "https://corporatelearning.gww.gov.bc.ca/", "description": null, "sort_order": 0}
+    ]
+}
