@@ -18,12 +18,7 @@
 }
 
 .wordmark-lms {
-    color: var(--bs-body-bg) !important;
-    text-shadow:
-        -1px -1px 0 var(--bs-body-color),
-         1px -1px 0 var(--bs-body-color),
-        -1px  1px 0 var(--bs-body-color),
-         1px  1px 0 var(--bs-body-color);
+    font-size: .95rem;
 }
 
 html,body {
