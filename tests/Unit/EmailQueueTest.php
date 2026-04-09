@@ -12,11 +12,12 @@ class EmailQueueTest extends TestCase
         parent::setUp();
         $this->loadFixture('basic_data.sql');
 
+        require_once __DIR__ . '/../../includes/email_service.php';
+
+        // Set global $db AFTER require_once, since db_connection.php overwrites it
         $GLOBALS['db'] = $this->db;
         global $db;
         $db = $this->db;
-
-        require_once __DIR__ . '/../../includes/email_service.php';
     }
 
     // ── Table schema ────────────────────────────────────────────
@@ -209,5 +210,147 @@ class EmailQueueTest extends TestCase
 
         $row = $this->db->query("SELECT status FROM email_log ORDER BY id DESC LIMIT 1")->fetch();
         $this->assertEquals('queued', $row['status']);
+    }
+
+    // ── triggerEmailEvent → queue integration ──────────────────
+
+    public function testTriggerEmailEventQueuesInsteadOfSendingInline(): void
+    {
+        // Set up a template with submitter recipient type
+        $this->db->exec("
+            UPDATE email_templates
+            SET body_html = '<p>Hello {{partner_name}}</p>',
+                body_text = 'Hello {{partner_name}}'
+            WHERE slug = 'partner-request-confirmation'
+        ");
+
+        $results = triggerEmailEvent('partner.requested', [
+            'partner_name' => 'Acme Corp',
+            'submitter_email' => 'submitter@example.com',
+        ]);
+
+        // Should have queued results (not skipped due to missing CHES)
+        $queued = array_filter($results, fn($r) => $r['status'] === 'queued');
+        $this->assertNotEmpty($queued, 'At least one template should be queued');
+
+        // Verify rows landed in email_queue
+        $queueRows = $this->db->query("SELECT * FROM email_queue WHERE status = 'pending'")->fetchAll();
+        $this->assertGreaterThan(0, count($queueRows));
+
+        // Find the submitter's queued row
+        $submitterRows = array_filter($queueRows, fn($r) => $r['recipient_email'] === 'submitter@example.com');
+        $this->assertNotEmpty($submitterRows, 'Submitter should have a queued email');
+
+        $row = array_values($submitterRows)[0];
+        $this->assertNotEmpty($row['subject']);
+        $this->assertNotEmpty($row['body_text']);
+    }
+
+    public function testTriggerEmailEventQueuesOneRowPerRecipient(): void
+    {
+        // Use the superusers template — TEST002 is a superuser in basic_data
+        $this->db->exec("
+            UPDATE email_templates
+            SET body_html = '<p>Partner: {{partner_name}}</p>',
+                body_text = 'Partner: {{partner_name}}'
+            WHERE slug = 'partner-request-team-notify'
+        ");
+
+        // Add a second superuser so we get multiple recipients
+        $this->db->exec("
+            INSERT INTO people (IDIR, Role, Name, Email, Status, Super, Title)
+            VALUES ('SUPER2', 'Admin', 'Super Two', 'super2@example.com', 'Active', '1', 'Admin')
+        ");
+
+        $results = triggerEmailEvent('partner.requested', [
+            'partner_name' => 'Test Partner',
+            'submitter_email' => 'sub@example.com',
+        ]);
+
+        // Count queue rows for the superuser template
+        $count = (int) $this->db->query("SELECT COUNT(*) FROM email_queue")->fetchColumn();
+        // At least 2 queue rows (one per superuser) + 1 for the submitter confirmation
+        $this->assertGreaterThanOrEqual(3, $count, 'Should queue one row per recipient');
+    }
+
+    public function testTriggerEmailEventLogsQueuedStatus(): void
+    {
+        $this->db->exec("
+            UPDATE email_templates
+            SET body_html = '<p>Hello</p>', body_text = 'Hello'
+            WHERE slug = 'partner-request-confirmation'
+        ");
+
+        triggerEmailEvent('partner.requested', [
+            'partner_name' => 'Test',
+            'submitter_email' => 'log-test@example.com',
+        ]);
+
+        // email_log should record 'queued' status, not 'sent' or 'skipped'
+        $logRows = $this->db->query("
+            SELECT status FROM email_log
+            WHERE template_slug = 'partner-request-confirmation'
+        ")->fetchAll();
+
+        $this->assertNotEmpty($logRows);
+        $this->assertEquals('queued', $logRows[0]['status']);
+    }
+
+    public function testTriggerEmailEventStoresContextJsonInQueue(): void
+    {
+        $this->db->exec("
+            UPDATE email_templates
+            SET body_html = '<p>Hi</p>', body_text = 'Hi'
+            WHERE slug = 'partner-request-confirmation'
+        ");
+
+        triggerEmailEvent('partner.requested', [
+            'partner_name' => 'Context Corp',
+            'submitter_email' => 'ctx@example.com',
+        ]);
+
+        $row = $this->db->query("
+            SELECT context_json FROM email_queue
+            WHERE recipient_email = 'ctx@example.com'
+        ")->fetch();
+
+        $this->assertNotNull($row['context_json']);
+        $context = json_decode($row['context_json'], true);
+        $this->assertEquals('partner.requested', $context['event_trigger']);
+        $this->assertEquals('partner-request-confirmation', $context['template_slug']);
+    }
+
+    public function testTriggerEmailEventSkipsTemplatesWithNoRecipients(): void
+    {
+        // dynamic template with no dynamic recipients passed
+        $this->db->exec("
+            UPDATE email_templates
+            SET body_html = '<p>Hi</p>', body_text = 'Hi'
+            WHERE slug = 'partner-approved-welcome'
+        ");
+
+        $results = triggerEmailEvent('partner.approved', [
+            'partner_name' => 'Test',
+        ]);
+
+        $skipped = array_filter($results, fn($r) => $r['status'] === 'skipped');
+        $this->assertNotEmpty($skipped, 'Template with no recipients should still be skipped');
+    }
+
+    public function testTriggerEmailEventReturnsSummaryWithQueuedCount(): void
+    {
+        $this->db->exec("
+            UPDATE email_templates
+            SET body_html = '<p>Hi</p>', body_text = 'Hi'
+            WHERE slug = 'partner-request-confirmation'
+        ");
+
+        $results = triggerEmailEvent('partner.requested', [
+            'partner_name' => 'Summary Test',
+            'submitter_email' => 'sum@example.com',
+        ]);
+
+        $summary = summarizeEmailTriggerResults($results);
+        $this->assertStringContainsString('queued', $summary);
     }
 }

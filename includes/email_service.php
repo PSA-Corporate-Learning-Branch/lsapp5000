@@ -272,8 +272,6 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
         return [];
     }
 
-    $ches = getCHESClient();
-
     foreach ($templates as $tpl) {
         $slug = $tpl['slug'];
         $recipients = resolveRecipients($tpl, $context, $dynamicRecipients);
@@ -287,32 +285,24 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
         $subject  = renderTemplate($tpl['subject'], $context);
         $bodyHtml = $tpl['body_html'] ? renderTemplate($tpl['body_html'], $context) : '';
         $bodyText = $tpl['body_text'] ? renderTemplate($tpl['body_text'], $context) : strip_tags($bodyHtml);
-        $from     = $tpl['from_email'] ?: 'Corporate.Learning.NoReply@gov.bc.ca';
 
-        if (!$ches) {
-            logEmailSend($tpl, $recipients, $context, 'skipped', '', 'CHES not configured');
-            $results[] = ['slug' => $slug, 'status' => 'skipped', 'error' => 'CHES not configured'];
-            continue;
+        // Queue one row per recipient for granular retry
+        $contextJson = json_encode(array_merge($context, [
+            'event_trigger' => $eventTrigger,
+            'template_slug' => $slug,
+        ]));
+
+        $queuedIds = [];
+        foreach ($recipients as $recipientEmail) {
+            try {
+                $queuedIds[] = queueEmail($db, $recipientEmail, '', $subject, $bodyText, $bodyHtml, $contextJson);
+            } catch (\Exception $e) {
+                app_log('error', 'Email service: queue insert failed', ['slug' => $slug, 'recipient' => $recipientEmail, 'error' => $e->getMessage()]);
+            }
         }
 
-        // Redirect: swap recipients with test addresses, note originals in subject
-        $sendTo = $recipients;
-        $redirectList = getEmailRedirectList();
-        if ($redirectList) {
-            $subject = '[TEST → ' . implode(', ', $recipients) . '] ' . $subject;
-            $sendTo = $redirectList;
-        }
-
-        try {
-            $response = $ches->sendEmail($sendTo, $subject, $bodyText, $bodyHtml, $from);
-            $txId = $response['txId'] ?? '';
-            logEmailSend($tpl, $recipients, $context, 'sent', $txId);
-            $results[] = ['slug' => $slug, 'status' => 'sent', 'txId' => $txId];
-        } catch (\Exception $e) {
-            app_log('error', 'Email service: send failed', ['slug' => $slug, 'error' => $e->getMessage()]);
-            logEmailSend($tpl, $recipients, $context, 'failed', '', $e->getMessage());
-            $results[] = ['slug' => $slug, 'status' => 'failed', 'error' => $e->getMessage()];
-        }
+        logEmailSend($tpl, $recipients, $context, 'queued');
+        $results[] = ['slug' => $slug, 'status' => 'queued', 'queued' => count($queuedIds)];
     }
 
     return $results;
@@ -327,7 +317,7 @@ function summarizeEmailTriggerResults(array $results): string
         return 'No active email templates matched this event.';
     }
 
-    $counts = ['sent' => 0, 'failed' => 0, 'skipped' => 0];
+    $counts = ['queued' => 0, 'sent' => 0, 'failed' => 0, 'skipped' => 0];
     $issues = [];
 
     foreach ($results as $result) {
