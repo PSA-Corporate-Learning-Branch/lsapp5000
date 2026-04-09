@@ -341,23 +341,7 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <h2 class="h6 text-body-secondary text-uppercase mt-3 mb-2">Course Settings</h2>
-                <div class="mb-3">
-                    <label for="platform" class="form-label">Platform</label>
-                    <?php if ($isElmCourse) :
-                        ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['Platform'] ?? '') ?>"><?php
-                    endif; ?>
-                    <select class="form-select" id="platform" name="<?= $isElmCourse ? '' : 'platform' ?>"<?= $elmLock ?>>
-                        <option value="">— Select —</option>
-                        <?php
-                        $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
-                        foreach ($platformOptions as $plat) : ?>
-                            <option value="<?= htmlspecialchars($plat['name']) ?>"
-                                <?= ($course['Platform'] ?? '') === $plat['name'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($plat['name']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+                
                 <div class="mb-3">
                     <label for="repository_url" class="form-label small"><i class="bi bi-github" aria-hidden="true"></i> Repository</label>
                     <input type="url" class="form-control form-control-sm" id="repository_url" name="repository_url" form="course-form"
@@ -392,14 +376,8 @@ include 'includes/header.php';
                     <input type="text" class="form-control form-control-sm" id="chefs_form_id" name="chefs_form_id" form="course-form"
                            value="<?= htmlspecialchars($course['CHEFSFormID'] ?? '') ?>">
                 </div>
-                <div class="mb-3">
-                    <label for="course_model" class="form-label small">Course Model</label>
-                    <select class="form-select form-select-sm" id="course_model" name="course_model" form="course-form">
-                        <?php foreach (['catalog', 'simple', 'advanced', 'cohort'] as $model) : ?>
-                            <option value="<?= $model ?>" <?= ($course['course_model'] ?? 'catalog') === $model ? 'selected' : '' ?>><?= ucfirst($model) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+                <!-- Course Model: hidden until feature is fully implemented -->
+                <input type="hidden" name="course_model" value="<?= htmlspecialchars($course['course_model'] ?? 'catalog') ?>" form="course-form">
                 <div class="mb-3">
                     <label for="is_moodle" class="form-label small">Moodle Integration</label>
                     <select class="form-select form-select-sm" id="is_moodle" name="is_moodle" form="course-form">
@@ -563,7 +541,7 @@ include 'includes/header.php';
                                     </div>
                                     
                                     <div class="row">
-                                        <div class="col-md-4">
+                                        <div class="col-md-3">
                                             <div class="mb-3">
                                                 <label for="topic_id" class="form-label">Topic</label>
                                                 <?php if ($isElmCourse) :
@@ -580,7 +558,7 @@ include 'includes/header.php';
                                                 </select>
                                             </div>
                                         </div>
-                                        <div class="col-md-4">
+                                        <div class="col-md-3">
                                             <div class="mb-3">
                                                 <label for="audience_id" class="form-label">Target Audience</label>
                                                 <?php if ($isElmCourse) :
@@ -597,7 +575,7 @@ include 'includes/header.php';
                                                 </select>
                                             </div>
                                         </div>
-                                        <div class="col-md-4">
+                                        <div class="col-md-3">
                                             <div class="mb-3">
                                                 <label for="delivery_method_id" class="form-label">Delivery Method</label>
                                                 <?php if ($isElmCourse) :
@@ -609,6 +587,25 @@ include 'includes/header.php';
                                                         <option value="<?= $method['id'] ?>" 
                                                                 <?= ($course['delivery_method_id'] ?? '') == $method['id'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($method['name']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="mb-3">
+                                                <label for="platform" class="form-label">Platform</label>
+                                                <?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['Platform'] ?? '') ?>"><?php
+                                                endif; ?>
+                                                <select class="form-select" id="platform" name="<?= $isElmCourse ? '' : 'platform' ?>"<?= $elmLock ?>>
+                                                    <option value="">— Select —</option>
+                                                    <?php
+                                                    $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
+                                                    foreach ($platformOptions as $plat) : ?>
+                                                        <option value="<?= htmlspecialchars($plat['name']) ?>"
+                                                            <?= ($course['Platform'] ?? '') === $plat['name'] ? 'selected' : '' ?>>
+                                                            <?= htmlspecialchars($plat['name']) ?>
                                                         </option>
                                                     <?php endforeach; ?>
                                                 </select>
