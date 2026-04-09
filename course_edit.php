@@ -28,8 +28,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $keywords = sanitizeText($_POST['keywords'] ?? '');
     $category = sanitizeText($_POST['category'] ?? '');
     $platform = trim($_POST['platform'] ?? '');
-    $courseStewardId = $_POST['course_steward_id'] ?? '';
-    $developerId = $_POST['developer_id'] ?? '';
     $minEnroll = (int)($_POST['min_enroll'] ?? 0);
     $maxEnroll = (int)($_POST['max_enroll'] ?? 0);
     $classDays = trim($_POST['class_days'] ?? '');
@@ -260,38 +258,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $courseId = $newCourseId; // Set for success message link
             }
 
-            // Update course team relationships — only write when changed
-            // Clean up steward/developer assignments — delete old-style AND new-style role names
-            $existingTeam = $db->prepare("SELECT Role, IDIR FROM courses_people WHERE CourseID = ? AND Role IN ('steward', 'dev', 'Course Steward', 'Developer')");
-            $existingTeam->execute([$courseId]);
-            // Normalize: map old names to new names for comparison
-            $existingSteward = '';
-            $existingDeveloper = '';
-            $existingRoles = []; // track actual role names for deletion
-            foreach ($existingTeam->fetchAll() as $row) {
-                if ($row['Role'] === 'steward' || $row['Role'] === 'Course Steward') {
-                    $existingSteward = $row['IDIR'];
-                    $existingRoles['steward'] = $row['Role'];
-                } elseif ($row['Role'] === 'dev' || $row['Role'] === 'Developer') {
-                    $existingDeveloper = $row['IDIR'];
-                    $existingRoles['dev'] = $row['Role'];
-                }
-            }
-
-            foreach ([['Course Steward', $courseStewardId, $existingSteward, $existingRoles['steward'] ?? null], ['Developer', $developerId, $existingDeveloper, $existingRoles['dev'] ?? null]] as [$role, $newIdir, $oldIdir, $oldRole]) {
-                if ($oldIdir === $newIdir && $oldRole === $role) {
-                    continue;
-                }
-                if ($oldIdir && $oldRole) {
-                    $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND Role = ? AND IDIR = ?")
-                        ->execute([$courseId, $oldRole, $oldIdir]);
-                }
-                if ($newIdir) {
-                    $db->prepare("INSERT OR REPLACE INTO courses_people (CourseID, Role, IDIR, Date) VALUES (?, ?, ?, date('now'))")
-                        ->execute([$courseId, $role, $newIdir]);
-                }
-            }
-
             $db->commit();
             $success = true;
         } catch (PDOException $e) {
@@ -354,34 +320,10 @@ if ($courseId) {
     ];
 }
 
-// Get current course team if editing
-$currentSteward = '';
-$currentDeveloper = '';
-if ($courseId) {
-    $teamStmt = $db->prepare("
-        SELECT cp.Role, cp.IDIR, p.Name 
-        FROM courses_people cp 
-        JOIN people p ON cp.IDIR = p.IDIR 
-        WHERE cp.CourseID = :course_id AND cp.Role IN ('steward', 'dev', 'Course Steward', 'Developer')
-        ORDER BY cp.Date DESC
-    ");
-    $teamStmt->execute([':course_id' => $courseId]);
-    $teamMembers = $teamStmt->fetchAll();
-
-    foreach ($teamMembers as $member) {
-        if ($member['Role'] === 'steward' || $member['Role'] === 'Course Steward') {
-            $currentSteward = $member['IDIR'];
-        } elseif ($member['Role'] === 'dev' || $member['Role'] === 'Developer') {
-            $currentDeveloper = $member['IDIR'];
-        }
-    }
-}
-
 // Get lookup data for dropdowns
 $topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetchAll();
 $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll();
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll();
-$people = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll();
 
 $page_title = $courseId ? 'Edit Course' : 'Add Course';
 include 'includes/header.php';
@@ -737,37 +679,6 @@ include 'includes/header.php';
                                                         <option value="<?= htmlspecialchars($plat['name']) ?>"
                                                             <?= ($course['Platform'] ?? '') === $plat['name'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($plat['name']) ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="course_steward_id" class="form-label">Course Steward</label>
-                                                <select class="form-select" id="course_steward_id" name="course_steward_id">
-                                                    <option value="">Select steward...</option>
-                                                    <?php foreach ($people as $person) : ?>
-                                                        <option value="<?= $person['IDIR'] ?>" 
-                                                                <?= $currentSteward === $person['IDIR'] ? 'selected' : '' ?>>
-                                                            <?= htmlspecialchars($person['Name']) ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="mb-3">
-                                                <label for="developer_id" class="form-label">Developer</label>
-                                                <select class="form-select" id="developer_id" name="developer_id">
-                                                    <option value="">Select developer...</option>
-                                                    <?php foreach ($people as $person) : ?>
-                                                        <option value="<?= $person['IDIR'] ?>" 
-                                                                <?= $currentDeveloper === $person['IDIR'] ? 'selected' : '' ?>>
-                                                            <?= htmlspecialchars($person['Name']) ?>
                                                         </option>
                                                     <?php endforeach; ?>
                                                 </select>

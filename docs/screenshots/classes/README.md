@@ -2,13 +2,13 @@
 
 ## Upcoming Classes
 
-**Path:** `/upcoming_classes.php`
+**Path:** `/classes.php`
 
 ![Upcoming Classes](upcoming-classes.png)
 
 ## Upcoming Classes (Dark Mode)
 
-**Path:** `/upcoming_classes.php`
+**Path:** `/classes.php`
 
 ![Upcoming Classes (Dark Mode)](upcoming-classes-dark.png)
 

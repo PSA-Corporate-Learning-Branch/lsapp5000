@@ -34,8 +34,6 @@ class CourseEditRequestTest extends TestCase
                 'keywords' => 'leadership,testing',
                 'category' => 'Leadership',
                 'platform' => 'PSA Learning System',
-                'course_steward_id' => '',
-                'developer_id' => 'TEST002',
                 'min_enroll' => '5',
                 'max_enroll' => '25',
                 'class_days' => 'Mon Tue',
@@ -115,6 +113,6 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('https://example.com/elearning', $course['elearning']);
         $this->assertSame('catalog', $course['course_model']);
         $this->assertSame('1', (string) $course['isMoodle']);
-        $this->assertSame('TEST002', $developer);
+        $this->assertSame('TEST002', $developer, 'Course edit should not alter course team assignments.');
     }
 }

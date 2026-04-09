@@ -106,7 +106,7 @@ const pages = [
     // =========================================================================
     {
         name: 'upcoming-classes',
-        path: '/upcoming_classes.php',
+        path: '/classes.php',
         description: 'Upcoming Classes',
         section: 'Classes',
         waitFor: '.card',
@@ -114,7 +114,7 @@ const pages = [
     },
     {
         name: 'upcoming-classes-dark',
-        path: '/upcoming_classes.php',
+        path: '/classes.php',
         description: 'Upcoming Classes (Dark Mode)',
         section: 'Classes',
         waitFor: '.card',
@@ -429,7 +429,7 @@ const pages = [
         path: '/content-inventory/',
         description: 'Content Inventory Dashboard',
         section: 'Content Inventory',
-        waitFor: '.card',
+        waitFor: 'h1',
         capture: 'viewport'
     },
     {
@@ -699,11 +699,17 @@ async function captureScreenshots()
         results.push({ name: 'wizard-step3-describe', success: true, file: 'change-requests/wizard-step3-describe.png',
             page: { description: 'Wizard Step 3 — Describe', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=3' } });
 
-        // Submit step 3: fill description (EasyMDE hides the textarea, fill underlying element)
-        await wizPage.evaluate(() => {
-            const ta = document.querySelector('textarea[name="description"]');
-            if (ta) ta.value = 'Update the course materials to reflect the new accessibility guidelines published in Q1 2026. This includes revised slide content, updated facilitator notes, and new handout materials.';
-        });
+        // Submit step 3: drive the EasyMDE instance directly so the hidden textarea stays in sync.
+        await wizPage.locator('textarea[name="description"]').evaluate((ta, value) => {
+            if (ta._easymde) {
+                ta._easymde.value(value);
+                ta._easymde.codemirror.save();
+            } else {
+                ta.value = value;
+                ta.dispatchEvent(new Event('input', { bubbles: true }));
+                ta.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }, 'Update the course materials to reflect the new accessibility guidelines published in Q1 2026. This includes revised slide content, updated facilitator notes, and new handout materials.');
         await wizPage.click('button[type="submit"]');
         await wizPage.waitForURL(/step=4/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
