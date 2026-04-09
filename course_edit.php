@@ -98,6 +98,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $methodName = $methodName->fetchColumn() ?: '';
             }
 
+            $isUpdate = (bool)$courseId;
+
             if ($courseId) {
                 // Update existing course
                 $stmt = $db->prepare("
@@ -248,6 +250,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $db->commit();
             $success = true;
+
+            // Send course.updated email notifications (updates only, not new courses)
+            if ($courseId && $isUpdate) {
+                require_once __DIR__ . '/includes/email_service.php';
+                if (function_exists('triggerEmailEvent')) {
+                    $currentUser = getAuthenticatedUser();
+
+                    // Look up editor's email and name
+                    $editorStmt = $db->prepare("SELECT Email, Name FROM people WHERE IDIR = ?");
+                    $editorStmt->execute([$currentUser]);
+                    $editor = $editorStmt->fetch(PDO::FETCH_ASSOC);
+
+                    // Collect course steward + developer emails
+                    $teamStmt = $db->prepare("
+                        SELECT DISTINCT p.Email FROM courses_people cp
+                        JOIN people p ON cp.IDIR = p.IDIR
+                        WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'Developer')
+                          AND p.Email IS NOT NULL AND p.Email != ''
+                    ");
+                    $teamStmt->execute([$courseId]);
+                    $teamEmails = array_column($teamStmt->fetchAll(), 'Email');
+
+                    $context = [
+                        'course_name' => $courseName,
+                        'course_id' => $courseId,
+                        'modified_by_name' => $editor['Name'] ?? $currentUser,
+                        'course_url' => APP_BASE_PATH . '/course.php?id=' . urlencode($courseId),
+                        'submitter_email' => $editor['Email'] ?? '',
+                    ];
+
+                    // Team notify (steward + developer) and telemetry (function)
+                    // share the same event; submitter confirmation also fires
+                    triggerEmailEvent('course.updated', $context, $teamEmails);
+                }
+            }
         } catch (PDOException $e) {
             $db->rollBack();
             $errors[] = 'Error updating course: ' . $e->getMessage();
@@ -340,6 +377,31 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
 
+                <?php
+                $partnerName = '';
+                $partnerContacts = [];
+                if ($courseId && !empty($course['LearningHubPartner'])) {
+                    $pStmt = $db->prepare("SELECT name FROM partners WHERE id = :id");
+                    $pStmt->execute([':id' => $course['LearningHubPartner']]);
+                    $partnerName = $pStmt->fetchColumn() ?: '';
+                    if ($partnerName && $partnerName !== 'PSA Corporate Learning Branch') {
+                        $cStmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE partner_id = :id ORDER BY name");
+                        $cStmt->execute([':id' => $course['LearningHubPartner']]);
+                        $partnerContacts = $cStmt->fetchAll(PDO::FETCH_ASSOC);
+                    }
+                }
+                if ($partnerName && $partnerName !== 'PSA Corporate Learning Branch') : ?>
+                <div class="alert alert-warning small" role="alert">
+                    This course is managed by <strong><?= htmlspecialchars($partnerName) ?></strong>. Be careful editing &mdash; changes may conflict with the partner administrator's work.
+                    <?php if ($partnerContacts) : ?>
+                    <hr class="my-2">
+                    <?php foreach ($partnerContacts as $pc) : ?>
+                        <div><?php if ($pc['email'] && $pc['email'] !== 'unknown@gov.bc.ca') : ?><a href="mailto:<?= htmlspecialchars($pc['email']) ?>" class="alert-link"><?= htmlspecialchars($pc['name']) ?></a><?php else : ?><?= htmlspecialchars($pc['name']) ?><?php endif; ?><?php if ($pc['title'] && $pc['title'] !== 'Unknown') : ?> <span class="text-body-secondary">&mdash; <?= htmlspecialchars($pc['title']) ?></span><?php endif; ?></div>
+                    <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
+
                 <div class="bg-body-secondary rounded p-3 mb-3">
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Course Settings</h2>
                 <div class="mb-3">
@@ -411,20 +473,21 @@ include 'includes/header.php';
                 </div>
                 <!-- URL Slug: auto-generated, not user-editable -->
                 <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['CourseNameSlug'] ?? '') ?>" form="course-form">
-                <div class="mb-3">
-                    <label for="hub_expiration_date" class="form-label small">Expiration Date</label>
-                    <input type="date" class="form-control form-control-sm" id="hub_expiration_date" name="hub_expiration_date" form="course-form"
-                           value="<?= htmlspecialchars($course['HubExpirationDate'] ?? '') ?>">
-                </div>
+                <style>.form-check:has(#hub_include_persist:not(:checked)) ~ .persist-message { display: none; }</style>
                 <div class="form-check mb-3">
                     <input type="checkbox" class="form-check-input" id="hub_include_persist" name="hub_include_persist" value="Yes" form="course-form"
                            <?= ($course['HubIncludePersist'] ?? '') === 'Yes' ? 'checked' : '' ?>>
                     <label for="hub_include_persist" class="form-check-label small">Persist on HUB</label>
                 </div>
-                <div class="mb-3">
+                <div class="mb-3 persist-message">
                     <label for="hub_persist_message" class="form-label small">Persist Message</label>
                     <input type="text" class="form-control form-control-sm" id="hub_persist_message" name="hub_persist_message" form="course-form"
                            value="<?= htmlspecialchars($course['HubPersistMessage'] ?? '') ?>">
+                </div>
+                <div class="mb-3">
+                    <label for="hub_expiration_date" class="form-label small">Expiration Date</label>
+                    <input type="date" class="form-control form-control-sm" id="hub_expiration_date" name="hub_expiration_date" form="course-form"
+                           value="<?= htmlspecialchars($course['HubExpirationDate'] ?? '') ?>">
                 </div>
                 </div>
 

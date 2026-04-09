@@ -645,7 +645,10 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 ('course-change-comment', 'course.change.comment', 'Change Request — New Comment', 'Notifies stakeholders of new comment.', 'New Comment on Change Request: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-change-assigned', 'course.change.assigned', 'Change Request — Assigned', 'Notifies assignee when request is claimed.', 'Change Request Assigned to You: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-change-progress', 'course.change.progress', 'Change Request — Progress Updated', 'Notifies stakeholders of progress update.', 'Change Request Updated: {{course_name}} — {{progress}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
-('course-change-closed', 'course.change.closed', 'Change Request — Closed', 'Notifies stakeholders when request is closed.', 'Change Request Closed: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+('course-change-closed', 'course.change.closed', 'Change Request — Closed', 'Notifies stakeholders when request is closed.', 'Change Request Closed: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-updated-team-notify', 'course.updated', 'Course Updated — Team Notification', 'Notifies course steward and developer.', 'Course Updated: {{course_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-updated-confirmation', 'course.updated', 'Course Updated — Editor Confirmation', 'Confirms edit to the editor.', 'Course Updated: {{course_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-updated-telemetry', 'course.updated', 'Course Updated — Telemetry Monitoring', 'Notifies Telemetry Monitoring function.', 'Course Updated: {{course_name}}', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Email queue — outbound emails pending delivery via CHES
 CREATE TABLE IF NOT EXISTS email_queue (

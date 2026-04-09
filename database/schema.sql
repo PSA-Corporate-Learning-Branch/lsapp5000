@@ -1098,7 +1098,29 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Change Request Closed: {{course_name}} — {{category}}',
  '<h2>Change Request Closed</h2><p>The change request for <strong>{{course_name}}</strong> ({{category}}) has been closed.</p><p><a href="{{view_url}}">View Change Request</a></p>',
  'Change Request Closed\n\nCourse: {{course_name}}\nCategory: {{category}}\n\nView: {{view_url}}',
- 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+-- Course updated templates
+('course-updated-team-notify', 'course.updated', 'Course Updated — Team Notification',
+ 'Notifies the course steward and developer when a course is edited.',
+ 'Course Updated: {{course_name}}',
+ '<h2>Course Updated</h2><p><strong>{{course_name}}</strong> has been updated by {{modified_by_name}}.</p><p><a href="{{course_url}}">View course</a></p>',
+ 'Course Updated\n\nCourse: {{course_name}}\nUpdated by: {{modified_by_name}}\n\nView: {{course_url}}',
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('course-updated-confirmation', 'course.updated', 'Course Updated — Editor Confirmation',
+ 'Confirms to the person who edited a course that the changes were saved.',
+ 'Course Updated: {{course_name}}',
+ '<h2>Course Updated</h2><p>Your changes to <strong>{{course_name}}</strong> have been saved.</p><p><a href="{{course_url}}">View course</a></p>',
+ 'Course Updated\n\nYour changes to {{course_name}} have been saved.\n\nView: {{course_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('course-updated-telemetry', 'course.updated', 'Course Updated — Telemetry Monitoring',
+ 'Notifies the Telemetry Monitoring function when a course is edited.',
+ 'Course Updated: {{course_name}}',
+ '<h2>Course Updated</h2><p><strong>{{course_name}}</strong> has been updated by {{modified_by_name}}.</p><p><a href="{{course_url}}">View course</a></p>',
+ 'Course Updated\n\nCourse: {{course_name}}\nUpdated by: {{modified_by_name}}\n\nView: {{course_url}}',
+ 'function', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- =====================================================
 -- AUDIT TRIGGERS
