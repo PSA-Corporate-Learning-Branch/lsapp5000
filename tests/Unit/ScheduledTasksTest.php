@@ -21,10 +21,10 @@ class ScheduledTasksTest extends TestCase
         $this->assertSame('scheduled_tasks', $tables);
     }
 
-    public function testScheduledTasksSeedsNineTasks(): void
+    public function testScheduledTasksSeedsTenTasks(): void
     {
         $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
-        $this->assertSame(9, $count);
+        $this->assertSame(10, $count);
     }
 
     public function testScheduledTasksSeedKeys(): void
@@ -32,6 +32,7 @@ class ScheduledTasksTest extends TestCase
         $keys = $this->db->query("SELECT key FROM scheduled_tasks ORDER BY sort_order")->fetchAll(\PDO::FETCH_COLUMN);
         $expected = [
             'email_queue',
+            'newsletter_email_queue',
             'scheduled_campaigns',
             'subscriber_audit',
             'people_audit',
@@ -59,6 +60,15 @@ class ScheduledTasksTest extends TestCase
 
         $this->assertSame('Process Email Queue', $task['label']);
         $this->assertSame([PHP_BINARY, $projectRoot . 'tools/process_email_queue.php', '--batch=30'], $task['command']);
+    }
+
+    public function testNewsletterQueueTaskReturnsTrustedCommandArguments(): void
+    {
+        $task = scheduledTaskRegistry()['newsletter_email_queue'];
+        $projectRoot = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
+
+        $this->assertSame('Process Newsletter Email Queue', $task['label']);
+        $this->assertSame([PHP_BINARY, $projectRoot . 'newsletters/process_email_queue.php'], $task['command']);
     }
 
     public function testUnknownTaskKeyHasNoTrustedCommandDefinition(): void

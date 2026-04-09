@@ -930,14 +930,15 @@ CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_enabled ON scheduled_tasks(enable
 
 INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, sort_order) VALUES
     ('email_queue',              'Process Email Queue',           'tools/process_email_queue.php --batch=30',    '* * * * *',    'any',     1),
-    ('scheduled_campaigns',      'Process Scheduled Campaigns',   'tools/process-scheduled-campaigns.php',       '*/15 * * * *', 'any',     2),
-    ('subscriber_audit',         'Newsletter Subscriber Audit',   'tools/newsletter-subscriber-audit.php',       '0 * * * *',    'any',     3),
-    ('people_audit',             'People Audit',                  'tools/people-audit.php',                      '0 6 * * *',    'any',     4),
-    ('github_docs_sync',         'GitHub Docs Sync',              'tools/github-docs-sync.php',                  '0 */6 * * *',  'any',     5),
-    ('unassigned_reminder',      'Unassigned Changes Reminder',   'tools/unassigned-changes-reminder.php',       '0 9 * * 1',   'any',     6),
-    ('content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '0 2 * * *',   'windows', 7),
-    ('content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 8),
-    ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 9);
+    ('newsletter_email_queue',   'Process Newsletter Email Queue','newsletters/process_email_queue.php',         '* * * * *',    'any',     2),
+    ('scheduled_campaigns',      'Process Scheduled Campaigns',   'tools/process-scheduled-campaigns.php',       '*/15 * * * *', 'any',     3),
+    ('subscriber_audit',         'Newsletter Subscriber Audit',   'tools/newsletter-subscriber-audit.php',       '0 * * * *',    'any',     4),
+    ('people_audit',             'People Audit',                  'tools/people-audit.php',                      '0 6 * * *',    'any',     5),
+    ('github_docs_sync',         'GitHub Docs Sync',              'tools/github-docs-sync.php',                  '0 */6 * * *',  'any',     6),
+    ('unassigned_reminder',      'Unassigned Changes Reminder',   'tools/unassigned-changes-reminder.php',       '0 9 * * 1',   'any',     7),
+    ('content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '0 2 * * *',   'windows', 8),
+    ('content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 9),
+    ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10);
 
 
 -- Seed default email templates
