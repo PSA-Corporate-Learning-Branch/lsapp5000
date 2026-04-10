@@ -27,6 +27,28 @@ When a class is created with a recurrence pattern (weekly, bi-weekly, monthly, o
 
 Each tentative class can have facilitators, tech support, and onboard staff assigned. Each assignment has a status: **pending**, **confirmed**, or **declined**. When a course is selected, facilitators from the course team are auto-populated.
 
+### Tech Support Tracking
+
+Tech assignments carry two additional fields:
+
+- **Tech Type** — `full` (support for the entire session) or `start` (setup/teardown only)
+- **Tech Hours** — decimal hours (e.g., 1.0, 3.5) for workload tracking
+
+The term view sidebar shows a **Tech Workload** summary card with each tech person's total hours and class count across the term.
+
+### Course Scheduling Configuration
+
+Each course can have scheduling preferences stored in the `course_scheduling_config` table:
+
+- **Who Schedules** — the person or role responsible for scheduling this course
+- **Frequency** — how often the course typically runs (e.g., "1x per month", "quarterly")
+- **Webinar Platform** — the meeting tool used (Teams, Zoom) — distinct from the LMS platform taxonomy
+- **Tech Support** — rules for when tech support is needed (e.g., "When class is over 50 attendees")
+- **Facilitator Signup** — how facilitators get assigned (e.g., "Teams channel sign up first")
+- **Notes** — any other scheduling context
+
+This data is visible on the **Scheduling tab** of the course detail page and can inform scheduling decisions.
+
 ## Coordinator Workflow
 
 ### Creating a Term
@@ -99,6 +121,15 @@ The page shows all tentative assignments across open and finalized terms:
 
 If a coordinator shifts dates or changes times on a series, all confirmations reset to pending and you may receive a new notification.
 
+## Course Scheduling Tab
+
+Each course's detail page has a **Scheduling** tab showing:
+
+- **Scheduling Configuration** — the course's scheduling preferences (who schedules, frequency, platform, tech support rules, facilitator signup process, notes)
+- **Scheduled Terms** — all scheduling terms that contain this course, with class counts and status badges linking to the term view
+
+This gives coordinators and facilitators quick context about a course's scheduling patterns without leaving the course page.
+
 ## Access Control
 
 | Action | Required Level |
@@ -114,11 +145,12 @@ If a coordinator shifts dates or changes times on a series, all confirmations re
 
 | Table | Purpose |
 |-------|---------|
-| `scheduling_terms` | Term periods with lifecycle status |
-| `scheduling_classes` | Tentative class sessions (not real classes until submitted) |
-| `scheduling_assignments` | Facilitator/tech/onboard assignments with confirm/decline status |
+| `scheduling_terms` | Term periods with lifecycle status (draft→open→finalized→submitted) |
+| `scheduling_classes` | Tentative class sessions with `series_id` for recurrence grouping |
+| `scheduling_assignments` | Facilitator/tech/onboard assignments with confirm/decline, `tech_type`, `tech_hours` |
+| `course_scheduling_config` | Course-level scheduling preferences (1:1 with courses) |
 
-All three tables have full audit triggers.
+All scheduling tables have full audit triggers. Cascade deletes ensure removing a term cleans up its classes and assignments.
 
 ## Email Template
 

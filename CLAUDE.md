@@ -104,6 +104,7 @@ Standalone directories with own auth/header/footer:
 - `runtime_guard.php`: CLI-only enforcement for backend scripts
 - `text_sanitizer.php`: Normalizes Word/Outlook paste artifacts (smart quotes, em dashes, zero-width chars, non-breaking spaces)
 - `scheduler.php`: Cron expression matching for the unified task scheduler
+- `scheduling_service.php`: Tentative scheduling business logic — terms, classes, series, assignments, recurrence, submit bridge
 
 ### Database Schema
 
@@ -119,7 +120,7 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Access/settings/API**: `access_requests`, `app_settings` (encrypted), `api_tokens`, `api_rate_limits`
 - **Sync/audit**: `sync_runs`, `course_changes`, `audit_log` (auto-populated by triggers)
 - **Email**: `email_templates` (21 seeded, `{{placeholder}}` tokens), `email_log`, `email_queue`
-- **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with series_id), `scheduling_assignments` (facilitator confirm/decline)
+- **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with `series_id` for recurrence), `scheduling_assignments` (facilitator/tech/onboard confirm/decline with `tech_type`, `tech_hours`), `course_scheduling_config` (course-level scheduling preferences: frequency, tech support rules, webinar platform, facilitator signup process)
 - **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `scheduled_tasks`
 
 ### Directory Structure

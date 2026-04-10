@@ -37,7 +37,7 @@ Managed via `scheduled_tasks` table. Executed by `tools/run_scheduler.php`. Admi
 | `partners-development/` | Admin (1) | Development partners CRUD |
 | `queries/` | Super (2) | Saved SQL query editor/runner with CSV/XLSX export |
 | `resource-review/` | User (0) | Learning resource alignment reviews (own header/footer) |
-| `scheduling/` | Admin (1) / User (0) | Tentative class scheduling — term planning, series, facilitator confirmation, submit bridge |
+| `scheduling/` | Admin (1) / User (0) | Tentative class scheduling — term-based planning (draft→open→finalized→submitted), recurring series (weekly/biweekly/monthly/daily), facilitator/tech/onboard assignments with confirmation workflow, tech workload tracking, course scheduling config, submit-to-operations bridge |
 | `settings/` | Super (2) | Settings hub — CHES, demographic API, GitHub, scheduler, and backup status |
 | `surveys/` | Admin (1) | CHEFS form integration — sync questions and responses |
 | `sync/` | Super (2) | Data sync dashboard — ELM/PeopleSoft imports, JSON feed publish |

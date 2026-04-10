@@ -46,6 +46,7 @@ The course detail page includes:
 - **Associated people** -- instructors, developers, and other roles linked to the course
 - **Scheduled classes** -- a list of all classes for this course, with dates, venues, and enrolment numbers
 - **Change requests** -- any open or recent change requests filed against the course
+- **Scheduling** -- scheduling configuration (who schedules, frequency, tech support rules, webinar platform) and terms containing this course. See [Class Scheduling](class-scheduling.md).
 - **Development partners** -- organizations involved in building the course content
 - **Launch button** -- links directly to the course registration page or content (when a launch URL is configured)
 

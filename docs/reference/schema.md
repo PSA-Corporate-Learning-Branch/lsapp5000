@@ -629,7 +629,82 @@ Automatic change tracking via SQLite triggers on all business tables.
 | context_json | TEXT | Full row snapshot for inserts/deletes |
 | created_at | TEXT | |
 
-**Triggers exist on:** people, venues, courses, classes, topics, audiences, delivery_methods, teams, partners, partner_contacts, development_partners, courses_changes, resource_reviews, saved_queries
+**Triggers exist on:** people, venues, courses, classes, topics, audiences, delivery_methods, teams, partners, partner_contacts, development_partners, courses_changes, resource_reviews, saved_queries, scheduling_terms, scheduling_classes, scheduling_assignments
+
+---
+
+## Tentative Class Scheduling
+
+### scheduling_terms
+
+Planning periods for tentative class schedules. Status lifecycle: `draft` → `open` → `finalized` → `submitted`.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | INTEGER | PK (auto) |
+| `name` | TEXT | e.g., "2026 Sep-Dec" |
+| `start_date` | TEXT | First day of term |
+| `end_date` | TEXT | Last day of term |
+| `status` | TEXT | `draft`, `open`, `finalized`, `submitted` (CHECK) |
+| `notes` | TEXT | Coordinator notes |
+| `created_by` | TEXT | FK to people(IDIR) |
+| `created_at`, `updated_at` | TEXT | Timestamps |
+
+### scheduling_classes
+
+Tentative class sessions within a term. Not real classes until submitted.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | INTEGER | PK (auto) |
+| `term_id` | INTEGER | FK to scheduling_terms (cascade delete) |
+| `CourseID` | TEXT | FK to courses |
+| `start_date` | TEXT | Session date |
+| `start_time`, `end_time` | TEXT | HH:mm format |
+| `time_slot` | INTEGER | 1-5 slot ordering within a day |
+| `series_id` | TEXT | Shared ID for recurring class groups |
+| `delivery_method`, `dedicated`, `venue_city`, `webinar_link`, `platform` | TEXT | Class details |
+| `min_enroll`, `max_enroll` | INTEGER | Enrollment bounds |
+| `notes` | TEXT | Session notes |
+| `created_by` | TEXT | IDIR |
+| `created_at`, `updated_at` | TEXT | Timestamps |
+
+### scheduling_assignments
+
+Facilitator, tech, and onboard staff assignments with confirmation workflow.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | INTEGER | PK (auto) |
+| `scheduling_class_id` | INTEGER | FK to scheduling_classes (cascade delete) |
+| `IDIR` | TEXT | FK to people |
+| `role` | TEXT | `facilitator`, `tech`, `onboard` (CHECK) |
+| `status` | TEXT | `pending`, `confirmed`, `declined` (CHECK) |
+| `tech_type` | TEXT | `full` or `start` (tech role only) |
+| `tech_hours` | REAL | Workload hours (tech role only) |
+| `responded_at` | TEXT | When the person responded |
+| `response_note` | TEXT | Optional note |
+| `assigned_by` | TEXT | IDIR of assigner |
+| `assigned_at` | TEXT | Timestamp |
+
+UNIQUE constraint: `(scheduling_class_id, IDIR, role)`.
+
+### course_scheduling_config
+
+Course-level scheduling preferences (1:1 with courses).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `CourseID` | TEXT | PK, FK to courses |
+| `scheduling_notes` | TEXT | Special instructions |
+| `who_schedules` | TEXT | Person/role who owns scheduling |
+| `frequency` | TEXT | e.g., "1x per month", "quarterly" |
+| `webinar_platform` | TEXT | Teams, Zoom (meeting tool, not LMS platform) |
+| `tech_support` | TEXT | When tech support is needed |
+| `facilitator_signup` | TEXT | How facilitators get assigned |
+| `updated_at` | TEXT | Last update |
+
+Seeded from `data/course_scheduling_config.json` via `tools/import_scheduling_config.php`.
 
 ---
 
