@@ -14,8 +14,8 @@ if (!$term || $term['status'] === 'submitted') {
     exit;
 }
 
-$prefillDate = $_GET['date'] ?? $_POST['start_date'] ?? '';
-$prefillSlot = (int)($_GET['slot'] ?? $_POST['time_slot'] ?? 1);
+$prefillDate = $_GET['start_date'] ?? $_GET['date'] ?? $_POST['start_date'] ?? '';
+$prefillSlot = (int)($_GET['time_slot'] ?? $_GET['slot'] ?? $_POST['time_slot'] ?? 1);
 
 // Load active courses for the selector (webinar/classroom/blended only)
 $courses = $db->query(
