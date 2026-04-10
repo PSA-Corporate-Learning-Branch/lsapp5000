@@ -16,6 +16,23 @@ if (!$term || $term['status'] === 'submitted') {
 
 $prefillDate = $_GET['start_date'] ?? $_GET['date'] ?? $_POST['start_date'] ?? '';
 $prefillSlot = (int)($_GET['time_slot'] ?? $_GET['slot'] ?? $_POST['time_slot'] ?? 1);
+$maxSlots = 5;
+
+// Load existing classes for this day so we can show slot context
+$dayClasses = [];
+if ($prefillDate) {
+    $dayStmt = $db->prepare(
+        "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.CourseShort, c.CourseName"
+        . " FROM scheduling_classes sc"
+        . " JOIN courses c ON sc.CourseID = c.CourseID"
+        . " WHERE sc.term_id = ? AND sc.start_date = ?"
+        . " ORDER BY sc.time_slot"
+    );
+    $dayStmt->execute([$termId, $prefillDate]);
+    foreach ($dayStmt->fetchAll() as $dc) {
+        $dayClasses[(int)$dc['time_slot']] = $dc;
+    }
+}
 
 // Load active courses for the selector (webinar/classroom/blended only)
 $courses = $db->query(
@@ -158,11 +175,51 @@ include __DIR__ . '/../includes/header.php';
                 <div class="alert alert-danger"><?= htmlspecialchars(implode(' ', $errors)) ?></div>
             <?php endif; ?>
 
+            <!-- Date and slot context -->
+            <div class="card bg-body-tertiary-subtle mb-3">
+                <div class="card-body py-3">
+                    <h5 class="mb-2">
+                        <?= $prefillDate ? date('l, M j, Y', strtotime($prefillDate)) : 'No date selected' ?>
+                    </h5>
+                    <div class="d-flex gap-2">
+                        <?php for ($s = 1; $s <= $maxSlots; $s++) :
+                            $occupied = $dayClasses[$s] ?? null;
+                            $isCurrent = ($s === $prefillSlot);
+                            ?>
+                        <a href="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>&date=<?= htmlspecialchars($prefillDate) ?>&slot=<?= $s ?>"
+                           class="border rounded p-2 text-center text-decoration-none flex-fill <?php
+                            if ($isCurrent) {
+                                echo 'bg-primary-subtle border-primary text-primary-emphasis fw-semibold';
+                            } elseif ($occupied) {
+                                echo 'bg-body-secondary-subtle text-body-secondary';
+                            } else {
+                                echo 'bg-body text-body-secondary';
+                            }
+                            ?>" style="min-width: 0; font-size: 0.8rem;">
+                            <div class="fw-semibold">Slot <?= $s ?></div>
+                            <?php if ($occupied) : ?>
+                                <div class="text-truncate">
+                                    <?= htmlspecialchars($occupied['CourseShort'] ?: mb_strimwidth($occupied['CourseName'], 0, 15, '...')) ?>
+                                </div>
+                                <div style="font-size: 0.7rem;">
+                                    <?= htmlspecialchars($occupied['start_time']) ?>&ndash;<?= htmlspecialchars($occupied['end_time']) ?>
+                                </div>
+                            <?php else : ?>
+                                <div class="fst-italic">empty</div>
+                            <?php endif; ?>
+                        </a>
+                        <?php endfor; ?>
+                    </div>
+                </div>
+            </div>
+
             <div class="card bg-body-tertiary-subtle">
                 <div class="card-body">
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="term_id" value="<?= $termId ?>">
+                        <input type="hidden" name="start_date" value="<?= htmlspecialchars($prefillDate) ?>">
+                        <input type="hidden" name="time_slot" value="<?= $prefillSlot ?>">
 
                         <!-- Course selector: htmx swaps #class-fields on change -->
                         <div class="mb-3">
@@ -171,7 +228,7 @@ include __DIR__ . '/../includes/header.php';
                                     hx-get="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>"
                                     hx-target="#class-fields"
                                     hx-swap="outerHTML"
-                                    hx-include="this,[name='start_date'],[name='time_slot'],[name='facilitators']"
+                                    hx-include="this,[name='facilitators']"
                                     hx-trigger="change">
                                 <option value="">Select a course...</option>
                                 <?php foreach ($courses as $c) : ?>
@@ -293,27 +350,16 @@ function renderClassFields(
     <input type="hidden" name="delivery_method" value="<?= htmlspecialchars($f['delivery_method']) ?>">
     <input type="hidden" name="platform" value="<?= htmlspecialchars($f['platform']) ?>">
 
-    <input type="hidden" name="start_date" value="<?= htmlspecialchars($f['start_date']) ?>">
-
-    <p class="fw-semibold mb-3">
-        <?= $f['start_date'] ? date('l, M j, Y', strtotime($f['start_date'])) : 'No date selected' ?>
-    </p>
-
     <div class="row mb-3">
-        <div class="col-md-2">
+        <div class="col-md-3">
             <label for="start_time" class="form-label">Start</label>
             <input type="time" class="form-control" id="start_time" name="start_time"
                    value="<?= htmlspecialchars($f['start_time']) ?>" step="900">
         </div>
-        <div class="col-md-2">
+        <div class="col-md-3">
             <label for="end_time" class="form-label">End</label>
             <input type="time" class="form-control" id="end_time" name="end_time"
                    value="<?= htmlspecialchars($f['end_time']) ?>" step="900">
-        </div>
-        <div class="col-md-2">
-            <label for="time_slot" class="form-label">Slot</label>
-            <input type="number" class="form-control" id="time_slot" name="time_slot"
-                   value="<?= $f['time_slot'] ?>" min="1" max="9">
         </div>
         <div class="col-md-3 d-flex align-items-end pb-2">
             <div class="form-check">
