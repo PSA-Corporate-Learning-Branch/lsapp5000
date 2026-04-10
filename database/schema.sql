@@ -2703,6 +2703,25 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 
 -- =====================================================
+-- COURSE SCHEDULING CONFIG
+-- =====================================================
+
+-- Scheduling-specific metadata for courses (1:1 with courses).
+-- Captures operational knowledge about how each course is scheduled:
+-- frequency, tech support needs, facilitator signup process, etc.
+CREATE TABLE IF NOT EXISTS course_scheduling_config (
+    CourseID TEXT PRIMARY KEY,
+    scheduling_notes TEXT,
+    who_schedules TEXT,
+    frequency TEXT,
+    webinar_platform TEXT,
+    tech_support TEXT,
+    facilitator_signup TEXT,
+    updated_at TEXT,
+    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+);
+
+-- =====================================================
 -- TENTATIVE CLASS SCHEDULING
 -- =====================================================
 

@@ -2514,6 +2514,19 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 
+-- Course Scheduling Config
+CREATE TABLE IF NOT EXISTS course_scheduling_config (
+    CourseID TEXT PRIMARY KEY,
+    scheduling_notes TEXT,
+    who_schedules TEXT,
+    frequency TEXT,
+    webinar_platform TEXT,
+    tech_support TEXT,
+    facilitator_signup TEXT,
+    updated_at TEXT,
+    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+);
+
 -- Tentative Class Scheduling
 CREATE TABLE IF NOT EXISTS scheduling_terms (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
