@@ -37,23 +37,17 @@ function generateBatchId(): string
     return 'DEL' . date('Ymd') . '_' . strtoupper(substr(uniqid(), -6));
 }
 
-function setFlashMessage(string $type, string $message): void
-{
-    $_SESSION['li_flash_type'] = $type;
-    $_SESSION['li_flash_message'] = $message;
-}
-
 switch ($action) {
     case 'flag_files':
         $fileIds = $_POST['file_ids'] ?? [];
         $reason = sanitizeText(trim($_POST['reason'] ?? ''));
 
         if (empty($fileIds)) {
-            setFlashMessage('warning', 'No files selected.');
+            setFlash('No files selected.', 'warning');
             break;
         }
         if ($reason === '') {
-            setFlashMessage('warning', 'A reason is required when flagging files for deletion.');
+            setFlash('A reason is required when flagging files for deletion.', 'warning');
             break;
         }
 
@@ -81,7 +75,7 @@ switch ($action) {
         }
         $liDb->commit();
 
-        setFlashMessage('success', "Flagged $flagged file" . ($flagged !== 1 ? 's' : '') . " for deletion (batch $batchId).");
+        setFlash("Flagged $flagged file" . ($flagged !== 1 ? 's' : '') . " for deletion (batch $batchId).", 'success');
         break;
 
     case 'flag_folder':
@@ -89,11 +83,11 @@ switch ($action) {
         $reason = sanitizeText(trim($_POST['reason'] ?? ''));
 
         if (empty($folderPaths)) {
-            setFlashMessage('warning', 'No folders selected.');
+            setFlash('No folders selected.', 'warning');
             break;
         }
         if ($reason === '') {
-            setFlashMessage('warning', 'A reason is required when flagging folders for deletion.');
+            setFlash('A reason is required when flagging folders for deletion.', 'warning');
             break;
         }
 
@@ -131,14 +125,14 @@ switch ($action) {
         }
         $liDb->commit();
 
-        setFlashMessage('success', "Flagged $flagged file" . ($flagged !== 1 ? 's' : '') . " across " . count($folderPaths) . " folder" . (count($folderPaths) !== 1 ? 's' : '') . " for deletion.");
+        setFlash("Flagged $flagged file" . ($flagged !== 1 ? 's' : '') . " across " . count($folderPaths) . " folder" . (count($folderPaths) !== 1 ? 's' : '') . " for deletion.", 'success');
         break;
 
     case 'flag_all_matching':
         // Flag all files matching current filter params (for bulk operations)
         $reason = sanitizeText(trim($_POST['reason'] ?? ''));
         if ($reason === '') {
-            setFlashMessage('warning', 'A reason is required.');
+            setFlash('A reason is required.', 'warning');
             break;
         }
 
@@ -171,11 +165,11 @@ switch ($action) {
         $total = (int)$countStmt->fetchColumn();
 
         if ($total === 0) {
-            setFlashMessage('warning', 'No matching files found to flag.');
+            setFlash('No matching files found to flag.', 'warning');
             break;
         }
         if ($total > 50000) {
-            setFlashMessage('warning', "Too many files ($total) to flag in one operation. Use more specific filters.");
+            setFlash("Too many files ($total) to flag in one operation. Use more specific filters.", 'warning');
             break;
         }
 
@@ -203,13 +197,13 @@ switch ($action) {
         }
         $liDb->commit();
 
-        setFlashMessage('success', "Flagged $flagged file" . ($flagged !== 1 ? 's' : '') . " for deletion (batch $batchId).");
+        setFlash("Flagged $flagged file" . ($flagged !== 1 ? 's' : '') . " for deletion (batch $batchId).", 'success');
         break;
 
     case 'approve':
         $queueIds = array_map('intval', $_POST['queue_ids'] ?? []);
         if (empty($queueIds)) {
-            setFlashMessage('warning', 'No items selected.');
+            setFlash('No items selected.', 'warning');
             break;
         }
 
@@ -229,14 +223,14 @@ switch ($action) {
         $liDb->commit();
 
         $count = count($queueIds);
-        setFlashMessage('success', "Approved $count item" . ($count !== 1 ? 's' : '') . " for deletion.");
+        setFlash("Approved $count item" . ($count !== 1 ? 's' : '') . " for deletion.", 'success');
         $returnUrl = $base . '/content-inventory/queue.php' . $sourceQs;
         break;
 
     case 'reject':
         $queueIds = array_map('intval', $_POST['queue_ids'] ?? []);
         if (empty($queueIds)) {
-            setFlashMessage('warning', 'No items selected.');
+            setFlash('No items selected.', 'warning');
             break;
         }
 
@@ -256,14 +250,14 @@ switch ($action) {
         $liDb->commit();
 
         $count = count($queueIds);
-        setFlashMessage('info', "Rejected $count item" . ($count !== 1 ? 's' : '') . ".");
+        setFlash("Rejected $count item" . ($count !== 1 ? 's' : '') . ".", 'info');
         $returnUrl = $base . '/content-inventory/queue.php' . $sourceQs;
         break;
 
     case 'approve_batch':
         $batchId = trim($_POST['batch_id'] ?? '');
         if ($batchId === '') {
-            setFlashMessage('warning', 'No batch specified.');
+            setFlash('No batch specified.', 'warning');
             break;
         }
 
@@ -283,14 +277,14 @@ switch ($action) {
 
         $liDb->commit();
 
-        setFlashMessage('success', "Approved batch $batchId ($count file" . ($count !== 1 ? 's' : '') . ").");
+        setFlash("Approved batch $batchId ($count file" . ($count !== 1 ? 's' : '') . ").", 'success');
         $returnUrl = $base . '/content-inventory/queue.php' . $sourceQs;
         break;
 
     case 'reject_batch':
         $batchId = trim($_POST['batch_id'] ?? '');
         if ($batchId === '') {
-            setFlashMessage('warning', 'No batch specified.');
+            setFlash('No batch specified.', 'warning');
             break;
         }
 
@@ -310,12 +304,12 @@ switch ($action) {
 
         $liDb->commit();
 
-        setFlashMessage('info', "Rejected batch $batchId ($count file" . ($count !== 1 ? 's' : '') . ").");
+        setFlash("Rejected batch $batchId ($count file" . ($count !== 1 ? 's' : '') . ").", 'info');
         $returnUrl = $base . '/content-inventory/queue.php' . $sourceQs;
         break;
 
     default:
-        setFlashMessage('warning', 'Unknown action.');
+        setFlash('Unknown action.', 'warning');
         break;
 }
 

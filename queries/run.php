@@ -28,8 +28,7 @@ if (!$query) {
     exit;
 }
 
-$flash = $_SESSION['sq_flash'] ?? null;
-unset($_SESSION['sq_flash']);
+$flash = getFlash();
 
 $paramDefs = json_decode($query['parameters_json'] ?? '[]', true) ?: [];
 $hasParams = !empty($paramDefs);

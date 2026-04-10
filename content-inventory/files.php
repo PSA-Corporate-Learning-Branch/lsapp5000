@@ -135,9 +135,9 @@ $stmt->execute();
 $files = $stmt->fetchAll();
 
 // Flash message from controller
-$flashMessage = $_SESSION['li_flash_message'] ?? '';
-$flashType = $_SESSION['li_flash_type'] ?? 'info';
-unset($_SESSION['li_flash_message'], $_SESSION['li_flash_type']);
+$flash = getFlash();
+$flashMessage = $flash['message'] ?? '';
+$flashType = $flash['type'] ?? 'info';
 
 // Build breadcrumb segments from the dir param
 $breadcrumbs = [];

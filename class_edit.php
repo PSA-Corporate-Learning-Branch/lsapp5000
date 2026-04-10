@@ -121,10 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':modified_by' => $currentUser,
     ]);
 
-    $_SESSION['settings_message'] = 'Class updated.';
-    $_SESSION['settings_message_type'] = 'success';
-    header('Location: ' . $base . '/class.php?id=' . urlencode($classId));
-    exit;
+    redirectWithFlash($base . '/class.php?id=' . urlencode($classId), 'Class updated.', 'success');
 }
 
 // Load class

@@ -38,8 +38,8 @@ class PersonEditRequestTest extends TestCase
             WHERE IDIR = 'TEST001'
         ")->fetch();
 
-        $this->assertSame('Profile updated.', $response['session']['settings_message'] ?? null);
-        $this->assertSame('success', $response['session']['settings_message_type'] ?? null);
+        $this->assertSame('Profile updated.', $response['session']['_flash']['message'] ?? null);
+        $this->assertSame('success', $response['session']['_flash']['type'] ?? null);
         $this->assertSame('Test User 1', $person['Name']);
         $this->assertSame('test1@example.com', $person['Email']);
         $this->assertSame('Facilitator', $person['Title']);
@@ -98,8 +98,8 @@ class PersonEditRequestTest extends TestCase
             WHERE IDIR = 'TEST001'
         ")->fetch();
 
-        $this->assertSame('Profile updated.', $response['session']['settings_message'] ?? null);
-        $this->assertSame('success', $response['session']['settings_message_type'] ?? null);
+        $this->assertSame('Profile updated.', $response['session']['_flash']['message'] ?? null);
+        $this->assertSame('success', $response['session']['_flash']['type'] ?? null);
         $this->assertSame('Admin Updated User', $person['Name']);
         $this->assertSame('admin.updated@example.com', $person['Email']);
         $this->assertSame('Program Lead', $person['Title']);

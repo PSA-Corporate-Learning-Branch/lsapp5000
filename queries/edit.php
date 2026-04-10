@@ -28,8 +28,7 @@ if (!$query) {
     exit;
 }
 
-$flash = $_SESSION['sq_flash'] ?? null;
-unset($_SESSION['sq_flash']);
+$flash = getFlash();
 $form = $_SESSION['sq_form'] ?? [];
 unset($_SESSION['sq_form']);
 

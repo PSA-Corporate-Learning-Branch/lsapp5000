@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/person_edit_helpers.php';
+require_once __DIR__ . '/includes/profile_image_service.php';
 
 requireAuth();
 
@@ -67,115 +68,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Handle photo removal
         if (isset($_POST['remove_photo']) && $_POST['remove_photo'] === '1') {
-            if ($oldImage) {
-                $oldPath = $profileImageDir . $oldImage;
-                if (is_file($oldPath)) {
-                    unlink($oldPath);
-                }
-            }
+            removeProfilePhoto($profileImageDir, $oldImage);
             $newProfileImage = null;
         }
 
         // Handle photo upload (overrides removal if both submitted)
         if (isset($_FILES['profile_photo']) && $_FILES['profile_photo']['error'] === UPLOAD_ERR_OK) {
-            $uploadError = null;
-            $file = $_FILES['profile_photo'];
-
-            // Validate size (5 MB)
-            if ($file['size'] > 5 * 1024 * 1024) {
-                $uploadError = 'Photo must be under 5 MB.';
-            }
-
-            // Validate MIME type via finfo
-            $finfo = new finfo(FILEINFO_MIME_TYPE);
-            $mime = $finfo->file($file['tmp_name']);
-            if (!$uploadError) {
-                $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-                if (!in_array($mime, $allowedMimes, true)) {
-                    $uploadError = 'Photo must be a JPEG, PNG, or WebP image.';
-                }
-            }
-
-            if (!$uploadError) {
-                $uploadError = validateProfilePhotoDimensions(@getimagesize($file['tmp_name']));
-            }
-
-            if (!$uploadError) {
-                // Load source image
-                $srcImage = match ($mime) {
-                    'image/jpeg' => imagecreatefromjpeg($file['tmp_name']),
-                    'image/png' => imagecreatefrompng($file['tmp_name']),
-                    'image/webp' => imagecreatefromwebp($file['tmp_name']),
-                    default => false,
-                };
-
-                if ($srcImage) {
-                    // Handle EXIF rotation for JPEG
-                    if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
-                        $exif = @exif_read_data($file['tmp_name']);
-                        if ($exif && isset($exif['Orientation'])) {
-                            $srcImage = match ((int)$exif['Orientation']) {
-                                3 => imagerotate($srcImage, 180, 0),
-                                6 => imagerotate($srcImage, -90, 0),
-                                8 => imagerotate($srcImage, 90, 0),
-                                default => $srcImage,
-                            };
-                        }
-                    }
-
-                    $srcW = imagesx($srcImage);
-                    $srcH = imagesy($srcImage);
-
-                    // Read crop coordinates from POST (set by JS crop UI)
-                    $cropX = max(0, (int)($_POST['crop_x'] ?? 0));
-                    $cropY = max(0, (int)($_POST['crop_y'] ?? 0));
-                    $cropW = (int)($_POST['crop_w'] ?? 0);
-                    $cropH = (int)($_POST['crop_h'] ?? 0);
-
-                    // Fallback: center-crop the largest square if no valid crop
-                    if ($cropW <= 0 || $cropH <= 0) {
-                        $side = min($srcW, $srcH);
-                        $cropX = (int)(($srcW - $side) / 2);
-                        $cropY = (int)(($srcH - $side) / 2);
-                        $cropW = $side;
-                        $cropH = $side;
-                    }
-
-                    // Clamp crop to source bounds
-                    $cropX = min($cropX, $srcW - 1);
-                    $cropY = min($cropY, $srcH - 1);
-                    $cropW = min($cropW, $srcW - $cropX);
-                    $cropH = min($cropH, $srcH - $cropY);
-
-                    // Resize to 420x420
-                    $dest = imagecreatetruecolor(420, 420);
-                    imagecopyresampled($dest, $srcImage, 0, 0, $cropX, $cropY, 420, 420, $cropW, $cropH);
-
-                    // Save as JPEG
-                    $filename = strtoupper($idir) . '_' . bin2hex(random_bytes(8)) . '.jpg';
-                    ensureDirectoryExists($profileImageDir);
-                    imagejpeg($dest, $profileImageDir . $filename, 85);
-
-                    imagedestroy($srcImage);
-                    imagedestroy($dest);
-
-                    // Delete old photo
-                    if ($oldImage) {
-                        $oldPath = $profileImageDir . $oldImage;
-                        if (is_file($oldPath)) {
-                            unlink($oldPath);
-                        }
-                    }
-
-                    $newProfileImage = $filename;
-                } else {
-                    $uploadError = 'Could not read image file.';
-                }
-            }
-
-            if ($uploadError) {
-                $message = $uploadError;
+            $cropCoords = [
+                'x' => (int)($_POST['crop_x'] ?? 0),
+                'y' => (int)($_POST['crop_y'] ?? 0),
+                'w' => (int)($_POST['crop_w'] ?? 0),
+                'h' => (int)($_POST['crop_h'] ?? 0),
+            ];
+            $uploadResult = processProfilePhotoUpload($idir, $_FILES['profile_photo'], $cropCoords, $profileImageDir, $oldImage);
+            if ($uploadResult['error']) {
+                $message = $uploadResult['error'];
                 $messageType = 'danger';
+            } else {
+                $newProfileImage = $uploadResult['filename'];
             }
         }
 
@@ -227,10 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['user_data']['github_handle'] = $githubHandle ?: null;
             }
 
-            $_SESSION['settings_message'] = 'Profile updated.';
-            $_SESSION['settings_message_type'] = 'success';
-            header('Location: ' . APP_BASE_PATH . '/person.php?id=' . urlencode($idir));
-            exit;
+            redirectWithFlash(APP_BASE_PATH . '/person.php?id=' . urlencode($idir), 'Profile updated.', 'success');
         }
     }
 }

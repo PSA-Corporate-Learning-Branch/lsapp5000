@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/Parsedown.php';
 require_once __DIR__ . '/includes/github_client.php';
 require_once __DIR__ . '/includes/surveys_db.php';
+require_once __DIR__ . '/includes/course_service.php';
 
 requireAuth();
 
@@ -25,174 +26,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
     $action = $_POST['action'] ?? '';
     $currentUser = getAuthenticatedUser();
+    $result = ['message' => '', 'type' => ''];
 
-    if ($action === 'add_note') {
-        $noteText = sanitizeText($_POST['note'] ?? '');
-        if ($noteText) {
-            $stmt = $db->prepare("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES (?, ?, ?)");
-            $stmt->execute([$courseId, $noteText, $currentUser]);
-            $noteMessage = 'Note added.';
-            $noteMessageType = 'success';
-            $htmxSwapTarget = 'notes';
-            if (!$isHtmxPost) {
-                $_SESSION['course_flash'] = $noteMessage;
-                $_SESSION['course_flash_type'] = $noteMessageType;
-                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
-                exit;
+    // Map actions to service calls and htmx swap targets
+    $targetMap = [
+        'add_note' => 'notes', 'edit_note' => 'notes', 'delete_note' => 'notes',
+        'add_link' => 'links', 'edit_link' => 'links', 'delete_link' => 'links',
+        'add_team_member' => 'team', 'delete_team_history' => 'team',
+    ];
+
+    switch ($action) {
+        case 'add_note':
+            $result = addCourseNote($db, $courseId, $_POST['note'] ?? '', $currentUser);
+            break;
+        case 'edit_note':
+            $result = editCourseNote($db, (int)($_POST['note_id'] ?? 0), $_POST['note'] ?? '', $currentUser);
+            break;
+        case 'delete_note':
+            $result = deleteCourseNote($db, (int)($_POST['note_id'] ?? 0), $currentUser);
+            break;
+        case 'add_link':
+            $result = addCourseLink($db, $courseId, $_POST['url'] ?? '', $_POST['title'] ?? '', $_POST['description'] ?? '', $currentUser);
+            break;
+        case 'edit_link':
+            $result = editCourseLink($db, (int)($_POST['link_id'] ?? 0), $_POST['url'] ?? '', $_POST['title'] ?? '', $_POST['description'] ?? '', $currentUser);
+            break;
+        case 'delete_link':
+            $result = deleteCourseLink($db, (int)($_POST['link_id'] ?? 0), $currentUser);
+            break;
+        case 'add_team_member':
+            $result = addCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '');
+            break;
+        case 'delete_team_history':
+            if (isAdmin()) {
+                $result = deleteCourseTeamHistory($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '', $_POST['member_date'] ?? '');
             }
-        }
-    } elseif ($action === 'edit_note') {
-        $noteId = (int)($_POST['note_id'] ?? 0);
-        $noteText = sanitizeText($_POST['note'] ?? '');
-        if ($noteId && $noteText) {
-            $ownerStmt = $db->prepare("SELECT created_by FROM courses_notes WHERE id = ?");
-            $ownerStmt->execute([$noteId]);
-            $owner = $ownerStmt->fetchColumn();
-            if ($owner === $currentUser || isAdmin()) {
-                $stmt = $db->prepare("UPDATE courses_notes SET Note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
-                $stmt->execute([$noteText, $noteId]);
-                $noteMessage = 'Note updated.';
-                $noteMessageType = 'success';
-            }
-            $htmxSwapTarget = 'notes';
-            if (!$isHtmxPost) {
-                $_SESSION['course_flash'] = $noteMessage;
-                $_SESSION['course_flash_type'] = $noteMessageType;
-                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
-                exit;
-            }
-        }
-    } elseif ($action === 'add_link') {
-        $linkUrl = trim($_POST['url'] ?? '');
-        $linkTitle = sanitizeText($_POST['title'] ?? '');
-        $linkDesc = sanitizeText($_POST['description'] ?? '');
-        if ($linkUrl && $linkTitle) {
-            $stmt = $db->prepare("INSERT INTO courses_links (CourseID, url, title, description, created_by) VALUES (?, ?, ?, ?, ?)");
-            $stmt->execute([$courseId, $linkUrl, $linkTitle, $linkDesc ?: null, $currentUser]);
-            $noteMessage = 'Link added.';
-            $noteMessageType = 'success';
-            $htmxSwapTarget = 'links';
-            if (!$isHtmxPost) {
-                $_SESSION['course_flash'] = $noteMessage;
-                $_SESSION['course_flash_type'] = $noteMessageType;
-                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
-                exit;
-            }
-        }
-    } elseif ($action === 'edit_link') {
-        $linkId = (int)($_POST['link_id'] ?? 0);
-        $linkUrl = trim($_POST['url'] ?? '');
-        $linkTitle = sanitizeText($_POST['title'] ?? '');
-        $linkDesc = sanitizeText($_POST['description'] ?? '');
-        if ($linkId && $linkUrl && $linkTitle) {
-            $ownerStmt = $db->prepare("SELECT created_by FROM courses_links WHERE id = ?");
-            $ownerStmt->execute([$linkId]);
-            $owner = $ownerStmt->fetchColumn();
-            if ($owner === $currentUser || isAdmin()) {
-                $stmt = $db->prepare("UPDATE courses_links SET url = ?, title = ?, description = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
-                $stmt->execute([$linkUrl, $linkTitle, $linkDesc ?: null, $linkId]);
-                $noteMessage = 'Link updated.';
-                $noteMessageType = 'success';
-            }
-            $htmxSwapTarget = 'links';
-            if (!$isHtmxPost) {
-                $_SESSION['course_flash'] = $noteMessage;
-                $_SESSION['course_flash_type'] = $noteMessageType;
-                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
-                exit;
-            }
-        }
-    } elseif ($action === 'add_team_member') {
-        $memberIdir = trim($_POST['member_idir'] ?? '');
-        $memberRole = sanitizeText($_POST['member_role'] ?? '');
-        if ($memberIdir && $memberRole) {
-            $personCheck = $db->prepare("SELECT IDIR FROM people WHERE IDIR = ?");
-            $personCheck->execute([$memberIdir]);
-            if ($personCheck->fetchColumn()) {
-                $stmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, IDIR, Role, Date) VALUES (?, ?, ?, date('now'))");
-                $stmt->execute([$courseId, $memberIdir, $memberRole]);
-                $noteMessage = $memberRole . ' added.';
-                $noteMessageType = 'success';
-            } else {
-                $noteMessage = 'Person not found.';
-                $noteMessageType = 'danger';
-            }
-            $htmxSwapTarget = 'team';
-            if (!$isHtmxPost) {
-                $_SESSION['course_flash'] = $noteMessage;
-                $_SESSION['course_flash_type'] = $noteMessageType;
-                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
-                exit;
-            }
-        }
-    } elseif ($action === 'delete_team_history') {
-        // Hard delete — permanently removes a person from the team history. Admin only.
-        if (isAdmin()) {
-            $memberIdir = trim($_POST['member_idir'] ?? '');
-            $memberRole = trim($_POST['member_role'] ?? '');
-            $memberDate = trim($_POST['member_date'] ?? '');
-            if ($memberIdir && $memberRole) {
-                $stmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?");
-                $stmt->execute([$courseId, $memberIdir, $memberRole, $memberDate]);
-                $noteMessage = 'Team history entry permanently deleted.';
-                $noteMessageType = 'danger';
-                $htmxSwapTarget = 'team';
-                if (!$isHtmxPost) {
-                    $_SESSION['course_flash'] = $noteMessage;
-                    $_SESSION['course_flash_type'] = $noteMessageType;
-                    header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#team');
-                    exit;
-                }
-            }
-        }
-    } elseif ($action === 'delete_link') {
-        $linkId = (int)($_POST['link_id'] ?? 0);
-        if ($linkId) {
-            $ownerStmt = $db->prepare("SELECT created_by FROM courses_links WHERE id = ?");
-            $ownerStmt->execute([$linkId]);
-            $owner = $ownerStmt->fetchColumn();
-            if ($owner === $currentUser || isAdmin()) {
-                $stmt = $db->prepare("DELETE FROM courses_links WHERE id = ?");
-                $stmt->execute([$linkId]);
-                $noteMessage = 'Link deleted.';
-                $noteMessageType = 'warning';
-            }
-            $htmxSwapTarget = 'links';
-            if (!$isHtmxPost) {
-                $_SESSION['course_flash'] = $noteMessage;
-                $_SESSION['course_flash_type'] = $noteMessageType;
-                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#links');
-                exit;
-            }
-        }
-    } elseif ($action === 'delete_note') {
-        $noteId = (int)($_POST['note_id'] ?? 0);
-        if ($noteId) {
-            $ownerStmt = $db->prepare("SELECT created_by FROM courses_notes WHERE id = ?");
-            $ownerStmt->execute([$noteId]);
-            $owner = $ownerStmt->fetchColumn();
-            if ($owner === $currentUser || isAdmin()) {
-                $stmt = $db->prepare("DELETE FROM courses_notes WHERE id = ?");
-                $stmt->execute([$noteId]);
-                $noteMessage = 'Note deleted.';
-                $noteMessageType = 'warning';
-            }
-            $htmxSwapTarget = 'notes';
-            if (!$isHtmxPost) {
-                $_SESSION['course_flash'] = $noteMessage;
-                $_SESSION['course_flash_type'] = $noteMessageType;
-                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId) . '#notes');
-                exit;
-            }
-        }
+            break;
+    }
+
+    $noteMessage = $result['message'];
+    $noteMessageType = $result['type'];
+    $htmxSwapTarget = $targetMap[$action] ?? '';
+
+    if ($noteMessage && !$isHtmxPost) {
+        $fragment = $htmxSwapTarget ? '#' . $htmxSwapTarget : '';
+        redirectWithFlash($base . '/course.php?id=' . urlencode($courseId) . $fragment, $noteMessage, $noteMessageType);
     }
 }
 
 // Pick up flash message (non-htmx only)
-if (!$isHtmxPost && isset($_SESSION['course_flash'])) {
-    $noteMessage = $_SESSION['course_flash'];
-    $noteMessageType = $_SESSION['course_flash_type'] ?? 'info';
-    unset($_SESSION['course_flash'], $_SESSION['course_flash_type']);
+if (!$isHtmxPost) {
+    $flash = getFlash();
+    if ($flash) {
+        $noteMessage = $flash['message'];
+        $noteMessageType = $flash['type'];
+    }
 }
 
 // Get course details with partner name
@@ -1413,8 +1301,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if ($mainTab === 'survey' && $hasSurvey) : ?>
                 <?php
             // Flash message from sync
-                $svFlash = $_SESSION['survey_flash'] ?? null;
-                unset($_SESSION['survey_flash']);
+                $svFlash = getFlash();
                 if ($svFlash) : ?>
                 <div class="alert alert-<?= htmlspecialchars($svFlash['type']) ?> alert-dismissible mb-3" role="alert">
                     <?= htmlspecialchars($svFlash['message']) ?>

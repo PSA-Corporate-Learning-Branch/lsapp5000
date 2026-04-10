@@ -31,17 +31,13 @@ if (!$survey) {
 
 // Can't activate without a secret
 if ($status === 'active' && !$survey['form_secret_encrypted'] && !$formSecret) {
-    $_SESSION['survey_flash'] = ['type' => 'danger', 'message' => 'Cannot activate without a form secret.'];
-    header("Location: $base/surveys/edit.php?id=$id");
-    exit;
+    redirectWithFlash("$base/surveys/edit.php?id=$id", 'Cannot activate without a form secret.', 'danger');
 }
 
 // Update secret if provided
 if ($formSecret) {
     if (strlen($formSecret) < 30) {
-        $_SESSION['survey_flash'] = ['type' => 'danger', 'message' => 'Form secret must be at least 30 characters.'];
-        header("Location: $base/surveys/edit.php?id=$id");
-        exit;
+        redirectWithFlash("$base/surveys/edit.php?id=$id", 'Form secret must be at least 30 characters.', 'danger');
     }
 
     $encrypted = encryptValue($formSecret);
@@ -53,6 +49,4 @@ if ($formSecret) {
 $stmt = $sDb->prepare("UPDATE surveys SET status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
 $stmt->execute([$status, $id]);
 
-$_SESSION['survey_flash'] = ['type' => 'success', 'message' => 'Survey updated.'];
-header("Location: $base/surveys/edit.php?id=$id");
-exit;
+redirectWithFlash("$base/surveys/edit.php?id=$id", 'Survey updated.', 'success');

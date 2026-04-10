@@ -120,10 +120,10 @@ $page_title = htmlspecialchars($person['Name']) . ' - Profile';
 // Pick up flash message from edit
 $editMessage = '';
 $editMessageType = '';
-if (isset($_SESSION['settings_message'])) {
-    $editMessage = $_SESSION['settings_message'];
-    $editMessageType = $_SESSION['settings_message_type'] ?? 'info';
-    unset($_SESSION['settings_message'], $_SESSION['settings_message_type']);
+$flash = getFlash();
+if ($flash) {
+    $editMessage = $flash['message'];
+    $editMessageType = $flash['type'];
 }
 
 // Can this user edit this profile?

@@ -36,8 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         setAppSetting('open_access_code_created', date('Y-m-d H:i:s'));
         setAppSetting('open_access_code_created_by', $authIdir);
 
-        $_SESSION['oa_flash_type'] = 'success';
-        $_SESSION['oa_flash_message'] = 'Access code rotated. New code: ' . $newCode;
+        setFlash('Access code rotated. New code: ' . $newCode, 'success');
     } elseif ($action === 'restore') {
         $index = (int) ($_POST['index'] ?? -1);
         $history = json_decode(getAppSetting('open_access_code_history') ?? '[]', true);
@@ -65,11 +64,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setAppSetting('open_access_code_created_by', $restored['createdby']);
             setAppSetting('open_access_code_history', json_encode($history));
 
-            $_SESSION['oa_flash_type'] = 'success';
-            $_SESSION['oa_flash_message'] = 'Restored code: ' . $restored['code'];
+            setFlash('Restored code: ' . $restored['code'], 'success');
         } else {
-            $_SESSION['oa_flash_type'] = 'danger';
-            $_SESSION['oa_flash_message'] = 'Could not restore: invalid history entry.';
+            setFlash('Could not restore: invalid history entry.', 'danger');
         }
     }
 
@@ -102,9 +99,9 @@ $courses = $db->query("
 ")->fetchAll(PDO::FETCH_ASSOC);
 
 // Flash messages
-$flashMessage = $_SESSION['oa_flash_message'] ?? '';
-$flashType = $_SESSION['oa_flash_type'] ?? 'info';
-unset($_SESSION['oa_flash_message'], $_SESSION['oa_flash_type']);
+$flash = getFlash();
+$flashMessage = $flash['message'] ?? '';
+$flashType = $flash['type'] ?? 'info';
 
 $page_title = 'Open Access Code Manager';
 include 'includes/header.php';

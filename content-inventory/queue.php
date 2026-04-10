@@ -33,9 +33,9 @@ function formatSizeHuman(int $bytes): string
 }
 
 // Flash message from controller
-$flashMessage = $_SESSION['li_flash_message'] ?? '';
-$flashType = $_SESSION['li_flash_type'] ?? 'info';
-unset($_SESSION['li_flash_message'], $_SESSION['li_flash_type']);
+$flash = getFlash();
+$flashMessage = $flash['message'] ?? '';
+$flashType = $flash['type'] ?? 'info';
 
 // Source filter
 $source = trim($_GET['source'] ?? '');

@@ -30,14 +30,14 @@ switch ($action) {
         $sqlText = trim($_POST['sql_text'] ?? '');
 
         if ($name === '' || $sqlText === '') {
-            $_SESSION['sq_flash'] = ['type' => 'warning', 'message' => 'Name and SQL are required.'];
+            setFlash('Name and SQL are required.', 'warning');
             header('Location: ' . $base . '/queries/create.php');
             exit;
         }
 
         $error = validateSelectOnly($sqlText);
         if ($error) {
-            $_SESSION['sq_flash'] = ['type' => 'danger', 'message' => $error];
+            setFlash($error, 'danger');
             $_SESSION['sq_form'] = $_POST;
             header('Location: ' . $base . '/queries/create.php');
             exit;
@@ -65,7 +65,7 @@ switch ($action) {
             }
             executeQuery($roDb, $sqlText, $testParams, 1);
         } catch (PDOException $e) {
-            $_SESSION['sq_flash'] = ['type' => 'danger', 'message' => 'SQL error: ' . $e->getMessage()];
+            setFlash('SQL error: ' . $e->getMessage(), 'danger');
             $_SESSION['sq_form'] = $_POST;
             header('Location: ' . $base . '/queries/create.php');
             exit;
@@ -75,9 +75,7 @@ switch ($action) {
         $stmt->execute([$name, $description, $sqlText, json_encode($paramDefs), $user]);
         $newId = $db->lastInsertId();
 
-        $_SESSION['sq_flash'] = ['type' => 'success', 'message' => "Query \"$name\" saved."];
-        header('Location: ' . $base . '/queries/run.php?id=' . $newId);
-        exit;
+        redirectWithFlash($base . '/queries/run.php?id=' . $newId, "Query \"$name\" saved.", 'success');
 
     case 'update':
         $id = (int)($_POST['id'] ?? 0);
@@ -86,14 +84,14 @@ switch ($action) {
         $sqlText = trim($_POST['sql_text'] ?? '');
 
         if (!$id || $name === '' || $sqlText === '') {
-            $_SESSION['sq_flash'] = ['type' => 'warning', 'message' => 'Name and SQL are required.'];
+            setFlash('Name and SQL are required.', 'warning');
             header('Location: ' . $base . '/queries/edit.php?id=' . $id);
             exit;
         }
 
         $error = validateSelectOnly($sqlText);
         if ($error) {
-            $_SESSION['sq_flash'] = ['type' => 'danger', 'message' => $error];
+            setFlash($error, 'danger');
             $_SESSION['sq_form'] = $_POST;
             header('Location: ' . $base . '/queries/edit.php?id=' . $id);
             exit;
@@ -120,7 +118,7 @@ switch ($action) {
             }
             executeQuery($roDb, $sqlText, $testParams, 1);
         } catch (PDOException $e) {
-            $_SESSION['sq_flash'] = ['type' => 'danger', 'message' => 'SQL error: ' . $e->getMessage()];
+            setFlash('SQL error: ' . $e->getMessage(), 'danger');
             $_SESSION['sq_form'] = $_POST;
             header('Location: ' . $base . '/queries/edit.php?id=' . $id);
             exit;
@@ -129,15 +127,13 @@ switch ($action) {
         $stmt = $db->prepare("UPDATE saved_queries SET name = ?, description = ?, sql_text = ?, parameters_json = ?, updated_by = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
         $stmt->execute([$name, $description, $sqlText, json_encode($paramDefs), $user, $id]);
 
-        $_SESSION['sq_flash'] = ['type' => 'success', 'message' => "Query updated."];
-        header('Location: ' . $base . '/queries/run.php?id=' . $id);
-        exit;
+        redirectWithFlash($base . '/queries/run.php?id=' . $id, 'Query updated.', 'success');
 
     case 'delete':
         $id = (int)($_POST['id'] ?? 0);
         if ($id) {
             $db->prepare("DELETE FROM saved_queries WHERE id = ?")->execute([$id]);
-            $_SESSION['sq_flash'] = ['type' => 'info', 'message' => 'Query deleted.'];
+            setFlash('Query deleted.', 'info');
         }
         header('Location: ' . $base . '/queries/');
         exit;

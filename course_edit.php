@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/course_edit_service.php';
 
 // Require super user authentication to edit courses
 requireAuth(1);
@@ -11,244 +12,55 @@ $errors = [];
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Verify CSRF token
     requireCSRFToken();
 
-    // Get form data
-    $courseName = sanitizeText($_POST['course_name'] ?? '');
-    $courseShort = sanitizeText($_POST['course_short'] ?? '');
-    $itemCode = trim($_POST['item_code'] ?? '');
-    $status = $_POST['status'] ?? '';
-    $courseDescription = sanitizeText($_POST['course_description'] ?? '');
-    $courseAbstract = sanitizeText($_POST['course_abstract'] ?? '');
-    $topicId = $_POST['topic_id'] ?? '';
-    $audienceId = $_POST['audience_id'] ?? '';
-    $deliveryMethodId = $_POST['delivery_method_id'] ?? '';
-    $keywords = sanitizeText($_POST['keywords'] ?? '');
-    $platform = trim($_POST['platform'] ?? '');
-    $minEnroll = (int)($_POST['min_enroll'] ?? 0);
-    $maxEnroll = (int)($_POST['max_enroll'] ?? 0);
-    $classDays = trim($_POST['class_days'] ?? '');
-    $startTime = trim($_POST['start_time'] ?? '');
-    $endTime = trim($_POST['end_time'] ?? '');
-    $hubInclude = $_POST['hub_include'] ?? '';
-    $registrationLink = trim($_POST['registration_link'] ?? '');
-    $repositoryUrl = trim($_POST['repository_url'] ?? '');
-    $legacyContentFolder = trim($_POST['legacy_content_folder'] ?? '');
-    $legacyContentSource = trim($_POST['legacy_content_source'] ?? 'learning');
-    if (getContentInventorySource($legacyContentSource) === null) {
-        $legacyContentSource = 'learning';
+    // Parse form data into a data array
+    $formData = [
+        'course_name' => sanitizeText($_POST['course_name'] ?? ''),
+        'course_short' => sanitizeText($_POST['course_short'] ?? ''),
+        'item_code' => trim($_POST['item_code'] ?? ''),
+        'status' => $_POST['status'] ?? '',
+        'course_description' => sanitizeText($_POST['course_description'] ?? ''),
+        'course_abstract' => sanitizeText($_POST['course_abstract'] ?? ''),
+        'topic_id' => $_POST['topic_id'] ?? '',
+        'audience_id' => $_POST['audience_id'] ?? '',
+        'delivery_method_id' => $_POST['delivery_method_id'] ?? '',
+        'keywords' => sanitizeText($_POST['keywords'] ?? ''),
+        'platform' => trim($_POST['platform'] ?? ''),
+        'min_enroll' => (int)($_POST['min_enroll'] ?? 0),
+        'max_enroll' => (int)($_POST['max_enroll'] ?? 0),
+        'class_days' => trim($_POST['class_days'] ?? ''),
+        'start_time' => trim($_POST['start_time'] ?? ''),
+        'end_time' => trim($_POST['end_time'] ?? ''),
+        'hub_include' => $_POST['hub_include'] ?? '',
+        'registration_link' => trim($_POST['registration_link'] ?? ''),
+        'repository_url' => trim($_POST['repository_url'] ?? ''),
+        'legacy_content_folder' => trim($_POST['legacy_content_folder'] ?? ''),
+        'legacy_content_source' => trim($_POST['legacy_content_source'] ?? 'learning'),
+        'hub_expiration_date' => trim($_POST['hub_expiration_date'] ?? ''),
+        'open_access_optin' => $_POST['open_access_optin'] ?? '',
+        'course_name_slug' => trim($_POST['course_name_slug'] ?? ''),
+        'chefs_form_id' => trim($_POST['chefs_form_id'] ?? ''),
+        'learning_hub_partner' => $_POST['learning_hub_partner'] ?? '',
+        'elm_course_id' => trim($_POST['elm_course_id'] ?? ''),
+        'hub_include_persist' => $_POST['hub_include_persist'] ?? '',
+        'hub_persist_message' => sanitizeText($_POST['hub_persist_message'] ?? ''),
+        'course_model' => $_POST['course_model'] ?? 'catalog',
+        'is_moodle' => $_POST['is_moodle'] ?? '',
+    ];
+    if (getContentInventorySource($formData['legacy_content_source']) === null) {
+        $formData['legacy_content_source'] = 'learning';
     }
-    $hubExpirationDate = trim($_POST['hub_expiration_date'] ?? '');
-    $openAccessOptin = $_POST['open_access_optin'] ?? '';
-    $courseNameSlug = trim($_POST['course_name_slug'] ?? '');
-    $chefsFormId = trim($_POST['chefs_form_id'] ?? '');
-    $learningHubPartner = $_POST['learning_hub_partner'] ?? '';
-    $elmCourseId = trim($_POST['elm_course_id'] ?? '');
-    $hubIncludePersist = $_POST['hub_include_persist'] ?? '';
-    $hubPersistMessage = sanitizeText($_POST['hub_persist_message'] ?? '');
-    $courseModel = $_POST['course_model'] ?? 'catalog';
-    if (!in_array($courseModel, ['catalog', 'simple', 'advanced', 'cohort'])) {
-        $courseModel = 'catalog';
-    }
-    $isMoodle = $_POST['is_moodle'] ?? '';
-
-    // Validation
-    if (empty($courseName)) {
-        $errors[] = 'Course name is required';
-    }
-    if (empty($courseShort)) {
-        $errors[] = 'Course short name is required';
-    }
-    if (empty($status)) {
-        $errors[] = 'Status is required';
-    }
-    if ($minEnroll < 0) {
-        $errors[] = 'Minimum enrollment cannot be negative';
-    }
-    if ($maxEnroll < 0) {
-        $errors[] = 'Maximum enrollment cannot be negative';
-    }
-    if ($maxEnroll > 0 && $minEnroll > 0 && $maxEnroll < $minEnroll) {
-        $errors[] = 'Maximum enrollment must be greater than or equal to minimum enrollment';
+    if (!in_array($formData['course_model'], ['catalog', 'simple', 'advanced', 'cohort'])) {
+        $formData['course_model'] = 'catalog';
     }
 
-    // If no errors, update or create the course
+    $errors = validateCourseForm($formData);
+
     if (empty($errors)) {
         try {
-            $db->beginTransaction();
-
-            // Resolve text names from FK IDs to keep legacy columns in sync
-            $topicName = '';
-            if ($topicId) {
-                $topicName = $db->prepare("SELECT name FROM topics WHERE id = ?");
-                $topicName->execute([$topicId]);
-                $topicName = $topicName->fetchColumn() ?: '';
-            }
-            $audienceName = '';
-            if ($audienceId) {
-                $audienceName = $db->prepare("SELECT name FROM audiences WHERE id = ?");
-                $audienceName->execute([$audienceId]);
-                $audienceName = $audienceName->fetchColumn() ?: '';
-            }
-            $methodName = '';
-            if ($deliveryMethodId) {
-                $methodName = $db->prepare("SELECT name FROM delivery_methods WHERE id = ?");
-                $methodName->execute([$deliveryMethodId]);
-                $methodName = $methodName->fetchColumn() ?: '';
-            }
-
             $isUpdate = (bool)$courseId;
-
-            if ($courseId) {
-                // Update existing course
-                $stmt = $db->prepare("
-                    UPDATE courses SET
-                        CourseName = :course_name,
-                        CourseShort = :course_short,
-                        ItemCode = :item_code,
-                        Status = :status,
-                        CourseDescription = :course_description,
-                        CourseAbstract = :course_abstract,
-                        topic_id = :topic_id,
-                        audience_id = :audience_id,
-                        delivery_method_id = :delivery_method_id,
-                        Topics = :topics,
-                        Audience = :audience,
-                        Method = :method,
-                        Keywords = :keywords,
-                        Platform = :platform,
-                        MinEnroll = :min_enroll,
-                        MaxEnroll = :max_enroll,
-                        ClassDays = :class_days,
-                        StartTime = :start_time,
-                        EndTime = :end_time,
-                        HUBInclude = :hub_include,
-                        RegistrationLink = :registration_link,
-                        repository_url = :repository_url,
-                        legacy_content_folder = :legacy_content_folder,
-                        legacy_content_source = :legacy_content_source,
-                        HubExpirationDate = :hub_expiration_date,
-                        OpenAccessOptin = :open_access_optin,
-                        CourseNameSlug = :course_name_slug,
-                        CHEFSFormID = :chefs_form_id,
-                        LearningHubPartner = :learning_hub_partner,
-                        ELMCourseID = :elm_course_id,
-                        HubIncludePersist = :hub_include_persist,
-                        HubPersistMessage = :hub_persist_message,
-                        course_model = :course_model,
-                        isMoodle = :is_moodle,
-                        Modified = datetime('now', 'localtime'),
-                        modifiedby = :modifiedby
-                    WHERE CourseID = :course_id
-                ");
-
-                $stmt->execute([
-                    ':course_name' => $courseName,
-                    ':course_short' => $courseShort,
-                    ':item_code' => $itemCode ?: null,
-                    ':status' => $status,
-                    ':course_description' => $courseDescription ?: null,
-                    ':course_abstract' => $courseAbstract ?: null,
-                    ':topic_id' => $topicId ?: null,
-                    ':audience_id' => $audienceId ?: null,
-                    ':delivery_method_id' => $deliveryMethodId ?: null,
-                    ':topics' => $topicName ?: null,
-                    ':audience' => $audienceName ?: null,
-                    ':method' => $methodName ?: null,
-                    ':keywords' => $keywords ?: null,
-                    ':platform' => $platform ?: null,
-                    ':min_enroll' => $minEnroll ?: null,
-                    ':max_enroll' => $maxEnroll ?: null,
-                    ':class_days' => $classDays ?: null,
-                    ':start_time' => $startTime ?: null,
-                    ':end_time' => $endTime ?: null,
-                    ':hub_include' => $hubInclude ?: null,
-                    ':registration_link' => $registrationLink ?: null,
-                    ':repository_url' => $repositoryUrl ?: null,
-                    ':legacy_content_folder' => $legacyContentFolder ?: null,
-                    ':legacy_content_source' => $legacyContentSource,
-                    ':hub_expiration_date' => $hubExpirationDate ?: null,
-                    ':open_access_optin' => $openAccessOptin ?: null,
-                    ':course_name_slug' => $courseNameSlug ?: null,
-                    ':chefs_form_id' => $chefsFormId ?: null,
-                    ':learning_hub_partner' => $learningHubPartner ?: null,
-                    ':elm_course_id' => $elmCourseId ?: null,
-                    ':hub_include_persist' => $hubIncludePersist ?: null,
-                    ':hub_persist_message' => $hubPersistMessage ?: null,
-                    ':course_model' => $courseModel,
-                    ':is_moodle' => $isMoodle ?: null,
-                    ':modifiedby' => getAuthenticatedUser(),
-                    ':course_id' => $courseId
-                ]);
-            } else {
-                // Create new course
-                $newCourseId = date('YmdHis') . rand(100, 999);
-
-                $stmt = $db->prepare("
-                    INSERT INTO courses (
-                        CourseID, Status, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract,
-                        topic_id, audience_id, delivery_method_id, Topics, Audience, Method,
-                        Keywords, Platform, MinEnroll, MaxEnroll, ClassDays,
-                        StartTime, EndTime, HUBInclude, RegistrationLink,
-                        repository_url, legacy_content_folder, legacy_content_source,
-                        HubExpirationDate, OpenAccessOptin, CourseNameSlug, CHEFSFormID,
-                        LearningHubPartner, ELMCourseID, HubIncludePersist, HubPersistMessage,
-                        course_model, isMoodle, Requested, Modified
-                    ) VALUES (
-                        :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
-                        :topic_id, :audience_id, :delivery_method_id, :topics, :audience, :method,
-                        :keywords, :platform, :min_enroll, :max_enroll, :class_days,
-                        :start_time, :end_time, :hub_include, :registration_link,
-                        :repository_url, :legacy_content_folder, :legacy_content_source,
-                        :hub_expiration_date, :open_access_optin, :course_name_slug, :chefs_form_id,
-                        :learning_hub_partner, :elm_course_id, :hub_include_persist, :hub_persist_message,
-                        :course_model, :is_moodle, datetime('now', 'localtime'), datetime('now', 'localtime')
-                    )
-                ");
-
-                $stmt->execute([
-                    ':course_id' => $newCourseId,
-                    ':status' => $status,
-                    ':course_name' => $courseName,
-                    ':course_short' => $courseShort,
-                    ':item_code' => $itemCode ?: null,
-                    ':course_description' => $courseDescription ?: null,
-                    ':course_abstract' => $courseAbstract ?: null,
-                    ':topic_id' => $topicId ?: null,
-                    ':audience_id' => $audienceId ?: null,
-                    ':delivery_method_id' => $deliveryMethodId ?: null,
-                    ':topics' => $topicName ?: null,
-                    ':audience' => $audienceName ?: null,
-                    ':method' => $methodName ?: null,
-                    ':keywords' => $keywords ?: null,
-                    ':platform' => $platform ?: null,
-                    ':min_enroll' => $minEnroll ?: null,
-                    ':max_enroll' => $maxEnroll ?: null,
-                    ':class_days' => $classDays ?: null,
-                    ':start_time' => $startTime ?: null,
-                    ':end_time' => $endTime ?: null,
-                    ':hub_include' => $hubInclude ?: null,
-                    ':registration_link' => $registrationLink ?: null,
-                    ':repository_url' => $repositoryUrl ?: null,
-                    ':legacy_content_folder' => $legacyContentFolder ?: null,
-                    ':legacy_content_source' => $legacyContentSource,
-                    ':hub_expiration_date' => $hubExpirationDate ?: null,
-                    ':open_access_optin' => $openAccessOptin ?: null,
-                    ':course_name_slug' => $courseNameSlug ?: null,
-                    ':chefs_form_id' => $chefsFormId ?: null,
-                    ':learning_hub_partner' => $learningHubPartner ?: null,
-                    ':elm_course_id' => $elmCourseId ?: null,
-                    ':hub_include_persist' => $hubIncludePersist ?: null,
-                    ':hub_persist_message' => $hubPersistMessage ?: null,
-                    ':course_model' => $courseModel,
-                    ':is_moodle' => $isMoodle ?: null,
-                ]);
-
-                $courseId = $newCourseId; // Set for success message link
-            }
-
-            $db->commit();
+            $courseId = saveCourse($db, $formData, $courseId ?: null, getAuthenticatedUser());
             $success = true;
 
             // Send course.updated email notifications (updates only, not new courses)
@@ -256,13 +68,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_once __DIR__ . '/includes/email_service.php';
                 if (function_exists('triggerEmailEvent')) {
                     $currentUser = getAuthenticatedUser();
-
-                    // Look up editor's email and name
                     $editorStmt = $db->prepare("SELECT Email, Name FROM people WHERE IDIR = ?");
                     $editorStmt->execute([$currentUser]);
                     $editor = $editorStmt->fetch(PDO::FETCH_ASSOC);
 
-                    // Collect course steward + developer emails
                     $teamStmt = $db->prepare("
                         SELECT DISTINCT p.Email FROM courses_people cp
                         JOIN people p ON cp.IDIR = p.IDIR
@@ -273,20 +82,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $teamEmails = array_column($teamStmt->fetchAll(), 'Email');
 
                     $context = [
-                        'course_name' => $courseName,
+                        'course_name' => $formData['course_name'],
                         'course_id' => $courseId,
                         'modified_by_name' => $editor['Name'] ?? $currentUser,
                         'course_url' => APP_BASE_PATH . '/course.php?id=' . urlencode($courseId),
                         'submitter_email' => $editor['Email'] ?? '',
                     ];
-
-                    // Team notify (steward + developer) and telemetry (function)
-                    // share the same event; submitter confirmation also fires
                     triggerEmailEvent('course.updated', $context, $teamEmails);
                 }
             }
         } catch (PDOException $e) {
-            $db->rollBack();
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
             $errors[] = 'Error updating course: ' . $e->getMessage();
         }
     }

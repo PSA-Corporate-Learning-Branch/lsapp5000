@@ -62,6 +62,9 @@ require_once __DIR__ . '/logger.php';
 // Generic helpers
 require_once __DIR__ . '/helpers.php';
 
+// Flash message helpers — setFlash(), getFlash(), redirectWithFlash()
+require_once __DIR__ . '/flash.php';
+
 // Load local configuration overrides (paths, base URL — not secrets)
 $localConfig = PROJECT_ROOT . 'config.local.php';
 if (file_exists($localConfig)) {

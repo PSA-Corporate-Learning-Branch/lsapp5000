@@ -77,10 +77,10 @@ $message = '';
 $messageType = '';
 
 // Pick up flash message
-if (isset($_SESSION['settings_message'])) {
-    $message = $_SESSION['settings_message'];
-    $messageType = $_SESSION['settings_message_type'] ?? 'info';
-    unset($_SESSION['settings_message'], $_SESSION['settings_message_type']);
+$flash = getFlash();
+if ($flash) {
+    $message = $flash['message'];
+    $messageType = $flash['type'];
 }
 
 // Handle POST actions (add, unsubscribe, delete)

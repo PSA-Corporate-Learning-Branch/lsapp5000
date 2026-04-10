@@ -36,8 +36,7 @@ if ($survey['course_id']) {
 $questions = json_decode($survey['questions_json'] ?? '[]', true) ?: [];
 
 // Flash message
-$flash = $_SESSION['survey_flash'] ?? null;
-unset($_SESSION['survey_flash']);
+$flash = getFlash();
 
 $page_title = 'Edit Survey: ' . ($survey['name'] ?: 'Unnamed');
 require_once __DIR__ . '/../includes/header.php';

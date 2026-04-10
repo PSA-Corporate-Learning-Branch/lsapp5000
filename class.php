@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/Parsedown.php';
+require_once __DIR__ . '/includes/class_service.php';
 
 // Require authentication to view class details
 requireAuth();
@@ -21,160 +22,68 @@ $flashType = '';
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'] ?? '')) {
     $action = $_POST['action'] ?? '';
+    $result = ['message' => '', 'type' => ''];
 
-    if ($action === 'create_sr') {
-        $requestType = $_POST['RequestType'] ?? '';
-        $request = sanitizeText($_POST['Request'] ?? '');
-        $scheduled = $_POST['Scheduled'] ?? '';
-        $allowedTypes = ['Cancel', 'Date', 'Venue', 'Other'];
-
-        if ($request && in_array($requestType, $allowedTypes, true)) {
-            // Fetch class details for the SR record
-            $clsStmt = $db->prepare("
-                SELECT cl.ClassID, c.CourseName, cl.StartDate, v.City
-                FROM classes cl
-                JOIN courses c ON cl.CourseID = c.CourseID
-                LEFT JOIN venues v ON cl.VenueID = v.VenueID
-                WHERE cl.ClassID = ?
-            ");
-            $clsStmt->execute([$classId]);
-            $clsInfo = $clsStmt->fetch();
-
-            if ($clsInfo) {
-                $creqId = date('Ymd-His');
-                $stmt = $db->prepare("
-                    INSERT INTO classes_changes
-                        (creqID, ClassID, CourseName, StartDate, City, DateRequested,
-                         RequestedBy, Status, CompletedBy, CompletedDate, Request,
-                         RequestType, Response, Scheduled)
-                    VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'), ?, 'Pending', '', '', ?, ?, '', ?)
-                ");
-                $stmt->execute([
-                    $creqId,
-                    $classId,
-                    $clsInfo['CourseName'],
-                    $clsInfo['StartDate'] ?? '',
-                    $clsInfo['City'] ?? '',
-                    $userIdir,
-                    $request,
-                    $requestType,
-                    $scheduled,
-                ]);
-                $flashMessage = 'Service request submitted.';
-                $flashType = 'success';
+    switch ($action) {
+        case 'create_sr':
+            $result = createServiceRequest($db, $classId, $_POST['RequestType'] ?? '', $_POST['Request'] ?? '', $userIdir, $_POST['Scheduled'] ?? '');
+            break;
+        case 'create_note':
+            $result = createClassNote($db, $classId, $_POST['Note'] ?? '', $userIdir);
+            break;
+        case 'delete_sr':
+            if (isSuperUser()) {
+                $result = deleteServiceRequest($db, $classId, $_POST['reqID'] ?? '');
             }
-        }
-    } elseif ($action === 'create_note') {
-        $noteText = sanitizeText($_POST['Note'] ?? '');
-
-        if ($noteText) {
-            $noteId = $userIdir . '-' . date('Ymd-His');
-            $stmt = $db->prepare("
-                INSERT INTO classes_notes (creqID, ClassID, Date, NotedBy, Note)
-                VALUES (?, ?, datetime('now', 'localtime'), ?, ?)
-            ");
-            $stmt->execute([$noteId, $classId, $userIdir, $noteText]);
-            $flashMessage = 'Note added.';
-            $flashType = 'success';
-        }
-    } elseif ($action === 'delete_sr' && isSuperUser()) {
-        $reqId = $_POST['reqID'] ?? '';
-        if ($reqId) {
-            $stmt = $db->prepare("DELETE FROM classes_changes WHERE creqID = ? AND ClassID = ?");
-            $stmt->execute([$reqId, $classId]);
-            $flashMessage = 'Service request deleted.';
-            $flashType = 'warning';
-        }
-    } elseif ($action === 'complete_sr' && isSuperUser()) {
-        $reqId = $_POST['reqID'] ?? '';
-        $response = sanitizeText($_POST['Response'] ?? '');
-        if ($reqId) {
-            $stmt = $db->prepare("
-                UPDATE classes_changes
-                SET Status = 'Completed', CompletedBy = ?, CompletedDate = datetime('now', 'localtime'), Response = ?
-                WHERE creqID = ? AND ClassID = ?
-            ");
-            $stmt->execute([$userIdir, $response, $reqId, $classId]);
-            $flashMessage = 'Service request marked complete.';
-            $flashType = 'success';
-        }
-    } elseif ($action === 'add_facilitator' && isAdmin()) {
-        $addIdir = trim($_POST['facilitator_idir'] ?? '');
-        if ($addIdir) {
-            $cur = $db->prepare("SELECT Facilitating FROM classes WHERE ClassID = ?");
-            $cur->execute([$classId]);
-            $existing = trim($cur->fetchColumn() ?: '');
-            $idirs = $existing ? preg_split('/[\s,]+/', $existing) : [];
-            if (!in_array($addIdir, $idirs)) {
-                $idirs[] = $addIdir;
-                $db->prepare("UPDATE classes SET Facilitating = ? WHERE ClassID = ?")->execute([implode(' ', $idirs), $classId]);
+            break;
+        case 'complete_sr':
+            if (isSuperUser()) {
+                $result = completeServiceRequest($db, $classId, $_POST['reqID'] ?? '', $_POST['Response'] ?? '', $userIdir);
             }
-            $flashMessage = 'Facilitator added.';
-            $flashType = 'success';
-        }
-    } elseif ($action === 'remove_facilitator' && isAdmin()) {
-        $removeIdir = trim($_POST['facilitator_idir'] ?? '');
-        if ($removeIdir) {
-            $cur = $db->prepare("SELECT Facilitating FROM classes WHERE ClassID = ?");
-            $cur->execute([$classId]);
-            $existing = trim($cur->fetchColumn() ?: '');
-            $idirs = array_filter(preg_split('/[\s,]+/', $existing), fn($i) => $i !== $removeIdir);
-            $db->prepare("UPDATE classes SET Facilitating = ? WHERE ClassID = ?")->execute([implode(' ', $idirs) ?: null, $classId]);
-            $flashMessage = 'Facilitator removed.';
-            $flashType = 'warning';
-        }
-    } elseif ($action === 'add_assigned' && isAdmin()) {
-        $addIdir = trim($_POST['assigned_idir'] ?? '');
-        if ($addIdir) {
-            $cur = $db->prepare("SELECT Assigned FROM classes WHERE ClassID = ?");
-            $cur->execute([$classId]);
-            $existing = trim($cur->fetchColumn() ?: '');
-            $idirs = ($existing && $existing !== 'Unassigned') ? preg_split('/[\s,]+/', $existing) : [];
-            if (!in_array($addIdir, $idirs)) {
-                $idirs[] = $addIdir;
-                $db->prepare("UPDATE classes SET Assigned = ? WHERE ClassID = ?")->execute([implode(' ', $idirs), $classId]);
+            break;
+        case 'add_facilitator':
+            if (isAdmin()) {
+                $result = updateClassIdirList($db, $classId, 'Facilitating', $_POST['facilitator_idir'] ?? '', 'add');
             }
-            $flashMessage = 'Admin assigned.';
-            $flashType = 'success';
-        }
-    } elseif ($action === 'remove_assigned' && isAdmin()) {
-        $removeIdir = trim($_POST['assigned_idir'] ?? '');
-        if ($removeIdir) {
-            $cur = $db->prepare("SELECT Assigned FROM classes WHERE ClassID = ?");
-            $cur->execute([$classId]);
-            $existing = trim($cur->fetchColumn() ?: '');
-            $idirs = array_filter(preg_split('/[\s,]+/', $existing), fn($i) => $i !== $removeIdir);
-            $db->prepare("UPDATE classes SET Assigned = ? WHERE ClassID = ?")->execute([implode(' ', $idirs) ?: null, $classId]);
-            $flashMessage = 'Admin removed.';
-            $flashType = 'warning';
-        }
-    } elseif ($action === 'delete_note' && isAdmin()) {
-        $noteId = $_POST['noteID'] ?? '';
-        if ($noteId) {
-            $stmt = $db->prepare("DELETE FROM classes_notes WHERE creqID = ? AND ClassID = ?");
-            $stmt->execute([$noteId, $classId]);
-            $flashMessage = 'Note deleted.';
-            $flashType = 'warning';
-        }
+            break;
+        case 'remove_facilitator':
+            if (isAdmin()) {
+                $result = updateClassIdirList($db, $classId, 'Facilitating', $_POST['facilitator_idir'] ?? '', 'remove');
+            }
+            break;
+        case 'add_assigned':
+            if (isAdmin()) {
+                $result = updateClassIdirList($db, $classId, 'Assigned', $_POST['assigned_idir'] ?? '', 'add');
+            }
+            break;
+        case 'remove_assigned':
+            if (isAdmin()) {
+                $result = updateClassIdirList($db, $classId, 'Assigned', $_POST['assigned_idir'] ?? '', 'remove');
+            }
+            break;
+        case 'delete_note':
+            if (isAdmin()) {
+                $result = deleteClassNote($db, $classId, $_POST['noteID'] ?? '');
+            }
+            break;
     }
+
+    $flashMessage = $result['message'];
+    $flashType = $result['type'];
 
     // Redirect to prevent form resubmission
-    $redirect = 'class.php?id=' . urlencode($classId);
     if ($flashMessage) {
-        $redirect .= '&msg=' . urlencode($flashMessage) . '&msgtype=' . urlencode($flashType);
+        redirectWithFlash('class.php?id=' . urlencode($classId), $flashMessage, $flashType);
     }
-    header('Location: ' . $redirect);
+    header('Location: class.php?id=' . urlencode($classId));
     exit;
 }
 
-// Pick up flash message from redirect or session
-if (isset($_GET['msg'])) {
-    $flashMessage = $_GET['msg'];
-    $flashType = $_GET['msgtype'] ?? 'info';
-} elseif (isset($_SESSION['settings_message'])) {
-    $flashMessage = $_SESSION['settings_message'];
-    $flashType = $_SESSION['settings_message_type'] ?? 'info';
-    unset($_SESSION['settings_message'], $_SESSION['settings_message_type']);
+// Pick up flash message from redirect
+$flash = getFlash();
+if ($flash) {
+    $flashMessage = $flash['message'];
+    $flashType = $flash['type'];
 }
 
 // Get class details

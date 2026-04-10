@@ -35,24 +35,18 @@ $survey->execute([$id]);
 $survey = $survey->fetch();
 
 if (!$survey || !$survey['form_secret_encrypted']) {
-    $_SESSION['survey_flash'] = ['type' => 'danger', 'message' => 'Survey not found or secret not configured.'];
-    header("Location: $base/surveys/");
-    exit;
+    redirectWithFlash("$base/surveys/", 'Survey not found or secret not configured.', 'danger');
 }
 
 // Rate limit: 60 seconds between syncs
 if ($survey['last_responses_synced_at'] && strtotime($survey['last_responses_synced_at']) > time() - 60) {
-    $_SESSION['survey_flash'] = ['type' => 'warning', 'message' => 'Please wait at least 60 seconds between syncs.'];
-    header("Location: $base/surveys/edit.php?id=$id");
-    exit;
+    redirectWithFlash("$base/surveys/edit.php?id=$id", 'Please wait at least 60 seconds between syncs.', 'warning');
 }
 
 // Decrypt the CHEFS form secret
 $formSecret = decryptValue($survey['form_secret_encrypted']);
 if (!$formSecret) {
-    $_SESSION['survey_flash'] = ['type' => 'danger', 'message' => 'Could not decrypt form secret.'];
-    header("Location: $base/surveys/edit.php?id=$id");
-    exit;
+    redirectWithFlash("$base/surveys/edit.php?id=$id", 'Could not decrypt form secret.', 'danger');
 }
 
 $formId = $survey['form_id'];
@@ -161,9 +155,9 @@ $sDb->prepare("UPDATE sync_runs SET completed_at = datetime('now', 'localtime'),
     ->execute([$added, $total, $error ? 'failed' : 'completed', $error, $runId]);
 
 if ($error) {
-    $_SESSION['survey_flash'] = ['type' => 'danger', 'message' => "Sync failed: $error"];
+    setFlash("Sync failed: $error", 'danger');
 } else {
-    $_SESSION['survey_flash'] = ['type' => 'success', 'message' => "Synced. $added new responses ($total total from CHEFS)."];
+    setFlash("Synced. $added new responses ($total total from CHEFS).", 'success');
 }
 
 $returnUrl = trim($_POST['return_url'] ?? '');

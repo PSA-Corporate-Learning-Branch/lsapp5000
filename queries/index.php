@@ -13,8 +13,7 @@ requireAuth(true);
 $base = APP_BASE_PATH;
 
 // Flash message
-$flash = $_SESSION['sq_flash'] ?? null;
-unset($_SESSION['sq_flash']);
+$flash = getFlash();
 
 $search = trim($_GET['search'] ?? '');
 

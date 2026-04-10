@@ -166,9 +166,9 @@ if ($isRootFolder) {
 }
 
 // Flash message from controller
-$flashMessage = $_SESSION['li_flash_message'] ?? '';
-$flashType = $_SESSION['li_flash_type'] ?? 'info';
-unset($_SESSION['li_flash_message'], $_SESSION['li_flash_type']);
+$flash = getFlash();
+$flashMessage = $flash['message'] ?? '';
+$flashType = $flash['type'] ?? 'info';
 
 $page_title = htmlspecialchars($path) . ' — Content Inventory';
 include __DIR__ . '/../includes/header.php';

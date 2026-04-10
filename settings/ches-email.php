@@ -52,18 +52,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // POST-Redirect-GET
     if ($message) {
-        $_SESSION['settings_message'] = $message;
-        $_SESSION['settings_message_type'] = $messageType;
-        header('Location: ' . $base . '/settings/ches-email.php');
-        exit;
+        redirectWithFlash($base . '/settings/ches-email.php', $message, $messageType);
     }
 }
 
 // Pick up flash message
-if (isset($_SESSION['settings_message'])) {
-    $message = $_SESSION['settings_message'];
-    $messageType = $_SESSION['settings_message_type'] ?? 'info';
-    unset($_SESSION['settings_message'], $_SESSION['settings_message_type']);
+$flash = getFlash();
+if ($flash) {
+    $message = $flash['message'];
+    $messageType = $flash['type'];
 }
 
 // Load current settings

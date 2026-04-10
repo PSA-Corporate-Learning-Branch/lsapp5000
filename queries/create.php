@@ -14,8 +14,7 @@ requireAuth(true);
 $base = APP_BASE_PATH;
 
 // Flash message and form data from failed validation
-$flash = $_SESSION['sq_flash'] ?? null;
-unset($_SESSION['sq_flash']);
+$flash = getFlash();
 $form = $_SESSION['sq_form'] ?? [];
 unset($_SESSION['sq_form']);
 
