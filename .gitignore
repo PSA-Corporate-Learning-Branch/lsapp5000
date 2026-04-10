@@ -42,3 +42,4 @@ content_inventory.csv
 content_inventory.db
 nik_inventory.csv
 tests/test_database.db
+tests/tmp/
