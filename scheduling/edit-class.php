@@ -14,9 +14,13 @@ if (!$classId) {
 }
 
 $stmt = $db->prepare(
-    "SELECT sc.*, c.CourseName, c.CourseShort, t.name AS term_name, t.id AS term_id, t.status AS term_status"
+    "SELECT sc.*, c.CourseName, c.CourseShort,"
+    . " dm.name AS course_delivery_method, p.name AS course_platform,"
+    . " t.name AS term_name, t.id AS term_id, t.status AS term_status"
     . " FROM scheduling_classes sc"
     . " JOIN courses c ON sc.CourseID = c.CourseID"
+    . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"
+    . " LEFT JOIN platforms p ON c.Platform = p.id"
     . " JOIN scheduling_terms t ON sc.term_id = t.id"
     . " WHERE sc.id = ?"
 );
@@ -39,9 +43,14 @@ $people = $db->query(
     "SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name"
 )->fetchAll();
 
-// Load courses for datalist
+// Load courses for selector (webinar/classroom/blended only)
 $courses = $db->query(
-    "SELECT CourseID, CourseName FROM courses WHERE Status = 'Active' ORDER BY CourseName"
+    "SELECT c.CourseID, c.CourseName, c.CourseShort"
+    . " FROM courses c"
+    . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"
+    . " WHERE c.Status = 'Active'"
+    . " AND dm.name IN ('Webinar', 'Classroom', 'Blended')"
+    . " ORDER BY c.CourseName"
 )->fetchAll();
 
 $errors = [];
@@ -242,15 +251,17 @@ include __DIR__ . '/../includes/header.php';
                         <div class="row mb-3">
                             <div class="col-md-8">
                                 <label for="CourseID" class="form-label">Course</label>
-                                <input type="text" class="form-control" id="CourseID" name="CourseID"
-                                       list="course-list" value="<?= htmlspecialchars($cls['CourseID']) ?>" required>
-                                <datalist id="course-list">
+                                <select class="form-select" id="CourseID" name="CourseID" required>
                                     <?php foreach ($courses as $c) : ?>
-                                    <option value="<?= htmlspecialchars($c['CourseID']) ?>">
+                                    <option value="<?= htmlspecialchars($c['CourseID']) ?>"
+                                            <?= $cls['CourseID'] === $c['CourseID'] ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($c['CourseName']) ?>
+                                        <?php if ($c['CourseShort']) : ?>
+                                            (<?= htmlspecialchars($c['CourseShort']) ?>)
+                                        <?php endif; ?>
                                     </option>
                                     <?php endforeach; ?>
-                                </datalist>
+                                </select>
                             </div>
                             <div class="col-md-4">
                                 <label for="start_date" class="form-label">Date</label>
@@ -261,12 +272,12 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="row mb-3">
                             <div class="col-md-3">
-                                <label for="start_time" class="form-label">Start Time</label>
+                                <label for="start_time" class="form-label">Start</label>
                                 <input type="time" class="form-control" id="start_time" name="start_time"
                                        value="<?= htmlspecialchars($cls['start_time']) ?>" step="900">
                             </div>
                             <div class="col-md-3">
-                                <label for="end_time" class="form-label">End Time</label>
+                                <label for="end_time" class="form-label">End</label>
                                 <input type="time" class="form-control" id="end_time" name="end_time"
                                        value="<?= htmlspecialchars($cls['end_time']) ?>" step="900">
                             </div>
@@ -276,40 +287,36 @@ include __DIR__ . '/../includes/header.php';
                                        value="<?= (int)$cls['time_slot'] ?>" min="1" max="9">
                             </div>
                             <div class="col-md-4">
-                                <label for="platform" class="form-label">Platform</label>
-                                <select class="form-select" id="platform" name="platform">
-                                    <option value="">Select...</option>
-                                    <?php foreach (['Teams', 'Zoom', 'Classroom', 'Moodle'] as $p) : ?>
-                                    <option value="<?= $p ?>" <?= ($cls['platform'] ?? '') === $p ? 'selected' : '' ?>><?= $p ?></option>
-                                    <?php endforeach; ?>
+                                <label for="dedicated" class="form-label">Type</label>
+                                <select class="form-select" id="dedicated" name="dedicated">
+                                    <option value="ELM" <?= ($cls['dedicated'] ?? '') === 'ELM' ? 'selected' : '' ?>>ELM (Open)</option>
+                                    <option value="Dedicated" <?= ($cls['dedicated'] ?? '') === 'Dedicated' ? 'selected' : '' ?>>Dedicated</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="row mb-3">
                             <div class="col-md-4">
-                                <label for="delivery_method" class="form-label">Delivery Method</label>
-                                <select class="form-select" id="delivery_method" name="delivery_method">
-                                    <option value="">Inherit from course</option>
-                                    <?php foreach (['Webinar', 'Classroom', 'Blended', 'eLearning'] as $m) : ?>
-                                    <option value="<?= $m ?>" <?= ($cls['delivery_method'] ?? '') === $m ? 'selected' : '' ?>><?= $m ?></option>
-                                    <?php endforeach; ?>
-                                </select>
+                                <label class="form-label">Delivery Method</label>
+                                <input type="text" class="form-control" readonly
+                                       value="<?= htmlspecialchars($cls['course_delivery_method'] ?? $cls['delivery_method'] ?? 'Not set') ?>">
+                                <input type="hidden" name="delivery_method"
+                                       value="<?= htmlspecialchars($cls['delivery_method'] ?? $cls['course_delivery_method'] ?? '') ?>">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Platform</label>
+                                <input type="text" class="form-control" readonly
+                                       value="<?= htmlspecialchars($cls['course_platform'] ?? $cls['platform'] ?? 'Not set') ?>">
+                                <input type="hidden" name="platform"
+                                       value="<?= htmlspecialchars($cls['platform'] ?? $cls['course_platform'] ?? '') ?>">
                             </div>
                             <div class="col-md-4">
                                 <label for="venue_city" class="form-label">Venue City</label>
                                 <select class="form-select" id="venue_city" name="venue_city">
-                                    <option value="">N/A</option>
+                                    <option value="">N/A (Online)</option>
                                     <?php foreach (['Victoria', 'Vancouver', 'Kamloops', 'Kelowna', 'Prince George', 'Nanaimo', 'Surrey'] as $city) : ?>
                                     <option value="<?= $city ?>" <?= ($cls['venue_city'] ?? '') === $city ? 'selected' : '' ?>><?= $city ?></option>
                                     <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="col-md-4">
-                                <label for="dedicated" class="form-label">Type</label>
-                                <select class="form-select" id="dedicated" name="dedicated">
-                                    <option value="ELM" <?= ($cls['dedicated'] ?? '') === 'ELM' ? 'selected' : '' ?>>ELM (Open)</option>
-                                    <option value="Dedicated" <?= ($cls['dedicated'] ?? '') === 'Dedicated' ? 'selected' : '' ?>>Dedicated</option>
                                 </select>
                             </div>
                         </div>
