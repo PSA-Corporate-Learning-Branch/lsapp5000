@@ -76,6 +76,7 @@ switch ($action) {
         $newId = $db->lastInsertId();
 
         redirectWithFlash($base . '/queries/run.php?id=' . $newId, "Query \"$name\" saved.", 'success');
+        // no break — redirectWithFlash() never returns
 
     case 'update':
         $id = (int)($_POST['id'] ?? 0);
@@ -128,6 +129,7 @@ switch ($action) {
         $stmt->execute([$name, $description, $sqlText, json_encode($paramDefs), $user, $id]);
 
         redirectWithFlash($base . '/queries/run.php?id=' . $id, 'Query updated.', 'success');
+        // no break — redirectWithFlash() never returns
 
     case 'delete':
         $id = (int)($_POST['id'] ?? 0);
