@@ -292,8 +292,10 @@ if (!$isHtmxRequest) : ?>
                         $cellClasses = $weekClasses[$dayDate][$slot] ?? [];
                         ?>
                     <td class="p-1 align-top" style="min-height: 80px; vertical-align: top;">
-                        <?php if (empty($cellClasses)) : ?>
-                            <?php if ($term['status'] !== 'submitted') : ?>
+                        <?php
+                        $inTerm = $dayDate >= $term['start_date'] && $dayDate <= $term['end_date'];
+                        if (empty($cellClasses)) : ?>
+                            <?php if ($term['status'] !== 'submitted' && $inTerm) : ?>
                             <a href="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>&date=<?= $dayDate ?>&slot=<?= $slot ?>"
                                class="d-block text-center text-body-secondary text-decoration-none small py-3"
                                title="Add class">
