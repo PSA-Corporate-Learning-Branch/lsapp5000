@@ -241,34 +241,11 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
 
-                        <!-- Delivery + platform (read-only from course, stored as hidden) -->
-                        <div class="row mb-3">
-                            <div class="col-md-4">
-                                <label class="form-label">Delivery Method</label>
-                                <input type="text" class="form-control" readonly
-                                       value="<?= htmlspecialchars($formValues['delivery_method'] ?: 'Not set') ?>">
-                                <input type="hidden" name="delivery_method"
-                                       value="<?= htmlspecialchars($formValues['delivery_method']) ?>">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label">Platform</label>
-                                <input type="text" class="form-control" readonly
-                                       value="<?= htmlspecialchars($formValues['platform'] ?: 'Not set') ?>">
-                                <input type="hidden" name="platform"
-                                       value="<?= htmlspecialchars($formValues['platform']) ?>">
-                            </div>
-                            <div class="col-md-4">
-                                <label for="venue_city" class="form-label">Venue City</label>
-                                <select class="form-select" id="venue_city" name="venue_city">
-                                    <option value="">N/A (Online)</option>
-                                    <?php foreach (['Victoria', 'Vancouver', 'Kamloops', 'Kelowna', 'Prince George', 'Nanaimo', 'Surrey'] as $city) : ?>
-                                    <option value="<?= $city ?>" <?= $formValues['venue_city'] === $city ? 'selected' : '' ?>><?= $city ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
+                        <input type="hidden" name="delivery_method"
+                               value="<?= htmlspecialchars($formValues['delivery_method']) ?>">
+                        <input type="hidden" name="platform"
+                               value="<?= htmlspecialchars($formValues['platform']) ?>">
 
-                        <!-- Enrollment + webinar link -->
                         <div class="row mb-3">
                             <div class="col-md-3">
                                 <label for="min_enroll" class="form-label">Min Enrollment</label>
@@ -280,11 +257,20 @@ include __DIR__ . '/../includes/header.php';
                                 <input type="number" class="form-control" id="max_enroll" name="max_enroll"
                                        value="<?= htmlspecialchars($formValues['max_enroll']) ?>" min="0">
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-3">
+                                <label for="venue_city" class="form-label">Venue City</label>
+                                <select class="form-select" id="venue_city" name="venue_city">
+                                    <option value="">N/A (Online)</option>
+                                    <?php foreach (['Victoria', 'Vancouver', 'Kamloops', 'Kelowna', 'Prince George', 'Nanaimo', 'Surrey'] as $city) : ?>
+                                    <option value="<?= $city ?>" <?= $formValues['venue_city'] === $city ? 'selected' : '' ?>><?= $city ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
                                 <label for="webinar_link" class="form-label">Webinar Link</label>
                                 <input type="url" class="form-control" id="webinar_link" name="webinar_link"
                                        value="<?= htmlspecialchars($formValues['webinar_link']) ?>"
-                                       placeholder="Teams/Zoom link (optional)">
+                                       placeholder="Teams/Zoom link">
                             </div>
                         </div>
 

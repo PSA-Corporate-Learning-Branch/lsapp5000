@@ -295,21 +295,12 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
 
+                        <input type="hidden" name="delivery_method"
+                               value="<?= htmlspecialchars($cls['delivery_method'] ?? $cls['course_delivery_method'] ?? '') ?>">
+                        <input type="hidden" name="platform"
+                               value="<?= htmlspecialchars($cls['platform'] ?? $cls['course_platform'] ?? '') ?>">
+
                         <div class="row mb-3">
-                            <div class="col-md-4">
-                                <label class="form-label">Delivery Method</label>
-                                <input type="text" class="form-control" readonly
-                                       value="<?= htmlspecialchars($cls['course_delivery_method'] ?? $cls['delivery_method'] ?? 'Not set') ?>">
-                                <input type="hidden" name="delivery_method"
-                                       value="<?= htmlspecialchars($cls['delivery_method'] ?? $cls['course_delivery_method'] ?? '') ?>">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label">Platform</label>
-                                <input type="text" class="form-control" readonly
-                                       value="<?= htmlspecialchars($cls['course_platform'] ?? $cls['platform'] ?? 'Not set') ?>">
-                                <input type="hidden" name="platform"
-                                       value="<?= htmlspecialchars($cls['platform'] ?? $cls['course_platform'] ?? '') ?>">
-                            </div>
                             <div class="col-md-4">
                                 <label for="venue_city" class="form-label">Venue City</label>
                                 <select class="form-select" id="venue_city" name="venue_city">
