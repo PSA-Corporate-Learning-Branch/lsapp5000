@@ -295,12 +295,11 @@ function renderClassFields(
 
     <input type="hidden" name="start_date" value="<?= htmlspecialchars($f['start_date']) ?>">
 
+    <p class="fw-semibold mb-3">
+        <?= $f['start_date'] ? date('l, M j, Y', strtotime($f['start_date'])) : 'No date selected' ?>
+    </p>
+
     <div class="row mb-3">
-        <div class="col-md-3 d-flex align-items-end pb-2">
-            <span class="fw-semibold">
-                <?= $f['start_date'] ? date('l, M j, Y', strtotime($f['start_date'])) : 'No date selected' ?>
-            </span>
-        </div>
         <div class="col-md-2">
             <label for="start_time" class="form-label">Start</label>
             <input type="time" class="form-control" id="start_time" name="start_time"
