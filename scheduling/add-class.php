@@ -37,7 +37,7 @@ foreach ($courses as $c) {
 }
 
 // Selected course — from htmx fragment request, GET, or POST
-$selectedCourseId = $_GET['course'] ?? $_POST['CourseID'] ?? '';
+$selectedCourseId = $_GET['course'] ?? $_POST['course'] ?? '';
 $selectedCourse = $courseMap[$selectedCourseId] ?? null;
 
 // Load people for facilitator picker
@@ -167,14 +167,12 @@ include __DIR__ . '/../includes/header.php';
                         <!-- Course selector: htmx swaps #class-fields on change -->
                         <div class="mb-3">
                             <label for="CourseID" class="form-label">Course</label>
-                            <select class="form-select" id="CourseID" name="CourseID" required
-                                    hx-get="<?= $base ?>/scheduling/add-class.php"
+                            <select class="form-select" id="CourseID" name="course" required
+                                    hx-get="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>"
                                     hx-target="#class-fields"
                                     hx-swap="outerHTML"
-                                    hx-include="[name='start_date'],[name='time_slot'],[name='facilitators']"
-                                    hx-vals='{"term_id": "<?= $termId ?>", "date": "<?= htmlspecialchars($prefillDate) ?>", "slot": "<?= $prefillSlot ?>"}'
-                                    hx-trigger="change"
-                                    name="course">
+                                    hx-include="this,[name='start_date'],[name='time_slot'],[name='facilitators']"
+                                    hx-trigger="change">
                                 <option value="">Select a course...</option>
                                 <?php foreach ($courses as $c) : ?>
                                 <option value="<?= htmlspecialchars($c['CourseID']) ?>"
@@ -291,7 +289,6 @@ function renderClassFields(
     </div>
     <?php endif; ?>
 
-    <!-- The htmx select uses name="course"; the form needs name="CourseID" for save -->
     <input type="hidden" name="CourseID" value="<?= htmlspecialchars($selectedCourse['CourseID'] ?? '') ?>">
     <input type="hidden" name="delivery_method" value="<?= htmlspecialchars($f['delivery_method']) ?>">
     <input type="hidden" name="platform" value="<?= htmlspecialchars($f['platform']) ?>">
