@@ -1,0 +1,465 @@
+<?php
+
+/**
+ * Scheduling Service
+ *
+ * Business logic for the tentative class scheduling sub-app.
+ * Manages terms, tentative classes, facilitator assignments,
+ * and the bridge to create real class records.
+ */
+
+require_once __DIR__ . '/config.php';
+
+// ── Term CRUD ────────────────────────────────────────────────────────────
+
+function createSchedulingTerm(PDO $db, array $data, string $userId): array
+{
+    $errors = requireFields($data, [
+        'name' => 'Term name',
+        'start_date' => 'Start date',
+        'end_date' => 'End date',
+    ]);
+    if ($errors) {
+        return ['message' => implode(' ', $errors), 'type' => 'danger', 'id' => null];
+    }
+
+    $stmt = $db->prepare(
+        "INSERT INTO scheduling_terms (name, start_date, end_date, notes, created_by)"
+        . " VALUES (?, ?, ?, ?, ?)"
+    );
+    $stmt->execute([
+        sanitizeText($data['name']),
+        $data['start_date'],
+        $data['end_date'],
+        sanitizeText($data['notes'] ?? ''),
+        $userId,
+    ]);
+    return [
+        'message' => 'Term created.',
+        'type' => 'success',
+        'id' => (int)$db->lastInsertId(),
+    ];
+}
+
+function updateSchedulingTerm(PDO $db, int $termId, array $data): array
+{
+    $errors = requireFields($data, ['name' => 'Term name']);
+    if ($errors) {
+        return ['message' => implode(' ', $errors), 'type' => 'danger'];
+    }
+
+    $stmt = $db->prepare(
+        "UPDATE scheduling_terms SET name = ?, start_date = ?, end_date = ?,"
+        . " notes = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
+    );
+    $stmt->execute([
+        sanitizeText($data['name']),
+        $data['start_date'] ?? '',
+        $data['end_date'] ?? '',
+        sanitizeText($data['notes'] ?? ''),
+        $termId,
+    ]);
+    return ['message' => 'Term updated.', 'type' => 'success'];
+}
+
+function deleteSchedulingTerm(PDO $db, int $termId): array
+{
+    $term = getSchedulingTerm($db, $termId);
+    if (!$term) {
+        return ['message' => 'Term not found.', 'type' => 'danger'];
+    }
+    if ($term['status'] === 'submitted') {
+        return ['message' => 'Cannot delete a submitted term.', 'type' => 'danger'];
+    }
+    $db->prepare("DELETE FROM scheduling_terms WHERE id = ?")->execute([$termId]);
+    return ['message' => 'Term deleted.', 'type' => 'success'];
+}
+
+function getSchedulingTerm(PDO $db, int $termId): ?array
+{
+    $stmt = $db->prepare("SELECT * FROM scheduling_terms WHERE id = ?");
+    $stmt->execute([$termId]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+function listSchedulingTerms(PDO $db): array
+{
+    return $db->query(
+        "SELECT t.*, "
+        . "(SELECT COUNT(*) FROM scheduling_classes WHERE term_id = t.id) AS class_count, "
+        . "(SELECT COUNT(*) FROM scheduling_assignments sa "
+        . "  JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id "
+        . "  WHERE sc.term_id = t.id) AS assignment_count, "
+        . "(SELECT COUNT(*) FROM scheduling_assignments sa "
+        . "  JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id "
+        . "  WHERE sc.term_id = t.id AND sa.status = 'confirmed') AS confirmed_count "
+        . "FROM scheduling_terms t ORDER BY t.start_date DESC"
+    )->fetchAll();
+}
+
+// ── Status Transitions ───────────────────────────────────────────────────
+
+function openTerm(PDO $db, int $termId): array
+{
+    $term = getSchedulingTerm($db, $termId);
+    if (!$term) {
+        return ['message' => 'Term not found.', 'type' => 'danger'];
+    }
+    if ($term['status'] !== 'draft') {
+        return ['message' => 'Only draft terms can be opened.', 'type' => 'warning'];
+    }
+    $db->prepare(
+        "UPDATE scheduling_terms SET status = 'open', updated_at = datetime('now', 'localtime') WHERE id = ?"
+    )->execute([$termId]);
+    return ['message' => 'Term opened for facilitator responses.', 'type' => 'success'];
+}
+
+function finalizeTerm(PDO $db, int $termId): array
+{
+    $term = getSchedulingTerm($db, $termId);
+    if (!$term) {
+        return ['message' => 'Term not found.', 'type' => 'danger'];
+    }
+    if ($term['status'] !== 'open') {
+        return ['message' => 'Only open terms can be finalized.', 'type' => 'warning'];
+    }
+    $db->prepare(
+        "UPDATE scheduling_terms SET status = 'finalized', updated_at = datetime('now', 'localtime') WHERE id = ?"
+    )->execute([$termId]);
+    return ['message' => 'Term finalized.', 'type' => 'success'];
+}
+
+/**
+ * Submit all tentative classes in a finalized term as real Requested classes.
+ *
+ * @return array{message: string, type: string, count?: int}
+ */
+function submitTerm(PDO $db, int $termId, string $userId): array
+{
+    $term = getSchedulingTerm($db, $termId);
+    if (!$term) {
+        return ['message' => 'Term not found.', 'type' => 'danger'];
+    }
+    if ($term['status'] !== 'finalized') {
+        return ['message' => 'Only finalized terms can be submitted.', 'type' => 'warning'];
+    }
+
+    $classes = $db->prepare(
+        "SELECT sc.*, c.CourseName, c.ClassDays, c.WeShip, c.Method"
+        . " FROM scheduling_classes sc"
+        . " JOIN courses c ON sc.CourseID = c.CourseID"
+        . " WHERE sc.term_id = ?"
+        . " ORDER BY sc.start_date, sc.time_slot"
+    );
+    $classes->execute([$termId]);
+    $rows = $classes->fetchAll();
+
+    if (empty($rows)) {
+        return ['message' => 'No classes to submit.', 'type' => 'warning'];
+    }
+
+    $now = date('YmdHis');
+    $insertStmt = $db->prepare(
+        "INSERT INTO classes"
+        . " (ClassID, Status, Requested, RequestedBy, Dedicated, CourseID, CourseName,"
+        . "  ItemCode, StartDate, EndDate, Times, MinEnroll, MaxEnroll, ShipDate,"
+        . "  Facilitating, WebinarLink, WebinarDate, CourseDays, Enrolled, ReservedSeats,"
+        . "  PendingApproval, Waitlisted, Dropped, VenueID, VenueName, VenueCity,"
+        . "  VenueAddress, VenuePostalCode, VenueContactName, VenuePhone, VenueEmail,"
+        . "  VenueAttention, RequestNotes, Modified, ModifiedBy, DeliveryMethod,"
+        . "  CourseCategory, ShippingStatus, StartTime, EndTime)"
+        . " VALUES (?, 'Requested', ?, ?, ?, ?, ?,"
+        . "         '', ?, ?, ?, ?, ?, ?,"
+        . "         ?, ?, ?, ?, 0, 0,"
+        . "         0, 0, 0, NULL, '', ?,"
+        . "         '', '', '', '', '',"
+        . "         '', ?, ?, ?, ?,"
+        . "         ?, ?, ?, ?)"
+    );
+
+    $db->beginTransaction();
+    try {
+        $count = 0;
+        foreach ($rows as $i => $sc) {
+            // Collect confirmed facilitator IDIRs
+            $facStmt = $db->prepare(
+                "SELECT IDIR FROM scheduling_assignments"
+                . " WHERE scheduling_class_id = ? AND role = 'facilitator'"
+                . " AND status = 'confirmed'"
+            );
+            $facStmt->execute([$sc['id']]);
+            $facilitators = implode(' ', array_column($facStmt->fetchAll(), 'IDIR'));
+
+            $classId = $now . '-' . $count;
+            $times = ($sc['start_time'] ?? '09:00') . ' - ' . ($sc['end_time'] ?? '12:00');
+            $deliveryMethod = $sc['delivery_method'] ?: ($sc['Method'] ?? '');
+            $shipDate = '';
+            $shippingStatus = 'No Ship';
+            if (($sc['WeShip'] ?? '') === 'Yes') {
+                $shippingStatus = 'To Ship';
+                $shipDate = date('Y-m-d', strtotime($sc['start_date'] . ' - 7 days'));
+            }
+
+            $insertStmt->execute([
+                $classId, $now, $userId, $sc['dedicated'] ?? 'ELM',
+                $sc['CourseID'], $sc['CourseName'],
+                $sc['start_date'], $sc['start_date'], $times,
+                $sc['min_enroll'] ?? 1, $sc['max_enroll'] ?? 1000, $shipDate,
+                $facilitators, $sc['webinar_link'] ?? '', $sc['start_date'],
+                $sc['ClassDays'] ?: '1',
+                $sc['venue_city'] ?? '',
+                $sc['notes'] ?? '', $now, $userId, $deliveryMethod,
+                '', $shippingStatus, $sc['start_time'] ?? '09:00', $sc['end_time'] ?? '12:00',
+            ]);
+            $count++;
+        }
+
+        $db->prepare(
+            "UPDATE scheduling_terms SET status = 'submitted',"
+            . " updated_at = datetime('now', 'localtime') WHERE id = ?"
+        )->execute([$termId]);
+
+        $db->commit();
+
+        $noun = $count === 1 ? 'class' : 'classes';
+        return ['message' => "$count $noun submitted as Requested.", 'type' => 'success', 'count' => $count];
+    } catch (\Throwable $e) {
+        $db->rollBack();
+        return ['message' => 'Submit failed: ' . $e->getMessage(), 'type' => 'danger'];
+    }
+}
+
+// ── Tentative Class CRUD ─────────────────────────────────────────────────
+
+function addSchedulingClass(PDO $db, int $termId, array $data, string $userId): array
+{
+    $errors = requireFields($data, [
+        'CourseID' => 'Course',
+        'start_date' => 'Date',
+    ]);
+    if ($errors) {
+        return ['message' => implode(' ', $errors), 'type' => 'danger', 'id' => null];
+    }
+
+    $stmt = $db->prepare(
+        "INSERT INTO scheduling_classes"
+        . " (term_id, CourseID, start_date, start_time, end_time, time_slot,"
+        . "  delivery_method, dedicated, venue_city, webinar_link, platform,"
+        . "  min_enroll, max_enroll, notes, created_by)"
+        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    );
+    $stmt->execute([
+        $termId,
+        $data['CourseID'],
+        $data['start_date'],
+        $data['start_time'] ?? '09:00',
+        $data['end_time'] ?? '12:00',
+        (int)($data['time_slot'] ?? 1),
+        $data['delivery_method'] ?? null,
+        $data['dedicated'] ?? 'ELM',
+        $data['venue_city'] ?? null,
+        $data['webinar_link'] ?? null,
+        $data['platform'] ?? null,
+        $data['min_enroll'] ?? null,
+        $data['max_enroll'] ?? null,
+        sanitizeText($data['notes'] ?? ''),
+        $userId,
+    ]);
+    return [
+        'message' => 'Class added to schedule.',
+        'type' => 'success',
+        'id' => (int)$db->lastInsertId(),
+    ];
+}
+
+function updateSchedulingClass(PDO $db, int $classId, array $data): array
+{
+    $stmt = $db->prepare(
+        "UPDATE scheduling_classes SET"
+        . " CourseID = ?, start_date = ?, start_time = ?, end_time = ?, time_slot = ?,"
+        . " delivery_method = ?, dedicated = ?, venue_city = ?, webinar_link = ?, platform = ?,"
+        . " min_enroll = ?, max_enroll = ?, notes = ?,"
+        . " updated_at = datetime('now', 'localtime')"
+        . " WHERE id = ?"
+    );
+    $stmt->execute([
+        $data['CourseID'] ?? '',
+        $data['start_date'] ?? '',
+        $data['start_time'] ?? '09:00',
+        $data['end_time'] ?? '12:00',
+        (int)($data['time_slot'] ?? 1),
+        $data['delivery_method'] ?? null,
+        $data['dedicated'] ?? 'ELM',
+        $data['venue_city'] ?? null,
+        $data['webinar_link'] ?? null,
+        $data['platform'] ?? null,
+        $data['min_enroll'] ?? null,
+        $data['max_enroll'] ?? null,
+        sanitizeText($data['notes'] ?? ''),
+        $classId,
+    ]);
+    return ['message' => 'Class updated.', 'type' => 'success'];
+}
+
+function deleteSchedulingClass(PDO $db, int $classId): array
+{
+    $db->prepare("DELETE FROM scheduling_classes WHERE id = ?")->execute([$classId]);
+    return ['message' => 'Class removed from schedule.', 'type' => 'success'];
+}
+
+/**
+ * Get tentative classes for a given week, grouped by date and time_slot.
+ *
+ * @return array<string, array<int, array>> Keyed by date string, then by time_slot
+ */
+function getSchedulingClassesForWeek(PDO $db, int $termId, string $weekStart): array
+{
+    $weekEnd = date('Y-m-d', strtotime($weekStart . ' +4 days'));
+    $stmt = $db->prepare(
+        "SELECT sc.*, c.CourseName, c.CourseShort"
+        . " FROM scheduling_classes sc"
+        . " JOIN courses c ON sc.CourseID = c.CourseID"
+        . " WHERE sc.term_id = ? AND sc.start_date >= ? AND sc.start_date <= ?"
+        . " ORDER BY sc.start_date, sc.time_slot"
+    );
+    $stmt->execute([$termId, $weekStart, $weekEnd]);
+
+    $grouped = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $grouped[$row['start_date']][$row['time_slot']][] = $row;
+    }
+    return $grouped;
+}
+
+/**
+ * Get all classes for a term with their assignment data.
+ */
+function getSchedulingClassesForTerm(PDO $db, int $termId): array
+{
+    $stmt = $db->prepare(
+        "SELECT sc.*, c.CourseName, c.CourseShort"
+        . " FROM scheduling_classes sc"
+        . " JOIN courses c ON sc.CourseID = c.CourseID"
+        . " WHERE sc.term_id = ?"
+        . " ORDER BY sc.start_date, sc.time_slot"
+    );
+    $stmt->execute([$termId]);
+    return $stmt->fetchAll();
+}
+
+// ── Assignments ──────────────────────────────────────────────────────────
+
+function assignFacilitator(
+    PDO $db,
+    int $classId,
+    string $idir,
+    string $role,
+    string $assignedBy
+): array {
+    $idir = trim($idir);
+    if (!$idir) {
+        return ['message' => '', 'type' => ''];
+    }
+    if (!in_array($role, ['facilitator', 'tech', 'onboard'], true)) {
+        return ['message' => 'Invalid role.', 'type' => 'danger'];
+    }
+
+    try {
+        $stmt = $db->prepare(
+            "INSERT INTO scheduling_assignments (scheduling_class_id, IDIR, role, assigned_by)"
+            . " VALUES (?, ?, ?, ?)"
+        );
+        $stmt->execute([$classId, $idir, $role, $assignedBy]);
+        return ['message' => 'Facilitator assigned.', 'type' => 'success'];
+    } catch (\PDOException $e) {
+        if (str_contains($e->getMessage(), 'UNIQUE constraint')) {
+            return ['message' => 'Already assigned.', 'type' => 'warning'];
+        }
+        throw $e;
+    }
+}
+
+function removeFacilitator(PDO $db, int $classId, string $idir, string $role): array
+{
+    $db->prepare(
+        "DELETE FROM scheduling_assignments WHERE scheduling_class_id = ? AND IDIR = ? AND role = ?"
+    )->execute([$classId, $idir, $role]);
+    return ['message' => 'Assignment removed.', 'type' => 'success'];
+}
+
+function respondToAssignment(PDO $db, int $assignmentId, string $status, string $note, string $idir): array
+{
+    if (!in_array($status, ['confirmed', 'declined'], true)) {
+        return ['message' => 'Invalid response.', 'type' => 'danger'];
+    }
+
+    // Verify the assignment belongs to this user
+    $stmt = $db->prepare("SELECT IDIR FROM scheduling_assignments WHERE id = ?");
+    $stmt->execute([$assignmentId]);
+    $owner = $stmt->fetchColumn();
+    if ($owner !== $idir) {
+        return ['message' => 'You can only respond to your own assignments.', 'type' => 'danger'];
+    }
+
+    $db->prepare(
+        "UPDATE scheduling_assignments SET status = ?, response_note = ?,"
+        . " responded_at = datetime('now', 'localtime') WHERE id = ?"
+    )->execute([$status, sanitizeText($note), $assignmentId]);
+
+    $label = $status === 'confirmed' ? 'Confirmed.' : 'Declined.';
+    return ['message' => $label, 'type' => $status === 'confirmed' ? 'success' : 'warning'];
+}
+
+/**
+ * Get all assignments for a person across open/finalized terms.
+ */
+function getMyAssignments(PDO $db, string $idir): array
+{
+    $stmt = $db->prepare(
+        "SELECT sa.*, sc.start_date, sc.start_time, sc.end_time, sc.platform,"
+        . " c.CourseName, c.CourseShort, t.name AS term_name, t.id AS term_id, t.status AS term_status"
+        . " FROM scheduling_assignments sa"
+        . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
+        . " JOIN courses c ON sc.CourseID = c.CourseID"
+        . " JOIN scheduling_terms t ON sc.term_id = t.id"
+        . " WHERE sa.IDIR = ? AND t.status IN ('open', 'finalized')"
+        . " ORDER BY sc.start_date, sc.time_slot"
+    );
+    $stmt->execute([$idir]);
+    return $stmt->fetchAll();
+}
+
+/**
+ * Get assignments for a specific scheduling class.
+ */
+function getClassAssignments(PDO $db, int $classId): array
+{
+    $stmt = $db->prepare(
+        "SELECT sa.*, p.Name AS person_name, p.preferred_name"
+        . " FROM scheduling_assignments sa"
+        . " JOIN people p ON sa.IDIR = p.IDIR"
+        . " WHERE sa.scheduling_class_id = ?"
+        . " ORDER BY sa.role, p.Name"
+    );
+    $stmt->execute([$classId]);
+    return $stmt->fetchAll();
+}
+
+function getTermAssignmentSummary(PDO $db, int $termId): array
+{
+    $stmt = $db->prepare(
+        "SELECT sa.status, COUNT(*) AS cnt"
+        . " FROM scheduling_assignments sa"
+        . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
+        . " WHERE sc.term_id = ?"
+        . " GROUP BY sa.status"
+    );
+    $stmt->execute([$termId]);
+    $result = ['pending' => 0, 'confirmed' => 0, 'declined' => 0, 'total' => 0];
+    foreach ($stmt->fetchAll() as $row) {
+        $result[$row['status']] = (int)$row['cnt'];
+        $result['total'] += (int)$row['cnt'];
+    }
+    return $result;
+}
