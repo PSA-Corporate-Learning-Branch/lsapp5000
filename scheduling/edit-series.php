@@ -53,6 +53,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isReadOnly) {
             }
             break;
 
+        case 'add_facilitator':
+            $idir = trim($_POST['facilitator_idir'] ?? '');
+            $role = $_POST['facilitator_role'] ?? 'facilitator';
+            if ($idir) {
+                $result = assignFacilitatorToSeries($db, $seriesId, $idir, $role, getAuthenticatedUser());
+                redirectWithFlash(
+                    $base . '/scheduling/edit-series.php?series=' . urlencode($seriesId),
+                    $result['message'],
+                    $result['type']
+                );
+            }
+            break;
+
+        case 'remove_facilitator':
+            $idir = trim($_POST['facilitator_idir'] ?? '');
+            $role = $_POST['facilitator_role'] ?? 'facilitator';
+            if ($idir) {
+                $result = removeFacilitatorFromSeries($db, $seriesId, $idir, $role);
+                redirectWithFlash(
+                    $base . '/scheduling/edit-series.php?series=' . urlencode($seriesId),
+                    $result['message'],
+                    $result['type']
+                );
+            }
+            break;
+
         case 'delete':
             $result = deleteSeries($db, $seriesId);
             redirectWithFlash(
@@ -70,6 +96,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isReadOnly) {
 // Reload after potential changes
 $classes = getSeriesClasses($db, $seriesId);
 $first = $classes[0] ?? null;
+
+// Get facilitators across the series — who is assigned to how many classes
+$classIds = array_column($classes, 'id');
+$seriesFacilitators = [];
+if ($classIds) {
+    $ph = implode(',', array_fill(0, count($classIds), '?'));
+    $facStmt = $db->prepare(
+        "SELECT sa.IDIR, sa.role, p.Name AS person_name, p.preferred_name,"
+        . " COUNT(*) AS class_count,"
+        . " SUM(CASE WHEN sa.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_count,"
+        . " SUM(CASE WHEN sa.status = 'pending' THEN 1 ELSE 0 END) AS pending_count,"
+        . " SUM(CASE WHEN sa.status = 'declined' THEN 1 ELSE 0 END) AS declined_count"
+        . " FROM scheduling_assignments sa"
+        . " JOIN people p ON sa.IDIR = p.IDIR"
+        . " WHERE sa.scheduling_class_id IN ($ph)" // nosemgrep
+        . " GROUP BY sa.IDIR, sa.role"
+        . " ORDER BY sa.role, p.Name"
+    );
+    $facStmt->execute($classIds);
+    $seriesFacilitators = $facStmt->fetchAll();
+}
+
+$people = $db->query(
+    "SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name"
+)->fetchAll();
 
 $flash = getFlash();
 $message = $flash['message'] ?? '';
@@ -127,6 +178,83 @@ include __DIR__ . '/../includes/header.php';
                         </a>
                         <?php endforeach; ?>
                     </div>
+                </div>
+            </div>
+
+            <!-- Facilitators across series -->
+            <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card-header bg-transparent"><h5 class="mb-0">Facilitators</h5></div>
+                <div class="card-body">
+                    <?php if ($seriesFacilitators) : ?>
+                    <table class="table table-sm mb-3">
+                        <thead><tr><th>Person</th><th>Role</th><th>Coverage</th><th>Status</th><th></th></tr></thead>
+                        <tbody>
+                        <?php foreach ($seriesFacilitators as $sf) :
+                            $total = count($classes);
+                            ?>
+                        <tr>
+                            <td><?= htmlspecialchars($sf['person_name']) ?></td>
+                            <td><?= htmlspecialchars(ucfirst($sf['role'])) ?></td>
+                            <td>
+                                <span class="small"><?= (int)$sf['class_count'] ?>/<?= $total ?> classes</span>
+                            </td>
+                            <td>
+                                <?php if ((int)$sf['confirmed_count'] > 0) : ?>
+                                    <span class="badge bg-success-subtle text-success-emphasis"><?= (int)$sf['confirmed_count'] ?> confirmed</span>
+                                <?php endif; ?>
+                                <?php if ((int)$sf['pending_count'] > 0) : ?>
+                                    <span class="badge bg-warning-subtle text-warning-emphasis"><?= (int)$sf['pending_count'] ?> pending</span>
+                                <?php endif; ?>
+                                <?php if ((int)$sf['declined_count'] > 0) : ?>
+                                    <span class="badge bg-danger-subtle text-danger-emphasis"><?= (int)$sf['declined_count'] ?> declined</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="text-end">
+                                <?php if (!$isReadOnly) : ?>
+                                <form method="post" class="d-inline">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="series" value="<?= htmlspecialchars($seriesId) ?>">
+                                    <input type="hidden" name="action" value="remove_facilitator">
+                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($sf['IDIR']) ?>">
+                                    <input type="hidden" name="facilitator_role" value="<?= htmlspecialchars($sf['role']) ?>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove from all classes">
+                                        <i class="bi bi-x"></i>
+                                    </button>
+                                </form>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                    <?php else : ?>
+                        <p class="text-body-secondary small mb-3">No facilitators assigned to this series.</p>
+                    <?php endif; ?>
+
+                    <?php if (!$isReadOnly) : ?>
+                    <form method="post" class="d-flex gap-2 align-items-end">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="series" value="<?= htmlspecialchars($seriesId) ?>">
+                        <input type="hidden" name="action" value="add_facilitator">
+                        <div class="flex-grow-1">
+                            <input class="form-control form-control-sm" list="people-list"
+                                   name="facilitator_idir" placeholder="Type IDIR or name...">
+                            <datalist id="people-list">
+                                <?php foreach ($people as $p) : ?>
+                                <option value="<?= htmlspecialchars($p['IDIR']) ?>">
+                                    <?= htmlspecialchars($p['Name']) ?>
+                                </option>
+                                <?php endforeach; ?>
+                            </datalist>
+                        </div>
+                        <select name="facilitator_role" class="form-select form-select-sm" style="width: auto;">
+                            <option value="facilitator">Facilitator</option>
+                            <option value="tech">Tech</option>
+                            <option value="onboard">Onboard</option>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-secondary">Add to All</button>
+                    </form>
+                    <?php endif; ?>
                 </div>
             </div>
 

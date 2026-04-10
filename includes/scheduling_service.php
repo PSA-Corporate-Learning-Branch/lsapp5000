@@ -515,6 +515,63 @@ function updateSeriesTimes(PDO $db, string $seriesId, string $startTime, string 
 }
 
 /**
+ * Add a facilitator to every class in a series.
+ *
+ * @return array{message: string, type: string, count: int}
+ */
+function assignFacilitatorToSeries(
+    PDO $db,
+    string $seriesId,
+    string $idir,
+    string $role,
+    string $assignedBy
+): array {
+    $idir = trim($idir);
+    if (!$idir) {
+        return ['message' => '', 'type' => '', 'count' => 0];
+    }
+
+    $classes = getSeriesClasses($db, $seriesId);
+    if (empty($classes)) {
+        return ['message' => 'Series not found.', 'type' => 'danger', 'count' => 0];
+    }
+
+    $added = 0;
+    foreach ($classes as $cls) {
+        $result = assignFacilitator($db, (int)$cls['id'], $idir, $role, $assignedBy);
+        if ($result['type'] === 'success') {
+            $added++;
+        }
+    }
+
+    return [
+        'message' => "Assigned to $added of " . count($classes) . " classes.",
+        'type' => 'success',
+        'count' => $added,
+    ];
+}
+
+/**
+ * Remove a facilitator from every class in a series.
+ *
+ * @return array{message: string, type: string, count: int}
+ */
+function removeFacilitatorFromSeries(
+    PDO $db,
+    string $seriesId,
+    string $idir,
+    string $role
+): array {
+    $db->prepare(
+        "DELETE FROM scheduling_assignments"
+        . " WHERE IDIR = ? AND role = ? AND scheduling_class_id IN"
+        . " (SELECT id FROM scheduling_classes WHERE series_id = ?)"
+    )->execute([$idir, $role, $seriesId]);
+
+    return ['message' => 'Removed from series.', 'type' => 'success', 'count' => 0];
+}
+
+/**
  * Delete all classes in a series (cascades assignments).
  *
  * @return array{message: string, type: string, count: int}
