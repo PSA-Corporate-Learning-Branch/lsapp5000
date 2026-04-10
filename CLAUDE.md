@@ -87,6 +87,7 @@ Standalone directories with own auth/header/footer:
 - `api/`: REST API with bearer token auth, rate limiting, 23+ endpoints
 - `openaccess/`: Public course pages gated by shared access codes
 - `partners/`: Partner approval workflow with email notifications
+- `scheduling/`: Tentative class scheduling — term-based planning with facilitator confirmation workflow, series management, and submit-to-operations bridge. See [Class Scheduling Guide](docs/guides/class-scheduling.md).
 
 ### Helper Libraries (`includes/`)
 
@@ -118,6 +119,7 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Access/settings/API**: `access_requests`, `app_settings` (encrypted), `api_tokens`, `api_rate_limits`
 - **Sync/audit**: `sync_runs`, `course_changes`, `audit_log` (auto-populated by triggers)
 - **Email**: `email_templates` (21 seeded, `{{placeholder}}` tokens), `email_log`, `email_queue`
+- **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with series_id), `scheduling_assignments` (facilitator confirm/decline)
 - **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `scheduled_tasks`
 
 ### Directory Structure

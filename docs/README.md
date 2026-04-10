@@ -16,6 +16,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Auto Email System](guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |
 | [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
 | [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
+| [Class Scheduling](guides/class-scheduling.md) | Tentative scheduling, series, facilitator confirmation, term submission |
 | [Admin and Settings Overview](guides/admin-and-settings.md) | High-level map of admin-only tools and settings areas |
 | [Admin Dashboard](guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
 | [Application Settings](guides/admin/settings.md) | Demographic API, CHES email, GitHub, scheduler, and backup status |
