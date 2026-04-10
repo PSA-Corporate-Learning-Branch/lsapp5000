@@ -146,6 +146,18 @@ $formValues = [
     'recurrence' => $_POST['recurrence'] ?? $_GET['recurrence'] ?? 'none',
 ];
 
+// Auto-populate facilitators from the course team when a course is first selected
+if ($selectedCourse && !$isSaveError && $formValues['facilitators'] === '') {
+    $facStmt = $db->prepare(
+        "SELECT DISTINCT IDIR FROM courses_people WHERE CourseID = ? AND Role = 'Facilitator'"
+    );
+    $facStmt->execute([$selectedCourseId]);
+    $courseFacs = array_column($facStmt->fetchAll(), 'IDIR');
+    if ($courseFacs) {
+        $formValues['facilitators'] = implode(' ', $courseFacs);
+    }
+}
+
 $isClassroom = in_array($formValues['delivery_method'], ['Classroom', 'Blended'], true);
 
 // Htmx fragment: return just the fields section when course changes
