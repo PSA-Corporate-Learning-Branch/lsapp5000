@@ -651,7 +651,8 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 ('course-change-closed', 'course.change.closed', 'Change Request — Closed', 'Notifies stakeholders when request is closed.', 'Change Request Closed: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-updated-team-notify', 'course.updated', 'Course Updated — Team Notification', 'Notifies course steward and developer.', 'Course Updated: {{course_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-updated-confirmation', 'course.updated', 'Course Updated — Editor Confirmation', 'Confirms edit to the editor.', 'Course Updated: {{course_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
-('course-updated-telemetry', 'course.updated', 'Course Updated — Telemetry Monitoring', 'Notifies Telemetry Monitoring function.', 'Course Updated: {{course_name}}', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca');
+('course-updated-telemetry', 'course.updated', 'Course Updated — Telemetry Monitoring', 'Notifies Telemetry Monitoring function.', 'Course Updated: {{course_name}}', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('scheduling-term-opened', 'scheduling.term_opened', 'Scheduling — Confirm Your Assignments', 'Sent to facilitators when a scheduling term is opened.', 'Confirm Your Class Schedule — {{term_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Email queue — outbound emails pending delivery via CHES
 CREATE TABLE IF NOT EXISTS email_queue (

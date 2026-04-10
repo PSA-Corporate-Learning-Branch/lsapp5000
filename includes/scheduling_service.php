@@ -112,7 +112,54 @@ function openTerm(PDO $db, int $termId): array
     $db->prepare(
         "UPDATE scheduling_terms SET status = 'open', updated_at = datetime('now', 'localtime') WHERE id = ?"
     )->execute([$termId]);
-    return ['message' => 'Term opened for facilitator responses.', 'type' => 'success'];
+
+    // Notify all assigned facilitators via email template
+    $notified = notifyTermFacilitators($db, $termId, $term['name']);
+
+    $msg = 'Term opened for facilitator responses.';
+    if ($notified > 0) {
+        $noun = $notified === 1 ? 'facilitator' : 'facilitators';
+        $msg .= " Notification queued for $notified $noun.";
+    }
+    return ['message' => $msg, 'type' => 'success'];
+}
+
+/**
+ * Fire the scheduling.term_opened email event to notify assigned facilitators.
+ *
+ * @return int Number of facilitators notified
+ */
+function notifyTermFacilitators(PDO $db, int $termId, string $termName): int
+{
+    $stmt = $db->prepare(
+        "SELECT DISTINCT p.Email"
+        . " FROM scheduling_assignments sa"
+        . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
+        . " JOIN people p ON sa.IDIR = p.IDIR"
+        . " WHERE sc.term_id = ? AND p.Email IS NOT NULL AND p.Email != ''"
+    );
+    $stmt->execute([$termId]);
+    $emails = array_column($stmt->fetchAll(), 'Email');
+
+    if (empty($emails)) {
+        return 0;
+    }
+
+    require_once __DIR__ . '/email_service.php';
+
+    $context = [
+        'term_name' => $termName,
+        'term_id' => $termId,
+        'schedule_url' => APP_BASE_PATH . '/scheduling/my-schedule.php',
+    ];
+
+    try {
+        triggerEmailEvent('scheduling.term_opened', $context, $emails);
+    } catch (\Throwable $e) {
+        app_log('warning', 'Scheduling email notification failed', ['error' => $e->getMessage()]);
+    }
+
+    return count($emails);
 }
 
 function finalizeTerm(PDO $db, int $termId): array

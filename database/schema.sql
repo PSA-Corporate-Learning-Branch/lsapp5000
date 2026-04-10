@@ -1121,7 +1121,14 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Course Updated: {{course_name}}',
  '<h2>Course Updated</h2><p><strong>{{course_name}}</strong> has been updated by {{modified_by_name}}.</p><p><a href="{{course_url}}">View course</a></p>',
  'Course Updated\n\nCourse: {{course_name}}\nUpdated by: {{modified_by_name}}\n\nView: {{course_url}}',
- 'function', 'Corporate.Learning.NoReply@gov.bc.ca');
+ 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('scheduling-term-opened', 'scheduling.term_opened', 'Scheduling — Confirm Your Assignments',
+ 'Sent to facilitators when a scheduling term is opened for confirmation.',
+ 'Action Required: Confirm Your Class Schedule — {{term_name}}',
+ '<h2>Schedule Confirmation Needed</h2><p>The scheduling term <strong>{{term_name}}</strong> has been opened for confirmation.</p><p>Please review your tentative class assignments and confirm or decline each one:</p><p><a href="{{schedule_url}}">View My Assignments</a></p>',
+ 'Schedule Confirmation Needed\n\nThe scheduling term "{{term_name}}" has been opened for confirmation.\n\nPlease review your assignments:\n{{schedule_url}}',
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- =====================================================
 -- AUDIT TRIGGERS
