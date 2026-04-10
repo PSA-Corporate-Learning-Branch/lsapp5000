@@ -298,7 +298,7 @@ include __DIR__ . '/../includes/header.php';
 
                         <!-- Facilitators -->
                         <div class="mb-3">
-                            <label class="form-label">Facilitators</label>
+                            <label for="add-facilitator" class="form-label">Facilitators</label>
                             <div class="input-group mb-1">
                                 <input class="form-control" list="people-list" id="add-facilitator"
                                        placeholder="Type IDIR or name...">

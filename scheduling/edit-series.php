@@ -247,7 +247,8 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="action" value="add_facilitator">
                         <div class="flex-grow-1">
                             <input class="form-control form-control-sm" list="people-list"
-                                   name="facilitator_idir" placeholder="Type IDIR or name...">
+                                   name="facilitator_idir" placeholder="Type IDIR or name..."
+                                   aria-label="Person to assign">
                             <datalist id="people-list">
                                 <?php foreach ($people as $p) : ?>
                                 <option value="<?= htmlspecialchars($p['IDIR']) ?>">
@@ -256,7 +257,7 @@ include __DIR__ . '/../includes/header.php';
                                 <?php endforeach; ?>
                             </datalist>
                         </div>
-                        <select name="facilitator_role" class="form-select form-select-sm" style="width: auto;">
+                        <select name="facilitator_role" class="form-select form-select-sm" style="width: auto;" aria-label="Role">
                             <option value="facilitator">Facilitator</option>
                             <option value="tech">Tech</option>
                             <option value="onboard">Onboard</option>

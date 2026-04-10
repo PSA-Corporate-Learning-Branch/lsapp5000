@@ -270,13 +270,15 @@ if (!$isHtmxRequest) : ?>
         <table class="table table-bordered mb-0" style="table-layout: fixed;">
             <thead>
                 <tr>
-                    <th class="text-center small text-body-secondary p-2" style="width: 50px;"></th>
+                    <th scope="col" class="text-center small text-body-secondary p-2" style="width: 50px;">
+                        <span class="visually-hidden">Slot</span>
+                    </th>
                     <?php for ($d = 0; $d < 5; $d++) :
                         $dayDate = date('Y-m-d', strtotime($weekStart . " +$d days"));
                         $dayLabel = date('D M j', strtotime($dayDate));
                         $isToday = $dayDate === date('Y-m-d');
                         ?>
-                    <th class="text-center small p-2 <?= $isToday ? 'bg-primary-subtle' : 'text-body-secondary' ?>"
+                    <th scope="col" class="text-center small p-2 <?= $isToday ? 'bg-primary-subtle' : 'text-body-secondary' ?>"
                         style="width: 19%;">
                         <?= $dayLabel ?>
                     </th>
@@ -286,7 +288,7 @@ if (!$isHtmxRequest) : ?>
             <tbody>
                 <?php for ($slot = 1; $slot <= $maxSlots; $slot++) : ?>
                 <tr>
-                    <td class="text-center small text-body-secondary align-top p-1"><?= $slot ?></td>
+                    <th scope="row" class="text-center small text-body-secondary align-top p-1"><?= $slot ?></th>
                     <?php for ($d = 0; $d < 5; $d++) :
                         $dayDate = date('Y-m-d', strtotime($weekStart . " +$d days"));
                         $cellClasses = $weekClasses[$dayDate][$slot] ?? [];
