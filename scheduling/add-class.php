@@ -34,7 +34,7 @@ if ($prefillDate) {
     }
 }
 
-// Load active courses for the selector (webinar/classroom/blended only)
+// Load active courses (webinar/classroom/blended only)
 $courses = $db->query(
     "SELECT c.CourseID, c.CourseName, c.CourseShort, c.Method, c.Platform,"
     . " c.StartTime, c.EndTime, c.MinEnroll, c.MaxEnroll, c.ClassDays,"
@@ -53,11 +53,10 @@ foreach ($courses as $c) {
     $courseMap[$c['CourseID']] = $c;
 }
 
-// Selected course — from htmx fragment request, GET, or POST
 $selectedCourseId = $_GET['course'] ?? $_POST['course'] ?? '';
 $selectedCourse = $courseMap[$selectedCourseId] ?? null;
 
-// Load people for facilitator picker
+// Load people for datalist
 $people = $db->query(
     "SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name"
 )->fetchAll();
@@ -95,26 +94,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     );
 
     if ($result['type'] === 'success' && !empty($result['ids'])) {
+        // Assign facilitators
         $facilitators = trim($_POST['facilitators'] ?? '');
         if ($facilitators) {
-            $facIdirs = preg_split('/[\s,]+/', $facilitators);
-            foreach ($result['ids'] as $newClassId) {
-                foreach ($facIdirs as $idir) {
-                    $idir = trim($idir);
-                    if ($idir) {
-                        assignFacilitator(
-                            $db,
-                            $newClassId,
-                            $idir,
-                            'facilitator',
-                            getAuthenticatedUser()
-                        );
+            foreach (preg_split('/[\s,]+/', $facilitators) as $idir) {
+                $idir = trim($idir);
+                if ($idir) {
+                    foreach ($result['ids'] as $newClassId) {
+                        assignFacilitator($db, $newClassId, $idir, 'facilitator', getAuthenticatedUser());
                     }
                 }
             }
         }
 
-        // Assign tech if provided
+        // Assign tech
         $techIdir = trim($_POST['tech_idir'] ?? '');
         if ($techIdir) {
             $techType = $_POST['tech_type'] ?? null;
@@ -132,10 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
             }
         }
 
-        $weekStart = date(
-            'Y-m-d',
-            strtotime('monday this week', strtotime($data['start_date']))
-        );
+        $weekStart = date('Y-m-d', strtotime('monday this week', strtotime($data['start_date'])));
         redirectWithFlash(
             $base . '/scheduling/term.php?id=' . $termId . '&week=' . $weekStart,
             $result['message'],
@@ -145,47 +135,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     $errors[] = $result['message'];
 }
 
-// Build form values — course defaults when a course is selected, POST values on save error
-$isSaveError = !empty($errors);
-$formValues = [
-    'start_date' => $isSaveError ? ($_POST['start_date'] ?? '') : $prefillDate,
-    'start_time' => $isSaveError ? ($_POST['start_time'] ?? '09:00') : ($selectedCourse['StartTime'] ?? '09:00'),
-    'end_time' => $isSaveError ? ($_POST['end_time'] ?? '12:00') : ($selectedCourse['EndTime'] ?? '12:00'),
-    'time_slot' => $isSaveError ? (int)($_POST['time_slot'] ?? $prefillSlot) : $prefillSlot,
+// Course defaults — only these get swapped by htmx
+$courseDefaults = [
+    'start_time' => $selectedCourse['StartTime'] ?? '09:00',
+    'end_time' => $selectedCourse['EndTime'] ?? '12:00',
     'delivery_method' => $selectedCourse['delivery_method_name'] ?? $selectedCourse['Method'] ?? '',
     'platform' => $selectedCourse['platform_name'] ?? '',
-    'dedicated' => $isSaveError ? ($_POST['dedicated'] ?? 'ELM') : 'ELM',
-    'venue_city' => $isSaveError ? ($_POST['venue_city'] ?? '') : '',
-    'webinar_link' => $isSaveError ? ($_POST['webinar_link'] ?? '') : '',
-    'min_enroll' => $isSaveError ? ($_POST['min_enroll'] ?? '') : ($selectedCourse['MinEnroll'] ?? ''),
-    'max_enroll' => $isSaveError ? ($_POST['max_enroll'] ?? '') : ($selectedCourse['MaxEnroll'] ?? ''),
-    'notes' => $isSaveError ? ($_POST['notes'] ?? '') : '',
-    'facilitators' => $isSaveError ? ($_POST['facilitators'] ?? '') : '',
-    'recurrence' => $_POST['recurrence'] ?? $_GET['recurrence'] ?? 'none',
-    'tech_idir' => $isSaveError ? ($_POST['tech_idir'] ?? '') : '',
-    'tech_type' => $isSaveError ? ($_POST['tech_type'] ?? '') : '',
-    'tech_hours' => $isSaveError ? ($_POST['tech_hours'] ?? '') : '',
+    'min_enroll' => $selectedCourse['MinEnroll'] ?? '',
+    'max_enroll' => $selectedCourse['MaxEnroll'] ?? '',
 ];
+$isClassroom = in_array($courseDefaults['delivery_method'], ['Classroom', 'Blended'], true);
 
-// Auto-populate facilitators from the course team when a course is first selected
-if ($selectedCourse && !$isSaveError && $formValues['facilitators'] === '') {
+// Auto-populate facilitators from course team
+$autoFacilitators = '';
+if ($selectedCourse) {
     $facStmt = $db->prepare(
         "SELECT DISTINCT IDIR FROM courses_people WHERE CourseID = ? AND Role = 'Facilitator'"
     );
     $facStmt->execute([$selectedCourseId]);
-    $courseFacs = array_column($facStmt->fetchAll(), 'IDIR');
-    if ($courseFacs) {
-        $formValues['facilitators'] = implode(' ', $courseFacs);
-    }
+    $autoFacilitators = implode(' ', array_column($facStmt->fetchAll(), 'IDIR'));
 }
 
-$isClassroom = in_array($formValues['delivery_method'], ['Classroom', 'Blended'], true);
+// On save error, use POST values; otherwise use defaults
+$isSaveError = !empty($errors);
+$facilitatorsValue = $isSaveError ? ($_POST['facilitators'] ?? '') : $autoFacilitators;
 
-// Htmx fragment: return just the fields section when course changes
-$isHtmxFragment = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['course']);
-if ($isHtmxFragment) {
-    // Render only the #class-fields div and exit
-    renderClassFields($base, $termId, $term, $formValues, $selectedCourse, $isClassroom, $people);
+// Htmx fragment: return just #course-defaults when course changes
+if (!empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['course'])) {
+    renderCourseDefaults($courseDefaults, $selectedCourse, $isClassroom, $autoFacilitators);
     exit;
 }
 
@@ -221,7 +198,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="alert alert-danger"><?= htmlspecialchars(implode(' ', $errors)) ?></div>
             <?php endif; ?>
 
-            <!-- Date and slot context -->
+            <!-- Day slot context -->
             <div class="card bg-body-tertiary-subtle mb-3">
                 <div class="card-body py-3">
                     <h5 class="mb-2">
@@ -267,14 +244,13 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="start_date" value="<?= htmlspecialchars($prefillDate) ?>">
                         <input type="hidden" name="time_slot" value="<?= $prefillSlot ?>">
 
-                        <!-- Course selector: htmx swaps #class-fields on change -->
+                        <!-- Course selector -->
                         <div class="mb-3">
                             <label for="CourseID" class="form-label">Course</label>
                             <select class="form-select" id="CourseID" name="course" required
                                     hx-get="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>"
-                                    hx-target="#class-fields"
+                                    hx-target="#course-defaults"
                                     hx-swap="outerHTML"
-                                    hx-include="this,[name='facilitators'],[name='recurrence']"
                                     hx-trigger="change">
                                 <option value="">Select a course...</option>
                                 <?php foreach ($courses as $c) : ?>
@@ -287,18 +263,83 @@ include __DIR__ . '/../includes/header.php';
                                 </option>
                                 <?php endforeach; ?>
                             </select>
-                            <!-- No-JS fallback: submit to reload with course selected -->
                             <noscript>
                                 <button type="submit" name="action" value="load_course"
                                         class="btn btn-sm btn-outline-secondary mt-1">Load Defaults</button>
                             </noscript>
                         </div>
 
-                        <?php renderClassFields($base, $termId, $term, $formValues, $selectedCourse, $isClassroom, $people); ?>
+                        <!-- === HTMX SWAP TARGET: course-derived defaults only === -->
+                        <?php renderCourseDefaults($courseDefaults, $selectedCourse, $isClassroom, $autoFacilitators); ?>
 
-                        <!-- These hidden fields live outside #class-fields so htmx swaps don't reset them -->
-                        <input type="hidden" id="facilitators-submit" name="facilitators"
-                               value="<?= htmlspecialchars($formValues['facilitators']) ?>">
+                        <!-- === STATIC: user-editable fields that htmx never touches === -->
+
+                        <div class="row mb-3">
+                            <div class="col-md-3 d-flex align-items-end pb-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="dedicated" name="dedicated"
+                                           value="Dedicated" <?= ($isSaveError && ($_POST['dedicated'] ?? '') === 'Dedicated') ? 'checked' : '' ?>>
+                                    <label class="form-check-label" for="dedicated">Dedicated</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="recurrence" class="form-label">Repeat</label>
+                                <select class="form-select" id="recurrence" name="recurrence">
+                                    <?php $rec = $_POST['recurrence'] ?? 'none'; ?>
+                                    <option value="none" <?= $rec === 'none' ? 'selected' : '' ?>>Once (no repeat)</option>
+                                    <option value="weekly" <?= $rec === 'weekly' ? 'selected' : '' ?>>Weekly</option>
+                                    <option value="biweekly" <?= $rec === 'biweekly' ? 'selected' : '' ?>>Bi-weekly</option>
+                                    <option value="monthly" <?= $rec === 'monthly' ? 'selected' : '' ?>>Monthly</option>
+                                    <option value="daily" <?= $rec === 'daily' ? 'selected' : '' ?>>Daily (weekdays)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Facilitators -->
+                        <div class="mb-3">
+                            <label class="form-label">Facilitators</label>
+                            <div class="input-group mb-1">
+                                <input class="form-control" list="people-list" id="add-facilitator"
+                                       placeholder="Type IDIR or name...">
+                                <button id="add-fac-btn" type="button" class="btn btn-secondary">Add Facilitator</button>
+                            </div>
+                            <datalist id="people-list">
+                                <?php foreach ($people as $p) : ?>
+                                <option value="<?= htmlspecialchars($p['IDIR']) ?>">
+                                    <?= htmlspecialchars($p['Name']) ?>
+                                </option>
+                                <?php endforeach; ?>
+                            </datalist>
+                            <input type="hidden" id="facilitators-hidden" name="facilitators"
+                                   value="<?= htmlspecialchars($facilitatorsValue) ?>">
+                            <div id="facilitator-badges" class="d-flex flex-wrap gap-1 mt-1"></div>
+                        </div>
+
+                        <!-- Tech support -->
+                        <div class="mb-3">
+                            <label class="form-label">Tech Support</label>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <div style="min-width: 200px;" class="flex-grow-1">
+                                    <input class="form-control form-control-sm" list="people-list"
+                                           name="tech_idir" value="<?= htmlspecialchars($isSaveError ? ($_POST['tech_idir'] ?? '') : '') ?>"
+                                           placeholder="Tech person IDIR or name">
+                                </div>
+                                <select name="tech_type" class="form-select form-select-sm" style="width: auto;" aria-label="Tech type">
+                                    <option value="">Full or start?</option>
+                                    <option value="full" <?= ($isSaveError && ($_POST['tech_type'] ?? '') === 'full') ? 'selected' : '' ?>>Full session</option>
+                                    <option value="start" <?= ($isSaveError && ($_POST['tech_type'] ?? '') === 'start') ? 'selected' : '' ?>>Start/end only</option>
+                                </select>
+                                <input type="number" name="tech_hours" class="form-control form-control-sm"
+                                       style="width: 5rem;" placeholder="Hours" step="0.25" min="0"
+                                       value="<?= htmlspecialchars($isSaveError ? ($_POST['tech_hours'] ?? '') : '') ?>" aria-label="Tech hours">
+                            </div>
+                            <small class="text-body-secondary">Optional. Leave blank if no tech support needed.</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Notes</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="2"><?= htmlspecialchars($isSaveError ? ($_POST['notes'] ?? '') : '') ?></textarea>
+                        </div>
 
                         <div class="d-flex gap-2">
                             <button type="submit" name="action" value="save" class="btn btn-primary">
@@ -315,23 +356,16 @@ include __DIR__ . '/../includes/header.php';
 </div>
 
 <script>
-// Facilitator badge picker — runs on load and re-initializes after htmx swap
+// Facilitator badge picker
 function initFacilitatorPicker() {
     var input = document.getElementById('add-facilitator');
     if (!input) return;
     var btn = document.getElementById('add-fac-btn');
     var hidden = document.getElementById('facilitators-hidden');
-    var submit = document.getElementById('facilitators-submit');
     var badges = document.getElementById('facilitator-badges');
-    // Read from the swap-safe hidden field first, fall back to the in-fragment one
-    var source = (submit && submit.value) ? submit.value : (hidden ? hidden.value : '');
-    var selected = source.trim() ? source.trim().split(/\s+/) : [];
+    var selected = hidden.value ? hidden.value.trim().split(/\s+/) : [];
 
-    function sync() {
-        var val = selected.join(' ');
-        if (hidden) hidden.value = val;
-        if (submit) submit.value = val;
-    }
+    function sync() { hidden.value = selected.join(' '); }
 
     function render() {
         badges.innerHTML = '';
@@ -346,21 +380,18 @@ function initFacilitatorPicker() {
             x.onclick = function(e) {
                 e.preventDefault();
                 selected.splice(selected.indexOf(v), 1);
-                sync();
-                render();
+                sync(); render();
             };
             badge.appendChild(x);
             badges.appendChild(badge);
         });
-        sync();
     }
 
     function addFac(val) {
         val = val.trim();
         if (!val || selected.includes(val)) return;
         selected.push(val);
-        sync();
-        render();
+        sync(); render();
         input.value = '';
         input.focus();
     }
@@ -373,8 +404,16 @@ function initFacilitatorPicker() {
     render();
 }
 initFacilitatorPicker();
+
+// When htmx swaps course defaults, update the facilitators from the auto-populated value
 document.body.addEventListener('htmx:afterSwap', function(e) {
-    if (e.detail.target.id === 'class-fields') { initFacilitatorPicker(); }
+    if (e.detail.target.id === 'course-defaults') {
+        var autoFac = document.getElementById('auto-facilitators');
+        if (autoFac && autoFac.value) {
+            document.getElementById('facilitators-hidden').value = autoFac.value;
+        }
+        initFacilitatorPicker();
+    }
 });
 </script>
 
@@ -382,27 +421,25 @@ document.body.addEventListener('htmx:afterSwap', function(e) {
 
 <?php
 /**
- * Render the #class-fields div. Used both for full page and htmx fragment.
+ * Render #course-defaults — the htmx swap target.
+ * Contains ONLY course-derived values, no user-editable state.
  */
-function renderClassFields(
-    string $base,
-    int $termId,
-    array $term,
-    array $f,
+function renderCourseDefaults(
+    array $d,
     ?array $selectedCourse,
     bool $isClassroom,
-    array $people
+    string $autoFacilitators
 ): void {
     ?>
-<div id="class-fields">
+<div id="course-defaults">
     <?php if ($selectedCourse) : ?>
     <div class="alert alert-info-subtle small mb-3 py-2">
         <strong><?= htmlspecialchars($selectedCourse['CourseName']) ?></strong>
-        <?php if ($f['delivery_method']) : ?>
-            &middot; <?= htmlspecialchars($f['delivery_method']) ?>
+        <?php if ($d['delivery_method']) : ?>
+            &middot; <?= htmlspecialchars($d['delivery_method']) ?>
         <?php endif; ?>
-        <?php if ($f['platform']) : ?>
-            &middot; <?= htmlspecialchars($f['platform']) ?>
+        <?php if ($d['platform']) : ?>
+            &middot; <?= htmlspecialchars($d['platform']) ?>
         <?php endif; ?>
         <?php if ($selectedCourse['ClassDays']) : ?>
             &middot; <?= htmlspecialchars($selectedCourse['ClassDays']) ?> day(s)
@@ -411,138 +448,47 @@ function renderClassFields(
     <?php endif; ?>
 
     <input type="hidden" name="CourseID" value="<?= htmlspecialchars($selectedCourse['CourseID'] ?? '') ?>">
-    <input type="hidden" name="delivery_method" value="<?= htmlspecialchars($f['delivery_method']) ?>">
-    <input type="hidden" name="platform" value="<?= htmlspecialchars($f['platform']) ?>">
+    <input type="hidden" name="delivery_method" value="<?= htmlspecialchars($d['delivery_method']) ?>">
+    <input type="hidden" name="platform" value="<?= htmlspecialchars($d['platform']) ?>">
+    <!-- Auto-populated facilitators from course team (read by JS after swap) -->
+    <input type="hidden" id="auto-facilitators" value="<?= htmlspecialchars($autoFacilitators) ?>">
 
     <div class="row mb-3">
         <div class="col-md-3">
             <label for="start_time" class="form-label">Start</label>
             <input type="time" class="form-control" id="start_time" name="start_time"
-                   value="<?= htmlspecialchars($f['start_time']) ?>" step="900">
+                   value="<?= htmlspecialchars($d['start_time']) ?>" step="900">
         </div>
         <div class="col-md-3">
             <label for="end_time" class="form-label">End</label>
             <input type="time" class="form-control" id="end_time" name="end_time"
-                   value="<?= htmlspecialchars($f['end_time']) ?>" step="900">
+                   value="<?= htmlspecialchars($d['end_time']) ?>" step="900">
         </div>
-        <div class="col-md-3 d-flex align-items-end pb-2">
-            <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="dedicated" name="dedicated"
-                       value="Dedicated" <?= $f['dedicated'] === 'Dedicated' ? 'checked' : '' ?>>
-                <label class="form-check-label" for="dedicated">Dedicated</label>
-            </div>
-        </div>
-    </div>
-
-    <?php
-    $recurrence = $f['recurrence'] ?? 'none';
-    $previewDates = [];
-    if ($recurrence !== 'none' && !empty($f['start_date'])) {
-        $previewDates = generateRecurrenceDates($f['start_date'], $recurrence, $term['end_date']);
-    }
-    ?>
-    <div class="row mb-3">
-        <div class="col-md-3">
-            <label for="recurrence" class="form-label">Repeat</label>
-            <select class="form-select" id="recurrence" name="recurrence">
-                <option value="none" <?= $recurrence === 'none' ? 'selected' : '' ?>>Once (no repeat)</option>
-                <option value="weekly" <?= $recurrence === 'weekly' ? 'selected' : '' ?>>Weekly</option>
-                <option value="biweekly" <?= $recurrence === 'biweekly' ? 'selected' : '' ?>>Bi-weekly</option>
-                <option value="monthly" <?= $recurrence === 'monthly' ? 'selected' : '' ?>>Monthly</option>
-                <option value="daily" <?= $recurrence === 'daily' ? 'selected' : '' ?>>Daily (weekdays)</option>
-            </select>
-        </div>
-        <?php if (count($previewDates) > 1) : ?>
-        <div class="col-md-9 d-flex align-items-end pb-2">
-            <span class="small text-body-secondary">
-                <strong><?= count($previewDates) ?></strong> classes:
-                <?= date('M j', strtotime($previewDates[0])) ?> through
-                <?= date('M j, Y', strtotime(end($previewDates))) ?>
-                <span class="text-body-tertiary ms-1">
-                    (<?= implode(', ', array_map(fn ($d) => date('M j', strtotime($d)), array_slice($previewDates, 0, 6))) ?>
-                    <?= count($previewDates) > 6 ? ', ...' : '' ?>)
-                </span>
-            </span>
-        </div>
-        <?php endif; ?>
-    </div>
-
-    <div class="row mb-3">
         <div class="col-md-3">
             <label for="min_enroll" class="form-label">Min Enrollment</label>
             <input type="number" class="form-control" id="min_enroll" name="min_enroll"
-                   value="<?= htmlspecialchars($f['min_enroll']) ?>" min="0">
+                   value="<?= htmlspecialchars($d['min_enroll']) ?>" min="0">
         </div>
         <div class="col-md-3">
             <label for="max_enroll" class="form-label">Max Enrollment</label>
             <input type="number" class="form-control" id="max_enroll" name="max_enroll"
-                   value="<?= htmlspecialchars($f['max_enroll']) ?>" min="0">
+                   value="<?= htmlspecialchars($d['max_enroll']) ?>" min="0">
         </div>
-        <?php if ($isClassroom) : ?>
-        <div class="col-md-3">
+    </div>
+
+    <?php if ($isClassroom) : ?>
+    <div class="row mb-3">
+        <div class="col-md-4">
             <label for="venue_city" class="form-label">Venue City</label>
             <select class="form-select" id="venue_city" name="venue_city">
                 <option value="">Select...</option>
                 <?php foreach (['Victoria', 'Vancouver', 'Kamloops', 'Kelowna', 'Prince George', 'Nanaimo', 'Surrey'] as $city) : ?>
-                <option value="<?= $city ?>" <?= $f['venue_city'] === $city ? 'selected' : '' ?>><?= $city ?></option>
+                <option value="<?= $city ?>"><?= $city ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
-        <?php else : ?>
-        <div class="col-md-3">
-            <label for="webinar_link" class="form-label">Webinar Link</label>
-            <input type="url" class="form-control" id="webinar_link" name="webinar_link"
-                   value="<?= htmlspecialchars($f['webinar_link']) ?>"
-                   placeholder="Teams/Zoom link">
-        </div>
-        <?php endif; ?>
     </div>
-
-    <!-- Facilitators -->
-    <div class="mb-3">
-        <label class="form-label">Facilitators</label>
-        <div class="input-group mb-1">
-            <input class="form-control" list="people-list" id="add-facilitator"
-                   placeholder="Type IDIR or name...">
-            <button id="add-fac-btn" type="button" class="btn btn-secondary">Add Facilitator</button>
-        </div>
-        <datalist id="people-list">
-            <?php foreach ($people as $p) : ?>
-            <option value="<?= htmlspecialchars($p['IDIR']) ?>">
-                <?= htmlspecialchars($p['Name']) ?>
-            </option>
-            <?php endforeach; ?>
-        </datalist>
-        <input type="hidden" id="facilitators-hidden"
-               value="<?= htmlspecialchars($f['facilitators']) ?>">
-        <div id="facilitator-badges" class="d-flex flex-wrap gap-1 mt-1"></div>
-    </div>
-
-    <!-- Tech support (separate from facilitators) -->
-    <div class="mb-3">
-        <label class="form-label">Tech Support</label>
-        <div class="d-flex gap-2 flex-wrap">
-            <div style="min-width: 200px;" class="flex-grow-1">
-                <input class="form-control form-control-sm" list="people-list"
-                       name="tech_idir" value="<?= htmlspecialchars($f['tech_idir'] ?? '') ?>"
-                       placeholder="Tech person IDIR or name">
-            </div>
-            <select name="tech_type" class="form-select form-select-sm" style="width: auto;" aria-label="Tech type">
-                <option value="">Full or start?</option>
-                <option value="full" <?= ($f['tech_type'] ?? '') === 'full' ? 'selected' : '' ?>>Full session</option>
-                <option value="start" <?= ($f['tech_type'] ?? '') === 'start' ? 'selected' : '' ?>>Start/end only</option>
-            </select>
-            <input type="number" name="tech_hours" class="form-control form-control-sm"
-                   style="width: 5rem;" placeholder="Hours" step="0.25" min="0"
-                   value="<?= htmlspecialchars($f['tech_hours'] ?? '') ?>" aria-label="Tech hours">
-        </div>
-        <small class="text-body-secondary">Optional. Leave blank if no tech support needed.</small>
-    </div>
-
-    <div class="mb-3">
-        <label for="notes" class="form-label">Notes</label>
-        <textarea class="form-control" id="notes" name="notes" rows="2"><?= htmlspecialchars($f['notes']) ?></textarea>
-    </div>
+    <?php endif; ?>
 </div>
     <?php
 }
