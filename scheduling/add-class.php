@@ -265,22 +265,22 @@ include __DIR__ . '/../includes/header.php';
 </div>
 
 <script>
-// Facilitator badge picker (reuses pattern from class-bulk-insert.php)
-(function() {
-    const input = document.getElementById('add-facilitator');
+// Facilitator badge picker — runs on load and re-initializes after htmx swap
+function initFacilitatorPicker() {
+    var input = document.getElementById('add-facilitator');
     if (!input) return;
-    const btn = document.getElementById('add-fac-btn');
-    const hidden = document.getElementById('facilitators-hidden');
-    const badges = document.getElementById('facilitator-badges');
-    const selected = hidden.value ? hidden.value.trim().split(/\s+/) : [];
+    var btn = document.getElementById('add-fac-btn');
+    var hidden = document.getElementById('facilitators-hidden');
+    var badges = document.getElementById('facilitator-badges');
+    var selected = hidden.value ? hidden.value.trim().split(/\s+/) : [];
 
     function render() {
         badges.innerHTML = '';
         selected.forEach(function(val) {
-            const badge = document.createElement('span');
+            var badge = document.createElement('span');
             badge.className = 'badge bg-secondary-subtle text-secondary-emphasis';
             badge.textContent = val + ' ';
-            const x = document.createElement('a');
+            var x = document.createElement('a');
             x.href = '#';
             x.textContent = '\u00d7';
             x.className = 'text-decoration-none ms-1';
@@ -305,13 +305,17 @@ include __DIR__ . '/../includes/header.php';
         input.focus();
     }
 
-    btn.addEventListener('click', function() { addFac(input.value); });
-    input.addEventListener('keydown', function(e) {
+    btn.onclick = function() { addFac(input.value); };
+    input.onkeydown = function(e) {
         if (e.key === 'Enter') { e.preventDefault(); addFac(input.value); }
-    });
+    };
 
     render();
-})();
+}
+initFacilitatorPicker();
+document.body.addEventListener('htmx:afterSwap', function(e) {
+    if (e.detail.target.id === 'class-fields') { initFacilitatorPicker(); }
+});
 </script>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>
