@@ -296,6 +296,10 @@ include __DIR__ . '/../includes/header.php';
 
                         <?php renderClassFields($base, $termId, $term, $formValues, $selectedCourse, $isClassroom, $people); ?>
 
+                        <!-- These hidden fields live outside #class-fields so htmx swaps don't reset them -->
+                        <input type="hidden" id="facilitators-submit" name="facilitators"
+                               value="<?= htmlspecialchars($formValues['facilitators']) ?>">
+
                         <div class="d-flex gap-2">
                             <button type="submit" name="action" value="save" class="btn btn-primary">
                                 Add Class
@@ -317,35 +321,45 @@ function initFacilitatorPicker() {
     if (!input) return;
     var btn = document.getElementById('add-fac-btn');
     var hidden = document.getElementById('facilitators-hidden');
+    var submit = document.getElementById('facilitators-submit');
     var badges = document.getElementById('facilitator-badges');
-    var selected = hidden.value ? hidden.value.trim().split(/\s+/) : [];
+    // Read from the swap-safe hidden field first, fall back to the in-fragment one
+    var source = (submit && submit.value) ? submit.value : (hidden ? hidden.value : '');
+    var selected = source.trim() ? source.trim().split(/\s+/) : [];
+
+    function sync() {
+        var val = selected.join(' ');
+        if (hidden) hidden.value = val;
+        if (submit) submit.value = val;
+    }
 
     function render() {
         badges.innerHTML = '';
-        selected.forEach(function(val) {
+        selected.forEach(function(v) {
             var badge = document.createElement('span');
             badge.className = 'badge bg-secondary-subtle text-secondary-emphasis';
-            badge.textContent = val + ' ';
+            badge.textContent = v + ' ';
             var x = document.createElement('a');
             x.href = '#';
             x.textContent = '\u00d7';
             x.className = 'text-decoration-none ms-1';
             x.onclick = function(e) {
                 e.preventDefault();
-                selected.splice(selected.indexOf(val), 1);
-                hidden.value = selected.join(' ');
+                selected.splice(selected.indexOf(v), 1);
+                sync();
                 render();
             };
             badge.appendChild(x);
             badges.appendChild(badge);
         });
+        sync();
     }
 
     function addFac(val) {
         val = val.trim();
         if (!val || selected.includes(val)) return;
         selected.push(val);
-        hidden.value = selected.join(' ');
+        sync();
         render();
         input.value = '';
         input.focus();
@@ -499,7 +513,7 @@ function renderClassFields(
             </option>
             <?php endforeach; ?>
         </datalist>
-        <input type="hidden" id="facilitators-hidden" name="facilitators"
+        <input type="hidden" id="facilitators-hidden"
                value="<?= htmlspecialchars($f['facilitators']) ?>">
         <div id="facilitator-badges" class="d-flex flex-wrap gap-1 mt-1"></div>
     </div>
