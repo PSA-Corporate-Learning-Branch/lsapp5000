@@ -35,4 +35,3 @@ echo str_repeat('-', 72) . "\n";
 echo 'Overall: ' . strtoupper((string)$summary['overall_status']) . "\n";
 
 exit(($summary['overall_status'] ?? 'failed') === 'success' || $dryRun ? 0 : 1);
-

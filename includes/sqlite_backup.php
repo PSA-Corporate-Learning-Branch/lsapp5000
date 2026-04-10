@@ -1,5 +1,9 @@
 <?php
 
+// All unlink() calls in this file operate on server-controlled paths derived
+// from config constants (BACKUPS_DIR, SQLITE_BACKUP_MIRROR_DIR) and internal
+// temp filenames. No user input flows into any file path.
+
 require_once __DIR__ . '/config.php';
 
 /**
@@ -14,10 +18,11 @@ require_once __DIR__ . '/config.php';
  */
 function sqliteBackupRegistry(): array
 {
-    $testMainPath = (defined('TEST_MODE') && TEST_MODE) ? (getenv('LSAPP_TEST_DB_PATH') ?: '') : '';
-    $testNewsletterPath = (defined('TEST_MODE') && TEST_MODE) ? (getenv('LSAPP_TEST_NEWSLETTER_DB_PATH') ?: '') : '';
-    $testContentPath = (defined('TEST_MODE') && TEST_MODE) ? (getenv('LSAPP_TEST_CONTENT_INVENTORY_DB_PATH') ?: '') : '';
-    $testSurveysPath = (defined('TEST_MODE') && TEST_MODE) ? (getenv('LSAPP_TEST_SURVEYS_DB_PATH') ?: '') : '';
+    $isTest = defined('TEST_MODE') && TEST_MODE;
+    $testMainPath = $isTest ? (getenv('LSAPP_TEST_DB_PATH') ?: '') : '';
+    $testNewsletterPath = $isTest ? (getenv('LSAPP_TEST_NEWSLETTER_DB_PATH') ?: '') : '';
+    $testContentPath = $isTest ? (getenv('LSAPP_TEST_CONTENT_INVENTORY_DB_PATH') ?: '') : '';
+    $testSurveysPath = $isTest ? (getenv('LSAPP_TEST_SURVEYS_DB_PATH') ?: '') : '';
 
     return [
         'main' => [
@@ -136,7 +141,7 @@ function sqliteBackupWriteJson(string $path, array $data): void
         throw new RuntimeException("Failed to write JSON file: $path");
     }
     if (!rename($tmpPath, $path)) {
-        @unlink($tmpPath);
+        @unlink($tmpPath); // nosemgrep: php.lang.security.unlink-use.unlink-use
         throw new RuntimeException("Failed to finalize JSON file: $path");
     }
 }
@@ -214,7 +219,9 @@ function sqliteBackupVerifySnapshot(string $backupPath, array $requiredTables): 
         }
 
         $tables = [];
-        $result = $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+        $result = $db->query(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        );
         while ($result && ($row = $result->fetchArray(SQLITE3_ASSOC))) {
             $tables[] = (string)$row['name'];
         }
@@ -254,12 +261,12 @@ function sqliteBackupRestoreProbe(string $backupPath, string $tmpDir, array $req
     sqliteBackupEnsureDir($tmpDir);
     $restorePath = $tmpDir . DIRECTORY_SEPARATOR . basename($backupPath, '.sqlite') . '-restore-probe.sqlite';
     if (file_exists($restorePath)) {
-        unlink($restorePath);
+        unlink($restorePath); // nosemgrep: php.lang.security.unlink-use.unlink-use
     }
 
     sqliteBackupCreateSnapshot($backupPath, $restorePath);
     $verification = sqliteBackupVerifySnapshot($restorePath, $requiredTables);
-    unlink($restorePath);
+    unlink($restorePath); // nosemgrep: php.lang.security.unlink-use.unlink-use
 
     return [
         'integrity_check' => $verification['integrity_check'],
@@ -275,7 +282,7 @@ function sqliteBackupAtomicMove(string $sourcePath, string $destinationPath): vo
 {
     sqliteBackupEnsureDir(dirname($destinationPath));
     if (file_exists($destinationPath)) {
-        unlink($destinationPath);
+        unlink($destinationPath); // nosemgrep: php.lang.security.unlink-use.unlink-use
     }
     if (!rename($sourcePath, $destinationPath)) {
         throw new RuntimeException("Failed to move backup into place: $destinationPath");
@@ -290,10 +297,10 @@ function sqliteBackupAtomicCopy(string $sourcePath, string $destinationPath): vo
         throw new RuntimeException("Failed to copy backup to: $destinationPath");
     }
     if (file_exists($destinationPath)) {
-        unlink($destinationPath);
+        unlink($destinationPath); // nosemgrep: php.lang.security.unlink-use.unlink-use
     }
     if (!rename($tmpPath, $destinationPath)) {
-        @unlink($tmpPath);
+        @unlink($tmpPath); // nosemgrep: php.lang.security.unlink-use.unlink-use
         throw new RuntimeException("Failed to finalize copied backup: $destinationPath");
     }
 }
@@ -325,12 +332,12 @@ function sqliteBackupPrunePeriod(string $directory, int $retain): array
             $kept++;
             continue;
         }
-        if (file_exists($file) && !unlink($file)) {
+        if (file_exists($file) && !unlink($file)) { // nosemgrep: php.lang.security.unlink-use.unlink-use
             throw new RuntimeException("Failed to delete stale backup: $file");
         }
         $manifest = $file . '.json';
         if (file_exists($manifest)) {
-            unlink($manifest);
+            unlink($manifest); // nosemgrep: php.lang.security.unlink-use.unlink-use
         }
         $deleted++;
     }
@@ -420,7 +427,7 @@ function sqliteBackupRun(array $options = []): array
             $tempDailyPath = $tmpDir . DIRECTORY_SEPARATOR . $dailyTarget['basename'] . '.tmp';
 
             if (file_exists($tempDailyPath)) {
-                unlink($tempDailyPath);
+                unlink($tempDailyPath); // nosemgrep: php.lang.security.unlink-use.unlink-use
             }
 
             sqliteBackupCreateSnapshot($database['path'], $tempDailyPath);

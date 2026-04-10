@@ -34,7 +34,10 @@ if ($health['healthy']) {
 }
 
 $shouldSend = true;
-if (!empty($alert['active']) && !empty($alert['last_alert_reason']) && $alert['last_alert_reason'] === $health['reason']) {
+if (
+    !empty($alert['active']) && !empty($alert['last_alert_reason'])
+    && $alert['last_alert_reason'] === $health['reason']
+) {
     $lastAlertAt = !empty($alert['last_alert_at']) ? new DateTimeImmutable($alert['last_alert_at']) : null;
     if ($lastAlertAt !== null) {
         $hoursSinceAlert = ($now->getTimestamp() - $lastAlertAt->getTimestamp()) / 3600;
@@ -55,8 +58,11 @@ if ($shouldSend) {
         echo $deliveryError . "\n";
     } else {
         $subject = 'LSApp SQLite Backup Alert';
-        $bodyText = "LSApp backup monitoring detected a problem.\n\n{$health['reason']}\n\nChecked at: " . $now->format('Y-m-d H:i:s');
-        $bodyHtml = '<p>LSApp backup monitoring detected a problem.</p><p><strong>' . htmlspecialchars($health['reason']) . '</strong></p><p>Checked at: ' . htmlspecialchars($now->format('Y-m-d H:i:s')) . '</p>';
+        $bodyText = "LSApp backup monitoring detected a problem.\n\n"
+            . "{$health['reason']}\n\nChecked at: " . $now->format('Y-m-d H:i:s');
+        $bodyHtml = '<p>LSApp backup monitoring detected a problem.</p>'
+            . '<p><strong>' . htmlspecialchars($health['reason']) . '</strong></p>'
+            . '<p>Checked at: ' . htmlspecialchars($now->format('Y-m-d H:i:s')) . '</p>';
 
         $redirectList = getEmailRedirectList();
         $sendTo = $redirectList ?: $recipients;
