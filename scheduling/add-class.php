@@ -114,6 +114,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
             }
         }
 
+        // Assign tech if provided
+        $techIdir = trim($_POST['tech_idir'] ?? '');
+        if ($techIdir) {
+            $techType = $_POST['tech_type'] ?? null;
+            $techHours = ($_POST['tech_hours'] ?? '') !== '' ? (float)$_POST['tech_hours'] : null;
+            foreach ($result['ids'] as $newClassId) {
+                assignFacilitator(
+                    $db,
+                    $newClassId,
+                    $techIdir,
+                    'tech',
+                    getAuthenticatedUser(),
+                    $techType ?: null,
+                    $techHours
+                );
+            }
+        }
+
         $weekStart = date(
             'Y-m-d',
             strtotime('monday this week', strtotime($data['start_date']))
@@ -144,6 +162,9 @@ $formValues = [
     'notes' => $isSaveError ? ($_POST['notes'] ?? '') : '',
     'facilitators' => $isSaveError ? ($_POST['facilitators'] ?? '') : '',
     'recurrence' => $_POST['recurrence'] ?? $_GET['recurrence'] ?? 'none',
+    'tech_idir' => $isSaveError ? ($_POST['tech_idir'] ?? '') : '',
+    'tech_type' => $isSaveError ? ($_POST['tech_type'] ?? '') : '',
+    'tech_hours' => $isSaveError ? ($_POST['tech_hours'] ?? '') : '',
 ];
 
 // Auto-populate facilitators from the course team when a course is first selected
@@ -481,6 +502,26 @@ function renderClassFields(
         <input type="hidden" id="facilitators-hidden" name="facilitators"
                value="<?= htmlspecialchars($f['facilitators']) ?>">
         <div id="facilitator-badges" class="d-flex flex-wrap gap-1 mt-1"></div>
+    </div>
+
+    <!-- Tech support -->
+    <div class="mb-3">
+        <label for="tech_idir" class="form-label">Tech Support</label>
+        <div class="d-flex gap-2 align-items-end">
+            <div class="flex-grow-1">
+                <input class="form-control form-control-sm" list="people-list" id="tech_idir"
+                       name="tech_idir" value="<?= htmlspecialchars($f['tech_idir'] ?? '') ?>"
+                       placeholder="Type IDIR or name (optional)">
+            </div>
+            <select name="tech_type" class="form-select form-select-sm" style="width: auto;" aria-label="Tech type">
+                <option value="">Type</option>
+                <option value="full" <?= ($f['tech_type'] ?? '') === 'full' ? 'selected' : '' ?>>Full</option>
+                <option value="start" <?= ($f['tech_type'] ?? '') === 'start' ? 'selected' : '' ?>>Start only</option>
+            </select>
+            <input type="number" name="tech_hours" class="form-control form-control-sm"
+                   style="width: 5rem;" placeholder="Hours" step="0.25" min="0"
+                   value="<?= htmlspecialchars($f['tech_hours'] ?? '') ?>" aria-label="Tech hours">
+        </div>
     </div>
 
     <div class="mb-3">
