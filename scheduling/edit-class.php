@@ -34,6 +34,21 @@ if (!$cls) {
 
 $termId = (int)$cls['term_id'];
 $isReadOnly = $cls['term_status'] === 'submitted';
+$maxSlots = 5;
+
+// Load existing classes for this day to show slot context
+$dayClasses = [];
+$dayStmt = $db->prepare(
+    "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.CourseShort, c.CourseName"
+    . " FROM scheduling_classes sc"
+    . " JOIN courses c ON sc.CourseID = c.CourseID"
+    . " WHERE sc.term_id = ? AND sc.start_date = ?"
+    . " ORDER BY sc.time_slot"
+);
+$dayStmt->execute([$termId, $cls['start_date']]);
+foreach ($dayStmt->fetchAll() as $dc) {
+    $dayClasses[(int)$dc['time_slot']] = $dc;
+}
 
 // Load assignments
 $assignments = getClassAssignments($db, $classId);
@@ -144,12 +159,46 @@ include __DIR__ . '/../includes/header.php';
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                 <h1 class="mb-2"><?= htmlspecialchars($cls['CourseName']) ?></h1>
                 <p class="text-body-secondary mb-0">
-                    <?= htmlspecialchars($cls['start_date']) ?> &middot;
+                    <?= date('l, M j, Y', strtotime($cls['start_date'])) ?> &middot;
                     <?= htmlspecialchars($cls['start_time']) ?>&ndash;<?= htmlspecialchars($cls['end_time']) ?>
-                    <?php if ($cls['platform']) : ?>
-                        &middot; <?= htmlspecialchars($cls['platform']) ?>
+                    <?php if ($cls['course_delivery_method']) : ?>
+                        &middot; <?= htmlspecialchars($cls['course_delivery_method']) ?>
                     <?php endif; ?>
                 </p>
+            </div>
+
+            <!-- Day slot context -->
+            <div class="card bg-body-tertiary-subtle mb-3">
+                <div class="card-body py-3">
+                    <div class="d-flex gap-2">
+                        <?php for ($s = 1; $s <= $maxSlots; $s++) :
+                            $occupied = $dayClasses[$s] ?? null;
+                            $isCurrent = ($s === (int)$cls['time_slot']);
+                            ?>
+                        <div class="border rounded p-2 text-center flex-fill <?php
+                        if ($isCurrent) {
+                            echo 'bg-primary-subtle border-primary text-primary-emphasis fw-semibold';
+                        } elseif ($occupied) {
+                            echo 'bg-body-secondary-subtle text-body-secondary';
+                        } else {
+                            echo 'bg-body text-body-secondary';
+                        }
+                        ?>" style="min-width: 0; font-size: 0.8rem;">
+                            <div class="fw-semibold">Slot <?= $s ?></div>
+                            <?php if ($occupied) : ?>
+                                <div class="text-truncate">
+                                    <?= htmlspecialchars($occupied['CourseShort'] ?: mb_strimwidth($occupied['CourseName'], 0, 15, '...')) ?>
+                                </div>
+                                <div style="font-size: 0.7rem;">
+                                    <?= htmlspecialchars($occupied['start_time']) ?>&ndash;<?= htmlspecialchars($occupied['end_time']) ?>
+                                </div>
+                            <?php else : ?>
+                                <div class="fst-italic">empty</div>
+                            <?php endif; ?>
+                        </div>
+                        <?php endfor; ?>
+                    </div>
+                </div>
             </div>
 
             <?php if ($message) : ?>
