@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS scheduling_classes (
     min_enroll INTEGER,
     max_enroll INTEGER,
     notes TEXT,
+    series_id TEXT,
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
@@ -102,10 +103,21 @@ CREATE TABLE IF NOT EXISTS scheduling_assignments (
 )
 ");
 
+// Add series_id column if table existed before this migration version
+try {
+    $db->exec("ALTER TABLE scheduling_classes ADD COLUMN series_id TEXT");
+    echo "Added series_id column.\n";
+} catch (PDOException $e) {
+    if (!str_contains($e->getMessage(), 'duplicate column')) {
+        throw $e;
+    }
+}
+
 echo "Creating indexes...\n";
 
 $db->exec("CREATE INDEX IF NOT EXISTS idx_scheduling_classes_term ON scheduling_classes(term_id)");
 $db->exec("CREATE INDEX IF NOT EXISTS idx_scheduling_classes_date ON scheduling_classes(start_date)");
+$db->exec("CREATE INDEX IF NOT EXISTS idx_scheduling_classes_series ON scheduling_classes(series_id)");
 $db->exec("CREATE INDEX IF NOT EXISTS idx_scheduling_assignments_idir ON scheduling_assignments(IDIR)");
 $db->exec("CREATE INDEX IF NOT EXISTS idx_scheduling_assignments_class ON scheduling_assignments(scheduling_class_id)");
 
