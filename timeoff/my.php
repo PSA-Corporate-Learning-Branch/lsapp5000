@@ -85,14 +85,14 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h5 mb-4">Leave Calendar</h2>
             <ul class="nav flex-column">
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/timeoff/">Team Calendar</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/timeoff/">Team Calendar</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link active" href="<?= $base ?>/timeoff/my.php">My Time Off</a>
+                    <a class="nav-link active text-body" href="<?= $base ?>/timeoff/my.php">My Time Off</a>
                 </li>
                 <?php if (isAdmin()) : ?>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/timeoff/admin.php">Admin</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/timeoff/admin.php">Admin</a>
                 </li>
                 <?php endif; ?>
             </ul>
@@ -187,7 +187,7 @@ include __DIR__ . '/../includes/header.php';
                 <a href="<?= $base ?>/timeoff/my.php?year=<?= $year - 1 ?>" class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-chevron-left"></i> <?= $year - 1 ?>
                 </a>
-                <h4 class="mb-0"><?= $year ?></h4>
+                <h2 class="h5 mb-0"><?= $year ?></h2>
                 <a href="<?= $base ?>/timeoff/my.php?year=<?= $year + 1 ?>" class="btn btn-sm btn-outline-secondary">
                     <?= $year + 1 ?> <i class="bi bi-chevron-right"></i>
                 </a>

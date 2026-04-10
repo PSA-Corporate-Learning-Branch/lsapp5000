@@ -75,14 +75,14 @@ if (!$isHtmx) {
             <h2 class="h5 mb-4">Leave Calendar</h2>
             <ul class="nav flex-column">
                 <li class="nav-item">
-                    <a class="nav-link active" href="<?= $base ?>/timeoff/">Team Calendar</a>
+                    <a class="nav-link active text-body" href="<?= $base ?>/timeoff/">Team Calendar</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/timeoff/my.php">My Time Off</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/timeoff/my.php">My Time Off</a>
                 </li>
                 <?php if (isAdmin()) : ?>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/timeoff/admin.php">Admin</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/timeoff/admin.php">Admin</a>
                 </li>
                 <?php endif; ?>
             </ul>
@@ -131,6 +131,7 @@ if (!$isHtmx) {
         </div>
 
         <div class="col-md-9 col-lg-10 p-4">
+            <h1 class="visually-hidden">Team Calendar</h1>
 <?php endif; ?>
 
             <!-- Calendar panel (htmx swappable) -->
@@ -144,7 +145,7 @@ if (!$isHtmx) {
                    class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-chevron-left"></i> <?= date('M', mktime(0, 0, 0, $prevMonth, 1, $prevYear)) ?>
                 </a>
-                <h3 class="mb-0"><?= $monthName ?></h3>
+                <h2 class="h4 mb-0"><?= $monthName ?></h2>
                 <a href="<?= $base ?>/timeoff/?year=<?= $nextYear ?>&month=<?= $nextMonth . $filterQs ?>"
                    hx-get="<?= $base ?>/timeoff/?year=<?= $nextYear ?>&month=<?= $nextMonth . $filterQs ?>"
                    hx-target="#calendar-panel" hx-swap="outerHTML"
@@ -244,11 +245,11 @@ if (!$isHtmx) {
                                             }
 
                                             if ($portion === 'full') {
-                                                $cellStyle = 'background-color: ' . htmlspecialchars($leave['color']) . '; color: #fff;';
+                                                $cellStyle = 'background-color: ' . htmlspecialchars($leave['color']) . '; color: ' . contrastTextColor($leave['color']) . ';';
                                                 $cellClass = 'text-center p-0';
                                             }
                                         } elseif ($isFlex) {
-                                            $cellStyle = 'background-color: ' . htmlspecialchars($edoType['color']) . '; color: #fff; opacity: 0.7;';
+                                            $cellStyle = 'background-color: ' . htmlspecialchars($edoType['color']) . '; color: ' . contrastTextColor($edoType['color']) . ';';
                                             $cellClass = 'text-center p-0';
                                             $cellTitle = 'EDO / Flex Day';
                                         }
@@ -260,11 +261,11 @@ if (!$isHtmx) {
                                             if ($leave['portion'] === 'full') : ?>
                                                 <span style="font-size: 0.6rem;"><?= htmlspecialchars($leave['code']) ?></span>
                                             <?php elseif ($leave['portion'] === 'am') : ?>
-                                                <div style="height: 50%; background-color: <?= htmlspecialchars($leave['color']) ?>; font-size: 0.5rem; color: #fff; line-height: 1.2;"><?= htmlspecialchars($leave['code']) ?></div>
+                                                <div style="height: 50%; background-color: <?= htmlspecialchars($leave['color']) ?>; font-size: 0.5rem; color: <?= contrastTextColor($leave['color']) ?>; line-height: 1.2;"><?= htmlspecialchars($leave['code']) ?></div>
                                                 <div style="height: 50%;">&nbsp;</div>
                                             <?php elseif ($leave['portion'] === 'pm') : ?>
                                                 <div style="height: 50%;">&nbsp;</div>
-                                                <div style="height: 50%; background-color: <?= htmlspecialchars($leave['color']) ?>; font-size: 0.5rem; color: #fff; line-height: 1.2;"><?= htmlspecialchars($leave['code']) ?></div>
+                                                <div style="height: 50%; background-color: <?= htmlspecialchars($leave['color']) ?>; font-size: 0.5rem; color: <?= contrastTextColor($leave['color']) ?>; line-height: 1.2;"><?= htmlspecialchars($leave['code']) ?></div>
                                             <?php endif; ?>
                                         <?php elseif ($isFlex) : ?>
                                             <span style="font-size: 0.6rem;">EDO</span>

@@ -2695,7 +2695,7 @@ INSERT INTO leave_types (code, name, color, counts_against_vacation, display_ord
     ('OTH',    'Other Leave',                 '#6c757d', 0, 3),
     ('SUP',    'Supplemental Leave',          '#fd7e14', 0, 4),
     ('BILL66', 'Bill 66',                     '#e83e8c', 0, 5),
-    ('PAR',    'Parental Leave',              '#e667af', 0, 6),
+    ('PAR',    'Parental Leave',              '#c2185b', 0, 6),
     ('LWOP',   'Leave Without Pay',           '#495057', 0, 7);
 
 CREATE TABLE IF NOT EXISTS leave_entries (
