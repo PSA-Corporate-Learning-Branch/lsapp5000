@@ -163,6 +163,12 @@ When active:
 | `course-change-progress` | `course.change.progress` | Dynamic (stakeholders) | Notify stakeholders of progress update |
 | `course-change-closed` | `course.change.closed` | Dynamic (stakeholders) | Notify stakeholders when request is closed |
 
+### Scheduling
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `scheduling-term-opened` | `scheduling.term_opened` | Dynamic (assigned facilitators) | Ask facilitators to confirm their tentative assignments |
+
 ## Admin UI
 
 Accessible from **Admin > Email Templates** in the navigation bar (super users only).
@@ -198,6 +204,7 @@ Filterable table of all send attempts. Filter by event trigger, status, and date
 | `course.change.assigned` | `course-changes/update-claim.php` — request claimed/assigned |
 | `course.change.progress` | `course-changes/update-progress.php` — progress updated |
 | `course.change.closed` | `course-changes/update-progress.php` — request closed |
+| `scheduling.term_opened` | `includes/scheduling_service.php` — coordinator opens term for responses |
 
 ### Placeholder Tokens by Event
 
@@ -210,6 +217,8 @@ Filterable table of all send attempts. Filter by event trigger, status, and date
 **Course request events** (`course.requested`, `course.requested.team`): `course_name`, `course_id`, `requested_by`, `course_url`, `submitter_email`
 
 **Course change events** (`course.change.*`): `changeid`, `course_name`, `category`, `scope`, `description_preview`, `creator_name`, `assignee_name`, `commenter_name`, `comment_preview`, `progress`, `view_url`, `submitter_email`
+
+**Scheduling events** (`scheduling.term_opened`): `term_name`, `term_id`, `schedule_url`
 
 ### Adding a New Event
 

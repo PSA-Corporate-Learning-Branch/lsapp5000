@@ -341,10 +341,31 @@ $page_title = $course['CourseName'];
 
 // Main page tabs: info (default), survey, reviews, changes
 $mainTab = $_GET['tab'] ?? 'info';
-if (!in_array($mainTab, ['info', 'survey', 'reviews', 'changes'])) {
+if (!in_array($mainTab, ['info', 'survey', 'reviews', 'changes', 'scheduling'])) {
     $mainTab = 'info';
 }
 $isMainTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
+
+// Scheduling config (loaded for the scheduling tab)
+$schedulingConfig = null;
+$schedulingTerms = [];
+if ($mainTab === 'scheduling') {
+    $scStmt = $db->prepare("SELECT * FROM course_scheduling_config WHERE CourseID = ?");
+    $scStmt->execute([$courseId]);
+    $schedulingConfig = $scStmt->fetch() ?: null;
+
+    // Find scheduling terms that contain this course
+    $stStmt = $db->prepare(
+        "SELECT DISTINCT t.id, t.name, t.status, t.start_date, t.end_date,"
+        . " (SELECT COUNT(*) FROM scheduling_classes WHERE term_id = t.id AND CourseID = ?) AS class_count"
+        . " FROM scheduling_terms t"
+        . " JOIN scheduling_classes sc ON sc.term_id = t.id"
+        . " WHERE sc.CourseID = ?"
+        . " ORDER BY t.start_date DESC"
+    );
+    $stStmt->execute([$courseId, $courseId]);
+    $schedulingTerms = $stStmt->fetchAll();
+}
 
 // Changes sub-tabs: active, completed, timeline
 $changesTab = $_GET['ch_tab'] ?? 'active';
@@ -916,6 +937,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <?php if ($hasReviews) : ?>
                         <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill ms-1"><?= count($courseReviews) ?></span>
                         <?php endif; ?>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= $mainTab === 'scheduling' ? 'active' : '' ?>" <?= $mainTab === 'scheduling' ? 'aria-current="page"' : '' ?>
+                       href="?id=<?= urlencode($courseId) ?>&tab=scheduling"
+                       hx-get="?id=<?= urlencode($courseId) ?>&tab=scheduling" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Scheduling
                     </a>
                 </li>
                 <li class="nav-item">
@@ -1828,6 +1856,108 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 } ?>
             <?php endif; ?>
             <?php // end of changes tab ?>
+
+            <?php if ($mainTab === 'scheduling') : ?>
+            <div class="row">
+                <!-- Scheduling config -->
+                <div class="col-lg-7">
+                    <h2 class="h5 mb-3">Scheduling Configuration</h2>
+                    <?php if ($schedulingConfig) : ?>
+                    <div class="card bg-body-tertiary-subtle mb-4">
+                        <div class="card-body">
+                            <dl class="row mb-0">
+                                <?php if ($schedulingConfig['who_schedules']) : ?>
+                                <dt class="col-sm-4">Who Schedules</dt>
+                                <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['who_schedules']) ?></dd>
+                                <?php endif; ?>
+
+                                <?php if ($schedulingConfig['frequency']) : ?>
+                                <dt class="col-sm-4">Frequency</dt>
+                                <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['frequency']) ?></dd>
+                                <?php endif; ?>
+
+                                <?php if ($schedulingConfig['webinar_platform']) : ?>
+                                <dt class="col-sm-4">Webinar Platform</dt>
+                                <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['webinar_platform']) ?></dd>
+                                <?php endif; ?>
+
+                                <?php if ($schedulingConfig['tech_support']) : ?>
+                                <dt class="col-sm-4">Tech Support</dt>
+                                <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['tech_support']) ?></dd>
+                                <?php endif; ?>
+
+                                <?php if ($schedulingConfig['facilitator_signup']) : ?>
+                                <dt class="col-sm-4">Facilitator Signup</dt>
+                                <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['facilitator_signup']) ?></dd>
+                                <?php endif; ?>
+
+                                <?php if ($schedulingConfig['scheduling_notes']) : ?>
+                                <dt class="col-sm-4">Notes</dt>
+                                <dd class="col-sm-8"><?= nl2br(htmlspecialchars($schedulingConfig['scheduling_notes'])) ?></dd>
+                                <?php endif; ?>
+                            </dl>
+                        </div>
+                    </div>
+                    <?php else : ?>
+                    <div class="card bg-body-tertiary-subtle mb-4">
+                        <div class="card-body text-center py-4">
+                            <p class="text-body-secondary mb-0">No scheduling configuration for this course.</p>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Scheduling terms containing this course -->
+                <div class="col-lg-5">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 mb-0">Scheduled Terms</h2>
+                        <?php if (isAdmin()) : ?>
+                        <a href="<?= $base ?>/scheduling/" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Scheduling Dashboard
+                        </a>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($schedulingTerms) : ?>
+                        <?php
+                        $termBadge = [
+                            'draft' => 'secondary', 'open' => 'info',
+                            'finalized' => 'warning', 'submitted' => 'success',
+                        ];
+                        foreach ($schedulingTerms as $st) :
+                            $tb = $termBadge[$st['status']] ?? 'secondary';
+                            ?>
+                        <div class="card bg-body-tertiary-subtle mb-2">
+                            <div class="card-body py-2 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <?php if (isAdmin()) : ?>
+                                    <a href="<?= $base ?>/scheduling/term.php?id=<?= (int)$st['id'] ?>"
+                                       class="text-decoration-none text-body-emphasis fw-semibold">
+                                        <?= htmlspecialchars($st['name']) ?>
+                                    </a>
+                                    <?php else : ?>
+                                    <span class="fw-semibold"><?= htmlspecialchars($st['name']) ?></span>
+                                    <?php endif; ?>
+                                    <span class="small text-body-secondary ms-2">
+                                        <?= (int)$st['class_count'] ?> class<?= (int)$st['class_count'] !== 1 ? 'es' : '' ?>
+                                    </span>
+                                </div>
+                                <span class="badge bg-<?= $tb ?>-subtle text-<?= $tb ?>-emphasis">
+                                    <?= htmlspecialchars(ucfirst($st['status'])) ?>
+                                </span>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    <?php else : ?>
+                    <div class="card bg-body-tertiary-subtle">
+                        <div class="card-body text-center py-4">
+                            <p class="text-body-secondary mb-0">This course hasn't been added to any scheduling terms yet.</p>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+            <?php // end of scheduling tab ?>
 
             </div><!-- /#course-main-tabs -->
             <?php if ($isMainTabHtmx) {

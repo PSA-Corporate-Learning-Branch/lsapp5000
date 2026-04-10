@@ -651,7 +651,8 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 ('course-change-closed', 'course.change.closed', 'Change Request — Closed', 'Notifies stakeholders when request is closed.', 'Change Request Closed: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-updated-team-notify', 'course.updated', 'Course Updated — Team Notification', 'Notifies course steward and developer.', 'Course Updated: {{course_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-updated-confirmation', 'course.updated', 'Course Updated — Editor Confirmation', 'Confirms edit to the editor.', 'Course Updated: {{course_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
-('course-updated-telemetry', 'course.updated', 'Course Updated — Telemetry Monitoring', 'Notifies Telemetry Monitoring function.', 'Course Updated: {{course_name}}', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca');
+('course-updated-telemetry', 'course.updated', 'Course Updated — Telemetry Monitoring', 'Notifies Telemetry Monitoring function.', 'Course Updated: {{course_name}}', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('scheduling-term-opened', 'scheduling.term_opened', 'Scheduling — Confirm Your Assignments', 'Sent to facilitators when a scheduling term is opened.', 'Confirm Your Class Schedule — {{term_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Email queue — outbound emails pending delivery via CHES
 CREATE TABLE IF NOT EXISTS email_queue (
@@ -2512,3 +2513,158 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+
+-- Course Scheduling Config
+CREATE TABLE IF NOT EXISTS course_scheduling_config (
+    CourseID TEXT PRIMARY KEY,
+    scheduling_notes TEXT,
+    who_schedules TEXT,
+    frequency TEXT,
+    webinar_platform TEXT,
+    tech_support TEXT,
+    facilitator_signup TEXT,
+    updated_at TEXT,
+    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+);
+
+-- Tentative Class Scheduling
+CREATE TABLE IF NOT EXISTS scheduling_terms (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft', 'open', 'finalized', 'submitted')),
+    notes TEXT,
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT,
+    FOREIGN KEY (created_by) REFERENCES people(IDIR)
+);
+
+CREATE TABLE IF NOT EXISTS scheduling_classes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    term_id INTEGER NOT NULL,
+    CourseID TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    start_time TEXT NOT NULL DEFAULT '09:00',
+    end_time TEXT NOT NULL DEFAULT '12:00',
+    time_slot INTEGER NOT NULL DEFAULT 1,
+    delivery_method TEXT,
+    dedicated TEXT DEFAULT 'ELM',
+    venue_city TEXT,
+    webinar_link TEXT,
+    platform TEXT,
+    min_enroll INTEGER,
+    max_enroll INTEGER,
+    notes TEXT,
+    series_id TEXT,
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT,
+    FOREIGN KEY (term_id) REFERENCES scheduling_terms(id) ON DELETE CASCADE,
+    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+);
+CREATE INDEX IF NOT EXISTS idx_scheduling_classes_term ON scheduling_classes(term_id);
+CREATE INDEX IF NOT EXISTS idx_scheduling_classes_date ON scheduling_classes(start_date);
+CREATE INDEX IF NOT EXISTS idx_scheduling_classes_series ON scheduling_classes(series_id);
+
+CREATE TABLE IF NOT EXISTS scheduling_assignments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scheduling_class_id INTEGER NOT NULL,
+    IDIR TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'facilitator' CHECK(role IN ('facilitator', 'tech', 'onboard')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'confirmed', 'declined')),
+    responded_at TEXT,
+    response_note TEXT,
+    tech_type TEXT CHECK(tech_type IS NULL OR tech_type IN ('full', 'start')),
+    tech_hours REAL,
+    assigned_by TEXT NOT NULL,
+    assigned_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(scheduling_class_id, IDIR, role),
+    FOREIGN KEY (scheduling_class_id) REFERENCES scheduling_classes(id) ON DELETE CASCADE,
+    FOREIGN KEY (IDIR) REFERENCES people(IDIR)
+);
+CREATE INDEX IF NOT EXISTS idx_scheduling_assignments_idir ON scheduling_assignments(IDIR);
+CREATE INDEX IF NOT EXISTS idx_scheduling_assignments_class ON scheduling_assignments(scheduling_class_id);
+
+-- Audit triggers: scheduling_terms
+CREATE TRIGGER audit_scheduling_terms_ins AFTER INSERT ON scheduling_terms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduling_terms.inserted', 'scheduling_terms', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'start_date', NEW.start_date,
+            'end_date', NEW.end_date, 'status', NEW.status, 'created_by', NEW.created_by));
+END;
+CREATE TRIGGER audit_scheduling_terms_upd AFTER UPDATE ON scheduling_terms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('scheduling_terms.updated', 'scheduling_terms', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'start_date', OLD.start_date,
+                'end_date', OLD.end_date, 'status', OLD.status, 'notes', OLD.notes),
+            json_object('id', NEW.id, 'name', NEW.name, 'start_date', NEW.start_date,
+                'end_date', NEW.end_date, 'status', NEW.status, 'notes', NEW.notes)));
+END;
+CREATE TRIGGER audit_scheduling_terms_del AFTER DELETE ON scheduling_terms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduling_terms.deleted', 'scheduling_terms', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name, 'status', OLD.status));
+END;
+
+-- Audit triggers: scheduling_classes
+CREATE TRIGGER audit_scheduling_classes_ins AFTER INSERT ON scheduling_classes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduling_classes.inserted', 'scheduling_classes', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'term_id', NEW.term_id, 'CourseID', NEW.CourseID,
+            'start_date', NEW.start_date, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
+            'time_slot', NEW.time_slot, 'platform', NEW.platform,
+            'series_id', NEW.series_id, 'created_by', NEW.created_by));
+END;
+CREATE TRIGGER audit_scheduling_classes_upd AFTER UPDATE ON scheduling_classes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('scheduling_classes.updated', 'scheduling_classes', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'term_id', OLD.term_id, 'CourseID', OLD.CourseID,
+                'start_date', OLD.start_date, 'start_time', OLD.start_time, 'end_time', OLD.end_time,
+                'time_slot', OLD.time_slot, 'delivery_method', OLD.delivery_method,
+                'dedicated', OLD.dedicated, 'venue_city', OLD.venue_city,
+                'platform', OLD.platform, 'min_enroll', OLD.min_enroll, 'max_enroll', OLD.max_enroll,
+                'series_id', OLD.series_id, 'notes', OLD.notes),
+            json_object('id', NEW.id, 'term_id', NEW.term_id, 'CourseID', NEW.CourseID,
+                'start_date', NEW.start_date, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
+                'time_slot', NEW.time_slot, 'delivery_method', NEW.delivery_method,
+                'dedicated', NEW.dedicated, 'venue_city', NEW.venue_city,
+                'platform', NEW.platform, 'min_enroll', NEW.min_enroll, 'max_enroll', NEW.max_enroll,
+                'series_id', NEW.series_id, 'notes', NEW.notes)));
+END;
+CREATE TRIGGER audit_scheduling_classes_del AFTER DELETE ON scheduling_classes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduling_classes.deleted', 'scheduling_classes', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'term_id', OLD.term_id, 'CourseID', OLD.CourseID,
+            'start_date', OLD.start_date, 'time_slot', OLD.time_slot, 'series_id', OLD.series_id));
+END;
+
+-- Audit triggers: scheduling_assignments
+CREATE TRIGGER audit_scheduling_assign_ins AFTER INSERT ON scheduling_assignments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduling_assignments.inserted', 'scheduling_assignments', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'scheduling_class_id', NEW.scheduling_class_id,
+            'IDIR', NEW.IDIR, 'role', NEW.role, 'status', NEW.status,
+            'tech_type', NEW.tech_type, 'tech_hours', NEW.tech_hours, 'assigned_by', NEW.assigned_by));
+END;
+CREATE TRIGGER audit_scheduling_assign_upd AFTER UPDATE ON scheduling_assignments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('scheduling_assignments.updated', 'scheduling_assignments', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'scheduling_class_id', OLD.scheduling_class_id,
+                'IDIR', OLD.IDIR, 'role', OLD.role, 'status', OLD.status, 'response_note', OLD.response_note,
+                'tech_type', OLD.tech_type, 'tech_hours', OLD.tech_hours),
+            json_object('id', NEW.id, 'scheduling_class_id', NEW.scheduling_class_id,
+                'IDIR', NEW.IDIR, 'role', NEW.role, 'status', NEW.status, 'response_note', NEW.response_note,
+                'tech_type', NEW.tech_type, 'tech_hours', NEW.tech_hours)));
+END;
+CREATE TRIGGER audit_scheduling_assign_del AFTER DELETE ON scheduling_assignments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduling_assignments.deleted', 'scheduling_assignments', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'scheduling_class_id', OLD.scheduling_class_id,
+            'IDIR', OLD.IDIR, 'role', OLD.role, 'status', OLD.status,
+            'tech_type', OLD.tech_type, 'tech_hours', OLD.tech_hours));
+END;

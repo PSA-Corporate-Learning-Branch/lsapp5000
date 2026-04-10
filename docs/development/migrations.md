@@ -51,6 +51,8 @@ Each creates tables for a specific feature. Independent of each other unless not
 | `migrate_api_tokens.php` | Creates `api_tokens` and `api_rate_limits` tables for API auth. | |
 | `migrate_course_team_roles.php` | Creates `course_team_roles` table with importance levels. Seeds default roles. Normalizes existing `courses_people.Role` values. | |
 | `migrate_links.php` | Creates `link_categories` and `links` tables for footer link manager. Creates audit triggers for both tables. | |
+| `migrate_scheduling.php` | Creates `scheduling_terms`, `scheduling_classes`, `scheduling_assignments`, and `course_scheduling_config` tables with indexes and audit triggers. Handles `series_id`, `tech_type`, `tech_hours` columns via ALTER TABLE fallback for re-runs. | |
+| `import_scheduling_config.php` | Seeds `course_scheduling_config` from `data/course_scheduling_config.json`. Upserts (INSERT OR REPLACE), safe to re-run. | After `migrate_scheduling.php` |
 
 ### Separate Database Migrations
 

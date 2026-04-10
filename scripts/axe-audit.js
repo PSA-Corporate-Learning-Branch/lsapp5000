@@ -130,6 +130,11 @@ function buildPages() {
         ? { path: `/?course=test-oa&accesscode=${encodeURIComponent(openAccessCode)}`, name: 'Open Access Course Page', basePath: '/openaccess' }
         : { path: '/', name: 'Open Access Course Page', basePath: '/openaccess', skipReason: 'No open access code configured for audit' },
 
+    // Scheduling (admin)
+    { path: '/scheduling/', name: 'Scheduling Terms' },
+    { path: '/scheduling/create-term.php', name: 'Create Scheduling Term' },
+    { path: '/scheduling/my-schedule.php', name: 'My Schedule Assignments' },
+
     // Resource Review system (served at /resource-review/, not /lsapp/)
     { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
     { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },
