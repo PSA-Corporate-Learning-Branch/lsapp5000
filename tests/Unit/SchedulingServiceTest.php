@@ -199,6 +199,88 @@ class SchedulingServiceTest extends TestCase
         $this->assertCount(1, $classes['2026-05-04'][2]); // slot 2
     }
 
+    // ── Recurrence ──────────────────────────────────────────────────────
+
+    public function testGenerateWeeklyDates(): void
+    {
+        $dates = generateRecurrenceDates('2026-05-04', 'weekly', '2026-05-31');
+        // May 4 (Mon), 11, 18, 25 = 4 Mondays
+        $this->assertCount(4, $dates);
+        $this->assertSame('2026-05-04', $dates[0]);
+        $this->assertSame('2026-05-25', $dates[3]);
+    }
+
+    public function testGenerateDailySkipsWeekends(): void
+    {
+        // Thu May 7 through Tue May 12 = Thu, Fri, Mon, Tue (skip Sat+Sun)
+        $dates = generateRecurrenceDates('2026-05-07', 'daily', '2026-05-12');
+        $this->assertCount(4, $dates);
+        $this->assertSame('2026-05-07', $dates[0]); // Thu
+        $this->assertSame('2026-05-08', $dates[1]); // Fri
+        $this->assertSame('2026-05-11', $dates[2]); // Mon
+        $this->assertSame('2026-05-12', $dates[3]); // Tue
+    }
+
+    public function testGenerateBiweeklyDates(): void
+    {
+        $dates = generateRecurrenceDates('2026-05-04', 'biweekly', '2026-06-30');
+        // May 4, May 18, Jun 1, Jun 15, Jun 29 = 5
+        $this->assertCount(5, $dates);
+        $this->assertSame('2026-06-29', $dates[4]);
+    }
+
+    public function testGenerateMonthlyDates(): void
+    {
+        $dates = generateRecurrenceDates('2026-05-04', 'monthly', '2026-08-31');
+        // May 4, Jun 4, Jul 4 (Sat→skipped), Aug 4 = need to check
+        // Jul 4 2026 is Saturday — skipped. So May 4, Jun 4, Aug 4 = 3
+        $this->assertContains('2026-05-04', $dates);
+        $this->assertContains('2026-06-04', $dates);
+        $this->assertContains('2026-08-04', $dates);
+        $this->assertNotContains('2026-07-04', $dates); // Saturday
+    }
+
+    public function testGenerateEmptyForPastEnd(): void
+    {
+        $dates = generateRecurrenceDates('2026-09-01', 'weekly', '2026-05-31');
+        $this->assertEmpty($dates);
+    }
+
+    public function testAddRecurringCreatesMultipleClasses(): void
+    {
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE001',
+            'start_date' => '2026-05-04',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 3,
+        ], 'weekly', '2026-05-31', 'TEST002');
+
+        $this->assertSame('success', $result['type']);
+        $this->assertSame(4, $result['count']);
+        $this->assertCount(4, $result['ids']);
+
+        // Verify all created
+        $count = $this->db->query(
+            "SELECT COUNT(*) FROM scheduling_classes WHERE term_id = 1 AND time_slot = 3"
+        )->fetchColumn();
+        $this->assertSame(4, (int)$count);
+    }
+
+    public function testAddRecurringNoneCreatesSingle(): void
+    {
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE001',
+            'start_date' => '2026-05-04',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 4,
+        ], 'none', '2026-08-31', 'TEST002');
+
+        $this->assertSame('success', $result['type']);
+        $this->assertSame(1, $result['count']);
+    }
+
     // ── Assignments ──────────────────────────────────────────────────────
 
     public function testAssignFacilitator(): void

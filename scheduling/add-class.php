@@ -84,20 +84,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
         'notes' => $_POST['notes'] ?? '',
     ];
 
-    $result = addSchedulingClass($db, $termId, $data, getAuthenticatedUser());
-    if ($result['type'] === 'success' && $result['id']) {
+    $recurrence = $_POST['recurrence'] ?? 'none';
+    $result = addRecurringSchedulingClasses(
+        $db,
+        $termId,
+        $data,
+        $recurrence,
+        $term['end_date'],
+        getAuthenticatedUser()
+    );
+
+    if ($result['type'] === 'success' && !empty($result['ids'])) {
         $facilitators = trim($_POST['facilitators'] ?? '');
         if ($facilitators) {
-            foreach (preg_split('/[\s,]+/', $facilitators) as $idir) {
-                $idir = trim($idir);
-                if ($idir) {
-                    assignFacilitator(
-                        $db,
-                        $result['id'],
-                        $idir,
-                        'facilitator',
-                        getAuthenticatedUser()
-                    );
+            $facIdirs = preg_split('/[\s,]+/', $facilitators);
+            foreach ($result['ids'] as $newClassId) {
+                foreach ($facIdirs as $idir) {
+                    $idir = trim($idir);
+                    if ($idir) {
+                        assignFacilitator(
+                            $db,
+                            $newClassId,
+                            $idir,
+                            'facilitator',
+                            getAuthenticatedUser()
+                        );
+                    }
                 }
             }
         }
@@ -131,6 +143,7 @@ $formValues = [
     'max_enroll' => $isSaveError ? ($_POST['max_enroll'] ?? '') : ($selectedCourse['MaxEnroll'] ?? ''),
     'notes' => $isSaveError ? ($_POST['notes'] ?? '') : '',
     'facilitators' => $isSaveError ? ($_POST['facilitators'] ?? '') : '',
+    'recurrence' => $_POST['recurrence'] ?? $_GET['recurrence'] ?? 'none',
 ];
 
 $isClassroom = in_array($formValues['delivery_method'], ['Classroom', 'Blended'], true);
@@ -228,7 +241,7 @@ include __DIR__ . '/../includes/header.php';
                                     hx-get="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>"
                                     hx-target="#class-fields"
                                     hx-swap="outerHTML"
-                                    hx-include="this,[name='facilitators']"
+                                    hx-include="this,[name='facilitators'],[name='recurrence']"
                                     hx-trigger="change">
                                 <option value="">Select a course...</option>
                                 <?php foreach ($courses as $c) : ?>
@@ -372,6 +385,39 @@ function renderClassFields(
                 <label class="form-check-label" for="dedicated">Dedicated</label>
             </div>
         </div>
+    </div>
+
+    <?php
+    $recurrence = $f['recurrence'] ?? 'none';
+    $previewDates = [];
+    if ($recurrence !== 'none' && !empty($f['start_date'])) {
+        $previewDates = generateRecurrenceDates($f['start_date'], $recurrence, $term['end_date']);
+    }
+    ?>
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <label for="recurrence" class="form-label">Repeat</label>
+            <select class="form-select" id="recurrence" name="recurrence">
+                <option value="none" <?= $recurrence === 'none' ? 'selected' : '' ?>>Once (no repeat)</option>
+                <option value="weekly" <?= $recurrence === 'weekly' ? 'selected' : '' ?>>Weekly</option>
+                <option value="biweekly" <?= $recurrence === 'biweekly' ? 'selected' : '' ?>>Bi-weekly</option>
+                <option value="monthly" <?= $recurrence === 'monthly' ? 'selected' : '' ?>>Monthly</option>
+                <option value="daily" <?= $recurrence === 'daily' ? 'selected' : '' ?>>Daily (weekdays)</option>
+            </select>
+        </div>
+        <?php if (count($previewDates) > 1) : ?>
+        <div class="col-md-9 d-flex align-items-end pb-2">
+            <span class="small text-body-secondary">
+                <strong><?= count($previewDates) ?></strong> classes:
+                <?= date('M j', strtotime($previewDates[0])) ?> through
+                <?= date('M j, Y', strtotime(end($previewDates))) ?>
+                <span class="text-body-tertiary ms-1">
+                    (<?= implode(', ', array_map(fn ($d) => date('M j', strtotime($d)), array_slice($previewDates, 0, 6))) ?>
+                    <?= count($previewDates) > 6 ? ', ...' : '' ?>)
+                </span>
+            </span>
+        </div>
+        <?php endif; ?>
     </div>
 
     <div class="row mb-3">

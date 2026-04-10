@@ -230,6 +230,121 @@ function submitTerm(PDO $db, int $termId, string $userId): array
     }
 }
 
+// ── Recurrence ───────────────────────────────────────────────────────────
+
+/**
+ * Generate recurrence dates from a start date within a term range.
+ *
+ * @param string $startDate  First occurrence (Y-m-d)
+ * @param string $pattern    'daily'|'weekly'|'biweekly'|'monthly'
+ * @param string $termEnd    Last allowed date (Y-m-d)
+ * @return string[] Array of Y-m-d date strings (includes the start date)
+ */
+function generateRecurrenceDates(
+    string $startDate,
+    string $pattern,
+    string $termEnd
+): array {
+    $dates = [];
+    $current = strtotime($startDate);
+    $end = strtotime($termEnd);
+
+    if ($current === false || $end === false || $current > $end) {
+        return [];
+    }
+
+    while ($current <= $end) {
+        $dow = (int)date('N', $current); // 1=Mon, 7=Sun
+        if ($dow <= 5) { // weekdays only
+            $dates[] = date('Y-m-d', $current);
+        }
+
+        $current = match ($pattern) {
+            'daily' => strtotime('+1 day', $current),
+            'weekly' => strtotime('+1 week', $current),
+            'biweekly' => strtotime('+2 weeks', $current),
+            'monthly' => strtotime('+1 month', $current),
+            default => false,
+        };
+
+        if ($current === false) {
+            break;
+        }
+    }
+
+    return $dates;
+}
+
+/**
+ * Add a class with optional recurrence, creating one entry per date.
+ *
+ * @return array{message: string, type: string, count: int, ids: int[]}
+ */
+function addRecurringSchedulingClasses(
+    PDO $db,
+    int $termId,
+    array $data,
+    string $recurrence,
+    string $termEndDate,
+    string $userId
+): array {
+    if ($recurrence === '' || $recurrence === 'none') {
+        $result = addSchedulingClass($db, $termId, $data, $userId);
+        $id = $result['id'] ?? null;
+        return [
+            'message' => $result['message'],
+            'type' => $result['type'],
+            'count' => $result['type'] === 'success' ? 1 : 0,
+            'ids' => $id ? [$id] : [],
+        ];
+    }
+
+    $dates = generateRecurrenceDates($data['start_date'], $recurrence, $termEndDate);
+    if (empty($dates)) {
+        return ['message' => 'No valid dates in term range.', 'type' => 'warning', 'count' => 0, 'ids' => []];
+    }
+
+    $ids = [];
+    $db->beginTransaction();
+    try {
+        foreach ($dates as $date) {
+            $classData = $data;
+            $classData['start_date'] = $date;
+            $result = addSchedulingClass($db, $termId, $classData, $userId);
+            if ($result['type'] !== 'success') {
+                $db->rollBack();
+                return [
+                    'message' => "Failed on $date: " . $result['message'],
+                    'type' => 'danger',
+                    'count' => 0,
+                    'ids' => [],
+                ];
+            }
+            $ids[] = $result['id'];
+        }
+        $db->commit();
+    } catch (\Throwable $e) {
+        $db->rollBack();
+        return ['message' => 'Error: ' . $e->getMessage(), 'type' => 'danger', 'count' => 0, 'ids' => []];
+    }
+
+    $label = match ($recurrence) {
+        'daily' => 'daily (weekdays)',
+        'weekly' => 'weekly',
+        'biweekly' => 'bi-weekly',
+        'monthly' => 'monthly',
+        default => $recurrence,
+    };
+    $count = count($ids);
+    $noun = $count === 1 ? 'class' : 'classes';
+    return [
+        'message' => "$count $noun added ($label through " . end($dates) . ").",
+        'type' => 'success',
+        'count' => $count,
+        'ids' => $ids,
+    ];
+}
+
 // ── Tentative Class CRUD ─────────────────────────────────────────────────
 
 function addSchedulingClass(PDO $db, int $termId, array $data, string $userId): array
