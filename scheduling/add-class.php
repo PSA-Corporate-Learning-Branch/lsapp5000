@@ -45,6 +45,7 @@ $courses = $db->query(
     . " LEFT JOIN platforms p ON c.Platform = p.id"
     . " WHERE c.Status = 'Active'"
     . " AND dm.name IN ('Webinar', 'Classroom', 'Blended')"
+    . " AND c.LearningHubPartner = (SELECT id FROM partners WHERE name = 'PSA Corporate Learning Branch')"
     . " ORDER BY c.CourseName"
 )->fetchAll();
 
