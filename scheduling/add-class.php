@@ -232,12 +232,12 @@ include __DIR__ . '/../includes/header.php';
                                 <input type="number" class="form-control" id="time_slot" name="time_slot"
                                        value="<?= $formValues['time_slot'] ?>" min="1" max="9">
                             </div>
-                            <div class="col-md-3">
-                                <label for="dedicated" class="form-label">Type</label>
-                                <select class="form-select" id="dedicated" name="dedicated">
-                                    <option value="ELM" <?= $formValues['dedicated'] === 'ELM' ? 'selected' : '' ?>>ELM (Open)</option>
-                                    <option value="Dedicated" <?= $formValues['dedicated'] === 'Dedicated' ? 'selected' : '' ?>>Dedicated</option>
-                                </select>
+                            <div class="col-md-3 d-flex align-items-end pb-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="dedicated" name="dedicated"
+                                           value="Dedicated" <?= $formValues['dedicated'] === 'Dedicated' ? 'checked' : '' ?>>
+                                    <label class="form-check-label" for="dedicated">Dedicated</label>
+                                </div>
                             </div>
                         </div>
 
