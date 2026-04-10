@@ -24,7 +24,7 @@ enforceCliOnly();
  */
 
 require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/feed_publish_helpers.php';
+require_once __DIR__ . '/includes/feed_publish_helpers.php';
 
 // Publish directory — configurable for production cross-pool publishing
 if (!defined('PUBLISH_DIR')) {

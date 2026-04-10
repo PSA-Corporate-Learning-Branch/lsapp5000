@@ -17,7 +17,7 @@ enforceCliOnly();
 
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/db_connection.php';
-require_once __DIR__ . '/../includes/course_link_migration.php';
+require_once __DIR__ . '/course_link_migration.php';
 
 echo "Migrating existing course links into courses_links table\n";
 echo str_repeat('-', 50) . "\n";

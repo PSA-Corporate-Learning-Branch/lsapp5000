@@ -4,7 +4,7 @@ namespace App\Tests\Unit;
 
 use App\Tests\TestCase;
 
-require_once __DIR__ . '/../../includes/course_link_migration.php';
+require_once __DIR__ . '/../../tools/course_link_migration.php';
 
 class CourseNotesAndLinksTest extends TestCase
 {

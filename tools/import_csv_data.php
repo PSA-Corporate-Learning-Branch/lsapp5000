@@ -11,7 +11,7 @@ enforceCliOnly();
 
 // Load application configuration
 require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/course_link_migration.php';
+require_once __DIR__ . '/course_link_migration.php';
 
 // Set Pacific timezone for all date/time operations
 // Timezone set in config.php

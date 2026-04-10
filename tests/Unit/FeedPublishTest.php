@@ -10,7 +10,7 @@ class FeedPublishTest extends TestCase
     {
         parent::setUp();
         $this->loadFixture('basic_data.sql');
-        require_once __DIR__ . '/../../includes/feed_publish_helpers.php';
+        require_once __DIR__ . '/../../sync/includes/feed_publish_helpers.php';
 
         // Insert a partner for FK references (partners table has no seed data in tests)
         $this->db->exec("

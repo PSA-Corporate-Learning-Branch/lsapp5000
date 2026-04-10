@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/course_changes_widget.php';
+require_once __DIR__ . '/../course-changes/includes/widget.php';
 
 requireAuth(true);
 
