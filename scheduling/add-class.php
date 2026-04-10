@@ -486,11 +486,11 @@ function renderClassFields(
 
     <!-- Facilitators -->
     <div class="mb-3">
-        <label for="add-facilitator" class="form-label">Facilitators</label>
+        <label class="form-label">Facilitators</label>
         <div class="input-group mb-1">
             <input class="form-control" list="people-list" id="add-facilitator"
                    placeholder="Type IDIR or name...">
-            <button id="add-fac-btn" type="button" class="btn btn-secondary">Add</button>
+            <button id="add-fac-btn" type="button" class="btn btn-secondary">Add Facilitator</button>
         </div>
         <datalist id="people-list">
             <?php foreach ($people as $p) : ?>
@@ -504,24 +504,25 @@ function renderClassFields(
         <div id="facilitator-badges" class="d-flex flex-wrap gap-1 mt-1"></div>
     </div>
 
-    <!-- Tech support -->
+    <!-- Tech support (separate from facilitators) -->
     <div class="mb-3">
-        <label for="tech_idir" class="form-label">Tech Support</label>
-        <div class="d-flex gap-2 align-items-end">
-            <div class="flex-grow-1">
-                <input class="form-control form-control-sm" list="people-list" id="tech_idir"
+        <label class="form-label">Tech Support</label>
+        <div class="d-flex gap-2 flex-wrap">
+            <div style="min-width: 200px;" class="flex-grow-1">
+                <input class="form-control form-control-sm" list="people-list"
                        name="tech_idir" value="<?= htmlspecialchars($f['tech_idir'] ?? '') ?>"
-                       placeholder="Type IDIR or name (optional)">
+                       placeholder="Tech person IDIR or name">
             </div>
             <select name="tech_type" class="form-select form-select-sm" style="width: auto;" aria-label="Tech type">
-                <option value="">Type</option>
-                <option value="full" <?= ($f['tech_type'] ?? '') === 'full' ? 'selected' : '' ?>>Full</option>
-                <option value="start" <?= ($f['tech_type'] ?? '') === 'start' ? 'selected' : '' ?>>Start only</option>
+                <option value="">Full or start?</option>
+                <option value="full" <?= ($f['tech_type'] ?? '') === 'full' ? 'selected' : '' ?>>Full session</option>
+                <option value="start" <?= ($f['tech_type'] ?? '') === 'start' ? 'selected' : '' ?>>Start/end only</option>
             </select>
             <input type="number" name="tech_hours" class="form-control form-control-sm"
                    style="width: 5rem;" placeholder="Hours" step="0.25" min="0"
                    value="<?= htmlspecialchars($f['tech_hours'] ?? '') ?>" aria-label="Tech hours">
         </div>
+        <small class="text-body-secondary">Optional. Leave blank if no tech support needed.</small>
     </div>
 
     <div class="mb-3">
