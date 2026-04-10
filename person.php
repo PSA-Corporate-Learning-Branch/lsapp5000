@@ -3,6 +3,7 @@ require_once __DIR__ . '/includes/auth.php';
 $page_title = 'Person Profile';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/github_client.php';
+require_once __DIR__ . '/includes/vacation_service.php';
 
 // Require authentication to view person details
 requireAuth();
@@ -266,6 +267,31 @@ if (!empty($person['github_handle']) && !empty($person['github_last_synced'])) {
     ];
 }
 
+// Leave data for widget
+$today = date('Y-m-d');
+$leaveToday = null;
+$todayEntries = getMyLeaveEntries($db, $idir);
+foreach ($todayEntries as $entry) {
+    if ($entry['start_date'] <= $today && $entry['end_date'] >= $today) {
+        $leaveToday = $entry;
+        break;
+    }
+}
+// Check if today is their flex day
+$isFlexToday = !isWeekend($today) && isFlexDay($today, $person['flex_schedule'] ?? null);
+$isAwayToday = $leaveToday || $isFlexToday;
+
+// Upcoming leave (next 60 days, excluding today's active entry)
+$upcomingLeave = [];
+$upcomingLimit = date('Y-m-d', strtotime('+60 days'));
+$leaveTodayId = $leaveToday ? (int) $leaveToday['id'] : null;
+foreach ($todayEntries as $entry) {
+    if ($entry['end_date'] >= $today && $entry['start_date'] <= $upcomingLimit && (int) $entry['id'] !== $leaveTodayId) {
+        $upcomingLeave[] = $entry;
+    }
+}
+$upcomingLeave = array_slice($upcomingLeave, 0, 5);
+
 // Count statistics
 $courseCount = count($courses);
 $classCount = count($classes);
@@ -511,6 +537,51 @@ if (!empty($person['Role'])) {
                                 <dd class="col-sm-8"><?= htmlspecialchars($person['Director']) ?></dd>
                                 <?php endif; ?>
                             </dl>
+
+                            <!-- Leave Widget -->
+                            <div class="bg-body-tertiary rounded p-3 mt-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h3 class="h6 mb-0"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Leave</h3>
+                                    <a href="<?= APP_BASE_PATH ?>/timeoff/" class="text-decoration-none small">Calendar</a>
+                                </div>
+                                <?php if ($isAwayToday) : ?>
+                                    <?php if ($leaveToday) : ?>
+                                        <div class="d-flex align-items-center mb-2">
+                                            <span class="badge rounded-pill me-2" style="background-color: <?= htmlspecialchars($leaveToday['leave_color']) ?>">
+                                                <?= htmlspecialchars($leaveToday['leave_code']) ?>
+                                            </span>
+                                            <span class="fw-semibold">Away today</span>
+                                            <?php if ($leaveToday['start_date'] !== $leaveToday['end_date']) : ?>
+                                                <span class="text-body-secondary small ms-2">
+                                                    until <?= date('M j', strtotime($leaveToday['end_date'])) ?>
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php elseif ($isFlexToday) : ?>
+                                        <div class="d-flex align-items-center mb-2">
+                                            <span class="badge rounded-pill me-2" style="background-color: #6f42c1">EDO</span>
+                                            <span class="fw-semibold">Flex day today</span>
+                                        </div>
+                                    <?php endif; ?>
+                                <?php else : ?>
+                                    <p class="text-body-secondary small mb-2">In the office today</p>
+                                <?php endif; ?>
+                                <?php if ($upcomingLeave) : ?>
+                                    <div class="small">
+                                        <?php foreach ($upcomingLeave as $ul) : ?>
+                                            <div class="d-flex align-items-center mb-1">
+                                                <span class="rounded me-1" style="display:inline-block;width:10px;height:10px;background-color:<?= htmlspecialchars($ul['leave_color']) ?>"></span>
+                                                <span class="text-body-secondary">
+                                                    <?= date('M j', strtotime($ul['start_date'])) ?><?php if ($ul['start_date'] !== $ul['end_date']) : ?>&ndash;<?= date('M j', strtotime($ul['end_date'])) ?><?php endif; ?>
+                                                    <?= htmlspecialchars($ul['leave_name']) ?>
+                                                </span>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php elseif (!$isAwayToday) : ?>
+                                    <p class="text-body-secondary small mb-0">No upcoming leave</p>
+                                <?php endif; ?>
+                            </div>
 
                             <?php if (!empty($person['github_handle'])) : ?>
                             <div class="bg-body-tertiary rounded p-3 mt-3">

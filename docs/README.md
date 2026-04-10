@@ -17,6 +17,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
 | [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
 | [Class Scheduling](guides/class-scheduling.md) | Tentative scheduling, series, facilitator confirmation, term submission |
+| [Leave Calendar](guides/leave-calendar.md) | Team leave visibility, personal time-off entry, flex schedules, stat holidays |
 | [Admin and Settings Overview](guides/admin-and-settings.md) | High-level map of admin-only tools and settings areas |
 | [Admin Dashboard](guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
 | [Application Settings](guides/admin/settings.md) | Demographic API, CHES email, GitHub, scheduler, and backup status |
@@ -57,6 +58,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Saved Queries](reference/saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
 | [Course Surveys](reference/surveys.md) | Developers, admins | Survey sub-app, data migration, analytics |
 | [Scheduled Tasks](reference/scheduled-tasks.md) | Developers, admins | Background tasks, scheduler cadence, and operational notes |
+| [Leave Calendar](reference/leave-calendar.md) | Developers, admins | Leave calendar schema, service functions, import pipeline, flex schedules |
 | [The Story](reference/the-story.md) | Everyone | How LSApp came to be — paving the cow paths |
 
 ## Assessments and Reports

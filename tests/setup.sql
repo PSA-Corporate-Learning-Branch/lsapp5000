@@ -37,7 +37,8 @@ CREATE TABLE people (
     github_last_synced TEXT,
     last_accessed_at TEXT,
     contractor_org TEXT,
-    role_level INTEGER NOT NULL DEFAULT 0
+    role_level INTEGER NOT NULL DEFAULT 0,
+    flex_schedule TEXT
 );
 
 -- Venues table
@@ -623,7 +624,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 9),
     ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10),
     ('sqlite_backup',            'SQLite Backup',                 'tools/sqlite-backup.php',                     '15 1 * * *',  'any',     11),
-    ('sqlite_backup_health',     'SQLite Backup Health Monitor',  'tools/sqlite-backup-health.php',              '20 * * * *',  'any',     12);
+    ('sqlite_backup_health',     'SQLite Backup Health Monitor',  'tools/sqlite-backup-health.php',              '20 * * * *',  'any',     12),
+    ('leave_digest',             'Weekly Leave Digest',           'tools/send_leave_digest.php',                 '0 7 * * 1',   'any',     13);
 
 -- Seed default email templates
 INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
@@ -1018,7 +1020,8 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
             'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
             'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
-            'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level));
+            'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
+            'flex_schedule', NEW.flex_schedule));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1031,7 +1034,8 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
                 'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
                 'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
-                'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level),
+                'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
+                'flex_schedule', OLD.flex_schedule),
             json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
                 'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
                 'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
@@ -1039,7 +1043,8 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
                 'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
                 'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
-                'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level)));
+                'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
+                'flex_schedule', NEW.flex_schedule)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1051,7 +1056,8 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
             'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
             'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
-            'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level));
+            'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
+            'flex_schedule', OLD.flex_schedule));
 END;
 
 -- venues
@@ -2667,4 +2673,129 @@ CREATE TRIGGER audit_scheduling_assign_del AFTER DELETE ON scheduling_assignment
         json_object('id', OLD.id, 'scheduling_class_id', OLD.scheduling_class_id,
             'IDIR', OLD.IDIR, 'role', OLD.role, 'status', OLD.status,
             'tech_type', OLD.tech_type, 'tech_hours', OLD.tech_hours));
+END;
+
+-- =====================================================
+-- VACATION / LEAVE CALENDAR
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS leave_types (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#0d6efd',
+    counts_against_vacation INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    display_order INTEGER NOT NULL DEFAULT 0
+);
+
+INSERT INTO leave_types (code, name, color, counts_against_vacation, display_order) VALUES
+    ('VAC',    'Vacation',                    '#0d6efd', 1, 1),
+    ('EDO',    'EDO / Flex Day',              '#6f42c1', 0, 2),
+    ('OTH',    'Other Leave',                 '#6c757d', 0, 3),
+    ('SUP',    'Supplemental Leave',          '#fd7e14', 0, 4),
+    ('BILL66', 'Bill 66',                     '#e83e8c', 0, 5),
+    ('PAR',    'Parental Leave',              '#e667af', 0, 6),
+    ('LWOP',   'Leave Without Pay',           '#495057', 0, 7);
+
+CREATE TABLE IF NOT EXISTS leave_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_idir TEXT NOT NULL,
+    leave_type_id INTEGER NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    start_portion TEXT NOT NULL DEFAULT 'full'
+        CHECK(start_portion IN ('full', 'am', 'pm')),
+    end_portion TEXT NOT NULL DEFAULT 'full'
+        CHECK(end_portion IN ('full', 'am', 'pm')),
+    notes TEXT,
+    source TEXT NOT NULL DEFAULT 'manual'
+        CHECK(source IN ('manual', 'import')),
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT,
+    FOREIGN KEY (person_idir) REFERENCES people(IDIR),
+    FOREIGN KEY (leave_type_id) REFERENCES leave_types(id),
+    FOREIGN KEY (created_by) REFERENCES people(IDIR)
+);
+CREATE INDEX IF NOT EXISTS idx_leave_entries_person ON leave_entries(person_idir);
+CREATE INDEX IF NOT EXISTS idx_leave_entries_dates ON leave_entries(start_date, end_date);
+CREATE INDEX IF NOT EXISTS idx_leave_entries_type ON leave_entries(leave_type_id);
+
+CREATE TABLE IF NOT EXISTS holiday_calendar (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_holiday_calendar_date ON holiday_calendar(date);
+
+-- Audit triggers: leave_types
+CREATE TRIGGER audit_leave_types_ins AFTER INSERT ON leave_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('leave_types.inserted', 'leave_types', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'code', NEW.code, 'name', NEW.name, 'color', NEW.color,
+            'counts_against_vacation', NEW.counts_against_vacation, 'active', NEW.active));
+END;
+CREATE TRIGGER audit_leave_types_upd AFTER UPDATE ON leave_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('leave_types.updated', 'leave_types', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'code', OLD.code, 'name', OLD.name, 'color', OLD.color,
+                'counts_against_vacation', OLD.counts_against_vacation, 'active', OLD.active, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'code', NEW.code, 'name', NEW.name, 'color', NEW.color,
+                'counts_against_vacation', NEW.counts_against_vacation, 'active', NEW.active, 'display_order', NEW.display_order)));
+END;
+CREATE TRIGGER audit_leave_types_del AFTER DELETE ON leave_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('leave_types.deleted', 'leave_types', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'code', OLD.code, 'name', OLD.name));
+END;
+
+-- Audit triggers: leave_entries
+CREATE TRIGGER audit_leave_entries_ins AFTER INSERT ON leave_entries BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('leave_entries.inserted', 'leave_entries', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'person_idir', NEW.person_idir, 'leave_type_id', NEW.leave_type_id,
+            'start_date', NEW.start_date, 'end_date', NEW.end_date,
+            'start_portion', NEW.start_portion, 'end_portion', NEW.end_portion,
+            'source', NEW.source, 'created_by', NEW.created_by));
+END;
+CREATE TRIGGER audit_leave_entries_upd AFTER UPDATE ON leave_entries BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('leave_entries.updated', 'leave_entries', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'person_idir', OLD.person_idir, 'leave_type_id', OLD.leave_type_id,
+                'start_date', OLD.start_date, 'end_date', OLD.end_date,
+                'start_portion', OLD.start_portion, 'end_portion', OLD.end_portion,
+                'notes', OLD.notes, 'source', OLD.source),
+            json_object('id', NEW.id, 'person_idir', NEW.person_idir, 'leave_type_id', NEW.leave_type_id,
+                'start_date', NEW.start_date, 'end_date', NEW.end_date,
+                'start_portion', NEW.start_portion, 'end_portion', NEW.end_portion,
+                'notes', NEW.notes, 'source', NEW.source)));
+END;
+CREATE TRIGGER audit_leave_entries_del AFTER DELETE ON leave_entries BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('leave_entries.deleted', 'leave_entries', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'person_idir', OLD.person_idir, 'leave_type_id', OLD.leave_type_id,
+            'start_date', OLD.start_date, 'end_date', OLD.end_date));
+END;
+
+-- Audit triggers: holiday_calendar
+CREATE TRIGGER audit_holiday_calendar_ins AFTER INSERT ON holiday_calendar BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('holiday_calendar.inserted', 'holiday_calendar', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'date', NEW.date, 'name', NEW.name, 'active', NEW.active));
+END;
+CREATE TRIGGER audit_holiday_calendar_upd AFTER UPDATE ON holiday_calendar BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('holiday_calendar.updated', 'holiday_calendar', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'date', OLD.date, 'name', OLD.name, 'active', OLD.active),
+            json_object('id', NEW.id, 'date', NEW.date, 'name', NEW.name, 'active', NEW.active)));
+END;
+CREATE TRIGGER audit_holiday_calendar_del AFTER DELETE ON holiday_calendar BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('holiday_calendar.deleted', 'holiday_calendar', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'date', OLD.date, 'name', OLD.name));
 END;

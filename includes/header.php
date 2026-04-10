@@ -196,6 +196,8 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/teams.php">CLB Teams</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners/">Coporate Partners</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners-development/">Development Partners</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/timeoff/">Leave Calendar</a></li>
                         </ul>
                     </li>
                     <li class="nav-item dropdown">

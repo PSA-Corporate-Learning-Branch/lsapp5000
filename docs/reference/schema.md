@@ -8,6 +8,7 @@ SQLite database schema for LSApp. The main database is `course_management.db`. N
 people ──────┬── courses_people ── courses
              ├── functions_people ── functions
              ├── teams (via Role)
+             ├── leave_entries ── leave_types
              ├── api_tokens
              └── access_requests
 
@@ -63,6 +64,7 @@ Staff, instructors, and application users.
 | last_audited_at | TEXT | Last demographic API sync timestamp |
 | audit_flag | TEXT | null = clean, "not_found" = API lookup failed |
 | profile_image | TEXT | Filename of cropped profile photo (in storage/uploads/profile-images/) |
+| flex_schedule | TEXT | EDO/flex day pattern (e.g., `fri-odd`, `mon-every`). See [Leave Calendar](leave-calendar.md) |
 
 ### courses
 
@@ -629,7 +631,7 @@ Automatic change tracking via SQLite triggers on all business tables.
 | context_json | TEXT | Full row snapshot for inserts/deletes |
 | created_at | TEXT | |
 
-**Triggers exist on:** people, venues, courses, classes, topics, audiences, delivery_methods, teams, partners, partner_contacts, development_partners, courses_changes, resource_reviews, saved_queries, scheduling_terms, scheduling_classes, scheduling_assignments
+**Triggers exist on:** people, venues, courses, classes, topics, audiences, delivery_methods, teams, partners, partner_contacts, development_partners, courses_changes, resource_reviews, saved_queries, scheduling_terms, scheduling_classes, scheduling_assignments, leave_types, leave_entries, holiday_calendar
 
 ---
 
@@ -810,6 +812,60 @@ Full-text search index for courses. Auto-maintained by triggers on the courses t
 **Indexed columns:** CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Keywords, Prerequisites
 
 **Triggers:** courses_fts_insert (AFTER INSERT), courses_fts_update (AFTER UPDATE), courses_fts_delete (AFTER DELETE)
+
+---
+
+## Leave Calendar
+
+### leave_types
+
+Canonical leave type definitions. Seeded with 7 defaults.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** |
+| code | TEXT | Unique short code (e.g., VAC, EDO, PAR) |
+| name | TEXT | Display name |
+| color | TEXT | Hex color for calendar cells |
+| counts_against_vacation | INTEGER | 1 = vacation, 0 = other |
+| active | INTEGER | 1 = available, 0 = hidden |
+| display_order | INTEGER | Sort order |
+
+### leave_entries
+
+Leave records — one row per absence period.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** |
+| person_idir | TEXT | FK to people |
+| leave_type_id | INTEGER | FK to leave_types |
+| start_date | TEXT | Y-m-d |
+| end_date | TEXT | Y-m-d |
+| start_portion | TEXT | `full`, `am`, or `pm` |
+| end_portion | TEXT | `full`, `am`, or `pm` |
+| notes | TEXT | |
+| source | TEXT | `manual` or `import` |
+| created_by | TEXT | FK to people |
+| created_at | TEXT | |
+| updated_at | TEXT | |
+
+**Indexes:** person_idir, (start_date, end_date), leave_type_id
+
+### holiday_calendar
+
+Statutory holidays rendered on the calendar.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** |
+| date | TEXT | Y-m-d, **UNIQUE** |
+| name | TEXT | Holiday name |
+| active | INTEGER | 1 = shown, 0 = hidden |
+
+**Index:** date
+
+Seeded with BC stat holidays for 2025-2027. See [Leave Calendar Reference](leave-calendar.md) for full details.
 
 ---
 

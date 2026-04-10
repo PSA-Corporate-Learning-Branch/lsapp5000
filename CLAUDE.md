@@ -88,6 +88,7 @@ Standalone directories with own auth/header/footer:
 - `openaccess/`: Public course pages gated by shared access codes
 - `partners/`: Partner approval workflow with email notifications
 - `scheduling/`: Tentative class scheduling — term-based planning with facilitator confirmation workflow, series management, and submit-to-operations bridge. See [Class Scheduling Guide](docs/guides/class-scheduling.md).
+- `timeoff/`: Leave calendar — team absence visibility, personal time-off entry, flex schedule (EDO) auto-rendering, stat holiday overlay, spreadsheet import. See [Leave Calendar Guide](docs/guides/leave-calendar.md).
 
 ### Helper Libraries (`includes/`)
 
@@ -105,6 +106,7 @@ Standalone directories with own auth/header/footer:
 - `text_sanitizer.php`: Normalizes Word/Outlook paste artifacts (smart quotes, em dashes, zero-width chars, non-breaking spaces)
 - `scheduler.php`: Cron expression matching for the unified task scheduler
 - `scheduling_service.php`: Tentative scheduling business logic — terms, classes, series, assignments, recurrence, submit bridge
+- `vacation_service.php`: Leave calendar business logic — leave entries, team calendar queries, flex schedule, holidays, BC holiday calculator
 
 ### Database Schema
 
@@ -121,6 +123,7 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Sync/audit**: `sync_runs`, `course_changes`, `audit_log` (auto-populated by triggers)
 - **Email**: `email_templates` (21 seeded, `{{placeholder}}` tokens), `email_log`, `email_queue`
 - **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with `series_id` for recurrence), `scheduling_assignments` (facilitator/tech/onboard confirm/decline with `tech_type`, `tech_hours`), `course_scheduling_config` (course-level scheduling preferences: frequency, tech support rules, webinar platform, facilitator signup process)
+- **Leave calendar**: `leave_types` (canonical leave definitions, 7 seeded), `leave_entries` (date-range records with half-day portions, `source` = manual|import), `holiday_calendar` (stat holidays, 3 years seeded). `people.flex_schedule` stores per-person EDO pattern (e.g., `fri-odd`).
 - **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `scheduled_tasks`
 
 ### Directory Structure

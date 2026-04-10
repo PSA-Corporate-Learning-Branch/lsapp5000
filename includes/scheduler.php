@@ -104,6 +104,13 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 12,
         ],
+        'leave_digest' => [
+            'label' => 'Weekly Leave Digest',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/send_leave_digest.php'],
+            'schedule' => '0 7 * * 1',
+            'platform' => 'any',
+            'sort_order' => 13,
+        ],
     ];
 }
 

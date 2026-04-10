@@ -171,6 +171,9 @@ if [ $? -eq 0 ]; then
 
     echo "Adding legacy content folder to courses..."
     php tools/migrate_legacy_content_folder.php
+
+    echo "Loading vacation seed data..."
+    php tools/import_vacation_seed.php
     echo
 
     echo
