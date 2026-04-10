@@ -30,9 +30,17 @@ $fromDate = date('Y-m') . '-01';
 $writeSeedFile = false;
 
 foreach ($argv as $i => $arg) {
-    if ($i === 0) continue;
-    if ($arg === '--dry-run') { $dryRun = true; continue; }
-    if ($arg === '--seed-file') { $writeSeedFile = true; continue; }
+    if ($i === 0) {
+        continue;
+    }
+    if ($arg === '--dry-run') {
+        $dryRun = true;
+        continue;
+    }
+    if ($arg === '--seed-file') {
+        $writeSeedFile = true;
+        continue;
+    }
     if (str_starts_with($arg, '--from=')) {
         $fromDate = substr($arg, 7) . '-01';
         continue;
@@ -63,7 +71,9 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->sqliteCreateFunction('audit_actor', fn () => 'import', 0);
 $db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
 $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
-    if ($oldJson === null || $newJson === null) return null;
+    if ($oldJson === null || $newJson === null) {
+        return null;
+    }
     $old = json_decode($oldJson, true) ?? [];
     $new = json_decode($newJson, true) ?? [];
     $diff = [];
@@ -134,8 +144,14 @@ $ssXml = simplexml_load_string($zip->getFromName('xl/sharedStrings.xml'));
 $strings = [];
 foreach ($ssXml->si as $si) {
     $texts = [];
-    if (isset($si->t)) $texts[] = (string) $si->t;
-    if (isset($si->r)) foreach ($si->r as $r) $texts[] = (string) $r->t;
+    if (isset($si->t)) {
+        $texts[] = (string) $si->t;
+    }
+    if (isset($si->r)) {
+        foreach ($si->r as $r) {
+            $texts[] = (string) $r->t;
+        }
+    }
     $strings[] = implode('', $texts);
 }
 
@@ -152,7 +168,9 @@ foreach ($sheetXml->sheetData->row as $row) {
         $ref = (string) $c['r'];
         $type = (string) $c['t'];
         $val = (string) $c->v;
-        if ($type === 's') $val = $strings[(int) $val] ?? $val;
+        if ($type === 's') {
+            $val = $strings[(int) $val] ?? $val;
+        }
         // Extract column letter and row from ref (e.g., "E3207")
         preg_match('/^([A-Z]+)(\d+)$/', $ref, $m);
         $col = $m[1];
@@ -180,7 +198,9 @@ foreach ($rowNums as $rowNum) {
         $monthName = $m[1];
         $year = (int) $m[2];
         $monthNum = monthNameToNumber($monthName);
-        if ($monthNum === null) continue;
+        if ($monthNum === null) {
+            continue;
+        }
 
         $monthKey = sprintf('%04d-%02d', $year, $monthNum);
         $currentMonth = $monthKey;
@@ -188,7 +208,9 @@ foreach ($rowNums as $rowNum) {
         // Day numbers are in columns E, F, G, ... starting from day 1
         $dayNumbers = [];
         foreach ($cells as $col => $val) {
-            if ($col <= 'D') continue;
+            if ($col <= 'D') {
+                continue;
+            }
             $dayNum = (int) $val;
             if ($dayNum >= 1 && $dayNum <= 31) {
                 $dayNumbers[$col] = $dayNum;
@@ -203,18 +225,26 @@ foreach ($rowNums as $rowNum) {
     }
 
     // Day-of-week row: B=DAY — skip
-    if ($bVal === 'DAY') continue;
+    if ($bVal === 'DAY') {
+        continue;
+    }
 
     // Person row: D has a name, and we have a current month
-    if ($currentMonth === null || $dVal === '' || $dVal === '(Vacant)') continue;
+    if ($currentMonth === null || $dVal === '' || $dVal === '(Vacant)') {
+        continue;
+    }
 
     // Skip if this looks like a header/divider rather than a person
-    if (preg_match('/^MONTH\s+HEADINGS/i', $dVal)) continue;
+    if (preg_match('/^MONTH\s+HEADINGS/i', $dVal)) {
+        continue;
+    }
 
     // Clean the name: remove parenthetical notes like "(TA till Mar 31/20)"
     $cleanName = preg_replace('/\s*\(.*$/', '', $dVal);
     $cleanName = trim($cleanName);
-    if ($cleanName === '' || $cleanName === '(Vacant)') continue;
+    if ($cleanName === '' || $cleanName === '(Vacant)') {
+        continue;
+    }
 
     // Extract leave codes for each day
     $dayCodes = [];
@@ -243,7 +273,9 @@ $unmatchedCodes = [];
 $stats = ['matched' => 0, 'unmatched' => 0, 'entries' => 0, 'skipped_codes' => 0];
 
 foreach ($monthBlocks as $monthKey => $block) {
-    if ($monthKey < $fromMonth) continue;
+    if ($monthKey < $fromMonth) {
+        continue;
+    }
 
     $year = (int) substr($monthKey, 0, 4);
     $month = (int) substr($monthKey, 5, 2);
@@ -263,10 +295,14 @@ foreach ($monthBlocks as $monthKey => $block) {
         // Process each day's code
         $dayLeave = []; // dayNum => ['code' => canonical, 'portion' => full|am|pm]
         foreach ($person['dayCodes'] as $dayNum => $rawCode) {
-            if ($dayNum < 1 || $dayNum > $daysInMonth) continue;
+            if ($dayNum < 1 || $dayNum > $daysInMonth) {
+                continue;
+            }
 
             $parsed = parseLeaveCode($rawCode, $codeMap, $skipCodes);
-            if ($parsed === null) continue;
+            if ($parsed === null) {
+                continue;
+            }
             if ($parsed === false) {
                 $unmatchedCodes[$rawCode] = ($unmatchedCodes[$rawCode] ?? 0) + 1;
                 $stats['skipped_codes']++;
@@ -280,7 +316,9 @@ foreach ($monthBlocks as $monthKey => $block) {
         $ranges = consolidateRanges($dayLeave, $year, $month);
         foreach ($ranges as $range) {
             $typeId = $leaveTypeMap[$range['code']] ?? null;
-            if (!$typeId) continue;
+            if (!$typeId) {
+                continue;
+            }
 
             $allLeaveRecords[] = [
                 'person_idir' => $idir,
@@ -328,8 +366,12 @@ if ($dryRun) {
     echo "\nSample entries:\n";
     foreach (array_slice($allLeaveRecords, 0, 20) as $r) {
         echo "  {$r['person_idir']}: {$r['leave_code']} {$r['start_date']} to {$r['end_date']}";
-        if ($r['start_portion'] !== 'full') echo " (start: {$r['start_portion']})";
-        if ($r['end_portion'] !== 'full') echo " (end: {$r['end_portion']})";
+        if ($r['start_portion'] !== 'full') {
+            echo " (start: {$r['start_portion']})";
+        }
+        if ($r['end_portion'] !== 'full') {
+            echo " (end: {$r['end_portion']})";
+        }
         echo "\n";
     }
 } else {
@@ -427,7 +469,9 @@ function parseLeaveCode(string $raw, array $codeMap, array $skipCodes): array|nu
     $upper = strtoupper($raw);
 
     // Skip weekends, stats, empty
-    if (in_array($upper, $skipCodes, true)) return null;
+    if (in_array($upper, $skipCodes, true)) {
+        return null;
+    }
 
     // Half-day patterns: "1/2 VAC", ".5 VAC", "1/2VAC", "VAC (AM only)", etc.
     $isHalf = false;
@@ -484,7 +528,9 @@ function parseLeaveCode(string $raw, array $codeMap, array $skipCodes): array|nu
  */
 function consolidateRanges(array $dayLeave, int $year, int $month): array
 {
-    if (empty($dayLeave)) return [];
+    if (empty($dayLeave)) {
+        return [];
+    }
 
     ksort($dayLeave);
     $ranges = [];
@@ -495,7 +541,9 @@ function consolidateRanges(array $dayLeave, int $year, int $month): array
 
         // Skip weekends — they shouldn't create leave entries
         $dow = (int) (new DateTime($dateStr))->format('N');
-        if ($dow >= 6) continue;
+        if ($dow >= 6) {
+            continue;
+        }
 
         if ($currentRange === null) {
             $currentRange = [

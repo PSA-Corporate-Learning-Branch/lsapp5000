@@ -135,6 +135,11 @@ function buildPages() {
     { path: '/scheduling/create-term.php', name: 'Create Scheduling Term' },
     { path: '/scheduling/my-schedule.php', name: 'My Schedule Assignments' },
 
+    // Leave Calendar
+    { path: '/timeoff/', name: 'Team Calendar' },
+    { path: '/timeoff/my.php', name: 'My Time Off' },
+    { path: '/timeoff/admin.php', name: 'Leave Calendar Admin' },
+
     // Resource Review system (served at /resource-review/, not /lsapp/)
     { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
     { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },

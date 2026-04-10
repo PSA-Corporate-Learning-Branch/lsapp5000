@@ -665,22 +665,32 @@ function renderDigestText(array $digestData): string
  */
 function isFlexDay(string $date, ?string $flexSchedule): bool
 {
-    if (!$flexSchedule) return false;
+    if (!$flexSchedule) {
+        return false;
+    }
 
     $parts = explode('-', $flexSchedule, 2);
-    if (count($parts) !== 2) return false;
+    if (count($parts) !== 2) {
+        return false;
+    }
 
     [$dayCode, $weekType] = $parts;
 
     $dayMap = ['mon' => 1, 'tue' => 2, 'wed' => 3, 'thu' => 4, 'fri' => 5];
     $targetDow = $dayMap[$dayCode] ?? null;
-    if ($targetDow === null) return false;
+    if ($targetDow === null) {
+        return false;
+    }
 
     $dt = new DateTime($date);
     $actualDow = (int) $dt->format('N');
-    if ($actualDow !== $targetDow) return false;
+    if ($actualDow !== $targetDow) {
+        return false;
+    }
 
-    if ($weekType === 'every') return true;
+    if ($weekType === 'every') {
+        return true;
+    }
 
     $isoWeek = (int) $dt->format('W');
     $isOdd = ($isoWeek % 2) === 1;

@@ -294,7 +294,7 @@ include __DIR__ . '/../includes/header.php';
             <?php elseif ($activeTab === 'types') : ?>
             <!-- ── Leave Types ─────────────────────────────────────────── -->
 
-            <?php if ($editType) : ?>
+                <?php if ($editType) : ?>
             <div class="card bg-body-tertiary-subtle mb-3">
                 <div class="card-header bg-transparent"><strong>Edit Leave Type</strong></div>
                 <div class="card-body">
@@ -343,7 +343,7 @@ include __DIR__ . '/../includes/header.php';
                     </form>
                 </div>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-body p-0">

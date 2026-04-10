@@ -30,7 +30,9 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->sqliteCreateFunction('audit_actor', fn () => 'import', 0);
 $db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
 $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
-    if ($oldJson === null || $newJson === null) return null;
+    if ($oldJson === null || $newJson === null) {
+        return null;
+    }
     $old = json_decode($oldJson, true) ?? [];
     $new = json_decode($newJson, true) ?? [];
     $diff = [];

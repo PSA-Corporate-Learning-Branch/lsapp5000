@@ -186,10 +186,10 @@ if (!$isHtmx) {
                                         $dow = date('D', strtotime($dateStr));
                                         $headerClass = $isHol ? 'bg-warning-subtle' : ($isWe ? 'bg-body-secondary' : '');
                                         ?>
-                                    <?php
+                                        <?php
                                         $isPayday = !$isWe && (int)(new DateTime($dateStr))->format('N') === 5
                                             && ((int)(new DateTime($dateStr))->format('W') % 2) === 1;
-                                    ?>
+                                        ?>
                                     <th scope="col" class="text-center p-0 <?= $headerClass ?>"
                                         <?php if ($isHol) : ?>
                                         title="<?= htmlspecialchars($holidays[$dateStr]) ?>"
@@ -197,7 +197,9 @@ if (!$isHtmx) {
                                         title="Payday"
                                         <?php endif; ?>>
                                         <div class="text-body-secondary" style="font-size: 0.65rem; line-height: 1;"><?= substr($dow, 0, 1) ?></div>
-                                        <div style="line-height: 1;"><?= $d ?><?php if ($isPayday) : ?><span style="font-size: 0.5rem; color: #198754; vertical-align: super;">$</span><?php endif; ?></div>
+                                        <div style="line-height: 1;"><?= $d ?><?php if ($isPayday) :
+                                            ?><span style="font-size: 0.5rem; color: #198754; vertical-align: super;">$</span><?php
+                                                                     endif; ?></div>
                                     </th>
                                     <?php endfor; ?>
                                 </tr>
@@ -296,7 +298,7 @@ if (!$isHtmx) {
     </div>
 </div>
 
-<?php include __DIR__ . '/../includes/footer.php'; ?>
+    <?php include __DIR__ . '/../includes/footer.php'; ?>
 <?php endif; ?>
 
 <?php
