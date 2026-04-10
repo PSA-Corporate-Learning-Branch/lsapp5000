@@ -220,3 +220,79 @@ Sub-app (`content-inventory/`) for managing the production `/Learning` folder (4
 - Use Bootstrap 5.3+ paying special attention to use -subtle class variations and avoid bg-light classes that do not support color modes.
 - **Audit triggers must be updated with schema changes.** When adding, renaming, or removing columns on any table that has audit triggers, update the corresponding triggers in `database/schema.sql`, `tests/setup.sql`, and create a migration script to drop/recreate them on existing databases. The triggers use explicit `json_object()` column lists — new columns are silently missed otherwise.
 - **Use `sanitizeText()` on all user-supplied text** before storing to the database. This normalizes Word/Outlook paste artifacts (smart quotes, em dashes, zero-width characters, non-breaking spaces). Apply to human-readable text fields (names, descriptions, notes, comments). Keep `trim()` for URLs, emails, codes, IDs, and other structured values that should not have character normalization. The function is auto-loaded via `includes/config.php`.
+
+### Where business logic belongs
+
+Entrypoint files (root PHP pages) should be **thin dispatchers**: authenticate, parse input, call a service function, flash/redirect or render. Business logic (DB operations, ownership checks, validation) goes in **service files** under `includes/`.
+
+Existing service files and their scope:
+
+| Service | Scope |
+|---------|-------|
+| `includes/course_service.php` | Course notes, links, team members (CRUD + ownership) |
+| `includes/class_service.php` | Service requests, class notes, facilitator/assigned lists |
+| `includes/course_edit_service.php` | Course form validation (`validateCourseForm`) and persistence (`saveCourse`) |
+| `includes/profile_image_service.php` | Photo upload, EXIF rotation, crop, resize, deletion |
+| `includes/email_service.php` | Email templating, recipient resolution, queue management |
+
+**Pattern for new service functions:**
+```php
+// Service function returns a result array — never redirects or exits
+function doSomething(PDO $db, ...args): array {
+    return ['message' => 'Done.', 'type' => 'success'];
+}
+```
+
+**When to create a new service file vs. adding to an existing one:** Group by entity/domain. If the function operates on courses, add it to `course_service.php`. If it's a new domain (e.g., partners), create `partner_service.php`.
+
+### Flash messages and POST responses
+
+Use the unified flash helpers (auto-loaded via `config.php`):
+
+```php
+// In a POST handler that redirects (PRG pattern):
+redirectWithFlash('/page.php', 'Record saved.', 'success');  // sets flash + redirect + exit
+
+// In a page that displays flash after redirect:
+$flash = getFlash();  // returns ['message' => '...', 'type' => '...'] or null
+
+// For htmx dual-path handlers (course.php pattern):
+if (!$isHtmxPost) {
+    redirectWithFlash($url, $message, $type);
+}
+// htmx path: message stays in local vars for fragment rendering
+```
+
+**Do not** create new per-page session keys (e.g., `$_SESSION['my_page_flash']`). All flash messages use the single `$_SESSION['_flash']` key managed by `setFlash()`/`getFlash()`.
+
+### Input validation
+
+Use the shared validation helpers (auto-loaded via `config.php`):
+
+```php
+// Check required fields — returns array of "Label is required." messages
+$errors = requireFields($data, ['name' => 'Name', 'email' => 'Email']);
+
+// Validate/cast an integer with optional bounds
+$page = validateInt($_GET['page'] ?? '', 1, 100);  // returns int or null
+
+// Validate email format
+$email = validateEmail($input);  // returns clean email or null
+
+// Validate URL is safe HTTP(S)
+$url = validateUrl($input);  // returns trimmed URL or null
+
+// Validate min/max range pair
+$errors = array_merge($errors, validateIntRange($min, $max, 'Min enrollment', 'Max enrollment'));
+```
+
+### Secondary databases
+
+Use `getSecondaryDb($name)` from `includes/secondary_db.php` for new secondary databases. Existing convenience wrappers (`getNewsletterDb()`, `getContentInventoryDb()`, `getSurveysDb()`) delegate to this function.
+
+### Adding new scheduled tasks
+
+1. Add a row to the `scheduled_tasks` seed data in `database/schema.sql`
+2. Register the task command in the `TASK_REGISTRY` array in `includes/scheduler.php`
+3. Add the same seed row to `tests/setup.sql`
+4. Create the CLI script in `tools/` with `require_once __DIR__ . '/../includes/runtime_guard.php'` at the top
