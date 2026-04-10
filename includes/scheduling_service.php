@@ -62,17 +62,20 @@ function updateSchedulingTerm(PDO $db, int $termId, array $data): array
     return ['message' => 'Term updated.', 'type' => 'success'];
 }
 
-function deleteSchedulingTerm(PDO $db, int $termId): array
+function deleteSchedulingTerm(PDO $db, int $termId, string $userId): array
 {
     $term = getSchedulingTerm($db, $termId);
     if (!$term) {
         return ['message' => 'Term not found.', 'type' => 'danger'];
     }
-    if ($term['status'] === 'submitted') {
-        return ['message' => 'Cannot delete a submitted term.', 'type' => 'danger'];
+    if (in_array($term['status'], ['finalized', 'submitted'], true)) {
+        return ['message' => 'Cannot delete a finalized or submitted term.', 'type' => 'danger'];
+    }
+    if ($term['created_by'] !== $userId && !isSuperUser()) {
+        return ['message' => 'Only the term creator or a superadmin can delete a term.', 'type' => 'danger'];
     }
     $db->prepare("DELETE FROM scheduling_terms WHERE id = ?")->execute([$termId]);
-    return ['message' => 'Term deleted.', 'type' => 'success'];
+    return ['message' => 'Term and all its classes deleted.', 'type' => 'success'];
 }
 
 function getSchedulingTerm(PDO $db, int $termId): ?array

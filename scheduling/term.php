@@ -30,6 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'submit':
             $result = submitTerm($db, $termId, getAuthenticatedUser());
             break;
+        case 'delete_term':
+            $result = deleteSchedulingTerm($db, $termId, getAuthenticatedUser());
+            if ($result['type'] === 'success') {
+                redirectWithFlash($base . '/scheduling/', $result['message'], $result['type']);
+            }
+            break;
     }
     if ($result['message']) {
         redirectWithFlash($base . '/scheduling/term.php?id=' . $termId, $result['message'], $result['type']);
@@ -203,6 +209,21 @@ if (!$isHtmxRequest) : ?>
                         Submit as Requested
                     </button>
                 </form>
+            <?php endif; ?>
+
+            <?php
+            $canDelete = !in_array($term['status'], ['finalized', 'submitted'], true)
+                && ($term['created_by'] === getAuthenticatedUser() || isSuperUser());
+            if ($canDelete) : ?>
+            <hr>
+            <form method="post">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="delete_term">
+                <button type="submit" class="btn btn-outline-danger btn-sm w-100"
+                        onclick="return confirm('Delete this entire term and all its classes and assignments? This cannot be undone.')">
+                    Delete Entire Term
+                </button>
+            </form>
             <?php endif; ?>
 
             <?php if ($term['status'] !== 'submitted') : ?>

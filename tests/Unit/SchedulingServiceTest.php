@@ -4,6 +4,7 @@ namespace App\Tests\Unit;
 
 use App\Tests\TestCase;
 
+require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/scheduling_service.php';
 
 class SchedulingServiceTest extends TestCase
@@ -54,16 +55,24 @@ class SchedulingServiceTest extends TestCase
         $this->assertSame('Renamed Term', $term['name']);
     }
 
-    public function testDeleteDraftTerm(): void
+    public function testDeleteDraftTermByCreator(): void
     {
-        $result = deleteSchedulingTerm($this->db, 1);
+        // Term 1 created by TEST002
+        $result = deleteSchedulingTerm($this->db, 1, 'TEST002');
         $this->assertSame('success', $result['type']);
         $this->assertNull(getSchedulingTerm($this->db, 1));
     }
 
+    public function testDeleteDeniedForNonCreator(): void
+    {
+        $result = deleteSchedulingTerm($this->db, 1, 'TEST001');
+        $this->assertSame('danger', $result['type']);
+        $this->assertNotNull(getSchedulingTerm($this->db, 1));
+    }
+
     public function testDeleteCascadesClasses(): void
     {
-        deleteSchedulingTerm($this->db, 1);
+        deleteSchedulingTerm($this->db, 1, 'TEST002');
         $count = $this->db->query("SELECT COUNT(*) FROM scheduling_classes WHERE term_id = 1")->fetchColumn();
         $this->assertSame(0, (int)$count);
     }
@@ -140,12 +149,19 @@ class SchedulingServiceTest extends TestCase
         $this->assertSame('submitted', $term['status']);
     }
 
+    public function testCannotDeleteFinalizedTerm(): void
+    {
+        finalizeTerm($this->db, 2);
+        $result = deleteSchedulingTerm($this->db, 2, 'TEST002');
+        $this->assertSame('danger', $result['type']);
+    }
+
     public function testCannotDeleteSubmittedTerm(): void
     {
         finalizeTerm($this->db, 2);
         submitTerm($this->db, 2, 'TEST002');
 
-        $result = deleteSchedulingTerm($this->db, 2);
+        $result = deleteSchedulingTerm($this->db, 2, 'TEST002');
         $this->assertSame('danger', $result['type']);
     }
 

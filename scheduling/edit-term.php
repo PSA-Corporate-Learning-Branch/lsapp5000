@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? 'update';
 
     if ($action === 'delete') {
-        $result = deleteSchedulingTerm($db, $termId);
+        $result = deleteSchedulingTerm($db, $termId, getAuthenticatedUser());
         redirectWithFlash($base . '/scheduling/', $result['message'], $result['type']);
     }
 
