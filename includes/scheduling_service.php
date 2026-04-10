@@ -303,22 +303,46 @@ function generateRecurrenceDates(
         return [];
     }
 
+    // For monthly: find which week-of-month occurrence this is (1st Thursday, 2nd Monday, etc.)
+    $monthlyDayName = strtolower(date('l', $current)); // e.g. "thursday"
+    $monthlyWeekOccurrence = (int)ceil((int)date('j', $current) / 7); // 1st, 2nd, 3rd, 4th
+
     while ($current <= $end) {
         $dow = (int)date('N', $current); // 1=Mon, 7=Sun
         if ($dow <= 5) { // weekdays only
             $dates[] = date('Y-m-d', $current);
         }
 
-        $current = match ($pattern) {
-            'daily' => strtotime('+1 day', $current),
-            'weekly' => strtotime('+1 week', $current),
-            'biweekly' => strtotime('+2 weeks', $current),
-            'monthly' => strtotime('+1 month', $current),
-            default => false,
-        };
-
-        if ($current === false) {
-            break;
+        if ($pattern === 'monthly') {
+            // Advance to the same week-occurrence of the same weekday next month
+            $month = (int)date('n', $current);
+            $year = (int)date('Y', $current);
+            $month++;
+            if ($month > 12) {
+                $month = 1;
+                $year++;
+            }
+            $ordinal = match ($monthlyWeekOccurrence) {
+                1 => 'first',
+                2 => 'second',
+                3 => 'third',
+                4 => 'fourth',
+                default => 'last',
+            };
+            $current = strtotime("$ordinal $monthlyDayName of $year-" . str_pad($month, 2, '0', STR_PAD_LEFT));
+            if ($current === false) {
+                break;
+            }
+        } else {
+            $current = match ($pattern) {
+                'daily' => strtotime('+1 day', $current),
+                'weekly' => strtotime('+1 week', $current),
+                'biweekly' => strtotime('+2 weeks', $current),
+                default => false,
+            };
+            if ($current === false) {
+                break;
+            }
         }
     }
 

@@ -245,15 +245,35 @@ class SchedulingServiceTest extends TestCase
         $this->assertSame('2026-06-29', $dates[4]);
     }
 
-    public function testGenerateMonthlyDates(): void
+    public function testGenerateMonthlyDatesByDayOfWeek(): void
     {
+        // May 4 2026 is a Monday — the 1st Monday of May
+        // Monthly = 1st Monday of each month: Jun 1, Jul 6, Aug 3
         $dates = generateRecurrenceDates('2026-05-04', 'monthly', '2026-08-31');
-        // May 4, Jun 4, Jul 4 (Sat→skipped), Aug 4 = need to check
-        // Jul 4 2026 is Saturday — skipped. So May 4, Jun 4, Aug 4 = 3
-        $this->assertContains('2026-05-04', $dates);
-        $this->assertContains('2026-06-04', $dates);
-        $this->assertContains('2026-08-04', $dates);
-        $this->assertNotContains('2026-07-04', $dates); // Saturday
+        $this->assertCount(4, $dates);
+        $this->assertSame('2026-05-04', $dates[0]); // 1st Mon May
+        $this->assertSame('2026-06-01', $dates[1]); // 1st Mon Jun
+        $this->assertSame('2026-07-06', $dates[2]); // 1st Mon Jul
+        $this->assertSame('2026-08-03', $dates[3]); // 1st Mon Aug
+        // All should be Mondays
+        foreach ($dates as $d) {
+            $this->assertSame(1, (int)date('N', strtotime($d)), "$d should be Monday");
+        }
+    }
+
+    public function testGenerateMonthlyThursdayNeverSkips(): void
+    {
+        // May 7 2026 is a Thursday — the 1st Thursday of May
+        // Should give 1st Thursday of Jun (4), Jul (2), Aug (6)
+        $dates = generateRecurrenceDates('2026-05-07', 'monthly', '2026-08-31');
+        $this->assertCount(4, $dates);
+        $this->assertSame('2026-05-07', $dates[0]);
+        $this->assertSame('2026-06-04', $dates[1]);
+        $this->assertSame('2026-07-02', $dates[2]);
+        $this->assertSame('2026-08-06', $dates[3]);
+        foreach ($dates as $d) {
+            $this->assertSame(4, (int)date('N', strtotime($d)), "$d should be Thursday");
+        }
     }
 
     public function testGenerateEmptyForPastEnd(): void
