@@ -1,0 +1,149 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/scheduling_service.php';
+
+requireAuth();
+
+$base = APP_BASE_PATH;
+$currentUser = getAuthenticatedUser();
+$assignments = getMyAssignments($db, $currentUser);
+
+$flash = getFlash();
+$message = $flash['message'] ?? '';
+$messageType = $flash['type'] ?? 'info';
+
+// Group by term
+$byTerm = [];
+foreach ($assignments as $a) {
+    $byTerm[$a['term_name']][] = $a;
+}
+
+$statusBadge = [
+    'pending' => 'warning',
+    'confirmed' => 'success',
+    'declined' => 'danger',
+];
+
+$page_title = 'My Schedule Assignments';
+include __DIR__ . '/../includes/header.php';
+?>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+            <h2 class="h5 mb-4">Scheduling</h2>
+            <ul class="nav flex-column">
+                <?php if (isAdmin()) : ?>
+                <li class="nav-item">
+                    <a class="nav-link" href="<?= $base ?>/scheduling/">All Terms</a>
+                </li>
+                <?php endif; ?>
+                <li class="nav-item">
+                    <a class="nav-link active" href="<?= $base ?>/scheduling/my-schedule.php">My Assignments</a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="col-md-9 p-4">
+            <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                <h1 class="mb-2">My Schedule Assignments</h1>
+                <p class="text-body-secondary mb-0">
+                    Review and confirm your tentative class assignments.
+                </p>
+            </div>
+
+            <?php if ($message) : ?>
+                <div class="alert alert-<?= htmlspecialchars($messageType) ?>"><?= htmlspecialchars($message) ?></div>
+            <?php endif; ?>
+
+            <?php if (empty($assignments)) : ?>
+                <div class="card bg-body-tertiary-subtle">
+                    <div class="card-body text-center py-5">
+                        <p class="h5 text-body-secondary mb-3">No assignments</p>
+                        <p class="text-body-secondary mb-0">
+                            You have no tentative class assignments in any open scheduling terms.
+                        </p>
+                    </div>
+                </div>
+            <?php else : ?>
+                <?php foreach ($byTerm as $termName => $termAssignments) : ?>
+                <h4 class="mb-3"><?= htmlspecialchars($termName) ?></h4>
+                <div class="card bg-body-tertiary-subtle mb-4">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0 align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Course</th>
+                                        <th>Time</th>
+                                        <th>Role</th>
+                                        <th>Status</th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($termAssignments as $a) :
+                                        $badge = $statusBadge[$a['status']] ?? 'secondary';
+                                        $dateFormatted = date('D M j', strtotime($a['start_date']));
+                                        ?>
+                                    <tr>
+                                        <td><?= htmlspecialchars($dateFormatted) ?></td>
+                                        <td>
+                                            <strong><?= htmlspecialchars($a['CourseShort'] ?: $a['CourseName']) ?></strong>
+                                            <?php if ($a['platform']) : ?>
+                                                <br><small class="text-body-secondary"><?= htmlspecialchars($a['platform']) ?></small>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td><?= htmlspecialchars($a['start_time']) ?>&ndash;<?= htmlspecialchars($a['end_time']) ?></td>
+                                        <td><?= htmlspecialchars(ucfirst($a['role'])) ?></td>
+                                        <td>
+                                            <span class="badge bg-<?= $badge ?>-subtle text-<?= $badge ?>-emphasis">
+                                                <?= htmlspecialchars(ucfirst($a['status'])) ?>
+                                            </span>
+                                        </td>
+                                        <td class="text-end">
+                                            <?php if ($a['status'] === 'pending') : ?>
+                                                <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="assignment_id" value="<?= (int)$a['id'] ?>">
+                                                    <input type="hidden" name="status" value="confirmed">
+                                                    <button type="submit" class="btn btn-sm btn-outline-success">Confirm</button>
+                                                </form>
+                                                <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="assignment_id" value="<?= (int)$a['id'] ?>">
+                                                    <input type="hidden" name="status" value="declined">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">Decline</button>
+                                                </form>
+                                            <?php elseif ($a['status'] === 'confirmed') : ?>
+                                                <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="assignment_id" value="<?= (int)$a['id'] ?>">
+                                                    <input type="hidden" name="status" value="declined">
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Withdraw</button>
+                                                </form>
+                                            <?php elseif ($a['status'] === 'declined') : ?>
+                                                <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="assignment_id" value="<?= (int)$a['id'] ?>">
+                                                    <input type="hidden" name="status" value="confirmed">
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Re-confirm</button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>

@@ -149,6 +149,12 @@ $base = APP_BASE_PATH;
                            <?= $isClasses ? 'aria-current="page"' : '' ?>
                            href="<?= $base ?>/classes.php">Classes</a>
                     </li>
+                    <li class="nav-item">
+                        <?php $isScheduling = str_contains($_SERVER['PHP_SELF'] ?? '', '/scheduling/'); ?>
+                        <a class="nav-link <?= $isScheduling ? 'active' : '' ?>"
+                           <?= $isScheduling ? 'aria-current="page"' : '' ?>
+                           href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a>
+                    </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
                            aria-expanded="false">
