@@ -62,6 +62,9 @@ require_once __DIR__ . '/logger.php';
 // Generic helpers
 require_once __DIR__ . '/helpers.php';
 
+// Input validation helpers — requireFields(), validateInt(), validateEmail(), etc.
+require_once __DIR__ . '/validation.php';
+
 // Flash message helpers — setFlash(), getFlash(), redirectWithFlash()
 require_once __DIR__ . '/flash.php';
 

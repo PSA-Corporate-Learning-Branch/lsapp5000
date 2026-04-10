@@ -13,27 +13,16 @@
  */
 function validateCourseForm(array $data): array
 {
-    $errors = [];
-    if (empty($data['course_name'])) {
-        $errors[] = 'Course name is required';
-    }
-    if (empty($data['course_short'])) {
-        $errors[] = 'Course short name is required';
-    }
-    if (empty($data['status'])) {
-        $errors[] = 'Status is required';
-    }
+    $errors = requireFields($data, [
+        'course_name' => 'Course name',
+        'course_short' => 'Course short name',
+        'status' => 'Status',
+    ]);
+
     $min = (int)($data['min_enroll'] ?? 0);
     $max = (int)($data['max_enroll'] ?? 0);
-    if ($min < 0) {
-        $errors[] = 'Minimum enrollment cannot be negative';
-    }
-    if ($max < 0) {
-        $errors[] = 'Maximum enrollment cannot be negative';
-    }
-    if ($max > 0 && $min > 0 && $max < $min) {
-        $errors[] = 'Maximum enrollment must be greater than or equal to minimum enrollment';
-    }
+    $errors = array_merge($errors, validateIntRange($min, $max, 'Minimum enrollment', 'Maximum enrollment'));
+
     return $errors;
 }
 

@@ -34,9 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $contactName = sanitizeText($_POST['contact_name'] ?? '');
     $contactEmail = trim($_POST['contact_email'] ?? '');
 
-    if (!$name) {
-        $errors[] = 'Partner name is required.';
-    }
+    $errors = array_merge($errors, requireFields(['name' => $name], ['name' => 'Partner name']));
     if ($status && !in_array($status, ['active', 'inactive'])) {
         $errors[] = 'Invalid status.';
     }

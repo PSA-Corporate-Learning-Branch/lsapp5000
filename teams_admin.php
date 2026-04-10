@@ -20,8 +20,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $isBranch = isset($_POST['is_branch']) ? 1 : 0;
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
 
-        if (!$id || !$name) {
-            $message = 'Team ID and name are required.';
+        $reqErrors = requireFields(['id' => $id, 'name' => $name], ['id' => 'Team ID', 'name' => 'Team name']);
+        if ($reqErrors) {
+            $message = implode(' ', $reqErrors);
             $messageType = 'danger';
         } elseif (!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $id)) {
             $message = 'Team ID must start with a letter and contain only letters, numbers, and underscores.';
@@ -48,8 +49,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $isBranch = isset($_POST['is_branch']) ? 1 : 0;
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
 
-        if (!$name) {
-            $message = 'Team name is required.';
+        $reqErrors = requireFields(['name' => $name], ['name' => 'Team name']);
+        if ($reqErrors) {
+            $message = implode(' ', $reqErrors);
             $messageType = 'danger';
         } else {
             $stmt = $db->prepare("UPDATE teams SET name = :name, description = :description, is_branch = :is_branch, sort_order = :sort_order WHERE id = :id");
