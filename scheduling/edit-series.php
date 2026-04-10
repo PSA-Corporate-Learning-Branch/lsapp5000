@@ -98,10 +98,8 @@ $classes = getSeriesClasses($db, $seriesId);
 $first = $classes[0] ?? null;
 
 // Get facilitators across the series — who is assigned to how many classes
-$classIds = array_column($classes, 'id');
 $seriesFacilitators = [];
-if ($classIds) {
-    $ph = implode(',', array_fill(0, count($classIds), '?'));
+if ($seriesId) {
     $facStmt = $db->prepare(
         "SELECT sa.IDIR, sa.role, p.Name AS person_name, p.preferred_name,"
         . " COUNT(*) AS class_count,"
@@ -110,11 +108,12 @@ if ($classIds) {
         . " SUM(CASE WHEN sa.status = 'declined' THEN 1 ELSE 0 END) AS declined_count"
         . " FROM scheduling_assignments sa"
         . " JOIN people p ON sa.IDIR = p.IDIR"
-        . " WHERE sa.scheduling_class_id IN ($ph)" // nosemgrep
+        . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
+        . " WHERE sc.series_id = ?"
         . " GROUP BY sa.IDIR, sa.role"
         . " ORDER BY sa.role, p.Name"
     );
-    $facStmt->execute($classIds);
+    $facStmt->execute([$seriesId]);
     $seriesFacilitators = $facStmt->fetchAll();
 }
 
