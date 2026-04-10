@@ -293,13 +293,13 @@ function renderClassFields(
     <input type="hidden" name="delivery_method" value="<?= htmlspecialchars($f['delivery_method']) ?>">
     <input type="hidden" name="platform" value="<?= htmlspecialchars($f['platform']) ?>">
 
+    <input type="hidden" name="start_date" value="<?= htmlspecialchars($f['start_date']) ?>">
+
     <div class="row mb-3">
-        <div class="col-md-3">
-            <label for="start_date" class="form-label">Date</label>
-            <input type="date" class="form-control" id="start_date" name="start_date"
-                   value="<?= htmlspecialchars($f['start_date']) ?>"
-                   min="<?= htmlspecialchars($term['start_date']) ?>"
-                   max="<?= htmlspecialchars($term['end_date']) ?>" required>
+        <div class="col-md-3 d-flex align-items-end pb-2">
+            <span class="fw-semibold">
+                <?= $f['start_date'] ? date('l, M j, Y', strtotime($f['start_date'])) : 'No date selected' ?>
+            </span>
         </div>
         <div class="col-md-2">
             <label for="start_time" class="form-label">Start</label>
