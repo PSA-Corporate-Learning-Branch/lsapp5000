@@ -4,7 +4,13 @@ Navigate to **Admin > Settings** to configure system integrations. This area is 
 
 ![Settings hub with configuration options](../../screenshots/admin/settings.png)
 
-The settings hub links to each configuration area.
+The settings hub links to each configuration area:
+
+- Demographic API
+- CHES Email
+- GitHub
+- Scheduled Tasks
+- Backup Status
 
 ## Scheduled Tasks
 
@@ -19,6 +25,28 @@ This covers recurring operational jobs such as:
 - content inventory maintenance tasks
 
 For task definitions, scheduler behavior, cron setup, and the full task catalog, see [Scheduled Tasks Reference](../../reference/scheduled-tasks.md).
+
+## Backup Status
+
+The settings area also includes **Backup Status**, which is the superuser-only monitoring panel for the SQLite backup system.
+
+The page provides:
+
+- overall backup health
+- last successful verified backup time
+- alert state and last delivery result
+- per-database backup status for the main, newsletters, content inventory, and surveys databases
+- recent backup artifacts and manifests
+- live-vs-backup storage diagnostics such as WAL size, page count, and freelist count
+
+The page is intentionally read-mostly. It does **not** expose browser-based restore, download, delete, or filesystem-browsing operations.
+
+It does include a **Run Backup Now** action, which triggers the trusted `sqlite_backup` scheduled task through the same scheduler control path used by the Scheduled Tasks admin UI.
+
+For backup retention, verification, and alert behavior, see:
+
+- [Scheduled Tasks Reference](../../reference/scheduled-tasks.md)
+- [SQLite Backup Specification](../../assessments/sqlite-backup-spec-2026-04-09.md)
 
 ## Demographic API
 
@@ -55,3 +83,15 @@ Configuration requires:
 **Test Connection** sends a test email to your address to verify the integration is working end-to-end. This confirms that OAuth2 authentication succeeds and the CHES API accepts email submissions.
 
 For details on email templates and notifications, see [Auto Email System](../auto-email-system.md). For newsletters and campaigns, see [Newsletter Emailer](../newsletter-emailer.md).
+
+## GitHub
+
+The GitHub settings page stores the organization name and encrypted GitHub API token used for:
+
+- repository statistics on course and people pages
+- GitHub documentation synchronization
+- GitHub API connectivity checks from the admin UI
+
+The token is stored encrypted in the database using the same libsodium-based mechanism as other app secrets.
+
+**Test Connection** verifies the token by querying the configured organization through the GitHub API.

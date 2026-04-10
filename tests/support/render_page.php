@@ -12,6 +12,12 @@ define('TEST_MODE', true);
 define('TEST_DB_PATH', getenv('LSAPP_TEST_DB_PATH') ?: (__DIR__ . '/../test_database.db'));
 date_default_timezone_set('America/Vancouver');
 
+$testSessionDir = __DIR__ . '/../tmp/sessions';
+if (!is_dir($testSessionDir)) {
+    mkdir($testSessionDir, 0777, true);
+}
+session_save_path($testSessionDir);
+
 $_GET = $payload['get'] ?? [];
 $_POST = $payload['post'] ?? [];
 $_FILES = $payload['files'] ?? [];

@@ -15,7 +15,7 @@ The scheduler gateway runs every minute and checks which tasks are due based on 
 
 On Windows (Task Scheduler), set `php tools/run_scheduler.php` to run every minute with the working directory set to the project root.
 
-That single entry handles all 9 tasks. No other cron lines are needed.
+That single entry handles all trusted tasks. No other cron lines are needed.
 
 **Dry run:**
 ```bash
@@ -101,6 +101,8 @@ scheduled_tasks (
 | `content_folder_scan` | `0 2 * * *` | Windows | Scan production content folders into inventory DB |
 | `content_inventory_trash` | `0 3 * * *` | Windows | Move approved deletions to trash staging folder |
 | `content_inventory_purge` | `0 4 * * 0` | Windows | Permanently delete files in trash 30+ days |
+| `sqlite_backup` | `15 1 * * *` | Any | Create verified SQLite backups with retention pruning |
+| `sqlite_backup_health` | `20 * * * *` | Any | Alert if backup health is stale or failed |
 
 ---
 
@@ -227,6 +229,36 @@ Permanently deletes files that have been in the trash staging folder for N days 
 
 **Options:** `--days=N` (default 30), `--dry-run`
 **Database:** `content_inventory.db` (`deletion_queue` table)
+
+---
+
+### SQLite Backup
+
+**Key:** `sqlite_backup`
+**Script:** `tools/sqlite-backup.php`
+**Default schedule:** Daily at 1:15am (`15 1 * * *`)
+
+Creates consistent SQLite backups using PHP's `SQLite3::backup()` API for all app-owned SQLite databases. The task verifies each produced backup with `PRAGMA integrity_check`, checks for critical tables, runs a restore probe into a temporary database, writes JSON manifests and status output, optionally mirrors verified backups to `SQLITE_BACKUP_MIRROR_DIR`, and then prunes old backups by retention bucket.
+
+Default retention:
+
+- daily: 14
+- weekly: 8
+- monthly: 12
+
+Backups are stored under `storage/backups/sqlite/` by database and period (`daily`, `weekly`, `monthly`).
+
+**Options:** `--dry-run`
+
+---
+
+### SQLite Backup Health Monitor
+
+**Key:** `sqlite_backup_health`
+**Script:** `tools/sqlite-backup-health.php`
+**Default schedule:** Hourly at 20 minutes past (`20 * * * *`)
+
+Checks `storage/backups/sqlite/backup-status.json` and alerts active superusers through CHES if the most recent backup run failed or if no successful verified backup has completed within the configured threshold (`SQLITE_BACKUP_ALERT_AFTER_HOURS`, default 25). Repeated alerts for the same condition are de-duplicated to avoid hourly spam.
 
 ---
 

@@ -21,10 +21,10 @@ class ScheduledTasksTest extends TestCase
         $this->assertSame('scheduled_tasks', $tables);
     }
 
-    public function testScheduledTasksSeedsTenTasks(): void
+    public function testScheduledTasksSeedsTwelveTasks(): void
     {
         $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
-        $this->assertSame(10, $count);
+        $this->assertSame(12, $count);
     }
 
     public function testScheduledTasksSeedKeys(): void
@@ -41,6 +41,8 @@ class ScheduledTasksTest extends TestCase
             'content_folder_scan',
             'content_inventory_trash',
             'content_inventory_purge',
+            'sqlite_backup',
+            'sqlite_backup_health',
         ];
         $this->assertSame($expected, $keys);
     }
@@ -69,6 +71,15 @@ class ScheduledTasksTest extends TestCase
 
         $this->assertSame('Process Newsletter Email Queue', $task['label']);
         $this->assertSame([PHP_BINARY, $projectRoot . 'newsletters/process_email_queue.php'], $task['command']);
+    }
+
+    public function testSqliteBackupTaskReturnsTrustedCommandArguments(): void
+    {
+        $task = scheduledTaskRegistry()['sqlite_backup'];
+        $projectRoot = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
+
+        $this->assertSame('SQLite Backup', $task['label']);
+        $this->assertSame([PHP_BINARY, $projectRoot . 'tools/sqlite-backup.php'], $task['command']);
     }
 
     public function testUnknownTaskKeyHasNoTrustedCommandDefinition(): void

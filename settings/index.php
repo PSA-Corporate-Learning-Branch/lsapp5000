@@ -41,6 +41,9 @@ $base = APP_BASE_PATH;
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/backup-status.php">Backup Status</a>
+                    </li>
                 </ul>
             </div>
 
@@ -158,6 +161,34 @@ $base = APP_BASE_PATH;
                             <div class="card-footer">
                                 <a href="<?= $base ?>/settings/scheduler.php" class="btn btn-sm btn-outline-primary">
                                     Manage
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Backup Status Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-database-check"></i> Backup Status</h2>
+                                <p class="card-text text-body-secondary">
+                                    Verified SQLite backup health, retention, and alert status.
+                                </p>
+                                <div class="mb-3">
+                                    <?php
+                                    require_once __DIR__ . '/../includes/sqlite_backup.php';
+                                    $backupStatus = sqliteBackupLoadStatus();
+                                    $backupHealth = sqliteBackupEvaluateHealth($backupStatus, new DateTimeImmutable());
+                                    ?>
+                                    <?php if ($backupHealth['healthy']) : ?>
+                                        <span class="badge bg-success">Healthy</span>
+                                    <?php else : ?>
+                                        <span class="badge bg-danger">Attention Required</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/backup-status.php" class="btn btn-sm btn-outline-primary">
+                                    View Status
                                 </a>
                             </div>
                         </div>

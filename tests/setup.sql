@@ -621,7 +621,9 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('unassigned_reminder',      'Unassigned Changes Reminder',   'tools/unassigned-changes-reminder.php',       '0 9 * * 1',   'any',     7),
     ('content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '0 2 * * *',   'windows', 8),
     ('content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 9),
-    ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10);
+    ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10),
+    ('sqlite_backup',            'SQLite Backup',                 'tools/sqlite-backup.php',                     '15 1 * * *',  'any',     11),
+    ('sqlite_backup_health',     'SQLite Backup Health Monitor',  'tools/sqlite-backup-health.php',              '20 * * * *',  'any',     12);
 
 -- Seed default email templates
 INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES

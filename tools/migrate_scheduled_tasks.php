@@ -80,6 +80,8 @@ $tasks = [
     ['content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '0 2 * * *',   'windows', 8],
     ['content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 9],
     ['content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10],
+    ['sqlite_backup',            'SQLite Backup',                 'tools/sqlite-backup.php',                     '15 1 * * *',  'any',     11],
+    ['sqlite_backup_health',     'SQLite Backup Health Monitor',  'tools/sqlite-backup-health.php',              '20 * * * *',  'any',     12],
 ];
 
 foreach ($tasks as $t) {

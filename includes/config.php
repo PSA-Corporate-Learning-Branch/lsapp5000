@@ -220,6 +220,17 @@ if (!defined('PUBLISH_DIR')) {
 }
 
 /**
+ * BACKUPS_DIR: Base directory for application-managed backups.
+ *
+ * SQLite backup jobs write into this directory using timestamped files,
+ * manifests, status JSON, and optional mirrored copies.
+ */
+if (!defined('BACKUPS_DIR')) {
+    $envBackups = getenv('BACKUPS_DIR');
+    define('BACKUPS_DIR', $envBackups ? rtrim($envBackups, '/\\') . DIRECTORY_SEPARATOR : normalizePath(STORAGE_DIR . 'backups' . DIRECTORY_SEPARATOR));
+}
+
+/**
  * NEWSLETTER_DB_PATH: Full path to the newsletter SQLite database file
  *
  * Kept separate from the main database to avoid lock contention
@@ -247,6 +258,40 @@ if (!defined('CONTENT_INVENTORY_DB_PATH')) {
  */
 if (!defined('SURVEYS_DB_PATH')) {
     define('SURVEYS_DB_PATH', normalizePath(STORAGE_DIR . 'surveys.db'));
+}
+
+/**
+ * SQLITE_BACKUP_MIRROR_DIR: Optional secondary directory for verified backup copies.
+ *
+ * Intended for a mounted network share or other off-host replication target.
+ * Leave unset to keep backups local only.
+ */
+if (!defined('SQLITE_BACKUP_MIRROR_DIR')) {
+    $envMirror = getenv('SQLITE_BACKUP_MIRROR_DIR');
+    define('SQLITE_BACKUP_MIRROR_DIR', $envMirror ? rtrim($envMirror, '/\\') . DIRECTORY_SEPARATOR : '');
+}
+
+/**
+ * SQLite backup retention settings.
+ */
+if (!defined('SQLITE_BACKUP_DAILY_RETENTION')) {
+    define('SQLITE_BACKUP_DAILY_RETENTION', 14);
+}
+if (!defined('SQLITE_BACKUP_WEEKLY_RETENTION')) {
+    define('SQLITE_BACKUP_WEEKLY_RETENTION', 8);
+}
+if (!defined('SQLITE_BACKUP_MONTHLY_RETENTION')) {
+    define('SQLITE_BACKUP_MONTHLY_RETENTION', 12);
+}
+
+/**
+ * Alert if no successful verified backup has completed within this many hours.
+ *
+ * Default is 25 hours to allow for minor scheduler drift while still behaving
+ * like a "daily backup must have succeeded" alert.
+ */
+if (!defined('SQLITE_BACKUP_ALERT_AFTER_HOURS')) {
+    define('SQLITE_BACKUP_ALERT_AFTER_HOURS', 25);
 }
 
 /**

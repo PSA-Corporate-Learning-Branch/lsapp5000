@@ -18,7 +18,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
 | [Admin and Settings Overview](guides/admin-and-settings.md) | High-level map of admin-only tools and settings areas |
 | [Admin Dashboard](guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
-| [Application Settings](guides/admin/settings.md) | Demographic API and CHES email configuration |
+| [Application Settings](guides/admin/settings.md) | Demographic API, CHES email, GitHub, scheduler, and backup status |
 | [Taxonomy Management](guides/admin/taxonomy.md) | Topics, audiences, delivery methods, platforms |
 | [Audit Log](guides/admin/audit-log.md) | Automatic change tracking and audit trail |
 | [Saved Queries](guides/admin/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |

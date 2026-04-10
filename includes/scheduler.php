@@ -90,6 +90,20 @@ function scheduledTaskRegistry(): array
             'platform' => 'windows',
             'sort_order' => 10,
         ],
+        'sqlite_backup' => [
+            'label' => 'SQLite Backup',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/sqlite-backup.php'],
+            'schedule' => '15 1 * * *',
+            'platform' => 'any',
+            'sort_order' => 11,
+        ],
+        'sqlite_backup_health' => [
+            'label' => 'SQLite Backup Health Monitor',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/sqlite-backup-health.php'],
+            'schedule' => '20 * * * *',
+            'platform' => 'any',
+            'sort_order' => 12,
+        ],
     ];
 }
 
@@ -152,6 +166,26 @@ function syncScheduledTaskDefinitions(\PDO $db): void
         $insert->execute([$key, $task['label'], $commandString, $task['schedule'], $task['platform'], $task['sort_order']]);
         $update->execute([$task['label'], $commandString, $task['platform'], $task['sort_order'], $key]);
     }
+}
+
+/**
+ * Launch a trusted scheduled task in the background via tools/run_task.php.
+ *
+ * The task key must already have been resolved against the trusted registry.
+ */
+function launchTrustedScheduledTaskInBackground(string $taskKey): void
+{
+    $projectRoot = defined('PROJECT_ROOT') ? PROJECT_ROOT : dirname(__DIR__) . DIRECTORY_SEPARATOR;
+    $runTaskScript = $projectRoot . 'tools' . DIRECTORY_SEPARATOR . 'run_task.php';
+    $command = PHP_BINARY . ' ' . escapeshellarg($runTaskScript) . ' ' . escapeshellarg($taskKey);
+
+    if (PHP_OS_FAMILY === 'Windows') {
+        $bgCommand = "start /B $command > NUL 2>&1";
+    } else {
+        $bgCommand = "$command > /dev/null 2>&1 &";
+    }
+
+    exec($bgCommand);
 }
 
 /**

@@ -37,7 +37,7 @@ Managed via `scheduled_tasks` table. Executed by `tools/run_scheduler.php`. Admi
 | `partners-development/` | Admin (1) | Development partners CRUD |
 | `queries/` | Super (2) | Saved SQL query editor/runner with CSV/XLSX export |
 | `resource-review/` | User (0) | Learning resource alignment reviews (own header/footer) |
-| `settings/` | Super (2) | Settings hub — CHES, demographic API, GitHub, scheduler |
+| `settings/` | Super (2) | Settings hub — CHES, demographic API, GitHub, scheduler, and backup status |
 | `surveys/` | Admin (1) | CHEFS form integration — sync questions and responses |
 | `sync/` | Super (2) | Data sync dashboard — ELM/PeopleSoft imports, JSON feed publish |
 

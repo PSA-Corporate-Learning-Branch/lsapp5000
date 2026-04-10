@@ -20,8 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $taskDefinition = $taskKey !== '' ? scheduledTaskDefinition($taskKey) : null;
 
     if (($action === 'toggle' || $action === 'run_now' || $action === 'update') && $taskDefinition === null) {
-        $message = 'That task is not part of the trusted scheduler registry.';
-        $messageType = 'danger';
+        redirectWithFlash($base . '/settings/scheduler.php', 'That task is not part of the trusted scheduler registry.', 'danger');
     } elseif ($action === 'toggle' && $taskKey) {
         $current = $db->prepare("SELECT enabled FROM scheduled_tasks WHERE key = ?");
         $current->execute([$taskKey]);
@@ -29,8 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($row) {
             $newState = $row['enabled'] ? 0 : 1;
             $db->prepare("UPDATE scheduled_tasks SET enabled = ? WHERE key = ?")->execute([$newState, $taskKey]);
-            $message = ($newState ? 'Enabled' : 'Disabled') . ': ' . $taskKey;
-            $messageType = 'success';
+            redirectWithFlash($base . '/settings/scheduler.php', ($newState ? 'Enabled' : 'Disabled') . ': ' . $taskKey, 'success');
         }
     } elseif ($action === 'run_now' && $taskKey) {
         $taskStmt = $db->prepare("SELECT * FROM scheduled_tasks WHERE key = ?");
@@ -38,46 +36,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $task = $taskStmt->fetch();
 
         if ($task) {
-            $projectRoot = dirname(__DIR__) . '/';
-            $runTaskScript = $projectRoot . 'tools/run_task.php';
-            $command = PHP_BINARY . ' ' . escapeshellarg($runTaskScript) . ' ' . escapeshellarg($taskKey);
-
-            // Fire in background via run_task.php which updates the DB after completion
-            if (PHP_OS_FAMILY === 'Windows') {
-                $bgCommand = "start /B $command > NUL 2>&1";
-            } else {
-                $bgCommand = "$command > /dev/null 2>&1 &";
-            }
-            exec($bgCommand);
-
-            $message = "Started: {$task['label']}. Refresh this page to see results.";
-            $messageType = 'info';
+            launchTrustedScheduledTaskInBackground($taskKey);
+            redirectWithFlash($base . '/settings/scheduler.php', "Started: {$task['label']}. Refresh this page to see results.", 'info');
         }
     } elseif ($action === 'update' && $taskKey) {
         $schedule = trim($_POST['schedule'] ?? '');
 
         if (!$schedule) {
-            $message = 'Schedule is required.';
-            $messageType = 'danger';
+            redirectWithFlash($base . '/settings/scheduler.php', 'Schedule is required.', 'danger');
         } elseif (!preg_match('/^[0-9*\/,\- ]+$/', $schedule) || count(preg_split('/\s+/', $schedule)) !== 5) {
-            $message = 'Invalid cron expression.';
-            $messageType = 'danger';
+            redirectWithFlash($base . '/settings/scheduler.php', 'Invalid cron expression.', 'danger');
         } else {
             $db->prepare("UPDATE scheduled_tasks SET schedule = ? WHERE key = ?")
                 ->execute([$schedule, $taskKey]);
-            $message = "Updated schedule for '{$taskDefinition['label']}'.";
-            $messageType = 'success';
+            redirectWithFlash($base . '/settings/scheduler.php', "Updated schedule for '{$taskDefinition['label']}'.", 'success');
         }
     }
-
-    header("Location: {$base}/settings/scheduler.php" . ($message ? '?msg=' . urlencode($message) . '&mt=' . $messageType : ''));
-    exit;
 }
 
 // Flash messages
-if (isset($_GET['msg'])) {
-    $message = $_GET['msg'];
-    $messageType = $_GET['mt'] ?? 'success';
+$flash = getFlash();
+if ($flash) {
+    $message = $flash['message'];
+    $messageType = $flash['type'];
 }
 
 // Load tasks
@@ -165,6 +146,9 @@ include __DIR__ . '/../includes/header.php';
                     </li>
                     <li class="nav-item">
                         <a class="nav-link active" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/backup-status.php">Backup Status</a>
                     </li>
                 </ul>
                 <hr>
