@@ -13,7 +13,7 @@ $flash = getFlash();
 $message = $flash['message'] ?? '';
 $messageType = $flash['type'] ?? 'info';
 
-// Group by term
+// Group by term, then within each term identify series
 $byTerm = [];
 foreach ($assignments as $a) {
     $byTerm[$a['term_name']][] = $a;
@@ -67,8 +67,110 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             <?php else : ?>
-                <?php foreach ($byTerm as $termName => $termAssignments) : ?>
+                <?php foreach ($byTerm as $termName => $termAssignments) :
+                    // Group into series and standalone
+                    $series = [];
+                    $standalone = [];
+                    foreach ($termAssignments as $a) {
+                        if (!empty($a['series_id'])) {
+                            $series[$a['series_id']][] = $a;
+                        } else {
+                            $standalone[] = $a;
+                        }
+                    }
+                    ?>
                 <h4 class="mb-3"><?= htmlspecialchars($termName) ?></h4>
+
+                    <?php foreach ($series as $seriesId => $seriesAssignments) :
+                        $first = $seriesAssignments[0];
+                        $pendingCount = count(array_filter($seriesAssignments, fn ($a) => $a['status'] === 'pending'));
+                        $confirmedCount = count(array_filter($seriesAssignments, fn ($a) => $a['status'] === 'confirmed'));
+                        $total = count($seriesAssignments);
+                        ?>
+                <div class="card bg-body-tertiary-subtle mb-3">
+                    <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong><?= htmlspecialchars($first['CourseShort'] ?: $first['CourseName']) ?></strong>
+                            <span class="text-body-secondary small ms-2">
+                                Series &middot; <?= $total ?> classes &middot;
+                                <?= htmlspecialchars($first['start_time']) ?>&ndash;<?= htmlspecialchars($first['end_time']) ?>
+                            </span>
+                        </div>
+                        <div class="d-flex gap-1">
+                            <?php if ($pendingCount > 0 || $confirmedCount < $total) : ?>
+                            <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="series_id" value="<?= htmlspecialchars($seriesId) ?>">
+                                <input type="hidden" name="status" value="confirmed">
+                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                    Confirm All <?= $total ?>
+                                </button>
+                            </form>
+                            <?php endif; ?>
+                            <?php if ($confirmedCount > 0 || $pendingCount > 0) : ?>
+                            <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="series_id" value="<?= htmlspecialchars($seriesId) ?>">
+                                <input type="hidden" name="status" value="declined">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Decline All</button>
+                            </form>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-sm mb-0 align-middle">
+                                <tbody>
+                                    <?php foreach ($seriesAssignments as $a) :
+                                        $badge = $statusBadge[$a['status']] ?? 'secondary';
+                                        ?>
+                                    <tr>
+                                        <td class="ps-3"><?= date('D M j', strtotime($a['start_date'])) ?></td>
+                                        <td>
+                                            <span class="badge bg-<?= $badge ?>-subtle text-<?= $badge ?>-emphasis">
+                                                <?= htmlspecialchars(ucfirst($a['status'])) ?>
+                                            </span>
+                                        </td>
+                                        <td class="text-end pe-3">
+                                            <?php if ($a['status'] === 'pending') : ?>
+                                            <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="assignment_id" value="<?= (int)$a['id'] ?>">
+                                                <input type="hidden" name="status" value="confirmed">
+                                                <button type="submit" class="btn btn-sm btn-outline-success py-0 px-1">Confirm</button>
+                                            </form>
+                                            <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="assignment_id" value="<?= (int)$a['id'] ?>">
+                                                <input type="hidden" name="status" value="declined">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1">Decline</button>
+                                            </form>
+                                            <?php elseif ($a['status'] === 'confirmed') : ?>
+                                            <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="assignment_id" value="<?= (int)$a['id'] ?>">
+                                                <input type="hidden" name="status" value="declined">
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-1">Withdraw</button>
+                                            </form>
+                                            <?php elseif ($a['status'] === 'declined') : ?>
+                                            <form method="post" action="<?= $base ?>/scheduling/respond.php" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="assignment_id" value="<?= (int)$a['id'] ?>">
+                                                <input type="hidden" name="status" value="confirmed">
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-1">Re-confirm</button>
+                                            </form>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                    <?php endforeach; ?>
+
+                    <?php if ($standalone) : ?>
                 <div class="card bg-body-tertiary-subtle mb-4">
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -84,12 +186,11 @@ include __DIR__ . '/../includes/header.php';
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($termAssignments as $a) :
+                                    <?php foreach ($standalone as $a) :
                                         $badge = $statusBadge[$a['status']] ?? 'secondary';
-                                        $dateFormatted = date('D M j', strtotime($a['start_date']));
                                         ?>
                                     <tr>
-                                        <td><?= htmlspecialchars($dateFormatted) ?></td>
+                                        <td><?= date('D M j', strtotime($a['start_date'])) ?></td>
                                         <td>
                                             <strong><?= htmlspecialchars($a['CourseShort'] ?: $a['CourseName']) ?></strong>
                                             <?php if ($a['platform']) : ?>
@@ -140,6 +241,8 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                 </div>
+                    <?php endif; ?>
+
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>

@@ -632,12 +632,49 @@ function respondToAssignment(PDO $db, int $assignmentId, string $status, string 
 }
 
 /**
+ * Respond to all of a user's assignments in a series at once.
+ *
+ * @return array{message: string, type: string, count: int}
+ */
+function respondToSeriesAssignments(
+    PDO $db,
+    string $seriesId,
+    string $status,
+    string $idir
+): array {
+    if (!in_array($status, ['confirmed', 'declined'], true)) {
+        return ['message' => 'Invalid response.', 'type' => 'danger', 'count' => 0];
+    }
+
+    $stmt = $db->prepare(
+        "UPDATE scheduling_assignments SET status = ?,"
+        . " responded_at = datetime('now', 'localtime')"
+        . " WHERE IDIR = ? AND scheduling_class_id IN"
+        . " (SELECT id FROM scheduling_classes WHERE series_id = ?)"
+    );
+    $stmt->execute([$status, $idir, $seriesId]);
+    $count = $stmt->rowCount();
+
+    if ($count === 0) {
+        return ['message' => 'No assignments found in this series.', 'type' => 'warning', 'count' => 0];
+    }
+
+    $label = $status === 'confirmed' ? 'Confirmed' : 'Declined';
+    $noun = $count === 1 ? 'class' : 'classes';
+    return [
+        'message' => "$label $count $noun in series.",
+        'type' => $status === 'confirmed' ? 'success' : 'warning',
+        'count' => $count,
+    ];
+}
+
+/**
  * Get all assignments for a person across open/finalized terms.
  */
 function getMyAssignments(PDO $db, string $idir): array
 {
     $stmt = $db->prepare(
-        "SELECT sa.*, sc.start_date, sc.start_time, sc.end_time, sc.platform,"
+        "SELECT sa.*, sc.start_date, sc.start_time, sc.end_time, sc.platform, sc.series_id,"
         . " c.CourseName, c.CourseShort, t.name AS term_name, t.id AS term_id, t.status AS term_status"
         . " FROM scheduling_assignments sa"
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
