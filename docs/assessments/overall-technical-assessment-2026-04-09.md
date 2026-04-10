@@ -369,3 +369,49 @@ If the goal is to remain low-maintenance while becoming exemplary, the next phas
 - tighter internal architectural rules
 
 The app should remain dependency-light and operationally boring. It should simply become more deliberate internally.
+
+## Addendum: Recalibration After Independent Review
+
+After comparing this assessment against an independent review in [independent-technical-assessment-2026-04-09.md](/Users/ahaggett/LSApp/lsapp5000/docs/assessments/independent-technical-assessment-2026-04-09.md), I would adjust the emphasis in a few places.
+
+### What I Would Reframe
+
+#### 1. The architectural pressure is real, but not urgent in the sense of crisis
+
+The original assessment correctly identifies internal sprawl, repeated request-handling patterns, and oversized entrypoint files as the main structural risk. However, the codebase is still readable, internally coherent, and safer than many systems of similar size. The current state is better described as **growth pressure** than architectural emergency.
+
+#### 2. The security and operational posture deserves even more credit
+
+The app's security baseline is stronger than I gave it credit for in the original draft. The combination of prepared statements, CSRF protection, session hardening, careful file-upload validation, rate-limited token auth, audit logging, and broad automated verification makes this a materially stronger codebase than many framework-based internal apps.
+
+#### 3. The next changes should be narrower and more tactical
+
+The original recommendations leaned toward broader structural formalization. That direction is still valid in the long term, but the immediate highest-value work is more specific:
+
+- standardize POST/action/flash/htmx handling
+- extract business logic from the thickest entrypoint files into callable service functions
+- add reusable validation helpers
+- expand permission-boundary and cross-module workflow tests
+
+These changes would reduce maintenance cost without introducing unnecessary architectural churn.
+
+### What I Still Believe
+
+The core thesis of the original assessment still stands:
+
+- the low-dependency, low-intervention philosophy is sound
+- the app is operationally strong
+- the biggest long-term risk is internal architectural sprawl rather than external technology choices
+- the app should become more deliberate internally without abandoning its current deployment and dependency model
+
+### Revised Practical Guidance
+
+If I were rewriting the recommendations section more narrowly after the independent review, I would prioritize the following in order:
+
+1. Extract repeated POST/flash/redirect/htmx scaffolding into shared helpers or patterns.
+2. Move business rules out of the thickest page/controller files and into reusable service functions.
+3. Introduce reusable validation helpers for common form patterns.
+4. Add more integration tests around authorization boundaries and cross-module workflows.
+5. Reassess broader structural cleanup only after those changes are in place.
+
+In short: the original diagnosis was directionally correct, but the remedy should start with targeted consolidation rather than broader architectural formalization.
