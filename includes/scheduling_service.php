@@ -329,7 +329,7 @@ function generateRecurrenceDates(
                 4 => 'fourth',
                 default => 'last',
             };
-            $current = strtotime("$ordinal $monthlyDayName of $year-" . str_pad($month, 2, '0', STR_PAD_LEFT));
+            $current = strtotime("$ordinal $monthlyDayName of $year-" . str_pad((string)$month, 2, '0', STR_PAD_LEFT));
             if ($current === false) {
                 break;
             }
