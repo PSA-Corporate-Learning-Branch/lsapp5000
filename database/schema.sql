@@ -2728,6 +2728,7 @@ CREATE TABLE IF NOT EXISTS scheduling_classes (
     min_enroll INTEGER,
     max_enroll INTEGER,
     notes TEXT,
+    series_id TEXT,
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
@@ -2735,6 +2736,7 @@ CREATE TABLE IF NOT EXISTS scheduling_classes (
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
 );
 CREATE INDEX IF NOT EXISTS idx_scheduling_classes_term ON scheduling_classes(term_id);
+CREATE INDEX IF NOT EXISTS idx_scheduling_classes_series ON scheduling_classes(series_id);
 CREATE INDEX IF NOT EXISTS idx_scheduling_classes_date ON scheduling_classes(start_date);
 
 CREATE TABLE IF NOT EXISTS scheduling_assignments (
@@ -2782,7 +2784,8 @@ CREATE TRIGGER audit_scheduling_classes_ins AFTER INSERT ON scheduling_classes B
     VALUES ('scheduling_classes.inserted', 'scheduling_classes', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'term_id', NEW.term_id, 'CourseID', NEW.CourseID,
             'start_date', NEW.start_date, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
-            'time_slot', NEW.time_slot, 'platform', NEW.platform, 'created_by', NEW.created_by));
+            'time_slot', NEW.time_slot, 'platform', NEW.platform,
+            'series_id', NEW.series_id, 'created_by', NEW.created_by));
 END;
 CREATE TRIGGER audit_scheduling_classes_upd AFTER UPDATE ON scheduling_classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -2793,19 +2796,19 @@ CREATE TRIGGER audit_scheduling_classes_upd AFTER UPDATE ON scheduling_classes B
                 'time_slot', OLD.time_slot, 'delivery_method', OLD.delivery_method,
                 'dedicated', OLD.dedicated, 'venue_city', OLD.venue_city,
                 'platform', OLD.platform, 'min_enroll', OLD.min_enroll, 'max_enroll', OLD.max_enroll,
-                'notes', OLD.notes),
+                'series_id', OLD.series_id, 'notes', OLD.notes),
             json_object('id', NEW.id, 'term_id', NEW.term_id, 'CourseID', NEW.CourseID,
                 'start_date', NEW.start_date, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
                 'time_slot', NEW.time_slot, 'delivery_method', NEW.delivery_method,
                 'dedicated', NEW.dedicated, 'venue_city', NEW.venue_city,
                 'platform', NEW.platform, 'min_enroll', NEW.min_enroll, 'max_enroll', NEW.max_enroll,
-                'notes', NEW.notes)));
+                'series_id', NEW.series_id, 'notes', NEW.notes)));
 END;
 CREATE TRIGGER audit_scheduling_classes_del AFTER DELETE ON scheduling_classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('scheduling_classes.deleted', 'scheduling_classes', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'term_id', OLD.term_id, 'CourseID', OLD.CourseID,
-            'start_date', OLD.start_date, 'time_slot', OLD.time_slot));
+            'start_date', OLD.start_date, 'time_slot', OLD.time_slot, 'series_id', OLD.series_id));
 END;
 
 -- Audit triggers: scheduling_assignments

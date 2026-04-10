@@ -267,6 +267,127 @@ class SchedulingServiceTest extends TestCase
         $this->assertSame(4, (int)$count);
     }
 
+    public function testRecurringClassesShareSeriesId(): void
+    {
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE001',
+            'start_date' => '2026-06-01',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 3,
+        ], 'weekly', '2026-06-30', 'TEST002');
+
+        $this->assertSame('success', $result['type']);
+        $this->assertGreaterThan(1, $result['count']);
+
+        // All should have the same series_id
+        $stmt = $this->db->prepare("SELECT DISTINCT series_id FROM scheduling_classes WHERE id IN ("
+            . implode(',', $result['ids']) . ")");
+        $stmt->execute();
+        $seriesIds = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertCount(1, $seriesIds);
+        $this->assertStringStartsWith('SER-', $seriesIds[0]);
+    }
+
+    public function testShiftSeriesForward(): void
+    {
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE001',
+            'start_date' => '2026-05-04',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 3,
+        ], 'weekly', '2026-05-25', 'TEST002');
+
+        $seriesId = $this->db->prepare("SELECT series_id FROM scheduling_classes WHERE id = ?");
+        $seriesId->execute([$result['ids'][0]]);
+        $seriesId = $seriesId->fetchColumn();
+
+        // Shift Mon→Tue (+1 day)
+        $shiftResult = shiftSeries($this->db, $seriesId, 1);
+        $this->assertSame('success', $shiftResult['type']);
+        $this->assertSame(4, $shiftResult['count']);
+
+        // First date should now be Tuesday May 5
+        $classes = getSeriesClasses($this->db, $seriesId);
+        $this->assertSame('2026-05-05', $classes[0]['start_date']);
+        // All should be Tuesdays (dow=2)
+        foreach ($classes as $cls) {
+            $this->assertSame(2, (int)date('N', strtotime($cls['start_date'])));
+        }
+    }
+
+    public function testShiftSeriesSkipsWeekend(): void
+    {
+        // Create a Friday series
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE001',
+            'start_date' => '2026-05-08',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 3,
+        ], 'weekly', '2026-05-22', 'TEST002');
+
+        $seriesId = $this->db->prepare("SELECT series_id FROM scheduling_classes WHERE id = ?");
+        $seriesId->execute([$result['ids'][0]]);
+        $seriesId = $seriesId->fetchColumn();
+
+        // Shift +1 day (Fri→lands on Sat→auto-adjusts to Mon)
+        shiftSeries($this->db, $seriesId, 1);
+
+        $classes = getSeriesClasses($this->db, $seriesId);
+        foreach ($classes as $cls) {
+            $dow = (int)date('N', strtotime($cls['start_date']));
+            $this->assertLessThanOrEqual(5, $dow, "Date {$cls['start_date']} is a weekend");
+        }
+    }
+
+    public function testDeleteSeries(): void
+    {
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE001',
+            'start_date' => '2026-07-06',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 3,
+        ], 'weekly', '2026-07-27', 'TEST002');
+
+        $seriesId = $this->db->prepare("SELECT series_id FROM scheduling_classes WHERE id = ?");
+        $seriesId->execute([$result['ids'][0]]);
+        $seriesId = $seriesId->fetchColumn();
+
+        $deleteResult = deleteSeries($this->db, $seriesId);
+        $this->assertSame('success', $deleteResult['type']);
+        $this->assertSame(4, $deleteResult['count']);
+
+        $remaining = getSeriesClasses($this->db, $seriesId);
+        $this->assertEmpty($remaining);
+    }
+
+    public function testUpdateSeriesTimes(): void
+    {
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE001',
+            'start_date' => '2026-06-01',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 4,
+        ], 'weekly', '2026-06-22', 'TEST002');
+
+        $seriesId = $this->db->prepare("SELECT series_id FROM scheduling_classes WHERE id = ?");
+        $seriesId->execute([$result['ids'][0]]);
+        $seriesId = $seriesId->fetchColumn();
+
+        $timeResult = updateSeriesTimes($this->db, $seriesId, '13:00', '16:30');
+        $this->assertSame('success', $timeResult['type']);
+
+        $classes = getSeriesClasses($this->db, $seriesId);
+        foreach ($classes as $cls) {
+            $this->assertSame('13:00', $cls['start_time']);
+            $this->assertSame('16:30', $cls['end_time']);
+        }
+    }
+
     public function testAddRecurringNoneCreatesSingle(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [

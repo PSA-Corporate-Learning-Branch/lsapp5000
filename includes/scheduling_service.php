@@ -304,12 +304,15 @@ function addRecurringSchedulingClasses(
         return ['message' => 'No valid dates in term range.', 'type' => 'warning', 'count' => 0, 'ids' => []];
     }
 
+    $seriesId = 'SER-' . date('YmdHis') . '-' . bin2hex(random_bytes(4));
+
     $ids = [];
     $db->beginTransaction();
     try {
         foreach ($dates as $date) {
             $classData = $data;
             $classData['start_date'] = $date;
+            $classData['series_id'] = $seriesId;
             $result = addSchedulingClass($db, $termId, $classData, $userId);
             if ($result['type'] !== 'success') {
                 $db->rollBack();
@@ -361,8 +364,8 @@ function addSchedulingClass(PDO $db, int $termId, array $data, string $userId): 
         "INSERT INTO scheduling_classes"
         . " (term_id, CourseID, start_date, start_time, end_time, time_slot,"
         . "  delivery_method, dedicated, venue_city, webinar_link, platform,"
-        . "  min_enroll, max_enroll, notes, created_by)"
-        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        . "  min_enroll, max_enroll, notes, series_id, created_by)"
+        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     $stmt->execute([
         $termId,
@@ -379,6 +382,7 @@ function addSchedulingClass(PDO $db, int $termId, array $data, string $userId): 
         $data['min_enroll'] ?? null,
         $data['max_enroll'] ?? null,
         sanitizeText($data['notes'] ?? ''),
+        $data['series_id'] ?? null,
         $userId,
     ]);
     return [
@@ -421,6 +425,107 @@ function deleteSchedulingClass(PDO $db, int $classId): array
 {
     $db->prepare("DELETE FROM scheduling_classes WHERE id = ?")->execute([$classId]);
     return ['message' => 'Class removed from schedule.', 'type' => 'success'];
+}
+
+// ── Series Operations ────────────────────────────────────────────────────
+
+/**
+ * Get all classes in a series.
+ */
+function getSeriesClasses(PDO $db, string $seriesId): array
+{
+    $stmt = $db->prepare(
+        "SELECT sc.*, c.CourseName, c.CourseShort"
+        . " FROM scheduling_classes sc"
+        . " JOIN courses c ON sc.CourseID = c.CourseID"
+        . " WHERE sc.series_id = ?"
+        . " ORDER BY sc.start_date"
+    );
+    $stmt->execute([$seriesId]);
+    return $stmt->fetchAll();
+}
+
+/**
+ * Shift all classes in a series by a number of days.
+ * Skips weekends: if a shifted date lands on Sat/Sun, moves to the next Monday.
+ *
+ * @return array{message: string, type: string, count: int}
+ */
+function shiftSeries(PDO $db, string $seriesId, int $dayOffset): array
+{
+    if ($dayOffset === 0) {
+        return ['message' => 'No shift applied.', 'type' => 'info', 'count' => 0];
+    }
+
+    $classes = getSeriesClasses($db, $seriesId);
+    if (empty($classes)) {
+        return ['message' => 'Series not found.', 'type' => 'danger', 'count' => 0];
+    }
+
+    $sign = $dayOffset > 0 ? '+' : '';
+    $db->beginTransaction();
+    try {
+        $stmt = $db->prepare(
+            "UPDATE scheduling_classes SET start_date = ?,"
+            . " updated_at = datetime('now', 'localtime') WHERE id = ?"
+        );
+        $count = 0;
+        foreach ($classes as $cls) {
+            $newTs = strtotime("{$sign}{$dayOffset} days", strtotime($cls['start_date']));
+            // Skip to Monday if landed on weekend
+            $dow = (int)date('N', $newTs);
+            if ($dow === 6) {
+                $newTs = strtotime('+2 days', $newTs);
+            } elseif ($dow === 7) {
+                $newTs = strtotime('+1 day', $newTs);
+            }
+            $stmt->execute([date('Y-m-d', $newTs), $cls['id']]);
+            $count++;
+        }
+        $db->commit();
+    } catch (\Throwable $e) {
+        $db->rollBack();
+        return ['message' => 'Shift failed: ' . $e->getMessage(), 'type' => 'danger', 'count' => 0];
+    }
+
+    $direction = $dayOffset > 0 ? 'forward' : 'back';
+    $absDays = abs($dayOffset);
+    $noun = $absDays === 1 ? 'day' : 'days';
+    return [
+        'message' => "Shifted $count classes $direction by $absDays $noun.",
+        'type' => 'success',
+        'count' => $count,
+    ];
+}
+
+/**
+ * Update times for all classes in a series.
+ *
+ * @return array{message: string, type: string, count: int}
+ */
+function updateSeriesTimes(PDO $db, string $seriesId, string $startTime, string $endTime): array
+{
+    $stmt = $db->prepare(
+        "UPDATE scheduling_classes SET start_time = ?, end_time = ?,"
+        . " updated_at = datetime('now', 'localtime') WHERE series_id = ?"
+    );
+    $stmt->execute([$startTime, $endTime, $seriesId]);
+    $count = $stmt->rowCount();
+    return ['message' => "Updated times for $count classes.", 'type' => 'success', 'count' => $count];
+}
+
+/**
+ * Delete all classes in a series (cascades assignments).
+ *
+ * @return array{message: string, type: string, count: int}
+ */
+function deleteSeries(PDO $db, string $seriesId): array
+{
+    $stmt = $db->prepare("DELETE FROM scheduling_classes WHERE series_id = ?");
+    $stmt->execute([$seriesId]);
+    $count = $stmt->rowCount();
+    $noun = $count === 1 ? 'class' : 'classes';
+    return ['message' => "Deleted series ($count $noun removed).", 'type' => 'success', 'count' => $count];
 }
 
 /**

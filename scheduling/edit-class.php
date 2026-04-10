@@ -165,6 +165,18 @@ include __DIR__ . '/../includes/header.php';
                         &middot; <?= htmlspecialchars($cls['course_delivery_method']) ?>
                     <?php endif; ?>
                 </p>
+                <?php if (!empty($cls['series_id'])) :
+                    $seriesCount = $db->prepare("SELECT COUNT(*) FROM scheduling_classes WHERE series_id = ?");
+                    $seriesCount->execute([$cls['series_id']]);
+                    $seriesTotal = (int)$seriesCount->fetchColumn();
+                    ?>
+                <div class="mt-2">
+                    <a href="<?= $base ?>/scheduling/edit-series.php?series=<?= urlencode($cls['series_id']) ?>"
+                       class="badge bg-info-subtle text-info-emphasis text-decoration-none">
+                        Part of a series (<?= $seriesTotal ?> classes) &mdash; Edit Series
+                    </a>
+                </div>
+                <?php endif; ?>
             </div>
 
             <!-- Day slot context -->
