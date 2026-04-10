@@ -592,7 +592,9 @@ function assignFacilitatorToSeries(
     string $seriesId,
     string $idir,
     string $role,
-    string $assignedBy
+    string $assignedBy,
+    ?string $techType = null,
+    ?float $techHours = null
 ): array {
     $idir = trim($idir);
     if (!$idir) {
@@ -606,7 +608,7 @@ function assignFacilitatorToSeries(
 
     $added = 0;
     foreach ($classes as $cls) {
-        $result = assignFacilitator($db, (int)$cls['id'], $idir, $role, $assignedBy);
+        $result = assignFacilitator($db, (int)$cls['id'], $idir, $role, $assignedBy, $techType, $techHours);
         if ($result['type'] === 'success') {
             $added++;
         }
@@ -700,7 +702,9 @@ function assignFacilitator(
     int $classId,
     string $idir,
     string $role,
-    string $assignedBy
+    string $assignedBy,
+    ?string $techType = null,
+    ?float $techHours = null
 ): array {
     $idir = trim($idir);
     if (!$idir) {
@@ -710,12 +714,19 @@ function assignFacilitator(
         return ['message' => 'Invalid role.', 'type' => 'danger'];
     }
 
+    // Only store tech fields for tech role
+    if ($role !== 'tech') {
+        $techType = null;
+        $techHours = null;
+    }
+
     try {
         $stmt = $db->prepare(
-            "INSERT INTO scheduling_assignments (scheduling_class_id, IDIR, role, assigned_by)"
-            . " VALUES (?, ?, ?, ?)"
+            "INSERT INTO scheduling_assignments"
+            . " (scheduling_class_id, IDIR, role, tech_type, tech_hours, assigned_by)"
+            . " VALUES (?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$classId, $idir, $role, $assignedBy]);
+        $stmt->execute([$classId, $idir, $role, $techType, $techHours, $assignedBy]);
         return ['message' => 'Facilitator assigned.', 'type' => 'success'];
     } catch (\PDOException $e) {
         if (str_contains($e->getMessage(), 'UNIQUE constraint')) {
@@ -844,4 +855,26 @@ function getTermAssignmentSummary(PDO $db, int $termId): array
         $result['total'] += (int)$row['cnt'];
     }
     return $result;
+}
+
+/**
+ * Get tech workload summary for a term — hours per tech person.
+ *
+ * @return array<int, array{IDIR: string, person_name: string, total_hours: float, class_count: int}>
+ */
+function getTermTechSummary(PDO $db, int $termId): array
+{
+    $stmt = $db->prepare(
+        "SELECT sa.IDIR, p.Name AS person_name,"
+        . " COALESCE(SUM(sa.tech_hours), 0) AS total_hours,"
+        . " COUNT(*) AS class_count"
+        . " FROM scheduling_assignments sa"
+        . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
+        . " JOIN people p ON sa.IDIR = p.IDIR"
+        . " WHERE sc.term_id = ? AND sa.role = 'tech'"
+        . " GROUP BY sa.IDIR"
+        . " ORDER BY total_hours DESC, p.Name"
+    );
+    $stmt->execute([$termId]);
+    return $stmt->fetchAll();
 }

@@ -56,8 +56,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isReadOnly) {
         case 'add_facilitator':
             $idir = trim($_POST['facilitator_idir'] ?? '');
             $role = $_POST['facilitator_role'] ?? 'facilitator';
+            $techType = $_POST['tech_type'] ?? null;
+            $techHours = ($_POST['tech_hours'] ?? '') !== '' ? (float)$_POST['tech_hours'] : null;
             if ($idir) {
-                $result = assignFacilitatorToSeries($db, $seriesId, $idir, $role, getAuthenticatedUser());
+                $result = assignFacilitatorToSeries(
+                    $db,
+                    $seriesId,
+                    $idir,
+                    $role,
+                    getAuthenticatedUser(),
+                    $techType ?: null,
+                    $techHours
+                );
                 redirectWithFlash(
                     $base . '/scheduling/edit-series.php?series=' . urlencode($seriesId),
                     $result['message'],
@@ -251,6 +261,13 @@ include __DIR__ . '/../includes/header.php';
                             <option value="tech">Tech</option>
                             <option value="onboard">Onboard</option>
                         </select>
+                        <select name="tech_type" class="form-select form-select-sm" style="width: auto;" aria-label="Tech type">
+                            <option value="">Tech type</option>
+                            <option value="full">Full</option>
+                            <option value="start">Start only</option>
+                        </select>
+                        <input type="number" name="tech_hours" class="form-control form-control-sm"
+                               style="width: 5rem;" placeholder="Hours" step="0.25" min="0" aria-label="Tech hours">
                         <button type="submit" class="btn btn-sm btn-secondary">Add to All</button>
                     </form>
                     <?php endif; ?>

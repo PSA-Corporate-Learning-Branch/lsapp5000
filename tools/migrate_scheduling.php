@@ -95,6 +95,8 @@ CREATE TABLE IF NOT EXISTS scheduling_assignments (
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'confirmed', 'declined')),
     responded_at TEXT,
     response_note TEXT,
+    tech_type TEXT CHECK(tech_type IS NULL OR tech_type IN ('full', 'start')),
+    tech_hours REAL,
     assigned_by TEXT NOT NULL,
     assigned_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     UNIQUE(scheduling_class_id, IDIR, role),
@@ -102,6 +104,18 @@ CREATE TABLE IF NOT EXISTS scheduling_assignments (
     FOREIGN KEY (IDIR) REFERENCES people(IDIR)
 )
 ");
+
+// Add tech columns if table existed before this migration version
+foreach (['tech_type', 'tech_hours'] as $col) {
+    try {
+        $db->exec("ALTER TABLE scheduling_assignments ADD COLUMN $col " . ($col === 'tech_hours' ? 'REAL' : 'TEXT'));
+        echo "Added $col column.\n";
+    } catch (PDOException $e) {
+        if (!str_contains($e->getMessage(), 'duplicate column')) {
+            throw $e;
+        }
+    }
+}
 
 // Add series_id column if table existed before this migration version
 try {

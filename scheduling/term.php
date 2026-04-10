@@ -87,6 +87,7 @@ if ($classIds) {
 }
 
 $summary = getTermAssignmentSummary($db, $termId);
+$techSummary = getTermTechSummary($db, $termId);
 
 $statusBadge = [
     'draft' => 'secondary',
@@ -145,6 +146,36 @@ if (!$isHtmxRequest) : ?>
                         <span class="badge bg-danger-subtle text-danger-emphasis"><?= $summary['declined'] ?> declined</span>
                         <?php endif; ?>
                     </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <?php if ($techSummary) : ?>
+            <div class="card bg-body-secondary-subtle mb-3">
+                <div class="card-body py-2">
+                    <h6 class="mb-2">Tech Workload</h6>
+                    <table class="table table-sm table-borderless mb-0 small">
+                        <tbody>
+                        <?php
+                        $totalTechHours = 0;
+                        foreach ($techSummary as $ts) :
+                            $totalTechHours += (float)$ts['total_hours'];
+                            ?>
+                        <tr>
+                            <td><?= htmlspecialchars($ts['person_name']) ?></td>
+                            <td class="text-end"><?= number_format((float)$ts['total_hours'], 1) ?>h</td>
+                            <td class="text-end text-body-secondary"><?= (int)$ts['class_count'] ?> cls</td>
+                        </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                        <tfoot>
+                            <tr class="border-top">
+                                <td class="fw-semibold">Total</td>
+                                <td class="text-end fw-semibold"><?= number_format($totalTechHours, 1) ?>h</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
                 </div>
             </div>
             <?php endif; ?>

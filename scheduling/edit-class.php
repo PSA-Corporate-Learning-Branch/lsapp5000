@@ -87,8 +87,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isReadOnly) {
     if ($action === 'add_facilitator') {
         $idir = trim($_POST['facilitator_idir'] ?? '');
         $role = $_POST['facilitator_role'] ?? 'facilitator';
+        $techType = $_POST['tech_type'] ?? null;
+        $techHours = ($_POST['tech_hours'] ?? '') !== '' ? (float)$_POST['tech_hours'] : null;
         if ($idir) {
-            assignFacilitator($db, $classId, $idir, $role, getAuthenticatedUser());
+            assignFacilitator($db, $classId, $idir, $role, getAuthenticatedUser(), $techType ?: null, $techHours);
         }
         header("Location: $base/scheduling/edit-class.php?id=$classId");
         exit;
@@ -239,7 +241,15 @@ include __DIR__ . '/../includes/header.php';
     ?>
                         <tr>
                             <td><?= htmlspecialchars($a['person_name']) ?></td>
-                            <td><?= htmlspecialchars($a['role']) ?></td>
+                            <td>
+                                <?= htmlspecialchars(ucfirst($a['role'])) ?>
+                                <?php if ($a['role'] === 'tech' && !empty($a['tech_type'])) : ?>
+                                    <small class="text-body-secondary">(<?= htmlspecialchars($a['tech_type']) ?>)</small>
+                                <?php endif; ?>
+                                <?php if ($a['role'] === 'tech' && $a['tech_hours']) : ?>
+                                    <small class="text-body-secondary"><?= number_format((float)$a['tech_hours'], 1) ?>h</small>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <span class="badge bg-<?= $aBadge ?>-subtle text-<?= $aBadge ?>-emphasis">
                                     <?= htmlspecialchars(ucfirst($a['status'])) ?>
@@ -291,6 +301,13 @@ include __DIR__ . '/../includes/header.php';
                             <option value="tech">Tech</option>
                             <option value="onboard">Onboard</option>
                         </select>
+                        <select name="tech_type" class="form-select form-select-sm" style="width: auto;" aria-label="Tech type">
+                            <option value="">Tech type</option>
+                            <option value="full">Full</option>
+                            <option value="start">Start only</option>
+                        </select>
+                        <input type="number" name="tech_hours" class="form-control form-control-sm"
+                               style="width: 5rem;" placeholder="Hours" step="0.25" min="0" aria-label="Tech hours">
                         <button type="submit" class="btn btn-sm btn-secondary">Add</button>
                     </form>
                     <?php endif; ?>

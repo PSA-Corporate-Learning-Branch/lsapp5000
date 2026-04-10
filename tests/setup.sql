@@ -2563,6 +2563,8 @@ CREATE TABLE IF NOT EXISTS scheduling_assignments (
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'confirmed', 'declined')),
     responded_at TEXT,
     response_note TEXT,
+    tech_type TEXT CHECK(tech_type IS NULL OR tech_type IN ('full', 'start')),
+    tech_hours REAL,
     assigned_by TEXT NOT NULL,
     assigned_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     UNIQUE(scheduling_class_id, IDIR, role),
@@ -2632,20 +2634,24 @@ CREATE TRIGGER audit_scheduling_assign_ins AFTER INSERT ON scheduling_assignment
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('scheduling_assignments.inserted', 'scheduling_assignments', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'scheduling_class_id', NEW.scheduling_class_id,
-            'IDIR', NEW.IDIR, 'role', NEW.role, 'status', NEW.status, 'assigned_by', NEW.assigned_by));
+            'IDIR', NEW.IDIR, 'role', NEW.role, 'status', NEW.status,
+            'tech_type', NEW.tech_type, 'tech_hours', NEW.tech_hours, 'assigned_by', NEW.assigned_by));
 END;
 CREATE TRIGGER audit_scheduling_assign_upd AFTER UPDATE ON scheduling_assignments BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('scheduling_assignments.updated', 'scheduling_assignments', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
             json_object('id', OLD.id, 'scheduling_class_id', OLD.scheduling_class_id,
-                'IDIR', OLD.IDIR, 'role', OLD.role, 'status', OLD.status, 'response_note', OLD.response_note),
+                'IDIR', OLD.IDIR, 'role', OLD.role, 'status', OLD.status, 'response_note', OLD.response_note,
+                'tech_type', OLD.tech_type, 'tech_hours', OLD.tech_hours),
             json_object('id', NEW.id, 'scheduling_class_id', NEW.scheduling_class_id,
-                'IDIR', NEW.IDIR, 'role', NEW.role, 'status', NEW.status, 'response_note', NEW.response_note)));
+                'IDIR', NEW.IDIR, 'role', NEW.role, 'status', NEW.status, 'response_note', NEW.response_note,
+                'tech_type', NEW.tech_type, 'tech_hours', NEW.tech_hours)));
 END;
 CREATE TRIGGER audit_scheduling_assign_del AFTER DELETE ON scheduling_assignments BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('scheduling_assignments.deleted', 'scheduling_assignments', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'scheduling_class_id', OLD.scheduling_class_id,
-            'IDIR', OLD.IDIR, 'role', OLD.role, 'status', OLD.status));
+            'IDIR', OLD.IDIR, 'role', OLD.role, 'status', OLD.status,
+            'tech_type', OLD.tech_type, 'tech_hours', OLD.tech_hours));
 END;
