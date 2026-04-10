@@ -317,6 +317,63 @@ class SchedulingServiceTest extends TestCase
         }
     }
 
+    public function testShiftSeriesResetsConfirmations(): void
+    {
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE001',
+            'start_date' => '2026-06-01',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 3,
+        ], 'weekly', '2026-06-22', 'TEST002');
+
+        $sid = $this->db->prepare("SELECT series_id FROM scheduling_classes WHERE id = ?");
+        $sid->execute([$result['ids'][0]]);
+        $sid = $sid->fetchColumn();
+
+        // Assign and confirm a facilitator
+        assignFacilitator($this->db, $result['ids'][0], 'TEST001', 'facilitator', 'TEST002');
+        $aId = (int)$this->db->lastInsertId();
+        respondToAssignment($this->db, $aId, 'confirmed', '', 'TEST001');
+
+        // Verify confirmed
+        $status = $this->db->prepare("SELECT status FROM scheduling_assignments WHERE id = ?");
+        $status->execute([$aId]);
+        $this->assertSame('confirmed', $status->fetchColumn());
+
+        // Shift the series
+        shiftSeries($this->db, $sid, 1);
+
+        // Should be reset to pending
+        $status->execute([$aId]);
+        $this->assertSame('pending', $status->fetchColumn());
+    }
+
+    public function testUpdateSeriesTimesResetsConfirmations(): void
+    {
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE001',
+            'start_date' => '2026-07-06',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 3,
+        ], 'weekly', '2026-07-27', 'TEST002');
+
+        $sid = $this->db->prepare("SELECT series_id FROM scheduling_classes WHERE id = ?");
+        $sid->execute([$result['ids'][0]]);
+        $sid = $sid->fetchColumn();
+
+        assignFacilitator($this->db, $result['ids'][0], 'TEST001', 'facilitator', 'TEST002');
+        $aId = (int)$this->db->lastInsertId();
+        respondToAssignment($this->db, $aId, 'confirmed', '', 'TEST001');
+
+        updateSeriesTimes($this->db, $sid, '13:00', '16:30');
+
+        $status = $this->db->prepare("SELECT status FROM scheduling_assignments WHERE id = ?");
+        $status->execute([$aId]);
+        $this->assertSame('pending', $status->fetchColumn());
+    }
+
     public function testShiftSeriesSkipsWeekend(): void
     {
         // Create a Friday series

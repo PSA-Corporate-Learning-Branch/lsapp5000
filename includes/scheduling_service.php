@@ -482,6 +482,14 @@ function shiftSeries(PDO $db, string $seriesId, int $dayOffset): array
             $stmt->execute([date('Y-m-d', $newTs), $cls['id']]);
             $count++;
         }
+        // Reset any confirmed/declined assignments back to pending
+        $db->prepare(
+            "UPDATE scheduling_assignments SET status = 'pending',"
+            . " responded_at = NULL, response_note = NULL"
+            . " WHERE status != 'pending' AND scheduling_class_id IN"
+            . " (SELECT id FROM scheduling_classes WHERE series_id = ?)"
+        )->execute([$seriesId]);
+
         $db->commit();
     } catch (\Throwable $e) {
         $db->rollBack();
@@ -492,7 +500,7 @@ function shiftSeries(PDO $db, string $seriesId, int $dayOffset): array
     $absDays = abs($dayOffset);
     $noun = $absDays === 1 ? 'day' : 'days';
     return [
-        'message' => "Shifted $count classes $direction by $absDays $noun.",
+        'message' => "Shifted $count classes $direction by $absDays $noun. Facilitator confirmations reset to pending.",
         'type' => 'success',
         'count' => $count,
     ];
@@ -511,7 +519,20 @@ function updateSeriesTimes(PDO $db, string $seriesId, string $startTime, string 
     );
     $stmt->execute([$startTime, $endTime, $seriesId]);
     $count = $stmt->rowCount();
-    return ['message' => "Updated times for $count classes.", 'type' => 'success', 'count' => $count];
+
+    // Reset confirmations since the schedule changed
+    $db->prepare(
+        "UPDATE scheduling_assignments SET status = 'pending',"
+        . " responded_at = NULL, response_note = NULL"
+        . " WHERE status != 'pending' AND scheduling_class_id IN"
+        . " (SELECT id FROM scheduling_classes WHERE series_id = ?)"
+    )->execute([$seriesId]);
+
+    return [
+        'message' => "Updated times for $count classes. Facilitator confirmations reset to pending.",
+        'type' => 'success',
+        'count' => $count,
+    ];
 }
 
 /**
