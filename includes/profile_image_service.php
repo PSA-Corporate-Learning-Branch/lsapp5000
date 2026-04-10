@@ -13,9 +13,10 @@
 function removeProfilePhoto(string $profileImageDir, ?string $filename): void
 {
     if ($filename) {
-        $path = $profileImageDir . $filename;
+        // basename() prevents path traversal from corrupted DB values
+        $path = $profileImageDir . basename($filename);
         if (is_file($path)) {
-            unlink($path);
+            unlink($path); // nosemgrep: php.lang.security.unlink-use.unlink-use
         }
     }
 }
@@ -30,8 +31,13 @@ function removeProfilePhoto(string $profileImageDir, ?string $filename): void
  * @param string|null $oldImage    Existing filename to delete on success
  * @return array{filename: string|null, error: string|null}
  */
-function processProfilePhotoUpload(string $idir, array $file, array $cropCoords, string $profileImageDir, ?string $oldImage): array
-{
+function processProfilePhotoUpload(
+    string $idir,
+    array $file,
+    array $cropCoords,
+    string $profileImageDir,
+    ?string $oldImage
+): array {
     // Validate size (5 MB)
     if ($file['size'] > 5 * 1024 * 1024) {
         return ['filename' => null, 'error' => 'Photo must be under 5 MB.'];

@@ -11,8 +11,14 @@
 /**
  * @return array{message: string, type: string}
  */
-function createServiceRequest(PDO $db, string $classId, string $requestType, string $requestText, string $userId, string $scheduled): array
-{
+function createServiceRequest(
+    PDO $db,
+    string $classId,
+    string $requestType,
+    string $requestText,
+    string $userId,
+    string $scheduled
+): array {
     $requestText = sanitizeText($requestText);
     $allowedTypes = ['Cancel', 'Date', 'Venue', 'Other'];
     if (!$requestText || !in_array($requestType, $allowedTypes, true)) {

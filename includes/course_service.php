@@ -35,7 +35,9 @@ function editCourseNote(PDO $db, int $noteId, string $text, string $userId): arr
     $ownerStmt->execute([$noteId]);
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
-        $stmt = $db->prepare("UPDATE courses_notes SET Note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
+        $stmt = $db->prepare(
+            "UPDATE courses_notes SET Note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
+        );
         $stmt->execute([$text, $noteId]);
         return ['message' => 'Note updated.', 'type' => 'success'];
     }
@@ -64,15 +66,23 @@ function deleteCourseNote(PDO $db, int $noteId, string $userId): array
 /**
  * @return array{message: string, type: string}
  */
-function addCourseLink(PDO $db, int|string $courseId, string $url, string $title, string $description, string $userId): array
-{
+function addCourseLink(
+    PDO $db,
+    int|string $courseId,
+    string $url,
+    string $title,
+    string $description,
+    string $userId
+): array {
     $url = trim($url);
     $title = sanitizeText($title);
     $description = sanitizeText($description);
     if (!$url || !$title) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("INSERT INTO courses_links (CourseID, url, title, description, created_by) VALUES (?, ?, ?, ?, ?)");
+    $stmt = $db->prepare(
+        "INSERT INTO courses_links (CourseID, url, title, description, created_by) VALUES (?, ?, ?, ?, ?)"
+    );
     $stmt->execute([$courseId, $url, $title, $description ?: null, $userId]);
     return ['message' => 'Link added.', 'type' => 'success'];
 }
@@ -92,7 +102,10 @@ function editCourseLink(PDO $db, int $linkId, string $url, string $title, string
     $ownerStmt->execute([$linkId]);
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
-        $stmt = $db->prepare("UPDATE courses_links SET url = ?, title = ?, description = ?, updated_at = datetime('now', 'localtime') WHERE id = ?");
+        $stmt = $db->prepare(
+            "UPDATE courses_links SET url = ?, title = ?, description = ?,"
+            . " updated_at = datetime('now', 'localtime') WHERE id = ?"
+        );
         $stmt->execute([$url, $title, $description ?: null, $linkId]);
         return ['message' => 'Link updated.', 'type' => 'success'];
     }
@@ -131,7 +144,9 @@ function addCourseTeamMember(PDO $db, int|string $courseId, string $idir, string
     $personCheck = $db->prepare("SELECT IDIR FROM people WHERE IDIR = ?");
     $personCheck->execute([$idir]);
     if ($personCheck->fetchColumn()) {
-        $stmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, IDIR, Role, Date) VALUES (?, ?, ?, date('now'))");
+        $stmt = $db->prepare(
+            "INSERT OR IGNORE INTO courses_people (CourseID, IDIR, Role, Date) VALUES (?, ?, ?, date('now'))"
+        );
         $stmt->execute([$courseId, $idir, $role]);
         return ['message' => $role . ' added.', 'type' => 'success'];
     }
