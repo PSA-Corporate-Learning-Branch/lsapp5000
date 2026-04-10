@@ -143,17 +143,20 @@ $base = APP_BASE_PATH;
                            <?= $isDashboard ? 'aria-current="page"' : '' ?>
                            href="<?= $base ?>/index.php">Dashboard</a>
                     </li>
-                    <li class="nav-item">
-                        <?php $isClasses = basename($_SERVER['PHP_SELF']) === 'classes.php'; ?>
-                        <a class="nav-link <?= $isClasses ? 'active' : '' ?>"
-                           <?= $isClasses ? 'aria-current="page"' : '' ?>
-                           href="<?= $base ?>/classes.php">Classes</a>
-                    </li>
-                    <li class="nav-item">
-                        <?php $isScheduling = str_contains($_SERVER['PHP_SELF'] ?? '', '/scheduling/'); ?>
-                        <a class="nav-link <?= $isScheduling ? 'active' : '' ?>"
-                           <?= $isScheduling ? 'aria-current="page"' : '' ?>
-                           href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a>
+                    <?php $isClasses = basename($_SERVER['PHP_SELF']) === 'classes.php';
+                    $isScheduling = str_contains($_SERVER['PHP_SELF'] ?? '', '/scheduling/'); ?>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle <?= ($isClasses || $isScheduling) ? 'active' : '' ?>"
+                           href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Classes
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=upcoming">Upcoming</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=past">Past</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=calendar">Calendar</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a></li>
+                        </ul>
                     </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
