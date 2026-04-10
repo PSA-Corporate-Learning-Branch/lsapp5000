@@ -228,7 +228,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <?php if ($assignments) : ?>
                     <table class="table table-sm mb-3">
-                        <thead><tr><th>Person</th><th>Role</th><th>Status</th><th></th></tr></thead>
+                        <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                         <tbody>
                         <?php foreach ($assignments as $a) :
                             $aBadge = match ($a['status']) {
@@ -257,7 +257,7 @@ include __DIR__ . '/../includes/header.php';
                                     <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($a['IDIR']) ?>">
                                     <input type="hidden" name="facilitator_role" value="<?= htmlspecialchars($a['role']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove">
-                                        <i class="bi bi-x"></i>
+                                        <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove</span>
                                     </button>
                                 </form>
                                 <?php endif; ?>

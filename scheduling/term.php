@@ -245,7 +245,7 @@ if (!$isHtmxRequest) : ?>
                             <a href="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>&date=<?= $dayDate ?>&slot=<?= $slot ?>"
                                class="d-block text-center text-body-secondary text-decoration-none small py-3"
                                title="Add class">
-                                <i class="bi bi-plus"></i>
+                                <i class="bi bi-plus" aria-hidden="true"></i><span class="visually-hidden">Add class</span>
                             </a>
                             <?php endif; ?>
                         <?php else : ?>

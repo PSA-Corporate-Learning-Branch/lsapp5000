@@ -186,7 +186,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <?php if ($seriesFacilitators) : ?>
                     <table class="table table-sm mb-3">
-                        <thead><tr><th>Person</th><th>Role</th><th>Coverage</th><th>Status</th><th></th></tr></thead>
+                        <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Coverage</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                         <tbody>
                         <?php foreach ($seriesFacilitators as $sf) :
                             $total = count($classes);
@@ -217,7 +217,7 @@ include __DIR__ . '/../includes/header.php';
                                     <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($sf['IDIR']) ?>">
                                     <input type="hidden" name="facilitator_role" value="<?= htmlspecialchars($sf['role']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove from all classes">
-                                        <i class="bi bi-x"></i>
+                                        <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove</span>
                                     </button>
                                 </form>
                                 <?php endif; ?>

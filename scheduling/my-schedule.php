@@ -177,12 +177,12 @@ include __DIR__ . '/../includes/header.php';
                             <table class="table table-hover mb-0 align-middle">
                                 <thead>
                                     <tr>
-                                        <th>Date</th>
-                                        <th>Course</th>
-                                        <th>Time</th>
-                                        <th>Role</th>
-                                        <th>Status</th>
-                                        <th class="text-end">Actions</th>
+                                        <th scope="col">Date</th>
+                                        <th scope="col">Course</th>
+                                        <th scope="col">Time</th>
+                                        <th scope="col">Role</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col" class="text-end">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
