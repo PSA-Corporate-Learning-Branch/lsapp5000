@@ -111,9 +111,12 @@ function isLegacyPartnerTeamTemplate(array $template): bool
 /**
  * @return array<int, string>
  */
-function getActiveSuperuserEmails(): array
+function getActiveSuperuserEmails(?PDO $db = null): array
 {
-    global $db;
+    $db ??= $GLOBALS['db'] ?? null;
+    if (!$db instanceof PDO) {
+        return [];
+    }
 
     $stmt = $db->query("
         SELECT Email
@@ -131,9 +134,12 @@ function getActiveSuperuserEmails(): array
  * Repair seeded partner email templates so legacy databases do not keep broken
  * blank/defaultless rows forever.
  */
-function repairDefaultEmailTemplates(): void
+function repairDefaultEmailTemplates(?PDO $db = null): void
 {
-    global $db;
+    $db ??= $GLOBALS['db'] ?? null;
+    if (!$db instanceof PDO) {
+        return;
+    }
 
     static $ran = false;
     if ($ran) {
@@ -213,17 +219,20 @@ function renderTemplate(string $template, array $context): string
  * @param array $dynamicRecipients  Externally-provided email list (for type=dynamic)
  * @return array List of email addresses
  */
-function resolveRecipients(array $template, array $context, array $dynamicRecipients = []): array
+function resolveRecipients(array $template, array $context, array $dynamicRecipients = [], ?PDO $db = null): array
 {
-    global $db;
+    $db ??= $GLOBALS['db'] ?? null;
 
     switch ($template['recipient_type']) {
         case 'superusers':
-            return getActiveSuperuserEmails();
+            return getActiveSuperuserEmails($db);
 
         case 'function':
             if (empty($template['recipient_function_id'])) {
-                return isLegacyPartnerTeamTemplate($template) ? getActiveSuperuserEmails() : [];
+                return isLegacyPartnerTeamTemplate($template) ? getActiveSuperuserEmails($db) : [];
+            }
+            if (!$db instanceof PDO) {
+                return [];
             }
             $stmt = $db->prepare("
                 SELECT p.Email
@@ -256,12 +265,15 @@ function resolveRecipients(array $template, array $context, array $dynamicRecipi
  * @param array  $dynamicRecipients Emails for templates with recipient_type=dynamic
  * @return array Results per template: slug, status, error
  */
-function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicRecipients = []): array
+function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicRecipients = [], ?PDO $db = null): array
 {
-    global $db;
+    $db ??= $GLOBALS['db'] ?? null;
+    if (!$db instanceof PDO) {
+        return [];
+    }
     $results = [];
 
-    repairDefaultEmailTemplates();
+    repairDefaultEmailTemplates($db);
 
     try {
         $stmt = $db->prepare("SELECT * FROM email_templates WHERE event_trigger = ? AND is_active = 1");
@@ -274,10 +286,10 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
 
     foreach ($templates as $tpl) {
         $slug = $tpl['slug'];
-        $recipients = resolveRecipients($tpl, $context, $dynamicRecipients);
+        $recipients = resolveRecipients($tpl, $context, $dynamicRecipients, $db);
 
         if (empty($recipients)) {
-            logEmailSend($tpl, $recipients, $context, 'skipped', '', 'No recipients resolved');
+            logEmailSend($tpl, $recipients, $context, 'skipped', '', 'No recipients resolved', $db);
             $results[] = ['slug' => $slug, 'status' => 'skipped', 'error' => 'No recipients'];
             continue;
         }
@@ -301,7 +313,7 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
             }
         }
 
-        logEmailSend($tpl, $recipients, $context, 'queued');
+        logEmailSend($tpl, $recipients, $context, 'queued', '', '', $db);
         $results[] = ['slug' => $slug, 'status' => 'queued', 'queued' => count($queuedIds)];
     }
 
@@ -355,9 +367,13 @@ function logEmailSend(
     array $context,
     string $status,
     string $chesTxId = '',
-    string $errorMessage = ''
+    string $errorMessage = '',
+    ?PDO $db = null
 ): void {
-    global $db;
+    $db ??= $GLOBALS['db'] ?? null;
+    if (!$db instanceof PDO) {
+        return;
+    }
 
     try {
         $subject  = renderTemplate($template['subject'], $context);

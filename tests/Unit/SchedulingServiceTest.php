@@ -96,6 +96,11 @@ class SchedulingServiceTest extends TestCase
 
         $term = getSchedulingTerm($this->db, 1);
         $this->assertSame('open', $term['status']);
+
+        $queued = $this->db->query(
+            "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%scheduling.term_opened%'"
+        )->fetchColumn();
+        $this->assertGreaterThanOrEqual(1, (int)$queued);
     }
 
     public function testCannotOpenNonDraftTerm(): void

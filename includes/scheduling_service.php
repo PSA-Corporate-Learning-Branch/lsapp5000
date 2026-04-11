@@ -157,7 +157,7 @@ function notifyTermFacilitators(PDO $db, int $termId, string $termName): int
     ];
 
     try {
-        triggerEmailEvent('scheduling.term_opened', $context, $emails);
+        triggerEmailEvent('scheduling.term_opened', $context, $emails, $db);
     } catch (\Throwable $e) {
         app_log('warning', 'Scheduling email notification failed', ['error' => $e->getMessage()]);
     }
