@@ -397,7 +397,7 @@ try {
     // Import footer links
     echo "=== Importing Footer Links ===\n\n";
 
-    $linksFile = $dataDir . 'footer-links.json';
+    $linksFile = $importDataDir . 'footer-links.json';
     if (file_exists($linksFile)) {
         $linksData = json_decode(file_get_contents($linksFile), true);
 
