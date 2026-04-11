@@ -785,9 +785,11 @@ function getBCStatHolidayDates(int $year): array
     // Family Day: 3rd Monday of February
     $holidays[nthWeekday($year, 2, 1, 3)] = 'Family Day';
 
-    // Good Friday: Friday before Easter Sunday
-    $easter = new DateTime("@" . easter_date($year));
-    $easter->setTimezone(new DateTimeZone('America/Vancouver'));
+    // Good Friday: Friday before Easter Sunday.
+    // Use easter_days() with a calendar date instead of easter_date() so the
+    // result is deterministic across environments and timezones.
+    $easter = new DateTime("$year-03-21");
+    $easter->modify('+' . easter_days($year) . ' days');
     $goodFriday = clone $easter;
     $goodFriday->modify('-2 days');
     $holidays[$goodFriday->format('Y-m-d')] = 'Good Friday';
