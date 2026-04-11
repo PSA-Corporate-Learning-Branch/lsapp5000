@@ -132,7 +132,7 @@ php tools/import_vacation_data.php --from=2026-04 --seed-file
 - Consolidates consecutive same-type days into date ranges
 - Imported entries are tagged with `source = 'import'`
 
-The seed file (`data/vacation_seed.sql`) preserves imported data across database resets. It is loaded by `tools/import_vacation_seed.php`, which runs automatically during `scripts/setup.sh`.
+The seed file (`import-data/vacation_seed.sql`) preserves imported data across database resets. It is loaded by `tools/import_vacation_seed.php`, which runs automatically during `scripts/setup.sh`.
 
 ## Database Tables
 
@@ -158,6 +158,6 @@ All three leave tables have full audit triggers (insert/update/delete).
 | `tools/import_vacation_seed.php` | Seed file loader (for DB reset persistence) |
 | `tools/migrate_vacation.php` | Migration: creates leave tables on existing DB |
 | `tools/migrate_flex_schedule.php` | Migration: adds flex_schedule column to people |
-| `data/vacation_seed.sql` | Imported leave data for persistence |
+| `import-data/vacation_seed.sql` | Imported leave data for persistence |
 | `tests/Unit/VacationServiceTest.php` | 44 tests covering all service functions |
 | `tests/fixtures/vacation_data.sql` | Test fixture data |

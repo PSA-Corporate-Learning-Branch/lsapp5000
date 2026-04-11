@@ -1,5 +1,6 @@
 # Source data for initial import
 legacy-data
+import-data
 
 # Application storage (database, sync files, uploads)
 storage

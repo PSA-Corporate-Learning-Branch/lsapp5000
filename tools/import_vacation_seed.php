@@ -12,7 +12,7 @@ enforceCliOnly();
 
 require_once __DIR__ . '/../includes/config.php';
 
-$seedFile = __DIR__ . '/../data/vacation_seed.sql';
+$seedFile = __DIR__ . '/../import-data/vacation_seed.sql';
 if (!file_exists($seedFile)) {
     echo "No vacation seed file found at $seedFile — skipping.\n";
     exit(0);

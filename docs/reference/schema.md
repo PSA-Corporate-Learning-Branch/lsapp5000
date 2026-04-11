@@ -706,7 +706,7 @@ Course-level scheduling preferences (1:1 with courses).
 | `facilitator_signup` | TEXT | How facilitators get assigned |
 | `updated_at` | TEXT | Last update |
 
-Seeded from `data/course_scheduling_config.json` via `tools/import_scheduling_config.php`.
+Seeded from `import-data/course_scheduling_config.json` via `tools/import_scheduling_config.php`.
 
 ---
 

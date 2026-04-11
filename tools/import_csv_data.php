@@ -567,9 +567,12 @@ try {
     echo "✓ Backfilled taxonomy FK columns (topic_id, audience_id, delivery_method_id)\n";
 
     // Backfill role_level from legacy Super column (CSV has Super but not role_level)
-    $db->exec("UPDATE people SET role_level = 2 WHERE Super = '1' AND (role_level IS NULL OR role_level = 0)");
-    $superCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level >= 1")->fetchColumn();
-    echo "✓ Backfilled role_level from Super column ($superCount elevated users)\n";
+    // Legacy supers become admin (1); only ahaggett gets superadmin (2)
+    $db->exec("UPDATE people SET role_level = 1 WHERE Super = '1' AND (role_level IS NULL OR role_level = 0)");
+    $db->exec("UPDATE people SET role_level = 2 WHERE IDIR = 'IDIR\\ahaggett'");
+    $adminCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 1")->fetchColumn();
+    $superCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 2")->fetchColumn();
+    echo "✓ Backfilled role_level from Super column ($adminCount admins, $superCount superadmin)\n";
 
     // Normalize course team role names from CSV shorthand
     $roleNormalizations = ['dev' => 'Developer', 'steward' => 'Course Steward'];
@@ -656,9 +659,10 @@ try {
     }
     echo "\n";
 
-    // Import function descriptions and team associations from JSON
-    $functionsJsonFile = $dataDir . 'functions.json';
-    $functionsTeamsFile = $dataDir . 'functions_teams.json';
+    // Import function descriptions and team associations from JSON (in import-data/)
+    $importDataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'import-data' . DIRECTORY_SEPARATOR;
+    $functionsJsonFile = $importDataDir . 'functions.json';
+    $functionsTeamsFile = $importDataDir . 'functions_teams.json';
 
     if (file_exists($functionsJsonFile)) {
         $jsonFunctions = json_decode(file_get_contents($functionsJsonFile), true) ?: [];

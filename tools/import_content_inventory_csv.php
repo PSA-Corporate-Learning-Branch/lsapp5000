@@ -33,7 +33,7 @@ $deadTechExtensions = ['.swf', '.flv', '.fla', '.dcr', '.dir'];
 
 // ----- Parse CLI arguments -----
 $options = getopt('', ['csv:', 'source:', 'scan-root:', 'dry-run']);
-$csvPath = $options['csv'] ?? __DIR__ . '/../content_inventory.csv';
+$csvPath = $options['csv'] ?? __DIR__ . '/../import-data/content_inventory.csv';
 $dryRun = isset($options['dry-run']);
 
 // ----- Bootstrap -----

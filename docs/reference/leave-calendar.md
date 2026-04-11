@@ -156,7 +156,7 @@ Parses the Corporate Learning Branch staff vacation xlsx directly using PHP's `Z
 
 ### Seed Persistence (`tools/import_vacation_seed.php`)
 
-Loads `data/vacation_seed.sql` into the database. Called by `scripts/setup.sh` during database setup. The seed file is regenerated each time the import runs with `--seed-file`.
+Loads `import-data/vacation_seed.sql` into the database. Called by `scripts/setup.sh` during database setup. The seed file is regenerated each time the import runs with `--seed-file`.
 
 ## Tests
 

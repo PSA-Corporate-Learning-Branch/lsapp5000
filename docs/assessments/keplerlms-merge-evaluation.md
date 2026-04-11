@@ -119,21 +119,103 @@ Copied `scorm-shim.js` and `h5p-shim.js` unmodified from KeplerLMS into `assets/
 
 ---
 
-## What Comes Next
+## Reassessment: 2026-04-10
 
-With the scaffolding in place, the remaining work has a clear sequence:
+A detailed review of the KeplerLMS source (`../keplerlms/keplerlms/`) against the preparation work now in LSApp.
 
-### Step 1: Enrollment sync CLI tool
-`tools/elm-enrollment-sync.php` — the keystone. Pulls enrollment records from CData/PeopleSoft (same API pattern as the existing people audit), upserts into `people` and `enrollments`, queues welcome emails. KeplerLMS's `sync.php` (~400 lines) is the reference. Without learners in the enrollments table, nothing else has data to work with.
+### Preparation Work — Verified Complete
 
-### Step 2: SCORM API endpoint
-`api/scorm.php` — the backend for the shim already in `assets/vendor/kepler/`. Handles LMSInitialize, LMSGetValue, LMSSetValue, LMSCommit against the `scorm_data` table. KeplerLMS's `scorm_api.php` (~300 lines) is the reference.
+All five preparatory tasks are confirmed present and functional in the LSApp codebase:
 
-### Step 3: Course gate
-`includes/course_gate.php` — the enrollment check that protects course content. Verifies authentication + active enrollment, makes user/enrollment data available to the course HTML. Adapts KeplerLMS's gate to use LSApp's `people` table and RBAC.
+| Task | Status | Evidence |
+|------|--------|---------|
+| Course delivery columns | Done | `course_model`, `folder_path`, `revoke_access_on_completion` in schema, tests, audit triggers |
+| Enrollment schema (9 tables) | Done | All tables with 25 audit triggers in schema and test schema |
+| Email queue | Done | `email_queue` table, `queueEmail()`, `processEmailQueue()`, CLI processor |
+| Facilitators | Done | Cohort-level `facilitators` table + existing course-level `courses_people` roles |
+| SCORM/H5P shims | Done | Both JS files in `assets/vendor/kepler/` (endpoint URLs need updating when SCORM API is built) |
 
-### Step 4: Completion handler
-`api/complete.php` or similar — records completion in the `completions` table, posts back to ELM via CData, queues confirmation email. KeplerLMS's `complete.php` (~400 lines) is the reference.
+Test suite grew from 446 → 499 at time of prep work, now at 734 tests passing.
 
-### Step 5: Cohort admin pages
-UI for creating cohorts, defining sessions, assigning facilitators, marking attendance. This is the largest task but the tables and audit triggers are already in place.
+### KeplerLMS Source Inventory
+
+The original estimates below underestimated several areas. Actual KeplerLMS source:
+
+**Core entry points:**
+- `sync.php` — 856 lines (not ~400). Enrollment sync from CData/PeopleSoft with exclusive lock, rate limiting, upsert logic.
+- `scorm_api.php` — 323 lines (close to ~300 estimate). SCORM 1.2 JSON API.
+- `course_gate.php` — 1,422 lines (was described as a small include). Auth/enrollment gating with kepler.json config parsing, multiple course model support, `$KEPLER_USER`/`$KEPLER_ENROLLMENT` globals.
+- `complete.php` — 487 lines (not ~400). Completion recording + ELM posting + cohort attendance-based completion.
+
+**The largest porting task — `includes/database.php` (2,317 lines):**
+Contains 90+ helper functions (`get_enrollment()`, `log_sync()`, `update_completion()`, `get_cohort()`, etc.) that are the actual business logic. These need to be decomposed into LSApp service files — likely `includes/enrollment_service.php` and `includes/completion_service.php`. This was not called out in the original plan but is the bulk of the real work.
+
+**Admin pages requiring rebuild in LSApp patterns:**
+- `admin/cohort.php` — 1,444 lines (cohort CRUD, sessions, attendance config)
+- `admin/attendance.php` — 992 lines (session attendance marking)
+- `admin/enrollments.php` — 925 lines (direct enrollment management)
+- `admin/course.php` — 845 lines (course creation/editing with delivery model config)
+- `admin/user.php` — 822 lines (user management)
+- `my-cohort.php` — 680 lines (learner-facing cohort dashboard)
+
+**Subsystems not in the original plan:**
+- `includes/github_sync.php` — 1,369 lines. Syncs course content from GitHub repos with file-hash diffing. Distinct from LSApp's existing `github_client.php` (which syncs docs). Needs evaluation — may not be needed if course content is served differently in LSApp.
+- `includes/email_templates.php` — 478 lines. Includes per-course email template overrides (`course_email_templates` table). LSApp's email system doesn't have per-course overrides yet.
+- `includes/audit.php` — 477 lines. KeplerLMS has its own audit logging; LSApp's `audit_service.php` covers this. Functions need mapping, not porting.
+
+**Not needed (already covered by LSApp):**
+- `includes/auth.php` (88 lines) — LSApp's auth is the superset
+- `includes/security.php` (125 lines) — covered by LSApp's CSRF/auth
+- `includes/config.php` (77 lines) — LSApp config patterns apply
+- `includes/ches_client.php` (268 lines) — LSApp already has this
+- `includes/encryption_helper.php` (186 lines) — LSApp uses libsodium (stronger)
+- `includes/Parsedown.php` — LSApp already has this
+- `admin/settings.php`, `admin/audit-log.php`, `admin/api-test.php` — LSApp equivalents exist
+- Dev tooling (`dev_reset.php`, `dev_reseed.php`, `data/`) — not applicable
+- Container files (`Containerfile`, `podman-compose.yml`) — not applicable
+- Tests — will be rewritten for LSApp's test framework
+
+### Readiness By Area
+
+| Area | Ready? | Effort | Notes |
+|------|--------|--------|-------|
+| Schema & tables | Yes | — | Done |
+| Audit triggers | Yes | — | Done |
+| Email queue | Yes | — | Done |
+| SCORM/H5P shims | Mostly | Small | Update endpoint URLs when SCORM API is built |
+| Service layer extraction | No | Large | Decompose database.php's 90+ functions into LSApp service files |
+| Enrollment sync CLI | No | Medium | Port sync.php (856 lines), adapt to LSApp patterns |
+| SCORM API endpoint | No | Small | Port scorm_api.php (323 lines) to `api/scorm.php` |
+| Course gate | No | Medium | Port + adapt 1,422 lines to LSApp auth/RBAC |
+| Completion handler | No | Medium | Port complete.php (487 lines) + ELM posting |
+| Cohort/enrollment admin UI | No | Large | ~4,000+ lines of admin pages to rebuild in LSApp layout patterns |
+| Learner dashboard | No | Medium | Port my-cohort.php (680 lines) |
+| GitHub content sync | No | TBD | 1,369 lines — evaluate whether this subsystem is needed |
+| Per-course email overrides | No | Small | New capability for LSApp email system |
+
+### Revised Sequencing
+
+#### Phase 1: Service layer and data pipeline
+The enrollment tables are empty shells without data flowing through them. Build the service layer first, then the sync tool to populate it.
+
+1. **Enrollment service** (`includes/enrollment_service.php`) — Extract and adapt the enrollment/completion/cohort business logic from KeplerLMS's `database.php`. This is the foundation everything else calls.
+2. **Enrollment sync CLI** (`tools/elm-enrollment-sync.php`) — Port `sync.php`, using the new service layer. Without learners in the tables, nothing else has data to work with.
+3. **Completion handler** — Port `complete.php`, posts completions back to ELM.
+
+#### Phase 2: Content delivery
+With enrollments flowing, enable course content access.
+
+4. **SCORM API endpoint** (`api/scorm.php`) — Port `scorm_api.php`, update shim endpoint URLs.
+5. **Course gate** (`includes/course_gate.php`) — Port and adapt to LSApp auth. Decide on kepler.json config approach vs. database-driven config.
+
+#### Phase 3: Admin and learner UI
+With the backend working, build the management and learner-facing interfaces.
+
+6. **Cohort admin pages** — Rebuild in LSApp layout (sidebar+filters, Bootstrap 5.3, htmx dual-path). Covers cohort CRUD, session management, attendance marking.
+7. **Enrollment admin pages** — Direct enrollment management UI.
+8. **Learner cohort dashboard** — Port `my-cohort.php` for the learner-facing view.
+
+#### Phase 4: Evaluate and polish
+9. **GitHub content sync** — Decide if this is needed or if course content is served differently in the merged app.
+10. **Per-course email overrides** — Add to LSApp's email template system if needed.
+11. **Update SCORM/H5P shim references** in any existing course content.

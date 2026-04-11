@@ -128,7 +128,7 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 
 ### Directory Structure
 
-- **`data/`** (gitignored): CSV/JSON source files for initial database seeding
+- **`import-data/`** (gitignored): CSV/JSON source files for initial database seeding
 - **`storage/`** (gitignored): SQLite databases, sync files, logs, uploads
 - **`database/`**: `schema.sql` (canonical schema definition)
 - **`tools/`**: CLI tools, migrations, import scripts

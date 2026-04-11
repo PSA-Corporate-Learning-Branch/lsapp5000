@@ -7,7 +7,7 @@ enforceCliOnly();
  * Import/seed course_scheduling_config from JSON.
  *
  * Creates the table if it doesn't exist, then upserts from
- * data/course_scheduling_config.json. Safe to re-run — existing
+ * import-data/course_scheduling_config.json. Safe to re-run — existing
  * rows are updated, new rows are inserted.
  *
  * Run:  php tools/import_scheduling_config.php
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS course_scheduling_config (
 )
 ");
 
-$jsonPath = __DIR__ . '/../data/course_scheduling_config.json';
+$jsonPath = __DIR__ . '/../import-data/course_scheduling_config.json';
 if (!file_exists($jsonPath)) {
     echo "Seed file not found: $jsonPath\n";
     exit(1);

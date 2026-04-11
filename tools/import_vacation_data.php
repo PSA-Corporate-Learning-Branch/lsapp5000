@@ -416,7 +416,7 @@ if ($dryRun) {
 // ── Write seed file ─────────────────────────────────────────────────────
 
 if ($writeSeedFile) {
-    $seedPath = __DIR__ . '/../data/vacation_seed.sql';
+    $seedPath = __DIR__ . '/../import-data/vacation_seed.sql';
     $lines = ["-- Vacation leave data imported from spreadsheet on " . date('Y-m-d H:i:s')];
     $lines[] = "-- Source: Corporate_Learning_Branch_staff vacation.xlsx";
     $lines[] = "-- From: $fromMonth onwards";
