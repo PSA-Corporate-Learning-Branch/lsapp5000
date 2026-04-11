@@ -29,10 +29,10 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h5 mb-4">Scheduling</h2>
             <ul class="nav flex-column">
                 <li class="nav-item">
-                    <a class="nav-link active" href="<?= $base ?>/scheduling/">All Terms</a>
+                    <a class="nav-link active text-body-emphasis" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/my-schedule.php">My Assignments</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/my-schedule.php">My Assignments</a>
                 </li>
             </ul>
             <hr>
@@ -79,12 +79,12 @@ include __DIR__ . '/../includes/header.php';
                         <div class="card bg-body-tertiary-subtle h-100">
                             <div class="card-body">
                                 <div class="d-flex justify-content-between align-items-start mb-2">
-                                    <h5 class="card-title mb-0">
+                                    <h2 class="card-title h5 mb-0">
                                         <a href="<?= $base ?>/scheduling/term.php?id=<?= (int)$term['id'] ?>"
                                            class="text-decoration-none text-body-emphasis">
                                             <?= htmlspecialchars($term['name']) ?>
                                         </a>
-                                    </h5>
+                                    </h2>
                                     <span class="badge bg-<?= $badge ?>-subtle text-<?= $badge ?>-emphasis">
                                         <?= htmlspecialchars(ucfirst($term['status'])) ?>
                                     </span>
@@ -102,6 +102,7 @@ include __DIR__ . '/../includes/header.php';
                                 </div>
                                 <?php if ($term['assignment_count'] > 0) : ?>
                                     <div class="progress mt-2" style="height: 4px;" role="progressbar"
+                                         aria-label="Facilitator confirmation progress"
                                          aria-valuenow="<?= $progress ?>" aria-valuemin="0" aria-valuemax="100">
                                         <div class="progress-bar bg-success" style="width: <?= $progress ?>%"></div>
                                     </div>

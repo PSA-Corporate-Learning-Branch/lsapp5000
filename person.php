@@ -572,7 +572,10 @@ if (!empty($person['Role'])) {
                                             <div class="d-flex align-items-center mb-1">
                                                 <span class="rounded me-1" style="display:inline-block;width:10px;height:10px;background-color:<?= htmlspecialchars($ul['leave_color']) ?>"></span>
                                                 <span class="text-body-secondary">
-                                                    <?= date('M j', strtotime($ul['start_date'])) ?><?php if ($ul['start_date'] !== $ul['end_date']) : ?>&ndash;<?= date('M j', strtotime($ul['end_date'])) ?><?php endif; ?>
+                                                    <?= date('M j', strtotime($ul['start_date'])) ?>
+                                                    <?php if ($ul['start_date'] !== $ul['end_date']) : ?>
+                                                        &ndash;<?= date('M j', strtotime($ul['end_date'])) ?>
+                                                    <?php endif; ?>
                                                     <?= htmlspecialchars($ul['leave_name']) ?>
                                                 </span>
                                             </div>

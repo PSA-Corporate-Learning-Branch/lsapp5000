@@ -36,11 +36,11 @@ include __DIR__ . '/../includes/header.php';
             <ul class="nav flex-column">
                 <?php if (isAdmin()) : ?>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/">All Terms</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <?php endif; ?>
                 <li class="nav-item">
-                    <a class="nav-link active" href="<?= $base ?>/scheduling/my-schedule.php">My Assignments</a>
+                    <a class="nav-link active text-body-emphasis" href="<?= $base ?>/scheduling/my-schedule.php">My Assignments</a>
                 </li>
             </ul>
         </div>
@@ -79,7 +79,7 @@ include __DIR__ . '/../includes/header.php';
                         }
                     }
                     ?>
-                <h4 class="mb-3"><?= htmlspecialchars($termName) ?></h4>
+                <h2 class="h4 mb-3"><?= htmlspecialchars($termName) ?></h2>
 
                     <?php foreach ($series as $seriesId => $seriesAssignments) :
                         $first = $seriesAssignments[0];
