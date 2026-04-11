@@ -401,6 +401,15 @@ class VacationServiceTest extends TestCase
         $this->assertSame('pm', $calendar['TEST003']['2026-04-16'][0]['portion']);
     }
 
+    public function testCanViewTeamCalendarRequiresBranchTeamMembership(): void
+    {
+        $this->assertTrue(canViewTeamCalendar($this->db, 'TEST001'));
+
+        $this->db->exec("UPDATE people SET Role = NULL WHERE IDIR = 'TEST001'");
+
+        $this->assertFalse(canViewTeamCalendar($this->db, 'TEST001'));
+    }
+
     // ── Flex Schedule ─────────────────────────────────────────────────────
 
     public function testIsFlexDayMatchesCorrectDay(): void
@@ -535,7 +544,9 @@ class VacationServiceTest extends TestCase
 
         $this->assertStringContainsString('Monday', $html);
         $this->assertStringContainsString('Test User 1', $html);
-        $this->assertStringContainsString('Vacation', $html);
+        $this->assertStringContainsString('Out of Office', $html);
+        $this->assertStringNotContainsString('Vacation', $html);
+        $this->assertStringNotContainsString('Parental Leave', $html);
     }
 
     public function testRenderDigestText(): void
@@ -545,6 +556,8 @@ class VacationServiceTest extends TestCase
 
         $this->assertStringContainsString('Monday', $text);
         $this->assertStringContainsString('Test User 1', $text);
+        $this->assertStringContainsString('Out of Office', $text);
+        $this->assertStringNotContainsString('Vacation', $text);
     }
 
     // ── BC Holiday Calculator ───────────────────────────────────────────

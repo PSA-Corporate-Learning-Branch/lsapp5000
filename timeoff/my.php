@@ -167,6 +167,9 @@ include __DIR__ . '/../includes/header.php';
                                 <input type="text" name="notes" id="notes" class="form-control"
                                     value="<?= htmlspecialchars($editEntry['notes'] ?? '') ?>"
                                     placeholder="e.g. family trip, moving day">
+                                <div class="alert alert-warning py-2 px-3 mt-2 mb-0 small" role="alert">
+                                    Notes are visible to everyone who can view the team leave calendar. Do not include private or medical details.
+                                </div>
                             </div>
                         </div>
 

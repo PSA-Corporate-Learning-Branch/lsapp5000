@@ -244,6 +244,19 @@ function getCalendarPeople(PDO $db, ?string $teamId = null): array
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
+function canViewTeamCalendar(PDO $db, string $idir): bool
+{
+    $stmt = $db->prepare(
+        "SELECT 1"
+        . " FROM people p"
+        . " JOIN teams t ON t.id = p.Role"
+        . " WHERE p.IDIR = ? AND p.Status = 'Active' AND t.is_branch = 1"
+        . " LIMIT 1"
+    );
+    $stmt->execute([$idir]);
+    return (bool) $stmt->fetchColumn();
+}
+
 function getHolidays(PDO $db, string $startDate, string $endDate): array
 {
     $stmt = $db->prepare(
@@ -559,7 +572,6 @@ function buildWeeklyDigestData(PDO $db, string $weekStart): array
                 $peopleAway[] = [
                     'name' => $name,
                     'code' => $leave['code'],
-                    'leave_name' => $leave['name'],
                     'color' => $leave['color'],
                     'portion' => $leave['portion'],
                 ];
@@ -627,7 +639,7 @@ function renderDigestHtml(array $digestData): string
             $portion = $pa['portion'] !== 'full' ? ' (' . strtoupper($pa['portion']) . ' only)' : '';
             $html .= '<li><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background-color:'
                 . htmlspecialchars($pa['color']) . ';margin-right:6px;"></span>'
-                . htmlspecialchars($pa['name']) . ' — ' . htmlspecialchars($pa['leave_name'])
+                . htmlspecialchars($pa['name']) . ' — Out of Office'
                 . htmlspecialchars($portion) . '</li>';
         }
         foreach ($day['flex_people'] as $fp) {
@@ -665,7 +677,7 @@ function renderDigestText(array $digestData): string
 
         foreach ($day['people_away'] as $pa) {
             $portion = $pa['portion'] !== 'full' ? ' (' . strtoupper($pa['portion']) . ' only)' : '';
-            $text .= "  - {$pa['name']} — {$pa['leave_name']}{$portion}\n";
+            $text .= "  - {$pa['name']} — Out of Office{$portion}\n";
         }
         foreach ($day['flex_people'] as $fp) {
             $text .= "  - {$fp['name']} — EDO / Flex Day\n";

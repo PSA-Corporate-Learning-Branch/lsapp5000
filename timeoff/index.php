@@ -8,6 +8,14 @@ requireAuth();
 $base = APP_BASE_PATH;
 $currentUser = getAuthenticatedUser();
 
+if (!canViewTeamCalendar($db, $currentUser)) {
+    showAccessDenied(
+        'Team Calendar Unavailable',
+        'The leave calendar is only available to active branch team members.'
+    );
+    exit;
+}
+
 // ── Date parameters ─────────────────────────────────────────────────────
 
 $year = validateInt($_GET['year'] ?? '') ?? (int) date('Y');
