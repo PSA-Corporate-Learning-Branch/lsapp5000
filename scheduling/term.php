@@ -340,9 +340,9 @@ if (!$isHtmxRequest) : ?>
                hx-swap="outerHTML" hx-push-url="true">
                 <i class="bi bi-chevron-left"></i> Prev
             </a>
-            <h3 class="h4 mb-0">
+            <h2 class="h4 mb-0">
                 <?= date('M j', strtotime($weekStart)) ?> &ndash; <?= date('M j, Y', strtotime($weekEnd)) ?>
-            </h3>
+            </h2>
             <a href="<?= htmlspecialchars($nextUrl) ?>" class="btn btn-sm btn-outline-secondary"
                hx-get="<?= htmlspecialchars($nextUrl) ?>" hx-target="#scheduling-week-grid"
                hx-swap="outerHTML" hx-push-url="true">
@@ -357,7 +357,7 @@ if (!$isHtmxRequest) : ?>
                hx-swap="outerHTML" hx-push-url="true">
                 <i class="bi bi-chevron-left"></i> Prev
             </a>
-            <h3 class="h4 mb-0"><?= date('F Y', strtotime($monthStart)) ?></h3>
+            <h2 class="h4 mb-0"><?= date('F Y', strtotime($monthStart)) ?></h2>
             <a href="<?= htmlspecialchars($nextUrl) ?>" class="btn btn-sm btn-outline-secondary"
                hx-get="<?= htmlspecialchars($nextUrl) ?>" hx-target="#scheduling-week-grid"
                hx-swap="outerHTML" hx-push-url="true">

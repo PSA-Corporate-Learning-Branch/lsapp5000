@@ -339,7 +339,8 @@ class SchedulingServiceTest extends TestCase
              WHERE id IN (" . implode(',', $result['ids']) . ")
              ORDER BY start_date"
         )->fetchAll();
-        $this->assertSame(['2026-05-04' => 3, '2026-05-11' => 2, '2026-05-18' => 1, '2026-05-25' => 1],
+        $this->assertSame(
+            ['2026-05-04' => 3, '2026-05-11' => 2, '2026-05-18' => 1, '2026-05-25' => 1],
             array_combine(array_column($rows, 'start_date'), array_map('intval', array_column($rows, 'time_slot')))
         );
     }
