@@ -73,6 +73,7 @@ if ($isRoot && $docCount > 0) {
             $readmeContent
         );
         $parsedown = new Parsedown();
+        $parsedown->setSafeMode(true);
         $readmeHtml = $parsedown->text($readmeContent);
         $readmeHtml = str_replace('<table>', '<table class="table table-sm table-bordered">', $readmeHtml);
     }

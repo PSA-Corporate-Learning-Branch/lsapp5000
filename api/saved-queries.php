@@ -184,7 +184,8 @@ function runQuery(string $id): void
             'capped' => $capped,
         ]);
     } catch (PDOException $e) {
-        apiError('Query execution failed: ' . $e->getMessage(), 400);
+        app_log('error', 'Saved query execution failed', ['error' => $e->getMessage()]);
+        apiError('Query execution failed. Check your query syntax.', 400);
     }
 }
 

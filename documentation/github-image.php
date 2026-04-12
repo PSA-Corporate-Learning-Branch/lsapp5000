@@ -13,7 +13,24 @@ requireAuth();
 $owner = 'PSA-Corporate-Learning-Branch';
 $repo = 'lsapp5000';
 
-$path = trim($_GET['path'] ?? '', '/');
+$rawPath = trim($_GET['path'] ?? '', '/');
+
+// Normalize path to strip .. traversal segments
+$segments = preg_split('#/+#', $rawPath) ?: [];
+$normalized = [];
+foreach ($segments as $segment) {
+    if ($segment === '' || $segment === '.') {
+        continue;
+    }
+    if ($segment === '..') {
+        if (!empty($normalized)) {
+            array_pop($normalized);
+        }
+        continue;
+    }
+    $normalized[] = $segment;
+}
+$path = implode('/', $normalized);
 
 // Only allow image files under docs/
 if (!$path || !str_starts_with($path, 'docs/')) {
@@ -27,7 +44,6 @@ $mimeMap = [
     'jpg' => 'image/jpeg',
     'jpeg' => 'image/jpeg',
     'gif' => 'image/gif',
-    'svg' => 'image/svg+xml',
     'webp' => 'image/webp',
 ];
 

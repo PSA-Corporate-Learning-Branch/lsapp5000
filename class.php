@@ -267,6 +267,7 @@ if (!empty($class['CHEFSFormID'])) {
 }
 
 $parsedown = new Parsedown();
+$parsedown->setSafeMode(true);
 $page_title = htmlspecialchars($class['CourseName']) . ' — Class Details';
 include 'includes/header.php';
 ?>

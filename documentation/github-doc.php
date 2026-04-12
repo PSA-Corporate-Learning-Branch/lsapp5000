@@ -100,6 +100,7 @@ $content = preg_replace_callback(
 );
 
 $parsedown = new Parsedown();
+$parsedown->setSafeMode(true);
 $html = $parsedown->text($content);
 
 // Post-process: add Bootstrap classes to tables and images

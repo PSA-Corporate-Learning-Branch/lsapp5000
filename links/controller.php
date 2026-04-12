@@ -72,7 +72,7 @@ switch ($action) {
     case 'create_link':
         $categoryId = (int)($_POST['category_id'] ?? 0);
         $title = sanitizeText($_POST['title'] ?? '');
-        $url = trim($_POST['url'] ?? '');
+        $url = validateUrl($_POST['url'] ?? '');
         $description = sanitizeText($_POST['description'] ?? '') ?: null;
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
 
@@ -88,7 +88,7 @@ switch ($action) {
         $id = (int)($_POST['id'] ?? 0);
         $categoryId = (int)($_POST['category_id'] ?? 0);
         $title = sanitizeText($_POST['title'] ?? '');
-        $url = trim($_POST['url'] ?? '');
+        $url = validateUrl($_POST['url'] ?? '');
         $description = sanitizeText($_POST['description'] ?? '') ?: null;
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
 

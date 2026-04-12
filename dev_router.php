@@ -112,7 +112,7 @@ if ($resolvedPath === false) {
 }
 
 // Block sensitive paths — prevent access to project infrastructure files
-$blockedPrefixes = ['/.git/', '/.github/', '/storage/', '/tests/', '/vendor/composer/'];
+$blockedPrefixes = ['/.git/', '/.github/', '/storage/', '/tests/', '/tools/', '/vendor/composer/'];
 $blockedFiles = [
     '/composer.json', '/composer.lock', '/phpunit.xml', '/phpstan.neon',
     '/.gitignore', '/.DS_Store', '/.env', '/.phpunit.result.cache',

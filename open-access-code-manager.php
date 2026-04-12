@@ -31,7 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Generate new code
-        $newCode = substr(str_shuffle('abcdefghjkmnpqrstuvwxyz23456789'), 0, 10);
+        $alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+        $newCode = '';
+        for ($i = 0; $i < 10; $i++) {
+            $newCode .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
         setAppSetting('open_access_code', $newCode);
         setAppSetting('open_access_code_created', date('Y-m-d H:i:s'));
         setAppSetting('open_access_code_created_by', $authIdir);
