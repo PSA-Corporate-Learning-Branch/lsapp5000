@@ -58,6 +58,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Saved Queries](reference/saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
 | [Course Surveys](reference/surveys.md) | Developers, admins | Survey sub-app, data migration, analytics |
 | [Scheduled Tasks](reference/scheduled-tasks.md) | Developers, admins | Background tasks, scheduler cadence, and operational notes |
+| [Subsystem Inventory](reference/subsystem-inventory.md) | Developers, admins | High-level inventory of scheduled tasks, sub-apps, integrations, and CLI tooling |
 | [Leave Calendar](reference/leave-calendar.md) | Developers, admins | Leave calendar schema, service functions, import pipeline, flex schedules |
 | [The Story](reference/the-story.md) | Everyone | How LSApp came to be — paving the cow paths |
 
