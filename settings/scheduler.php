@@ -42,14 +42,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'update' && $taskKey) {
         $schedule = trim($_POST['schedule'] ?? '');
 
+        $cronError = validateCronSchedule($schedule);
         if (!$schedule) {
             redirectWithFlash($base . '/settings/scheduler.php', 'Schedule is required.', 'danger');
-        } elseif (!preg_match('/^[0-9*\/,\- ]+$/', $schedule) || count(preg_split('/\s+/', $schedule)) !== 5) {
-            redirectWithFlash($base . '/settings/scheduler.php', 'Invalid cron expression.', 'danger');
+        } elseif ($cronError) {
+            redirectWithFlash($base . '/settings/scheduler.php', $cronError, 'danger');
         } else {
+            $runsPerDay = cronRunsPerDay($schedule);
+            $freqNote = $runsPerDay > 24 ? " (fires ~{$runsPerDay}x/day)" : '';
             $db->prepare("UPDATE scheduled_tasks SET schedule = ? WHERE key = ?")
                 ->execute([$schedule, $taskKey]);
-            redirectWithFlash($base . '/settings/scheduler.php', "Updated schedule for '{$taskDefinition['label']}'.", 'success');
+            redirectWithFlash($base . '/settings/scheduler.php', "Updated schedule for '{$taskDefinition['label']}'.{$freqNote}", 'success');
         }
     }
 }
@@ -105,6 +108,10 @@ function describeSchedule(string $schedule): string
             }
             if ($f[0] !== '*' && str_starts_with($f[1], '*/')) {
                 return 'Every ' . substr($f[1], 2) . ' hours';
+            }
+            // Minute wildcard with fixed minute = hourly at :NN
+            if ($f[1] === '*' && $f[0] !== '*' && !str_contains($f[0], '/')) {
+                return 'Hourly at :' . str_pad($f[0], 2, '0', STR_PAD_LEFT);
             }
             // Day of week
             $days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -241,7 +248,11 @@ include __DIR__ . '/../includes/header.php';
                                                 <br><code class="small text-body-secondary"><?= htmlspecialchars($task['trusted_command']) ?></code>
                                             </td>
                                             <td>
+                                                <?php $rpd = cronRunsPerDay($task['schedule']); ?>
                                                 <span class="small"><?= htmlspecialchars(describeSchedule($task['schedule'])) ?></span>
+                                                <?php if ($rpd > 24) : ?>
+                                                    <span class="badge bg-warning-subtle text-warning-emphasis"><?= $rpd ?>x/day</span>
+                                                <?php endif; ?>
                                                 <br><code class="small text-body-secondary"><?= htmlspecialchars($task['schedule']) ?></code>
                                             </td>
                                             <td>

@@ -100,7 +100,7 @@ function scheduledTaskRegistry(): array
         'sqlite_backup_health' => [
             'label' => 'SQLite Backup Health Monitor',
             'command' => [PHP_BINARY, $projectRoot . 'tools/sqlite-backup-health.php'],
-            'schedule' => '20 * * * *',
+            'schedule' => '0 20 * * *',
             'platform' => 'any',
             'sort_order' => 12,
         ],
@@ -273,4 +273,49 @@ function nextRunTime(string $schedule, \DateTimeImmutable $after): \DateTimeImmu
 
     // Fallback: shouldn't happen for valid schedules
     return $after->modify('+1 day');
+}
+
+/**
+ * Count how many times a cron schedule fires in a 24-hour window.
+ */
+function cronRunsPerDay(string $schedule): int
+{
+    $start = new \DateTimeImmutable('2026-01-05 00:00:00'); // a Monday
+    $end = $start->modify('+1 day');
+    $candidate = $start;
+    $count = 0;
+
+    while ($candidate < $end) {
+        if (isDue($schedule, $candidate)) {
+            $count++;
+        }
+        $candidate = $candidate->modify('+1 minute');
+    }
+
+    return $count;
+}
+
+/**
+ * Validate a cron schedule expression. Returns an error message or null if valid.
+ */
+function validateCronSchedule(string $schedule): ?string
+{
+    $fields = preg_split('/\s+/', trim($schedule));
+    if (count($fields) !== 5) {
+        return 'Cron expression must have exactly 5 fields.';
+    }
+
+    if (!preg_match('/^[0-9*\/,\- ]+$/', $schedule)) {
+        return 'Cron expression contains invalid characters.';
+    }
+
+    $runsPerDay = cronRunsPerDay($schedule);
+    if ($runsPerDay === 0) {
+        return null; // weekly/monthly — fires less than daily, that's fine
+    }
+    if ($runsPerDay > 300) {
+        return "This schedule fires ~{$runsPerDay}x/day (every minute). Verify this is intentional.";
+    }
+
+    return null;
 }

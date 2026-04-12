@@ -262,4 +262,49 @@ class ScheduledTasksTest extends TestCase
         $enabled = $this->db->query("SELECT enabled FROM scheduled_tasks WHERE key = 'email_queue'")->fetchColumn();
         $this->assertSame(1, (int)$enabled);
     }
+
+    // ── cronRunsPerDay ─────────────────────────────────────
+
+    public function testCronRunsPerDayEveryMinute(): void
+    {
+        $this->assertSame(1440, cronRunsPerDay('* * * * *'));
+    }
+
+    public function testCronRunsPerDayHourly(): void
+    {
+        $this->assertSame(24, cronRunsPerDay('0 * * * *'));
+    }
+
+    public function testCronRunsPerDayDailyAtSpecificTime(): void
+    {
+        $this->assertSame(1, cronRunsPerDay('0 20 * * *'));
+    }
+
+    public function testCronRunsPerDayHourlyAtMinute20(): void
+    {
+        $this->assertSame(24, cronRunsPerDay('20 * * * *'));
+    }
+
+    public function testCronRunsPerDayWeeklyFiresOnceOnMatchingDay(): void
+    {
+        // cronRunsPerDay uses 2026-01-05 (a Monday), so '* * * 1' matches
+        $this->assertSame(1, cronRunsPerDay('0 9 * * 1'));
+        // Tuesday won't match Monday's window
+        $this->assertSame(0, cronRunsPerDay('0 9 * * 2'));
+    }
+
+    // ── validateCronSchedule ───────────────────────────────
+
+    public function testValidateCronScheduleAcceptsValid(): void
+    {
+        $this->assertNull(validateCronSchedule('0 20 * * *'));
+        $this->assertNull(validateCronSchedule('*/15 * * * *'));
+        $this->assertNull(validateCronSchedule('0 9 * * 1'));
+    }
+
+    public function testValidateCronScheduleRejectsBadFormat(): void
+    {
+        $this->assertNotNull(validateCronSchedule('not a cron'));
+        $this->assertNotNull(validateCronSchedule('* * *'));
+    }
 }
