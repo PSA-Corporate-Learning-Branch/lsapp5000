@@ -15,9 +15,16 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Data Sync](guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
 | [Auto Email System](guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |
 | [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
+| [Partners](guides/partners.md) | Corporate partner request approval and partner record management |
+| [Development Partners](guides/development-partners.md) | Development partner directory and course-link management |
 | [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
 | [Class Scheduling](guides/class-scheduling.md) | Tentative scheduling, series, facilitator confirmation, term submission |
 | [Leave Calendar](guides/leave-calendar.md) | Team leave visibility, personal time-off entry, flex schedules, stat holidays |
+| [Open Access](guides/open-access.md) | Shared-code public course pages and open access code rotation |
+| [Link Manager](guides/link-manager.md) | Curated link categories and managed links |
+| [Content Inventory](guides/content-inventory.md) | File inventory dashboard, deletion queue, and cleanup operations |
+| [Surveys](guides/surveys.md) | CHEFS survey configuration, sync, reports, and export |
+| [Documentation Hub](guides/documentation-hub.md) | Searchable GitHub-synced documentation browser |
 | [Admin and Settings Overview](guides/admin-and-settings.md) | High-level map of admin-only tools and settings areas |
 | [Admin Dashboard](guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
 | [Application Settings](guides/admin/settings.md) | Demographic API, CHES email, GitHub, scheduler, and backup status |
@@ -55,10 +62,15 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [People Audit & Team Sync](reference/people-audit.md) | Developers, admins | Demographic API audit, automatic team assignment, subscriber verification, cron |
 | [Logging Architecture](development/logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), rationale |
 | [Content Inventory](reference/content-inventory.md) | Developers, admins | Production /Learning folder content inventory, file browser, soft-delete pipeline, scanner |
+| [Partners](reference/partners.md) | Developers, admins | Learning partner approval workflow, contacts, and related APIs |
+| [Development Partners](reference/development-partners.md) | Developers, admins | Development partner data model, UI, and API behavior |
+| [Open Access](reference/open-access.md) | Developers, admins | Shared-code public course access model and admin controls |
+| [Links](reference/links.md) | Developers, admins | Link manager hierarchy, controller actions, and data model |
 | [Saved Queries](reference/saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
 | [Course Surveys](reference/surveys.md) | Developers, admins | Survey sub-app, data migration, analytics |
 | [Scheduled Tasks](reference/scheduled-tasks.md) | Developers, admins | Background tasks, scheduler cadence, and operational notes |
 | [Subsystem Inventory](reference/subsystem-inventory.md) | Developers, admins | High-level inventory of scheduled tasks, sub-apps, integrations, and CLI tooling |
+| [Documentation Hub](reference/documentation-hub.md) | Developers, admins | GitHub-synced docs mirror, rendered markdown viewer, and search behavior |
 | [Leave Calendar](reference/leave-calendar.md) | Developers, admins | Leave calendar schema, service functions, import pipeline, flex schedules |
 | [The Story](reference/the-story.md) | Everyone | How LSApp came to be — paving the cow paths |
 

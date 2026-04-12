@@ -93,6 +93,7 @@ scheduled_tasks (
 | Key | Schedule | Platform | Purpose |
 |-----|----------|----------|---------|
 | `email_queue` | `* * * * *` | Any | Send queued emails via CHES |
+| `newsletter_email_queue` | `* * * * *` | Any | Send queued newsletter emails via CHES |
 | `scheduled_campaigns` | `*/15 * * * *` | Any | Fire due newsletter campaigns |
 | `subscriber_audit` | `0 * * * *` | Any | Verify subscriber emails against PSA API |
 | `people_audit` | `0 6 * * *` | Any | Reconcile people records against PSA API |
@@ -103,6 +104,7 @@ scheduled_tasks (
 | `content_inventory_purge` | `0 4 * * 0` | Windows | Permanently delete files in trash 30+ days |
 | `sqlite_backup` | `15 1 * * *` | Any | Create verified SQLite backups with retention pruning |
 | `sqlite_backup_health` | `20 * * * *` | Any | Alert if backup health is stale or failed |
+| `leave_digest` | `0 7 * * 1` | Any | Send weekly leave digest email |
 
 ---
 
@@ -128,7 +130,19 @@ Sends queued outbound emails via the CHES API, respecting the rate limit of 30 e
 Checks for newsletter campaigns with a `scheduled_for` datetime that has passed, queues the emails for delivery, then the email queue processor handles actual sending. For recurring campaigns (weekly, biweekly, monthly), automatically creates the next occurrence.
 
 **Options:** `--dry-run`
-**Database:** `newsletters.db` (`email_campaigns` table)
+
+---
+
+### Newsletter Email Queue Processor
+
+**Key:** `newsletter_email_queue`
+**Script:** `newsletters/process_email_queue.php`
+**Default schedule:** Every minute (`* * * * *`)
+
+Processes queued newsletter emails in the separate `newsletters.db` queue. This is distinct from the main application notification queue.
+
+**Options:** `--dry-run`
+**Database:** `newsletters.db`
 
 ---
 
@@ -259,6 +273,19 @@ Backups are stored under `storage/backups/sqlite/` by database and period (`dail
 **Default schedule:** Hourly at 20 minutes past (`20 * * * *`)
 
 Checks `storage/backups/sqlite/backup-status.json` and alerts active superusers through CHES if the most recent backup run failed or if no successful verified backup has completed within the configured threshold (`SQLITE_BACKUP_ALERT_AFTER_HOURS`, default 25). Repeated alerts for the same condition are de-duplicated to avoid hourly spam.
+
+---
+
+### Leave Digest
+
+**Key:** `leave_digest`
+**Script:** `tools/send_leave_digest.php`
+**Default schedule:** Monday at 7am (`0 7 * * 1`)
+
+Builds the weekly leave summary from leave and flex-schedule data, renders digest content, and triggers the `leave.weekly_digest` email event to the configured recipients.
+
+**Options:** `--date=YYYY-MM-DD`, `--dry-run`
+**Database:** `course_management.db`
 
 ---
 

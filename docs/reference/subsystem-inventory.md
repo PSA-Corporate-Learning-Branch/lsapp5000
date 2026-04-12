@@ -1,91 +1,137 @@
 # Subsystem Inventory
 
-**Last updated:** 2026-04-09
+**Last verified against code:** 2026-04-11
+
+This page is the high-level systems map for LSApp. Use it to answer:
+
+- what subsystems exist
+- what access level they require
+- which scheduled tasks are active
+- which external integrations the app depends on
 
 ## Scheduled Tasks
 
-Managed via `scheduled_tasks` table. Executed by `tools/run_scheduler.php`. Admin UI at `/settings/scheduler.php`.
+Managed via the `scheduled_tasks` table and trusted task registry in `includes/scheduler.php`. Executed by `tools/run_scheduler.php`. Admin UI at `/settings/scheduler.php`.
 
 | Task Key | Schedule | Platform | Description |
 |----------|----------|----------|-------------|
-| `email_queue` | Every minute | any | Process outbound email queue via CHES API (batch=30) |
-| `newsletter_email_queue` | Every minute | any | Process newsletter-specific email queue |
-| `scheduled_campaigns` | Every 15 min | any | Send scheduled newsletter campaigns, create next recurrences |
+| `email_queue` | Every minute | any | Process outbound notification email queue via CHES |
+| `newsletter_email_queue` | Every minute | any | Process newsletter campaign email queue |
+| `scheduled_campaigns` | Every 15 min | any | Fire due scheduled newsletter campaigns |
 | `subscriber_audit` | Hourly | any | Verify newsletter subscribers against PSA demographic API |
 | `people_audit` | 6 AM daily | any | Reconcile people records against PSA demographic API |
-| `github_docs_sync` | Every 6 hours | any | Mirror markdown docs from GitHub repo (SHA-based change detection) |
-| `unassigned_reminder` | Monday 9 AM | any | Email leadership with unassigned course change requests |
-| `content_folder_scan` | 2 AM daily | windows | Scan production `/Learning` folder into content inventory DB |
-| `content_inventory_trash` | 3 AM daily | windows | Move approved deletion queue items to trash folder |
-| `content_inventory_purge` | 4 AM Sunday | windows | Permanently delete files in trash older than 30 days |
+| `github_docs_sync` | Every 6 hours | any | Mirror markdown docs from GitHub into `github_docs` |
+| `unassigned_reminder` | Monday 9 AM | any | Email leadership about unassigned course change requests |
+| `content_folder_scan` | 2 AM daily | windows | Scan production content folders into content inventory DB |
+| `content_inventory_trash` | 3 AM daily | windows | Move approved deletion queue items to trash staging |
+| `content_inventory_purge` | 4 AM Sunday | windows | Permanently delete old trash items |
+| `sqlite_backup` | 1:15 AM daily | any | Create verified SQLite backups |
+| `sqlite_backup_health` | 20 minutes past each hour | any | Alert if backup health is stale or failed |
+| `leave_digest` | Monday 7 AM | any | Send weekly leave digest email |
 
 ## Sub-Applications
 
-| Directory | Auth Level | Description |
-|-----------|-----------|-------------|
-| `api/` | Bearer token + session | REST API — 23+ endpoints with rate limiting |
-| `audit/` | Admin (1) | Audit log viewer with entity/actor/date filtering |
-| `content-inventory/` | Super (2) | Production file inventory, soft-delete pipeline (own SQLite DB) |
-| `course-changes/` | User (0) | Course change request wizard with categories, comments, timeline |
-| `documentation/` | User (0) | GitHub docs mirror with FTS search and Parsedown rendering |
-| `emails/` | Admin (1) | Email template management and send log viewer |
-| `learninghub/` | Partner auth | Partner portal for LearningHUB course management (own header/footer) |
-| `links/` | Admin (1) | Footer link manager — hierarchical categories with CRUD |
-| `newsletters/` | Admin (1) | Campaign management, subscriber audit, re-confirmation (own SQLite DB) |
-| `openaccess/` | Public (code-gated) | Public course pages gated by shared access codes |
-| `partners/` | User (0) | Partner approval workflow with email notifications |
-| `partners-development/` | Admin (1) | Development partners CRUD |
-| `queries/` | Super (2) | Saved SQL query editor/runner with CSV/XLSX export |
-| `resource-review/` | User (0) | Learning resource alignment reviews (own header/footer) |
-| `scheduling/` | Admin (1) / User (0) | Tentative class scheduling — term-based planning (draft→open→finalized→submitted), recurring series (weekly/biweekly/monthly/daily), facilitator/tech/onboard assignments with confirmation workflow, tech workload tracking, course scheduling config, submit-to-operations bridge |
-| `settings/` | Super (2) | Settings hub — CHES, demographic API, GitHub, scheduler, and backup status |
-| `surveys/` | Admin (1) | CHEFS form integration — sync questions and responses |
-| `sync/` | Super (2) | Data sync dashboard — ELM/PeopleSoft imports, JSON feed publish |
+| Directory / Surface | Access Level | Description |
+|---------------------|--------------|-------------|
+| `api/` | Bearer token + session | REST API endpoints for app data and admin operations |
+| `audit/` | Admin (1) | Audit log viewer with filters by entity, actor, and date |
+| `content-inventory/` | Super (2) | Filesystem inventory, deletion queue, export, and cleanup workflow |
+| `course-changes/` | User (0) | Course change request workflow with comments, files, links, and timeline |
+| `documentation/` | User (0) | Searchable, GitHub-synced internal docs browser |
+| `emails/` | Admin (1) | Event-triggered email template editor and send log |
+| `learninghub/` | Partner auth | Partner-facing LearningHUB portal and course submission flow |
+| `links/` | Admin (1) | Link/category manager used for curated footer and utility links |
+| `newsletters/` | Admin (1) | Newsletter and one-off campaign management with separate DB |
+| `openaccess/` | Public, code-gated | Public course view protected by a shared access code |
+| `open-access-code-manager.php` | Admin (1) | Rotate and restore the shared open-access code |
+| `partners/` | User (0), admin actions for approval | Corporate partner request approval and partner management |
+| `partners-development/` | User (0), admin writes | Development partner directory and CRUD workflow |
+| `queries/` | Super (2) | Saved SQL queries with CSV/XLSX export |
+| `resource-review/` | User (0) | Learning resource review workflow |
+| `scheduling/` | User (0) / Admin (1) | Term-based tentative scheduling, confirmations, and assignment workflow |
+| `settings/` | Super (2) | Integration settings, scheduler control, and backup status |
+| `surveys/` | User (0) for viewing reports, Admin (1) for config/sync | CHEFS survey config, response sync, reporting, and CSV export |
+| `sync/` | Super (2) | Course sync, enrolment sync, feed publishing, and sync history |
+| `timeoff/` | User (0) | Leave calendar and personal leave entry |
 
 ## External Integrations
 
 | Integration | Client File | Auth Method | Used By |
 |-------------|-------------|-------------|---------|
-| **CHES Email API** | `includes/ches_client.php` | OAuth2 client credentials | Email queue processors, campaign sends, reminders |
-| **PSA Demographic API** | `includes/demographic_client.php` | Token (`x-cdata-authtoken`) | People audit, subscriber audit, onboarding |
-| **GitHub REST API** | `includes/github_client.php` | Bearer token (PAT) | Docs sync, repo stats, org info |
-| **CHEFS Forms API** | `surveys/sync.php` | Basic auth (form_id:secret) | Survey question/response sync |
+| CHES Email API | `includes/ches_client.php` | OAuth2 client credentials | Notification queue, newsletter sends, reminders, backup alerts |
+| PSA Demographic API | `includes/demographic_client.php` | `x-cdata-authtoken` | People audit, onboarding lookups, newsletter subscriber audit |
+| GitHub REST API | `includes/github_client.php` | Bearer token (PAT) | Docs sync, repo stats, org info |
+| CHEFS Forms API | `surveys/sync.php` and newsletter sync flows | Basic auth / form credentials | Survey sync, newsletter subscriber sync |
 
-All integrations are outbound (app queries external APIs). No inbound webhooks.
+All integrations are outbound. There are no inbound webhook receivers in the current architecture.
 
 ## Secondary Databases
 
 | Database | File | Connection Helper | Purpose |
 |----------|------|-------------------|---------|
-| `newsletters.db` | `NEWSLETTER_DB_PATH` | `getNewsletterDb()` | Campaign, subscriber, and send data — separate to avoid lock contention with email queue |
-| `content_inventory.db` | `CONTENT_INVENTORY_DB_PATH` | `getContentInventoryDb()` | File metadata (260k+ rows) — separate to avoid audit trigger overhead |
-| `surveys.db` | `SURVEYS_DB_PATH` | `getSurveysDb()` | CHEFS form responses — separate to avoid write lock during bulk syncs |
+| `newsletters.db` | `NEWSLETTER_DB_PATH` | `getNewsletterDb()` | Campaigns, subscriptions, newsletter queue, and audit history |
+| `content_inventory.db` | `CONTENT_INVENTORY_DB_PATH` | `getContentInventoryDb()` | File inventory and deletion workflow data |
+| `surveys.db` | `SURVEYS_DB_PATH` | `getSurveysDb()` | CHEFS survey config, responses, and sync history |
 
 All delegate to `getSecondaryDb($name)` in `includes/secondary_db.php`.
 
-## CLI Tools
+## Important Standalone Root Pages
 
-### Scheduled (run by scheduler)
-See Scheduled Tasks table above.
+These are not subdirectories but matter operationally:
 
-### Scheduler Management
-- `tools/run_scheduler.php` — Unified cron entry point, runs due tasks
-- `tools/run_task.php` — Run a single task by key (used by admin "Run Now")
-- `tools/dev_scheduler.php` — Development loop (60s interval, foreground)
+- `admin.php` — LST dashboard
+- `course_request.php` — new course request flow
+- `requested_courses.php` — requested course review list
+- `class-bulk-insert.php` — multi-date class creation
+- `function-map.php` — function assignment UI
+- `function-graph.php` — function relationship visualization
+- `search.php` — global search
+- `classes-ical.php` — authenticated ICS feeds
+- `profile-image.php` — controlled profile image delivery
 
-### Import / Migration
-- `tools/import_csv_data.php` — Main CSV/JSON importer for initial database seeding
-- `tools/import_content_inventory_csv.php` — Content inventory CSV import
-- `tools/import_change_requests.php` — Course change requests from JSON
-- `tools/import_surveys_legacy.php` — Legacy survey data from JSON
-- `tools/course_link_migration.php` — Normalize legacy course columns into courses_links
-- `tools/migrate_*.php` — Various one-time migration scripts
+## CLI Tool Groups
 
-### Database
-- `tools/setup_fts.php` — Create FTS5 virtual table for course search
-- `tools/admin_wipe_database.php` — Web interface for full database wipe (super-only)
+### Scheduler control
 
-### Development / Testing
-- `tools/auth_test.php` — Test authentication with `?test_user=IDIR`
-- `tools/clear_session.php` — Force-clear session
-- `tools/color-test.php` — Bootstrap color palette test page
+- `tools/run_scheduler.php`
+- `tools/run_task.php`
+- `tools/dev_scheduler.php`
+
+### Imports and sync
+
+- `tools/import_csv_data.php`
+- `tools/import_content_inventory_csv.php`
+- `tools/import_surveys_legacy.php`
+- `tools/import_change_requests.php`
+- `tools/import_vacation_data.php`
+
+### Inventory / content operations
+
+- `tools/content-folder-scan.php`
+- `tools/content-inventory-trash.php`
+- `tools/content-inventory-purge.php`
+
+### Email and notification operations
+
+- `tools/process_email_queue.php`
+- `newsletters/process_email_queue.php`
+- `tools/process-scheduled-campaigns.php`
+- `tools/newsletter-subscriber-audit.php`
+- `tools/send_leave_digest.php`
+- `tools/unassigned-changes-reminder.php`
+
+### Backups and health
+
+- `tools/sqlite-backup.php`
+- `tools/sqlite-backup-health.php`
+
+### Migrations
+
+- `tools/migrate_*.php`
+
+## Related
+
+- [Administrator Guide](../guides/administrator-guide.md)
+- [Scheduled Tasks](scheduled-tasks.md)
+- [API Reference](api.md)
+- [Database Schema](schema.md)

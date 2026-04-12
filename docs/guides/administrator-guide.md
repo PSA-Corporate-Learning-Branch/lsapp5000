@@ -1,112 +1,213 @@
 # Administrator Guide
 
-This guide covers using the Course Management System to manage courses, classes, venues, and staff.
+This is the starting point for operating LSApp as an internal admin or superuser. It is intentionally broad: use it to understand what areas exist, who can access them, and which guide to open next for a specific task.
 
-## Getting Started
+## What LSApp Covers
 
-### Logging In
+LSApp is not just a course catalog. It includes:
 
-The application uses Windows Authentication (IDIR). You are automatically logged in based on your network credentials.
+- course and class management
+- people, teams, and function assignments
+- course request and change-request workflows
+- partner and development partner management
+- event-driven email notifications and newsletter campaigns
+- data sync from ELM/PeopleSoft
+- content inventory and cleanup tooling
+- surveys, saved queries, and documentation search
+- operational settings, scheduler control, and backup monitoring
 
-If your account does not exist in the system yet, you will be directed to an onboarding page where you can request access. Corporate Learning staff are auto-approved; others submit a request for review. See [Onboarding](admin/onboarding.md) for details.
+## Access Levels
 
-### Dashboard
+See [Permission Levels](permission-levels.md) for the full breakdown. At a high level:
 
-![Dashboard](../screenshots/dashboard/dashboard.png)
+- **User** — browse and use most day-to-day tools
+- **Admin** — manage operational content and workflows
+- **Super** — manage settings, sync, content inventory, saved queries, and elevated system tools
 
-The dashboard provides an overview of the branch: team cards with member avatars, upcoming and recent classes with a 12-month enrolment chart, course counts with topic breakdowns, and partner/platform summaries. A global search bar finds courses, people, and classes.
+## Main Navigation Map
 
-## Guide Pages
+The application is organized around the main navigation.
 
-| Guide | What It Covers |
-|-------|---------------|
-| [Courses and Classes](courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
-| [People and Teams](people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
-| [Change Requests](change-requests.md) | Course modification workflow, comments, files, timeline |
-| [Data Sync](data-sync.md) | ELM course sync, enrolment sync, feed publishing |
-| [Auto Email System](auto-email-system.md) | Automatic email notifications, templates, function-based routing |
-| [Newsletter Emailer](newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
-| [Resource Reviews](resource-reviews.md) | BCPS learning principle alignment reviews |
-| [Admin Dashboard](admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
-| [Application Settings](admin/settings.md) | Demographic API and CHES email configuration |
-| [Taxonomy Management](admin/taxonomy.md) | Topics, audiences, delivery methods, platforms |
-| [Audit Log](admin/audit-log.md) | Automatic change tracking and audit trail |
-| [Saved Queries](admin/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
-| [Global Search](admin/search.md) | Full-text search across courses, people, and classes |
-| [Onboarding](admin/onboarding.md) | New user onboarding and access requests |
-| [Permission Levels](permission-levels.md) | User, Admin, and Super access tiers |
-| [Analytics and Reports](analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
+### Learn
 
-## Permission Levels
+- **Course Catalog** — browse and edit courses
+- **Course Changes** — create and track change requests
+- **Course Team Roles** — review role assignments by course
+- **Classes** — upcoming and historical class records
 
-The system uses three permission tiers to control access to administrative features.
+Start with:
 
-| Level | Label | What It Can Do |
-|-------|-------|---------------|
-| 0 -- User | *(no badge)* | Browse courses, classes, people. Create resource reviews. Submit course requests. View own data. |
-| 1 -- Admin | Admin (amber badge) | Everything a User can do, plus: edit courses, classes, and people; manage taxonomy, teams, partners, newsletters, email templates, and footer links; approve/deny access requests; view the audit log. |
-| 2 -- Super | Super (red badge) | Everything an Admin can do, plus: access Settings, Sync, Content Inventory, and Saved Queries; assign permission levels to other users; run destructive database operations. |
+- [Courses and Classes](courses-and-classes.md)
+- [Change Requests](change-requests.md)
+- [Class Scheduling](class-scheduling.md)
 
-### How to Assign Permission Levels
+### Colleagues
 
-Only Super users can change permission levels.
+- **All People** — directory, profiles, access levels, audits
+- **CLB Teams** — team cards and team membership
+- **Corporate Partners** — partner approvals and partner records
+- **Development Partners** — organizations involved in building course content
+- **Leave Calendar** — team leave visibility and flex schedules
 
-1. Navigate to **People** and find the person
-2. Click their name to open their profile, then click **Edit**
-3. Set the **Access Level** dropdown to User, Admin, or Super
-4. Save
+Start with:
 
-The header displays a coloured badge next to the user's name indicating their current level. The People directory includes a sortable **Access** column showing each person's tier.
+- [People and Teams](people-and-teams.md)
+- [Partners](partners.md)
+- [Development Partners](development-partners.md)
+- [Leave Calendar](leave-calendar.md)
 
-## Best Practices
+### More
 
-### Course Management
-- Keep course descriptions up to date
-- Use consistent naming conventions
-- Mark inactive courses appropriately
-- Associate instructors with their courses
+- **Functions** — functional assignments used for routing and operational responsibilities
+- **Emailer** — newsletter and one-off campaign system
+- **Resource Reviews** — learning resource review workflow
+- **Taxonomy** — topics, audiences, delivery methods, platforms
+- **Venues** — class venue records
+- **Documentation** — searchable GitHub-synced docs browser
 
-### Change Requests
-- Provide detailed descriptions
-- Set appropriate scope levels
-- Use categories consistently
-- Update progress regularly
-- Close completed requests promptly
+Start with:
 
-### Data Quality
-- Verify data after imports
-- Review sync logs for errors
-- Report discrepancies through change requests
-- Maintain accurate contact information
+- [People and Teams](people-and-teams.md)
+- [Newsletter Emailer](newsletter-emailer.md)
+- [Resource Reviews](resource-reviews.md)
+- [Documentation Hub](documentation-hub.md)
+
+### Admin Menu
+
+Admins and supers see a separate Admin menu with operational tools:
+
+- **LST Dashboard**
+- **Manage Teams**
+- **Course Team Roles**
+- **Synchronize**
+- **Open Access Code Manager**
+- **Email Templates**
+- **Audit Log**
+- **Content Inventory**
+- **Saved Queries**
+- **Link Manager**
+- **Settings**
+
+Start with:
+
+- [Admin and Settings](admin-and-settings.md)
+- [Data Sync](data-sync.md)
+- [Open Access](open-access.md)
+- [Content Inventory](content-inventory.md)
+- [Surveys](surveys.md)
+- [Link Manager](link-manager.md)
+
+## Common Admin Tasks
+
+### People and access
+
+- Approve or deny access requests
+- Refresh people from the directory
+- Assign Admin or Super access
+- Maintain team and function assignments
+
+Docs:
+
+- [People and Teams](people-and-teams.md)
+- [Onboarding](admin/onboarding.md)
+- [Permission Levels](permission-levels.md)
+
+### Course operations
+
+- Edit course metadata
+- Manage classes and venues
+- Handle new course requests
+- Process course change requests
+
+Docs:
+
+- [Courses and Classes](courses-and-classes.md)
+- [Change Requests](change-requests.md)
+- [Class Scheduling](class-scheduling.md)
+
+### Partner and publication management
+
+- Approve learning partners
+- Maintain development partner records
+- Manage public open-access links
+
+Docs:
+
+- [Partners](partners.md)
+- [Development Partners](development-partners.md)
+- [Open Access](open-access.md)
+
+### Communications
+
+- Manage event-triggered email templates
+- Send newsletter or one-off campaigns
+- Review notification logs
+
+Docs:
+
+- [Auto Email System](auto-email-system.md)
+- [Newsletter Emailer](newsletter-emailer.md)
+
+### Operations and reporting
+
+- Run or monitor scheduler tasks
+- Review backup status
+- Run sync jobs
+- Use saved queries
+- Review content inventory cleanup queues
+
+Docs:
+
+- [Admin and Settings](admin-and-settings.md)
+- [Data Sync](data-sync.md)
+- [Saved Queries](admin/saved-queries.md)
+- [Content Inventory](content-inventory.md)
+- [Analytics and Reports](analytics-and-reports.md)
+
+## Recommended Reading Path
+
+For a new admin:
+
+1. Read [Permission Levels](permission-levels.md)
+2. Read [People and Teams](people-and-teams.md)
+3. Read [Courses and Classes](courses-and-classes.md)
+4. Read [Change Requests](change-requests.md)
+5. Read [Admin and Settings](admin-and-settings.md)
+
+For a new superuser:
+
+1. Read [Administrator Guide](administrator-guide.md)
+2. Read [Admin and Settings](admin-and-settings.md)
+3. Read [Data Sync](data-sync.md)
+4. Read [Content Inventory](content-inventory.md)
+5. Read [Application Settings](admin/settings.md)
 
 ## Troubleshooting
 
-### Cannot Access Application
-- If you are a new user, you should be redirected to the onboarding page to request access
-- If the onboarding page says to contact an administrator, the demographic API may not be configured
-- Contact a superadmin to check your account status or approve your access request
+### I cannot find a page someone mentioned
 
-### Changes Not Saving
-- Check for validation errors
-- Verify you have edit permissions
-- Try refreshing the page
+Check:
 
-### Search Not Finding Results
-- Check spelling
-- Try broader search terms
-- Clear filters and try again
+- your access level
+- whether the page is in the main nav or Admin menu
+- whether the feature lives in a sub-app such as `newsletters/`, `resource-review/`, `surveys/`, or `content-inventory/`
 
-### Pasting from Word/Outlook
-Text pasted from Microsoft Word or Outlook is automatically cleaned when saved. The system normalizes smart quotes to straight quotes, em dashes to hyphens, and removes invisible characters. Just paste and save as normal.
+### I am not sure whether a doc is a guide or reference
 
-### Data Sync Issues
-- Verify file format matches expected structure
-- Check for encoding issues (use UTF-8)
-- Review error logs in sync history
+- use a **guide** when you want to do a task in the UI
+- use a **reference** when you need implementation or schema detail
 
-## Getting Help
+### I need the system map, not a how-to
 
-For technical issues or access requests, contact:
-- Your system administrator
-- Submit a change request through the application
-- Check the sync logs for data-related issues
+Open:
+
+- [Subsystem Inventory](../reference/subsystem-inventory.md)
+- [Scheduled Tasks](../reference/scheduled-tasks.md)
+- [API Reference](../reference/api.md)
+- [Database Schema](../reference/schema.md)
+
+## Related
+
+- [Documentation Index](../README.md)
+- [Admin and Settings](admin-and-settings.md)
+- [Subsystem Inventory](../reference/subsystem-inventory.md)
