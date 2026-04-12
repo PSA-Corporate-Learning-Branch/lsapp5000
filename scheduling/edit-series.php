@@ -147,11 +147,11 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h5 mb-4">Scheduling</h2>
             <ul class="nav flex-column">
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/">All Terms</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <?php if ($term) : ?>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
                         <?= htmlspecialchars($term['name']) ?>
                     </a>
                 </li>
@@ -175,7 +175,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Series dates overview -->
             <div class="card bg-body-tertiary-subtle mb-4">
-                <div class="card-header bg-transparent"><h5 class="mb-0">Dates in this series</h5></div>
+                <div class="card-header bg-transparent"><h2 class="h5 mb-0">Dates in this series</h2></div>
                 <div class="card-body">
                     <div class="d-flex flex-wrap gap-2">
                         <?php foreach ($classes as $cls) :
@@ -192,7 +192,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Facilitators across series -->
             <div class="card bg-body-tertiary-subtle mb-4">
-                <div class="card-header bg-transparent"><h5 class="mb-0">Facilitators</h5></div>
+                <div class="card-header bg-transparent"><h2 class="h5 mb-0">Facilitators</h2></div>
                 <div class="card-body">
                     <?php if ($seriesFacilitators) : ?>
                     <table class="table table-sm mb-3">
@@ -278,7 +278,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if (!$isReadOnly) : ?>
             <!-- Shift days -->
             <div class="card bg-body-tertiary-subtle mb-4">
-                <div class="card-header bg-transparent"><h5 class="mb-0">Shift all dates</h5></div>
+                <div class="card-header bg-transparent"><h2 class="h5 mb-0">Shift all dates</h2></div>
                 <div class="card-body">
                     <p class="small text-body-secondary mb-3">
                         Move the entire series forward or back. Weekend dates auto-adjust to the next Monday.
@@ -307,7 +307,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Update times -->
             <div class="card bg-body-tertiary-subtle mb-4">
-                <div class="card-header bg-transparent"><h5 class="mb-0">Change times for all</h5></div>
+                <div class="card-header bg-transparent"><h2 class="h5 mb-0">Change times for all</h2></div>
                 <div class="card-body">
                     <form method="post" class="d-flex gap-2 align-items-end">
                         <?= csrfField() ?>
@@ -331,7 +331,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- Delete series -->
             <div class="card border-danger-subtle">
                 <div class="card-body">
-                    <h5 class="card-title text-danger">Delete entire series</h5>
+                    <h2 class="card-title h5 text-danger-emphasis">Delete entire series</h2>
                     <p class="text-body-secondary small mb-3">
                         Removes all <?= count($classes) ?> classes and their facilitator assignments.
                     </p>

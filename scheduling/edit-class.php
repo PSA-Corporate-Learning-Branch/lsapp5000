@@ -148,10 +148,10 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h5 mb-4">Scheduling</h2>
             <ul class="nav flex-column">
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/">All Terms</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
                         <?= htmlspecialchars($cls['term_name']) ?>
                     </a>
                 </li>
@@ -226,7 +226,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- Facilitator Assignments -->
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header bg-transparent">
-                    <h5 class="mb-0">Facilitator Assignments</h5>
+                    <h2 class="h5 mb-0">Facilitator Assignments</h2>
                 </div>
                 <div class="card-body">
                     <?php if ($assignments) : ?>
@@ -320,7 +320,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- Edit Class Details -->
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header bg-transparent">
-                    <h5 class="mb-0">Class Details</h5>
+                    <h2 class="h5 mb-0">Class Details</h2>
                 </div>
                 <div class="card-body">
                     <form method="post">
@@ -409,7 +409,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- Delete -->
             <div class="card border-danger-subtle">
                 <div class="card-body">
-                    <h5 class="card-title text-danger">Remove Class</h5>
+                    <h2 class="card-title h5 text-danger-emphasis">Remove Class</h2>
                     <p class="text-body-secondary small mb-3">
                         Remove this tentative class from the schedule. This also removes all facilitator assignments.
                     </p>

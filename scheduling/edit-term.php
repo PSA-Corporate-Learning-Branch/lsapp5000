@@ -55,10 +55,10 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h5 mb-4">Scheduling</h2>
             <ul class="nav flex-column">
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/">All Terms</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
                         <?= htmlspecialchars($term['name']) ?>
                     </a>
                 </li>
@@ -114,7 +114,7 @@ include __DIR__ . '/../includes/header.php';
 
             <div class="card border-danger-subtle">
                 <div class="card-body">
-                    <h5 class="card-title text-danger">Delete Term</h5>
+                    <h2 class="card-title h5 text-danger-emphasis">Delete Term</h2>
                     <p class="text-body-secondary small mb-3">
                         This will permanently delete the term and all its tentative classes and assignments.
                     </p>

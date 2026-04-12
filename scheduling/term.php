@@ -187,16 +187,16 @@ if (!$isHtmxRequest) : ?>
             <h2 class="h5 mb-3">Scheduling</h2>
             <ul class="nav flex-column mb-3">
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/">All Terms</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/my-schedule.php">My Assignments</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/my-schedule.php">My Assignments</a>
                 </li>
             </ul>
 
             <div class="card bg-body-secondary-subtle mb-3">
                 <div class="card-body py-2">
-                    <h6 class="mb-1"><?= htmlspecialchars($term['name']) ?></h6>
+                    <h1 class="h5 mb-1"><?= htmlspecialchars($term['name']) ?></h1>
                     <span class="badge bg-<?= $badge ?>-subtle text-<?= $badge ?>-emphasis">
                         <?= htmlspecialchars(ucfirst($term['status'])) ?>
                     </span>
@@ -209,7 +209,7 @@ if (!$isHtmxRequest) : ?>
             <?php if ($summary['total'] > 0) : ?>
             <div class="card bg-body-secondary-subtle mb-3">
                 <div class="card-body py-2">
-                    <h6 class="mb-2">Assignments</h6>
+                    <h2 class="h6 mb-2">Assignments</h2>
                     <div class="d-flex gap-2 flex-wrap small">
                         <span class="badge bg-success-subtle text-success-emphasis"><?= $summary['confirmed'] ?> confirmed</span>
                         <span class="badge bg-warning-subtle text-warning-emphasis"><?= $summary['pending'] ?> pending</span>
@@ -224,7 +224,7 @@ if (!$isHtmxRequest) : ?>
             <?php if ($techSummary) : ?>
             <div class="card bg-body-secondary-subtle mb-3">
                 <div class="card-body py-2">
-                    <h6 class="mb-2">Tech Workload</h6>
+                    <h2 class="h6 mb-2">Tech Workload</h2>
                     <table class="table table-sm table-borderless mb-0 small">
                         <tbody>
                         <?php
@@ -340,9 +340,9 @@ if (!$isHtmxRequest) : ?>
                hx-swap="outerHTML" hx-push-url="true">
                 <i class="bi bi-chevron-left"></i> Prev
             </a>
-            <h4 class="mb-0">
+            <h3 class="h4 mb-0">
                 <?= date('M j', strtotime($weekStart)) ?> &ndash; <?= date('M j, Y', strtotime($weekEnd)) ?>
-            </h4>
+            </h3>
             <a href="<?= htmlspecialchars($nextUrl) ?>" class="btn btn-sm btn-outline-secondary"
                hx-get="<?= htmlspecialchars($nextUrl) ?>" hx-target="#scheduling-week-grid"
                hx-swap="outerHTML" hx-push-url="true">
@@ -357,7 +357,7 @@ if (!$isHtmxRequest) : ?>
                hx-swap="outerHTML" hx-push-url="true">
                 <i class="bi bi-chevron-left"></i> Prev
             </a>
-            <h4 class="mb-0"><?= date('F Y', strtotime($monthStart)) ?></h4>
+            <h3 class="h4 mb-0"><?= date('F Y', strtotime($monthStart)) ?></h3>
             <a href="<?= htmlspecialchars($nextUrl) ?>" class="btn btn-sm btn-outline-secondary"
                hx-get="<?= htmlspecialchars($nextUrl) ?>" hx-target="#scheduling-week-grid"
                hx-swap="outerHTML" hx-push-url="true">

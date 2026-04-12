@@ -196,10 +196,10 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h5 mb-4">Scheduling</h2>
             <ul class="nav flex-column">
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/">All Terms</a>
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
                         <?= htmlspecialchars($term['name']) ?>
                     </a>
                 </li>
@@ -222,9 +222,9 @@ include __DIR__ . '/../includes/header.php';
             <!-- Day slot context (came in via a slot click on the term calendar) -->
             <div class="card bg-body-tertiary-subtle mb-3">
                 <div class="card-body py-3">
-                    <h5 class="mb-2">
+                    <h2 class="h5 mb-2">
                         <?= $prefillDate ? date('l, M j, Y', strtotime($prefillDate)) : 'No date selected' ?>
-                    </h5>
+                    </h2>
                     <div class="d-flex gap-2">
                         <?php for ($s = 1; $s <= $maxSlots; $s++) :
                             $occupied = $dayClasses[$s] ?? null;
@@ -423,12 +423,12 @@ function initFacilitatorPicker() {
             var badge = document.createElement('span');
             badge.className = 'badge bg-secondary-subtle text-secondary-emphasis';
             badge.textContent = v + ' ';
-            var x = document.createElement('a');
-            x.href = '#';
+            var x = document.createElement('button');
+            x.type = 'button';
             x.textContent = '\u00d7';
-            x.className = 'text-decoration-none ms-1';
-            x.onclick = function(e) {
-                e.preventDefault();
+            x.className = 'btn btn-sm btn-link text-decoration-none p-0 ms-1 lh-1 text-secondary-emphasis';
+            x.setAttribute('aria-label', 'Remove ' + v);
+            x.onclick = function() {
                 selected.splice(selected.indexOf(v), 1);
                 sync(); render();
             };
