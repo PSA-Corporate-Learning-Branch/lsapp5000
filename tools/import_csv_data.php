@@ -19,8 +19,13 @@ require_once __DIR__ . '/course_link_migration.php';
 // Database configuration (from config.php)
 $dbFile = DATABASE_PATH;
 
-// Data directory for source files (from config.php)
+// Data directory for source files (from config.php — legacy CSVs).
 $dataDir = IMPORT_DATA_DIR;
+
+// Separate directory for JSON files migrated out of legacy-data/ into
+// import-data/ (footer links, functions, functions↔teams). Used alongside
+// $dataDir throughout this script.
+$importDataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'import-data' . DIRECTORY_SEPARATOR;
 
 // CSV files to import (in order to respect foreign key constraints)
 $csvFiles = [
@@ -660,7 +665,6 @@ try {
     echo "\n";
 
     // Import function descriptions and team associations from JSON (in import-data/)
-    $importDataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'import-data' . DIRECTORY_SEPARATOR;
     $functionsJsonFile = $importDataDir . 'functions.json';
     $functionsTeamsFile = $importDataDir . 'functions_teams.json';
 
