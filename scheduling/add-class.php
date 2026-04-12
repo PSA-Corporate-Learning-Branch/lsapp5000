@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/scheduling_service.php';
+require_once __DIR__ . '/../includes/scheduling_config_service.php';
 
 requireAuth(1);
 
@@ -14,7 +15,16 @@ if (!$term || $term['status'] === 'submitted') {
     exit;
 }
 
+// Entry mode: 'slot' = arrived from a slot-click on the term calendar
+// (date + slot known); 'standalone' = arrived from course.php scheduling
+// tab (no date yet — show a visible date picker).
+$entryMode = $_POST['entry_mode']
+    ?? ((isset($_GET['date']) || isset($_GET['start_date'])) ? 'slot' : 'standalone');
+
 $prefillDate = $_GET['start_date'] ?? $_GET['date'] ?? $_POST['start_date'] ?? '';
+if ($entryMode === 'standalone' && $prefillDate === '') {
+    $prefillDate = $term['start_date'];
+}
 $prefillSlot = (int)($_GET['time_slot'] ?? $_GET['slot'] ?? $_POST['time_slot'] ?? 1);
 $maxSlots = 5;
 
@@ -147,6 +157,15 @@ $courseDefaults = [
 ];
 $isClassroom = in_array($courseDefaults['delivery_method'], ['Classroom', 'Blended'], true);
 
+// Pre-fill recurrence from the course's scheduling config frequency, if set.
+$coursePrefillRecurrence = null;
+if ($selectedCourseId) {
+    $scConfig = getCourseSchedulingConfig($db, $selectedCourseId);
+    if ($scConfig && !empty($scConfig['recurrence_pattern'])) {
+        $coursePrefillRecurrence = $scConfig['recurrence_pattern'];
+    }
+}
+
 // Auto-populate facilitators from course team
 $autoFacilitators = '';
 if ($selectedCourse) {
@@ -199,7 +218,8 @@ include __DIR__ . '/../includes/header.php';
                 <div class="alert alert-danger"><?= htmlspecialchars(implode(' ', $errors)) ?></div>
             <?php endif; ?>
 
-            <!-- Day slot context -->
+            <?php if ($entryMode === 'slot') : ?>
+            <!-- Day slot context (came in via a slot click on the term calendar) -->
             <div class="card bg-body-tertiary-subtle mb-3">
                 <div class="card-body py-3">
                     <h5 class="mb-2">
@@ -236,14 +256,40 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </div>
+            <?php endif; ?>
 
             <div class="card bg-body-tertiary-subtle">
                 <div class="card-body">
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="term_id" value="<?= $termId ?>">
-                        <input type="hidden" name="start_date" value="<?= htmlspecialchars($prefillDate) ?>">
-                        <input type="hidden" name="time_slot" value="<?= $prefillSlot ?>">
+                        <input type="hidden" name="entry_mode" value="<?= htmlspecialchars($entryMode) ?>">
+
+                        <?php if ($entryMode === 'slot') : ?>
+                            <input type="hidden" name="start_date" value="<?= htmlspecialchars($prefillDate) ?>">
+                            <input type="hidden" name="time_slot" value="<?= $prefillSlot ?>">
+                        <?php else : ?>
+                            <div class="row mb-3">
+                                <div class="col-md-4">
+                                    <label for="start_date" class="form-label">Start date</label>
+                                    <input type="date" id="start_date" name="start_date" class="form-control"
+                                           value="<?= htmlspecialchars($prefillDate) ?>"
+                                           min="<?= htmlspecialchars($term['start_date']) ?>"
+                                           max="<?= htmlspecialchars($term['end_date']) ?>" required>
+                                    <div class="form-text small">
+                                        First class date (within <?= htmlspecialchars($term['start_date']) ?> &ndash; <?= htmlspecialchars($term['end_date']) ?>).
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="time_slot" class="form-label">Slot</label>
+                                    <select id="time_slot" name="time_slot" class="form-select">
+                                        <?php for ($s = 1; $s <= $maxSlots; $s++) : ?>
+                                            <option value="<?= $s ?>" <?= $s === $prefillSlot ? 'selected' : '' ?>>Slot <?= $s ?></option>
+                                        <?php endfor; ?>
+                                    </select>
+                                </div>
+                            </div>
+                        <?php endif; ?>
 
                         <!-- Course selector -->
                         <div class="mb-3">
@@ -286,13 +332,16 @@ include __DIR__ . '/../includes/header.php';
                             <div class="col-md-3">
                                 <label for="recurrence" class="form-label">Repeat</label>
                                 <select class="form-select" id="recurrence" name="recurrence">
-                                    <?php $rec = $_POST['recurrence'] ?? 'none'; ?>
+                                    <?php $rec = $_POST['recurrence'] ?? $coursePrefillRecurrence ?? 'none'; ?>
                                     <option value="none" <?= $rec === 'none' ? 'selected' : '' ?>>Once (no repeat)</option>
                                     <option value="weekly" <?= $rec === 'weekly' ? 'selected' : '' ?>>Weekly</option>
                                     <option value="biweekly" <?= $rec === 'biweekly' ? 'selected' : '' ?>>Bi-weekly</option>
                                     <option value="monthly" <?= $rec === 'monthly' ? 'selected' : '' ?>>Monthly</option>
                                     <option value="daily" <?= $rec === 'daily' ? 'selected' : '' ?>>Daily (weekdays)</option>
                                 </select>
+                                <?php if ($coursePrefillRecurrence && !isset($_POST['recurrence'])) : ?>
+                                    <div class="form-text small">Pre-filled from the course's scheduling config.</div>
+                                <?php endif; ?>
                             </div>
                         </div>
 

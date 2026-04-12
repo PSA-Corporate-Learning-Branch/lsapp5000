@@ -287,6 +287,91 @@ class SchedulingServiceTest extends TestCase
         $this->assertEmpty($dates);
     }
 
+    public function testAddSchedulingClassAutoBumpsTakenSlot(): void
+    {
+        // Seed fixture has id=1 in term 1 on 2026-05-04 slot 1 and id=2 slot 2.
+        // Adding another class on the same day asking for slot 1 should get
+        // bumped to the first free slot (3).
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE003',
+            'start_date' => '2026-05-04',
+            'start_time' => '13:00',
+            'end_time' => '16:00',
+            'time_slot' => 1,
+        ], 'none', '2026-05-04', 'TEST002');
+
+        $this->assertSame('success', $result['type']);
+        $this->assertSame(1, $result['count']);
+
+        $slot = (int)$this->db->query(
+            "SELECT time_slot FROM scheduling_classes
+             WHERE term_id=1 AND CourseID='COURSE003' AND start_date='2026-05-04'"
+        )->fetchColumn();
+        $this->assertSame(3, $slot);
+    }
+
+    public function testAddRecurringAutoBumpsSlotPerDate(): void
+    {
+        // Seed fixture has 2026-05-04 slot 1 (COURSE001) and slot 2 (COURSE002).
+        // Pre-fill 2026-05-11 slot 1 too, but leave 2026-05-18 and 2026-05-25 alone.
+        $this->db->exec(
+            "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+             VALUES (1, 'COURSE001', '2026-05-11', '09:00', '12:00', 1, 'Teams', 'TEST002')"
+        );
+
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE003',
+            'start_date' => '2026-05-04',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 1,
+        ], 'weekly', '2026-05-31', 'TEST002');
+
+        $this->assertSame('success', $result['type']);
+        $this->assertSame(4, $result['count']);
+
+        // 2026-05-04: slots 1,2 taken → new class in slot 3
+        // 2026-05-11: slot 1 taken → new class in slot 2
+        // 2026-05-18: empty → slot 1
+        // 2026-05-25: empty → slot 1
+        $rows = $this->db->query(
+            "SELECT start_date, time_slot FROM scheduling_classes
+             WHERE id IN (" . implode(',', $result['ids']) . ")
+             ORDER BY start_date"
+        )->fetchAll();
+        $this->assertSame(['2026-05-04' => 3, '2026-05-11' => 2, '2026-05-18' => 1, '2026-05-25' => 1],
+            array_combine(array_column($rows, 'start_date'), array_map('intval', array_column($rows, 'time_slot')))
+        );
+    }
+
+    public function testAddRecurringFailsWhenAllSlotsOnADateAreTaken(): void
+    {
+        // Fill every slot on 2026-05-11 so the weekly series can't place there.
+        for ($s = 1; $s <= 5; $s++) {
+            $this->db->exec(
+                "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+                 VALUES (1, 'COURSE001', '2026-05-11', '09:00', '12:00', $s, 'Teams', 'TEST002')"
+            );
+        }
+
+        $result = addRecurringSchedulingClasses($this->db, 1, [
+            'CourseID' => 'COURSE003',
+            'start_date' => '2026-05-04',
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'time_slot' => 1,
+        ], 'weekly', '2026-05-31', 'TEST002');
+
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsString('2026-05-11', $result['message']);
+
+        // And nothing should be left over in the DB for COURSE003 in term 1
+        $count = (int)$this->db->query(
+            "SELECT COUNT(*) FROM scheduling_classes WHERE term_id=1 AND CourseID='COURSE003'"
+        )->fetchColumn();
+        $this->assertSame(0, $count);
+    }
+
     public function testAddRecurringCreatesMultipleClasses(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [

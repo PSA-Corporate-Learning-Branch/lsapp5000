@@ -1,0 +1,658 @@
+<?php
+
+/**
+ * Course Scheduling Config Service
+ *
+ * Business logic for the per-course scheduling configuration, the
+ * scheduling frequencies lookup, and historical scheduling notes.
+ *
+ * Each function returns ['message' => string, 'type' => string, ...].
+ * Authorization (ownership, isAdmin) is enforced inside the service.
+ */
+
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/scheduling_service.php';
+
+// ── course_scheduling_config ────────────────────────────────────────────────
+
+/**
+ * Fetch the scheduling config row joined with person and frequency labels.
+ * Returns null when no row exists for this course.
+ */
+function getCourseSchedulingConfig(PDO $db, string $courseId): ?array
+{
+    $stmt = $db->prepare("
+        SELECT csc.*,
+               p.Name           AS person_name,
+               p.preferred_name AS person_preferred_name,
+               p.last_name      AS person_last_name,
+               p.Title          AS person_title,
+               p.profile_image  AS person_profile_image,
+               p.IDIR           AS person_idir,
+               f.slug           AS frequency_slug,
+               f.label          AS frequency_label,
+               f.recurrence_pattern
+        FROM course_scheduling_config csc
+        LEFT JOIN people p ON p.IDIR = csc.who_schedules_idir
+        LEFT JOIN scheduling_frequencies f ON f.id = csc.frequency_id
+        WHERE csc.CourseID = ?
+    ");
+    $stmt->execute([$courseId]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+/**
+ * Upsert the scheduling config for a course.
+ *
+ * @param array $input Keys: who_schedules_idir, frequency_id, webinar_platform,
+ *                     tech_support, facilitator_signup
+ * @return array{message: string, type: string}
+ */
+function saveCourseSchedulingConfig(PDO $db, string $courseId, array $input): array
+{
+    $courseId = trim((string)$courseId);
+    if ($courseId === '') {
+        return ['message' => 'Course ID is required.', 'type' => 'danger'];
+    }
+
+    // who_schedules_idir: empty OK, otherwise must exist in people
+    $idir = trim((string)($input['who_schedules_idir'] ?? ''));
+    if ($idir !== '') {
+        $stmt = $db->prepare("SELECT IDIR FROM people WHERE IDIR = ?");
+        $stmt->execute([$idir]);
+        if (!$stmt->fetchColumn()) {
+            return ['message' => 'Selected person not found.', 'type' => 'danger'];
+        }
+    } else {
+        $idir = null;
+    }
+
+    // frequency_id: empty OK, otherwise must exist
+    $freqRaw = (string)($input['frequency_id'] ?? '');
+    $frequencyId = null;
+    if ($freqRaw !== '') {
+        $parsed = validateInt($freqRaw, 1);
+        if ($parsed === null) {
+            return ['message' => 'Invalid frequency selection.', 'type' => 'danger'];
+        }
+        $stmt = $db->prepare("SELECT id FROM scheduling_frequencies WHERE id = ?");
+        $stmt->execute([$parsed]);
+        if (!$stmt->fetchColumn()) {
+            return ['message' => 'Selected frequency not found.', 'type' => 'danger'];
+        }
+        $frequencyId = $parsed;
+    }
+
+    $webinar = sanitizeText((string)($input['webinar_platform'] ?? ''));
+    $tech    = sanitizeText((string)($input['tech_support'] ?? ''));
+    $signup  = sanitizeText((string)($input['facilitator_signup'] ?? ''));
+
+    $stmt = $db->prepare("
+        INSERT INTO course_scheduling_config
+            (CourseID, who_schedules_idir, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+        ON CONFLICT(CourseID) DO UPDATE SET
+            who_schedules_idir = excluded.who_schedules_idir,
+            frequency_id       = excluded.frequency_id,
+            webinar_platform   = excluded.webinar_platform,
+            tech_support       = excluded.tech_support,
+            facilitator_signup = excluded.facilitator_signup,
+            updated_at         = excluded.updated_at
+    ");
+    $stmt->execute([
+        $courseId,
+        $idir,
+        $frequencyId,
+        $webinar !== '' ? $webinar : null,
+        $tech !== '' ? $tech : null,
+        $signup !== '' ? $signup : null,
+    ]);
+
+    return ['message' => 'Scheduling configuration saved.', 'type' => 'success'];
+}
+
+// ── scheduling_frequencies ──────────────────────────────────────────────────
+
+/**
+ * List scheduling frequencies ordered by display_order then label.
+ */
+function listSchedulingFrequencies(PDO $db, bool $activeOnly = true): array
+{
+    $where = $activeOnly ? 'WHERE is_active = 1' : '';
+    return $db->query(
+        "SELECT * FROM scheduling_frequencies $where ORDER BY display_order, label"
+    )->fetchAll();
+}
+
+function getSchedulingFrequency(PDO $db, int $id): ?array
+{
+    $stmt = $db->prepare("SELECT * FROM scheduling_frequencies WHERE id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+/**
+ * @return array{message: string, type: string, id?: int}
+ */
+function createSchedulingFrequency(PDO $db, array $input): array
+{
+    $errors = requireFields($input, [
+        'slug' => 'Slug',
+        'label' => 'Label',
+        'recurrence_pattern' => 'Recurrence pattern',
+    ]);
+    if ($errors) {
+        return ['message' => implode(' ', $errors), 'type' => 'danger'];
+    }
+
+    $pattern = (string)$input['recurrence_pattern'];
+    if (!in_array($pattern, ['daily','weekly','biweekly','monthly'], true)) {
+        return ['message' => 'Recurrence pattern must be one of: daily, weekly, biweekly, monthly.', 'type' => 'danger'];
+    }
+
+    $slug = strtolower(trim((string)$input['slug']));
+    $label = sanitizeText((string)$input['label']);
+    $desc = sanitizeText((string)($input['description'] ?? ''));
+
+    $dup = $db->prepare("SELECT id FROM scheduling_frequencies WHERE slug = ?");
+    $dup->execute([$slug]);
+    if ($dup->fetchColumn()) {
+        return ['message' => 'Slug already exists.', 'type' => 'danger'];
+    }
+
+    $maxOrder = (int)$db->query("SELECT COALESCE(MAX(display_order), 0) FROM scheduling_frequencies")->fetchColumn();
+
+    $stmt = $db->prepare("
+        INSERT INTO scheduling_frequencies (slug, label, recurrence_pattern, display_order, description)
+        VALUES (?, ?, ?, ?, ?)
+    ");
+    $stmt->execute([$slug, $label, $pattern, $maxOrder + 10, $desc !== '' ? $desc : null]);
+
+    return [
+        'message' => 'Frequency added.',
+        'type' => 'success',
+        'id' => (int)$db->lastInsertId(),
+    ];
+}
+
+/**
+ * @return array{message: string, type: string}
+ */
+function updateSchedulingFrequency(PDO $db, int $id, array $input): array
+{
+    $errors = requireFields($input, [
+        'slug' => 'Slug',
+        'label' => 'Label',
+        'recurrence_pattern' => 'Recurrence pattern',
+    ]);
+    if ($errors) {
+        return ['message' => implode(' ', $errors), 'type' => 'danger'];
+    }
+
+    $pattern = (string)$input['recurrence_pattern'];
+    if (!in_array($pattern, ['daily','weekly','biweekly','monthly'], true)) {
+        return ['message' => 'Recurrence pattern must be one of: daily, weekly, biweekly, monthly.', 'type' => 'danger'];
+    }
+
+    $slug = strtolower(trim((string)$input['slug']));
+    $label = sanitizeText((string)$input['label']);
+    $desc = sanitizeText((string)($input['description'] ?? ''));
+
+    $dup = $db->prepare("SELECT id FROM scheduling_frequencies WHERE slug = ? AND id <> ?");
+    $dup->execute([$slug, $id]);
+    if ($dup->fetchColumn()) {
+        return ['message' => 'Slug already in use by another frequency.', 'type' => 'danger'];
+    }
+
+    $stmt = $db->prepare("
+        UPDATE scheduling_frequencies
+        SET slug = ?, label = ?, recurrence_pattern = ?, description = ?,
+            updated_at = datetime('now','localtime')
+        WHERE id = ?
+    ");
+    $stmt->execute([$slug, $label, $pattern, $desc !== '' ? $desc : null, $id]);
+
+    return ['message' => 'Frequency updated.', 'type' => 'success'];
+}
+
+/**
+ * Swap display_order with the neighbour above (delta=-1) or below (delta=+1).
+ *
+ * @return array{message: string, type: string}
+ */
+function reorderSchedulingFrequency(PDO $db, int $id, int $delta): array
+{
+    if ($delta !== -1 && $delta !== 1) {
+        return ['message' => 'Invalid reorder delta.', 'type' => 'danger'];
+    }
+
+    $current = getSchedulingFrequency($db, $id);
+    if (!$current) {
+        return ['message' => 'Frequency not found.', 'type' => 'danger'];
+    }
+
+    $op = $delta === -1 ? '<' : '>';
+    $dir = $delta === -1 ? 'DESC' : 'ASC';
+    $stmt = $db->prepare(
+        "SELECT id, display_order FROM scheduling_frequencies
+         WHERE display_order $op ? ORDER BY display_order $dir LIMIT 1"
+    );
+    $stmt->execute([(int)$current['display_order']]);
+    $neighbour = $stmt->fetch();
+    if (!$neighbour) {
+        return ['message' => 'Already at edge.', 'type' => 'warning'];
+    }
+
+    $db->beginTransaction();
+    try {
+        $upd = $db->prepare("UPDATE scheduling_frequencies SET display_order = ?, updated_at = datetime('now','localtime') WHERE id = ?");
+        $upd->execute([(int)$neighbour['display_order'], $id]);
+        $upd->execute([(int)$current['display_order'], (int)$neighbour['id']]);
+        $db->commit();
+    } catch (\Throwable $e) {
+        $db->rollBack();
+        return ['message' => 'Reorder failed: ' . $e->getMessage(), 'type' => 'danger'];
+    }
+
+    return ['message' => 'Order updated.', 'type' => 'success'];
+}
+
+/**
+ * @return array{message: string, type: string}
+ */
+function toggleSchedulingFrequencyActive(PDO $db, int $id): array
+{
+    $stmt = $db->prepare(
+        "UPDATE scheduling_frequencies
+         SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END,
+             updated_at = datetime('now','localtime')
+         WHERE id = ?"
+    );
+    $stmt->execute([$id]);
+    return ['message' => 'Frequency toggled.', 'type' => 'success'];
+}
+
+// ── One-click series creation (tier 2/3 auto-scheduling) ──────────────────
+
+/**
+ * Pick a series start date on or after $termStartDate.
+ *
+ * If $preferredWeekday is null (default), returns the first Mon-Fri on or
+ * after the term start. If $preferredWeekday is 1..5 (Mon..Fri), returns
+ * the first occurrence of that specific weekday on or after the term start.
+ */
+function pickDefaultSeriesStartDate(string $termStartDate, ?int $preferredWeekday = null): string
+{
+    $ts = strtotime($termStartDate);
+    if ($ts === false) {
+        return $termStartDate;
+    }
+
+    if ($preferredWeekday !== null && $preferredWeekday >= 1 && $preferredWeekday <= 5) {
+        while ((int)date('N', $ts) !== $preferredWeekday) {
+            $ts = strtotime('+1 day', $ts);
+            if ($ts === false) {
+                return $termStartDate;
+            }
+        }
+        return date('Y-m-d', $ts);
+    }
+
+    while (in_array((int)date('N', $ts), [6, 7], true)) {
+        $ts = strtotime('+1 day', $ts);
+    }
+    return date('Y-m-d', $ts);
+}
+
+/**
+ * Is the given Y-m-d date a BC stat holiday in holiday_calendar?
+ */
+function isHolidayDate(PDO $db, string $date): bool
+{
+    $stmt = $db->prepare("SELECT 1 FROM holiday_calendar WHERE date = ? AND active = 1 LIMIT 1");
+    $stmt->execute([$date]);
+    return (bool)$stmt->fetchColumn();
+}
+
+/**
+ * Given a candidate date, return the nearest Mon-Fri that is not a holiday,
+ * within ±$maxOffset calendar days. Returns the input date unchanged if it's
+ * already a valid business day. Returns null if no valid day found in range.
+ *
+ * Search order is forward first: the date itself, then +1..+max, then -1..-max.
+ * Forward-first means a class slipping off a Monday holiday reads as a delay
+ * to Tuesday rather than backdating to the previous Friday, which matches how
+ * users think about bumping off a holiday.
+ */
+function findNearestBusinessDay(PDO $db, string $date, int $maxOffset = 3): ?string
+{
+    $base = strtotime($date);
+    if ($base === false) {
+        return null;
+    }
+
+    $isValid = function (int $ts) use ($db): bool {
+        $dow = (int)date('N', $ts);
+        if ($dow >= 6) {
+            return false;
+        }
+        return !isHolidayDate($db, date('Y-m-d', $ts));
+    };
+
+    if ($isValid($base)) {
+        return date('Y-m-d', $base);
+    }
+
+    for ($offset = 1; $offset <= $maxOffset; $offset++) {
+        $fwd = strtotime("+$offset day", $base);
+        if ($fwd !== false && $isValid($fwd)) {
+            return date('Y-m-d', $fwd);
+        }
+    }
+    for ($offset = 1; $offset <= $maxOffset; $offset++) {
+        $back = strtotime("-$offset day", $base);
+        if ($back !== false && $isValid($back)) {
+            return date('Y-m-d', $back);
+        }
+    }
+
+    return null;
+}
+
+// findAvailableSlot() lives in scheduling_service.php (already required at the
+// top of this file) because it's used by both this service and the core
+// scheduling class CRUD — it's a property of scheduling_classes, not config.
+
+/**
+ * One-click create a tentative class series for a course in an open/draft term.
+ *
+ * Drives defaults from the course's scheduling config (frequency) and course
+ * row (times, enrollment, delivery method, platform). Applies smart placement:
+ *   - dates landing on BC stat holidays (holiday_calendar) are bumped to the
+ *     nearest business day within ±3 days (ties break forward)
+ *   - time-slot conflicts are avoided by picking the first free slot 1..5 on
+ *     the target day; the preferred slot (1) is used when available
+ *   - dates with no resolvable placement are skipped and reported
+ *
+ * Auto-assigns facilitators from the course team to every placed class.
+ * All inserts run inside one transaction sharing a single series_id.
+ *
+ * @param int|null $preferredWeekday Optional 1..5 (Mon..Fri). If set, the
+ *        series starts on the first occurrence of that weekday on/after the
+ *        term start. If null, starts on the first Mon-Fri of the term.
+ *
+ * @return array{
+ *     message: string, type: string, count?: int, ids?: int[],
+ *     placed?: int, bumped?: int, skipped?: int, error_code?: string
+ * }
+ */
+function createCourseSeriesInTerm(
+    PDO $db,
+    string $courseId,
+    int $termId,
+    string $userId,
+    ?int $preferredWeekday = null
+): array {
+    $term = getSchedulingTerm($db, $termId);
+    if (!$term) {
+        return ['message' => 'Term not found.', 'type' => 'danger', 'error_code' => 'no_term'];
+    }
+    if (!in_array($term['status'], ['draft', 'open'], true)) {
+        return [
+            'message' => 'Term is not open for editing.',
+            'type' => 'danger',
+            'error_code' => 'term_locked',
+        ];
+    }
+
+    $config = getCourseSchedulingConfig($db, $courseId);
+    if (!$config || empty($config['recurrence_pattern'])) {
+        return [
+            'message' => 'Course has no frequency set in its scheduling config.',
+            'type' => 'danger',
+            'error_code' => 'no_frequency',
+        ];
+    }
+    $pattern = (string)$config['recurrence_pattern'];
+
+    $courseStmt = $db->prepare(
+        "SELECT c.CourseID, c.StartTime, c.EndTime, c.MinEnroll, c.MaxEnroll,
+                dm.name AS delivery_method_name, p.name AS platform_name
+         FROM courses c
+         LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
+         LEFT JOIN platforms p ON c.Platform = p.id
+         WHERE c.CourseID = ?"
+    );
+    $courseStmt->execute([$courseId]);
+    $course = $courseStmt->fetch();
+    if (!$course) {
+        return ['message' => 'Course not found.', 'type' => 'danger', 'error_code' => 'no_course'];
+    }
+
+    $startDate = pickDefaultSeriesStartDate((string)$term['start_date'], $preferredWeekday);
+    if ($startDate > $term['end_date']) {
+        return [
+            'message' => 'Term has no weekdays available for scheduling.',
+            'type' => 'danger',
+            'error_code' => 'no_weekdays',
+        ];
+    }
+
+    // Candidate dates from the recurrence pattern (weekdays only; already
+    // skips weekends). We then do our own holiday / slot resolution per date.
+    $candidates = generateRecurrenceDates($startDate, $pattern, (string)$term['end_date']);
+    if (empty($candidates)) {
+        return [
+            'message' => 'No valid dates in term range.',
+            'type' => 'warning',
+            'error_code' => 'no_dates',
+        ];
+    }
+
+    $baseData = [
+        'CourseID' => $courseId,
+        'start_time' => $course['StartTime'] ?: '09:00',
+        'end_time' => $course['EndTime'] ?: '12:00',
+        'delivery_method' => $course['delivery_method_name'] ?? '',
+        'dedicated' => 'ELM',
+        'venue_city' => '',
+        'webinar_link' => '',
+        'platform' => $course['platform_name'] ?? ($config['webinar_platform'] ?? ''),
+        'min_enroll' => $course['MinEnroll'] ?? null,
+        'max_enroll' => $course['MaxEnroll'] ?? null,
+        'notes' => '',
+    ];
+
+    $seriesId = 'SER-' . date('YmdHis') . '-' . bin2hex(random_bytes(4));
+    $preferredSlot = 1;
+    $placedIds = [];
+    $bumpedNotes = [];
+    $skippedNotes = [];
+
+    $db->beginTransaction();
+    try {
+        foreach ($candidates as $origDate) {
+            $targetDate = $origDate;
+            $isBumped = false;
+            if (isHolidayDate($db, $origDate)) {
+                $alt = findNearestBusinessDay($db, $origDate, 3);
+                if ($alt === null || $alt < $term['start_date'] || $alt > $term['end_date']) {
+                    $skippedNotes[] = "$origDate (holiday, no adjacent weekday)";
+                    continue;
+                }
+                $targetDate = $alt;
+                $isBumped = ($alt !== $origDate);
+            }
+
+            $slot = findAvailableSlot($db, $termId, $targetDate, $preferredSlot);
+            if ($slot === null) {
+                // Original day full; try to bump off the full day to a nearby
+                // weekday even though it wasn't a holiday.
+                $alt = findNearestBusinessDay($db, $targetDate, 3);
+                if ($alt !== null && $alt !== $targetDate
+                    && $alt >= $term['start_date'] && $alt <= $term['end_date']
+                ) {
+                    $slot = findAvailableSlot($db, $termId, $alt, $preferredSlot);
+                    if ($slot !== null) {
+                        $targetDate = $alt;
+                        $isBumped = true;
+                    }
+                }
+            }
+
+            if ($slot === null) {
+                $skippedNotes[] = "$origDate (no available slot within ±3 days)";
+                continue;
+            }
+
+            $classData = array_merge($baseData, [
+                'start_date' => $targetDate,
+                'time_slot' => $slot,
+                'series_id' => $seriesId,
+            ]);
+            $insert = addSchedulingClass($db, $termId, $classData, $userId);
+            if ($insert['type'] !== 'success') {
+                $db->rollBack();
+                return [
+                    'message' => "Insert failed on $targetDate: " . $insert['message'],
+                    'type' => 'danger',
+                ];
+            }
+            $placedIds[] = (int)$insert['id'];
+            if ($isBumped) {
+                $bumpedNotes[] = "$origDate → $targetDate";
+            }
+        }
+        $db->commit();
+    } catch (\Throwable $e) {
+        $db->rollBack();
+        return ['message' => 'Error creating series: ' . $e->getMessage(), 'type' => 'danger'];
+    }
+
+    // Auto-assign facilitators from the course team to every placed class.
+    if ($placedIds) {
+        $facStmt = $db->prepare(
+            "SELECT DISTINCT IDIR FROM courses_people
+             WHERE CourseID = ? AND Role = 'Facilitator'"
+        );
+        $facStmt->execute([$courseId]);
+        $facilitatorIdirs = $facStmt->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($facilitatorIdirs as $facIdir) {
+            foreach ($placedIds as $classId) {
+                assignFacilitator($db, (int)$classId, (string)$facIdir, 'facilitator', $userId);
+            }
+        }
+    }
+
+    $count = count($placedIds);
+    if ($count === 0) {
+        return [
+            'message' => 'No classes could be placed in this term. Skipped: ' . implode('; ', $skippedNotes),
+            'type' => 'warning',
+            'count' => 0,
+            'ids' => [],
+            'placed' => 0,
+            'bumped' => 0,
+            'skipped' => count($skippedNotes),
+        ];
+    }
+
+    $patternLabel = match ($pattern) {
+        'daily' => 'daily (weekdays)',
+        'weekly' => 'weekly',
+        'biweekly' => 'bi-weekly',
+        'monthly' => 'monthly',
+        default => $pattern,
+    };
+    $parts = ["$count $patternLabel " . ($count === 1 ? 'class' : 'classes') . " created"];
+    if ($bumpedNotes) {
+        $parts[] = count($bumpedNotes) . ' bumped (' . implode('; ', $bumpedNotes) . ')';
+    }
+    if ($skippedNotes) {
+        $parts[] = count($skippedNotes) . ' skipped (' . implode('; ', $skippedNotes) . ')';
+    }
+
+    return [
+        'message' => implode('. ', $parts) . '.',
+        'type' => 'success',
+        'count' => $count,
+        'ids' => $placedIds,
+        'placed' => $count - count($bumpedNotes),
+        'bumped' => count($bumpedNotes),
+        'skipped' => count($skippedNotes),
+    ];
+}
+
+// ── course_scheduling_notes ─────────────────────────────────────────────────
+
+function listCourseSchedulingNotes(PDO $db, string $courseId): array
+{
+    $stmt = $db->prepare("
+        SELECT n.*, p.Name AS author_name, p.preferred_name AS author_preferred_name,
+               p.last_name AS author_last_name, p.profile_image AS author_profile_image
+        FROM course_scheduling_notes n
+        LEFT JOIN people p ON p.IDIR = n.created_by
+        WHERE n.CourseID = ?
+        ORDER BY n.created_at DESC, n.id DESC
+    ");
+    $stmt->execute([$courseId]);
+    return $stmt->fetchAll();
+}
+
+/**
+ * @return array{message: string, type: string}
+ */
+function addCourseSchedulingNote(PDO $db, string $courseId, string $text, string $userId): array
+{
+    $text = sanitizeText($text);
+    if (!$text) {
+        return ['message' => '', 'type' => ''];
+    }
+    $stmt = $db->prepare(
+        "INSERT INTO course_scheduling_notes (CourseID, Note, created_by) VALUES (?, ?, ?)"
+    );
+    $stmt->execute([$courseId, $text, $userId]);
+    return ['message' => 'Scheduling note added.', 'type' => 'success'];
+}
+
+/**
+ * @return array{message: string, type: string}
+ */
+function editCourseSchedulingNote(PDO $db, int $noteId, string $text, string $userId): array
+{
+    $text = sanitizeText($text);
+    if (!$noteId || !$text) {
+        return ['message' => '', 'type' => ''];
+    }
+    $stmt = $db->prepare("SELECT created_by FROM course_scheduling_notes WHERE id = ?");
+    $stmt->execute([$noteId]);
+    $owner = $stmt->fetchColumn();
+    if ($owner === $userId || isAdmin()) {
+        $upd = $db->prepare(
+            "UPDATE course_scheduling_notes SET Note = ?, updated_at = datetime('now','localtime') WHERE id = ?"
+        );
+        $upd->execute([$text, $noteId]);
+        return ['message' => 'Scheduling note updated.', 'type' => 'success'];
+    }
+    return ['message' => '', 'type' => ''];
+}
+
+/**
+ * @return array{message: string, type: string}
+ */
+function deleteCourseSchedulingNote(PDO $db, int $noteId, string $userId): array
+{
+    if (!$noteId) {
+        return ['message' => '', 'type' => ''];
+    }
+    $stmt = $db->prepare("SELECT created_by FROM course_scheduling_notes WHERE id = ?");
+    $stmt->execute([$noteId]);
+    $owner = $stmt->fetchColumn();
+    if ($owner === $userId || isAdmin()) {
+        $db->prepare("DELETE FROM course_scheduling_notes WHERE id = ?")->execute([$noteId]);
+        return ['message' => 'Scheduling note deleted.', 'type' => 'warning'];
+    }
+    return ['message' => '', 'type' => ''];
+}

@@ -34,6 +34,11 @@ include __DIR__ . '/../includes/header.php';
                 <li class="nav-item">
                     <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/my-schedule.php">My Assignments</a>
                 </li>
+                <?php if (isAdmin()) : ?>
+                <li class="nav-item">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/frequencies.php">Frequencies</a>
+                </li>
+                <?php endif; ?>
             </ul>
             <hr>
             <a href="<?= $base ?>/scheduling/create-term.php" class="btn btn-primary w-100">

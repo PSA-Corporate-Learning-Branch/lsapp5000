@@ -134,6 +134,11 @@ function buildPages() {
     { path: '/scheduling/', name: 'Scheduling Terms' },
     { path: '/scheduling/create-term.php', name: 'Create Scheduling Term' },
     { path: '/scheduling/my-schedule.php', name: 'My Schedule Assignments' },
+    { path: '/scheduling/term.php?id=4', name: 'Scheduling Term (week view)' },
+    { path: '/scheduling/term.php?id=4&view=month', name: 'Scheduling Term (month view)' },
+    { path: '/scheduling/frequencies.php', name: 'Scheduling Frequencies' },
+    { path: '/scheduling/add-class.php?term_id=4&course=FCON', name: 'Scheduling Add Class (standalone)' },
+    { path: '/course.php?id=FCON&tab=scheduling', name: 'Course Scheduling Tab' },
 
     // Leave Calendar
     { path: '/timeoff/', name: 'Team Calendar' },

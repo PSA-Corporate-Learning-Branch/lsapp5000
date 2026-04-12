@@ -178,7 +178,7 @@ echo "  Created " . count($venues) . " venues\n";
 // Partners
 // -------------------------------------------------------------------------
 $partners = [
-    [1, 'PSA Corporate Learning Branch', 'psa-clb',   'Corporate learning and development services for the BC Public Service.'],
+    [1, 'PSA Corporate Learning Branch', 'psa-corporate-learning-branch', 'Corporate learning and development services for the BC Public Service.'],
     [2, 'House of Indigenous Learning',  'hoil',      'Indigenous-led learning programs for cultural safety and reconciliation.'],
     [3, 'Digital Government',            'dg',        'Digital skills and tools training for government employees.'],
     [4, 'Gender Equity Office',          'geo',       'Gender equity, diversity, and inclusion programs.'],
@@ -384,6 +384,41 @@ foreach ($fnAssignments as $fa) {
     $insertFnPeople->execute($fa);
 }
 echo "  Created " . count($functions) . " functions with " . count($fnAssignments) . " assignments\n";
+
+// -------------------------------------------------------------------------
+// Scheduling: a draft term (id=4 to match axe/lighthouse page configs),
+// a course_scheduling_config with a frequency, and a scheduling note so the
+// audit pages for term.php, frequencies.php, and the course.php scheduling
+// tab all render with real data. FCON is Blended + PSA Corporate Learning
+// which passes the scheduling-tab gating in course.php.
+// -------------------------------------------------------------------------
+$db->exec("
+    INSERT INTO scheduling_terms (id, name, start_date, end_date, status, created_by)
+    VALUES (4, 'Seed Term 2026 May-Aug', '2026-05-01', '2026-08-31', 'draft', 'mhoskins')
+");
+
+$monthlyId = (int)$db->query("SELECT id FROM scheduling_frequencies WHERE slug='monthly'")->fetchColumn();
+if ($monthlyId > 0) {
+    $cscStmt = $db->prepare("
+        INSERT INTO course_scheduling_config
+            (CourseID, who_schedules_idir, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+    ");
+    $cscStmt->execute([
+        'FCON',
+        'mhoskins',
+        $monthlyId,
+        'Teams',
+        'When class is over 50 or only one facilitator is available.',
+        'Facilitators self-select via Teams channel rotation.',
+    ]);
+
+    $db->exec("
+        INSERT INTO course_scheduling_notes (CourseID, Note, created_by)
+        VALUES ('FCON', 'Seed data: FCON runs monthly out of PSA Corporate Learning.', 'mhoskins')
+    ");
+}
+echo "  Created scheduling term (id=4) and FCON scheduling config\n";
 
 // -------------------------------------------------------------------------
 // Rebuild FTS index

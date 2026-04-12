@@ -6,9 +6,16 @@ enforceCliOnly();
 /**
  * Import/seed course_scheduling_config from JSON.
  *
- * Creates the table if it doesn't exist, then upserts from
- * import-data/course_scheduling_config.json. Safe to re-run — existing
- * rows are updated, new rows are inserted.
+ * Upserts the course scheduling config rows, mapping legacy free-text fields
+ * to the normalized schema:
+ *   - `frequency` (string) → scheduling_frequencies.id via slug match
+ *     ("1x per month", "weekly", "every other week", ...) — unmatched => NULL
+ *   - `who_schedules` (string) → NULL (names like "Jeff Price" or
+ *     "Coordinator (Nicole)" don't reliably resolve to IDIRs; admins can
+ *     re-set via the course.php scheduling tab)
+ *   - `scheduling_notes` (string) → course_scheduling_notes row with
+ *     created_by='import'. Idempotent: only inserted if no existing
+ *     import-authored note exists for that course.
  *
  * Run:  php tools/import_scheduling_config.php
  */
@@ -24,28 +31,38 @@ if (!file_exists($dbFile)) {
 $db = new PDO("sqlite:$dbFile");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-// Register audit functions (table may have triggers in the future)
-$db->sqliteCreateFunction('audit_actor', fn () => 'cli', 0);
+$db->sqliteCreateFunction('audit_actor', fn () => 'import', 0);
 $db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
-$db->sqliteCreateFunction('audit_diff', function (?string $a, ?string $b): ?string {
-    return null;
+$db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
+    if ($oldJson === null || $newJson === null) {
+        return null;
+    }
+    $old = json_decode($oldJson, true) ?? [];
+    $new = json_decode($newJson, true) ?? [];
+    $diff = [];
+    foreach ($old as $k => $v) {
+        $nv = $new[$k] ?? null;
+        if ((string)($v ?? '') !== (string)($nv ?? '')) {
+            $diff[$k] = ['old' => $v, 'new' => $nv];
+        }
+    }
+    foreach ($new as $k => $v) {
+        if (!array_key_exists($k, $old)) {
+            $diff[$k] = ['old' => null, 'new' => $v];
+        }
+    }
+    return $diff ? json_encode($diff) : null;
 }, 2);
 
-echo "Creating table if not exists...\n";
-
-$db->exec("
-CREATE TABLE IF NOT EXISTS course_scheduling_config (
-    CourseID TEXT PRIMARY KEY,
-    scheduling_notes TEXT,
-    who_schedules TEXT,
-    frequency TEXT,
-    webinar_platform TEXT,
-    tech_support TEXT,
-    facilitator_signup TEXT,
-    updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
-)
-");
+// Fail early if the schema hasn't been migrated.
+$cols = [];
+foreach ($db->query("PRAGMA table_info(course_scheduling_config)") as $r) {
+    $cols[] = $r['name'];
+}
+if (!in_array('frequency_id', $cols, true)) {
+    fwrite(STDERR, "course_scheduling_config is not migrated. Run tools/migrate_course_scheduling_config.php first.\n");
+    exit(1);
+}
 
 $jsonPath = __DIR__ . '/../import-data/course_scheduling_config.json';
 if (!file_exists($jsonPath)) {
@@ -59,41 +76,107 @@ if (!is_array($data)) {
     exit(1);
 }
 
+// Preload frequency slug → id
+$freqMap = [];
+foreach ($db->query("SELECT id, slug FROM scheduling_frequencies") as $f) {
+    $freqMap[$f['slug']] = (int)$f['id'];
+}
+
+/**
+ * Map a free-text frequency string to a known scheduling_frequencies.slug.
+ * Returns null when no mapping applies.
+ */
+function resolveFrequencySlug(string $freeText): ?string
+{
+    $t = strtolower($freeText);
+    if ($t === '') {
+        return null;
+    }
+    if (str_contains($t, 'bi-week') || str_contains($t, 'biweek') || str_contains($t, 'every other week') || str_contains($t, 'every 2 week')) {
+        return 'biweekly';
+    }
+    if (str_contains($t, 'week')) {
+        return 'weekly';
+    }
+    if (str_contains($t, '1x per month') || str_contains($t, 'once a month') || str_contains($t, 'monthly') || str_contains($t, 'per month')) {
+        return 'monthly';
+    }
+    return null;
+}
+
 echo "Importing " . count($data) . " records...\n";
 
-$stmt = $db->prepare("
-    INSERT OR REPLACE INTO course_scheduling_config
-        (CourseID, scheduling_notes, who_schedules, frequency,
-         webinar_platform, tech_support, facilitator_signup, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
+$configStmt = $db->prepare("
+    INSERT INTO course_scheduling_config
+        (CourseID, who_schedules_idir, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+    VALUES (?, NULL, ?, ?, ?, ?, datetime('now','localtime'))
+    ON CONFLICT(CourseID) DO UPDATE SET
+        frequency_id       = excluded.frequency_id,
+        webinar_platform   = excluded.webinar_platform,
+        tech_support       = excluded.tech_support,
+        facilitator_signup = excluded.facilitator_signup,
+        updated_at         = excluded.updated_at
 ");
+// Note already seeded if any note exists for the course from automated sources
+// (migration or a previous import run). Prevents duplicate seeding.
+$noteExistsStmt = $db->prepare("SELECT 1 FROM course_scheduling_notes WHERE CourseID = ? AND created_by IN ('import','migration') LIMIT 1");
+$noteInsertStmt = $db->prepare("INSERT INTO course_scheduling_notes (CourseID, Note, created_by) VALUES (?, ?, 'import')");
+$courseExistsStmt = $db->prepare("SELECT 1 FROM courses WHERE CourseID = ?");
 
 $imported = 0;
+$notesAdded = 0;
+$freqUnmatched = [];
+
 foreach ($data as $row) {
     $courseId = $row['CourseID'] ?? '';
     if (!$courseId) {
         continue;
     }
 
-    // Verify the course exists
-    $exists = $db->prepare("SELECT 1 FROM courses WHERE CourseID = ?");
-    $exists->execute([$courseId]);
-    if (!$exists->fetchColumn()) {
+    $courseExistsStmt->execute([$courseId]);
+    if (!$courseExistsStmt->fetchColumn()) {
         echo "  SKIP: CourseID $courseId not found (" . ($row['course_ref'] ?? '?') . ")\n";
         continue;
     }
 
-    $stmt->execute([
+    // Map frequency free-text → id
+    $freqText = trim((string)($row['frequency'] ?? ''));
+    $slug = resolveFrequencySlug($freqText);
+    $frequencyId = $slug !== null ? ($freqMap[$slug] ?? null) : null;
+    if ($freqText !== '' && $slug === null) {
+        $freqUnmatched[$courseId] = $freqText;
+    }
+
+    $configStmt->execute([
         $courseId,
-        $row['scheduling_notes'] ?? null,
-        $row['who_schedules'] ?? null,
-        $row['frequency'] ?? null,
-        $row['webinar_platform'] ?? null,
-        $row['tech_support'] ?? null,
-        $row['facilitator_signup'] ?? null,
+        $frequencyId,
+        sanitizeText((string)($row['webinar_platform'] ?? '')) ?: null,
+        sanitizeText((string)($row['tech_support'] ?? '')) ?: null,
+        sanitizeText((string)($row['facilitator_signup'] ?? '')) ?: null,
     ]);
-    echo "  OK: " . ($row['course_ref'] ?? $courseId) . "\n";
     $imported++;
+
+    // Seed scheduling notes from legacy scheduling_notes field, once.
+    $noteText = sanitizeText((string)($row['scheduling_notes'] ?? ''));
+    if ($noteText !== '') {
+        $noteExistsStmt->execute([$courseId]);
+        if (!$noteExistsStmt->fetchColumn()) {
+            $noteInsertStmt->execute([$courseId, $noteText]);
+            $notesAdded++;
+        }
+    }
+
+    echo "  OK: " . ($row['course_ref'] ?? $courseId)
+        . ($slug ? " [freq: $slug]" : ($freqText !== '' ? " [freq: unmatched]" : ""))
+        . "\n";
 }
 
-echo "Done. $imported records imported.\n";
+echo "Done. $imported configs imported, $notesAdded scheduling note(s) added.\n";
+
+if ($freqUnmatched) {
+    echo "\nUnmatched frequency strings (left NULL):\n";
+    foreach ($freqUnmatched as $cid => $txt) {
+        echo "  $cid: $txt\n";
+    }
+    echo "Add/adjust mappings in resolveFrequencySlug() or seed more slugs via scheduling/frequencies.php.\n";
+}

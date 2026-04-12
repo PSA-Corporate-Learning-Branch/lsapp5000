@@ -350,7 +350,37 @@ function generateRecurrenceDates(
 }
 
 /**
+ * Find an available time slot (1..5) for a given (term, date), preferring
+ * $preferredSlot. Slots are positional ordinals — they don't correspond to
+ * wall-clock times, so two simultaneous classes simply occupy different
+ * slots. Returns null if every slot on that day is taken.
+ */
+function findAvailableSlot(PDO $db, int $termId, string $date, int $preferredSlot = 1): ?int
+{
+    $stmt = $db->prepare(
+        "SELECT time_slot FROM scheduling_classes WHERE term_id = ? AND start_date = ?"
+    );
+    $stmt->execute([$termId, $date]);
+    $taken = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+
+    if ($preferredSlot >= 1 && $preferredSlot <= 5 && !in_array($preferredSlot, $taken, true)) {
+        return $preferredSlot;
+    }
+    for ($s = 1; $s <= 5; $s++) {
+        if (!in_array($s, $taken, true)) {
+            return $s;
+        }
+    }
+    return null;
+}
+
+/**
  * Add a class with optional recurrence, creating one entry per date.
+ *
+ * Before each insert, the requested time_slot is resolved against existing
+ * classes on that date — if the preferred slot is already taken, the class
+ * is placed in the first free slot 1..5. If every slot is full for a date,
+ * the whole operation rolls back with an error identifying the date.
  *
  * @return array{message: string, type: string, count: int, ids: int[]}
  */
@@ -362,11 +392,24 @@ function addRecurringSchedulingClasses(
     string $termEndDate,
     string $userId
 ): array {
+    $preferredSlot = (int)($data['time_slot'] ?? 1);
+
     if ($recurrence === '' || $recurrence === 'none') {
+        $slot = findAvailableSlot($db, $termId, (string)($data['start_date'] ?? ''), $preferredSlot);
+        if ($slot === null) {
+            return [
+                'message' => 'No available slot on ' . $data['start_date'] . ' — all 5 slots are taken.',
+                'type' => 'danger',
+                'count' => 0,
+                'ids' => [],
+            ];
+        }
+        $data['time_slot'] = $slot;
         $result = addSchedulingClass($db, $termId, $data, $userId);
         $id = $result['id'] ?? null;
         return [
-            'message' => $result['message'],
+            'message' => $result['message']
+                . ($slot !== $preferredSlot ? " (moved to slot $slot)" : ''),
             'type' => $result['type'],
             'count' => $result['type'] === 'success' ? 1 : 0,
             'ids' => $id ? [$id] : [],
@@ -381,11 +424,26 @@ function addRecurringSchedulingClasses(
     $seriesId = 'SER-' . date('YmdHis') . '-' . bin2hex(random_bytes(4));
 
     $ids = [];
+    $bumpedSlots = 0;
     $db->beginTransaction();
     try {
         foreach ($dates as $date) {
+            $slot = findAvailableSlot($db, $termId, $date, $preferredSlot);
+            if ($slot === null) {
+                $db->rollBack();
+                return [
+                    'message' => "No available slot on $date — all 5 slots are taken.",
+                    'type' => 'danger',
+                    'count' => 0,
+                    'ids' => [],
+                ];
+            }
+            if ($slot !== $preferredSlot) {
+                $bumpedSlots++;
+            }
             $classData = $data;
             $classData['start_date'] = $date;
+            $classData['time_slot'] = $slot;
             $classData['series_id'] = $seriesId;
             $result = addSchedulingClass($db, $termId, $classData, $userId);
             if ($result['type'] !== 'success') {
@@ -414,8 +472,9 @@ function addRecurringSchedulingClasses(
     };
     $count = count($ids);
     $noun = $count === 1 ? 'class' : 'classes';
+    $bumpNote = $bumpedSlots > 0 ? " ($bumpedSlots moved to next free slot)" : '';
     return [
-        'message' => "$count $noun added ($label through " . end($dates) . ").",
+        'message' => "$count $noun added ($label through " . end($dates) . ")$bumpNote.",
         'type' => 'success',
         'count' => $count,
         'ids' => $ids,

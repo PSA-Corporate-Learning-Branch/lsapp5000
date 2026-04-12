@@ -46,7 +46,10 @@ $flash = getFlash();
 $message = $flash['message'] ?? '';
 $messageType = $flash['type'] ?? 'info';
 
-// Determine which week to show
+// View toggle: 'week' (slot grid) or 'month' (big picture calendar)
+$view = ($_GET['view'] ?? 'week') === 'month' ? 'month' : 'week';
+
+// ── Week-view date calculations ─────────────────────────────────────────────
 $weekParam = $_GET['week'] ?? '';
 if ($weekParam && strtotime($weekParam)) {
     $weekStart = date('Y-m-d', strtotime('monday this week', strtotime($weekParam)));
@@ -64,8 +67,70 @@ $weekEnd = date('Y-m-d', strtotime($weekStart . ' +4 days'));
 $prevWeek = date('Y-m-d', strtotime($weekStart . ' -7 days'));
 $nextWeek = date('Y-m-d', strtotime($weekStart . ' +7 days'));
 
-// Load classes for this week
-$weekClasses = getSchedulingClassesForWeek($db, $termId, $weekStart);
+// ── Month-view date calculations ────────────────────────────────────────────
+// Accepts ?month=YYYY-MM or defaults to the month containing the current
+// week-view anchor (so toggling week ↔ month feels continuous).
+$monthParam = $_GET['month'] ?? '';
+if (!$monthParam || !preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
+    $monthParam = date('Y-m', strtotime($weekStart));
+}
+$monthStart = $monthParam . '-01';
+$monthEnd = date('Y-m-t', strtotime($monthStart));
+$prevMonth = date('Y-m', strtotime($monthStart . ' -1 month'));
+$nextMonth = date('Y-m', strtotime($monthStart . ' +1 month'));
+
+// Month-grid bounds: Monday of the week containing $monthStart through Friday
+// of the week containing $monthEnd. Always rendered as rows of 5 weekdays.
+$monthGridStart = date('Y-m-d', strtotime('monday this week', strtotime($monthStart)));
+$monthGridEnd = date('Y-m-d', strtotime('friday this week', strtotime($monthEnd)));
+
+// Build an array of weeks (each is a list of 5 Y-m-d Mon-Fri dates)
+$monthWeeks = [];
+if ($view === 'month') {
+    $cursor = $monthGridStart;
+    while ($cursor <= $monthGridEnd) {
+        $days = [];
+        for ($d = 0; $d < 5; $d++) {
+            $days[] = date('Y-m-d', strtotime($cursor . " +$d days"));
+        }
+        $monthWeeks[] = $days;
+        $cursor = date('Y-m-d', strtotime($cursor . ' +7 days'));
+    }
+}
+
+// ── Load classes + holidays for the visible range ──────────────────────────
+if ($view === 'month') {
+    // One query across the whole month grid, then group by [date][slot][class].
+    $rangeStart = $monthGridStart;
+    $rangeEnd = $monthGridEnd;
+    $stmt = $db->prepare(
+        "SELECT sc.*, c.CourseName, c.CourseShort
+         FROM scheduling_classes sc
+         JOIN courses c ON sc.CourseID = c.CourseID
+         WHERE sc.term_id = ? AND sc.start_date BETWEEN ? AND ?
+         ORDER BY sc.start_date, sc.time_slot"
+    );
+    $stmt->execute([$termId, $rangeStart, $rangeEnd]);
+    $weekClasses = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $weekClasses[$row['start_date']][$row['time_slot']][] = $row;
+    }
+} else {
+    $rangeStart = $weekStart;
+    $rangeEnd = $weekEnd;
+    $weekClasses = getSchedulingClassesForWeek($db, $termId, $weekStart);
+}
+
+// Load BC stat holidays falling in the visible range. Keyed by Y-m-d.
+$holidaysByDate = [];
+$holStmt = $db->prepare(
+    "SELECT date, name FROM holiday_calendar
+     WHERE active = 1 AND date BETWEEN ? AND ?"
+);
+$holStmt->execute([$rangeStart, $rangeEnd]);
+foreach ($holStmt->fetchAll() as $h) {
+    $holidaysByDate[$h['date']] = $h['name'];
+}
 
 // Load assignments for all classes shown this week
 $classIds = [];
@@ -246,26 +311,62 @@ if (!$isHtmxRequest) : ?>
 } ?>
 
 <div id="scheduling-week-grid">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <?php
-        $prevUrl = $base . '/scheduling/term.php?id=' . $termId . '&week=' . $prevWeek;
-        $nextUrl = $base . '/scheduling/term.php?id=' . $termId . '&week=' . $nextWeek;
-        ?>
-        <a href="<?= htmlspecialchars($prevUrl) ?>" class="btn btn-sm btn-outline-secondary"
-           hx-get="<?= htmlspecialchars($prevUrl) ?>" hx-target="#scheduling-week-grid"
-           hx-swap="outerHTML" hx-push-url="true">
-            <i class="bi bi-chevron-left"></i> Prev
-        </a>
-        <h4 class="mb-0">
-            <?= date('M j', strtotime($weekStart)) ?> &ndash; <?= date('M j, Y', strtotime($weekEnd)) ?>
-        </h4>
-        <a href="<?= htmlspecialchars($nextUrl) ?>" class="btn btn-sm btn-outline-secondary"
-           hx-get="<?= htmlspecialchars($nextUrl) ?>" hx-target="#scheduling-week-grid"
-           hx-swap="outerHTML" hx-push-url="true">
-            Next <i class="bi bi-chevron-right"></i>
-        </a>
+    <?php
+    $weekViewUrl = $base . '/scheduling/term.php?id=' . $termId . '&view=week&week=' . $weekStart;
+    $monthViewUrl = $base . '/scheduling/term.php?id=' . $termId . '&view=month&month=' . $monthParam;
+    ?>
+    <div class="mb-2 text-center">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Calendar view">
+            <a href="<?= htmlspecialchars($weekViewUrl) ?>"
+               class="btn <?= $view === 'week' ? 'btn-primary' : 'btn-outline-secondary' ?>"
+               hx-get="<?= htmlspecialchars($weekViewUrl) ?>" hx-target="#scheduling-week-grid"
+               hx-swap="outerHTML" hx-push-url="true"
+               <?= $view === 'week' ? 'aria-current="page"' : '' ?>>Week</a>
+            <a href="<?= htmlspecialchars($monthViewUrl) ?>"
+               class="btn <?= $view === 'month' ? 'btn-primary' : 'btn-outline-secondary' ?>"
+               hx-get="<?= htmlspecialchars($monthViewUrl) ?>" hx-target="#scheduling-week-grid"
+               hx-swap="outerHTML" hx-push-url="true"
+               <?= $view === 'month' ? 'aria-current="page"' : '' ?>>Month</a>
+        </div>
     </div>
 
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <?php if ($view === 'week') :
+            $prevUrl = $base . '/scheduling/term.php?id=' . $termId . '&view=week&week=' . $prevWeek;
+            $nextUrl = $base . '/scheduling/term.php?id=' . $termId . '&view=week&week=' . $nextWeek;
+            ?>
+            <a href="<?= htmlspecialchars($prevUrl) ?>" class="btn btn-sm btn-outline-secondary"
+               hx-get="<?= htmlspecialchars($prevUrl) ?>" hx-target="#scheduling-week-grid"
+               hx-swap="outerHTML" hx-push-url="true">
+                <i class="bi bi-chevron-left"></i> Prev
+            </a>
+            <h4 class="mb-0">
+                <?= date('M j', strtotime($weekStart)) ?> &ndash; <?= date('M j, Y', strtotime($weekEnd)) ?>
+            </h4>
+            <a href="<?= htmlspecialchars($nextUrl) ?>" class="btn btn-sm btn-outline-secondary"
+               hx-get="<?= htmlspecialchars($nextUrl) ?>" hx-target="#scheduling-week-grid"
+               hx-swap="outerHTML" hx-push-url="true">
+                Next <i class="bi bi-chevron-right"></i>
+            </a>
+        <?php else :
+            $prevUrl = $base . '/scheduling/term.php?id=' . $termId . '&view=month&month=' . $prevMonth;
+            $nextUrl = $base . '/scheduling/term.php?id=' . $termId . '&view=month&month=' . $nextMonth;
+            ?>
+            <a href="<?= htmlspecialchars($prevUrl) ?>" class="btn btn-sm btn-outline-secondary"
+               hx-get="<?= htmlspecialchars($prevUrl) ?>" hx-target="#scheduling-week-grid"
+               hx-swap="outerHTML" hx-push-url="true">
+                <i class="bi bi-chevron-left"></i> Prev
+            </a>
+            <h4 class="mb-0"><?= date('F Y', strtotime($monthStart)) ?></h4>
+            <a href="<?= htmlspecialchars($nextUrl) ?>" class="btn btn-sm btn-outline-secondary"
+               hx-get="<?= htmlspecialchars($nextUrl) ?>" hx-target="#scheduling-week-grid"
+               hx-swap="outerHTML" hx-push-url="true">
+                Next <i class="bi bi-chevron-right"></i>
+            </a>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($view === 'week') : ?>
     <div class="table-responsive">
         <table class="table table-bordered mb-0" style="table-layout: fixed;">
             <thead>
@@ -277,10 +378,23 @@ if (!$isHtmxRequest) : ?>
                         $dayDate = date('Y-m-d', strtotime($weekStart . " +$d days"));
                         $dayLabel = date('D M j', strtotime($dayDate));
                         $isToday = $dayDate === date('Y-m-d');
+                        $holidayName = $holidaysByDate[$dayDate] ?? null;
+                        if ($holidayName !== null) {
+                            $headerClass = 'bg-warning-subtle text-warning-emphasis';
+                        } elseif ($isToday) {
+                            $headerClass = 'bg-primary-subtle';
+                        } else {
+                            $headerClass = 'text-body-secondary';
+                        }
                         ?>
-                    <th scope="col" class="text-center small p-2 <?= $isToday ? 'bg-primary-subtle' : 'text-body-secondary' ?>"
+                    <th scope="col" class="text-center small p-2 <?= $headerClass ?>"
                         style="width: 19%;">
                         <?= $dayLabel ?>
+                        <?php if ($holidayName !== null) : ?>
+                            <div class="fw-normal" style="font-size: 0.7rem;" title="Stat holiday">
+                                <i class="bi bi-calendar-x me-1" aria-hidden="true"></i><?= htmlspecialchars($holidayName) ?>
+                            </div>
+                        <?php endif; ?>
                     </th>
                     <?php endfor; ?>
                 </tr>
@@ -292,8 +406,10 @@ if (!$isHtmxRequest) : ?>
                     <?php for ($d = 0; $d < 5; $d++) :
                         $dayDate = date('Y-m-d', strtotime($weekStart . " +$d days"));
                         $cellClasses = $weekClasses[$dayDate][$slot] ?? [];
+                        $isHoliday = isset($holidaysByDate[$dayDate]);
+                        $cellBg = $isHoliday ? 'bg-warning-subtle' : '';
                         ?>
-                    <td class="p-1 align-top" style="min-height: 80px; vertical-align: top;">
+                    <td class="p-1 align-top <?= $cellBg ?>" style="min-height: 80px; vertical-align: top;">
                         <?php
                         $inTerm = $dayDate >= $term['start_date'] && $dayDate <= $term['end_date'];
                         if (empty($cellClasses)) : ?>
@@ -349,6 +465,101 @@ if (!$isHtmxRequest) : ?>
             </tbody>
         </table>
     </div>
+    <?php else : // view === 'month' ?>
+    <div class="table-responsive">
+        <table class="table table-bordered mb-0" style="table-layout: fixed;">
+            <thead>
+                <tr>
+                    <?php
+                    // Header uses the first week's day-of-week labels (Mon..Fri)
+                    for ($d = 0; $d < 5; $d++) :
+                        $label = date('D', strtotime($monthGridStart . " +$d days"));
+                        ?>
+                    <th scope="col" class="text-center small text-body-secondary p-2" style="width: 20%;">
+                        <?= $label ?>
+                    </th>
+                    <?php endfor; ?>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($monthWeeks as $week) : ?>
+                <tr>
+                    <?php foreach ($week as $dayDate) :
+                        $cellClassesBySlot = $weekClasses[$dayDate] ?? [];
+                        $isToday = $dayDate === date('Y-m-d');
+                        $inMonth = date('Y-m', strtotime($dayDate)) === $monthParam;
+                        $inTerm = $dayDate >= $term['start_date'] && $dayDate <= $term['end_date'];
+                        $holidayName = $holidaysByDate[$dayDate] ?? null;
+
+                        $cellBg = '';
+                        if ($holidayName !== null) {
+                            $cellBg = 'bg-warning-subtle';
+                        } elseif ($isToday) {
+                            $cellBg = 'bg-primary-subtle';
+                        } elseif (!$inMonth) {
+                            $cellBg = 'bg-body-tertiary';
+                        }
+
+                        $weekStartForDay = date('Y-m-d', strtotime('monday this week', strtotime($dayDate)));
+                        $drillUrl = $base . '/scheduling/term.php?id=' . $termId
+                            . '&view=week&week=' . $weekStartForDay;
+                        ?>
+                    <td class="p-1 align-top <?= $cellBg ?>"
+                        style="height: 110px; vertical-align: top;">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <a href="<?= htmlspecialchars($drillUrl) ?>"
+                               class="small fw-semibold text-decoration-none <?= $inMonth ? 'text-body-emphasis' : 'text-body-secondary' ?>"
+                               hx-get="<?= htmlspecialchars($drillUrl) ?>" hx-target="#scheduling-week-grid"
+                               hx-swap="outerHTML" hx-push-url="true"
+                               title="Open week view">
+                                <?= (int)date('j', strtotime($dayDate)) ?>
+                            </a>
+                            <?php if ($holidayName !== null) : ?>
+                                <span class="text-warning-emphasis" style="font-size: 0.65rem;"
+                                      title="<?= htmlspecialchars($holidayName) ?>">
+                                    <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+
+                        <?php if ($holidayName !== null && $inMonth) : ?>
+                            <div class="text-warning-emphasis text-truncate" style="font-size: 0.65rem;"
+                                 title="<?= htmlspecialchars($holidayName) ?>">
+                                <?= htmlspecialchars($holidayName) ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($cellClassesBySlot)) :
+                            ksort($cellClassesBySlot);
+                            foreach ($cellClassesBySlot as $slotClasses) :
+                                foreach ($slotClasses as $cls) : ?>
+                            <a href="<?= $base ?>/scheduling/edit-class.php?id=<?= (int)$cls['id'] ?>"
+                               class="d-block text-decoration-none text-body-emphasis text-truncate rounded px-1 mb-1 border bg-body-secondary-subtle"
+                               style="font-size: 0.65rem; line-height: 1.2;"
+                               title="<?= htmlspecialchars($cls['CourseName']) ?> (<?= htmlspecialchars($cls['start_time']) ?>&ndash;<?= htmlspecialchars($cls['end_time']) ?>)">
+                                <span class="text-body-secondary"><?= htmlspecialchars(substr($cls['start_time'], 0, 5)) ?></span>
+                                    <?= htmlspecialchars($cls['CourseShort'] ?: mb_strimwidth($cls['CourseName'], 0, 12, '…')) ?>
+                            </a>
+                                <?php endforeach;
+                            endforeach;
+                        endif; ?>
+
+                        <?php if (empty($cellClassesBySlot) && $term['status'] !== 'submitted' && $inTerm && $inMonth) : ?>
+                            <a href="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>&date=<?= $dayDate ?>&slot=1"
+                               class="d-block text-center text-body-tertiary text-decoration-none"
+                               style="font-size: 0.7rem;"
+                               title="Add class">
+                                <i class="bi bi-plus" aria-hidden="true"></i>
+                            </a>
+                        <?php endif; ?>
+                    </td>
+                    <?php endforeach; ?>
+                </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php endif; ?>
 </div>
 
 <?php if (!$isHtmxRequest) : ?>

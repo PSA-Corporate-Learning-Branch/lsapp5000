@@ -2520,18 +2520,126 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 
+-- Scheduling Frequencies lookup
+CREATE TABLE IF NOT EXISTS scheduling_frequencies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    label TEXT NOT NULL,
+    recurrence_pattern TEXT NOT NULL
+        CHECK (recurrence_pattern IN ('daily','weekly','biweekly','monthly')),
+    display_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    description TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT
+);
+
+INSERT INTO scheduling_frequencies (slug, label, recurrence_pattern, display_order, description) VALUES
+    ('weekly',   'Weekly',    'weekly',   10, 'Once per week on the same weekday'),
+    ('biweekly', 'Bi-weekly', 'biweekly', 20, 'Every other week on the same weekday'),
+    ('monthly',  'Monthly',   'monthly',  30, 'Same week-of-month and weekday each month');
+
 -- Course Scheduling Config
 CREATE TABLE IF NOT EXISTS course_scheduling_config (
     CourseID TEXT PRIMARY KEY,
-    scheduling_notes TEXT,
-    who_schedules TEXT,
-    frequency TEXT,
+    who_schedules_idir TEXT,
+    frequency_id INTEGER,
     webinar_platform TEXT,
     tech_support TEXT,
     facilitator_signup TEXT,
     updated_at TEXT,
+    FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
+    FOREIGN KEY (who_schedules_idir) REFERENCES people(IDIR),
+    FOREIGN KEY (frequency_id) REFERENCES scheduling_frequencies(id)
+);
+
+-- Course Scheduling Notes (history)
+CREATE TABLE IF NOT EXISTS course_scheduling_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    CourseID TEXT NOT NULL,
+    Note TEXT NOT NULL,
+    created_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
 );
+CREATE INDEX IF NOT EXISTS idx_course_scheduling_notes_courseid ON course_scheduling_notes(CourseID);
+
+-- Audit triggers: scheduling_frequencies
+CREATE TRIGGER audit_scheduling_frequencies_ins AFTER INSERT ON scheduling_frequencies BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduling_frequencies.inserted', 'scheduling_frequencies', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'slug', NEW.slug, 'label', NEW.label,
+            'recurrence_pattern', NEW.recurrence_pattern, 'display_order', NEW.display_order,
+            'is_active', NEW.is_active, 'description', NEW.description));
+END;
+CREATE TRIGGER audit_scheduling_frequencies_upd AFTER UPDATE ON scheduling_frequencies BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('scheduling_frequencies.updated', 'scheduling_frequencies', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'slug', OLD.slug, 'label', OLD.label,
+                'recurrence_pattern', OLD.recurrence_pattern, 'display_order', OLD.display_order,
+                'is_active', OLD.is_active, 'description', OLD.description),
+            json_object('id', NEW.id, 'slug', NEW.slug, 'label', NEW.label,
+                'recurrence_pattern', NEW.recurrence_pattern, 'display_order', NEW.display_order,
+                'is_active', NEW.is_active, 'description', NEW.description)));
+END;
+CREATE TRIGGER audit_scheduling_frequencies_del AFTER DELETE ON scheduling_frequencies BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduling_frequencies.deleted', 'scheduling_frequencies', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'slug', OLD.slug, 'label', OLD.label,
+            'recurrence_pattern', OLD.recurrence_pattern));
+END;
+
+-- Audit triggers: course_scheduling_config
+CREATE TRIGGER audit_course_scheduling_config_ins AFTER INSERT ON course_scheduling_config BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_scheduling_config.inserted', 'course_scheduling_config', NEW.CourseID, 'insert', audit_actor(), audit_ip(),
+        json_object('CourseID', NEW.CourseID, 'who_schedules_idir', NEW.who_schedules_idir,
+            'frequency_id', NEW.frequency_id, 'webinar_platform', NEW.webinar_platform,
+            'tech_support', NEW.tech_support, 'facilitator_signup', NEW.facilitator_signup));
+END;
+CREATE TRIGGER audit_course_scheduling_config_upd AFTER UPDATE ON course_scheduling_config BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('course_scheduling_config.updated', 'course_scheduling_config', NEW.CourseID, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('CourseID', OLD.CourseID, 'who_schedules_idir', OLD.who_schedules_idir,
+                'frequency_id', OLD.frequency_id, 'webinar_platform', OLD.webinar_platform,
+                'tech_support', OLD.tech_support, 'facilitator_signup', OLD.facilitator_signup),
+            json_object('CourseID', NEW.CourseID, 'who_schedules_idir', NEW.who_schedules_idir,
+                'frequency_id', NEW.frequency_id, 'webinar_platform', NEW.webinar_platform,
+                'tech_support', NEW.tech_support, 'facilitator_signup', NEW.facilitator_signup)));
+END;
+CREATE TRIGGER audit_course_scheduling_config_del AFTER DELETE ON course_scheduling_config BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_scheduling_config.deleted', 'course_scheduling_config', OLD.CourseID, 'delete', audit_actor(), audit_ip(),
+        json_object('CourseID', OLD.CourseID, 'who_schedules_idir', OLD.who_schedules_idir,
+            'frequency_id', OLD.frequency_id, 'webinar_platform', OLD.webinar_platform,
+            'tech_support', OLD.tech_support, 'facilitator_signup', OLD.facilitator_signup));
+END;
+
+-- Audit triggers: course_scheduling_notes
+CREATE TRIGGER audit_course_scheduling_notes_ins AFTER INSERT ON course_scheduling_notes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_scheduling_notes.inserted', 'course_scheduling_notes', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'Note', NEW.Note,
+            'created_by', NEW.created_by, 'created_at', NEW.created_at));
+END;
+CREATE TRIGGER audit_course_scheduling_notes_upd AFTER UPDATE ON course_scheduling_notes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('course_scheduling_notes.updated', 'course_scheduling_notes', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'Note', OLD.Note,
+                'created_by', OLD.created_by, 'updated_at', OLD.updated_at),
+            json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'Note', NEW.Note,
+                'created_by', NEW.created_by, 'updated_at', NEW.updated_at)));
+END;
+CREATE TRIGGER audit_course_scheduling_notes_del AFTER DELETE ON course_scheduling_notes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_scheduling_notes.deleted', 'course_scheduling_notes', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'Note', OLD.Note,
+            'created_by', OLD.created_by, 'created_at', OLD.created_at));
+END;
 
 -- Tentative Class Scheduling
 CREATE TABLE IF NOT EXISTS scheduling_terms (

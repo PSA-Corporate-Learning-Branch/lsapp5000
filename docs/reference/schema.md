@@ -691,22 +691,50 @@ Facilitator, tech, and onboard staff assignments with confirmation workflow.
 
 UNIQUE constraint: `(scheduling_class_id, IDIR, role)`.
 
+### scheduling_frequencies
+
+Normalized frequency lookup used by `course_scheduling_config` and (eventually) course-level auto-scheduling. `recurrence_pattern` values must be one of the four supported by `generateRecurrenceDates()` in `includes/scheduling_service.php` so a frequency can expand into a tentative class series. Audit triggers record all changes.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | INTEGER | PK (auto) |
+| `slug` | TEXT | Unique machine-readable key (e.g. `weekly`) |
+| `label` | TEXT | Display label (e.g. `Weekly`) |
+| `recurrence_pattern` | TEXT | `daily` \| `weekly` \| `biweekly` \| `monthly` (CHECK) |
+| `display_order` | INTEGER | Sort order in pickers |
+| `is_active` | INTEGER | 0/1 — inactive rows are hidden from pickers |
+| `description` | TEXT | Optional explainer |
+| `created_at`, `updated_at` | TEXT | Timestamps |
+
+Managed via `/scheduling/frequencies.php` (admin).
+
 ### course_scheduling_config
 
-Course-level scheduling preferences (1:1 with courses).
+Course-level scheduling preferences (1:1 with courses). Audit triggers record all changes. Editable in-place from the `course.php?tab=scheduling` tab.
 
 | Column | Type | Notes |
 |--------|------|-------|
 | `CourseID` | TEXT | PK, FK to courses |
-| `scheduling_notes` | TEXT | Special instructions |
-| `who_schedules` | TEXT | Person/role who owns scheduling |
-| `frequency` | TEXT | e.g., "1x per month", "quarterly" |
+| `who_schedules_idir` | TEXT | FK to people — person responsible for scheduling this course |
+| `frequency_id` | INTEGER | FK to `scheduling_frequencies` |
 | `webinar_platform` | TEXT | Teams, Zoom (meeting tool, not LMS platform) |
-| `tech_support` | TEXT | When tech support is needed |
-| `facilitator_signup` | TEXT | How facilitators get assigned |
+| `tech_support` | TEXT | Free-text: when tech support is needed |
+| `facilitator_signup` | TEXT | Free-text: how facilitators get assigned |
 | `updated_at` | TEXT | Last update |
 
-Seeded from `import-data/course_scheduling_config.json` via `tools/import_scheduling_config.php`.
+Seeded from `import-data/course_scheduling_config.json` via `tools/import_scheduling_config.php`. The importer maps legacy free-text `frequency` strings ("1x per month", "weekly", ...) to `scheduling_frequencies.slug`; unmatched values are left NULL and logged.
+
+### course_scheduling_notes
+
+Historical scheduling notes for a course (parallel to `courses_notes`). Used for tracking "why we scheduled X this way" over time. Audit triggers record all changes.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | INTEGER | PK (auto) |
+| `CourseID` | TEXT | FK to courses |
+| `Note` | TEXT | Note body |
+| `created_by` | TEXT | IDIR of author (`migration` / `import` for seeded rows) |
+| `created_at`, `updated_at` | TEXT | Timestamps |
 
 ---
 
