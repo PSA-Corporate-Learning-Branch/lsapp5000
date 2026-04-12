@@ -73,6 +73,25 @@ function classLocation(array $class): string
  *
  * Rejects active-content or local schemes such as javascript:, data:, and file:.
  */
+/**
+ * Prefix a CSV cell value to prevent formula injection in spreadsheet apps.
+ */
+function csvSafe(string $value): string
+{
+    if ($value !== '' && preg_match('/^[=+\-@\t\r]/', $value)) {
+        return "\t" . $value;
+    }
+    return $value;
+}
+
+/**
+ * Apply csvSafe() to every value in an array (for use with fputcsv rows).
+ */
+function csvSafeRow(array $row): array
+{
+    return array_map(fn($v) => is_string($v) ? csvSafe($v) : $v, $row);
+}
+
 function isSafeExternalUrl(string $url): bool
 {
     $url = trim($url);

@@ -67,7 +67,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
     fputcsv($out, ['Email', 'Status', 'Subscribed Date', 'Last Updated', 'Last Audited', 'Audit Flag'], ',', '"', '');
     while ($row = $rows->fetch()) {
-        fputcsv($out, [$row['email'], $row['status'], $row['created_at'], $row['updated_at'], $row['last_audited_at'] ?? '', $row['audit_flag'] ?? ''], ',', '"', '');
+        fputcsv($out, csvSafeRow([$row['email'], $row['status'], $row['created_at'], $row['updated_at'], $row['last_audited_at'] ?? '', $row['audit_flag'] ?? '']), ',', '"', '');
     }
     fclose($out);
     exit;

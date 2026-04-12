@@ -58,7 +58,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     $out = fopen('php://output', 'w');
     fputcsv($out, ['id', 'timestamp', 'event_type', 'entity_type', 'entity_id', 'action', 'actor', 'ip_address', 'changes', 'context'], escape: '');
     while ($row = $exportStmt->fetch()) {
-        fputcsv($out, [
+        fputcsv($out, csvSafeRow([
             $row['id'],
             $row['created_at'],
             $row['event_type'],
@@ -69,7 +69,7 @@ if (($_GET['export'] ?? '') === 'csv') {
             $row['ip_address'],
             $row['changes_json'],
             $row['context_json'],
-        ], escape: '');
+        ]), escape: '');
     }
     fclose($out);
     exit;

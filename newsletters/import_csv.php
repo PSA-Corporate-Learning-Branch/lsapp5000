@@ -147,6 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
             'added' => 0,
             'reactivated' => 0,
             'skipped' => 0,
+            'skipped_unsubscribed' => 0,
             'invalid' => 0,
             'errors' => [],
         ];
@@ -193,7 +194,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['csv_file'])) {
             $existing = $checkStmt->fetch();
 
             if ($existing) {
-                if ($existing['status'] !== 'active') {
+                if ($existing['status'] === 'unsubscribed') {
+                    $stats['skipped_unsubscribed']++;
+                } elseif ($existing['status'] !== 'active') {
                     $updateStmt->execute([$now, $now, $email, $newsletterId]);
                     $historyStmt->execute([$email, $newsletterId, $now, json_encode(['source' => 'csv', 'reactivated' => true])]);
                     $stats['reactivated']++;
@@ -266,9 +269,16 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="col-md-3">
                         <div class="card bg-warning-subtle"><div class="card-body text-center">
-                            <p class="h3 mb-0"><?= $importStats['skipped'] + $importStats['invalid'] ?></p><p class="small text-body-secondary mb-0">Skipped / Invalid</p>
+                            <p class="h3 mb-0"><?= $importStats['skipped'] + $importStats['invalid'] + $importStats['skipped_unsubscribed'] ?></p><p class="small text-body-secondary mb-0">Skipped / Invalid</p>
                         </div></div>
                     </div>
+                    <?php if ($importStats['skipped_unsubscribed'] > 0) : ?>
+                    <div class="col-12 mt-2">
+                        <div class="alert alert-info-subtle border-info-subtle small mb-0">
+                            <strong><?= $importStats['skipped_unsubscribed'] ?></strong> previously unsubscribed email(s) were skipped to respect their opt-out preference.
+                        </div>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <?php if (!empty($importStats['errors'])) : ?>
@@ -321,7 +331,7 @@ Jane Smith,jane@example.com,HR
 Bob Jones,bob@example.com,IT</pre>
 
                     <hr>
-                    <p class="small mb-0"><strong>Behaviour:</strong> Duplicates are skipped. Unsubscribed emails are reactivated. Duplicates within the file are also handled.</p>
+                    <p class="small mb-0"><strong>Behaviour:</strong> Duplicates are skipped. Previously unsubscribed emails are preserved (not reactivated). Duplicates within the file are also handled.</p>
                 </div>
             </div>
         </div>

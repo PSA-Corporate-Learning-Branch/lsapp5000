@@ -51,14 +51,7 @@ $stmt = $sDb->prepare("SELECT r.* FROM responses r WHERE " . implode(' AND ', $w
 $stmt->execute($params);
 $responses = $stmt->fetchAll();
 
-// CSV-safe: prevent formula injection
-function csvSafe(string $value): string
-{
-    if ($value !== '' && preg_match('/^[=+\-@\t\r]/', $value)) {
-        return "\t" . $value;
-    }
-    return $value;
-}
+// csvSafe() is now provided by includes/helpers.php (auto-loaded via config.php)
 
 $filename = preg_replace('/[^a-zA-Z0-9_-]/', '_', $survey['name'] ?: 'survey') . '_' . date('Y-m-d') . '.csv';
 

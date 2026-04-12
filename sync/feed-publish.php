@@ -131,8 +131,6 @@ foreach ($courses as $course) {
                 'slug' => $slug,
                 'description' => $dp['description'] ?? '',
                 'url' => $dp['url'] ?? '',
-                'contact_name' => $dp['contact_name'] ?? '',
-                'contact_email' => $dp['contact_email'] ?? '',
             ];
         }
         $item['_development_partners'] = $dpList;

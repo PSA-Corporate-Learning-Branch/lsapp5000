@@ -261,7 +261,7 @@ function writeCsv($filename, $headers, $data)
     $fp = fopen($filename, 'w');
     fputcsv($fp, $headers, ',', '"', '\\');
     foreach ($data as $fields) {
-        fputcsv($fp, $fields, ',', '"', '\\');
+        fputcsv($fp, csvSafeRow($fields), ',', '"', '\\');
     }
     fclose($fp);
 }

@@ -215,7 +215,7 @@ function streamCSV(PDOStatement $stmt, string $filename): void
             fputcsv($out, array_keys($row), ',', '"', '');
             $headerWritten = true;
         }
-        fputcsv($out, $row, ',', '"', '');
+        fputcsv($out, csvSafeRow($row), ',', '"', '');
     }
 
     if (!$headerWritten) {
@@ -243,7 +243,7 @@ function generateCSVString(PDOStatement $stmt): string
             fputcsv($out, array_keys($row), ',', '"', '');
             $headerWritten = true;
         }
-        fputcsv($out, $row, ',', '"', '');
+        fputcsv($out, csvSafeRow($row), ',', '"', '');
     }
 
     rewind($out);

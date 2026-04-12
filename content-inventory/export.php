@@ -91,7 +91,7 @@ fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
 fputcsv($out, ['Full Path', 'Directory', 'Name', 'Extension', 'Size (bytes)', 'Created', 'Modified', 'Accessed', 'Root Folder', 'Junk', 'Dead Tech', 'Source'], ',', '"', '');
 
 while ($row = $stmt->fetch()) {
-    fputcsv($out, [
+    fputcsv($out, csvSafeRow([
         $row['full_path'],
         $row['directory'],
         $row['name'],
@@ -104,7 +104,7 @@ while ($row = $stmt->fetch()) {
         $row['is_junk'] ? 'Yes' : '',
         $row['is_dead_tech'] ? 'Yes' : '',
         $row['source'] ?? 'learning',
-    ], ',', '"', '');
+    ]), ',', '"', '');
 }
 
 fclose($out);
