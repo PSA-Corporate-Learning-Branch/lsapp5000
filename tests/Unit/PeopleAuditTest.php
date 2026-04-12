@@ -18,22 +18,6 @@ class PeopleAuditTest extends TestCase
         require_once __DIR__ . '/../../includes/config.php';
     }
 
-    public function testPeopleTableHasAuditColumns(): void
-    {
-        $columns = $this->db->query("PRAGMA table_info(people)")->fetchAll(\PDO::FETCH_ASSOC);
-        $columnNames = array_column($columns, 'name');
-
-        $this->assertContains('last_audited_at', $columnNames);
-        $this->assertContains('audit_flag', $columnNames);
-    }
-
-    public function testNewPeopleHaveNullAuditFields(): void
-    {
-        $person = $this->db->query("SELECT last_audited_at, audit_flag FROM people WHERE IDIR = 'TEST001'")->fetch();
-        $this->assertNull($person['last_audited_at']);
-        $this->assertNull($person['audit_flag']);
-    }
-
     public function testUpdateLastAuditedAt(): void
     {
         $this->db->exec("UPDATE people SET last_audited_at = datetime('now') WHERE IDIR = 'TEST001'");

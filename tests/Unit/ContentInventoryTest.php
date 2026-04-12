@@ -495,7 +495,9 @@ class ContentInventoryTest extends TestCase
         $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id) VALUES (?, ?, 100, 'Other', 'user', 'DEL20260324_OTHER')")
             ->execute([$id3, "path_$id3"]);
 
-        $count = (int)$this->db->prepare("SELECT COUNT(*) FROM deletion_queue WHERE batch_id = ?")->execute([$batchId]) ? $this->db->query("SELECT COUNT(*) FROM deletion_queue WHERE batch_id = '$batchId'")->fetchColumn() : 0;
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM deletion_queue WHERE batch_id = ?");
+        $stmt->execute([$batchId]);
+        $count = (int)$stmt->fetchColumn();
         $this->assertEquals(2, $count);
     }
 

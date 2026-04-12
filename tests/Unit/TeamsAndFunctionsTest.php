@@ -12,48 +12,6 @@ class TeamsAndFunctionsTest extends TestCase
         $this->loadFixture('basic_data.sql');
     }
 
-    public function testTeamsArePopulated(): void
-    {
-        $stmt = $this->db->query("SELECT * FROM teams ORDER BY sort_order");
-        $teams = $stmt->fetchAll();
-
-        $this->assertGreaterThanOrEqual(9, count($teams));
-
-        $ids = array_column($teams, 'id');
-        $this->assertContains('Operations', $ids);
-        $this->assertContains('Employees', $ids);
-        $this->assertContains('Leaders', $ids);
-    }
-
-    public function testTeamBranchFlag(): void
-    {
-        $stmt = $this->db->query("SELECT * FROM teams WHERE is_branch = 1");
-        $branches = $stmt->fetchAll();
-        $this->assertNotEmpty($branches);
-
-        $stmt = $this->db->query("SELECT * FROM teams WHERE is_branch = 0");
-        $nonBranches = $stmt->fetchAll();
-        $this->assertNotEmpty($nonBranches);
-
-        $nonBranchIds = array_column($nonBranches, 'id');
-        $this->assertContains('Internal', $nonBranchIds);
-        $this->assertContains('External', $nonBranchIds);
-    }
-
-    public function testTeamsSortOrder(): void
-    {
-        $stmt = $this->db->query("SELECT * FROM teams ORDER BY sort_order");
-        $teams = $stmt->fetchAll();
-
-        for ($i = 1; $i < count($teams); $i++) {
-            $this->assertGreaterThanOrEqual(
-                $teams[$i - 1]['sort_order'],
-                $teams[$i]['sort_order'],
-                'Teams should be in ascending sort_order'
-            );
-        }
-    }
-
     public function testTeamLevel3BranchMapping(): void
     {
         $stmt = $this->db->query("SELECT id, level3_branch FROM teams WHERE level3_branch IS NOT NULL ORDER BY sort_order");

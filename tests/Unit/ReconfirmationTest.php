@@ -409,4 +409,61 @@ class ReconfirmationTest extends TestCase
         $this->assertEquals('banner_soft', $result1['action']); // 7 months old
         $this->assertEquals('none', $result3['action']); // 1 month old
     }
+
+    // ── CSV Import unsubscribe protection ───────────────────────────────
+
+    public function testCsvImportSkipsUnsubscribedSubscribers(): void
+    {
+        $now = date('Y-m-d H:i:s');
+
+        // Create an active subscriber and an unsubscribed one
+        $this->nlDb->prepare(
+            "INSERT INTO subscriptions (email, status, source, newsletter_id, created_at, updated_at, confirmed_at)
+             VALUES (?, 'active', 'form', 1, ?, ?, ?)"
+        )->execute(['active@example.com', $now, $now, $now]);
+
+        $this->nlDb->prepare(
+            "INSERT INTO subscriptions (email, status, source, newsletter_id, created_at, updated_at, confirmed_at)
+             VALUES (?, 'unsubscribed', 'form', 1, ?, ?, ?)"
+        )->execute(['unsub@example.com', $now, $now, $now]);
+
+        // Simulate the CSV import logic (mirrors newsletters/import_csv.php)
+        $checkStmt = $this->nlDb->prepare("SELECT status FROM subscriptions WHERE email = ? AND newsletter_id = ?");
+        $updateStmt = $this->nlDb->prepare("UPDATE subscriptions SET status = 'active', confirmed_at = ?, updated_at = ? WHERE email = ? AND newsletter_id = ?");
+
+        $emails = ['active@example.com', 'unsub@example.com', 'new@example.com'];
+        $stats = ['added' => 0, 'skipped' => 0, 'skipped_unsubscribed' => 0, 'reactivated' => 0];
+
+        foreach ($emails as $email) {
+            $checkStmt->execute([$email, 1]);
+            $existing = $checkStmt->fetch();
+
+            if ($existing) {
+                if ($existing['status'] === 'unsubscribed') {
+                    $stats['skipped_unsubscribed']++;
+                } elseif ($existing['status'] !== 'active') {
+                    $updateStmt->execute([$now, $now, $email, 1]);
+                    $stats['reactivated']++;
+                } else {
+                    $stats['skipped']++;
+                }
+            } else {
+                $this->nlDb->prepare(
+                    "INSERT INTO subscriptions (email, status, source, newsletter_id, confirmed_at, created_at, updated_at)
+                     VALUES (?, 'active', 'csv', 1, ?, ?, ?)"
+                )->execute([$email, $now, $now, $now]);
+                $stats['added']++;
+            }
+        }
+
+        // Unsubscribed user must stay unsubscribed
+        $unsub = $this->nlDb->prepare("SELECT status FROM subscriptions WHERE email = ? AND newsletter_id = ?");
+        $unsub->execute(['unsub@example.com', 1]);
+        $this->assertSame('unsubscribed', $unsub->fetchColumn());
+
+        $this->assertSame(1, $stats['skipped_unsubscribed']);
+        $this->assertSame(1, $stats['skipped']);
+        $this->assertSame(1, $stats['added']);
+        $this->assertSame(0, $stats['reactivated']);
+    }
 }

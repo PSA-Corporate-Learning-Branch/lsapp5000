@@ -142,4 +142,32 @@ class ValidationTest extends TestCase
         $errors = validateIntRange(0, 0, 'Min', 'Max');
         $this->assertEmpty($errors);
     }
+
+    // ── csvSafe ─────────────────────────────────────────────────────────
+
+    public function testCsvSafePrefixesFormulaCharacters(): void
+    {
+        $this->assertSame("\t=SUM(A1:A10)", csvSafe('=SUM(A1:A10)'));
+        $this->assertSame("\t+cmd|'/C calc'!A0", csvSafe("+cmd|'/C calc'!A0"));
+        $this->assertSame("\t-1+1", csvSafe('-1+1'));
+        $this->assertSame("\t@SUM(A1)", csvSafe('@SUM(A1)'));
+    }
+
+    public function testCsvSafePassesThroughSafeValues(): void
+    {
+        $this->assertSame('', csvSafe(''));
+        $this->assertSame('Hello world', csvSafe('Hello world'));
+        $this->assertSame('123.45', csvSafe('123.45'));
+        $this->assertSame('E:\\WebSites\\Prod\\Learning', csvSafe('E:\\WebSites\\Prod\\Learning'));
+    }
+
+    public function testCsvSafeRowAppliesToStringsOnly(): void
+    {
+        $row = csvSafeRow(['=danger', 42, 'safe', null, '=also bad']);
+        $this->assertSame("\t=danger", $row[0]);
+        $this->assertSame(42, $row[1]);
+        $this->assertSame('safe', $row[2]);
+        $this->assertNull($row[3]);
+        $this->assertSame("\t=also bad", $row[4]);
+    }
 }

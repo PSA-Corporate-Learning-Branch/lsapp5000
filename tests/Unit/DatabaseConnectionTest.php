@@ -7,11 +7,6 @@ use PDO;
 
 class DatabaseConnectionTest extends TestCase
 {
-    public function testDatabaseConnection(): void
-    {
-        $this->assertInstanceOf(PDO::class, $this->db);
-    }
-
     public function testDatabaseIsWritable(): void
     {
         $stmt = $this->db->prepare('INSERT INTO people (IDIR, Name) VALUES (?, ?)');

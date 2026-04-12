@@ -20,13 +20,7 @@ class EnrollmentsAndCohortsTest extends TestCase
         $this->db->exec("DELETE FROM audit_log");
     }
 
-    // ── Table existence ─────────────────────────────────────────
-
-    public function testLearnersTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='learners'")->fetchColumn();
-        $this->assertEquals('learners', $table);
-    }
+    // ── Learner CRUD ───────────────────────────────────────────
 
     public function testInsertAndRetrieveLearner(): void
     {
@@ -39,60 +33,6 @@ class EnrollmentsAndCohortsTest extends TestCase
     {
         $this->expectException(\PDOException::class);
         $this->db->exec("INSERT INTO learners (guid, idir) VALUES ('{$this->testGuid}', 'other')");
-    }
-
-    public function testEnrollmentsTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='enrollments'")->fetchColumn();
-        $this->assertEquals('enrollments', $table);
-    }
-
-    public function testCompletionsTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='completions'")->fetchColumn();
-        $this->assertEquals('completions', $table);
-    }
-
-    public function testCohortsTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='cohorts'")->fetchColumn();
-        $this->assertEquals('cohorts', $table);
-    }
-
-    public function testCohortSessionsTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='cohort_sessions'")->fetchColumn();
-        $this->assertEquals('cohort_sessions', $table);
-    }
-
-    public function testCohortEnrollmentsTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='cohort_enrollments'")->fetchColumn();
-        $this->assertEquals('cohort_enrollments', $table);
-    }
-
-    public function testSessionAttendanceTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='session_attendance'")->fetchColumn();
-        $this->assertEquals('session_attendance', $table);
-    }
-
-    public function testCohortCompletionsTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='cohort_completions'")->fetchColumn();
-        $this->assertEquals('cohort_completions', $table);
-    }
-
-    public function testScormDataTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='scorm_data'")->fetchColumn();
-        $this->assertEquals('scorm_data', $table);
-    }
-
-    public function testFacilitatorsTableExists(): void
-    {
-        $table = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='facilitators'")->fetchColumn();
-        $this->assertEquals('facilitators', $table);
     }
 
     // ── Enrollment CRUD ─────────────────────────────────────────

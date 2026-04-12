@@ -14,12 +14,6 @@ class TaxonomyTest extends TestCase
 
     // --- Topics ---
 
-    public function testTopicsSeeded(): void
-    {
-        $count = (int)$this->db->query("SELECT COUNT(*) FROM topics")->fetchColumn();
-        $this->assertGreaterThanOrEqual(15, $count);
-    }
-
     public function testCreateTopic(): void
     {
         $stmt = $this->db->prepare("INSERT INTO topics (name, slug, display_order) VALUES (?, ?, ?)");

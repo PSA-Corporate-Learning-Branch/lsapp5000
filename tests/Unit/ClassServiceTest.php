@@ -33,12 +33,18 @@ class ClassServiceTest extends TestCase
     {
         $result = createServiceRequest($this->db, 'CLASS001', 'Invalid', 'Text', 'TEST001', '');
         $this->assertSame('', $result['message']);
+        $this->assertSame('', $result['type']);
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM classes_changes WHERE ClassID = 'CLASS001'")->fetchColumn();
+        $this->assertSame(0, $count);
     }
 
     public function testCreateServiceRequestEmptyText(): void
     {
         $result = createServiceRequest($this->db, 'CLASS001', 'Cancel', '', 'TEST001', '');
         $this->assertSame('', $result['message']);
+        $this->assertSame('', $result['type']);
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM classes_changes WHERE ClassID = 'CLASS001'")->fetchColumn();
+        $this->assertSame(0, $count);
     }
 
     public function testCompleteServiceRequest(): void
