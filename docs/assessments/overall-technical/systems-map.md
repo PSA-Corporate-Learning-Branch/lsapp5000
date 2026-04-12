@@ -152,7 +152,7 @@ graph TB
   - `/learning/` — 48GB of course content files (HTML courses, media, documents)
   - `/lsapp/` — LSApp (lsapp5000) course management application
 - **LSApp connects to**: GitHub, CHES, CHEFS, Datamart API, LearningHUB (JSON feed)
-- **Migration note**: Being assessed for migration to OpenShift (see [OpenShift migration assessment](openshift-migration.md))
+- **Migration note**: Being assessed for migration to OpenShift (see [OpenShift migration assessment](../migration-and-platform/openshift-migration.md))
 
 ### CData / ODS / Datamart API
 

@@ -372,7 +372,7 @@ The app should remain dependency-light and operationally boring. It should simpl
 
 ## Addendum: Recalibration After Independent Review
 
-After comparing this assessment against an independent review in [independent-technical-assessment-2026-04-09.md](/Users/ahaggett/LSApp/lsapp5000/docs/assessments/independent-technical-assessment-2026-04-09.md), I would adjust the emphasis in a few places.
+After comparing this assessment against an independent review in [independent-technical-assessment-2026-04-09.md](independent-technical-assessment-2026-04-09.md), I would adjust the emphasis in a few places.
 
 ### What I Would Reframe
 

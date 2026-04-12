@@ -200,7 +200,7 @@ This is significantly faster than manual testing because I can read ZAP results,
 ## Post-Testing
 
 After testing, produce:
-- `docs/assessments/penetration-test-results-YYYY-MM-DD.md` with findings, severity, and resolution status
+- `docs/assessments/security/penetration-test-results-YYYY-MM-DD.md` with findings, severity, and resolution status
 - Update the STRA with any new risks identified
 - Commit fixes for any vulnerabilities found
 

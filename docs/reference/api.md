@@ -387,4 +387,4 @@ curl -H "Authorization: Bearer <token>" \
 
 The API uses per-entity PHP files (`api/courses.php`, `api/classes.php`, etc.) following the same file-based routing pattern as the rest of the application. No external dependencies or URL rewriting required.
 
-See [API Architecture Assessment](assessments/api-architecture.md) for the full evaluation of three approaches and the rationale for this design.
+See [API Architecture Assessment](../assessments/overall-technical/api-architecture.md) for the full evaluation of three approaches and the rationale for this design.

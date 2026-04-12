@@ -3,8 +3,8 @@
 **Date:** 2026-04-10  
 **Scope:** Reassessment of LSApp against the issues raised in:
 
-- `docs/assessments/overall-technical-assessment-2026-04-09.md`
-- `docs/assessments/independent-technical-assessment-2026-04-09.md`
+- `docs/assessments/overall-technical/overall-technical-assessment-2026-04-09.md`
+- `docs/assessments/overall-technical/independent-technical-assessment-2026-04-09.md`
 
 This document evaluates the codebase as it exists now, after follow-up changes made in response to those assessments.
 

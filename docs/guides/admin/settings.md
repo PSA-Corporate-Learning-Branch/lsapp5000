@@ -46,7 +46,7 @@ It does include a **Run Backup Now** action, which triggers the trusted `sqlite_
 For backup retention, verification, and alert behavior, see:
 
 - [Scheduled Tasks Reference](../../reference/scheduled-tasks.md)
-- [SQLite Backup Specification](../../assessments/sqlite-backup-spec-2026-04-09.md)
+- [SQLite Backup Specification](../../assessments/operations-and-infrastructure/sqlite-backup-spec-2026-04-09.md)
 
 ## Demographic API
 

@@ -63,33 +63,67 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 
 ## Assessments and Reports
 
-Strategic evaluations, migration plans, and architectural analyses.
+Strategic evaluations, migration plans, and architectural analyses are now grouped under [docs/assessments/README.md](assessments/README.md).
+
+### Overall Technical
 
 | Document | Date | Description |
 |----------|------|-------------|
-| [Executive Report](assessments/executive-report.md) | Jan 2026 | Modernization rationale: legacy LSApp vs lsapp5000 |
-| [Technical Addendum](assessments/technical-addendum.md) | Jan 2026 | Architecture deep-dive: SQLite, FTS5, security, testing |
-| [MS365 Executive Report](assessments/ms365-executive-report.md) | Jan 2026 | Power Platform migration assessment (not recommended) |
-| [MS365 Technical Addendum](assessments/ms365-technical-addendum.md) | Jan 2026 | SharePoint/Power Apps technical limitations detail |
-| [OpenShift Migration](assessments/openshift-migration.md) | Mar 2026 | Windows Server to BC Gov Private Cloud migration plan |
-| [PostgreSQL Migration](assessments/postgresql-migration.md) | Mar 2026 | SQLite to PostgreSQL migration assessment (optional) |
-| [Development Challenges](assessments/development-challenges.md) | Feb 2026 | Architectural tensions: Git vs CMS vs authoring tools |
-| [ELM XML Import Plan](assessments/elm-xml-import-plan.md) | Mar 2026 | PeopleSoft XML export feature plan (future) |
-| [ELM Class Components](assessments/elm-class-components-plan.md) | Mar 2026 | ELM class components architecture plan |
-| [Content Inventory Content Indexing](assessments/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |
-| [API Architecture](assessments/api-architecture.md) | Mar 2026 | REST API design: 3 approaches evaluated, per-entity files selected |
-| [Framework Assessment](assessments/framework-assessment.md) | Jan 2026 | Comparative framework assessment and implementation fit |
-| [KeplerLMS Merge Evaluation](assessments/keplerlms-merge-evaluation.md) | Jan 2026 | Evaluation of merging with or diverging from KeplerLMS |
-| [Course Change Process Assessment](assessments/course-change-process-assessment.md) | Mar 2026 | Assessment of the course change workflow and pain points |
-| [Course Change Process Follow-up](assessments/course-change-process-followup.md) | Mar 2026 | Follow-up recommendations after the course change assessment |
-| [Systems Map](assessments/systems-map.md) | Mar 2026 | System integration diagram and data flow |
-| [Security Audit](assessments/security-audit-2026-03-26.md) | Mar 2026 | Full security audit with OWASP findings and remediation |
-| [Penetration Testing Plan](assessments/penetration-testing-plan.md) | Apr 2026 | Planned penetration testing scope and approach |
-| [Penetration Test Results](assessments/penetration-test-results-2026-04-06.md) | Apr 2026 | Nuclei scan results, findings, and remediations |
-| [Privacy Impact Assessment](assessments/privacy-impact-assessment-2026.md) | 2026 | Privacy considerations and impact review |
-| [Security Threat Risk Assessment](assessments/security-threat-risk-assessment-2026.md) | 2026 | Threat and risk analysis for the application |
-| [OKRI Alignment](assessments/okri-alignment.md) | 2026 | Alignment with OKRs / strategic objectives |
-| [Post-Launch Decommission Assessment](assessments/post-launch-decommission-assessment-2026-04-08.md) | Apr 2026 | Post-launch review of migration-only code to archive or delete |
+| [Technical Addendum](assessments/overall-technical/technical-addendum.md) | Jan 2026 | Architecture deep-dive: SQLite, FTS5, security, testing |
+| [Development Challenges](assessments/overall-technical/development-challenges.md) | Feb 2026 | Architectural tensions: Git vs CMS vs authoring tools |
+| [API Architecture](assessments/overall-technical/api-architecture.md) | Mar 2026 | REST API design: 3 approaches evaluated, per-entity files selected |
+| [Framework Assessment](assessments/overall-technical/framework-assessment.md) | Jan 2026 | Comparative framework assessment and implementation fit |
+| [KeplerLMS Merge Evaluation](assessments/overall-technical/keplerlms-merge-evaluation.md) | Jan 2026 | Evaluation of merging with or diverging from KeplerLMS |
+| [Systems Map](assessments/overall-technical/systems-map.md) | Mar 2026 | System integration diagram and data flow |
+| [Overall Technical Assessment](assessments/overall-technical/overall-technical-assessment-2026-04-09.md) | Apr 2026 | Broad technical assessment of the application |
+| [Independent Technical Assessment](assessments/overall-technical/independent-technical-assessment-2026-04-09.md) | Apr 2026 | External-style technical review of the codebase |
+| [Current-State Technical Assessment](assessments/overall-technical/current-state-technical-assessment-2026-04-10.md) | Apr 2026 | Reassessment after follow-up improvements |
+
+### Security
+
+| Document | Date | Description |
+|----------|------|-------------|
+| [Security Audit](assessments/security/security-audit-2026-03-26.md) | Mar 2026 | Full security audit with OWASP findings and remediation |
+| [Penetration Testing Plan](assessments/security/penetration-testing-plan.md) | Apr 2026 | Planned penetration testing scope and approach |
+| [Penetration Test Results](assessments/security/penetration-test-results-2026-04-06.md) | Apr 2026 | Nuclei scan results, findings, and remediations |
+| [Privacy Impact Assessment](assessments/security/privacy-impact-assessment-2026.md) | 2026 | Privacy considerations and impact review |
+| [Security Threat Risk Assessment](assessments/security/security-threat-risk-assessment-2026.md) | 2026 | Threat and risk analysis for the application |
+
+### Migration and Platform
+
+| Document | Date | Description |
+|----------|------|-------------|
+| [MS365 Executive Report](assessments/migration-and-platform/ms365-executive-report.md) | Jan 2026 | Power Platform migration assessment (not recommended) |
+| [MS365 Technical Addendum](assessments/migration-and-platform/ms365-technical-addendum.md) | Jan 2026 | SharePoint/Power Apps technical limitations detail |
+| [OpenShift Migration](assessments/migration-and-platform/openshift-migration.md) | Mar 2026 | Windows Server to BC Gov Private Cloud migration plan |
+| [PostgreSQL Migration](assessments/migration-and-platform/postgresql-migration.md) | Mar 2026 | SQLite to PostgreSQL migration assessment (optional) |
+| [Post-Launch Decommission Assessment](assessments/migration-and-platform/post-launch-decommission-assessment-2026-04-08.md) | Apr 2026 | Post-launch review of migration-only code to archive or delete |
+
+### Features and Workflows
+
+| Document | Date | Description |
+|----------|------|-------------|
+| [Course Change Process Assessment](assessments/features-and-workflows/course-change-process-assessment.md) | Mar 2026 | Assessment of the course change workflow and pain points |
+| [Course Change Process Follow-up](assessments/features-and-workflows/course-change-process-followup.md) | Mar 2026 | Follow-up recommendations after the course change assessment |
+| [Daily Email Digest Assessment](assessments/features-and-workflows/daily-email-digest-assessment-2026-04-11.md) | Apr 2026 | Recommended approach for profile-level daily notification digests |
+| [ELM XML Import Plan](assessments/features-and-workflows/elm-xml-import-plan.md) | Mar 2026 | PeopleSoft XML export feature plan (future) |
+| [ELM Class Components](assessments/features-and-workflows/elm-class-components-plan.md) | Mar 2026 | ELM class components architecture plan |
+| [Content Inventory Content Indexing](assessments/features-and-workflows/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |
+| [Learning Folder Report](assessments/features-and-workflows/learning_folder_report.md) | 2026 | Assessment and findings for learning folder content |
+| [Vacation Calendar Subapp Assessment](assessments/features-and-workflows/vacation-calendar-subapp-assessment-2026-04-10.md) | Apr 2026 | Assessment of the vacation calendar sub-application |
+
+### Operations and Infrastructure
+
+| Document | Date | Description |
+|----------|------|-------------|
+| [SQLite Backup Specification](assessments/operations-and-infrastructure/sqlite-backup-spec-2026-04-09.md) | Apr 2026 | Verified backup, retention, and alerting design |
+
+### Strategy and Reporting
+
+| Document | Date | Description |
+|----------|------|-------------|
+| [Executive Report](assessments/strategy-and-reporting/executive-report.md) | Jan 2026 | Modernization rationale: legacy LSApp vs lsapp5000 |
+| [OKRI Alignment](assessments/strategy-and-reporting/okri-alignment.md) | 2026 | Alignment with OKRs / strategic objectives |
 
 ## Other
 
