@@ -1,6 +1,6 @@
 # KeplerLMS Integration Plan
 
-**2026-04-05, updated 2026-04-06**
+**2026-04-05, updated 2026-04-12**
 
 This document evaluates what it takes to bring KeplerLMS's course delivery features into LSApp and tracks progress on the integration.
 
@@ -219,3 +219,101 @@ With the backend working, build the management and learner-facing interfaces.
 9. **GitHub content sync** — Decide if this is needed or if course content is served differently in the merged app.
 10. **Per-course email overrides** — Add to LSApp's email template system if needed.
 11. **Update SCORM/H5P shim references** in any existing course content.
+
+---
+
+## Reassessment: 2026-04-12
+
+### Infrastructure Decision — Resolved
+
+The infrastructure question that was implicit in earlier assessments has been formally resolved. A [VM Hosting vs. OpenShift assessment](../operations-and-infrastructure/vm-hosting-vs-openshift-2026-04-12.md) concludes that the merged application should **remain on VM-based hosting**. Key findings:
+
+- Peak concurrent load (~2,000 users) uses ~12% of single-server capacity — 8x headroom
+- The system of record is PeopleSoft ELM, not this application — brief downtime has minimal business impact
+- The team already operates Moodle on OpenShift and finds the operational complexity (split-brain databases, pod scheduling, manifest maintenance) disproportionate to the resilience benefit for this workload
+- A cold standby VM with automated SQLite backups achieves < 2 hour RTO at ~1 week of effort vs. 6-10 weeks for OpenShift migration
+- Windows Server 2016 end-of-life (January 2027) will be addressed with an OS upgrade, not a platform migration
+
+**Impact on merge planning:** This simplifies the integration. No need to engineer for PostgreSQL, Kubernetes manifests, OIDC authentication, or database sessions as part of the merge. The merged app continues with SQLite, REMOTE_USER auth, and file-based sessions on the existing VM. The entire merge effort stays focused on porting KeplerLMS features into LSApp.
+
+### KeplerLMS Source — Frozen
+
+The KeplerLMS codebase has had no functional changes since before the April 10 assessment. The only commits since then are a Semgrep false-positive annotation (no logic changes) and a CI dependency bump. All source file line counts are unchanged:
+
+| File | Lines | Status |
+|------|-------|--------|
+| `sync.php` | 856 | Unchanged |
+| `scorm_api.php` | 323 | Unchanged |
+| `includes/course_gate.php` | 1,422 | Unchanged |
+| `complete.php` | 487 | Unchanged |
+| `includes/database.php` | 2,317 | Unchanged |
+| Admin pages (5 files) | 5,028 | Unchanged |
+| `my-cohort.php` | 680 | Unchanged |
+| `includes/github_sync.php` | 1,369 | Unchanged |
+| **Total to evaluate** | **12,482** | **Stable target** |
+
+This is good news for the merge — the porting target is not moving.
+
+### LSApp Progress Since April 10
+
+The codebase has had 18 commits since the last assessment, focused on **operational hardening, not merge work**:
+
+- **Security:** 9 vulnerabilities fixed from comprehensive audit (CSV injection, newsletter privacy, feed contacts)
+- **Testing:** 17 hollow tests removed, security test coverage added — net +36 tests (734 → 770, with 2 currently failing)
+- **Scheduling:** Course-level auto-scheduler, editable config, month view added
+- **Leave calendar:** Full sub-app with weekly digest email, stat holidays, flex schedule rendering
+- **Scheduler fix:** Backup health cron corrected from hourly to daily
+- **Documentation:** Subsystem docs expanded, infrastructure assessment created
+
+**No merge integration work has been started.** All Phase 1-4 items from the revised sequencing remain in their prior state.
+
+### Current Status of All Components
+
+| Component | Status | Change Since Apr 10 |
+|-----------|--------|---------------------|
+| **Preparation (complete)** | | |
+| Course delivery columns on `courses` | Done | — |
+| Enrollment schema (9 tables, 25 audit triggers) | Done | — |
+| Email queue (`queueEmail`, `processEmailQueue`, CLI) | Done | — |
+| Facilitators table | Done | — |
+| SCORM/H5P shims in `assets/vendor/kepler/` | Done (inert) | — |
+| **Phase 1: Service layer and data pipeline** | | |
+| `includes/enrollment_service.php` | Not started | No progress |
+| `tools/elm-enrollment-sync.php` | Not started | No progress |
+| Completion handler + ELM posting | Not started | No progress |
+| **Phase 2: Content delivery** | | |
+| `api/scorm.php` endpoint | Not started | No progress |
+| `includes/course_gate.php` | Not started | No progress |
+| **Phase 3: Admin and learner UI** | | |
+| Cohort admin pages | Not started | No progress |
+| Enrollment admin pages | Not started | No progress |
+| Learner cohort dashboard | Not started | No progress |
+| **Phase 4: Evaluate and polish** | | |
+| GitHub content sync | Not evaluated | No progress |
+| Per-course email overrides | Not started | No progress |
+| SCORM/H5P shim endpoint URLs | Blocked | Waiting on SCORM API |
+
+### New Subsystems to Consider for Interaction
+
+Two significant subsystems have been added to LSApp since the merge plan was written. Neither conflicts with the enrollment/cohort system, but both have potential future interaction points:
+
+**Scheduling** (`includes/scheduling_service.php`, `scheduling/`): Term-based class scheduling with facilitator confirmation workflow. Currently operates on `scheduling_classes` and `scheduling_assignments` tables — entirely separate from the enrollment tables. Future interaction: when a scheduled class is finalized and submitted to operations, it could auto-create a cohort with sessions matching the scheduled dates.
+
+**Leave calendar** (`includes/vacation_service.php`, `timeoff/`): Team absence visibility and personal time-off tracking. No enrollment interaction today. Future interaction: facilitator availability during cohort sessions could cross-reference leave entries.
+
+Neither subsystem blocks or changes the merge plan. They are noted here for completeness.
+
+### Test Suite
+
+| Metric | Apr 6 | Apr 10 | Apr 12 |
+|--------|-------|--------|--------|
+| Tests | 499 | 734 | 770 |
+| Status | All passing | All passing | 2 failing (1 error, 1 failure) |
+
+The 2 test issues should be investigated and resolved before beginning merge Phase 1 work to maintain a clean baseline.
+
+### Assessment
+
+The merge is at a **stable plateau**. All schema preparation is complete and the KeplerLMS source is frozen — a stable porting target. The infrastructure decision (stay on VM) removes an entire class of migration concerns from the plan. The revised sequencing from April 10 remains correct: the critical next step is Phase 1 — building `enrollment_service.php` by decomposing KeplerLMS's 2,317-line `database.php` into LSApp service patterns, then wiring up the enrollment sync CLI tool to populate the empty tables.
+
+The 2-3 week estimate for the full merge (from the original April 5 plan) was optimistic. The April 10 reassessment's phased approach is more realistic. With the infrastructure question resolved, the work is purely application-level: service layer → data pipeline → content delivery → UI. No platform concerns to interleave.
