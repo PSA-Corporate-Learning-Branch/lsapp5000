@@ -627,7 +627,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     $topPartners = $db->query("
         SELECT p.id, p.name, p.description, COUNT(c.CourseID) as course_count
         FROM partners p
-        JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active'
+        JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active' AND c.HUBInclude = 'Yes'
         WHERE p.status = 'active' AND p.name != 'Unknown' AND p.name != 'PSA Corporate Learning Branch'
         GROUP BY p.id
         ORDER BY course_count DESC

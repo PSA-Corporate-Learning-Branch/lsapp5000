@@ -161,6 +161,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $message = 'Course returned to draft.';
             $messageType = 'success';
         }
+    } elseif ($action === 'approve_contact_request') {
+        $reqIndex = (int)($_POST['req_index'] ?? -1);
+        $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
+        $allRequests = [];
+        if (file_exists($requestsFile)) {
+            $allRequests = json_decode(file_get_contents($requestsFile), true) ?? [];
+        }
+        if (isset($allRequests[$reqIndex])) {
+            $req = $allRequests[$reqIndex];
+            $reqPartnerId = (int)($req['partner_id'] ?? 0);
+            $reqName = $req['name'] ?? '';
+            $reqEmail = $req['email'] ?? '';
+            $reqIdir = $req['idir'] ?? '';
+            $reqTitle = $req['title'] ?? '';
+
+            // Insert into partner_contacts
+            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, added_at) VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'))");
+            $stmt->execute([$reqPartnerId, $reqName, $reqEmail, $reqTitle, $reqIdir]);
+
+            // Remove from JSON
+            array_splice($allRequests, $reqIndex, 1);
+            file_put_contents($requestsFile, json_encode($allRequests, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+            // Send approval emails
+            require_once __DIR__ . '/../includes/email_service.php';
+            $pStmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
+            $pStmt->execute([$reqPartnerId]);
+            $partnerRow = $pStmt->fetch();
+            $authUser = getCurrentUser();
+            $userName = $authUser['Name'] ?? $authUser['IDIR'] ?? 'Admin';
+            $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $reqPartnerId;
+
+            $emailResults = triggerEmailEvent('partner.contact_approved', [
+                'partner_name' => $partnerRow['name'] ?? '',
+                'requester_name' => $reqName,
+                'requester_email' => $reqEmail,
+                'approved_by' => $userName,
+                'dashboard_url' => $dashboardUrl,
+            ], [$reqEmail]);
+
+            $message = "Contact $reqName approved for " . htmlspecialchars($partnerRow['name'] ?? '') . '. ' . summarizeEmailTriggerResults($emailResults);
+            $messageType = 'success';
+        }
+    } elseif ($action === 'dismiss_contact_request') {
+        $reqIndex = (int)($_POST['req_index'] ?? -1);
+        $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
+        $allRequests = [];
+        if (file_exists($requestsFile)) {
+            $allRequests = json_decode(file_get_contents($requestsFile), true) ?? [];
+        }
+        if (isset($allRequests[$reqIndex])) {
+            array_splice($allRequests, $reqIndex, 1);
+            file_put_contents($requestsFile, json_encode($allRequests, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            $message = 'Contact request dismissed.';
+            $messageType = 'success';
+        }
     }
 }
 
@@ -244,6 +300,15 @@ if ($isAdmin) {
         ORDER BY p.id DESC
     ");
     $rejectedPartners = $rejectedStmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// Load pending contact access requests from JSON
+$contactRequests = [];
+if ($isAdmin) {
+    $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
+    if (file_exists($requestsFile)) {
+        $contactRequests = json_decode(file_get_contents($requestsFile), true) ?? [];
+    }
 }
 
 // Load pending course submissions from partners
@@ -388,10 +453,11 @@ include __DIR__ . '/../includes/header.php';
                     </a>
                 </li>
                 <li class="nav-item">
+                    <?php $totalRequestBadge = count($pendingRequests) + count($contactRequests); ?>
                     <a class="nav-link <?= $activeTab === 'requests' ? 'active' : '' ?>" href="<?= $base ?>/partners/?tab=requests">
-                        Partner Requests
-                        <?php if (count($pendingRequests) > 0) : ?>
-                            <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?></span>
+                        Requests
+                        <?php if ($totalRequestBadge > 0) : ?>
+                            <span class="badge bg-warning-subtle text-warning-emphasis"><?= $totalRequestBadge ?></span>
                         <?php endif; ?>
                     </a>
                 </li>
@@ -996,6 +1062,60 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             </details>
+                    <?php endif; ?>
+
+                    <?php if (!empty($contactRequests)) : ?>
+            <div class="card bg-body-tertiary-subtle mb-4 mt-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Contact Access Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($contactRequests) ?></span></h2>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-dark-subtle">
+                                <tr>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Partner</th>
+                                    <th scope="col">Email</th>
+                                    <th scope="col">Title</th>
+                                    <th scope="col">Requested</th>
+                                    <th scope="col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($contactRequests as $ci => $cr) : ?>
+                                <tr>
+                                    <td>
+                                        <strong><?= htmlspecialchars($cr['name'] ?? '') ?></strong>
+                                        <br><small class="text-body-secondary"><code><?= htmlspecialchars($cr['idir'] ?? '') ?></code></small>
+                                    </td>
+                                    <td><a href="<?= $base ?>/partners/?edit=<?= (int)($cr['partner_id'] ?? 0) ?>"><?= htmlspecialchars($cr['partner_name'] ?? '') ?></a></td>
+                                    <td><?= htmlspecialchars($cr['email'] ?? '') ?></td>
+                                    <td><?= htmlspecialchars($cr['title'] ?? '') ?></td>
+                                    <td><small><?= !empty($cr['timestamp']) ? date('M j, Y', strtotime($cr['timestamp'])) : '' ?></small></td>
+                                    <td>
+                                        <div class="d-flex gap-1">
+                                            <form method="post" action="<?= $base ?>/partners/?tab=requests" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="approve_contact_request">
+                                                <input type="hidden" name="req_index" value="<?= $ci ?>">
+                                                <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                                            </form>
+                                            <form method="post" action="<?= $base ?>/partners/?tab=requests" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="dismiss_contact_request">
+                                                <input type="hidden" name="req_index" value="<?= $ci ?>">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Dismiss</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
                     <?php endif; ?>
 
                 <?php endif; ?>

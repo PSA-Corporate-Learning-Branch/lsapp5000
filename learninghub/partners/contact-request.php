@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 hubRequireCSRF();
 
-$requiredFields = ['partner_id', 'partner_name', 'name', 'email', 'idir', 'title', 'role'];
+$requiredFields = ['partner_id', 'partner_name', 'name', 'email', 'idir'];
 foreach ($requiredFields as $field) {
     if (empty($_POST[$field])) {
         http_response_code(400);
@@ -25,8 +25,7 @@ $request = [
     'name' => sanitizeText($_POST['name']),
     'email' => validateEmail($_POST['email']) ?? trim($_POST['email']),
     'idir' => trim($_POST['idir']),
-    'title' => sanitizeText($_POST['title']),
-    'role' => sanitizeText($_POST['role']),
+    'title' => sanitizeText($_POST['title'] ?? ''),
     'timestamp' => date('c'),
 ];
 
@@ -53,9 +52,9 @@ triggerEmailEvent('partner.contact_requested', [
     'requester_email' => $request['email'],
     'requester_idir' => $request['idir'],
     'requester_title' => $request['title'],
-    'requester_role' => $request['role'],
+    'submitter_email' => $request['email'],
     'dashboard_url' => $hubBase . '/partners/dashboard.php?partnerid=' . $request['partner_id'],
-    'admin_url' => APP_BASE_PATH . '/partners/',
+    'admin_url' => APP_BASE_PATH . '/partners/?tab=requests',
 ]);
 
 // Redirect back

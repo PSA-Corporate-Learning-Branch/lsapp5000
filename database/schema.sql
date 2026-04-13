@@ -1002,7 +1002,42 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Partner Course Published\n\nCourse: {{course_name}}\nPartner: {{partner_name}}\nApproved by: {{approved_by}}',
  'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
 
+('partner-contact-request-confirmation', 'partner.contact_requested', 'Partner Contact Request — Requester Confirmation',
+ 'Confirms receipt of a contact access request to the person who submitted it.',
+ 'Your Access Request Has Been Received — {{partner_name}}',
+ '<h2>Access Request Received</h2><p>We have received your request to manage courses for <strong>{{partner_name}}</strong> on the LearningHUB.</p><p>Our team will review your request and follow up with next steps.</p>',
+ 'Access Request Received\n\nWe have received your request to manage courses for {{partner_name}} on the LearningHUB.\n\nOur team will review your request and follow up with next steps.',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('partner-contact-request-team-notify', 'partner.contact_requested', 'Partner Contact Request — Team Notification',
+ 'Notifies the partnership management team when someone requests to be added as a contact for an existing partner.',
+ 'Partner Contact Request: {{partner_name}}',
+ '<h2>Partner Contact Request</h2><p>Someone has requested access to manage courses for <strong>{{partner_name}}</strong>.</p><table border="1" cellpadding="8" cellspacing="0" style="border-collapse:collapse;font-family:Arial,sans-serif;"><tr><td><strong>Name</strong></td><td>{{requester_name}}</td></tr><tr><td><strong>Email</strong></td><td>{{requester_email}}</td></tr><tr><td><strong>IDIR</strong></td><td>{{requester_idir}}</td></tr><tr><td><strong>Title</strong></td><td>{{requester_title}}</td></tr></table><p><a href="{{admin_url}}">Review in Partners Admin</a></p>',
+ 'Partner Contact Request\n\nPartner: {{partner_name}}\nName: {{requester_name}}\nEmail: {{requester_email}}\nIDIR: {{requester_idir}}\nTitle: {{requester_title}}\n\nReview: {{admin_url}}',
+ 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('partner-contact-approved-welcome', 'partner.contact_approved', 'Partner Contact Approved — Welcome',
+ 'Welcomes a newly approved contact to their partner dashboard.',
+ 'You Now Have Access to {{partner_name}} on the LearningHUB',
+ '<h2>Access Approved</h2><p>You have been added as a contact for <strong>{{partner_name}}</strong> on the LearningHUB.</p><p>You can now manage courses for this partner from your <a href="{{dashboard_url}}">Partner Dashboard</a>.</p>',
+ 'Access Approved\n\nYou have been added as a contact for {{partner_name}} on the LearningHUB.\n\nPartner Dashboard: {{dashboard_url}}',
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('partner-contact-approved-team-notify', 'partner.contact_approved', 'Partner Contact Approved — Team Notification',
+ 'Notifies the partnership management team when a contact request is approved.',
+ 'Partner Contact Approved: {{requester_name}} → {{partner_name}}',
+ '<h2>Partner Contact Approved</h2><p><strong>{{requester_name}}</strong> has been approved as a contact for <strong>{{partner_name}}</strong> by {{approved_by}}.</p>',
+ 'Partner Contact Approved\n\nName: {{requester_name}}\nPartner: {{partner_name}}\nApproved by: {{approved_by}}',
+ 'function', 'Corporate.Learning.NoReply@gov.bc.ca');
+
+-- Set recipient_function_id for function-type templates (Corporate Learning Partnership Management)
+UPDATE email_templates SET recipient_function_id = (SELECT id FROM functions WHERE name = 'Corporate Learning Partnership Management')
+WHERE recipient_type = 'function' AND recipient_function_id IS NULL
+  AND slug IN ('partner-course-submitted-team-notify', 'partner-course-published-team-notify',
+               'partner-contact-request-team-notify', 'partner-contact-approved-team-notify');
+
 -- Onboarding templates
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
 ('account-created-welcome', 'account.created', 'Account Activated — Welcome',
  'Sent to the new user when their account is activated.',
  'Welcome to LSApp — Your Account is Active',

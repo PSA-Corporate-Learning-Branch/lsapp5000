@@ -38,6 +38,7 @@
         </div>
     </footer>
 </div>
+<script src="<?= APP_BASE_PATH ?>/assets/vendor/htmx/htmx.min.js"></script>
 <script src="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

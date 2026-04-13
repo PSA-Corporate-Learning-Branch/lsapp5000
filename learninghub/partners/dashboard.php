@@ -285,6 +285,8 @@ if (isset($coursesByPlatform['No Platform'])) {
 
 // Check for pending contact request (access request)
 $pendingRequestExists = false;
+$prefill = null; // null = needs API lookup; array = ready to show
+$needsApiLookup = false;
 if ($accessDenied) {
     $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
     if (file_exists($requestsFile)) {
@@ -295,6 +297,36 @@ if ($accessDenied) {
                 && strtolower($r['idir']) === strtolower($currentUser ?? '')) {
                 $pendingRequestExists = true;
                 break;
+            }
+        }
+    }
+
+    // Pre-fill from existing contact record on another partner (fast DB lookup)
+    if (!$pendingRequestExists && $currentUser) {
+        $existingContact = $db->prepare("
+            SELECT name, email, title FROM partner_contacts
+            WHERE LOWER(idir) = LOWER(?) LIMIT 1
+        ");
+        $existingContact->execute([$currentUser]);
+        $existing = $existingContact->fetch(PDO::FETCH_ASSOC);
+
+        if ($existing) {
+            $prefill = [
+                'name' => $existing['name'] ?? '',
+                'email' => $existing['email'] ?? '',
+                'idir' => $currentUser,
+                'title' => $existing['title'] ?? '',
+            ];
+        } else {
+            // Check session for data from a previous lookup-contact.php redirect
+            if (session_status() === PHP_SESSION_NONE) {
+                session_start();
+            }
+            if (!empty($_SESSION['hub_contact_prefill']['name'])) {
+                $prefill = $_SESSION['hub_contact_prefill'];
+                unset($_SESSION['hub_contact_prefill']);
+            } else {
+                $needsApiLookup = true;
             }
         }
     }
@@ -354,33 +386,64 @@ include __DIR__ . '/../includes/header.php';
         <div class="card">
           <div class="card-header fw-semibold">Request access to this partner</div>
           <div class="card-body">
-            <form action="<?= $hubBase ?>/partners/contact-request.php" method="POST">
-                <?= hubCSRFField() ?>
-                <input type="hidden" name="partner_id" value="<?= (int)$partnerId ?>">
-                <input type="hidden" name="partner_slug" value="<?= htmlspecialchars($partner['slug'] ?? '') ?>">
-                <input type="hidden" name="partner_name" value="<?= htmlspecialchars($partner['name']) ?>">
-                <div class="mb-3">
-                    <label class="form-label">Full Name</label>
-                    <input type="text" name="name" class="form-control" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Email</label>
-                    <input type="email" name="email" class="form-control" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">IDIR</label>
-                    <input type="text" name="idir" class="form-control" required value="<?= htmlspecialchars($currentUser ?? '') ?>">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Title</label>
-                    <input type="text" name="title" class="form-control" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Role</label>
-                    <input type="text" name="role" class="form-control" required>
-                </div>
-                <button type="submit" class="btn btn-primary">Submit Request</button>
-            </form>
+            <?php if ($prefill) : ?>
+              <?php /* Data available (from DB or session) — show info + button */ ?>
+              <div class="card bg-body-tertiary-subtle mb-3">
+                  <div class="card-body">
+                      <dl class="row mb-0">
+                          <dt class="col-sm-3">Name</dt>
+                          <dd class="col-sm-9"><?= htmlspecialchars($prefill['name']) ?></dd>
+                          <dt class="col-sm-3">IDIR</dt>
+                          <dd class="col-sm-9"><code><?= htmlspecialchars($prefill['idir']) ?></code></dd>
+                          <?php if ($prefill['email']) : ?>
+                          <dt class="col-sm-3">Email</dt>
+                          <dd class="col-sm-9"><?= htmlspecialchars($prefill['email']) ?></dd>
+                          <?php endif; ?>
+                          <?php if ($prefill['title']) : ?>
+                          <dt class="col-sm-3">Position</dt>
+                          <dd class="col-sm-9"><?= htmlspecialchars($prefill['title']) ?></dd>
+                          <?php endif; ?>
+                      </dl>
+                  </div>
+              </div>
+              <p class="text-body-secondary small">Not you? Contact <a href="mailto:clip@gov.bc.ca">clip@gov.bc.ca</a></p>
+              <form action="<?= $hubBase ?>/partners/contact-request.php" method="POST">
+                  <?= hubCSRFField() ?>
+                  <input type="hidden" name="partner_id" value="<?= (int)$partnerId ?>">
+                  <input type="hidden" name="partner_slug" value="<?= htmlspecialchars($partner['slug'] ?? '') ?>">
+                  <input type="hidden" name="partner_name" value="<?= htmlspecialchars($partner['name']) ?>">
+                  <input type="hidden" name="name" value="<?= htmlspecialchars($prefill['name']) ?>">
+                  <input type="hidden" name="email" value="<?= htmlspecialchars($prefill['email']) ?>">
+                  <input type="hidden" name="idir" value="<?= htmlspecialchars($prefill['idir']) ?>">
+                  <input type="hidden" name="title" value="<?= htmlspecialchars($prefill['title']) ?>">
+                  <button type="submit" class="btn btn-primary"><i class="bi bi-send me-1"></i> Request Access</button>
+              </form>
+
+            <?php elseif ($needsApiLookup) : ?>
+              <?php /* No local data — need async API lookup */ ?>
+              <?php $lookupUrl = $hubBase . '/partners/lookup-contact.php?partnerid=' . $partnerId; ?>
+              <div id="contact-lookup"
+                   hx-get="<?= $lookupUrl ?>"
+                   hx-trigger="load"
+                   hx-swap="innerHTML">
+                  <meta http-equiv="refresh" content="3;url=<?= htmlspecialchars($lookupUrl) ?>">
+                  <div class="d-flex align-items-center gap-3 py-3">
+                      <div class="spinner-border spinner-border-sm text-primary" role="status">
+                          <span class="visually-hidden">Loading...</span>
+                      </div>
+                      <span class="text-body-secondary">Looking up your information&hellip;</span>
+                  </div>
+                  <noscript>
+                      <p class="text-body-secondary small">You will be redirected automatically. If not, <a href="<?= htmlspecialchars($lookupUrl) ?>">click here</a>.</p>
+                  </noscript>
+              </div>
+
+            <?php else : ?>
+              <?php /* No data and no user to look up */ ?>
+              <div class="alert alert-warning mb-0">
+                  <p class="mb-0">Please contact <a href="mailto:clip@gov.bc.ca">clip@gov.bc.ca</a> to request access to this partner.</p>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
       <?php endif; ?>
