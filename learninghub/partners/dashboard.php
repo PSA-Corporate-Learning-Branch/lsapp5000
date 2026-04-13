@@ -283,6 +283,23 @@ if (isset($coursesByPlatform['No Platform'])) {
     $coursesByPlatform['No Platform'] = $noPlatform;
 }
 
+// Check for pending contact request (access request)
+$pendingRequestExists = false;
+if ($accessDenied) {
+    $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
+    if (file_exists($requestsFile)) {
+        $allRequests = json_decode(file_get_contents($requestsFile), true) ?? [];
+        foreach ($allRequests as $r) {
+            if (($r['partner_id'] ?? '') == $partnerId
+                && !empty($r['idir'])
+                && strtolower($r['idir']) === strtolower($currentUser ?? '')) {
+                $pendingRequestExists = true;
+                break;
+            }
+        }
+    }
+}
+
 // Check for flash messages
 $message = '';
 $messageType = '';
@@ -301,56 +318,90 @@ $page_title = 'Manage Courses - ' . $partner['name'];
 include __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="container-fluid">
-    <div class="row">
-        <div class="col p-4">
-            <!-- Header -->
-            <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h1 class="mb-2">Manage Courses for <?= htmlspecialchars($partner['name']) ?></h1>
-                        <p class="text-body-secondary mb-0">Partner course management dashboard</p>
-                    </div>
-                    <?php if (!$accessDenied) : ?>
-                        <div class="d-flex align-items-center gap-3">
-                            <?php
-                            $totalCourses = count($allCourses);
-                            ?>
-                            <span class="text-body-emphasis"><strong><?= $totalCourses ?></strong> course<?= $totalCourses !== 1 ? 's' : '' ?></span>
-                            <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&new" class="btn btn-primary">New Course</a>
-                        </div>
-                    <?php endif; ?>
+<div class="d-flex flex-column min-vh-100">
+
+<div class="d-flex p-4 p-md-5 align-items-center bg-gov-green bg-gradient" style="height: 12vh; min-height: 100px;">
+    <div class="container-lg py-4 py-md-5">
+        <h1 class="text-white">Manage Courses for <?= htmlspecialchars($partner['name']) ?></h1>
+    </div>
+</div>
+<?php if ($accessDenied) : ?>
+<div class="container-lg px-lg-5 px-4 pt-4 pb-2 bg-body-secondary-subtle">
+  <div class="row mb-4">
+    <div class="col-md-12">
+      <h2 class="h4">Access Restricted</h2>
+      <p>You are not listed as a contact for this partner, so you are unable to manage their courses here.</p>
+      <?php if ($pendingRequestExists) : ?>
+          <div class="alert alert-info mt-4">Thank you, we've received your request and will contact you as soon as possible.</div>
+          <?php if (!empty($userPartners)) : ?>
+            <p class="mt-4">If you are looking to manage a course for a partner you are associated with, please select one of your partners below:</p>
+            <ul>
+              <?php foreach ($userPartners as $up) : ?>
+                <li><a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $up['id'] ?>"><?= htmlspecialchars($up['name']) ?></a></li>
+              <?php endforeach; ?>
+            </ul>
+          <?php endif; ?>
+      <?php else : ?>
+        <?php if (!empty($userPartners)) : ?>
+          <p>If you are looking to manage a course for a partner you are associated with, please select one of your partners below:</p>
+          <ul>
+            <?php foreach ($userPartners as $up) : ?>
+              <li><a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $up['id'] ?>"><?= htmlspecialchars($up['name']) ?></a></li>
+            <?php endforeach; ?>
+          </ul>
+        <?php endif; ?>
+
+        <div class="card">
+          <div class="card-header fw-semibold">Request access to this partner</div>
+          <div class="card-body">
+            <form action="<?= $hubBase ?>/partners/contact-request.php" method="POST">
+                <?= hubCSRFField() ?>
+                <input type="hidden" name="partner_id" value="<?= (int)$partnerId ?>">
+                <input type="hidden" name="partner_slug" value="<?= htmlspecialchars($partner['slug'] ?? '') ?>">
+                <input type="hidden" name="partner_name" value="<?= htmlspecialchars($partner['name']) ?>">
+                <div class="mb-3">
+                    <label class="form-label">Full Name</label>
+                    <input type="text" name="name" class="form-control" required>
                 </div>
-            </div>
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <input type="email" name="email" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">IDIR</label>
+                    <input type="text" name="idir" class="form-control" required value="<?= htmlspecialchars($currentUser ?? '') ?>">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Title</label>
+                    <input type="text" name="title" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Role</label>
+                    <input type="text" name="role" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Submit Request</button>
+            </form>
+          </div>
+        </div>
+      <?php endif; ?>
+    </div>
+  </div>
+</div>
+</div><!-- .d-flex flex-column -->
+<?php include __DIR__ . '/../includes/footer.php'; exit; ?>
+<?php endif; ?>
+<div class="container-lg px-lg-5 px-4 pt-4 pb-2 bg-body-secondary-subtle">
 
             <?php if ($message) : ?>
                 <div class="alert alert-<?= htmlspecialchars($messageType) ?>"><?= htmlspecialchars($message) ?></div>
             <?php endif; ?>
 
-            <?php if ($accessDenied) : ?>
-                <!-- Access Denied -->
-                <div class="card bg-body-tertiary-subtle mb-4">
-                    <div class="card-body">
-                        <h2 class="h4">Access Restricted</h2>
-                        <p>You are not listed as a contact for this partner, so you are unable to manage their courses here.</p>
+            <div class="mb-4 float-end">
+                <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&new" class="btn btn-success">+ New Course</a>
+            </div>
 
-                        <?php if (!empty($userPartners)) : ?>
-                            <p class="mt-4">If you are looking to manage a course for a partner you are associated with, please select one of your partners below:</p>
-                            <ul class="list-group">
-                                <?php foreach ($userPartners as $up) : ?>
-                                    <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $up['id'] ?>"
-                                       class="list-group-item list-group-item-action">
-                                        <?= htmlspecialchars($up['name']) ?>
-                                    </a>
-                                <?php endforeach; ?>
-                            </ul>
-                        <?php endif; ?>
-                    </div>
-                </div>
-
-            <?php else : ?>
                 <!-- Dashboard Content -->
-                <div class="row">
+  <div class="row mb-4">
                     <!-- Sidebar: Contacts & Info -->
                     <div class="col-md-4 mb-4">
                         <?php if (count($userPartners) > 1) : ?>
@@ -861,9 +912,8 @@ include __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
-            <?php endif; ?>
-        </div>
-    </div>
+</div>
+
 </div>
 
 <?php include __DIR__ . '/../../includes/easymde.php'; ?>
