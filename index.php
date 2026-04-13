@@ -409,8 +409,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                         'Blended' => 'info',
                                         default => 'secondary',
                                     };
-                                    $location = classLocation($cl);
-                                    ?>
+                                    $location = classLocation($cl); ?>
                                     <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['ClassID']) ?>"
                                        class="d-block text-decoration-none border border-<?= $dmColor ?>-subtle rounded p-1 mb-1 bg-<?= $dmColor ?>-subtle bg-opacity-10">
                                         <div class="d-flex align-items-start gap-1">
