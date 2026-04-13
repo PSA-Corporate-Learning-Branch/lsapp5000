@@ -710,12 +710,11 @@ Managed via `/scheduling/frequencies.php` (admin).
 
 ### course_scheduling_config
 
-Course-level scheduling preferences (1:1 with courses). Audit triggers record all changes. Editable in-place from the `course.php?tab=scheduling` tab.
+Course-level scheduling preferences (1:1 with courses). Audit triggers record all changes. Editable in-place from the `course.php?tab=scheduling` tab. The "who schedules" role is stored in `courses_people` with `Role='Scheduler'` (see `course_team_roles`).
 
 | Column | Type | Notes |
 |--------|------|-------|
 | `CourseID` | TEXT | PK, FK to courses |
-| `who_schedules_idir` | TEXT | FK to people — person responsible for scheduling this course |
 | `frequency_id` | INTEGER | FK to `scheduling_frequencies` |
 | `webinar_platform` | TEXT | Teams, Zoom (meeting tool, not LMS platform) |
 | `tech_support` | TEXT | Free-text: when tech support is needed |

@@ -422,7 +422,7 @@ All tables have full audit triggers. Cascade deletes ensure removing a term clea
 | `scheduling_classes` | Tentative class sessions with `series_id` for recurrence grouping |
 | `scheduling_assignments` | Facilitator / tech / onboard assignments with confirm/decline, `tech_type`, `tech_hours` |
 | `scheduling_frequencies` | Normalized frequency lookup with a CHECK-constrained `recurrence_pattern` |
-| `course_scheduling_config` | Course-level scheduling preferences (1:1 with courses). FKs: `who_schedules_idir` → `people`, `frequency_id` → `scheduling_frequencies` |
+| `course_scheduling_config` | Course-level scheduling preferences (1:1 with courses). FK: `frequency_id` → `scheduling_frequencies`. Scheduler role stored in `courses_people`. |
 | `course_scheduling_notes` | Append-only scheduling-decision history, parallel to `courses_notes` |
 | `holiday_calendar` | BC stat holidays 2025-2027 (seeded). Drives holiday-bump logic. |
 
