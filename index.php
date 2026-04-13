@@ -355,7 +355,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                        hx-target="#week-calendar" hx-swap="outerHTML"
                        class="btn btn-sm btn-outline-secondary">Today</a>
                 <?php else : ?>
-                    <span class="btn btn-sm btn-secondary disabled">Today</span>
+                    <span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">Today</span>
                 <?php endif; ?>
                 <a href="<?= $base ?>/?week=<?= $nextWeek ?>"
                    hx-get="<?= $base ?>/?week=<?= $nextWeek ?>"

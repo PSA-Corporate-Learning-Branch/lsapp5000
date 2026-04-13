@@ -188,12 +188,24 @@ async function auditPage(page, entry, mode) {
     }
 }
 
+function parsePageFilter() {
+    const idx = process.argv.indexOf('--pages');
+    if (idx === -1 || !process.argv[idx + 1]) return null;
+    return process.argv[idx + 1].split(',').map(s => s.trim().toLowerCase());
+}
+
 async function main() {
     console.log('Starting axe-core accessibility audit...\n');
     console.log(`Base URL: ${BASE_URL}${BASE_PATH}`);
     console.log(`Standard: WCAG 2.1 AA`);
     console.log(`Modes: ${COLOR_MODES.join(', ')}\n`);
-    const pages = buildPages();
+    let pages = buildPages();
+
+    const filter = parsePageFilter();
+    if (filter) {
+        pages = pages.filter(p => filter.some(f => p.name.toLowerCase().includes(f) || p.path.toLowerCase().includes(f)));
+        console.log(`Filtered to ${pages.length} page(s): ${pages.map(p => p.name).join(', ')}\n`);
+    }
 
     const browser = await chromium.launch();
     const allResults = [];

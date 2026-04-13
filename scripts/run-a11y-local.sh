@@ -3,9 +3,11 @@
 # Run Lighthouse and/or axe-core accessibility audits locally.
 #
 # Usage:
-#   ./scripts/run-a11y-local.sh              # Run both Lighthouse and axe-core
-#   ./scripts/run-a11y-local.sh lighthouse   # Lighthouse only
-#   ./scripts/run-a11y-local.sh axe          # axe-core only
+#   ./scripts/run-a11y-local.sh                                       # Run both, all pages
+#   ./scripts/run-a11y-local.sh lighthouse                            # Lighthouse only
+#   ./scripts/run-a11y-local.sh axe                                   # axe-core only
+#   ./scripts/run-a11y-local.sh axe --pages "Dashboard,Course View"   # Targeted pages
+#   ./scripts/run-a11y-local.sh both --pages "course.php"             # Filter by path
 #
 # Prerequisites:
 #   npm install  (installs lighthouse, chrome-launcher, @axe-core/playwright, playwright)
@@ -18,6 +20,9 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 PORT=8399
 MODE="${1:-both}"
+# Remaining args (e.g. --pages "Dashboard,Course View") are forwarded to audit scripts
+shift 2>/dev/null || true
+EXTRA_ARGS="$*"
 
 cd "$PROJECT_DIR"
 
@@ -58,13 +63,13 @@ EXIT_CODE=0
 if [ "$MODE" = "both" ] || [ "$MODE" = "lighthouse" ]; then
     echo ""
     echo "=== Running Lighthouse ==="
-    npm run lighthouse || EXIT_CODE=1
+    npm run lighthouse -- $EXTRA_ARGS || EXIT_CODE=1
 fi
 
 if [ "$MODE" = "both" ] || [ "$MODE" = "axe" ]; then
     echo ""
     echo "=== Running axe-core ==="
-    npm run axe || EXIT_CODE=1
+    npm run axe -- $EXTRA_ARGS || EXIT_CODE=1
 fi
 
 exit $EXIT_CODE
