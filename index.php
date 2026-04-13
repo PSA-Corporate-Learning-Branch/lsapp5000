@@ -2,11 +2,13 @@
 require_once __DIR__ . '/includes/auth.php';
 $page_title = 'Dashboard';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/vacation_service.php';
 
 requireAuth();
 
 $isTaxHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tax']);
-if ($isTaxHtmx) {
+$isCalHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['week']);
+if ($isTaxHtmx || $isCalHtmx) {
     ob_start();
 } else {
     require_once 'includes/header.php';
@@ -44,17 +46,22 @@ $teamsList = $db->query("
     ORDER BY t.sort_order
 ")->fetchAll();
 
-// Fetch team members with profile images for the dashboard avatar grid
-$teamMembersMap = [];
-$membersStmt = $db->query("
+// Fetch directors (including ED) for the dashboard team cards
+$teamDirectorsMap = [];
+$executiveDirector = null;
+$dirStmt = $db->query("
     SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image, p.Role, p.Director
     FROM people p
     INNER JOIN teams t ON p.Role = t.id AND t.is_branch = 1
     WHERE p.Status = 'Active'
+      AND (p.Director IN ('Director', 'Executive Director') OR p.Director LIKE 'Expanded Leadership%')
     ORDER BY p.Director DESC, p.Name ASC
 ");
-foreach ($membersStmt as $member) {
-    $teamMembersMap[$member['Role']][] = $member;
+foreach ($dirStmt as $d) {
+    if ($d['Director'] === 'Executive Director') {
+        $executiveDirector = $d;
+    }
+    $teamDirectorsMap[$d['Role']][] = $d;
 }
 
 // Topics with active course counts
@@ -133,56 +140,59 @@ $courseTeamRoles = $db->query("
     HAVING people_count > 0
     ORDER BY ctr.sort_order
 ")->fetchAll();
-$missingCounts = [];
-foreach (['Course Steward', 'Developer'] as $role) {
-    $stmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE Status = 'Active' AND CourseID NOT IN (SELECT DISTINCT CourseID FROM courses_people WHERE Role = ?)");
-    $stmt->execute([$role]);
-    $missingCounts[$role] = (int)$stmt->fetchColumn();
+
+// Week-view calendar: determine week from ?week= param or default to current
+$calWeekOffset = (int)($_GET['week'] ?? 0);
+$calMonday = new DateTime('monday this week');
+if ($calWeekOffset !== 0) {
+    $calMonday->modify(($calWeekOffset > 0 ? '+' : '') . $calWeekOffset . ' weeks');
+}
+$calFriday = (clone $calMonday)->modify('+4 days');
+$calWeekStart = $calMonday->format('Y-m-d');
+$calWeekEnd = $calFriday->format('Y-m-d');
+$calWeekDays = [];
+for ($d = 0; $d < 5; $d++) {
+    $calWeekDays[] = (clone $calMonday)->modify("+$d days")->format('Y-m-d');
 }
 
-// Enrolment over time — last 12 months (including current month)
-$enrolmentRaw = $db->query("
-    SELECT strftime('%Y-%m', StartDate) as month,
-           SUM(COALESCE(Enrolled, 0)) as total_enrolled,
-           COUNT(*) as class_count
-    FROM classes
-    WHERE StartDate >= date('now', '-11 months', 'start of month')
-      AND StartDate < date('now', '+1 month', 'start of month')
-    GROUP BY strftime('%Y-%m', StartDate)
-    ORDER BY month
-")->fetchAll();
+$calClasses = $db->prepare("
+    SELECT cl.ClassID, cl.CourseName, cl.StartDate, cl.StartTime, cl.EndTime,
+           cl.VenueName, cl.VenueCity, cl.DeliveryMethod, cl.WebinarLink, cl.Enrolled
+    FROM classes cl
+    WHERE cl.StartDate BETWEEN ? AND ?
+      AND cl.DeliveryMethod IN ('Webinar', 'Blended', 'Classroom')
+    ORDER BY cl.StartDate, cl.StartTime
+");
+$calClasses->execute([$calWeekStart, $calWeekEnd]);
+$calClassRows = $calClasses->fetchAll();
 
-$enrolmentByMonth = [];
-for ($i = -11; $i <= 0; $i++) {
-    $m = date('Y-m', strtotime("first day of $i months"));
-    $enrolmentByMonth[$m] = 0;
+$calClassesByDay = [];
+foreach ($calClassRows as $c) {
+    $calClassesByDay[$c['StartDate']][] = $c;
 }
-foreach ($enrolmentRaw as $row) {
-    if (isset($enrolmentByMonth[$row['month']])) {
-        $enrolmentByMonth[$row['month']] = (int)$row['total_enrolled'];
+
+$calHolidays = getHolidays($db, $calWeekStart, $calWeekEnd);
+
+$currentUser = getCurrentUser();
+$calShowTimeOff = canViewTeamCalendar($db, $currentUser['IDIR']);
+$calLeaveByPerson = [];
+$calFlexByPerson = [];
+$calPeople = [];
+if ($calShowTimeOff) {
+    $calLeaveEntriesRaw = getTeamLeaveEntries($db, $calWeekStart, $calWeekEnd);
+    $calLeaveEntries = array_filter($calLeaveEntriesRaw, fn($e) => ($e['leave_code'] ?? '') !== 'PAR');
+    $calLeaveByPerson = buildLeaveCalendarData($calLeaveEntries);
+    $calPeople = getCalendarPeople($db);
+    foreach ($calPeople as $p) {
+        if (!empty($p['flex_schedule'])) {
+            foreach ($calWeekDays as $wd) {
+                if (isFlexDay($wd, $p['flex_schedule'])) {
+                    $calFlexByPerson[$p['IDIR']][$wd] = true;
+                }
+            }
+        }
     }
 }
-$enrolmentMonths = array_keys($enrolmentByMonth);
-$enrolmentValues = array_values($enrolmentByMonth);
-$enrolmentMax = max(1, max($enrolmentValues));
-$enrolmentNiceMax = ceil($enrolmentMax / 10) * 10;
-
-// Upcoming classes list (next 2 days, extending over weekends)
-$dayOfWeek = date('w');
-$daysToAdd = 2;
-if ($dayOfWeek >= 4) {
-    $daysToAdd = 2 + (7 - $dayOfWeek + 1);
-}
-
-$upcomingClasses = $db->query("
-    SELECT cl.ClassID, cl.CourseName, cl.StartDate, cl.StartTime,
-           cl.VenueName, cl.VenueCity
-    FROM classes cl
-    WHERE cl.StartDate > date('now')
-    AND cl.StartDate <= date('now', '+" . $daysToAdd . " days')
-    ORDER BY cl.StartDate ASC
-    LIMIT 10
-")->fetchAll();
 
 // Facilitated classes volume — last 12 months
 $fcRaw = $db->query("
@@ -276,16 +286,6 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     $topByRole[$roleName] = $topByRoleStmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-// Recent classes (last 7 days)
-$recentClasses = $db->query("
-    SELECT cl.ClassID, cl.CourseName, cl.StartDate, cl.StartTime,
-           cl.VenueName, cl.VenueCity
-    FROM classes cl
-    WHERE cl.StartDate >= date('now', '-7 days')
-    AND cl.StartDate <= date('now')
-    ORDER BY cl.StartDate DESC
-    LIMIT 5
-")->fetchAll();
 ?>
 
 <div class="container-fluid mt-4">
@@ -332,16 +332,6 @@ $recentClasses = $db->query("
         AND (Role IS NULL OR Role = '' OR Role NOT IN (SELECT id FROM teams WHERE is_branch = 1))
     ")->fetchColumn();
 
-    // Find the Executive Director across all teams
-    $executiveDirector = null;
-    foreach ($teamMembersMap as $teamId => $members) {
-        foreach ($members as $m) {
-            if (($m['Director'] ?? '') === 'Executive Director') {
-                $executiveDirector = $m;
-                break 2;
-            }
-        }
-    }
     ?>
 
     <?php if ($executiveDirector) : ?>
@@ -381,10 +371,9 @@ $recentClasses = $db->query("
             <?php if ($team['id'] === 'ExecutiveDirector') {
                 continue;
             } ?>
-            <?php $members = $teamMembersMap[$team['id']] ?? [];
-            // Exclude the ED from the team card — they're shown above
+            <?php $directors = $teamDirectorsMap[$team['id']] ?? [];
             if ($executiveDirector) {
-                $members = array_filter($members, fn($m) => $m['IDIR'] !== $executiveDirector['IDIR']);
+                $directors = array_filter($directors, fn($m) => $m['IDIR'] !== $executiveDirector['IDIR']);
             }
             ?>
             <div class="col-xl-4 col-md-6">
@@ -394,55 +383,207 @@ $recentClasses = $db->query("
                             <h2 class="h5 mb-0">
                                 <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
                             </h2>
+                            <span class="badge bg-primary-subtle text-primary-emphasis fs-6"><?= (int)$team['member_count'] ?> team member<?= (int)$team['member_count'] !== 1 ? 's' : '' ?></span>
                         </div>
                         <?php if (!empty($team['description'])) : ?>
                             <p class="text-body-secondary mb-2"><?= htmlspecialchars($team['description']) ?></p>
                         <?php endif; ?>
-                        <?php if (!empty($members)) :
-                            $directors = array_filter($members, fn($m) => !empty($m['Director']));
-                            $others = array_filter($members, fn($m) => empty($m['Director']));
-                            ?>
-                            <?php foreach ($directors as $d) : ?>
-                                <div class="d-flex align-items-center gap-2 mt-3">
-                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
-                                        <?php if (!empty($d['profile_image'])) : ?>
-                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
-                                                 alt="<?= htmlspecialchars(displayName($d)) ?>"
-                                                 class="rounded-circle" width="44" height="44" style="object-fit: cover;">
-                                        <?php else : ?>
-                                            <?= profilePlaceholder(displayName($d), 44) ?>
-                                        <?php endif; ?>
-                                    </a>
-                                    <div>
-                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
-                                        <?php if (!empty($d['Title'])) : ?>
-                                            <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['Title']) ?></div>
-                                        <?php endif; ?>
-                                    </div>
+                        <?php foreach ($directors as $d) : ?>
+                            <div class="d-flex align-items-center gap-2 mt-3">
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
+                                    <?php if (!empty($d['profile_image'])) : ?>
+                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
+                                             alt="<?= htmlspecialchars(displayName($d)) ?>"
+                                             class="rounded-circle" width="44" height="44" style="object-fit: cover;">
+                                    <?php else : ?>
+                                        <?= profilePlaceholder(displayName($d), 44) ?>
+                                    <?php endif; ?>
+                                </a>
+                                <div>
+                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
+                                    <?php if (!empty($d['Title'])) : ?>
+                                        <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['Title']) ?></div>
+                                    <?php endif; ?>
                                 </div>
-                            <?php endforeach; ?>
-                            <?php if (!empty($others)) : ?>
-                                <div class="d-flex flex-wrap gap-1 mt-3">
-                                    <?php foreach ($others as $m) : ?>
-                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($m['IDIR']) ?>"
-                                           aria-label="<?= htmlspecialchars(displayName($m)) ?>"
-                                           data-bs-toggle="tooltip" data-bs-html="true"
-                                           title="<?= htmlspecialchars(displayName($m)) ?><?= !empty($m['Title']) ? ' — ' . htmlspecialchars($m['Title']) : '' ?>"
-                                           data-bs-title="<strong><?= htmlspecialchars(displayName($m)) ?></strong><?= !empty($m['Title']) ? '<br><span class=&quot;opacity-75&quot;>' . htmlspecialchars($m['Title']) . '</span>' : '' ?>"
-                                           style="display: inline-block;">
-                                            <?= profilePlaceholder(displayName($m), 32) ?>
-                                        </a>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
-                        <?php else : ?>
-                            <p class="small text-body-secondary mb-0 mt-2">No active members</p>
-                        <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
                 </div>
             </div>
         <?php endforeach; ?>
     </div>
+
+    <!-- Week-view calendar -->
+    <?php if ($isCalHtmx) {
+        ob_end_clean();
+    } ?>
+    <div id="week-calendar">
+    <?php
+    $isThisWeek = ($calWeekOffset === 0);
+    $prevWeek = $calWeekOffset - 1;
+    $nextWeek = $calWeekOffset + 1;
+    $calWeekLabel = $calMonday->format('M j') . ' – ' . $calFriday->format('M j, Y');
+    $totalClassesThisWeek = count($calClassRows);
+
+    $awayByDay = [];
+    if ($calShowTimeOff) {
+        foreach ($calWeekDays as $wd) {
+            $awayCount = 0;
+            foreach ($calPeople as $p) {
+                $hasLeave = !empty($calLeaveByPerson[$p['IDIR']][$wd]);
+                $hasFlex = !empty($calFlexByPerson[$p['IDIR']][$wd]);
+                if ($hasLeave || $hasFlex) {
+                    $awayCount++;
+                }
+            }
+            $awayByDay[$wd] = $awayCount;
+        }
+    }
+    ?>
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="h5 mb-0 d-inline">
+                    <i class="bi bi-calendar-week me-1" aria-hidden="true"></i> Week at a Glance
+                </h2>
+                <?php if ($totalClassesThisWeek > 0) : ?>
+                    <span class="badge bg-secondary-subtle text-body-emphasis ms-1"><?= $totalClassesThisWeek ?> class<?= $totalClassesThisWeek !== 1 ? 'es' : '' ?></span>
+                <?php endif; ?>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="<?= $base ?>/?week=<?= $prevWeek ?>"
+                   hx-get="<?= $base ?>/?week=<?= $prevWeek ?>"
+                   hx-target="#week-calendar" hx-swap="outerHTML"
+                   class="btn btn-sm btn-outline-secondary" aria-label="Previous week">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                </a>
+                <?php if (!$isThisWeek) : ?>
+                    <a href="<?= $base ?>/"
+                       hx-get="<?= $base ?>/?week=0"
+                       hx-target="#week-calendar" hx-swap="outerHTML"
+                       class="btn btn-sm btn-outline-secondary">Today</a>
+                <?php else : ?>
+                    <span class="btn btn-sm btn-secondary disabled">Today</span>
+                <?php endif; ?>
+                <a href="<?= $base ?>/?week=<?= $nextWeek ?>"
+                   hx-get="<?= $base ?>/?week=<?= $nextWeek ?>"
+                   hx-target="#week-calendar" hx-swap="outerHTML"
+                   class="btn btn-sm btn-outline-secondary" aria-label="Next week">
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </a>
+                <span class="fw-semibold small text-nowrap"><?= $calWeekLabel ?></span>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+            <table class="table table-bordered mb-0" style="table-layout: fixed;">
+                <thead>
+                    <tr>
+                        <?php foreach ($calWeekDays as $wd) :
+                            $isToday = ($wd === date('Y-m-d'));
+                            $holiday = $calHolidays[$wd] ?? null;
+                            ?>
+                            <th class="text-center small py-2 <?= $isToday ? 'bg-primary-subtle' : '' ?> <?= $holiday ? 'bg-danger-subtle' : '' ?>" style="width: 20%;">
+                                <div class="fw-semibold"><?= date('l', strtotime($wd)) ?></div>
+                                <div class="<?= $isToday ? 'fw-bold' : 'text-body-secondary' ?>"><?= date('M j', strtotime($wd)) ?></div>
+                                <?php if ($holiday) : ?>
+                                    <div class="text-danger small"><?= htmlspecialchars($holiday) ?></div>
+                                <?php endif; ?>
+                            </th>
+                        <?php endforeach; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <?php foreach ($calWeekDays as $wd) :
+                            $isToday = ($wd === date('Y-m-d'));
+                            $holiday = $calHolidays[$wd] ?? null;
+                            $dayClasses = $calClassesByDay[$wd] ?? [];
+                            ?>
+                            <td class="align-top p-1 <?= $isToday ? 'bg-primary-subtle bg-opacity-25' : '' ?> <?= $holiday ? 'bg-danger-subtle bg-opacity-25' : '' ?>" style="min-height: 100px;">
+                                <?php if ($holiday && empty($dayClasses)) : ?>
+                                    <div class="text-center text-body-secondary small py-3">Holiday</div>
+                                <?php endif; ?>
+                                <?php foreach ($dayClasses as $cl) :
+                                    $dmIcon = match ($cl['DeliveryMethod']) {
+                                        'Webinar' => 'bi-camera-video',
+                                        'Classroom' => 'bi-building',
+                                        'Blended' => 'bi-layers',
+                                        default => 'bi-calendar-event',
+                                    };
+                                    $dmColor = match ($cl['DeliveryMethod']) {
+                                        'Webinar' => 'primary',
+                                        'Classroom' => 'success',
+                                        'Blended' => 'info',
+                                        default => 'secondary',
+                                    };
+                                    $location = classLocation($cl);
+                                    ?>
+                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['ClassID']) ?>"
+                                       class="d-block text-decoration-none border border-<?= $dmColor ?>-subtle rounded p-1 mb-1 bg-<?= $dmColor ?>-subtle bg-opacity-10">
+                                        <div class="d-flex align-items-start gap-1">
+                                            <i class="bi <?= $dmIcon ?> text-<?= $dmColor ?>-emphasis flex-shrink-0" style="font-size: 0.7rem; margin-top: 2px;" aria-hidden="true"></i>
+                                            <div style="min-width: 0;">
+                                                <div class="fw-semibold text-truncate" style="font-size: 0.7rem;"><?= htmlspecialchars($cl['CourseName'] ?? 'Unknown') ?></div>
+                                                <?php if (!empty($cl['StartTime'])) : ?>
+                                                    <div class="text-body-secondary" style="font-size: 0.65rem;"><?= htmlspecialchars($cl['StartTime']) ?><?= !empty($cl['EndTime']) ? '–' . htmlspecialchars($cl['EndTime']) : '' ?></div>
+                                                <?php endif; ?>
+                                                <?php if ($location) : ?>
+                                                    <div class="text-body-secondary text-truncate" style="font-size: 0.65rem;"><?= htmlspecialchars($location) ?></div>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                    </a>
+                                <?php endforeach; ?>
+                            </td>
+                        <?php endforeach; ?>
+                    </tr>
+                    <?php if ($calShowTimeOff) : ?>
+                    <tr>
+                        <?php foreach ($calWeekDays as $wd) :
+                            $isToday = ($wd === date('Y-m-d'));
+                            $away = $awayByDay[$wd] ?? 0;
+                            $holiday = $calHolidays[$wd] ?? null;
+                            $dayAwayNames = [];
+                            foreach ($calPeople as $p) {
+                                $hasLeave = !empty($calLeaveByPerson[$p['IDIR']][$wd]);
+                                $hasFlex = !empty($calFlexByPerson[$p['IDIR']][$wd]);
+                                if ($hasLeave || $hasFlex) {
+                                    $dayAwayNames[] = shortName($p);
+                                }
+                            }
+                            ?>
+                            <td class="align-top p-1 <?= $isToday ? 'bg-primary-subtle bg-opacity-25' : '' ?> <?= $holiday ? 'bg-danger-subtle bg-opacity-25' : '' ?>">
+                                <?php if ($holiday) : ?>
+                                    <div class="text-center text-body-secondary small py-1">—</div>
+                                <?php elseif (empty($dayAwayNames)) : ?>
+                                    <div class="text-center text-body-secondary py-1" style="font-size: 0.7rem;">No one away</div>
+                                <?php else : ?>
+                                    <?php foreach ($dayAwayNames as $awayName) : ?>
+                                        <div class="text-truncate" style="font-size: 0.7rem;"><?= htmlspecialchars($awayName) ?></div>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </td>
+                        <?php endforeach; ?>
+                    </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+            </div>
+            <?php if ($calShowTimeOff) : ?>
+            <div class="px-3 py-2 border-top small text-body-secondary d-flex align-items-center gap-3">
+                <span><i class="bi bi-camera-video text-primary-emphasis me-1" aria-hidden="true"></i>Webinar</span>
+                <span><i class="bi bi-building text-success-emphasis me-1" aria-hidden="true"></i>Classroom</span>
+                <span><i class="bi bi-layers text-info-emphasis me-1" aria-hidden="true"></i>Blended</span>
+                <span class="ms-auto"><a href="<?= $base ?>/timeoff/" class="text-decoration-none">Full leave calendar <i class="bi bi-arrow-right"></i></a></span>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+    </div><!-- /#week-calendar -->
+    <?php if ($isCalHtmx) {
+        exit;
+    } ?>
 
     <div class="row g-3 mb-4">
         <div class="col">
@@ -550,26 +691,14 @@ $recentClasses = $db->query("
                             <?php if (!empty($role['description'])) : ?>
                                 <p class="text-body-secondary mb-2"><?= htmlspecialchars($role['description']) ?></p>
                             <?php endif; ?>
-                            <?php if (isset($missingCounts[$role['name']]) && $missingCounts[$role['name']] > 0) : ?>
-                                <span class="badge bg-warning-subtle text-warning-emphasis"><?= $missingCounts[$role['name']] ?> active courses without</span>
-                            <?php else : ?>
-                                <span class="badge bg-success-subtle text-success-emphasis">All active courses covered</span>
-                            <?php endif; ?>
                         </div>
                     </a>
                 </div>
                 <?php endforeach; ?>
             </div>
             <?php if (!empty($otherRoles)) : ?>
-            <div class="row g-3">
-                <?php foreach ($otherRoles as $role) : ?>
-                <div class="col-md-3">
-                    <div class="d-flex justify-content-between align-items-center p-2 bg-body-tertiary-subtle rounded">
-                        <span class="small"><?= htmlspecialchars($role['name']) ?></span>
-                        <span class="badge bg-secondary-subtle text-body-emphasis"><?= $role['people_count'] ?></span>
-                    </div>
-                </div>
-                <?php endforeach; ?>
+            <div class="text-center mt-2">
+                <a href="<?= $base ?>/course_roles.php" class="text-decoration-none small"><?= count($otherRoles) ?> other role<?= count($otherRoles) !== 1 ? 's' : '' ?></a>
             </div>
             <?php endif; ?>
         </div>
@@ -640,148 +769,6 @@ $recentClasses = $db->query("
         exit;
     } ?>
 
-    <!-- Classes — Upcoming / Recent / Enrolment chart -->
-    <div class="card mb-4">
-    <div class="card-header">
-        <h2 class="h5 mb-0"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Webinars and In-person Classes <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= number_format($upcomingClassesTotal) ?> upcoming</span></h2>
-    </div>
-    <div class="card-body">
-    <div class="row g-3">
-        <div class="col-lg-4 col-md-6">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h3 class="h6 mb-0"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Upcoming Classes</h3>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($upcomingClasses)) : ?>
-                        <p class="text-body-secondary">No classes in the next few days</p>
-                    <?php else : ?>
-                        <div class="list-group list-group-flush">
-                            <?php foreach ($upcomingClasses as $class) : ?>
-                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="list-group-item list-group-item-action">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <h3 class="h6 mb-1"><?= htmlspecialchars($class['CourseName'] ?? 'Unknown Course') ?></h3>
-                                    <small class="text-body-secondary"><?= !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD' ?></small>
-                                </div>
-                                <small class="text-body-secondary">
-                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> <?= htmlspecialchars($class['VenueName'] ?: ($class['VenueCity'] ?: 'TBD')) ?>
-                                    <?php if (!empty($class['StartTime'])) : ?>
-                                        | <i class="bi bi-clock" aria-hidden="true"></i> <?= htmlspecialchars($class['StartTime']) ?>
-                                    <?php endif; ?>
-                                </small>
-                            </a>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-4 col-md-6">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h3 class="h6 mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> Recent Classes (Last 7 Days)</h3>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($recentClasses)) : ?>
-                        <p class="text-body-secondary">No classes in the last 7 days</p>
-                    <?php else : ?>
-                        <div class="list-group list-group-flush">
-                            <?php foreach ($recentClasses as $class) : ?>
-                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="list-group-item list-group-item-action">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <h3 class="h6 mb-1"><?= htmlspecialchars($class['CourseName'] ?? 'Unknown Course') ?></h3>
-                                    <small class="text-body-secondary"><?= !empty($class['StartDate']) ? date('M j, D', strtotime($class['StartDate'])) : 'TBD' ?></small>
-                                </div>
-                                <small class="text-body-secondary">
-                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> <?= htmlspecialchars($class['VenueName'] ?: ($class['VenueCity'] ?: 'TBD')) ?>
-                                    <?php if (!empty($class['StartTime'])) : ?>
-                                        | <i class="bi bi-clock" aria-hidden="true"></i> <?= htmlspecialchars($class['StartTime']) ?>
-                                    <?php endif; ?>
-                                </small>
-                            </a>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-4 col-md-6">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h3 class="h6 mb-0"><i class="bi bi-graph-up" aria-hidden="true"></i> Enrolment — Last 12 Months</h3>
-                </div>
-                <div class="card-body">
-                    <?php if (array_sum($enrolmentValues) === 0) : ?>
-                        <p class="text-body-secondary mb-0">No enrolment data available</p>
-                    <?php else :
-                        $cW = 400;
-                        $cH = 180;
-                        $mL = 40;
-                        $mR = 5;
-                        $mT = 16;
-                        $mB = 34;
-                        $svgW = $cW + $mL + $mR;
-                        $svgH = $cH + $mT + $mB;
-                        $barCount = count($enrolmentValues);
-                        $barGroupW = $cW / $barCount;
-                        $barW = $barGroupW * 0.6;
-                        $barPad = ($barGroupW - $barW) / 2;
-                        $totalEnrolment = array_sum($enrolmentValues);
-                        ?>
-                    <svg viewBox="0 0 <?= $svgW ?> <?= $svgH ?>" class="w-100"
-                         role="img" aria-label="Bar chart of class enrolment over the past 12 months. Total: <?= number_format($totalEnrolment) ?> enrolments.">
-                        <?php for ($g = 0; $g <= 4; $g++) :
-                            $yVal = ($enrolmentNiceMax / 4) * $g;
-                            $yPos = $mT + $cH - ($cH * ($yVal / $enrolmentNiceMax));
-                            ?>
-                            <line x1="<?= $mL ?>" y1="<?= $yPos ?>"
-                                  x2="<?= $mL + $cW ?>" y2="<?= $yPos ?>"
-                                  stroke="currentColor" stroke-opacity="0.1" />
-                            <text x="<?= $mL - 4 ?>" y="<?= $yPos + 4 ?>"
-                                  text-anchor="end" fill="currentColor" font-size="10" opacity="0.5">
-                                <?= number_format($yVal) ?>
-                            </text>
-                        <?php endfor; ?>
-
-                        <?php foreach ($enrolmentValues as $idx => $val) :
-                            $barH = $enrolmentNiceMax > 0 ? ($val / $enrolmentNiceMax) * $cH : 0;
-                            $x = $mL + $idx * $barGroupW + $barPad;
-                            $y = $mT + $cH - $barH;
-                            $monthLabel = date('M', strtotime($enrolmentMonths[$idx] . '-01'));
-                            $isCurrentMonth = ($enrolmentMonths[$idx] === date('Y-m'));
-                            ?>
-                            <rect x="<?= $x ?>" y="<?= $y ?>"
-                                  width="<?= $barW ?>" height="<?= max($barH, 0) ?>"
-                                  fill="var(--bs-primary)" opacity="<?= $isCurrentMonth ? '0.9' : '0.6' ?>" rx="2" />
-                            <?php if ($val > 0) : ?>
-                            <text x="<?= $x + $barW / 2 ?>" y="<?= $y - 3 ?>"
-                                  text-anchor="middle" fill="currentColor" font-size="9" opacity="0.7">
-                                <?= number_format($val) ?>
-                            </text>
-                            <?php endif; ?>
-                            <text x="<?= $x + $barW / 2 ?>" y="<?= $mT + $cH + 12 ?>"
-                                  text-anchor="middle" fill="currentColor" font-size="9"
-                                  opacity="<?= $isCurrentMonth ? '0.9' : '0.5' ?>"
-                                  font-weight="<?= $isCurrentMonth ? 'bold' : 'normal' ?>">
-                                <?= substr($monthLabel, 0, 1) ?>
-                            </text>
-                            <?php if ($idx === 0 || date('Y', strtotime($enrolmentMonths[$idx] . '-01')) !== date('Y', strtotime($enrolmentMonths[$idx - 1] . '-01'))) : ?>
-                            <text x="<?= $x + $barW / 2 ?>" y="<?= $mT + $cH + 24 ?>"
-                                  text-anchor="middle" fill="currentColor" font-size="9" opacity="0.4">
-                                <?= date('Y', strtotime($enrolmentMonths[$idx] . '-01')) ?>
-                            </text>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                    </svg>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    </div>
-    </div>
-    </div>
 
     <div class="row g-3 mb-4">
         <div class="col-md-4">
