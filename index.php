@@ -304,115 +304,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             </div>
         </div>
     </div>
-
-    <!-- People & Teams -->
-    <?php
-    $totalMembers = 0;
-    $branchTeamCount = 0;
-    foreach ($teamsList as $t) {
-        if ($t['id'] === 'ExecutiveDirector') {
-            continue;
-        }
-        $totalMembers += $t['member_count'];
-        $branchTeamCount++;
-    }
-
-    // Count functions
-    $totalFunctions = 0;
-    try {
-        $totalFunctions = (int)$db->query("SELECT COUNT(*) FROM functions")->fetchColumn();
-    } catch (PDOException $e) {
-        // Table may not exist
-    }
-
-    // Count collaborators (active people not on a branch team)
-    $collaboratorCount = (int)$db->query("
-        SELECT COUNT(*) FROM people
-        WHERE Status = 'Active'
-        AND (Role IS NULL OR Role = '' OR Role NOT IN (SELECT id FROM teams WHERE is_branch = 1))
-    ")->fetchColumn();
-
-    ?>
-
-    <?php if ($executiveDirector) : ?>
-    <div class="row g-3 mb-3 justify-content-center">
-        <div class="col-xl-4 col-md-6">
-            <div class="card h-100 bg-body-tertiary">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center gap-4">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
-                            <?php if (!empty($executiveDirector['profile_image'])) : ?>
-                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
-                                     alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"
-                                     class="rounded-circle" width="96" height="96" style="object-fit: cover;">
-                            <?php else : ?>
-                                <?= profilePlaceholder(displayName($executiveDirector), 96) ?>
-                            <?php endif; ?>
-                        </a>
-                        <div>
-                            <span class="badge bg-secondary-subtle text-body-emphasis fs-6 mb-1">Executive Director</span>
-                            <h2 class="h5 mb-0">
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
-                            </h2>
-                            <?php if ($executiveDirector['Title']) : ?>
-                                <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Title']) ?></div>
-                            <?php endif; ?>
-                            <div class="text-body-secondary small mt-1">Corporate Learning Branch</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <?php endif; ?>
-
-    <div class="row g-3 mb-4">
-        <?php foreach ($teamsList as $team) : ?>
-            <?php if ($team['id'] === 'ExecutiveDirector') {
-                continue;
-            } ?>
-            <?php $directors = $teamDirectorsMap[$team['id']] ?? [];
-            if ($executiveDirector) {
-                $directors = array_filter($directors, fn($m) => $m['IDIR'] !== $executiveDirector['IDIR']);
-            }
-            ?>
-            <div class="col-xl-4 col-md-6">
-                <div class="card h-100 bg-body-tertiary">
-                    <div class="card-body py-4 px-4">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <h2 class="h5 mb-0">
-                                <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
-                            </h2>
-                            <span class="badge bg-primary-subtle text-primary-emphasis fs-6"><?= (int)$team['member_count'] ?> team member<?= (int)$team['member_count'] !== 1 ? 's' : '' ?></span>
-                        </div>
-                        <?php if (!empty($team['description'])) : ?>
-                            <p class="text-body-secondary mb-2"><?= htmlspecialchars($team['description']) ?></p>
-                        <?php endif; ?>
-                        <?php foreach ($directors as $d) : ?>
-                            <div class="d-flex align-items-center gap-2 mt-3">
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
-                                    <?php if (!empty($d['profile_image'])) : ?>
-                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
-                                             alt="<?= htmlspecialchars(displayName($d)) ?>"
-                                             class="rounded-circle" width="44" height="44" style="object-fit: cover;">
-                                    <?php else : ?>
-                                        <?= profilePlaceholder(displayName($d), 44) ?>
-                                    <?php endif; ?>
-                                </a>
-                                <div>
-                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
-                                    <?php if (!empty($d['Title'])) : ?>
-                                        <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['Title']) ?></div>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            </div>
-        <?php endforeach; ?>
-    </div>
-
+    
     <!-- Week-view calendar -->
     <?php if ($isCalHtmx) {
         ob_end_clean();
@@ -585,6 +477,114 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         exit;
     } ?>
 
+    <!-- People & Teams -->
+    <?php
+    $totalMembers = 0;
+    $branchTeamCount = 0;
+    foreach ($teamsList as $t) {
+        if ($t['id'] === 'ExecutiveDirector') {
+            continue;
+        }
+        $totalMembers += $t['member_count'];
+        $branchTeamCount++;
+    }
+
+    // Count functions
+    $totalFunctions = 0;
+    try {
+        $totalFunctions = (int)$db->query("SELECT COUNT(*) FROM functions")->fetchColumn();
+    } catch (PDOException $e) {
+        // Table may not exist
+    }
+
+    // Count collaborators (active people not on a branch team)
+    $collaboratorCount = (int)$db->query("
+        SELECT COUNT(*) FROM people
+        WHERE Status = 'Active'
+        AND (Role IS NULL OR Role = '' OR Role NOT IN (SELECT id FROM teams WHERE is_branch = 1))
+    ")->fetchColumn();
+
+    ?>
+
+    <?php if ($executiveDirector) : ?>
+    <div class="row g-3 mb-3 justify-content-center">
+        <div class="col-xl-4 col-md-6">
+            <div class="card h-100 bg-body-tertiary">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center gap-4">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                            <?php if (!empty($executiveDirector['profile_image'])) : ?>
+                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
+                                     alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"
+                                     class="rounded-circle" width="96" height="96" style="object-fit: cover;">
+                            <?php else : ?>
+                                <?= profilePlaceholder(displayName($executiveDirector), 96) ?>
+                            <?php endif; ?>
+                        </a>
+                        <div>
+                            <span class="badge bg-secondary-subtle text-body-emphasis fs-6 mb-1">Executive Director</span>
+                            <h2 class="h5 mb-0">
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
+                            </h2>
+                            <?php if ($executiveDirector['Title']) : ?>
+                                <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Title']) ?></div>
+                            <?php endif; ?>
+                            <div class="text-body-secondary small mt-1">Corporate Learning Branch</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <div class="row g-3 mb-4">
+        <?php foreach ($teamsList as $team) : ?>
+            <?php if ($team['id'] === 'ExecutiveDirector') {
+                continue;
+            } ?>
+            <?php $directors = $teamDirectorsMap[$team['id']] ?? [];
+            if ($executiveDirector) {
+                $directors = array_filter($directors, fn($m) => $m['IDIR'] !== $executiveDirector['IDIR']);
+            }
+            ?>
+            <div class="col-xl-4 col-md-6">
+                <div class="card h-100 bg-body-tertiary">
+                    <div class="card-body py-4 px-4">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h2 class="h5 mb-0">
+                                <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($team['name']) ?></a>
+                            </h2>
+                            <span class="badge bg-primary-subtle text-primary-emphasis fs-6"><?= (int)$team['member_count'] ?> team member<?= (int)$team['member_count'] !== 1 ? 's' : '' ?></span>
+                        </div>
+                        <?php if (!empty($team['description'])) : ?>
+                            <p class="text-body-secondary mb-2"><?= htmlspecialchars($team['description']) ?></p>
+                        <?php endif; ?>
+                        <?php foreach ($directors as $d) : ?>
+                            <div class="d-flex align-items-center gap-2 mt-3">
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
+                                    <?php if (!empty($d['profile_image'])) : ?>
+                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
+                                             alt="<?= htmlspecialchars(displayName($d)) ?>"
+                                             class="rounded-circle" width="44" height="44" style="object-fit: cover;">
+                                    <?php else : ?>
+                                        <?= profilePlaceholder(displayName($d), 44) ?>
+                                    <?php endif; ?>
+                                </a>
+                                <div>
+                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
+                                    <?php if (!empty($d['Title'])) : ?>
+                                        <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['Title']) ?></div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
     <div class="row g-3 mb-4">
         <div class="col">
             <a href="<?= $base ?>/people.php" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
@@ -696,12 +696,12 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                 </div>
                 <?php endforeach; ?>
             </div>
-            <?php if (!empty($otherRoles)) : ?>
-            <div class="text-center mt-2">
-                <a href="<?= $base ?>/course_roles.php" class="text-decoration-none small"><?= count($otherRoles) ?> other role<?= count($otherRoles) !== 1 ? 's' : '' ?></a>
-            </div>
-            <?php endif; ?>
         </div>
+        <?php if (!empty($otherRoles)) : ?>
+        <div class="card-footer">
+            <a href="<?= $base ?>/course_roles.php" class="text-decoration-none small">View all roles <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($otherRoles) ?> more</span></a>
+        </div>
+        <?php endif; ?>
     </div>
 
     <!-- Course Categorization -->

@@ -475,10 +475,19 @@ $hasActiveChanges = !empty($activeChanges);
 $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 ?>
 
+<style>
+.collapse-horizontal { transition: none !important; }
+#mainContent { transition: none !important; }
+@media (max-width: 768px) {
+    #filterSidebar { position: fixed; top: 0; left: 0; height: 100vh; z-index: 1050; width: 300px !important; }
+    #mainContent { margin-left: 0 !important; width: 100% !important; }
+}
+</style>
+
 <div class="container-fluid">
     <div class="row">
         <!-- Sidebar -->
-        <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+        <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
 
             <div class="d-grid gap-2 mb-3">
                 <?php if ($launchUrl) : ?>
@@ -1000,13 +1009,21 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
         </div>
 
         <!-- Main Content -->
-        <div class="col p-4">
-            <nav aria-label="breadcrumb" class="mb-3">
-                <ol class="breadcrumb mb-0">
-                    <li class="breadcrumb-item"><a href="<?= $base ?>/courses.php" class="text-decoration-none">Courses</a></li>
-                    <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></li>
-                </ol>
-            </nav>
+        <div class="col p-4" id="mainContent">
+            <div class="d-flex align-items-center mb-3">
+                <button class="btn btn-outline-secondary me-3" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                        aria-expanded="true" aria-controls="filterSidebar"
+                        aria-label="Toggle sidebar">
+                    <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                </button>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="<?= $base ?>/courses.php" class="text-decoration-none">Courses</a></li>
+                        <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></li>
+                    </ol>
+                </nav>
+            </div>
             <div class="mb-2">
                 <?php
                 $statusBg = match ($course['Status'] ?? '') {
@@ -2363,4 +2380,38 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 </div>
 
 <?php include 'includes/easymde.php'; ?>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var sidebar = document.getElementById('filterSidebar');
+    var mainContent = document.getElementById('mainContent');
+    var toggleButton = document.querySelector('[data-bs-target="#filterSidebar"]');
+    var SIDEBAR_KEY = 'courseDetail_sidebarVisible';
+
+    function saveSidebarState(v) { localStorage.setItem(SIDEBAR_KEY, v ? 'true' : 'false'); }
+    function getSavedState() { var s = localStorage.getItem(SIDEBAR_KEY); return s !== null ? s === 'true' : true; }
+    function updateLayout(v) {
+        if (window.innerWidth >= 768) {
+            mainContent.classList.toggle('col-12', !v);
+            mainContent.classList.toggle('col', v);
+        }
+    }
+
+    var saved = getSavedState();
+    if (!saved) { sidebar.classList.remove('show'); toggleButton.setAttribute('aria-expanded', 'false'); }
+    updateLayout(saved);
+
+    sidebar.addEventListener('shown.bs.collapse', function() { updateLayout(true); toggleButton.setAttribute('aria-expanded', 'true'); saveSidebarState(true); });
+    sidebar.addEventListener('hidden.bs.collapse', function() { updateLayout(false); toggleButton.setAttribute('aria-expanded', 'false'); saveSidebarState(false); });
+    window.addEventListener('resize', function() {
+        if (window.innerWidth < 768) { if (sidebar.classList.contains('show')) document.body.style.overflow = 'hidden'; }
+        else { document.body.style.overflow = ''; updateLayout(sidebar.classList.contains('show')); }
+    });
+    if (window.innerWidth < 768) {
+        sidebar.addEventListener('shown.bs.collapse', function() { document.body.style.overflow = 'hidden'; });
+        sidebar.addEventListener('hidden.bs.collapse', function() { document.body.style.overflow = ''; });
+    }
+});
+</script>
+
 <?php include 'includes/footer.php'; ?>

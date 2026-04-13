@@ -248,8 +248,9 @@ include 'includes/header.php';
                     <div class="d-flex align-items-center">
                         <button class="btn btn-outline-secondary me-3" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#filterSidebar"
-                                aria-expanded="true" aria-controls="filterSidebar">
-                            Filters
+                                aria-expanded="true" aria-controls="filterSidebar"
+                                aria-label="Toggle sidebar">
+                            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
                             <h1 class="mb-2"><?= $config['label'] ?></h1>
