@@ -2156,7 +2156,8 @@ INSERT INTO course_team_roles (name, description, importance, sort_order) VALUES
 ('Facilitator', 'Delivers the course to learners in classroom or virtual settings. Leads discussions, activities, and group exercises.', 'recommended', 3),
 ('Instructor', 'Subject-matter teacher for instructor-led courses. Provides expertise and direct instruction on course topics.', 'recommended', 4),
 ('Subject Matter Expert', 'Provides specialized knowledge to inform course content. Reviews materials for accuracy and relevance.', 'optional', 5),
-('Program Lead', 'Oversees a program of related courses. Coordinates across multiple courses and stakeholders.', 'optional', 6);
+('Program Lead', 'Oversees a program of related courses. Coordinates across multiple courses and stakeholders.', 'optional', 6),
+('Scheduler', 'Owns the scheduling process for a course. Responsible for term planning, session placement, and facilitator coordination.', 'recommended', 7);
 
 CREATE TRIGGER audit_course_team_roles_ins AFTER INSERT ON course_team_roles BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -2741,17 +2742,16 @@ INSERT INTO scheduling_frequencies (slug, label, recurrence_pattern, display_ord
 
 -- Scheduling-specific metadata for courses (1:1 with courses).
 -- Captures operational knowledge about how each course is scheduled:
--- who owns scheduling, frequency, webinar platform, tech support, signup.
+-- frequency, webinar platform, tech support, signup.
+-- The "who schedules" role is stored in courses_people with Role='Scheduler'.
 CREATE TABLE IF NOT EXISTS course_scheduling_config (
     CourseID TEXT PRIMARY KEY,
-    who_schedules_idir TEXT,
     frequency_id INTEGER,
     webinar_platform TEXT,
     tech_support TEXT,
     facilitator_signup TEXT,
     updated_at TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
-    FOREIGN KEY (who_schedules_idir) REFERENCES people(IDIR),
     FOREIGN KEY (frequency_id) REFERENCES scheduling_frequencies(id)
 );
 
@@ -2797,7 +2797,7 @@ END;
 CREATE TRIGGER audit_course_scheduling_config_ins AFTER INSERT ON course_scheduling_config BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('course_scheduling_config.inserted', 'course_scheduling_config', NEW.CourseID, 'insert', audit_actor(), audit_ip(),
-        json_object('CourseID', NEW.CourseID, 'who_schedules_idir', NEW.who_schedules_idir,
+        json_object('CourseID', NEW.CourseID,
             'frequency_id', NEW.frequency_id, 'webinar_platform', NEW.webinar_platform,
             'tech_support', NEW.tech_support, 'facilitator_signup', NEW.facilitator_signup));
 END;
@@ -2805,17 +2805,17 @@ CREATE TRIGGER audit_course_scheduling_config_upd AFTER UPDATE ON course_schedul
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('course_scheduling_config.updated', 'course_scheduling_config', NEW.CourseID, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('CourseID', OLD.CourseID, 'who_schedules_idir', OLD.who_schedules_idir,
+            json_object('CourseID', OLD.CourseID,
                 'frequency_id', OLD.frequency_id, 'webinar_platform', OLD.webinar_platform,
                 'tech_support', OLD.tech_support, 'facilitator_signup', OLD.facilitator_signup),
-            json_object('CourseID', NEW.CourseID, 'who_schedules_idir', NEW.who_schedules_idir,
+            json_object('CourseID', NEW.CourseID,
                 'frequency_id', NEW.frequency_id, 'webinar_platform', NEW.webinar_platform,
                 'tech_support', NEW.tech_support, 'facilitator_signup', NEW.facilitator_signup)));
 END;
 CREATE TRIGGER audit_course_scheduling_config_del AFTER DELETE ON course_scheduling_config BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('course_scheduling_config.deleted', 'course_scheduling_config', OLD.CourseID, 'delete', audit_actor(), audit_ip(),
-        json_object('CourseID', OLD.CourseID, 'who_schedules_idir', OLD.who_schedules_idir,
+        json_object('CourseID', OLD.CourseID,
             'frequency_id', OLD.frequency_id, 'webinar_platform', OLD.webinar_platform,
             'tech_support', OLD.tech_support, 'facilitator_signup', OLD.facilitator_signup));
 END;

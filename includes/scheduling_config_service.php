@@ -16,24 +16,17 @@ require_once __DIR__ . '/scheduling_service.php';
 // ── course_scheduling_config ────────────────────────────────────────────────
 
 /**
- * Fetch the scheduling config row joined with person and frequency labels.
+ * Fetch the scheduling config row joined with frequency labels.
  * Returns null when no row exists for this course.
  */
 function getCourseSchedulingConfig(PDO $db, string $courseId): ?array
 {
     $stmt = $db->prepare("
         SELECT csc.*,
-               p.Name           AS person_name,
-               p.preferred_name AS person_preferred_name,
-               p.last_name      AS person_last_name,
-               p.Title          AS person_title,
-               p.profile_image  AS person_profile_image,
-               p.IDIR           AS person_idir,
                f.slug           AS frequency_slug,
                f.label          AS frequency_label,
                f.recurrence_pattern
         FROM course_scheduling_config csc
-        LEFT JOIN people p ON p.IDIR = csc.who_schedules_idir
         LEFT JOIN scheduling_frequencies f ON f.id = csc.frequency_id
         WHERE csc.CourseID = ?
     ");
@@ -43,9 +36,27 @@ function getCourseSchedulingConfig(PDO $db, string $courseId): ?array
 }
 
 /**
+ * Fetch people assigned the Scheduler role for a course.
+ */
+function getCourseSchedulers(PDO $db, string $courseId): array
+{
+    $stmt = $db->prepare("
+        SELECT DISTINCT cp.IDIR, cp.Date,
+               p.Name, p.preferred_name, p.last_name,
+               p.Title, p.profile_image
+        FROM courses_people cp
+        JOIN people p ON p.IDIR = cp.IDIR
+        WHERE cp.CourseID = ? AND cp.Role = 'Scheduler'
+        ORDER BY p.last_name, p.Name
+    ");
+    $stmt->execute([$courseId]);
+    return $stmt->fetchAll();
+}
+
+/**
  * Upsert the scheduling config for a course.
  *
- * @param array $input Keys: who_schedules_idir, frequency_id, webinar_platform,
+ * @param array $input Keys: frequency_id, webinar_platform,
  *                     tech_support, facilitator_signup
  * @return array{message: string, type: string}
  */
@@ -54,18 +65,6 @@ function saveCourseSchedulingConfig(PDO $db, string $courseId, array $input): ar
     $courseId = trim((string)$courseId);
     if ($courseId === '') {
         return ['message' => 'Course ID is required.', 'type' => 'danger'];
-    }
-
-    // who_schedules_idir: empty OK, otherwise must exist in people
-    $idir = trim((string)($input['who_schedules_idir'] ?? ''));
-    if ($idir !== '') {
-        $stmt = $db->prepare("SELECT IDIR FROM people WHERE IDIR = ?");
-        $stmt->execute([$idir]);
-        if (!$stmt->fetchColumn()) {
-            return ['message' => 'Selected person not found.', 'type' => 'danger'];
-        }
-    } else {
-        $idir = null;
     }
 
     // frequency_id: empty OK, otherwise must exist
@@ -90,10 +89,9 @@ function saveCourseSchedulingConfig(PDO $db, string $courseId, array $input): ar
 
     $stmt = $db->prepare("
         INSERT INTO course_scheduling_config
-            (CourseID, who_schedules_idir, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+            (CourseID, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+        VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
         ON CONFLICT(CourseID) DO UPDATE SET
-            who_schedules_idir = excluded.who_schedules_idir,
             frequency_id       = excluded.frequency_id,
             webinar_platform   = excluded.webinar_platform,
             tech_support       = excluded.tech_support,
@@ -102,7 +100,6 @@ function saveCourseSchedulingConfig(PDO $db, string $courseId, array $input): ar
     ");
     $stmt->execute([
         $courseId,
-        $idir,
         $frequencyId,
         $webinar !== '' ? $webinar : null,
         $tech !== '' ? $tech : null,

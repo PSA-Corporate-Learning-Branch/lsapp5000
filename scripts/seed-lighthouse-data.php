@@ -401,17 +401,21 @@ $monthlyId = (int)$db->query("SELECT id FROM scheduling_frequencies WHERE slug='
 if ($monthlyId > 0) {
     $cscStmt = $db->prepare("
         INSERT INTO course_scheduling_config
-            (CourseID, who_schedules_idir, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'))
+            (CourseID, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+        VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
     ");
     $cscStmt->execute([
         'FCON',
-        'mhoskins',
         $monthlyId,
         'Teams',
         'When class is over 50 or only one facilitator is available.',
         'Facilitators self-select via Teams channel rotation.',
     ]);
+
+    $db->exec("
+        INSERT OR IGNORE INTO courses_people (CourseID, IDIR, Role, Date)
+        VALUES ('FCON', 'mhoskins', 'Scheduler', date('now'))
+    ");
 
     $db->exec("
         INSERT INTO course_scheduling_notes (CourseID, Note, created_by)

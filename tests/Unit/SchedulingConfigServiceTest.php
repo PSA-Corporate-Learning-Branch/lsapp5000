@@ -23,7 +23,6 @@ class SchedulingConfigServiceTest extends TestCase
         $freqId = $this->weeklyFrequencyId();
 
         $result = saveCourseSchedulingConfig($this->db, 'COURSE001', [
-            'who_schedules_idir' => 'TEST003',
             'frequency_id' => (string)$freqId,
             'webinar_platform' => 'MS Teams',
             'tech_support' => 'Full session',
@@ -34,7 +33,6 @@ class SchedulingConfigServiceTest extends TestCase
 
         $row = getCourseSchedulingConfig($this->db, 'COURSE001');
         $this->assertNotNull($row);
-        $this->assertSame('TEST003', $row['who_schedules_idir']);
         $this->assertSame($freqId, (int)$row['frequency_id']);
         $this->assertSame('MS Teams', $row['webinar_platform']);
         $this->assertSame('Full session', $row['tech_support']);
@@ -46,7 +44,6 @@ class SchedulingConfigServiceTest extends TestCase
     {
         $freqId = $this->weeklyFrequencyId();
         saveCourseSchedulingConfig($this->db, 'COURSE001', [
-            'who_schedules_idir' => 'TEST003',
             'frequency_id' => (string)$freqId,
             'webinar_platform' => 'Zoom',
             'tech_support' => 'Start only',
@@ -54,7 +51,6 @@ class SchedulingConfigServiceTest extends TestCase
         ]);
 
         $result = saveCourseSchedulingConfig($this->db, 'COURSE001', [
-            'who_schedules_idir' => 'TEST002',
             'frequency_id' => '',
             'webinar_platform' => 'Teams',
             'tech_support' => 'None',
@@ -63,7 +59,6 @@ class SchedulingConfigServiceTest extends TestCase
         $this->assertSame('success', $result['type']);
 
         $row = getCourseSchedulingConfig($this->db, 'COURSE001');
-        $this->assertSame('TEST002', $row['who_schedules_idir']);
         $this->assertNull($row['frequency_id']);
         $this->assertSame('Teams', $row['webinar_platform']);
     }
@@ -73,7 +68,6 @@ class SchedulingConfigServiceTest extends TestCase
         // Smart quotes should be normalized by sanitizeText()
         $smart = "Start \xE2\x80\x9Cand\xE2\x80\x9D end";
         $result = saveCourseSchedulingConfig($this->db, 'COURSE001', [
-            'who_schedules_idir' => '',
             'frequency_id' => '',
             'webinar_platform' => $smart,
             'tech_support' => $smart,
@@ -88,27 +82,9 @@ class SchedulingConfigServiceTest extends TestCase
         $this->assertStringContainsString('"and"', $row['facilitator_signup']);
     }
 
-    public function testSaveCourseSchedulingConfigRejectsUnknownIdir(): void
-    {
-        $result = saveCourseSchedulingConfig($this->db, 'COURSE001', [
-            'who_schedules_idir' => 'NO_SUCH_PERSON',
-            'frequency_id' => '',
-            'webinar_platform' => '',
-            'tech_support' => '',
-            'facilitator_signup' => '',
-        ]);
-        $this->assertSame('danger', $result['type']);
-        $this->assertStringContainsString('person', strtolower($result['message']));
-
-        // Row must not be persisted on validation failure
-        $row = getCourseSchedulingConfig($this->db, 'COURSE001');
-        $this->assertNull($row);
-    }
-
     public function testSaveCourseSchedulingConfigRejectsUnknownFrequencyId(): void
     {
         $result = saveCourseSchedulingConfig($this->db, 'COURSE001', [
-            'who_schedules_idir' => '',
             'frequency_id' => '9999',
             'webinar_platform' => '',
             'tech_support' => '',
@@ -118,11 +94,10 @@ class SchedulingConfigServiceTest extends TestCase
         $this->assertStringContainsString('frequency', strtolower($result['message']));
     }
 
-    public function testGetCourseSchedulingConfigJoinsPersonAndFrequency(): void
+    public function testGetCourseSchedulingConfigJoinsFrequency(): void
     {
         $freqId = $this->weeklyFrequencyId();
         saveCourseSchedulingConfig($this->db, 'COURSE001', [
-            'who_schedules_idir' => 'TEST003',
             'frequency_id' => (string)$freqId,
             'webinar_platform' => 'Teams',
             'tech_support' => '',
@@ -130,10 +105,24 @@ class SchedulingConfigServiceTest extends TestCase
         ]);
 
         $row = getCourseSchedulingConfig($this->db, 'COURSE001');
-        $this->assertSame('Test User 3', $row['person_name'] ?? null);
-        $this->assertSame('Operations Lead', $row['person_title'] ?? null);
         $this->assertSame('Weekly', $row['frequency_label'] ?? null);
         $this->assertSame('weekly', $row['recurrence_pattern'] ?? null);
+    }
+
+    public function testGetCourseSchedulersReturnsPeopleWithSchedulerRole(): void
+    {
+        $this->db->exec(
+            "INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'TEST003', 'Scheduler', '2026-01-01')"
+        );
+        $schedulers = getCourseSchedulers($this->db, 'COURSE001');
+        $this->assertCount(1, $schedulers);
+        $this->assertSame('TEST003', $schedulers[0]['IDIR']);
+        $this->assertSame('Test User 3', $schedulers[0]['Name']);
+    }
+
+    public function testGetCourseSchedulersReturnsEmptyWhenNone(): void
+    {
+        $this->assertEmpty(getCourseSchedulers($this->db, 'COURSE001'));
     }
 
     public function testGetCourseSchedulingConfigReturnsNullWhenMissing(): void
@@ -284,14 +273,12 @@ class SchedulingConfigServiceTest extends TestCase
     {
         $freqId = $this->weeklyFrequencyId();
         saveCourseSchedulingConfig($this->db, 'COURSE001', [
-            'who_schedules_idir' => 'TEST003',
             'frequency_id' => (string)$freqId,
             'webinar_platform' => 'Teams',
             'tech_support' => '',
             'facilitator_signup' => '',
         ]);
         saveCourseSchedulingConfig($this->db, 'COURSE001', [
-            'who_schedules_idir' => 'TEST002',
             'frequency_id' => (string)$freqId,
             'webinar_platform' => 'Zoom',
             'tech_support' => '',
@@ -336,7 +323,6 @@ class SchedulingConfigServiceTest extends TestCase
 
         // Course with monthly frequency, assigned to term 2 (Sep 1 - Dec 31)
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
-            'who_schedules_idir' => '',
             'frequency_id' => (string)$monthlyId,
             'webinar_platform' => 'Teams',
             'tech_support' => '',
@@ -381,7 +367,6 @@ class SchedulingConfigServiceTest extends TestCase
         );
 
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
-            'who_schedules_idir' => '',
             'frequency_id' => (string)$weeklyId,
             'webinar_platform' => 'Zoom',
             'tech_support' => '',
@@ -412,7 +397,6 @@ class SchedulingConfigServiceTest extends TestCase
         $this->loadFixture('scheduling_data.sql');
 
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
-            'who_schedules_idir' => '',
             'frequency_id' => '',
             'webinar_platform' => '',
             'tech_support' => '',
@@ -439,7 +423,6 @@ class SchedulingConfigServiceTest extends TestCase
 
         $weeklyId = (int)$this->db->query("SELECT id FROM scheduling_frequencies WHERE slug='weekly'")->fetchColumn();
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
-            'who_schedules_idir' => '',
             'frequency_id' => (string)$weeklyId,
             'webinar_platform' => '',
             'tech_support' => '',
@@ -481,7 +464,6 @@ class SchedulingConfigServiceTest extends TestCase
         // Term 2 starts Tue 2026-09-01. Pick Thursday (dow=4) — first Thu in
         // that term is 2026-09-03. Weekly series should run Thursdays.
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
-            'who_schedules_idir' => '',
             'frequency_id' => (string)$weeklyId,
             'webinar_platform' => 'Teams',
             'tech_support' => '',
@@ -593,7 +575,6 @@ class SchedulingConfigServiceTest extends TestCase
         $this->db->exec("INSERT OR IGNORE INTO holiday_calendar (date, name) VALUES ('2026-09-08', 'Synthetic Tue')");
 
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
-            'who_schedules_idir' => '',
             'frequency_id' => (string)$weeklyId,
             'webinar_platform' => 'Teams',
             'tech_support' => '',
@@ -630,7 +611,6 @@ class SchedulingConfigServiceTest extends TestCase
         );
 
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
-            'who_schedules_idir' => '',
             'frequency_id' => (string)$weeklyId,
             'webinar_platform' => 'Teams',
             'tech_support' => '',
@@ -672,7 +652,6 @@ class SchedulingConfigServiceTest extends TestCase
         }
 
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
-            'who_schedules_idir' => '',
             'frequency_id' => (string)$weeklyId,
             'webinar_platform' => 'Teams',
             'tech_support' => '',

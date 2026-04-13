@@ -108,8 +108,8 @@ echo "Importing " . count($data) . " records...\n";
 
 $configStmt = $db->prepare("
     INSERT INTO course_scheduling_config
-        (CourseID, who_schedules_idir, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
-    VALUES (?, NULL, ?, ?, ?, ?, datetime('now','localtime'))
+        (CourseID, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+    VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
     ON CONFLICT(CourseID) DO UPDATE SET
         frequency_id       = excluded.frequency_id,
         webinar_platform   = excluded.webinar_platform,
