@@ -81,7 +81,7 @@ class EmailServiceTest extends TestCase
     {
         $defaults = getDefaultEmailTemplates();
 
-        $this->assertCount(8, $defaults);
+        $this->assertCount(12, $defaults);
 
         $expectedSlugs = [
             'partner-request-team-notify',
@@ -92,6 +92,10 @@ class EmailServiceTest extends TestCase
             'partner-course-submitted-team-notify',
             'partner-course-approved',
             'partner-course-published-team-notify',
+            'partner-contact-request-confirmation',
+            'partner-contact-request-team-notify',
+            'partner-contact-approved-welcome',
+            'partner-contact-approved-team-notify',
         ];
 
         foreach ($expectedSlugs as $slug) {
@@ -120,7 +124,7 @@ class EmailServiceTest extends TestCase
     public function testSchemaSeeds22EmailTemplates(): void
     {
         $count = $this->db->query("SELECT COUNT(*) FROM email_templates")->fetchColumn();
-        $this->assertSame(26, (int)$count, 'schema.sql should seed exactly 26 email templates');
+        $this->assertSame(30, (int)$count, 'schema.sql should seed exactly 30 email templates');
     }
 
     public function testSchemaTemplatesHaveUniqueSlug(): void
@@ -150,6 +154,8 @@ class EmailServiceTest extends TestCase
             'course.requested.team',
             'course.updated',
             'partner.approved',
+            'partner.contact_approved',
+            'partner.contact_requested',
             'partner.course_approved',
             'partner.course_submitted',
             'partner.requested',
