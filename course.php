@@ -71,7 +71,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'save_scheduling_config':
             if (isAdmin()) {
                 $result = saveCourseSchedulingConfig($db, $courseId, [
-                    'who_schedules_idir' => $_POST['who_schedules_idir'] ?? '',
                     'frequency_id' => $_POST['frequency_id'] ?? '',
                     'webinar_platform' => $_POST['webinar_platform'] ?? '',
                     'tech_support' => $_POST['tech_support'] ?? '',
@@ -425,22 +424,13 @@ if ($isHtmxPost && in_array(
 $schedulingConfig = null;
 $schedulingFrequencies = [];
 $schedulingConfigNotes = [];
-$activePeopleForScheduler = [];
+$courseSchedulers = [];
 $schedulingTerms = [];
 if ($mainTab === 'scheduling') {
     $schedulingConfig = getCourseSchedulingConfig($db, $courseId);
     $schedulingFrequencies = listSchedulingFrequencies($db, true);
     $schedulingConfigNotes = listCourseSchedulingNotes($db, $courseId);
-
-    // Active people list for the who_schedules_idir picker (datalist).
-    // Kept small via Status='Active' filter; no JS needed for search.
-    $apStmt = $db->query("
-        SELECT IDIR, Name, preferred_name, last_name, Title
-        FROM people
-        WHERE Status = 'Active'
-        ORDER BY COALESCE(NULLIF(preferred_name,''), Name), last_name
-    ");
-    $activePeopleForScheduler = $apStmt->fetchAll();
+    $courseSchedulers = getCourseSchedulers($db, $courseId);
 
     // Scheduling terms to list in the sidebar:
     //  - any draft or open term (so admins can add tentative classes)
@@ -587,11 +577,48 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             $allTeamStmt->execute([$courseId]);
             $allTeamMembers = $allTeamStmt->fetchAll();
 
-            // Group by role, first entry per role is "current"
+            // Group by role for required-role warnings, then build a
+            // person-centric view so people with multiple roles appear once.
             $teamByRole = [];
             foreach ($allTeamMembers as $m) {
                 $teamByRole[$m['Role']][] = $m;
             }
+
+            // Build person-centric: for each IDIR, collect current roles
+            // (most recent entry per role) and historical entries.
+            $roleOrder = [];
+            try {
+                foreach ($db->query("SELECT name, sort_order FROM course_team_roles ORDER BY sort_order, name") as $r) {
+                    $roleOrder[$r['name']] = (int)$r['sort_order'];
+                }
+            } catch (PDOException $e) {
+                // Table may not exist yet
+            }
+
+            $personMap = [];
+            foreach ($allTeamMembers as $m) {
+                $idir = $m['IDIR'];
+                if (!isset($personMap[$idir])) {
+                    $personMap[$idir] = [
+                        'info' => $m,
+                        'roles' => [],
+                        'history' => [],
+                    ];
+                }
+                if (!isset($personMap[$idir]['roles'][$m['Role']])) {
+                    $personMap[$idir]['roles'][$m['Role']] = $m['Date'];
+                } else {
+                    $personMap[$idir]['history'][] = $m;
+                }
+            }
+
+            // Sort each person's roles by the predefined sort_order
+            foreach ($personMap as &$entry) {
+                uksort($entry['roles'], function ($a, $b) use ($roleOrder) {
+                    return ($roleOrder[$a] ?? 999) <=> ($roleOrder[$b] ?? 999);
+                });
+            }
+            unset($entry);
 
             // Load predefined roles for warnings and dropdown
             $predefinedRoles = [];
@@ -616,49 +643,46 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </div>
             <?php endif; ?>
 
-            <?php if (!empty($teamByRole)) : ?>
-                <?php foreach ($teamByRole as $role => $members) :
-                    $current = $members[0];
-                    $previous = array_slice($members, 1);
+            <?php if (!empty($personMap)) : ?>
+                <?php foreach ($personMap as $idir => $entry) :
+                    $person = $entry['info'];
+                    $roles = $entry['roles'];
+                    $history = $entry['history'];
                     ?>
                     <div class="mb-2 p-2 bg-body-secondary rounded">
-                        <div class="mb-1">
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
-                        </div>
                         <div class="d-flex align-items-center gap-2">
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
-                                <?php if (!empty($current['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($current['IDIR']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                                <?php if (!empty($person['profile_image'])) : ?>
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($idir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
                                 <?php else : ?>
-                                    <?= profilePlaceholder(displayName($current), 36) ?>
+                                    <?= profilePlaceholder(displayName($person), 36) ?>
                                 <?php endif; ?>
                             </a>
                             <div style="min-width: 0;">
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($current)) ?></a>
-                                <?php if ($current['Title']) : ?>
-                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($current['Title']) ?></div>
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($person)) ?></a>
+                                <?php if ($person['Title']) : ?>
+                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($person['Title']) ?></div>
                                 <?php endif; ?>
-                                <div class="text-body-secondary" style="font-size: 0.7rem;">Since <?= htmlspecialchars($current['Date']) ?></div>
+                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                    <?php foreach ($roles as $role => $date) : ?>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
+                                    <?php endforeach; ?>
+                                </div>
                             </div>
                         </div>
-                        <?php if (!empty($previous)) : ?>
+                        <?php if (!empty($history)) : ?>
                             <details class="mt-2">
-                                <summary class="text-body-secondary small" style="cursor: pointer;">Previous (<?= count($previous) ?>)</summary>
-                                <?php foreach ($previous as $prev) : ?>
+                                <summary class="text-body-secondary small" style="cursor: pointer;">History (<?= count($history) ?>)</summary>
+                                <?php foreach ($history as $prev) : ?>
                                     <div class="d-flex align-items-center justify-content-between mt-1 ms-2">
-                                        <div class="d-flex align-items-center gap-2 text-truncate">
-                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
-                                                <?= profilePlaceholder(displayName($prev), 24) ?>
-                                            </a>
-                                            <div class="small text-body-secondary text-truncate">
-                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
-                                                <span class="text-body-tertiary"><?= htmlspecialchars($prev['Date']) ?></span>
-                                            </div>
+                                        <div class="small text-body-secondary text-truncate">
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.65rem;"><?= htmlspecialchars($prev['Role']) ?></span>
+                                            <span class="text-body-tertiary"><?= htmlspecialchars($prev['Date']) ?></span>
                                         </div>
                                         <?php if (isAdmin()) : ?>
                                         <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="flex-shrink-0"
                                               hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
-                                              hx-confirm="Permanently delete <?= htmlspecialchars(displayName($prev)) ?> from this role's history?">
+                                              hx-confirm="Permanently delete <?= htmlspecialchars(displayName($prev)) ?> (<?= htmlspecialchars($prev['Role']) ?>) from history?">
                                             <?= csrfField() ?>
                                             <input type="hidden" name="action" value="delete_team_history">
                                             <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev['IDIR']) ?>">
@@ -1964,16 +1988,50 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </div>
                         <?php endif; ?>
 
-                        <?php
-                        $scWho = $schedulingConfig['person_idir'] ?? null;
-                        $scWhoName = '';
-                        if ($scWho) {
-                            $scWhoName = trim(($schedulingConfig['person_preferred_name'] ?? '') . ' ' . ($schedulingConfig['person_last_name'] ?? ''));
-                            if (!$scWhoName) {
-                                $scWhoName = $schedulingConfig['person_name'] ?? $scWho;
-                            }
-                        }
-                        ?>
+                        <?php if ($courseSchedulers) : ?>
+                            <div class="card border-info-subtle bg-info-subtle mb-3">
+                                <div class="card-body py-2 px-3">
+                                    <label class="form-label small fw-semibold mb-1 d-block">
+                                        <i class="bi bi-person-check me-1" aria-hidden="true"></i>Scheduler<?= count($courseSchedulers) > 1 ? 's' : '' ?>
+                                    </label>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <?php foreach ($courseSchedulers as $sc) :
+                                            $scName = trim(($sc['preferred_name'] ?? '') . ' ' . ($sc['last_name'] ?? ''));
+                                            if (!$scName) {
+                                                $scName = $sc['Name'] ?? $sc['IDIR'];
+                                            }
+                                            ?>
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($sc['IDIR']) ?>"
+                                               class="d-inline-flex align-items-center gap-1 text-decoration-none">
+                                                <?php if (!empty($sc['profile_image'])) : ?>
+                                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($sc['IDIR']) ?>"
+                                                         alt="" class="rounded-circle" width="24" height="24"
+                                                         style="object-fit: cover;">
+                                                <?php else : ?>
+                                                    <?= profilePlaceholder($scName, 24) ?>
+                                                <?php endif; ?>
+                                                <span class="fw-semibold small"><?= htmlspecialchars($scName) ?></span>
+                                                <?php if (!empty($sc['Title'])) : ?>
+                                                    <span class="small text-body-secondary">· <?= htmlspecialchars($sc['Title']) ?></span>
+                                                <?php endif; ?>
+                                            </a>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <div class="form-text small mt-1">
+                                        Assign or change via the Scheduler role in the Course Team sidebar.
+                                    </div>
+                                </div>
+                            </div>
+                        <?php else : ?>
+                            <div class="card border-warning-subtle bg-warning-subtle mb-3">
+                                <div class="card-body py-2 px-3 small">
+                                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                                    <strong>No scheduler assigned.</strong>
+                                    This course will default to the team's designated class scheduler.
+                                    Assign one via the Scheduler role in the Course Team sidebar.
+                                </div>
+                            </div>
+                        <?php endif; ?>
 
                         <?php if (isAdmin()) : ?>
                             <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
@@ -1983,45 +2041,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <div class="card-body">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="save_scheduling_config">
-
-                                    <div class="mb-3">
-                                        <label for="who_schedules_idir" class="form-label small mb-1">Who Schedules</label>
-                                        <input list="scheduler-people-list"
-                                               id="who_schedules_idir"
-                                               name="who_schedules_idir"
-                                               class="form-control form-control-sm"
-                                               value="<?= htmlspecialchars((string)$scWho) ?>"
-                                               placeholder="Type IDIR or pick from list...">
-                                        <datalist id="scheduler-people-list">
-                                            <?php foreach ($activePeopleForScheduler as $ap) :
-                                                $label = trim(($ap['preferred_name'] ?? '') . ' ' . ($ap['last_name'] ?? ''));
-                                                if (!$label) {
-                                                    $label = $ap['Name'] ?? '';
-                                                }
-                                                if ($ap['Title']) {
-                                                    $label .= ' — ' . $ap['Title'];
-                                                }
-                                                ?>
-                                                <option value="<?= htmlspecialchars($ap['IDIR']) ?>"><?= htmlspecialchars($label) ?></option>
-                                            <?php endforeach; ?>
-                                        </datalist>
-                                        <?php if ($scWho) : ?>
-                                            <div class="form-text small mt-1">
-                                                Currently:
-                                                <?php if (!empty($schedulingConfig['person_profile_image'])) : ?>
-                                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($scWho) ?>"
-                                                         alt="" class="rounded-circle ms-1 me-1" width="20" height="20"
-                                                         style="object-fit: cover;">
-                                                <?php else : ?>
-                                                    <?= profilePlaceholder($scWhoName ?: $scWho, 20) ?>
-                                                <?php endif; ?>
-                                                <strong><?= htmlspecialchars($scWhoName ?: $scWho) ?></strong>
-                                                <?php if (!empty($schedulingConfig['person_title'])) : ?>
-                                                    <span class="text-body-secondary">· <?= htmlspecialchars($schedulingConfig['person_title']) ?></span>
-                                                <?php endif; ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
 
                                     <div class="mb-3">
                                         <label for="frequency_id" class="form-label small mb-1">Frequency</label>
@@ -2090,25 +2109,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <div class="card bg-body-tertiary-subtle">
                                     <div class="card-body">
                                         <dl class="row mb-0">
-                                            <?php if ($scWho) : ?>
-                                                <dt class="col-sm-4">Who Schedules</dt>
-                                                <dd class="col-sm-8 d-flex align-items-center gap-2">
-                                                    <?php if (!empty($schedulingConfig['person_profile_image'])) : ?>
-                                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($scWho) ?>"
-                                                             alt="" class="rounded-circle" width="28" height="28"
-                                                             style="object-fit: cover;">
-                                                    <?php else : ?>
-                                                        <?= profilePlaceholder($scWhoName ?: $scWho, 28) ?>
-                                                    <?php endif; ?>
-                                                    <div>
-                                                        <div class="fw-semibold"><?= htmlspecialchars($scWhoName ?: $scWho) ?></div>
-                                                        <?php if (!empty($schedulingConfig['person_title'])) : ?>
-                                                            <div class="small text-body-secondary"><?= htmlspecialchars($schedulingConfig['person_title']) ?></div>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                </dd>
-                                            <?php endif; ?>
-
                                             <?php if (!empty($schedulingConfig['frequency_label'])) : ?>
                                                 <dt class="col-sm-4">Frequency</dt>
                                                 <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['frequency_label']) ?></dd>
