@@ -52,7 +52,7 @@ The application follows a traditional PHP architecture with direct database quer
 2. **Database Layer** (`includes/db_connection.php`): PDO connection to SQLite database
 3. **Authentication** (`includes/auth.php`): User authentication, RBAC (role-based access control), CSRF protection, and onboarding redirect
 4. **App Settings** (`includes/app_settings.php`): Encrypted key-value settings stored in `app_settings` table (libsodium)
-5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding, auditing, and team assignment
+5. **Demographic API Client** (`includes/demographic_client.php`): Queries PSA Analytics API for employee data during onboarding, auditing, team assignment, and LearningHUB partner contact pre-fill
 6. **Data Import** (`tools/import_csv_data.php`): Single entry point for importing all legacy data. Delegates to `clean_and_import.php` for encoding detection and character normalization.
 
 ### UI Pages
@@ -60,7 +60,7 @@ The application follows a traditional PHP architecture with direct database quer
 Individual PHP files in root directory. Key patterns:
 - **Dashboard** (`index.php`): Widget cards, search bar, leaderboards, upcoming classes
 - **Browse pages** (`courses.php`, `classes.php`, `people.php`, `venues.php`): Standard sidebar+filters layout with tables
-- **Detail pages** (`course.php`, `class.php`, `person.php`, `venue.php`): Sidebar + main content split
+- **Detail pages** (`course.php`, `class.php`, `person.php`, `venue.php`): Sidebar + main content split. `course.php` shows partner contacts instead of course team for non-CLB partners. `partner_view.php` shows courses grouped by platform.
 - **Edit pages** (`course_edit.php`, `class_edit.php`, `person_edit.php`): Admin forms
 - **Search** (`search.php`): Global FTS5 across courses, people, and classes
 - **Teams** (`teams.php`, `teams_admin.php`): Team hierarchy with directors featured, ED pulled out above teams
@@ -72,7 +72,7 @@ Individual PHP files in root directory. Key patterns:
 
 Standalone directories with own auth/header/footer:
 - `resource-review/`: Learning resource alignment reviews against BCPS learning principles (standalone sub-app at `/resource-review/`, own auth/header/footer)
-- `learninghub/`: Partner portal for LearningHUB course management
+- `learninghub/`: Partner portal for LearningHUB course management. Production-matching template (`style.css`, gov-blue header/footer). Partner dashboard with course CRUD, access request workflow (async demographic API pre-fill via `lookup-contact.php`/`lookup-person.php`, htmx progressive enhancement with no-JS meta-refresh fallback). Contact requests stored in `storage/partner_contact_requests.json`, surfaced on partners admin Requests tab.
 - `course-changes/`: Course change request workflow (categories, comments, files, timeline)
 - `emails/`: Email template management and send log viewer
 - `newsletters/`: Newsletter/campaign management (separate SQLite: `newsletters.db`). Includes scheduled campaigns, subscriber audit, and re-confirmation state machine.
@@ -192,7 +192,7 @@ People assigned to teams via `people.Role` → `teams.id`. The `teams.level3_bra
 
 Templated emails sent via CHES (Common Hosted Email Service). Key functions: `triggerEmailEvent()` for inline sends, `queueEmail()` for async delivery with retry.
 
-- **Templates**: 21 seeded in `schema.sql`, editable via `/emails/`. Events: `partner.*`, `account.*`, `course.requested.*`, `course.change.*`
+- **Templates**: 30 seeded in `schema.sql`, editable via `/emails/`. Events: `partner.requested`, `partner.approved`, `partner.course_submitted`, `partner.course_approved`, `partner.contact_requested`, `partner.contact_approved`, `account.*`, `course.requested.*`, `course.change.*`, `scheduling.*`
 - **Queue**: `tools/process_email_queue.php` processes pending emails, retries up to 3 times, respects CHES rate limits (30/min)
 - **Config**: CHES credentials encrypted in `app_settings`, configured via `settings/ches-email.php`
 
