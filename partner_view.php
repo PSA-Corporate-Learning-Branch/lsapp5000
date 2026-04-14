@@ -268,7 +268,7 @@ include 'includes/header.php';
                                     <tr>
                                         <th scope="col">Course</th>
                                         <th scope="col">Delivery</th>
-                                        <th scope="col"></th>
+                                        <th scope="col"><span class="visually-hidden">LearningHUB link</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
