@@ -569,6 +569,64 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if ($isHtmxPost && $htmxSwapTarget === 'team') {
                 ob_end_clean();
             } ?>
+            <?php
+            $isExternalPartner = $course['partner_name'] && $course['partner_name'] !== 'PSA Corporate Learning Branch';
+            if ($isExternalPartner) :
+                // Show partner contacts instead of course team
+                $partnerContactStmt = $db->prepare("
+                    SELECT pc.*, p.profile_image, p.IDIR as people_idir, p.Title as people_title
+                    FROM partner_contacts pc
+                    LEFT JOIN people p ON LOWER(pc.idir) = LOWER(p.IDIR)
+                    WHERE pc.partner_id = ?
+                    ORDER BY pc.name
+                ");
+                $partnerContactStmt->execute([(int)$course['LearningHubPartner']]);
+                $partnerContacts = $partnerContactStmt->fetchAll();
+            ?>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partner Contacts</h2>
+            <p class="text-body-secondary small mb-2">This course is managed by <?= htmlspecialchars($course['partner_name']) ?>, not directly by the Corporate Learning Branch.</p>
+            <?php if (!empty($partnerContacts)) : ?>
+                <?php foreach ($partnerContacts as $contact) :
+                    $contactName = $contact['name'];
+                    $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
+                    $hasPersonLink = !empty($contact['people_idir']);
+                    $contactIdir = $contact['idir'] ?? '';
+                ?>
+                <div class="mb-2 p-2 bg-body-secondary rounded">
+                    <div class="d-flex align-items-center gap-2">
+                        <?php if ($hasPersonLink) : ?>
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($contactIdir) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                        <?php else : ?>
+                        <span class="flex-shrink-0">
+                        <?php endif; ?>
+                            <?php if (!empty($contact['profile_image'])) : ?>
+                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contactIdir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                            <?php else : ?>
+                                <?= profilePlaceholder($contactName, 36) ?>
+                            <?php endif; ?>
+                        <?php if ($hasPersonLink) : ?>
+                        </a>
+                        <?php else : ?>
+                        </span>
+                        <?php endif; ?>
+                        <div style="min-width: 0;">
+                            <?php if ($hasPersonLink) : ?>
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($contactIdir) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></a>
+                            <?php else : ?>
+                                <span class="fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></span>
+                            <?php endif; ?>
+                            <?php if ($contactTitle) : ?>
+                                <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($contactTitle) ?></div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            <?php else : ?>
+                <p class="text-body-secondary small">No contacts listed for this partner.</p>
+            <?php endif; ?>
+
+            <?php else : ?>
             <div id="course-team-section">
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team</h2>
             <?php if ($noteMessage && $htmxSwapTarget === 'team') : ?>
@@ -744,6 +802,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if ($isHtmxPost && $htmxSwapTarget === 'team') {
                 exit;
             } ?>
+            <?php endif; /* isExternalPartner */ ?>
 
 
             <?php if (!empty($course['repository_url'])) : ?>

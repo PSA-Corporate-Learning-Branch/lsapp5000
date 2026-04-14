@@ -509,7 +509,7 @@ include 'includes/header.php';
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table table-hover mb-0 align-middle">
+                            <table class="table table-hover table-striped mb-0 align-middle">
                                 <thead class="table-dark-subtle">
                                     <tr>
                                         <th scope="col">

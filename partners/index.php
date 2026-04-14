@@ -60,6 +60,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $stmt = $db->prepare("INSERT INTO partners (name, slug, description, link, employee_facing_contact, status) VALUES (?, ?, ?, ?, ?, ?)");
             $stmt->execute([$name, $slug, $description, $link, $employeeContact, $status]);
             $newId = $db->lastInsertId();
+
+            // Insert initial contact if provided
+            $contactName = sanitizeText($_POST['contact_name'] ?? '');
+            if ($contactName) {
+                $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, added_at) VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'))");
+                $contactStmt->execute([
+                    $newId,
+                    $contactName,
+                    trim($_POST['contact_email'] ?? ''),
+                    sanitizeText($_POST['contact_title'] ?? ''),
+                    trim($_POST['contact_idir'] ?? ''),
+                ]);
+            }
+
             header("Location: {$base}/partners/?edit=$newId&created=1");
             exit;
         }
@@ -438,6 +452,22 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
+            <?php if ($editPartner || $createMode || $viewRequest) : ?>
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb small mb-0">
+                    <li class="breadcrumb-item"><a href="<?= $base ?>/partners/">Partners</a></li>
+                    <?php if ($viewRequest) : ?>
+                        <li class="breadcrumb-item active"><?= htmlspecialchars($viewRequest['name']) ?></li>
+                    <?php elseif ($createMode) : ?>
+                        <li class="breadcrumb-item active">New Partner</li>
+                    <?php elseif ($editPartner) : ?>
+                        <li class="breadcrumb-item"><a href="<?= $base ?>/partner_view.php?id=<?= $editPartner['id'] ?>"><?= htmlspecialchars($editPartner['name']) ?></a></li>
+                        <li class="breadcrumb-item active">Edit</li>
+                    <?php endif; ?>
+                </ol>
+            </nav>
+            <?php endif; ?>
+
             <?php if ($isAdmin && !$editPartner && !$createMode && !$viewRequest) : ?>
             <!-- Tabs -->
             <ul class="nav nav-tabs mb-4">
@@ -572,6 +602,11 @@ include __DIR__ . '/../includes/header.php';
             <!-- CREATE: New partner form                                      -->
             <!-- ============================================================ -->
             <?php elseif ($createMode) : ?>
+            <div class="alert alert-warning" role="alert">
+                <h3 class="h6 alert-heading"><i class="bi bi-exclamation-triangle-fill me-1"></i> Consider using the partner request form instead</h3>
+                <p class="mb-2">It is strongly recommended that the partner themselves fill out the <a href="https://gww.bcpublicservice.gov.bc.ca/learninghub/partners/new-partner-form.php" class="alert-link" target="_blank" rel="noopener">New Learning Partner request form</a>. This captures their information directly and triggers the appropriate notification emails.</p>
+                <p class="mb-0 small">Only use the form below if you need to create a partner record manually on their behalf.</p>
+            </div>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0">Add New Partner</h2>
@@ -602,7 +637,7 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label for="link" class="form-label">LearningHUB Link</label>
+                                <label for="link" class="form-label">Partner Website</label>
                                 <input type="url" class="form-control" id="link" name="link" placeholder="https://...">
                             </div>
                             <div class="col-md-6 mb-3">
@@ -614,6 +649,29 @@ include __DIR__ . '/../includes/header.php';
                         <div class="mb-3">
                             <label for="description" class="form-label">Description</label>
                             <textarea class="form-control" id="description" name="description" rows="4"></textarea>
+                        </div>
+
+                        <hr>
+                        <h3 class="h6 mb-3">Primary Contact <small class="text-body-secondary fw-normal">(optional)</small></h3>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="contact_name" class="form-label">Contact Name</label>
+                                <input type="text" class="form-control" id="contact_name" name="contact_name">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="contact_email" class="form-label">Contact Email</label>
+                                <input type="email" class="form-control" id="contact_email" name="contact_email">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="contact_idir" class="form-label">IDIR</label>
+                                <input type="text" class="form-control" id="contact_idir" name="contact_idir">
+                            </div>
+                            <div class="col-md-8 mb-3">
+                                <label for="contact_title" class="form-label">Title</label>
+                                <input type="text" class="form-control" id="contact_title" name="contact_title">
+                            </div>
                         </div>
 
                         <button type="submit" class="btn btn-primary">Create Partner</button>
@@ -628,7 +686,10 @@ include __DIR__ . '/../includes/header.php';
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0">Edit: <?= htmlspecialchars($editPartner['name']) ?></h2>
-                    <a href="<?= $base ?>/partners/" class="btn btn-sm btn-secondary">Back</a>
+                    <div class="d-flex gap-2">
+                        <a href="<?= $base ?>/partner_view.php?id=<?= $editPartner['id'] ?>" class="btn btn-sm btn-outline-primary">View</a>
+                        <a href="<?= $base ?>/partners/" class="btn btn-sm btn-secondary">Back</a>
+                    </div>
                 </div>
                 <div class="card-body">
                     <form method="post">
@@ -660,7 +721,7 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label for="edit_link" class="form-label">LearningHUB Link</label>
+                                <label for="edit_link" class="form-label">Partner Website</label>
                                 <input type="url" class="form-control" id="edit_link" name="link"
                                        value="<?= htmlspecialchars($editPartner['link'] ?? '') ?>">
                             </div>

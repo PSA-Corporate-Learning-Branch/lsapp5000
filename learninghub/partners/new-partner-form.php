@@ -98,10 +98,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Pre-fill contact info for current user (unless POST data exists)
+$contactPrefill = null;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $currentUser) {
+    require_once __DIR__ . '/../../includes/db_connection.php';
+
+    // Fast: check partner_contacts
+    $prefillStmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE LOWER(idir) = LOWER(?) LIMIT 1");
+    $prefillStmt->execute([$currentUser]);
+    $existing = $prefillStmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($existing) {
+        $contactPrefill = [
+            'name' => $existing['name'] ?? '',
+            'email' => $existing['email'] ?? '',
+            'idir' => $currentUser,
+            'title' => $existing['title'] ?? '',
+        ];
+    } else {
+        // Fast: check people table
+        $pStmt = $db->prepare("SELECT Name, preferred_name, last_name, Email, Title FROM people WHERE LOWER(IDIR) = LOWER(?) LIMIT 1");
+        $pStmt->execute([$currentUser]);
+        $person = $pStmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($person) {
+            $contactPrefill = [
+                'name' => displayName($person),
+                'email' => $person['Email'] ?? '',
+                'idir' => $currentUser,
+                'title' => $person['Title'] ?? '',
+            ];
+        } else {
+            // Check session for cached API lookup
+            if (!empty($_SESSION['hub_person_prefill']['name'])) {
+                $contactPrefill = $_SESSION['hub_person_prefill'];
+                unset($_SESSION['hub_person_prefill']);
+            }
+        }
+    }
+}
+
 $page_title = 'New Learning Partner Request';
 include __DIR__ . '/../includes/header.php';
 ?>
 
+<div class="d-flex p-4 p-md-5 align-items-center bg-gov-green bg-gradient" style="height: 12vh; min-height: 100px;">
+    <div class="container-lg py-4 py-md-5">
+        <h1 class="text-white">New Learning Partner</h1>
+    </div>
+</div>
 <div class="container py-5">
     <?php if ($message && $messageType === 'success') : ?>
     <div class="row justify-content-center">
@@ -175,30 +220,68 @@ include __DIR__ . '/../includes/header.php';
                         <h2 class="h5 mb-3">Primary Contact</h2>
                         <p class="text-body-secondary small">For internal use only. This contact will be able to manage courses for this partner.</p>
 
+                        <?php
+                        // Determine which values to show: POST data overrides everything
+                        $hasPost = ($_SERVER['REQUEST_METHOD'] === 'POST');
+                        $needsLookup = (!$hasPost && !$contactPrefill && $currentUser);
+                        $pf = $hasPost
+                            ? ['name' => $_POST['contact_name'] ?? '', 'email' => $_POST['contact_email'] ?? '', 'idir' => $_POST['contact_idir'] ?? '', 'title' => $_POST['contact_title'] ?? '']
+                            : ($contactPrefill ?? ['name' => '', 'email' => '', 'idir' => $currentUser ?? '', 'title' => '']);
+                        ?>
+
+                        <div id="contact-fields"
+                             <?php if ($needsLookup) : ?>
+                             hx-get="<?= $hubBase ?>/partners/lookup-person.php?idir=<?= urlencode($currentUser) ?>"
+                             hx-trigger="load"
+                             hx-swap="innerHTML"
+                             <?php endif; ?>>
+
+                        <?php if ($needsLookup) : ?>
+                            <?php $lookupUrl = $hubBase . '/partners/lookup-person.php?idir=' . urlencode($currentUser) . '&redirect=' . urlencode($hubBase . '/partners/new-partner-form.php'); ?>
+                            <meta http-equiv="refresh" content="3;url=<?= htmlspecialchars($lookupUrl) ?>">
+                            <div class="d-flex align-items-center gap-3 py-3">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <span class="text-body-secondary">Looking up your information&hellip;</span>
+                            </div>
+                            <noscript>
+                                <p class="text-body-secondary small">You will be redirected automatically. If not, <a href="<?= htmlspecialchars($lookupUrl) ?>">click here</a>.</p>
+                            </noscript>
+                        <?php else : ?>
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
                                 <label for="contact_name" class="form-label">Name <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="contact_name" name="contact_name" required
-                                       value="<?= htmlspecialchars($_POST['contact_name'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($pf['name']) ?>">
                             </div>
                             <div class="col-md-6">
                                 <label for="contact_email" class="form-label">Email <span class="text-danger">*</span></label>
                                 <input type="email" class="form-control" id="contact_email" name="contact_email" required
-                                       value="<?= htmlspecialchars($_POST['contact_email'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($pf['email']) ?>">
                             </div>
                         </div>
                         <div class="row g-3 mb-4">
                             <div class="col-md-6">
                                 <label for="contact_idir" class="form-label">IDIR</label>
                                 <input type="text" class="form-control" id="contact_idir" name="contact_idir"
-                                       value="<?= htmlspecialchars($_POST['contact_idir'] ?? ($currentUser ?? '')) ?>">
+                                       value="<?= htmlspecialchars($pf['idir']) ?>"
+                                       hx-get="<?= $hubBase ?>/partners/lookup-person.php"
+                                       hx-target="#contact-fields"
+                                       hx-swap="innerHTML"
+                                       hx-trigger="change"
+                                       autocomplete="off">
+                                <div class="form-text">Change the IDIR to look up a different person.</div>
                             </div>
                             <div class="col-md-6">
                                 <label for="contact_title" class="form-label">Title</label>
                                 <input type="text" class="form-control" id="contact_title" name="contact_title"
-                                       value="<?= htmlspecialchars($_POST['contact_title'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($pf['title']) ?>">
                             </div>
                         </div>
+                        <?php endif; ?>
+
+                        </div><!-- /#contact-fields -->
 
                         <button type="submit" class="btn btn-primary">Request Partnership</button>
                     </form>
