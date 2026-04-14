@@ -110,7 +110,7 @@ include __DIR__ . '/../includes/header.php';
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="<?= $editRow ? 'update' : 'create' ?>">
                         <?php if ($editRow) : ?>
-                            <input type="hidden" name="id" value="<?= (int)$editRow['id'] ?>">
+                            <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$editRow['id']) ?>">
                         <?php endif; ?>
                         <div class="row g-2">
                             <div class="col-md-3">

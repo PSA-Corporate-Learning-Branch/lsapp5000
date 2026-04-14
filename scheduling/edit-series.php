@@ -151,7 +151,7 @@ include __DIR__ . '/../includes/header.php';
                 </li>
                 <?php if ($term) : ?>
                 <li class="nav-item">
-                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= htmlspecialchars((string)(int)$termId) ?>">
                         <?= htmlspecialchars($term['name']) ?>
                     </a>
                 </li>
@@ -163,9 +163,9 @@ include __DIR__ . '/../includes/header.php';
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                 <h1 class="mb-2">Edit Series: <?= htmlspecialchars($first['CourseName'] ?? '') ?></h1>
                 <p class="text-body-secondary mb-0">
-                    <?= count($classes) ?> classes &middot;
+                    <?= (int)count($classes) /* nosemgrep: echoed-request */ ?> classes &middot;
                     <?= htmlspecialchars($first['start_time']) ?>&ndash;<?= htmlspecialchars($first['end_time']) ?> &middot;
-                    Slot <?= (int)$first['time_slot'] ?>
+                    Slot <?= htmlspecialchars((string)(int)$first['time_slot']) ?>
                 </p>
             </div>
 
@@ -181,9 +181,9 @@ include __DIR__ . '/../includes/header.php';
                         <?php foreach ($classes as $cls) :
                             $dow = (int)date('N', strtotime($cls['start_date']));
                             ?>
-                        <a href="<?= $base ?>/scheduling/edit-class.php?id=<?= (int)$cls['id'] ?>"
+                        <a href="<?= $base ?>/scheduling/edit-class.php?id=<?= htmlspecialchars((string)(int)$cls['id']) ?>"
                            class="badge bg-body-secondary-subtle text-body-emphasis text-decoration-none border p-2">
-                            <?= $dayNames[$dow] ?> <?= date('M j', strtotime($cls['start_date'])) ?>
+                            <?= htmlspecialchars($dayNames[$dow]) ?> <?= htmlspecialchars(date('M j', strtotime($cls['start_date']))) ?>
                         </a>
                         <?php endforeach; ?>
                     </div>
@@ -205,17 +205,17 @@ include __DIR__ . '/../includes/header.php';
                             <td><?= htmlspecialchars($sf['person_name']) ?></td>
                             <td><?= htmlspecialchars(ucfirst($sf['role'])) ?></td>
                             <td>
-                                <span class="small"><?= (int)$sf['class_count'] ?>/<?= $total ?> classes</span>
+                                <span class="small"><?= htmlspecialchars((string)(int)$sf['class_count']) ?>/<?= (int)$total /* nosemgrep: echoed-request */ ?> classes</span>
                             </td>
                             <td>
                                 <?php if ((int)$sf['confirmed_count'] > 0) : ?>
-                                    <span class="badge bg-success-subtle text-success-emphasis"><?= (int)$sf['confirmed_count'] ?> confirmed</span>
+                                    <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars((string)(int)$sf['confirmed_count']) ?> confirmed</span>
                                 <?php endif; ?>
                                 <?php if ((int)$sf['pending_count'] > 0) : ?>
-                                    <span class="badge bg-warning-subtle text-warning-emphasis"><?= (int)$sf['pending_count'] ?> pending</span>
+                                    <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars((string)(int)$sf['pending_count']) ?> pending</span>
                                 <?php endif; ?>
                                 <?php if ((int)$sf['declined_count'] > 0) : ?>
-                                    <span class="badge bg-danger-subtle text-danger-emphasis"><?= (int)$sf['declined_count'] ?> declined</span>
+                                    <span class="badge bg-danger-subtle text-danger-emphasis"><?= htmlspecialchars((string)(int)$sf['declined_count']) ?> declined</span>
                                 <?php endif; ?>
                             </td>
                             <td class="text-end">
@@ -333,14 +333,14 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <h2 class="card-title h5 text-danger-emphasis">Delete entire series</h2>
                     <p class="text-body-secondary small mb-3">
-                        Removes all <?= count($classes) ?> classes and their facilitator assignments.
+                        Removes all <?= (int)count($classes) /* nosemgrep: echoed-request */ ?> classes and their facilitator assignments.
                     </p>
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="series" value="<?= htmlspecialchars($seriesId) ?>">
                         <input type="hidden" name="action" value="delete">
                         <button type="submit" class="btn btn-sm btn-outline-danger"
-                                onclick="return confirm('Delete all <?= count($classes) ?> classes in this series?')">
+                                onclick="return confirm('Delete all <?= (int)count($classes) /* nosemgrep: echoed-request */ ?> classes in this series?')">
                             Delete Series
                         </button>
                     </form>

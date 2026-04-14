@@ -301,7 +301,7 @@ include __DIR__ . '/../includes/header.php';
                     <form method="post" action="<?= $base ?>/timeoff/admin.php">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="update_leave_type">
-                        <input type="hidden" name="id" value="<?= (int) $editType['id'] ?>">
+                        <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int) $editType['id']) ?>">
                         <div class="row g-3">
                             <div class="col-md-2">
                                 <label for="code" class="form-label">Code</label>
@@ -321,7 +321,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="col-md-2">
                                 <label for="display_order" class="form-label">Order</label>
                                 <input type="number" name="display_order" id="display_order" class="form-control"
-                                    value="<?= (int) $editType['display_order'] ?>">
+                                    value="<?= htmlspecialchars((string)(int) $editType['display_order']) ?>">
                             </div>
                             <div class="col-md-3 d-flex flex-column justify-content-end gap-2">
                                 <div class="form-check">

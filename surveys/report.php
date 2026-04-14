@@ -111,7 +111,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="card-body">
                     <form method="get">
-                        <input type="hidden" name="id" value="<?= $id ?>">
+                        <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$id) ?>">
 
                         <?php if (!empty($classCodes)) : ?>
                         <div class="mb-3">
@@ -139,7 +139,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
 
                         <button type="submit" class="btn btn-primary btn-sm w-100 mb-2">Apply</button>
-                        <a href="<?= $base ?>/surveys/report.php?id=<?= $id ?>" class="btn btn-outline-secondary btn-sm w-100">Clear</a>
+                        <a href="<?= $base ?>/surveys/report.php?id=<?= htmlspecialchars((string)(int)$id) ?>" class="btn btn-outline-secondary btn-sm w-100">Clear</a>
                     </form>
                 </div>
             </div>
@@ -147,7 +147,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php if (!empty($responses)) : ?>
             <form method="post" action="<?= $base ?>/surveys/export-csv.php">
                 <?= csrfField() ?>
-                <input type="hidden" name="id" value="<?= $id ?>">
+                <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$id) ?>">
                 <input type="hidden" name="class" value="<?= htmlspecialchars($classCode) ?>">
                 <input type="hidden" name="start" value="<?= htmlspecialchars($startDate) ?>">
                 <input type="hidden" name="end" value="<?= htmlspecialchars($endDate) ?>">

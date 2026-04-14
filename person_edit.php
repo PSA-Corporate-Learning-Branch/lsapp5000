@@ -188,7 +188,7 @@ $base = APP_BASE_PATH;
                             <div class="row g-3">
                                 <div class="col-auto">
                                     <?php if (!empty($person['profile_image'])) : ?>
-                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($idir) ?>"
+                                        <img src="<?= $base ?>/profile-image.php?id=<?= htmlspecialchars(urlencode($idir)) ?>"
                                              alt="Current profile photo" class="rounded-circle"
                                              width="80" height="80" style="object-fit: cover;"
                                              id="currentPhoto">

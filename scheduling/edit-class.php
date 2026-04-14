@@ -151,7 +151,7 @@ include __DIR__ . '/../includes/header.php';
                     <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= htmlspecialchars((string)(int)$termId) ?>">
                         <?= htmlspecialchars($cls['term_name']) ?>
                     </a>
                 </li>
@@ -162,7 +162,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                 <h1 class="mb-2"><?= htmlspecialchars($cls['CourseName']) ?></h1>
                 <p class="text-body-secondary mb-0">
-                    <?= date('l, M j, Y', strtotime($cls['start_date'])) ?> &middot;
+                    <?= htmlspecialchars(date('l, M j, Y', strtotime($cls['start_date']))) ?> &middot;
                     <?= htmlspecialchars($cls['start_time']) ?>&ndash;<?= htmlspecialchars($cls['end_time']) ?>
                     <?php if ($cls['course_delivery_method']) : ?>
                         &middot; <?= htmlspecialchars($cls['course_delivery_method']) ?>
@@ -364,7 +364,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="col-md-2">
                                 <label for="time_slot" class="form-label">Slot</label>
                                 <input type="number" class="form-control" id="time_slot" name="time_slot"
-                                       value="<?= (int)$cls['time_slot'] ?>" min="1" max="9">
+                                       value="<?= htmlspecialchars((string)(int)$cls['time_slot']) ?>" min="1" max="9">
                             </div>
                             <div class="col-md-4 d-flex align-items-end pb-2">
                                 <div class="form-check">
@@ -399,7 +399,7 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Save Changes</button>
-                            <a href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>"
+                            <a href="<?= $base ?>/scheduling/term.php?id=<?= htmlspecialchars((string)(int)$termId) ?>"
                                class="btn btn-outline-secondary">Back to Schedule</a>
                         </div>
                     </form>

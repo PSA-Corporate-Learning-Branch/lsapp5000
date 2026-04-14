@@ -76,7 +76,7 @@ if ($isRootFolder) {
         echo '<div class="container py-5 text-center">';
         echo '<h1>Folder Not Found</h1>';
         echo '<p class="text-body-secondary">No files found for folder <code>' . htmlspecialchars($path) . '</code>.</p>';
-        echo '<a href="' . $base . '/content-inventory/' . ($source !== '' ? '?source=' . urlencode($source) : '') . '" class="btn btn-primary">Back to Inventory</a>';
+        echo '<a href="' . $base . '/content-inventory/' . ($source !== '' ? '?source=' . htmlspecialchars(urlencode($source)) : '') . '" class="btn btn-primary">Back to Inventory</a>';
         echo '</div>';
         include __DIR__ . '/../includes/footer.php';
         exit;
@@ -213,7 +213,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php foreach ($extensions as $ext) : ?>
                 <li class="d-flex justify-content-between mb-1">
                     <span>
-                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&extension=<?= urlencode($ext['extension']) ?><?= $sourceQsAmp ?>" class="text-decoration-none">
+                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&amp;extension=<?= urlencode($ext['extension']) ?><?= htmlspecialchars($sourceQsAmp) ?>" class="text-decoration-none">
                             <code><?= htmlspecialchars($ext['extension'] ?: '(none)') ?></code>
                         </a>
                         <span class="text-body-secondary">(<?= $ext['file_count'] ?>)</span>
@@ -239,7 +239,7 @@ include __DIR__ . '/../includes/header.php';
                     <div>
                         <nav aria-label="Breadcrumb">
                             <ol class="breadcrumb mb-1">
-                                <li class="breadcrumb-item"><a href="<?= $base ?>/content-inventory/<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>">Inventory</a></li>
+                                <li class="breadcrumb-item"><a href="<?= $base ?>/content-inventory/<?= $source !== '' ? '?source=' . htmlspecialchars(urlencode($source)) : '' ?>">Inventory</a></li>
                                 <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($path) ?></li>
                             </ol>
                         </nav>
@@ -301,7 +301,7 @@ include __DIR__ . '/../includes/header.php';
                                     ?>
                                 <tr>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&dir=<?= htmlspecialchars(urlencode($dirPrefixBS . $sub['subfolder'])) ?><?= $sourceQsAmp ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&amp;dir=<?= htmlspecialchars(urlencode($dirPrefixBS . $sub['subfolder'])) ?><?= htmlspecialchars($sourceQsAmp) ?>" class="text-decoration-none">
                                             <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($sub['subfolder']) ?>
                                         </a>
                                     </td>
@@ -391,7 +391,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Link to full file list -->
             <div class="mt-3 text-center">
-                <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?><?= $sourceQsAmp ?>" class="btn btn-outline-primary">
+                <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?><?= htmlspecialchars($sourceQsAmp) ?>" class="btn btn-outline-primary">
                     <i class="bi bi-list me-1" aria-hidden="true"></i> View all <?= number_format($totals['files']) ?> files in <?= htmlspecialchars($path) ?>
                 </a>
             </div>

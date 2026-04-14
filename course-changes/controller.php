@@ -387,6 +387,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } catch (InvalidArgumentException $e) {
                 $db->rollBack();
                 $_SESSION['error'] = $e->getMessage();
+                // nosemgrep: php.lang.security.injection.tainted-sql-string.tainted-sql-string
                 header('Location: create.php?courseid=' . urlencode($courseid));
                 exit;
             } catch (Exception $e) {

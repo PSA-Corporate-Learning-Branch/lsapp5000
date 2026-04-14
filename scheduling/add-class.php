@@ -199,7 +199,7 @@ include __DIR__ . '/../includes/header.php';
                     <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= htmlspecialchars((string)(int)$termId) ?>">
                         <?= htmlspecialchars($term['name']) ?>
                     </a>
                 </li>
@@ -223,14 +223,14 @@ include __DIR__ . '/../includes/header.php';
             <div class="card bg-body-tertiary-subtle mb-3">
                 <div class="card-body py-3">
                     <h2 class="h5 mb-2">
-                        <?= $prefillDate ? date('l, M j, Y', strtotime($prefillDate)) : 'No date selected' ?>
+                        <?= $prefillDate ? htmlspecialchars(date('l, M j, Y', strtotime($prefillDate))) : 'No date selected' ?>
                     </h2>
                     <div class="d-flex gap-2">
                         <?php for ($s = 1; $s <= $maxSlots; $s++) :
                             $occupied = $dayClasses[$s] ?? null;
                             $isCurrent = ($s === $prefillSlot);
                             ?>
-                        <a href="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>&date=<?= htmlspecialchars($prefillDate) ?>&slot=<?= $s ?>"
+                        <a href="<?= $base ?>/scheduling/add-class.php?term_id=<?= htmlspecialchars((string)(int)$termId) ?>&amp;date=<?= htmlspecialchars($prefillDate) ?>&amp;slot=<?= (int)$s ?>"
                            class="border rounded p-2 text-center text-decoration-none flex-fill <?php
                             if ($isCurrent) {
                                 echo 'bg-primary-subtle border-primary text-primary-emphasis fw-semibold';
@@ -262,12 +262,12 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <form method="post">
                         <?= csrfField() ?>
-                        <input type="hidden" name="term_id" value="<?= $termId ?>">
+                        <input type="hidden" name="term_id" value="<?= htmlspecialchars((string)(int)$termId) ?>">
                         <input type="hidden" name="entry_mode" value="<?= htmlspecialchars($entryMode) ?>">
 
                         <?php if ($entryMode === 'slot') : ?>
                             <input type="hidden" name="start_date" value="<?= htmlspecialchars($prefillDate) ?>">
-                            <input type="hidden" name="time_slot" value="<?= $prefillSlot ?>">
+                            <input type="hidden" name="time_slot" value="<?= htmlspecialchars((string)(int)$prefillSlot) ?>">
                         <?php else : ?>
                             <div class="row mb-3">
                                 <div class="col-md-4">
@@ -295,7 +295,7 @@ include __DIR__ . '/../includes/header.php';
                         <div class="mb-3">
                             <label for="CourseID" class="form-label">Course</label>
                             <select class="form-select" id="CourseID" name="course" required
-                                    hx-get="<?= $base ?>/scheduling/add-class.php?term_id=<?= $termId ?>"
+                                    hx-get="<?= $base ?>/scheduling/add-class.php?term_id=<?= htmlspecialchars((string)(int)$termId) ?>"
                                     hx-target="#course-defaults"
                                     hx-swap="outerHTML"
                                     hx-trigger="change">
@@ -395,7 +395,7 @@ include __DIR__ . '/../includes/header.php';
                             <button type="submit" name="action" value="save" class="btn btn-primary">
                                 Add Class
                             </button>
-                            <a href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>"
+                            <a href="<?= $base ?>/scheduling/term.php?id=<?= htmlspecialchars((string)(int)$termId) ?>"
                                class="btn btn-outline-secondary">Cancel</a>
                         </div>
                     </form>

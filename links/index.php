@@ -38,7 +38,7 @@ if ($selectedCategory) {
         $categoryIds[] = $child['id'];
     }
     $placeholders = implode(',', array_fill(0, count($categoryIds), '?'));
-    $stmt = $db->prepare("SELECT l.*, lc.name as category_name FROM links l JOIN link_categories lc ON l.category_id = lc.id WHERE l.category_id IN ($placeholders) ORDER BY l.sort_order, l.title");
+    $stmt = $db->prepare("SELECT l.*, lc.name as category_name FROM links l JOIN link_categories lc ON l.category_id = lc.id WHERE l.category_id IN ($placeholders) ORDER BY l.sort_order, l.title"); // nosemgrep: php.lang.security.injection.tainted-sql-string.tainted-sql-string
     $stmt->execute($categoryIds);
     $categoryLinks = $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -98,8 +98,8 @@ include __DIR__ . '/../includes/header.php';
                                     <form method="post" action="<?= $base ?>/links/controller.php" class="d-inline">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="move_category_up">
-                                        <input type="hidden" name="id" value="<?= $cat['id'] ?>">
-                                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $selectedId ?>">
+                                        <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$cat['id']) ?>">
+                                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                         <button type="submit" class="btn btn-sm btn-link p-0 <?= $isSelected ? 'text-white' : 'text-body-secondary' ?>" aria-label="Move up"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
                                     </form>
                                     <?php endif; ?>
@@ -107,13 +107,13 @@ include __DIR__ . '/../includes/header.php';
                                     <form method="post" action="<?= $base ?>/links/controller.php" class="d-inline">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="move_category_down">
-                                        <input type="hidden" name="id" value="<?= $cat['id'] ?>">
-                                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $selectedId ?>">
+                                        <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$cat['id']) ?>">
+                                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                         <button type="submit" class="btn btn-sm btn-link p-0 <?= $isSelected ? 'text-white' : 'text-body-secondary' ?>" aria-label="Move down"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                                     </form>
                                     <?php endif; ?>
                                 </div>
-                                <a href="<?= $base ?>/links/?category=<?= $cat['id'] ?>" class="flex-grow-1 text-decoration-none <?= $isSelected ? 'text-white' : '' ?> py-2"><?= htmlspecialchars($cat['name']) ?></a>
+                                <a href="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$cat['id']) ?>" class="flex-grow-1 text-decoration-none <?= $isSelected ? 'text-white' : '' ?> py-2"><?= htmlspecialchars($cat['name']) ?></a>
                                 <span class="badge <?= $isSelected ? 'text-bg-light' : 'bg-secondary-subtle text-secondary-emphasis' ?> rounded-pill me-2"><?= $count ?></span>
                             </div>
                                 <?php foreach ($children as $childIdx => $child) :
@@ -128,8 +128,8 @@ include __DIR__ . '/../includes/header.php';
                                     <form method="post" action="<?= $base ?>/links/controller.php" class="d-inline">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="move_category_up">
-                                        <input type="hidden" name="id" value="<?= $child['id'] ?>">
-                                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $selectedId ?>">
+                                        <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$child['id']) ?>">
+                                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                         <button type="submit" class="btn btn-sm btn-link p-0 <?= $isChildSelected ? 'text-white' : 'text-body-secondary' ?>" aria-label="Move up"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
                                     </form>
                                     <?php endif; ?>
@@ -137,13 +137,13 @@ include __DIR__ . '/../includes/header.php';
                                     <form method="post" action="<?= $base ?>/links/controller.php" class="d-inline">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="move_category_down">
-                                        <input type="hidden" name="id" value="<?= $child['id'] ?>">
-                                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $selectedId ?>">
+                                        <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$child['id']) ?>">
+                                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                         <button type="submit" class="btn btn-sm btn-link p-0 <?= $isChildSelected ? 'text-white' : 'text-body-secondary' ?>" aria-label="Move down"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                                     </form>
                                     <?php endif; ?>
                                 </div>
-                                <a href="<?= $base ?>/links/?category=<?= $child['id'] ?>" class="flex-grow-1 text-decoration-none <?= $isChildSelected ? 'text-white' : '' ?> py-2"><?= htmlspecialchars($child['name']) ?></a>
+                                <a href="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$child['id']) ?>" class="flex-grow-1 text-decoration-none <?= $isChildSelected ? 'text-white' : '' ?> py-2"><?= htmlspecialchars($child['name']) ?></a>
                                 <span class="badge <?= $isChildSelected ? 'text-bg-light' : 'bg-secondary-subtle text-secondary-emphasis' ?> rounded-pill me-2"><?= $childCount ?></span>
                             </div>
                                 <?php endforeach; ?>
@@ -156,8 +156,8 @@ include __DIR__ . '/../includes/header.php';
                     <form method="post" action="<?= $base ?>/links/controller.php">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="update_category">
-                        <input type="hidden" name="id" value="<?= $editCategory['id'] ?>">
-                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $editCategory['id'] ?>">
+                        <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$editCategory['id']) ?>">
+                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$editCategory['id']) ?>">
                         <div class="mb-2">
                             <input type="text" class="form-control form-control-sm" name="name" value="<?= htmlspecialchars($editCategory['name']) ?>" required>
                         </div>
@@ -169,13 +169,13 @@ include __DIR__ . '/../includes/header.php';
                                         continue;
                                     }
                                     ?>
-                                <option value="<?= $cat['id'] ?>" <?= $editCategory['parent_id'] == $cat['id'] ? 'selected' : '' ?>><?= htmlspecialchars($cat['name']) ?></option>
+                                <option value="<?= htmlspecialchars((string)(int)$cat['id']) ?>" <?= $editCategory['parent_id'] == $cat['id'] ? 'selected' : '' ?>><?= htmlspecialchars($cat['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="d-flex gap-1">
                             <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                            <a href="<?= $base ?>/links/?category=<?= $editCategory['id'] ?>" class="btn btn-sm btn-outline-secondary">Cancel</a>
+                            <a href="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$editCategory['id']) ?>" class="btn btn-sm btn-outline-secondary">Cancel</a>
                         </div>
                     </form>
                     <?php else : ?>
@@ -190,7 +190,7 @@ include __DIR__ . '/../includes/header.php';
                             <select class="form-select form-select-sm" name="parent_id">
                                 <option value="">Top-level</option>
                                 <?php foreach ($topCategories as $cat) : ?>
-                                <option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['name']) ?></option>
+                                <option value="<?= htmlspecialchars((string)(int)$cat['id']) ?>"><?= htmlspecialchars($cat['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -208,11 +208,11 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0"><?= htmlspecialchars($selectedCategory['name']) ?></h2>
                     <div class="d-flex gap-1">
-                        <a href="<?= $base ?>/links/?edit_category=<?= $selectedId ?>" class="btn btn-sm btn-outline-primary">Edit Category</a>
+                        <a href="<?= $base ?>/links/?edit_category=<?= htmlspecialchars((string)(int)$selectedId) ?>" class="btn btn-sm btn-outline-primary">Edit Category</a>
                         <form method="post" action="<?= $base ?>/links/controller.php" class="d-inline">
                             <?= csrfField() ?>
                             <input type="hidden" name="action" value="delete_category">
-                            <input type="hidden" name="id" value="<?= $selectedId ?>">
+                            <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
                             <input type="hidden" name="return_url" value="<?= $base ?>/links/">
                             <button type="submit" class="btn btn-sm btn-outline-danger">Delete Category</button>
                         </form>
@@ -241,8 +241,8 @@ include __DIR__ . '/../includes/header.php';
                                                 <form method="post" action="<?= $base ?>/links/controller.php" class="d-inline">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="move_link_up">
-                                                    <input type="hidden" name="id" value="<?= $link['id'] ?>">
-                                                    <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $selectedId ?>">
+                                                    <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$link['id']) ?>">
+                                                    <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                                     <button type="submit" class="btn btn-sm btn-link p-0 text-body-secondary" aria-label="Move up"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
                                                 </form>
                                                 <?php endif; ?>
@@ -250,8 +250,8 @@ include __DIR__ . '/../includes/header.php';
                                                 <form method="post" action="<?= $base ?>/links/controller.php" class="d-inline">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="move_link_down">
-                                                    <input type="hidden" name="id" value="<?= $link['id'] ?>">
-                                                    <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $selectedId ?>">
+                                                    <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$link['id']) ?>">
+                                                    <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                                     <button type="submit" class="btn btn-sm btn-link p-0 text-body-secondary" aria-label="Move down"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                                                 </form>
                                                 <?php endif; ?>
@@ -269,12 +269,12 @@ include __DIR__ . '/../includes/header.php';
                                         <td><a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="small"><?= htmlspecialchars($link['url']) ?></a></td>
                                         <td class="text-end">
                                             <div class="d-flex gap-1 justify-content-end">
-                                                <a href="<?= $base ?>/links/?category=<?= $selectedId ?>&edit_link=<?= $link['id'] ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                                <a href="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>&amp;edit_link=<?= htmlspecialchars((string)(int)$link['id']) ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil" aria-hidden="true"></i></a>
                                                 <form method="post" action="<?= $base ?>/links/controller.php" class="d-inline">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="delete_link">
-                                                    <input type="hidden" name="id" value="<?= $link['id'] ?>">
-                                                    <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $selectedId ?>">
+                                                    <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$link['id']) ?>">
+                                                    <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i></button>
                                                 </form>
                                             </div>
@@ -292,8 +292,8 @@ include __DIR__ . '/../includes/header.php';
                     <form method="post" action="<?= $base ?>/links/controller.php">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="update_link">
-                        <input type="hidden" name="id" value="<?= $editLink['id'] ?>">
-                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $selectedId ?>">
+                        <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$editLink['id']) ?>">
+                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
                         <div class="row g-2 mb-2">
                             <div class="col-md-5">
                                 <input type="text" class="form-control form-control-sm" name="title" value="<?= htmlspecialchars($editLink['title']) ?>" placeholder="Title" required>
@@ -304,7 +304,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="col-md-3">
                                 <select class="form-select form-select-sm" name="category_id">
                                     <?php foreach ($allCategories as $cat) : ?>
-                                    <option value="<?= $cat['id'] ?>" <?= $editLink['category_id'] == $cat['id'] ? 'selected' : '' ?>><?= htmlspecialchars($cat['name']) ?></option>
+                                    <option value="<?= htmlspecialchars((string)(int)$cat['id']) ?>" <?= $editLink['category_id'] == $cat['id'] ? 'selected' : '' ?>><?= htmlspecialchars($cat['name']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
@@ -314,7 +314,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                         <div class="d-flex gap-1">
                             <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                            <a href="<?= $base ?>/links/?category=<?= $selectedId ?>" class="btn btn-sm btn-outline-secondary">Cancel</a>
+                            <a href="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>" class="btn btn-sm btn-outline-secondary">Cancel</a>
                         </div>
                     </form>
                     <?php else : ?>
@@ -322,8 +322,8 @@ include __DIR__ . '/../includes/header.php';
                     <form method="post" action="<?= $base ?>/links/controller.php">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="create_link">
-                        <input type="hidden" name="category_id" value="<?= $selectedId ?>">
-                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= $selectedId ?>">
+                        <input type="hidden" name="category_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
+                        <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
                         <div class="row g-2 mb-2">
                             <div class="col-md-6">
                                 <input type="text" class="form-control form-control-sm" name="title" placeholder="Link title" required>

@@ -267,7 +267,7 @@ include 'includes/header.php';
 
             <link href="<?= $base ?>/assets/css/stepper.css" rel="stylesheet">
             <nav aria-label="Wizard progress" class="stepper mb-4">
-                <div class="stepper-mobile-label">Step <?= $step ?> of <?= count($steps) ?>: <?= htmlspecialchars($steps[$step]) ?></div>
+                <div class="stepper-mobile-label">Step <?= (int)$step ?> of <?= (int)count($steps) ?>: <?= htmlspecialchars($steps[$step]) ?></div><?php // nosemgrep: echoed-request — $step is (int) cast from $_GET ?>
                 <ol class="stepper-list">
                     <?php foreach ($steps as $num => $label) : ?>
                     <li class="stepper-step <?= $num < $step ? 'completed' : '' ?> <?= $num === $step ? 'active' : '' ?>">
@@ -284,7 +284,7 @@ include 'includes/header.php';
 
             <div class="card">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Step <?= $step ?>: <?= $steps[$step] ?></h2>
+                    <h2 class="h5 mb-0">Step <?= (int)$step ?>: <?= htmlspecialchars($steps[$step]) ?></h2><?php // nosemgrep: echoed-request ?>
                 </div>
                 <div class="card-body">
 
@@ -513,20 +513,20 @@ include 'includes/header.php';
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($partners, $draft['partner_id'])) ?></dd>
                         <?php endif; ?>
                         <dt class="col-sm-4">Enrollment</dt>
-                        <dd class="col-sm-8"><?= $draft['min_enroll'] ?? 5 ?> — <?= $draft['max_enroll'] ?? 20 ?></dd>
+                        <dd class="col-sm-8"><?= htmlspecialchars((string)(int)($draft['min_enroll'] ?? 5)) ?> — <?= htmlspecialchars((string)(int)($draft['max_enroll'] ?? 20)) ?></dd>
                         <dt class="col-sm-4">Duration</dt>
-                        <dd class="col-sm-8"><?= $draft['class_days'] ?? 1 ?> day(s)<?= ($draft['start_time'] ?? '') ? ' / ' . $draft['start_time'] . ' — ' . ($draft['end_time'] ?? '') : '' ?></dd>
+                        <dd class="col-sm-8"><?= htmlspecialchars((string)(int)($draft['class_days'] ?? 1)) ?> day(s)<?= ($draft['start_time'] ?? '') ? ' / ' . htmlspecialchars($draft['start_time']) . ' — ' . htmlspecialchars($draft['end_time'] ?? '') : '' ?></dd>
                     </dl>
 
                     <?php if ($draft['course_description'] ?? '') : ?>
                     <hr>
                     <h3 class="h6">Description</h3>
-                    <div class="small"><?= $parsedown->text($draft['course_description']) ?></div>
+                    <div class="small"><?= $parsedown->text($draft['course_description']) ?></div><?php // nosemgrep: echoed-request — Parsedown safe-mode HTML output ?>
                     <?php endif; ?>
 
                     <?php if ($draft['course_abstract'] ?? '') : ?>
                     <h3 class="h6 mt-3">Abstract</h3>
-                    <div class="small"><?= $parsedown->text($draft['course_abstract']) ?></div>
+                    <div class="small"><?= $parsedown->text($draft['course_abstract']) ?></div><?php // nosemgrep: echoed-request — Parsedown safe-mode HTML output ?>
                     <?php endif; ?>
 
                     <?php

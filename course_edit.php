@@ -168,7 +168,7 @@ include 'includes/header.php';
                 <?php if ($courseId) : ?>
                     <div class="d-grid gap-2 mb-3">
                         <a href="course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>" class="btn btn-outline-primary">View Course</a>
-                        <a href="<?= APP_BASE_PATH ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">Request Change</a>
+                        <a href="<?= APP_BASE_PATH ?>/course-changes/create.php?courseid=<?= htmlspecialchars(urlencode($courseId)) ?>" class="btn btn-outline-success">Request Change</a>
                     </div>
                 <?php endif; ?>
 
@@ -180,7 +180,7 @@ include 'includes/header.php';
                 <?php if ($isElmCourse) : ?>
                 <div class="alert alert-info small" role="alert">
                     <strong>ELM-synced course.</strong> Some fields are locked. Edit via
-                    <a href="<?= APP_BASE_PATH ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="alert-link">change request</a> or
+                    <a href="<?= APP_BASE_PATH ?>/course-changes/create.php?courseid=<?= htmlspecialchars(urlencode($courseId)) ?>" class="alert-link">change request</a> or
                     <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="alert-link">ELM</a>.
                 </div>
                 <?php endif; ?>

@@ -480,7 +480,7 @@ include __DIR__ . '/../includes/header.php';
             <nav aria-label="breadcrumb" class="mb-3">
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/">Emailer</a></li>
-                    <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= (int)$newsletterId ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
+                    <li class="breadcrumb-item"><a href="<?= $base ?>/newsletters/newsletter_dashboard.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>"><?= htmlspecialchars($newsletter['name']) ?></a></li>
                     <li class="breadcrumb-item active">Send</li>
                 </ol>
             </nav>
@@ -498,13 +498,13 @@ include __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="card-body">
                     <div class="alert alert-info-subtle">
-                        Will be sent to <strong><?= (int)$previewData['recipient_count'] ?></strong> subscribers individually.
+                        Will be sent to <strong><?= htmlspecialchars((string)(int)$previewData['recipient_count']) ?></strong> subscribers individually.
                         <?php
                         $pBatches = ceil($previewData['recipient_count'] / 30);
                         if ($pBatches > 1) :
                             $pMins = floor(($pBatches - 1) * 60 / 60);
                             ?>
-                            Estimated: ~<?= (int)$pMins ?> minute<?= $pMins !== 1 ? 's' : '' ?>.
+                            Estimated: ~<?= htmlspecialchars((string)(int)$pMins) ?> minute<?= $pMins !== 1 ? 's' : '' ?>.
                         <?php endif; ?>
                     </div>
 
@@ -515,7 +515,7 @@ include __DIR__ . '/../includes/header.php';
                         <dd class="col-sm-10"><?= htmlspecialchars($previewData['from_email']) ?></dd>
                         <?php if ($previewData['attachment_filename'] ?? '') : ?>
                         <dt class="col-sm-2">Attachment</dt>
-                        <dd class="col-sm-10"><?= htmlspecialchars($previewData['attachment_filename']) ?> (<?= number_format($previewData['attachment_size'] / 1024, 1) ?> KB)</dd>
+                        <dd class="col-sm-10"><?= htmlspecialchars($previewData['attachment_filename']) ?> (<?= htmlspecialchars(number_format($previewData['attachment_size'] / 1024, 1)) ?> KB)</dd>
                         <?php endif; ?>
                     </dl>
 
@@ -524,7 +524,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
 
                     <details>
-                        <summary class="text-body-secondary small">View recipients (<?= (int)count($previewData['recipients']) ?>)</summary>
+                        <summary class="text-body-secondary small">View recipients (<?= htmlspecialchars((string)(int)count($previewData['recipients'])) ?>)</summary>
                         <div class="bg-body-tertiary-subtle p-3 mt-2 rounded font-monospace small" style="max-height: 200px; overflow-y: auto;">
                             <?php foreach ($previewData['recipients'] as $email) : ?>
                                 <?= htmlspecialchars($email) ?><br>
@@ -538,9 +538,9 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="subject" value="<?= htmlspecialchars($previewData['subject']) ?>">
                         <input type="hidden" name="markdown_body" value="<?= htmlspecialchars($previewData['markdown_body']) ?>">
                         <input type="hidden" name="from_email" value="<?= htmlspecialchars($previewData['from_email']) ?>">
-                        <input type="hidden" name="template_id" value="<?= (int)$previewData['template_id'] ?>">
+                        <input type="hidden" name="template_id" value="<?= htmlspecialchars((string)(int)$previewData['template_id']) ?>">
                         <?php if ($attachQueryId > 0) : ?>
-                        <input type="hidden" name="attach_query_id" value="<?= $attachQueryId ?>">
+                        <input type="hidden" name="attach_query_id" value="<?= htmlspecialchars((string)(int)$attachQueryId) ?>">
                             <?php
                             $aqParamDefs = [];
                             foreach ($savedQueries as $sq) {
@@ -555,7 +555,7 @@ include __DIR__ . '/../includes/header.php';
                             <?php endforeach; ?>
                         <?php endif; ?>
                         <button type="submit" class="btn btn-success me-2"><i class="bi bi-send" aria-hidden="true"></i> Send Newsletter Now</button>
-                        <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= (int)$newsletterId ?>" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= htmlspecialchars((string)(int)$newsletterId) ?>" class="btn btn-outline-secondary">Cancel</a>
                     </form>
                 </div>
             </div>

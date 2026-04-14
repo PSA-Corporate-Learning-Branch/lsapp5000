@@ -209,7 +209,7 @@ include __DIR__ . '/../includes/header.php';
                     <div class="d-flex gap-2 align-items-center">
                         <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis fs-6"><?= ucfirst($campaign['processing_status']) ?></span>
                         <?php if (in_array($campaign['processing_status'], ['pending', 'processing', 'paused'], true)) : ?>
-                            <a href="<?= $base ?>/newsletters/campaign_monitor.php?campaign_id=<?= $campaignId ?>" class="btn btn-sm btn-outline-primary">
+                            <a href="<?= $base ?>/newsletters/campaign_monitor.php?campaign_id=<?= (int)$campaignId ?>" class="btn btn-sm btn-outline-primary">
                                 <i class="bi bi-play-circle me-1" aria-hidden="true"></i> Monitor
                             </a>
                         <?php endif; ?>

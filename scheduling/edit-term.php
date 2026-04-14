@@ -58,7 +58,7 @@ include __DIR__ . '/../includes/header.php';
                     <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/">All Terms</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/scheduling/term.php?id=<?= htmlspecialchars((string)(int)$termId) ?>">
                         <?= htmlspecialchars($term['name']) ?>
                     </a>
                 </li>
@@ -106,7 +106,7 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Save Changes</button>
-                            <a href="<?= $base ?>/scheduling/term.php?id=<?= $termId ?>" class="btn btn-outline-secondary">Cancel</a>
+                            <a href="<?= $base ?>/scheduling/term.php?id=<?= htmlspecialchars((string)(int)$termId) ?>" class="btn btn-outline-secondary">Cancel</a>
                         </div>
                     </form>
                 </div>

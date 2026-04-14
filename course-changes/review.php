@@ -50,7 +50,7 @@ $formData['descriptions'] = $_POST['descriptions'] ?? [];
 // Validation — same as controller
 if (empty($formData['courseid']) || empty($formData['category']) || empty($formData['description']) || empty($formData['scope'])) {
     $_SESSION['error'] = 'All required fields must be filled out.';
-    header('Location: create.php?courseid=' . urlencode($formData['courseid']) . '&category=' . urlencode($formData['category']));
+    header('Location: create.php?courseid=' . urlencode($formData['courseid']) . '&category=' . urlencode($formData['category'])); // nosemgrep: php.lang.security.injection.tainted-sql-string.tainted-sql-string
     exit;
 }
 
@@ -296,7 +296,7 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Submit Request</button>
-                            <a href="create.php?courseid=<?= urlencode($formData['courseid']) ?>&category=<?= urlencode($formData['category']) ?>"
+                            <a href="create.php?courseid=<?= htmlspecialchars(urlencode($formData['courseid'])) ?>&amp;category=<?= htmlspecialchars(urlencode($formData['category'])) ?>"
                                class="btn btn-outline-secondary">Back to Form</a>
                             <a href="index.php" class="btn btn-outline-secondary">Cancel</a>
                         </div>

@@ -160,13 +160,13 @@ include __DIR__ . '/../includes/header.php';
 
             <?php $sourceExtra = $source !== '' ? '&source=' . urlencode($source) : ''; ?>
             <div class="list-group mb-4">
-                <a href="<?= $base ?>/content-inventory/files.php?min_size=104857600<?= $sourceExtra ?>" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/content-inventory/files.php?min_size=104857600<?= htmlspecialchars($sourceExtra) ?>" class="list-group-item list-group-item-action">
                     <i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i> Large Files (100MB+)
                 </a>
-                <a href="<?= $base ?>/content-inventory/files.php?filter=junk<?= $sourceExtra ?>" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/content-inventory/files.php?filter=junk<?= htmlspecialchars($sourceExtra) ?>" class="list-group-item list-group-item-action">
                     <i class="bi bi-trash me-1" aria-hidden="true"></i> Junk Files
                 </a>
-                <a href="<?= $base ?>/content-inventory/files.php?filter=dead_tech<?= $sourceExtra ?>" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/content-inventory/files.php?filter=dead_tech<?= htmlspecialchars($sourceExtra) ?>" class="list-group-item list-group-item-action">
                     <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Dead Technology
                 </a>
             </div>
@@ -231,7 +231,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                     <div>
-                        <a href="<?= $base ?>/content-inventory/export.php<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>" class="btn btn-outline-secondary btn-sm">
+                        <a href="<?= $base ?>/content-inventory/export.php<?= $source !== '' ? '?source=' . htmlspecialchars(urlencode($source)) : '' ?>" class="btn btn-outline-secondary btn-sm">
                             <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
                         </a>
                     </div>
@@ -357,7 +357,7 @@ include __DIR__ . '/../includes/header.php';
                                     </td>
                                     <?php endif; ?>
                                     <td class="<?= $source !== '' ? 'ps-3' : '' ?>">
-                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($folder['root_folder']) ?>&source=<?= urlencode($source !== '' ? $source : $folder['source']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= htmlspecialchars(urlencode($folder['root_folder'])) ?>&amp;source=<?= htmlspecialchars(urlencode($source !== '' ? $source : $folder['source'])) ?>" class="text-decoration-none">
                                             <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($folder['root_folder']) ?>
                                         </a>
                                     </td>
@@ -409,7 +409,7 @@ include __DIR__ . '/../includes/header.php';
                                     </td>
                                     <?php endif; ?>
                                     <td class="<?= $source !== '' ? 'ps-3' : '' ?>">
-                                        <a href="<?= $base ?>/content-inventory/files.php?extension=<?= urlencode($ext['extension']) ?>&source=<?= urlencode($source !== '' ? $source : $ext['source']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/content-inventory/files.php?extension=<?= htmlspecialchars(urlencode($ext['extension'])) ?>&amp;source=<?= htmlspecialchars(urlencode($source !== '' ? $source : $ext['source'])) ?>" class="text-decoration-none">
                                             <code><?= htmlspecialchars($ext['extension']) ?></code>
                                         </a>
                                         <?php if ($isDeadTech) : ?>

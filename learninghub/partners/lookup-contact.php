@@ -75,7 +75,7 @@ ob_start();
 <p class="text-body-secondary small">Not you? Contact <a href="mailto:clip@gov.bc.ca">clip@gov.bc.ca</a></p>
 <form action="<?= $hubBase ?>/partners/contact-request.php" method="POST">
     <?= hubCSRFField() ?>
-    <input type="hidden" name="partner_id" value="<?= (int)$partnerId ?>">
+    <input type="hidden" name="partner_id" value="<?= htmlspecialchars((string)(int)$partnerId) ?>">
     <input type="hidden" name="partner_slug" value="<?= htmlspecialchars($partner['slug'] ?? '') ?>">
     <input type="hidden" name="partner_name" value="<?= htmlspecialchars($partner['name']) ?>">
     <input type="hidden" name="name" value="<?= htmlspecialchars($prefill['name']) ?>">
