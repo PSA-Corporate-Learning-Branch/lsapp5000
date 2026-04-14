@@ -8,6 +8,7 @@ Full documentation index: **[docs/README.md](docs/README.md)**
 
 | Guide | Description |
 |-------|-------------|
+| [Codebase Guide](docs/development/codebase-guide.md) | Junior-friendly walkthrough of LSApp’s page structure, auth flow, includes, services, and testing patterns |
 | [Administrator Guide](docs/guides/administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
 | [Courses and Classes](docs/guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
 | [People and Teams](docs/guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |

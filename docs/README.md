@@ -44,6 +44,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 
 | Document | Audience | Description |
 |----------|----------|-------------|
+| [Codebase Guide](development/codebase-guide.md) | Developers | Junior-friendly walkthrough of page structure, auth, includes, services, controllers, and test patterns |
 | [Development](development/development.md) | Developers | Container-based dev setup, code quality tools, project structure |
 | [Development (Native)](development/development-native.md) | Developers | Local PHP dev setup without containers |
 | [Deployment](development/deployment.md) | DevOps, sysadmins | Container, IIS, Apache, and Nginx deployment instructions |
