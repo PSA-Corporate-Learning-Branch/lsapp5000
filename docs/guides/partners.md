@@ -1,61 +1,106 @@
 # Partners
 
-This guide covers the **Corporate Partners** area at `/partners/`. It is used to review partner requests submitted through the LearningHUB partner-facing flow and to maintain approved partner records.
+This guide covers the **Corporate Partners** area at `/partners/` and the partner-facing **LearningHUB portal** at `/learninghub/`. Together they manage the lifecycle of learning partners: from self-service requests through approval, course management, and contact access.
 
 ## What This Area Is For
 
 Use the Partners area to:
 
-- review new partner requests
+- review new partner requests and contact access requests
 - approve or reject submissions
 - maintain partner details after approval
 - manage partner contacts
-- trigger partner approval emails automatically
+- trigger partner approval and notification emails automatically
 
 This area is distinct from [Development Partners](development-partners.md), which tracks organizations involved in building course content.
 
 ## Access
 
-- browse partner records: authenticated users
+- browse partner records and partner view pages: authenticated users
 - approve, reject, create, edit, delete: admin-level actions
 
-## Common Tasks
+## Key Pages
 
-### Review a new partner request
+| Page | Purpose |
+|------|---------|
+| `/partners/` | Admin list with tabs: Partners, Course Submissions, Requests |
+| `/partners/?edit=<id>` | Edit partner details, manage contacts |
+| `/partners/?create` | Create a new partner (with optional primary contact) |
+| `/partner_view.php?id=<id>` | Public-facing partner detail: courses grouped by platform, contacts, links |
+| `/learninghub/` | Partner portal entry — redirects single-partner users to their dashboard |
+| `/learninghub/partners/dashboard.php?partnerid=<id>` | Partner dashboard — course CRUD, access request flow |
+| `/learninghub/partners/new-partner-form.php` | Self-service new partner request form |
 
-1. Open `/partners/`
-2. Filter to pending or newly submitted records
-3. Review the partner details and contact information
-4. Approve or reject the request
+## LearningHUB Partner Portal
 
-Approving a partner updates its status and triggers the configured partner approval emails.
+The partner portal at `/learninghub/` uses a production-matching LearningHUB template (gov-blue header, full nav, gov footer) so partners cannot tell they have left the LearningHUB site.
 
-### Edit an existing partner
+### Partner Dashboard
 
-Admins can update:
+Authorized contacts see their courses grouped by platform with create/edit capabilities. The dashboard supports:
 
-- name and slug
-- description
-- partner link
-- employee-facing contact text
-- status
-- contact records
+- creating new courses (Draft or Request status)
+- editing existing non-ELM courses
+- submitting drafts for review
+- deleting draft courses
 
-### Manage partner contacts
+### Access Request Flow
 
-Contacts are used both for record-keeping and for approval-related email delivery. Keep contact email addresses current if partner-facing notifications matter operationally.
+Users who are not listed as a contact for a partner see an **Access Restricted** view with an access request workflow:
 
-## Related Workflows
+1. **Known contacts** (exist in `partner_contacts` for another partner): their info is pre-filled from the database immediately
+2. **Known people** (exist in `people` table): pre-filled from the people record
+3. **Unknown users**: the demographic API is queried asynchronously — htmx loads the info via `lookup-contact.php` on page load; without JS, a meta-refresh redirects to the lookup endpoint which caches in session and redirects back
+4. The user reviews their info and clicks **Request Access**
+5. The request is stored in `storage/partner_contact_requests.json`
+6. Email notifications are sent: confirmation to the requester + team notification to the Partnership Management function group
 
-- partner requests originate in the LearningHUB partner flow
-- approved partners can be linked to courses
-- partner approvals feed the event-driven email system
+### New Partner Request Form
 
-See:
+The self-service form at `/learninghub/partners/new-partner-form.php` pre-fills the primary contact section using the same lookup pattern (partner_contacts → people table → session cache → async demographic API via `lookup-person.php`). Changing the IDIR field triggers a new lookup via htmx.
 
-- [Newsletter Emailer](newsletter-emailer.md)
-- [Auto Email System](auto-email-system.md)
-- [Courses and Classes](courses-and-classes.md)
+## Admin Workflows
+
+### Requests Tab
+
+The **Requests** tab on `/partners/` shows two sections:
+
+- **Pending Partner Requests** — new partners awaiting approval (from the self-service form)
+- **Contact Access Requests** — people requesting to be added as a contact for an existing partner
+
+Contact access requests show the requester's name, IDIR, email, title, the target partner, and the request date. Actions:
+
+- **Approve** — inserts the person into `partner_contacts`, removes from the JSON file, sends `partner.contact_approved` emails (welcome to requester + team notification)
+- **Dismiss** — removes from the JSON file without adding as a contact
+
+### Creating a Partner
+
+The admin create form (`/partners/?create`) shows a warning recommending that partners fill out the self-service form instead. If creating manually, a **Primary Contact** section allows adding the first contact in a single step.
+
+### Partner View Page
+
+`/partner_view.php?id=<id>` displays:
+
+- Partner description (Markdown rendered)
+- Contacts using the standard user widget (colored avatar, name, title, person link if in people table)
+- Courses grouped by platform, with HUB badges and links to individual LearningHUB course pages
+- Drafts/pending section at top, inactive courses collapsed at bottom
+- Sidebar links: LearningHUB Partners page, Partner Website (from `link` field), Edit Partner (admin)
+
+### Course Detail: Partner Contacts
+
+On `course.php`, courses belonging to an external partner (not PSA Corporate Learning Branch) show **Partner Contacts** in the sidebar instead of the Course Team, with a note explaining the course is managed by the partner.
+
+## Email Notifications
+
+| Event | Templates | When |
+|-------|-----------|------|
+| `partner.requested` | Team notify + submitter confirmation | Self-service partner request submitted |
+| `partner.approved` | Team notify + welcome to contacts | Admin approves a partner |
+| `partner.contact_requested` | Team notify (function 35) + requester confirmation | Contact access request submitted |
+| `partner.contact_approved` | Team notify (function 35) + welcome to requester | Admin approves a contact request |
+| `partner.course_submitted` | Team notify (function 35) + submitter confirmation | Partner submits course for review |
+| `partner.course_approved` | Team notify (function 35) + partner notification | Admin approves a partner course |
 
 ## Troubleshooting
 
@@ -63,14 +108,14 @@ See:
 
 Check:
 
-- CHES configuration
-- active email templates for `partner.approved`
+- CHES configuration in [Application Settings](admin/settings.md)
+- `recipient_function_id` is set on `function`-type templates (the `repairDefaultEmailTemplates()` function in `email_service.php` will auto-fix known templates)
+- active email templates for the relevant event in the [Auto Email System](auto-email-system.md)
 - the email log and queue
 
-See:
+### Contact request not visible
 
-- [Application Settings](admin/settings.md)
-- [Auto Email System](auto-email-system.md)
+Contact access requests are stored in `storage/partner_contact_requests.json`. They appear on the **Requests** tab of `/partners/`. If the file is missing or empty, no requests have been submitted.
 
 ### Partner cannot be found in course editing
 
@@ -80,3 +125,4 @@ Confirm the partner exists and is in the expected status. Then re-open the cours
 
 - [Development Partners](development-partners.md)
 - [Auto Email System](auto-email-system.md)
+- [Email Notifications Reference](../reference/email-notifications.md)

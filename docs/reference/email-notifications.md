@@ -114,7 +114,7 @@ When active:
 
 ## Default Templates
 
-21 templates are seeded in `database/schema.sql` and enriched by migrations in `setup.sh`. All are editable via the admin UI.
+30 templates are seeded in `database/schema.sql` and enriched by migrations in `setup.sh`. All are editable via the admin UI.
 
 ### Partner Lifecycle
 
@@ -124,6 +124,15 @@ When active:
 | `partner-request-confirmation` | `partner.requested` | Submitter | Confirm receipt to the person who submitted |
 | `partner-approved-team-notify` | `partner.approved` | Superusers | Notify admins that a partner was approved |
 | `partner-approved-welcome` | `partner.approved` | Dynamic (partner contacts) | Welcome email to approved partner's contacts |
+
+### Partner Contact Access Requests
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `partner-contact-request-confirmation` | `partner.contact_requested` | Submitter | Confirm receipt of contact access request |
+| `partner-contact-request-team-notify` | `partner.contact_requested` | Function (Partnership Mgmt, id=35) | Notify partnership management of contact request |
+| `partner-contact-approved-welcome` | `partner.contact_approved` | Dynamic (requester email) | Welcome newly approved contact to their dashboard |
+| `partner-contact-approved-team-notify` | `partner.contact_approved` | Function (Partnership Mgmt, id=35) | Notify partnership management of contact approval |
 
 ### Partner Course Submissions
 
@@ -193,6 +202,8 @@ Filterable table of all send attempts. Filter by event trigger, status, and date
 |-------|-------------|
 | `partner.requested` | `learninghub/partners/new-partner-form.php` — after partner request committed |
 | `partner.approved` | `partners/index.php` — after admin approves a partner |
+| `partner.contact_requested` | `learninghub/partners/contact-request.php` — after contact access request submitted |
+| `partner.contact_approved` | `partners/index.php` — after admin approves a contact request |
 | `partner.course_submitted` | `learninghub/partners/dashboard.php` — when partner submits course for review |
 | `partner.course_approved` | `partners/index.php` — after admin approves a partner course |
 | `account.created` | `onboarding.php` — auto-approved CL staff; `people.php` — manual approval |
@@ -209,6 +220,8 @@ Filterable table of all send attempts. Filter by event trigger, status, and date
 ### Placeholder Tokens by Event
 
 **Partner events** (`partner.requested`, `partner.approved`): `partner_name`, `contact_name`, `contact_email`, `submitter_email`, `admin_url`, `dashboard_url`, `approved_by`
+
+**Partner contact events** (`partner.contact_requested`, `partner.contact_approved`): `partner_name`, `requester_name`, `requester_email`, `requester_idir`, `requester_title`, `submitter_email`, `dashboard_url`, `admin_url`, `approved_by`
 
 **Partner course events** (`partner.course_submitted`, `partner.course_approved`): `course_name`, `partner_name`, `submitter_name`, `submitter_email`, `dashboard_url`, `admin_url`, `approved_by`
 
@@ -255,4 +268,4 @@ php tools/migrate_course_change_emails.php         # seeds course request and ch
 
 All use `INSERT OR IGNORE` and are safe to run multiple times.
 
-For new installations, all 21 templates are seeded by `database/schema.sql` and the migrations in `scripts/setup.sh` enrich them with full content and function group assignments.
+For new installations, all 30 templates are seeded by `database/schema.sql` and the migrations in `scripts/setup.sh` enrich them with full content and function group assignments. The schema also runs an `UPDATE` to set `recipient_function_id` on `function`-type templates.

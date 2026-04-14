@@ -39,7 +39,7 @@ Managed via the `scheduled_tasks` table and trusted task registry in `includes/s
 | `course-changes/` | User (0) | Course change request workflow with comments, files, links, and timeline |
 | `documentation/` | User (0) | Searchable, GitHub-synced internal docs browser |
 | `emails/` | Admin (1) | Event-triggered email template editor and send log |
-| `learninghub/` | Partner auth | Partner-facing LearningHUB portal and course submission flow |
+| `learninghub/` | Partner auth | Partner-facing LearningHUB portal — production-matching template, course CRUD, contact access requests with async demographic API lookup |
 | `links/` | Admin (1) | Link/category manager used for curated footer and utility links |
 | `newsletters/` | Admin (1) | Newsletter and one-off campaign management with separate DB |
 | `openaccess/` | Public, code-gated | Public course view protected by a shared access code |
