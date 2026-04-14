@@ -35,3 +35,96 @@ body > main#main-content {
     flex: 1;
 }
 
+/* ─── Bootstrap outline button hover/focus contrast fixes (WCAG 2.1 AA) ─── */
+/* Default Bootstrap hover states use solid bg + white text which fails
+   4.5:1 contrast for success, danger, and secondary. Darken the hover bg
+   so white text meets AA. Also fix dark-mode text colors on outline buttons. */
+
+/* Light mode hover/focus fixes */
+.btn-outline-success:hover,
+.btn-outline-success:focus-visible,
+.btn-outline-success:active {
+    --bs-btn-hover-bg: #146c43;
+    --bs-btn-active-bg: #146c43;
+    --bs-btn-hover-border-color: #146c43;
+    --bs-btn-active-border-color: #146c43;
+    background-color: #146c43;
+    border-color: #146c43;
+    color: #fff;
+}
+
+.btn-outline-danger:hover,
+.btn-outline-danger:focus-visible,
+.btn-outline-danger:active {
+    --bs-btn-hover-bg: #b02a37;
+    --bs-btn-active-bg: #b02a37;
+    --bs-btn-hover-border-color: #b02a37;
+    --bs-btn-active-border-color: #b02a37;
+    background-color: #b02a37;
+    border-color: #b02a37;
+    color: #fff;
+}
+
+.btn-outline-secondary:hover,
+.btn-outline-secondary:focus-visible,
+.btn-outline-secondary:active {
+    --bs-btn-hover-bg: #4d5459;
+    --bs-btn-active-bg: #4d5459;
+    --bs-btn-hover-border-color: #4d5459;
+    --bs-btn-active-border-color: #4d5459;
+    background-color: #4d5459;
+    border-color: #4d5459;
+    color: #fff;
+}
+
+/* Solid success button also fails in default Bootstrap */
+.btn-success {
+    --bs-btn-bg: #146c43;
+    --bs-btn-border-color: #146c43;
+    --bs-btn-hover-bg: #0f5132;
+    --bs-btn-hover-border-color: #0f5132;
+    --bs-btn-active-bg: #0f5132;
+    --bs-btn-active-border-color: #0f5132;
+}
+
+/* Dark mode: outline button idle text needs sufficient contrast against dark bg */
+[data-bs-theme="dark"] .btn-outline-primary { color: #6ea8fe; border-color: #6ea8fe; }
+[data-bs-theme="dark"] .btn-outline-secondary { color: #a7acb1; border-color: #a7acb1; }
+[data-bs-theme="dark"] .btn-outline-success { color: #75b798; border-color: #75b798; }
+[data-bs-theme="dark"] .btn-outline-danger { color: #ea868f; border-color: #ea868f; }
+[data-bs-theme="dark"] .btn-outline-warning { color: #ffda6a; border-color: #ffda6a; }
+[data-bs-theme="dark"] .btn-outline-info { color: #6edff6; border-color: #6edff6; }
+
+/* Dark mode hover/focus: use darker bg with white text for AA compliance */
+[data-bs-theme="dark"] .btn-outline-success:hover,
+[data-bs-theme="dark"] .btn-outline-success:focus-visible,
+[data-bs-theme="dark"] .btn-outline-success:active {
+    background-color: #146c43;
+    border-color: #146c43;
+    color: #fff;
+}
+
+[data-bs-theme="dark"] .btn-outline-danger:hover,
+[data-bs-theme="dark"] .btn-outline-danger:focus-visible,
+[data-bs-theme="dark"] .btn-outline-danger:active {
+    background-color: #b02a37;
+    border-color: #b02a37;
+    color: #fff;
+}
+
+[data-bs-theme="dark"] .btn-outline-secondary:hover,
+[data-bs-theme="dark"] .btn-outline-secondary:focus-visible,
+[data-bs-theme="dark"] .btn-outline-secondary:active {
+    background-color: #4d5459;
+    border-color: #4d5459;
+    color: #fff;
+}
+
+[data-bs-theme="dark"] .btn-outline-primary:hover,
+[data-bs-theme="dark"] .btn-outline-primary:focus-visible,
+[data-bs-theme="dark"] .btn-outline-primary:active {
+    background-color: #0b5ed7;
+    border-color: #0b5ed7;
+    color: #fff;
+}
+
