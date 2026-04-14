@@ -129,7 +129,7 @@ include 'includes/header.php';
                         $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
                         $hasPersonLink = !empty($contact['people_idir']);
                         $contactIdir = $contact['idir'] ?? '';
-                    ?>
+                        ?>
                     <div class="mb-2 p-2 bg-body-secondary rounded">
                         <div class="d-flex align-items-center gap-2">
                             <?php if ($hasPersonLink) : ?>
@@ -276,7 +276,7 @@ include 'includes/header.php';
                                         $hubUrl = (!empty($course['CourseNameSlug']) && ($course['HUBInclude'] === 'Yes' || $course['HUBInclude'] === '1'))
                                             ? 'https://corporatelearning.gww.gov.bc.ca/learninghub/course/' . htmlspecialchars($course['CourseNameSlug']) . '/'
                                             : '';
-                                    ?>
+                                        ?>
                                     <tr>
                                         <td>
                                             <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">

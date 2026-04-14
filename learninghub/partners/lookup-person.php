@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Async person lookup for partner forms.
  *
@@ -10,6 +11,7 @@
  *   idir      — the IDIR to look up
  *   redirect  — URL to redirect back to (no-JS path)
  */
+
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../../includes/db_connection.php';
 

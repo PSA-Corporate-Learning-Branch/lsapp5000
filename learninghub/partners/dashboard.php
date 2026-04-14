@@ -365,29 +365,29 @@ include __DIR__ . '/../includes/header.php';
       <p>You are not listed as a contact for this partner, so you are unable to manage their courses here.</p>
       <?php if ($pendingRequestExists) : ?>
           <div class="alert alert-info mt-4">Thank you, we've received your request and will contact you as soon as possible.</div>
-          <?php if (!empty($userPartners)) : ?>
+            <?php if (!empty($userPartners)) : ?>
             <p class="mt-4">If you are looking to manage a course for a partner you are associated with, please select one of your partners below:</p>
             <ul>
-              <?php foreach ($userPartners as $up) : ?>
+                <?php foreach ($userPartners as $up) : ?>
                 <li><a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $up['id'] ?>"><?= htmlspecialchars($up['name']) ?></a></li>
-              <?php endforeach; ?>
+                <?php endforeach; ?>
             </ul>
-          <?php endif; ?>
+            <?php endif; ?>
       <?php else : ?>
-        <?php if (!empty($userPartners)) : ?>
+          <?php if (!empty($userPartners)) : ?>
           <p>If you are looking to manage a course for a partner you are associated with, please select one of your partners below:</p>
           <ul>
-            <?php foreach ($userPartners as $up) : ?>
+                <?php foreach ($userPartners as $up) : ?>
               <li><a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $up['id'] ?>"><?= htmlspecialchars($up['name']) ?></a></li>
-            <?php endforeach; ?>
+                <?php endforeach; ?>
           </ul>
-        <?php endif; ?>
+          <?php endif; ?>
 
         <div class="card">
           <div class="card-header fw-semibold">Request access to this partner</div>
           <div class="card-body">
             <?php if ($prefill) : ?>
-              <?php /* Data available (from DB or session) — show info + button */ ?>
+                <?php /* Data available (from DB or session) — show info + button */ ?>
               <div class="card bg-body-tertiary-subtle mb-3">
                   <div class="card-body">
                       <dl class="row mb-0">
@@ -420,8 +420,8 @@ include __DIR__ . '/../includes/header.php';
               </form>
 
             <?php elseif ($needsApiLookup) : ?>
-              <?php /* No local data — need async API lookup */ ?>
-              <?php $lookupUrl = $hubBase . '/partners/lookup-contact.php?partnerid=' . $partnerId; ?>
+                <?php /* No local data — need async API lookup */ ?>
+                <?php $lookupUrl = $hubBase . '/partners/lookup-contact.php?partnerid=' . $partnerId; ?>
               <div id="contact-lookup"
                    hx-get="<?= $lookupUrl ?>"
                    hx-trigger="load"
@@ -439,7 +439,7 @@ include __DIR__ . '/../includes/header.php';
               </div>
 
             <?php else : ?>
-              <?php /* No data and no user to look up */ ?>
+                <?php /* No data and no user to look up */ ?>
               <div class="alert alert-warning mb-0">
                   <p class="mb-0">Please contact <a href="mailto:clip@gov.bc.ca">clip@gov.bc.ca</a> to request access to this partner.</p>
               </div>
@@ -451,7 +451,8 @@ include __DIR__ . '/../includes/header.php';
   </div>
 </div>
 </div><!-- .d-flex flex-column -->
-<?php include __DIR__ . '/../includes/footer.php'; exit; ?>
+    <?php include __DIR__ . '/../includes/footer.php';
+    exit; ?>
 <?php endif; ?>
 <div class="container-lg px-lg-5 px-4 pt-4 pb-2 bg-body-secondary-subtle">
 

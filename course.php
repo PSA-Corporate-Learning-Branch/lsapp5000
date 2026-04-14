@@ -582,16 +582,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 ");
                 $partnerContactStmt->execute([(int)$course['LearningHubPartner']]);
                 $partnerContacts = $partnerContactStmt->fetchAll();
-            ?>
+                ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partner Contacts</h2>
             <p class="text-body-secondary small mb-2">This course is managed by <?= htmlspecialchars($course['partner_name']) ?>, not directly by the Corporate Learning Branch.</p>
-            <?php if (!empty($partnerContacts)) : ?>
-                <?php foreach ($partnerContacts as $contact) :
-                    $contactName = $contact['name'];
-                    $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
-                    $hasPersonLink = !empty($contact['people_idir']);
-                    $contactIdir = $contact['idir'] ?? '';
-                ?>
+                <?php if (!empty($partnerContacts)) : ?>
+                    <?php foreach ($partnerContacts as $contact) :
+                        $contactName = $contact['name'];
+                        $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
+                        $hasPersonLink = !empty($contact['people_idir']);
+                        $contactIdir = $contact['idir'] ?? '';
+                        ?>
                 <div class="mb-2 p-2 bg-body-secondary rounded">
                     <div class="d-flex align-items-center gap-2">
                         <?php if ($hasPersonLink) : ?>
@@ -621,101 +621,101 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         </div>
                     </div>
                 </div>
-                <?php endforeach; ?>
-            <?php else : ?>
+                    <?php endforeach; ?>
+                <?php else : ?>
                 <p class="text-body-secondary small">No contacts listed for this partner.</p>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <?php else : ?>
             <div id="course-team-section">
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team</h2>
-            <?php if ($noteMessage && $htmxSwapTarget === 'team') : ?>
+                <?php if ($noteMessage && $htmxSwapTarget === 'team') : ?>
                 <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-1 px-2 small mb-2" role="alert"><?= htmlspecialchars($noteMessage) ?></div>
-            <?php endif; ?>
-            <?php
+                <?php endif; ?>
+                <?php
             // Get ALL people for this course (current and historical)
-            $allTeamStmt = $db->prepare("
+                $allTeamStmt = $db->prepare("
                 SELECT cp.Role, cp.IDIR, cp.Date, p.Name, p.Email, p.preferred_name, p.last_name, p.Title, p.profile_image
                 FROM courses_people cp
                 JOIN people p ON cp.IDIR = p.IDIR
                 WHERE cp.CourseID = ?
                 ORDER BY cp.Role, cp.Date DESC
             ");
-            $allTeamStmt->execute([$courseId]);
-            $allTeamMembers = $allTeamStmt->fetchAll();
+                $allTeamStmt->execute([$courseId]);
+                $allTeamMembers = $allTeamStmt->fetchAll();
 
             // Group by role for required-role warnings, then build a
             // person-centric view so people with multiple roles appear once.
-            $teamByRole = [];
-            foreach ($allTeamMembers as $m) {
-                $teamByRole[$m['Role']][] = $m;
-            }
+                $teamByRole = [];
+                foreach ($allTeamMembers as $m) {
+                    $teamByRole[$m['Role']][] = $m;
+                }
 
             // Build person-centric: for each IDIR, collect current roles
             // (most recent entry per role) and historical entries.
-            $roleOrder = [];
-            try {
-                foreach ($db->query("SELECT name, sort_order FROM course_team_roles ORDER BY sort_order, name") as $r) {
-                    $roleOrder[$r['name']] = (int)$r['sort_order'];
+                $roleOrder = [];
+                try {
+                    foreach ($db->query("SELECT name, sort_order FROM course_team_roles ORDER BY sort_order, name") as $r) {
+                        $roleOrder[$r['name']] = (int)$r['sort_order'];
+                    }
+                } catch (PDOException $e) {
+                    // Table may not exist yet
                 }
-            } catch (PDOException $e) {
-                // Table may not exist yet
-            }
 
-            $personMap = [];
-            foreach ($allTeamMembers as $m) {
-                $idir = $m['IDIR'];
-                if (!isset($personMap[$idir])) {
-                    $personMap[$idir] = [
+                $personMap = [];
+                foreach ($allTeamMembers as $m) {
+                    $idir = $m['IDIR'];
+                    if (!isset($personMap[$idir])) {
+                        $personMap[$idir] = [
                         'info' => $m,
                         'roles' => [],
                         'history' => [],
-                    ];
+                        ];
+                    }
+                    if (!isset($personMap[$idir]['roles'][$m['Role']])) {
+                        $personMap[$idir]['roles'][$m['Role']] = $m['Date'];
+                    } else {
+                        $personMap[$idir]['history'][] = $m;
+                    }
                 }
-                if (!isset($personMap[$idir]['roles'][$m['Role']])) {
-                    $personMap[$idir]['roles'][$m['Role']] = $m['Date'];
-                } else {
-                    $personMap[$idir]['history'][] = $m;
-                }
-            }
 
             // Sort each person's roles by the predefined sort_order
-            foreach ($personMap as &$entry) {
-                uksort($entry['roles'], function ($a, $b) use ($roleOrder) {
-                    return ($roleOrder[$a] ?? 999) <=> ($roleOrder[$b] ?? 999);
-                });
-            }
-            unset($entry);
+                foreach ($personMap as &$entry) {
+                    uksort($entry['roles'], function ($a, $b) use ($roleOrder) {
+                        return ($roleOrder[$a] ?? 999) <=> ($roleOrder[$b] ?? 999);
+                    });
+                }
+                unset($entry);
 
             // Load predefined roles for warnings and dropdown
-            $predefinedRoles = [];
-            try {
-                $predefinedRoles = $db->query("SELECT * FROM course_team_roles ORDER BY sort_order, name")->fetchAll(PDO::FETCH_ASSOC);
-            } catch (PDOException $e) {
-                // Table may not exist yet
-            }
+                $predefinedRoles = [];
+                try {
+                    $predefinedRoles = $db->query("SELECT * FROM course_team_roles ORDER BY sort_order, name")->fetchAll(PDO::FETCH_ASSOC);
+                } catch (PDOException $e) {
+                    // Table may not exist yet
+                }
 
-            $hasSteward = isset($teamByRole['Course Steward']);
-            $hasDeveloper = isset($teamByRole['Developer']);
-            ?>
+                $hasSteward = isset($teamByRole['Course Steward']);
+                $hasDeveloper = isset($teamByRole['Developer']);
+                ?>
 
-            <?php if (!$hasSteward) : ?>
+                <?php if (!$hasSteward) : ?>
                 <div class="alert alert-danger py-1 px-2 small mb-2" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>No Course Steward assigned
                 </div>
-            <?php endif; ?>
-            <?php if (!$hasDeveloper) : ?>
+                <?php endif; ?>
+                <?php if (!$hasDeveloper) : ?>
                 <div class="alert alert-warning py-1 px-2 small mb-2" role="alert">
                     <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No Developer assigned
                 </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
-            <?php if (!empty($personMap)) : ?>
-                <?php foreach ($personMap as $idir => $entry) :
-                    $person = $entry['info'];
-                    $roles = $entry['roles'];
-                    $history = $entry['history'];
-                    ?>
+                <?php if (!empty($personMap)) : ?>
+                    <?php foreach ($personMap as $idir => $entry) :
+                        $person = $entry['info'];
+                        $roles = $entry['roles'];
+                        $history = $entry['history'];
+                        ?>
                     <div class="mb-2 p-2 bg-body-secondary rounded">
                         <div class="d-flex align-items-center gap-2">
                             <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
@@ -763,10 +763,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </details>
                         <?php endif; ?>
                     </div>
-                <?php endforeach; ?>
-            <?php else : ?>
+                    <?php endforeach; ?>
+                <?php else : ?>
                 <p class="text-body-secondary small">No team members assigned.</p>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <details class="mb-3">
                 <summary class="btn btn-sm btn-outline-success w-100">Add team member</summary>
@@ -799,9 +799,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </div>
             </details>
             </div><!-- /#course-team-section -->
-            <?php if ($isHtmxPost && $htmxSwapTarget === 'team') {
-                exit;
-            } ?>
+                <?php if ($isHtmxPost && $htmxSwapTarget === 'team') {
+                    exit;
+                } ?>
             <?php endif; /* isExternalPartner */ ?>
 
 

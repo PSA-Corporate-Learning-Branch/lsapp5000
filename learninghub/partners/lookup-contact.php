@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Async contact lookup for the partner access request flow.
  *
@@ -6,6 +7,7 @@
  *  - htmx request  → returns a fragment (person info card + Request Access button)
  *  - plain request → stores result in session, redirects back to the dashboard
  */
+
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../../includes/demographic_client.php';
 
