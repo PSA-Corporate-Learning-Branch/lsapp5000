@@ -3,10 +3,11 @@
 /**
  * Structured Logger
  *
- * Writes log messages to stderr as structured text. In containers, stderr
- * is captured by the orchestrator (OpenShift/Docker) and available via
- * `oc logs` or `docker logs`. On traditional servers, PHP's error_log
- * directive routes stderr to the configured error log file.
+ * Writes log messages via PHP's error_log(), which routes to whatever the
+ * SAPI has configured: stderr in containers (captured by OpenShift/Docker),
+ * the configured error log file under IIS/FastCGI or Apache, and syslog
+ * where that's set up. Using error_log() avoids writing directly to
+ * php://stderr, which is not a reliable file descriptor under IIS FastCGI.
  *
  * Usage:
  *   app_log('info', 'User logged in', ['idir' => 'jsmith']);
@@ -15,7 +16,7 @@
  */
 
 /**
- * Log a message to stderr with timestamp, level, and optional context.
+ * Log a message via error_log() with level and optional structured context.
  *
  * @param string $level   Log level: debug, info, warning, error
  * @param string $message Human-readable message
@@ -23,9 +24,9 @@
  */
 function app_log(string $level, string $message, array $context = []): void
 {
-    $entry = date('Y-m-d H:i:s') . ' [' . strtoupper($level) . '] ' . $message;
+    $entry = '[' . strtoupper($level) . '] ' . $message;
     if (!empty($context)) {
         $entry .= ' ' . json_encode($context, JSON_UNESCAPED_SLASHES);
     }
-    file_put_contents('php://stderr', $entry . "\n", FILE_APPEND);
+    error_log($entry);
 }
