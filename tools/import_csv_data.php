@@ -573,8 +573,8 @@ try {
 
     // Backfill role_level from legacy Super column (CSV has Super but not role_level)
     // Legacy supers become admin (1); only ahaggett gets superadmin (2)
-    $db->exec("UPDATE people SET role_level = 1 WHERE Super = '1' AND (role_level IS NULL OR role_level = 0)");
-    $db->exec("UPDATE people SET role_level = 2 WHERE IDIR = 'IDIR\\ahaggett'");
+    $db->exec("UPDATE people SET role_level = 1 WHERE Super = '1' AND IDIR != 'ahaggett' AND (role_level IS NULL OR role_level = 0)");
+    $db->exec("UPDATE people SET role_level = 2 WHERE IDIR = 'ahaggett'");
     $adminCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 1")->fetchColumn();
     $superCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 2")->fetchColumn();
     echo "✓ Backfilled role_level from Super column ($adminCount admins, $superCount superadmin)\n";
