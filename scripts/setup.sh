@@ -180,6 +180,17 @@ if [ $? -eq 0 ]; then
 
     echo "Importing legacy survey data..."
     php tools/import_surveys_legacy.php
+
+    echo "Creating content inventory database schema..."
+    php tools/migrate_learning_inventory.php
+    php tools/migrate_content_inventory_source.php
+    php tools/migrate_learning_inventory_deletion_queue.php
+
+    echo "Importing content inventory (Learning)..."
+    php tools/import_content_inventory_csv.php --source=learning --csv=import-data/content_inventory.csv
+
+    echo "Importing content inventory (Public / NonSSOLearning)..."
+    php tools/import_content_inventory_csv.php --source=public --csv=import-data/nik_inventory.csv --scan-root='E:\WebSites\NonSSOLearning'
     echo
 
     echo
