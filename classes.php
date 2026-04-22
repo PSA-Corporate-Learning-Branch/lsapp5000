@@ -83,6 +83,7 @@ if ($dateFrom) {
 } elseif (!$dateTo) {
     if ($tab === 'past') {
         $conditions[] = "cl.EndDate < date('now')";
+        $conditions[] = "cl.StartDate >= date('now', '-1 year')";
     } else {
         $conditions[] = "cl.StartDate >= date('now')";
     }
@@ -641,6 +642,12 @@ if ($isHtmxRequest) {
                             <p class="text-body-secondary mb-0">Try adjusting your filters or date range.</p>
                         </div>
                     </div>
+                <?php endif; ?>
+                <?php if ($tab === 'past') : ?>
+                    <p class="small text-body-secondary mt-4 mb-0 text-center">
+                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                        Showing classes from the past year. Class information from earlier is available upon request.
+                    </p>
                 <?php endif; ?>
                 </div><!-- /#classes-tabs -->
                 <?php if ($isHtmxRequest) {
