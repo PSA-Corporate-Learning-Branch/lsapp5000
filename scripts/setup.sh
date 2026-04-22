@@ -192,8 +192,8 @@ if [ $? -eq 0 ]; then
 
     echo "Creating content inventory database schema..."
     php tools/migrate_learning_inventory.php
-    php tools/migrate_content_inventory_source.php
     php tools/migrate_learning_inventory_deletion_queue.php
+    php tools/migrate_content_inventory_source.php
 
     echo "Importing content inventory (Learning)..."
     php tools/import_content_inventory_csv.php --source=learning --csv=import-data/content_inventory.csv
