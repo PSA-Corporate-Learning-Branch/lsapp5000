@@ -161,6 +161,7 @@ $calClasses = $db->prepare("
     FROM classes cl
     WHERE cl.StartDate BETWEEN ? AND ?
       AND cl.DeliveryMethod IN ('Webinar', 'Blended', 'Classroom')
+      AND cl.Status = 'Active'
     ORDER BY cl.StartDate, cl.StartTime
 ");
 $calClasses->execute([$calWeekStart, $calWeekEnd]);
@@ -180,7 +181,10 @@ $calFlexByPerson = [];
 $calPeople = [];
 if ($calShowTimeOff) {
     $calLeaveEntriesRaw = getTeamLeaveEntries($db, $calWeekStart, $calWeekEnd);
-    $calLeaveEntries = array_filter($calLeaveEntriesRaw, fn($e) => ($e['leave_code'] ?? '') !== 'PAR');
+    $calLeaveEntries = array_filter(
+        $calLeaveEntriesRaw,
+        fn($e) => !in_array(($e['leave_code'] ?? ''), ['PAR', 'LWOP'], true)
+    );
     $calLeaveByPerson = buildLeaveCalendarData($calLeaveEntries);
     $calPeople = getCalendarPeople($db);
     foreach ($calPeople as $p) {
@@ -333,7 +337,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     }
     ?>
     <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header d-flex justify-content-between align-items-center position-relative">
             <div>
                 <h2 class="h5 mb-0 d-inline">
                     <i class="bi bi-calendar-week me-1" aria-hidden="true"></i> Week at a Glance
@@ -342,7 +346,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                     <span class="badge bg-secondary-subtle text-body-emphasis ms-1"><?= $totalClassesThisWeek ?> class<?= $totalClassesThisWeek !== 1 ? 'es' : '' ?></span>
                 <?php endif; ?>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 position-absolute top-50 start-50 translate-middle">
                 <a href="<?= $base ?>/?week=<?= $prevWeek ?>"
                    hx-get="<?= $base ?>/?week=<?= $prevWeek ?>"
                    hx-target="#week-calendar" hx-swap="outerHTML"
@@ -363,8 +367,8 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                    class="btn btn-sm btn-outline-secondary" aria-label="Next week">
                     <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 </a>
-                <span class="fw-semibold small text-nowrap"><?= $calWeekLabel ?></span>
             </div>
+            <span class="fw-semibold small text-nowrap"><?= $calWeekLabel ?></span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -411,9 +415,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                     };
                                     $location = classLocation($cl); ?>
                                     <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['ClassID']) ?>"
-                                       class="d-block text-decoration-none border border-<?= $dmColor ?>-subtle rounded p-1 mb-1 bg-<?= $dmColor ?>-subtle bg-opacity-10">
-                                        <div class="d-flex align-items-start gap-1">
-                                            <i class="bi <?= $dmIcon ?> text-<?= $dmColor ?>-emphasis flex-shrink-0" style="font-size: 0.7rem; margin-top: 2px;" aria-hidden="true"></i>
+                                       class="d-block text-decoration-none border border-<?= $dmColor ?>-subtle rounded p-2 mb-1 bg-<?= $dmColor ?>-subtle bg-opacity-10">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <i class="bi <?= $dmIcon ?> text-<?= $dmColor ?>-emphasis flex-shrink-0" style="font-size: 1.4rem;" aria-hidden="true"></i>
                                             <div style="min-width: 0;">
                                                 <div class="fw-semibold text-truncate" style="font-size: 0.7rem;"><?= htmlspecialchars($cl['CourseName'] ?? 'Unknown') ?></div>
                                                 <?php if (!empty($cl['StartTime'])) : ?>
@@ -431,27 +435,35 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                     </tr>
                     <?php if ($calShowTimeOff) : ?>
                     <tr>
+                        <td colspan="5" class="py-1 px-2 small fw-semibold bg-body-secondary text-center position-relative">
+                            <span><i class="bi bi-person-dash me-1" aria-hidden="true"></i> Team members on leave or flex this week</span>
+                            <a href="<?= $base ?>/timeoff/" class="text-decoration-none fw-normal position-absolute end-0 top-50 translate-middle-y pe-2">Full leave calendar <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                        </td>
+                    </tr>
+                    <tr>
                         <?php foreach ($calWeekDays as $wd) :
                             $isToday = ($wd === date('Y-m-d'));
                             $away = $awayByDay[$wd] ?? 0;
                             $holiday = $calHolidays[$wd] ?? null;
-                            $dayAwayNames = [];
+                            $dayAwayPeople = [];
                             foreach ($calPeople as $p) {
                                 $hasLeave = !empty($calLeaveByPerson[$p['IDIR']][$wd]);
                                 $hasFlex = !empty($calFlexByPerson[$p['IDIR']][$wd]);
                                 if ($hasLeave || $hasFlex) {
-                                    $dayAwayNames[] = shortName($p);
+                                    $dayAwayPeople[] = $p;
                                 }
                             }
                             ?>
                             <td class="align-top p-1 <?= $isToday ? 'bg-primary-subtle bg-opacity-25' : '' ?> <?= $holiday ? 'bg-danger-subtle bg-opacity-25' : '' ?>">
                                 <?php if ($holiday) : ?>
                                     <div class="text-center text-body-secondary small py-1">—</div>
-                                <?php elseif (empty($dayAwayNames)) : ?>
+                                <?php elseif (empty($dayAwayPeople)) : ?>
                                     <div class="text-center text-body-secondary py-1" style="font-size: 0.7rem;">No one away</div>
                                 <?php else : ?>
-                                    <?php foreach ($dayAwayNames as $awayName) : ?>
-                                        <div class="text-truncate" style="font-size: 0.7rem;"><?= htmlspecialchars($awayName) ?></div>
+                                    <?php foreach ($dayAwayPeople as $awayPerson) : ?>
+                                        <div class="text-truncate" style="font-size: 0.7rem;">
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($awayPerson['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(shortName($awayPerson)) ?></a>
+                                        </div>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
                             </td>
@@ -461,14 +473,6 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                 </tbody>
             </table>
             </div>
-            <?php if ($calShowTimeOff) : ?>
-            <div class="px-3 py-2 border-top small text-body-secondary d-flex align-items-center gap-3">
-                <span><i class="bi bi-camera-video text-primary-emphasis me-1" aria-hidden="true"></i>Webinar</span>
-                <span><i class="bi bi-building text-success-emphasis me-1" aria-hidden="true"></i>Classroom</span>
-                <span><i class="bi bi-layers text-info-emphasis me-1" aria-hidden="true"></i>Blended</span>
-                <span class="ms-auto"><a href="<?= $base ?>/timeoff/" class="text-decoration-none">Full leave calendar <i class="bi bi-arrow-right"></i></a></span>
-            </div>
-            <?php endif; ?>
         </div>
     </div>
     </div><!-- /#week-calendar -->
@@ -506,7 +510,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     ?>
 
     <?php if ($executiveDirector) : ?>
-    <div class="row g-3 mb-3 justify-content-center">
+    <div class="row g-3 my-3 justify-content-center">
         <div class="col-xl-4 col-md-6">
             <div class="card h-100 bg-body-tertiary">
                 <div class="card-body p-4">
@@ -537,7 +541,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     </div>
     <?php endif; ?>
 
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-5">
         <?php foreach ($teamsList as $team) : ?>
             <?php if ($team['id'] === 'ExecutiveDirector') {
                 continue;
@@ -584,7 +588,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         <?php endforeach; ?>
     </div>
 
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-5">
         <div class="col">
             <a href="<?= $base ?>/people.php" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                 <div class="card-body text-center py-3">
@@ -635,7 +639,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     ")->fetchAll();
     ?>
     <?php if (!empty($topPartners)) : ?>
-    <div class="card mb-4">
+    <div class="card mb-5">
         <div class="card-header">
             <h3 class="h4 mb-2"><i class="bi bi-building me-1" aria-hidden="true"></i> Top 4 Corporate Learning Partners</h3>
             <p class="text-body-secondary mb-0">In the BC Public Service, corporate learning is a shared space. Corporate learning partners are all committed to offering learning, development and growth opportunities for all our employees.</p>
@@ -670,7 +674,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <?php endif; ?>
 
     <!-- Course Team Roles -->
-    <div class="card mb-4">
+    <div class="card mb-5">
         <div class="card-header">
             <h2 class="h5 mb-0"><a href="<?= $base ?>/course_roles.php" class="text-decoration-none text-reset">Course Team Roles</a></h2>
         </div>
@@ -721,7 +725,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     ?>
 
     <div id="dashboard-taxonomy">
-    <div class="card mb-4">
+    <div class="card mb-5">
         <div class="card-header">
             <h2 class="h5 mb-0"><a href="<?= $base ?>/courses.php" class="text-decoration-none text-reset">Course Categorization</a> <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= number_format($activeCoursesCount) ?> active courses</span></h2>
         </div>
@@ -769,7 +773,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     } ?>
 
 
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-5">
         <div class="col-md-4">
             <div class="card h-100">
                 <div class="card-header">
@@ -819,7 +823,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         </div>
     </div>
 
-    <div class="card mb-4">
+    <div class="card mb-5">
         <div class="card-header">
             <h2 class="h5 mb-0">LSApp Features</h2>
         </div>
@@ -998,7 +1002,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     ?>
 
     <!-- Facilitators / Administrators side-by-side -->
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-5">
         <!-- Facilitators column -->
         <div class="col-lg-6">
             <?php if (!empty($top5)) : ?>
@@ -1120,7 +1124,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
 
     <!-- Top Contributors -->
     <?php if (!empty($topContributors)) : ?>
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-5">
         <div class="col-lg-6">
             <div class="card">
                 <div class="card-header">
