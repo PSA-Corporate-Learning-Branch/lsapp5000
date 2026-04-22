@@ -174,6 +174,12 @@ if [ $? -eq 0 ]; then
 
     echo "Loading vacation seed data..."
     php tools/import_vacation_seed.php
+
+    echo "Creating surveys database schema..."
+    php tools/migrate_surveys.php
+
+    echo "Importing legacy survey data..."
+    php tools/import_surveys_legacy.php
     echo
 
     echo
