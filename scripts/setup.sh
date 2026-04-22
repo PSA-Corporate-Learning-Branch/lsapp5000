@@ -175,6 +175,15 @@ if [ $? -eq 0 ]; then
     echo "Loading vacation seed data..."
     php tools/import_vacation_seed.php
 
+    echo "Creating newsletters database schema..."
+    php tools/migrate_newsletter_db.php
+    php tools/migrate_newsletter_subscriber_audit.php
+    php tools/migrate_newsletter_type.php
+    php tools/migrate_newsletter_templates.php
+
+    echo "Importing legacy newsletter data..."
+    php tools/import_newsletter_legacy.php
+
     echo "Creating surveys database schema..."
     php tools/migrate_surveys.php
 
