@@ -32,7 +32,7 @@ $coursesByStatus = hubGetPartnerCourses($partnerId);
 $userPartners = hubGetUserPartners();
 
 // Use the shared DB connection (registers audit_actor/audit_ip for triggers)
-require_once __DIR__ . '/../../includes/db_connection.php';
+require_once LSAPP_INCLUDES_DIR . '/db_connection.php';
 
 // Check if current user exists in the people table (LSApp user)
 $isLsappUser = false;
@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
 
             // If submitting for review, send email notifications
             if ($newStatus === 'Request') {
-                require_once __DIR__ . '/../../includes/email_service.php';
+                require_once LSAPP_INCLUDES_DIR . '/email_service.php';
                 $submitterContact = null;
                 foreach ($contacts as $c) {
                     if (!empty($c['idir']) && strtolower($c['idir']) === strtolower($currentUser ?? '')) {
@@ -188,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 // If status changed to Request, send email notifications
                 $wasRequest = in_array($existingCourse['Status'], ['Request', 'Requested']);
                 if ($newStatus === 'Request' && !$wasRequest) {
-                    require_once __DIR__ . '/../../includes/email_service.php';
+                    require_once LSAPP_INCLUDES_DIR . '/email_service.php';
                     $submitterContact = null;
                     foreach ($contacts as $c) {
                         if (!empty($c['idir']) && strtolower($c['idir']) === strtolower($currentUser ?? '')) {
@@ -980,5 +980,5 @@ include __DIR__ . '/../includes/header.php';
 
 </div>
 
-<?php include __DIR__ . '/../../includes/easymde.php'; ?>
+<?php include LSAPP_INCLUDES_DIR . '/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

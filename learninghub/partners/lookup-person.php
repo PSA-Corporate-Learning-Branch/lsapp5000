@@ -13,7 +13,7 @@
  */
 
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../../includes/db_connection.php';
+require_once LSAPP_INCLUDES_DIR . '/db_connection.php';
 
 $hubBase = LEARNINGHUB_BASE_PATH;
 $idir = trim($_GET['idir'] ?? $_GET['contact_idir'] ?? '');
@@ -51,7 +51,7 @@ if ($existing) {
         $prefill['title'] = $person['Title'] ?? '';
     } else {
         // Fall back to demographic API
-        require_once __DIR__ . '/../../includes/demographic_client.php';
+        require_once LSAPP_INCLUDES_DIR . '/demographic_client.php';
         $apiRecord = queryDemographicAPI($idir);
         if ($apiRecord) {
             $prefill['name'] = extractDisplayName($apiRecord);

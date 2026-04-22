@@ -12,8 +12,26 @@
  * - Unauthenticated users can access the new partner request form
  */
 
+// Resolve the path to the main LSApp includes/ directory.
+// In dev, the sub-app sits inside the main app, so the default works.
+// In production the sub-app may live elsewhere on disk — override via:
+//   - environment variable LSAPP_INCLUDES_DIR, or
+//   - define('LSAPP_INCLUDES_DIR', '...') in learninghub/config.local.php
+if (!defined('LSAPP_INCLUDES_DIR')) {
+    $hubLocalConfig = dirname(__DIR__) . '/config.local.php';
+    if (file_exists($hubLocalConfig)) {
+        require_once $hubLocalConfig;
+    }
+    if (!defined('LSAPP_INCLUDES_DIR')) {
+        $envIncludes = getenv('LSAPP_INCLUDES_DIR');
+        define('LSAPP_INCLUDES_DIR', ($envIncludes !== false && $envIncludes !== '')
+            ? rtrim($envIncludes, "/\\")
+            : dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'includes');
+    }
+}
+
 // Delegate core auth, sessions, CSRF, and security headers to the main app
-require_once __DIR__ . '/../../includes/auth.php';
+require_once LSAPP_INCLUDES_DIR . '/auth.php';
 
 /**
  * Get the current IDIR username (delegates to main auth).
