@@ -130,25 +130,25 @@ if ($flash) {
 // Can this user edit this profile?
 $canEdit = isAdmin() || getAuthenticatedUser() === $idir;
 
-// Get courses where this person is the CURRENT role holder (latest date for that course+role)
+// Get courses this person is currently a team member of (not retired)
 $coursesStmt = $db->prepare("
     SELECT c.*, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.CourseID = cp.CourseID
     WHERE cp.IDIR = ? AND c.Status = 'Active'
-    AND cp.Date = (SELECT MAX(cp2.Date) FROM courses_people cp2 WHERE cp2.CourseID = cp.CourseID AND cp2.Role = cp.Role)
+    AND cp.ended_at IS NULL
     ORDER BY cp.Role, c.CourseName
 ");
 $coursesStmt->execute([$idir]);
 $courses = $coursesStmt->fetchAll();
 
-// Get only CURRENT role assignments (this person holds the latest date for that course+role)
+// Get only CURRENT role assignments (ended_at IS NULL means still on the team)
 $currentRolesStmt = $db->prepare("
     SELECT c.CourseID, c.CourseName, c.Featured, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.CourseID = cp.CourseID
     WHERE cp.IDIR = ? AND c.Status = 'Active'
-    AND cp.Date = (SELECT MAX(cp2.Date) FROM courses_people cp2 WHERE cp2.CourseID = cp.CourseID AND cp2.Role = cp.Role)
+    AND cp.ended_at IS NULL
     ORDER BY cp.Role, c.CourseName
 ");
 $currentRolesStmt->execute([$idir]);

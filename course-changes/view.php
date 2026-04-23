@@ -77,7 +77,7 @@ if (!empty($request['courseid'])) {
         SELECT cp.Role, cp.IDIR, cp.Date, p.Name, p.Email, p.preferred_name, p.last_name
         FROM courses_people cp
         JOIN people p ON cp.IDIR = p.IDIR
-        WHERE cp.CourseID = ?
+        WHERE cp.CourseID = ? AND cp.ended_at IS NULL
         ORDER BY cp.Role, cp.Date DESC
     ");
     $teamStmt->execute([$request['courseid']]);

@@ -22,6 +22,7 @@ function getCourseStewardEmails(string $courseId): array
         SELECT p.Email FROM courses_people cp
         JOIN people p ON p.IDIR = cp.IDIR
         WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
+          AND cp.ended_at IS NULL
           AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
     ");
     $stmt->execute([$courseId]);
@@ -29,30 +30,20 @@ function getCourseStewardEmails(string $courseId): array
 }
 
 /**
- * Get email addresses of current course team members (most recent person per role).
- * Matches the "current vs previous" logic in course.php.
+ * Get email addresses of current course team members.
  */
 function getCourseTeamEmails(string $courseId): array
 {
     global $db;
     $stmt = $db->prepare("
-        SELECT p.Email, cp.Role FROM courses_people cp
+        SELECT DISTINCT p.Email FROM courses_people cp
         JOIN people p ON p.IDIR = cp.IDIR
         WHERE cp.CourseID = ?
+          AND cp.ended_at IS NULL
           AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
-        ORDER BY cp.Role, cp.Date DESC
     ");
     $stmt->execute([$courseId]);
-    $rows = $stmt->fetchAll();
-    $seenRoles = [];
-    $emails = [];
-    foreach ($rows as $row) {
-        if (!isset($seenRoles[$row['Role']])) {
-            $seenRoles[$row['Role']] = true;
-            $emails[] = $row['Email'];
-        }
-    }
-    return $emails;
+    return array_column($stmt->fetchAll(), 'Email');
 }
 
 function addTimelineEntry($changeid, $field, $previousValue, $newValue, $changedBy)

@@ -32,7 +32,7 @@ $rolesStmt = $db->query("
     FROM courses_people cp
     JOIN people p ON p.IDIR = cp.IDIR
     JOIN courses c ON c.CourseID = cp.CourseID
-    WHERE cp.Date = (SELECT MAX(cp2.Date) FROM courses_people cp2 WHERE cp2.CourseID = cp.CourseID AND cp2.Role = cp.Role)
+    WHERE cp.ended_at IS NULL
     GROUP BY cp.Role
     ORDER BY cp.Role
 ");
@@ -83,7 +83,7 @@ if ($selectedPerson && $selectedRole) {
         FROM courses_people cp
         JOIN courses c ON c.CourseID = cp.CourseID
         WHERE cp.IDIR = ? AND cp.Role = ?
-          AND cp.Date = (SELECT MAX(cp2.Date) FROM courses_people cp2 WHERE cp2.CourseID = cp.CourseID AND cp2.Role = cp.Role)
+          AND cp.ended_at IS NULL
         ORDER BY cp.Date DESC, c.CourseName
     ");
     $pcStmt->execute([$selectedPerson, $selectedRole]);
@@ -118,7 +118,7 @@ if ($selectedRole && !$selectedPerson) {
         JOIN people p ON p.IDIR = cp.IDIR
         JOIN courses c ON c.CourseID = cp.CourseID
         WHERE $whereClause
-          AND cp.Date = (SELECT MAX(cp2.Date) FROM courses_people cp2 WHERE cp2.CourseID = cp.CourseID AND cp2.Role = cp.Role)
+          AND cp.ended_at IS NULL
         GROUP BY p.IDIR
         ORDER BY $orderBy
     ");

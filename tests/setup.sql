@@ -333,10 +333,12 @@ CREATE TABLE courses_people (
     Role TEXT,
     IDIR TEXT,
     Date TEXT,
+    ended_at TEXT,
     PRIMARY KEY (CourseID, IDIR, Role, Date),
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
     FOREIGN KEY (IDIR) REFERENCES people(IDIR)
 );
+CREATE INDEX idx_courses_people_active ON courses_people(CourseID, Role) WHERE ended_at IS NULL;
 
 -- Partners table (from JSON)
 CREATE TABLE partners (
@@ -1464,13 +1466,25 @@ CREATE TRIGGER audit_courses_people_ins AFTER INSERT ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_people.inserted', 'courses_people', NEW.CourseID || ':' || NEW.IDIR, 'insert',
         audit_actor(), audit_ip(),
-        json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'IDIR', NEW.IDIR, 'Date', NEW.Date));
+        json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'IDIR', NEW.IDIR,
+            'Date', NEW.Date, 'ended_at', NEW.ended_at));
+END;
+CREATE TRIGGER audit_courses_people_upd AFTER UPDATE ON courses_people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('courses_people.updated', 'courses_people', NEW.CourseID || ':' || NEW.IDIR, 'update',
+        audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'IDIR', OLD.IDIR,
+                'Date', OLD.Date, 'ended_at', OLD.ended_at),
+            json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'IDIR', NEW.IDIR,
+                'Date', NEW.Date, 'ended_at', NEW.ended_at)));
 END;
 CREATE TRIGGER audit_courses_people_del AFTER DELETE ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_people.deleted', 'courses_people', OLD.CourseID || ':' || OLD.IDIR, 'delete',
         audit_actor(), audit_ip(),
-        json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'IDIR', OLD.IDIR, 'Date', OLD.Date));
+        json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'IDIR', OLD.IDIR,
+            'Date', OLD.Date, 'ended_at', OLD.ended_at));
 END;
 
 -- partners

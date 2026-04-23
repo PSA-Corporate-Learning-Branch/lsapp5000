@@ -174,7 +174,7 @@ function getCourse(string $id): void
         SELECT cp.Role, cp.Date, p.IDIR, p.Name, p.Email, p.Title
         FROM courses_people cp
         JOIN people p ON p.IDIR = cp.IDIR
-        WHERE cp.CourseID = :id
+        WHERE cp.CourseID = :id AND cp.ended_at IS NULL
         ORDER BY cp.Role, p.Name
     ");
     $peopleStmt->execute([':id' => $id]);

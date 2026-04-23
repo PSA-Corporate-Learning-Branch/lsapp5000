@@ -170,7 +170,7 @@ if ($selectedCourseId) {
 $autoFacilitators = '';
 if ($selectedCourse) {
     $facStmt = $db->prepare(
-        "SELECT DISTINCT IDIR FROM courses_people WHERE CourseID = ? AND Role = 'Facilitator'"
+        "SELECT DISTINCT IDIR FROM courses_people WHERE CourseID = ? AND Role = 'Facilitator' AND ended_at IS NULL"
     );
     $facStmt->execute([$selectedCourseId]);
     $autoFacilitators = implode(' ', array_column($facStmt->fetchAll(), 'IDIR'));

@@ -47,6 +47,7 @@ function getCourseSchedulers(PDO $db, string $courseId): array
         FROM courses_people cp
         JOIN people p ON p.IDIR = cp.IDIR
         WHERE cp.CourseID = ? AND cp.Role = 'Scheduler'
+          AND cp.ended_at IS NULL
         ORDER BY p.last_name, p.Name
     ");
     $stmt->execute([$courseId]);
@@ -532,7 +533,8 @@ function createCourseSeriesInTerm(
     if ($placedIds) {
         $facStmt = $db->prepare(
             "SELECT DISTINCT IDIR FROM courses_people
-             WHERE CourseID = ? AND Role = 'Facilitator'"
+             WHERE CourseID = ? AND Role = 'Facilitator'
+               AND ended_at IS NULL"
         );
         $facStmt->execute([$courseId]);
         $facilitatorIdirs = $facStmt->fetchAll(PDO::FETCH_COLUMN);

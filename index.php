@@ -280,7 +280,7 @@ $topByRoleStmt = $db->prepare("
     JOIN people p ON cp.IDIR = p.IDIR
     JOIN courses c ON cp.CourseID = c.CourseID
     WHERE cp.Role = ? AND p.Status = 'Active' AND c.Status = 'Active'
-    AND cp.Date = (SELECT MAX(cp2.Date) FROM courses_people cp2 WHERE cp2.CourseID = cp.CourseID AND cp2.Role = cp.Role)
+    AND cp.ended_at IS NULL
     GROUP BY cp.IDIR
     ORDER BY course_count DESC
     LIMIT 3

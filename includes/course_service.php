@@ -154,7 +154,61 @@ function addCourseTeamMember(PDO $db, int|string $courseId, string $idir, string
 }
 
 /**
- * Hard delete — permanently removes a person from the team history.
+ * Retire (soft-remove) an active team assignment by setting ended_at.
+ * Preserves the row so the record of service is not lost.
+ *
+ * @return array{message: string, type: string}
+ */
+function retireCourseTeamMember(PDO $db, int|string $courseId, string $idir, string $role, string $date): array
+{
+    $idir = trim($idir);
+    $role = trim($role);
+    $date = trim($date);
+    if (!$idir || !$role) {
+        return ['message' => '', 'type' => ''];
+    }
+    $stmt = $db->prepare("
+        UPDATE courses_people
+        SET ended_at = datetime('now', 'localtime')
+        WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ? AND ended_at IS NULL
+    ");
+    $stmt->execute([$courseId, $idir, $role, $date]);
+    if ($stmt->rowCount() > 0) {
+        return ['message' => 'Team member retired.', 'type' => 'success'];
+    }
+    return ['message' => '', 'type' => ''];
+}
+
+/**
+ * Reinstate a previously-retired team assignment by clearing ended_at.
+ *
+ * @return array{message: string, type: string}
+ */
+function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $idir, string $role, string $date): array
+{
+    $idir = trim($idir);
+    $role = trim($role);
+    $date = trim($date);
+    if (!$idir || !$role) {
+        return ['message' => '', 'type' => ''];
+    }
+    $stmt = $db->prepare("
+        UPDATE courses_people
+        SET ended_at = NULL
+        WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?
+    ");
+    $stmt->execute([$courseId, $idir, $role, $date]);
+    if ($stmt->rowCount() > 0) {
+        return ['message' => 'Team member reinstated.', 'type' => 'success'];
+    }
+    return ['message' => '', 'type' => ''];
+}
+
+/**
+ * Hard delete — permanently removes a team row. Intended for two cases:
+ *   1. Undoing a just-added assignment that was a mistake.
+ *   2. Scrubbing an obsolete historical row (admin-only).
+ * Retiring (soft-remove) is preferred for normal workflow to preserve history.
  *
  * @return array{message: string, type: string}
  */
@@ -168,5 +222,5 @@ function deleteCourseTeamHistory(PDO $db, int|string $courseId, string $idir, st
     }
     $stmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?");
     $stmt->execute([$courseId, $idir, $role, $date]);
-    return ['message' => 'Team history entry permanently deleted.', 'type' => 'danger'];
+    return ['message' => 'Team entry permanently deleted.', 'type' => 'danger'];
 }

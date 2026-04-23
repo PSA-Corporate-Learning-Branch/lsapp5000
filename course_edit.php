@@ -76,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         SELECT DISTINCT p.Email FROM courses_people cp
                         JOIN people p ON cp.IDIR = p.IDIR
                         WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'Developer')
+                          AND cp.ended_at IS NULL
                           AND p.Email IS NOT NULL AND p.Email != ''
                     ");
                     $teamStmt->execute([$courseId]);

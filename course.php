@@ -33,7 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $targetMap = [
         'add_note' => 'notes', 'edit_note' => 'notes', 'delete_note' => 'notes',
         'add_link' => 'links', 'edit_link' => 'links', 'delete_link' => 'links',
-        'add_team_member' => 'team', 'delete_team_history' => 'team',
+        'add_team_member' => 'team', 'retire_team_member' => 'team',
+        'reinstate_team_member' => 'team', 'delete_team_history' => 'team',
         'save_scheduling_config' => 'scheduling-config',
         'add_scheduling_note' => 'scheduling-notes',
         'edit_scheduling_note' => 'scheduling-notes',
@@ -62,6 +63,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
         case 'add_team_member':
             $result = addCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '');
+            break;
+        case 'retire_team_member':
+            $result = retireCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '', $_POST['member_date'] ?? '');
+            break;
+        case 'reinstate_team_member':
+            if (isAdmin()) {
+                $result = reinstateCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '', $_POST['member_date'] ?? '');
+            }
             break;
         case 'delete_team_history':
             if (isAdmin()) {
@@ -232,34 +241,6 @@ if ($courseClassTab === 'calendar') {
     }
 }
 $classes = $allCourseClasses; // backward compat
-
-// Get course instructors/facilitators with most recent first per role
-$peopleStmt = $db->prepare("
-    SELECT cp.*, p.Name, p.Email, p.Title, p.IDIR
-    FROM courses_people cp
-    JOIN people p ON cp.IDIR = p.IDIR
-    WHERE cp.CourseID = :courseId
-    ORDER BY cp.Role, cp.Date DESC, p.Name
-");
-$peopleStmt->execute([':courseId' => $courseId]);
-$allPeople = $peopleStmt->fetchAll();
-
-// Organize people by role
-$peopleByRole = [];
-$currentPeople = [];
-$previousPeople = [];
-
-foreach ($allPeople as $person) {
-    $role = $person['Role'];
-    $peopleByRole[$role][] = $person;
-}
-
-foreach ($peopleByRole as $role => $rolePeople) {
-    $currentPeople[$role] = $rolePeople[0];
-    for ($i = 1; $i < count($rolePeople); $i++) {
-        $previousPeople[$role][] = $rolePeople[$i];
-    }
-}
 
 // Get active change requests
 $activeChangesStmt = $db->prepare("
@@ -633,9 +614,11 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-1 px-2 small mb-2" role="alert"><?= htmlspecialchars($noteMessage) ?></div>
                 <?php endif; ?>
                 <?php
-            // Get ALL people for this course (current and historical)
+            // Get ALL people for this course (active and retired).
+            // ended_at IS NULL means the member is still on the team.
                 $allTeamStmt = $db->prepare("
-                SELECT cp.Role, cp.IDIR, cp.Date, p.Name, p.Email, p.preferred_name, p.last_name, p.Title, p.profile_image
+                SELECT cp.Role, cp.IDIR, cp.Date, cp.ended_at,
+                       p.Name, p.Email, p.preferred_name, p.last_name, p.Title, p.profile_image
                 FROM courses_people cp
                 JOIN people p ON cp.IDIR = p.IDIR
                 WHERE cp.CourseID = ?
@@ -644,15 +627,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $allTeamStmt->execute([$courseId]);
                 $allTeamMembers = $allTeamStmt->fetchAll();
 
-            // Group by role for required-role warnings, then build a
-            // person-centric view so people with multiple roles appear once.
+            // Group active assignments by role for required-role warnings.
                 $teamByRole = [];
                 foreach ($allTeamMembers as $m) {
-                    $teamByRole[$m['Role']][] = $m;
+                    if ($m['ended_at'] === null) {
+                        $teamByRole[$m['Role']][] = $m;
+                    }
                 }
 
-            // Build person-centric: for each IDIR, collect current roles
-            // (most recent entry per role) and historical entries.
+            // Build person-centric: for each IDIR, split rows into active
+            // roles (ended_at IS NULL) and history (ended_at IS NOT NULL).
                 $roleOrder = [];
                 try {
                     foreach ($db->query("SELECT name, sort_order FROM course_team_roles ORDER BY sort_order, name") as $r) {
@@ -672,10 +656,24 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         'history' => [],
                         ];
                     }
-                    if (!isset($personMap[$idir]['roles'][$m['Role']])) {
+                    if ($m['ended_at'] === null) {
                         $personMap[$idir]['roles'][$m['Role']] = $m['Date'];
                     } else {
                         $personMap[$idir]['history'][] = $m;
+                    }
+                }
+
+                // Split the main team view from "former members". A person with
+                // only history rows (no active roles) is strictly former. Someone
+                // with both active and retired assignments appears on the main
+                // team AND in the history section (for their retired roles).
+                $formerMembers = [];
+                foreach ($personMap as $idir => $entry) {
+                    if (!empty($entry['history'])) {
+                        $formerMembers[$idir] = $entry;
+                    }
+                    if (empty($entry['roles'])) {
+                        unset($personMap[$idir]);
                     }
                 }
 
@@ -714,7 +712,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php foreach ($personMap as $idir => $entry) :
                         $person = $entry['info'];
                         $roles = $entry['roles'];
-                        $history = $entry['history'];
                         ?>
                     <div class="mb-2 p-2 bg-body-secondary rounded">
                         <div class="d-flex align-items-center gap-2">
@@ -725,47 +722,78 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                     <?= profilePlaceholder(displayName($person), 36) ?>
                                 <?php endif; ?>
                             </a>
-                            <div style="min-width: 0;">
+                            <div style="min-width: 0; flex: 1;">
                                 <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($person)) ?></a>
                                 <?php if ($person['Title']) : ?>
                                     <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($person['Title']) ?></div>
                                 <?php endif; ?>
-                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                <div class="d-flex flex-wrap gap-1 mt-1 align-items-center">
                                     <?php foreach ($roles as $role => $date) : ?>
-                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis d-inline-flex align-items-center gap-1">
+                                            <?= htmlspecialchars($role) ?>
+                                            <?php if (isAdmin()) : ?>
+                                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
+                                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
+                                                  hx-confirm="Retire <?= htmlspecialchars(displayName($person)) ?> from <?= htmlspecialchars($role) ?>? Their service record will be preserved.">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="retire_team_member">
+                                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($idir) ?>">
+                                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($role) ?>">
+                                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($date) ?>">
+                                                <button type="submit" class="btn-close btn-close-sm" style="font-size: 0.55rem;" aria-label="Retire from <?= htmlspecialchars($role) ?>" title="Retire from <?= htmlspecialchars($role) ?>"></button>
+                                            </form>
+                                            <?php endif; ?>
+                                        </span>
                                     <?php endforeach; ?>
                                 </div>
                             </div>
                         </div>
-                        <?php if (!empty($history)) : ?>
-                            <details class="mt-2">
-                                <summary class="text-body-secondary small" style="cursor: pointer;">History (<?= count($history) ?>)</summary>
-                                <?php foreach ($history as $prev) : ?>
-                                    <div class="d-flex align-items-center justify-content-between mt-1 ms-2">
-                                        <div class="small text-body-secondary text-truncate">
-                                            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.65rem;"><?= htmlspecialchars($prev['Role']) ?></span>
-                                            <span class="text-body-tertiary"><?= htmlspecialchars($prev['Date']) ?></span>
-                                        </div>
-                                        <?php if (isAdmin()) : ?>
-                                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="flex-shrink-0"
-                                              hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
-                                              hx-confirm="Permanently delete <?= htmlspecialchars(displayName($prev)) ?> (<?= htmlspecialchars($prev['Role']) ?>) from history?">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="action" value="delete_team_history">
-                                            <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev['IDIR']) ?>">
-                                            <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
-                                            <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
-                                            <button type="submit" class="btn btn-sm text-danger py-0 px-1 border-0" aria-label="Delete from history" title="Delete from history"><i class="bi bi-trash3"></i></button>
-                                        </form>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endforeach; ?>
-                            </details>
-                        <?php endif; ?>
                     </div>
                     <?php endforeach; ?>
                 <?php else : ?>
                 <p class="text-body-secondary small">No team members assigned.</p>
+                <?php endif; ?>
+
+                <?php if (!empty($formerMembers)) : ?>
+                <details class="mt-3">
+                    <summary class="text-body-secondary small" style="cursor: pointer;">Former members (<?= count($formerMembers) ?>)</summary>
+                    <?php foreach ($formerMembers as $idir => $entry) :
+                        $person = $entry['info'];
+                        foreach ($entry['history'] as $prev) : ?>
+                        <div class="d-flex align-items-center gap-2 mt-2 ms-2 small">
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="text-decoration-none text-truncate" style="min-width: 0; flex: 1;">
+                                <?= htmlspecialchars(displayName($person)) ?>
+                            </a>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.65rem;"><?= htmlspecialchars($prev['Role']) ?></span>
+                            <span class="text-body-tertiary" style="font-size: 0.7rem;">
+                                <?= htmlspecialchars(substr($prev['Date'], 0, 10)) ?>–<?= htmlspecialchars(substr((string)$prev['ended_at'], 0, 10)) ?>
+                            </span>
+                            <?php if (isAdmin()) : ?>
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
+                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
+                                  hx-confirm="Reinstate <?= htmlspecialchars(displayName($person)) ?> as <?= htmlspecialchars($prev['Role']) ?>?">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="reinstate_team_member">
+                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev['IDIR']) ?>">
+                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
+                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
+                                <button type="submit" class="btn btn-sm text-success py-0 px-1 border-0" aria-label="Reinstate" title="Reinstate"><i class="bi bi-arrow-counterclockwise"></i></button>
+                            </form>
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
+                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
+                                  hx-confirm="Permanently delete this historical entry? (Use only to undo a mistaken add — retiring preserves the record.)">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="delete_team_history">
+                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev['IDIR']) ?>">
+                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
+                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
+                                <button type="submit" class="btn btn-sm text-danger py-0 px-1 border-0" aria-label="Permanently delete" title="Permanently delete"><i class="bi bi-trash3"></i></button>
+                            </form>
+                            <?php endif; ?>
+                        </div>
+                        <?php endforeach;
+                    endforeach; ?>
+                </details>
                 <?php endif; ?>
 
             <details class="mb-3">

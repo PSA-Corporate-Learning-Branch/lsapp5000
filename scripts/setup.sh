@@ -172,6 +172,9 @@ if [ $? -eq 0 ]; then
     echo "Adding EvaluationsSent/EvaluationsLink to classes..."
     php tools/migrate_class_evaluations_columns.php
 
+    echo "Adding ended_at to courses_people..."
+    php tools/migrate_courses_people_ended_at.php
+
     echo "Adding legacy content folder to courses..."
     php tools/migrate_legacy_content_folder.php
 

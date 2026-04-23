@@ -266,26 +266,16 @@ if ($step === 8) {
     ];
     $dynamicRecipients = $assigneeEmail ? [$assigneeEmail] : [];
 
-    // Current course team members (most recent person per role, matching course.php logic)
+    // Current course team members (ended_at IS NULL means still on the team)
     $teamStmt = $db->prepare("
-        SELECT p.Email, cp.Role FROM courses_people cp
+        SELECT DISTINCT p.Email FROM courses_people cp
         JOIN people p ON p.IDIR = cp.IDIR
         WHERE cp.CourseID = ?
+          AND cp.ended_at IS NULL
           AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
-        ORDER BY cp.Role, cp.Date DESC
     ");
     $teamStmt->execute([$courseid]);
-    $teamRows = $teamStmt->fetchAll();
-    $seenRoles = [];
-    $teamEmails = [];
-    foreach ($teamRows as $row) {
-        // Only keep the most recent person per role
-        $role = $row['Role'] ?? '';
-        if (!isset($seenRoles[$role])) {
-            $seenRoles[$role] = true;
-            $teamEmails[] = $row['Email'];
-        }
-    }
+    $teamEmails = array_column($teamStmt->fetchAll(), 'Email');
     $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $teamEmails));
 
     // Urgent requests always notify directors of Employees and Leaders teams
@@ -360,7 +350,8 @@ if ($step === 8) {
             SELECT p.Email, cp.Role
             FROM courses_people cp
             JOIN people p ON p.IDIR = cp.IDIR
-            WHERE cp.CourseID = ? AND p.Email IN ($rolePlaceholders)
+            WHERE cp.CourseID = ? AND cp.ended_at IS NULL
+              AND p.Email IN ($rolePlaceholders)
         ");
         $roleStmt->execute(array_merge([$courseid], $dynamicRecipients));
         foreach ($roleStmt->fetchAll() as $row) {
