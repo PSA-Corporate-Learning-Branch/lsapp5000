@@ -52,7 +52,7 @@ include __DIR__ . '/../includes/header.php';
                     <div>
                         <h1 class="mb-2">Class Scheduling</h1>
                         <p class="text-body-secondary mb-0">
-                            Coordinate tentative class schedules with facilitators before submitting to operations.
+                            Coordinate tentative class schedules with facilitators before submitting to operations. <a href="../documentation/github-doc.php?path=docs%2Fguides%2Fclass-scheduling.md">Read the guide</a>.
                         </p>
                     </div>
                     <a href="<?= $base ?>/scheduling/create-term.php" class="btn btn-primary">
