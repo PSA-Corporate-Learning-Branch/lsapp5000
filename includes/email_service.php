@@ -159,7 +159,7 @@ function getActiveSuperuserEmails(?PDO $db = null): array
     $stmt = $db->query("
         SELECT Email
         FROM people
-        WHERE Super = '1'
+        WHERE role_level >= 2
           AND Status = 'Active'
           AND Email IS NOT NULL
           AND Email != ''

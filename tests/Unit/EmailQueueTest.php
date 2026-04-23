@@ -258,8 +258,8 @@ class EmailQueueTest extends TestCase
 
         // Add a second superuser so we get multiple recipients
         $this->db->exec("
-            INSERT INTO people (IDIR, Role, Name, Email, Status, Super, Title)
-            VALUES ('SUPER2', 'Admin', 'Super Two', 'super2@example.com', 'Active', '1', 'Admin')
+            INSERT INTO people (IDIR, Role, Name, Email, Status, Super, role_level, Title)
+            VALUES ('SUPER2', 'Admin', 'Super Two', 'super2@example.com', 'Active', '1', 2, 'Admin')
         ");
 
         $results = triggerEmailEvent('partner.requested', [
