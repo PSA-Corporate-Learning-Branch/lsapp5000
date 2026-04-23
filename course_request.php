@@ -107,6 +107,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['class_days'] = (int)($_POST['class_days'] ?? 0);
             $draft['start_time'] = trim($_POST['start_time'] ?? '');
             $draft['end_time'] = trim($_POST['end_time'] ?? '');
+            $draft['effective_date'] = trim($_POST['effective_date'] ?? '');
+            $draft['is_moodle'] = !empty($_POST['is_moodle']) ? '1' : '';
+            $draft['repository_url'] = trim($_POST['repository_url'] ?? '');
+            $draft['content_folder'] = trim($_POST['content_folder'] ?? '');
+            $draft['content_source'] = trim($_POST['content_source'] ?? 'learning');
+            $draft['elm_course_id'] = trim($_POST['elm_course_id'] ?? '');
+            $draft['chefs_form_id'] = trim($_POST['chefs_form_id'] ?? '');
+            $linkUrls = $_POST['link_url'] ?? [];
+            $linkTitles = $_POST['link_title'] ?? [];
+            $draft['links'] = [];
+            foreach ($linkUrls as $i => $url) {
+                $url = trim($url);
+                if ($url === '') {
+                    continue;
+                }
+                $draft['links'][] = [
+                    'url' => $url,
+                    'title' => sanitizeText($linkTitles[$i] ?? '') ?: $url,
+                ];
+            }
             break;
 
         case 4:
@@ -134,17 +154,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $db->beginTransaction();
                 $courseId = date('YmdHis') . rand(100, 999);
 
+                // Resolve text names from FK IDs to keep legacy columns in sync
+                $topicName = lookupName($topics, $draft['topic_id'] ?? '');
+                $audienceName = lookupName($audiences, $draft['audience_id'] ?? '');
+                $methodName = lookupName($deliveryMethods, $draft['delivery_method_id'] ?? '');
+                $platformName = lookupName($platforms, $draft['platform_id'] ?? '');
+
                 $stmt = $db->prepare("
                     INSERT INTO courses (
                         CourseID, Status, CourseName, CourseShort, CourseDescription, CourseAbstract,
-                        topic_id, audience_id, delivery_method_id, Prerequisites, Keywords,
+                        topic_id, audience_id, delivery_method_id,
+                        Topics, Audience, Method,
+                        Prerequisites, Keywords,
                         RequestedBy, MinEnroll, MaxEnroll, ClassDays,
-                        StartTime, EndTime, Requested, CourseNotes, Platform, LearningHubPartner
+                        StartTime, EndTime, Requested, CourseNotes, Platform, LearningHubPartner,
+                        EffectiveDate, isMoodle, repository_url, legacy_content_folder,
+                        legacy_content_source, ELMCourseID, CHEFSFormID
                     ) VALUES (
                         :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
-                        :topic_id, :audience_id, :delivery_method_id, :prerequisites, :keywords,
+                        :topic_id, :audience_id, :delivery_method_id,
+                        :topics, :audience, :method,
+                        :prerequisites, :keywords,
                         :requested_by, :min_enroll, :max_enroll, :class_days,
-                        :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform_id, :partner_id
+                        :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :partner_id,
+                        :effective_date, :is_moodle, :repository_url, :content_folder,
+                        :content_source, :elm_course_id, :chefs_form_id
                     )
                 ");
                 $stmt->execute([
@@ -156,6 +190,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':topic_id' => $draft['topic_id'] ?? null,
                     ':audience_id' => $draft['audience_id'] ?? null,
                     ':delivery_method_id' => $draft['delivery_method_id'] ?? null,
+                    ':topics' => $topicName ?: null,
+                    ':audience' => $audienceName ?: null,
+                    ':method' => $methodName ?: null,
                     ':prerequisites' => null,
                     ':keywords' => $draft['keywords'] ?? null,
                     ':requested_by' => $currentUserIdir,
@@ -165,8 +202,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':start_time' => $draft['start_time'] ?? null,
                     ':end_time' => $draft['end_time'] ?? null,
                     ':course_notes' => $draft['notes'] ?? null,
-                    ':platform_id' => $draft['platform_id'] ?? null,
+                    ':platform' => $platformName ?: null,
                     ':partner_id' => $draft['partner_id'] ?? null,
+                    ':effective_date' => $draft['effective_date'] ?: null,
+                    ':is_moodle' => $draft['is_moodle'] ?: null,
+                    ':repository_url' => $draft['repository_url'] ?: null,
+                    ':content_folder' => $draft['content_folder'] ?: null,
+                    ':content_source' => $draft['content_source'] ?: 'learning',
+                    ':elm_course_id' => $draft['elm_course_id'] ?: null,
+                    ':chefs_form_id' => $draft['chefs_form_id'] ?: null,
                 ]);
 
                 // Team members
@@ -175,6 +219,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $role = $draft['team_roles'][$i] ?? '';
                     if ($idir && $role) {
                         $teamStmt->execute([$courseId, $role, $idir]);
+                    }
+                }
+
+                // Additional links
+                if (!empty($draft['links'])) {
+                    $linkStmt = $db->prepare("
+                        INSERT INTO courses_links (CourseID, url, title, created_by)
+                        VALUES (?, ?, ?, ?)
+                    ");
+                    foreach ($draft['links'] as $lnk) {
+                        $linkStmt->execute([$courseId, $lnk['url'], $lnk['title'], $currentUserIdir]);
                     }
                 }
 
@@ -370,6 +425,12 @@ include 'includes/header.php';
             <?php elseif ($step === 3) :
                     $selectedMethodName = strtolower(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? ''));
                     $hasScheduling = str_contains($selectedMethodName, 'webinar') || str_contains($selectedMethodName, 'blended') || str_contains($selectedMethodName, 'classroom');
+                    $isPsaLearningSystem = ($draft['platform_id'] ?? '') === 'psa-learning-system';
+                    // Render 3 link rows so additional ones can be filled without JS
+                    $linkRows = $draft['links'] ?? [];
+                    while (count($linkRows) < 3) {
+                        $linkRows[] = ['url' => '', 'title' => ''];
+                    }
                 ?>
                     <form method="post">
                         <?= csrfField() ?>
@@ -402,11 +463,67 @@ include 'includes/header.php';
                         <?php else : ?>
                         <p class="text-body-secondary small mb-3">Enrollment and scheduling details are not applicable for <?= htmlspecialchars(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? '')) ?> courses.</p>
                         <?php endif; ?>
-                        <div class="mb-3">
-                            <label for="keywords" class="form-label">Keywords</label>
-                            <input type="text" class="form-control" id="keywords" name="keywords" value="<?= htmlspecialchars($draft['keywords'] ?? '') ?>">
-                            <div class="form-text">Comma-separated keywords for search</div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="effective_date" class="form-label">Effective Date</label>
+                                <input type="date" class="form-control" id="effective_date" name="effective_date" value="<?= htmlspecialchars($draft['effective_date'] ?? date('Y-m-d')) ?>">
+                                <div class="form-text">Date this course becomes active</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="keywords" class="form-label">Keywords</label>
+                                <input type="text" class="form-control" id="keywords" name="keywords" value="<?= htmlspecialchars($draft['keywords'] ?? '') ?>">
+                                <div class="form-text">Comma-separated keywords for search</div>
+                            </div>
                         </div>
+                        <div class="row g-3 mb-3">
+                            <?php if ($isPsaLearningSystem) : ?>
+                            <div class="col-md-6">
+                                <label for="elm_course_id" class="form-label">ELM Course ID</label>
+                                <input type="text" class="form-control" id="elm_course_id" name="elm_course_id" value="<?= htmlspecialchars($draft['elm_course_id'] ?? '') ?>">
+                                <div class="form-text">PSA Learning System course identifier</div>
+                            </div>
+                            <?php endif; ?>
+                            <div class="col-md-6">
+                                <label for="chefs_form_id" class="form-label">CHEFS Form ID</label>
+                                <input type="text" class="form-control" id="chefs_form_id" name="chefs_form_id" value="<?= htmlspecialchars($draft['chefs_form_id'] ?? '') ?>">
+                                <div class="form-text">CHEFS evaluation / survey form identifier</div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="repository_url" class="form-label"><i class="bi bi-github me-1" aria-hidden="true"></i>GitHub Repository</label>
+                            <input type="url" class="form-control" id="repository_url" name="repository_url" value="<?= htmlspecialchars($draft['repository_url'] ?? '') ?>" placeholder="https://github.com/org/repo">
+                        </div>
+                        <div class="mb-3">
+                            <label for="content_folder" class="form-label"><i class="bi bi-folder me-1" aria-hidden="true"></i>Content Folder</label>
+                            <div class="input-group">
+                                <select class="form-select" name="content_source" id="content_source" style="max-width: 180px;">
+                                    <?php foreach (CONTENT_INVENTORY_SOURCES as $srcKey => $srcCfg) : ?>
+                                        <option value="<?= htmlspecialchars($srcKey) ?>" <?= (($draft['content_source'] ?? 'learning') === $srcKey) ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($srcCfg['label']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <input type="text" class="form-control" id="content_folder" name="content_folder" value="<?= htmlspecialchars($draft['content_folder'] ?? '') ?>" placeholder="e.g. BRIW">
+                            </div>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" <?= !empty($draft['is_moodle']) ? 'checked' : '' ?>>
+                            <label for="is_moodle" class="form-check-label">This course is based in Moodle</label>
+                        </div>
+                        <fieldset class="mb-3">
+                            <legend class="form-label h6"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Links</legend>
+                            <div class="form-text mb-2">Add any relevant links (registration, content, documentation, etc.). Empty rows are ignored.</div>
+                            <?php foreach ($linkRows as $i => $lnk) : ?>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-7">
+                                    <input type="url" class="form-control form-control-sm" name="link_url[]" value="<?= htmlspecialchars($lnk['url']) ?>" placeholder="https://..." aria-label="Link URL <?= $i + 1 ?>">
+                                </div>
+                                <div class="col-md-5">
+                                    <input type="text" class="form-control form-control-sm" name="link_title[]" value="<?= htmlspecialchars($lnk['title']) ?>" placeholder="Title (optional)" aria-label="Link title <?= $i + 1 ?>">
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
+                        </fieldset>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?step=2" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
                             <button type="submit" class="btn btn-primary">Next: Content <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
@@ -516,6 +633,40 @@ include 'includes/header.php';
                         <dd class="col-sm-8"><?= htmlspecialchars((string)(int)($draft['min_enroll'] ?? 5)) ?> — <?= htmlspecialchars((string)(int)($draft['max_enroll'] ?? 20)) ?></dd>
                         <dt class="col-sm-4">Duration</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars((string)(int)($draft['class_days'] ?? 1)) ?> day(s)<?= ($draft['start_time'] ?? '') ? ' / ' . htmlspecialchars($draft['start_time']) . ' — ' . htmlspecialchars($draft['end_time'] ?? '') : '' ?></dd>
+                        <?php if ($draft['effective_date'] ?? '') : ?>
+                        <dt class="col-sm-4">Effective Date</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars($draft['effective_date']) ?></dd>
+                        <?php endif; ?>
+                        <?php if (!empty($draft['is_moodle'])) : ?>
+                        <dt class="col-sm-4">Moodle</dt>
+                        <dd class="col-sm-8">Yes</dd>
+                        <?php endif; ?>
+                        <?php if ($draft['repository_url'] ?? '') : ?>
+                        <dt class="col-sm-4">Repository</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars($draft['repository_url']) ?></dd>
+                        <?php endif; ?>
+                        <?php if ($draft['content_folder'] ?? '') : ?>
+                        <dt class="col-sm-4">Content Folder</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars($draft['content_source'] ?? 'learning') ?> / <?= htmlspecialchars($draft['content_folder']) ?></dd>
+                        <?php endif; ?>
+                        <?php if ($draft['elm_course_id'] ?? '') : ?>
+                        <dt class="col-sm-4">ELM Course ID</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars($draft['elm_course_id']) ?></dd>
+                        <?php endif; ?>
+                        <?php if ($draft['chefs_form_id'] ?? '') : ?>
+                        <dt class="col-sm-4">CHEFS Form ID</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars($draft['chefs_form_id']) ?></dd>
+                        <?php endif; ?>
+                        <?php if (!empty($draft['links'])) : ?>
+                        <dt class="col-sm-4">Links</dt>
+                        <dd class="col-sm-8">
+                            <ul class="list-unstyled mb-0">
+                                <?php foreach ($draft['links'] as $lnk) : ?>
+                                <li><?= htmlspecialchars($lnk['title']) ?> — <?= htmlspecialchars($lnk['url']) ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </dd>
+                        <?php endif; ?>
                     </dl>
 
                     <?php if ($draft['course_description'] ?? '') : ?>

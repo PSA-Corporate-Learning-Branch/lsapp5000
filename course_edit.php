@@ -469,9 +469,15 @@ include 'includes/header.php';
                                                     <option value="">— Select —</option>
                                                     <?php
                                                     $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
-                                                    foreach ($platformOptions as $plat) : ?>
+                                                    $currentPlatform = $course['Platform'] ?? '';
+                                                    foreach ($platformOptions as $plat) :
+                                                        // Match against name or slug (id), case-insensitive — tolerates
+                                                        // legacy rows where Platform holds a slug or differs in case.
+                                                        $isSelected = strcasecmp($currentPlatform, $plat['name']) === 0
+                                                            || strcasecmp($currentPlatform, (string)$plat['id']) === 0;
+                                                        ?>
                                                         <option value="<?= htmlspecialchars($plat['name']) ?>"
-                                                            <?= ($course['Platform'] ?? '') === $plat['name'] ? 'selected' : '' ?>>
+                                                            <?= $isSelected ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($plat['name']) ?>
                                                         </option>
                                                     <?php endforeach; ?>
