@@ -265,6 +265,8 @@ CREATE TABLE classes (
     CourseColor TEXT,
     Attendance TEXT,
     Survey TEXT,
+    EvaluationsSent TEXT,
+    EvaluationsLink TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
     FOREIGN KEY (VenueID) REFERENCES venues(VenueID)
 );
@@ -1501,7 +1503,8 @@ CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
                 'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
                 'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
                 'avAssigned', NEW.avAssigned, 'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
-                'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor)));
+                'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
+                'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink)));
 END;
 CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1531,7 +1534,8 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
                     'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
                     'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
                     'avAssigned', OLD.avAssigned, 'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
-                    'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor)),
+                    'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
+                    'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)),
             json_patch(json_patch(
                 json_object('ClassID', NEW.ClassID, 'Status', NEW.Status, 'Requested', NEW.Requested,
                     'RequestedBy', NEW.RequestedBy, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
@@ -1556,7 +1560,8 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
                     'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
                     'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
                     'avAssigned', NEW.avAssigned, 'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
-                    'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor))));
+                    'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
+                    'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink))));
 END;
 CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1585,7 +1590,8 @@ CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
                 'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
                 'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
                 'avAssigned', OLD.avAssigned, 'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
-                'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor)));
+                'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
+                'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)));
 END;
 
 -- classes_changes
