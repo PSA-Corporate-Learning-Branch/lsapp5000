@@ -15,8 +15,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'claim
         $db->prepare("UPDATE classes SET Facilitating = ? WHERE ClassID = ? AND (Facilitating IS NULL OR Facilitating = '')")
            ->execute([getAuthenticatedUser(), $claimClassId]);
     }
-    $tab = $_POST['tab'] ?? 'upcoming';
-    header('Location: ' . $base . '/classes.php?tab=' . urlencode($tab));
+    // Preserve the tab and any active filters so Claim doesn't reset the view.
+    $redirectParams = $_POST;
+    unset($redirectParams['action'], $redirectParams['class_id'], $redirectParams['csrf_token']);
+    header('Location: ' . $base . '/classes.php?' . http_build_query($redirectParams));
     exit;
 }
 
@@ -64,7 +66,10 @@ if ($tab === 'calendar') {
 $search = $_GET['search'] ?? '';
 $dateFrom = $_GET['date_from'] ?? '';
 $dateTo = $_GET['date_to'] ?? '';
-$statuses = $_GET['statuses'] ?? ($tab === 'past' ? ['Closed', 'Active', 'Inactive'] : ['Active']);
+// If "statuses" key is entirely absent, show all (no status filter).
+// If it's present but empty (user deliberately cleared all checkboxes), also
+// show all. Explicit user filter selections are respected.
+$statuses = $_GET['statuses'] ?? [];
 $enrollmentStatus = $_GET['enrollment_status'] ?? '';
 $sortOrder = $_GET['sort'] ?? 'date';
 
@@ -112,13 +117,19 @@ if (!empty($statuses)) {
     $conditions[] = "cl.Status IN (" . implode(',', $statusPlaceholders) . ")";
 }
 
-// Enrollment status filter
+// Enrollment filter
 if ($enrollmentStatus === 'available') {
     $conditions[] = "(cl.MaxEnroll IS NULL OR cl.Enrolled < cl.MaxEnroll)";
 } elseif ($enrollmentStatus === 'full') {
     $conditions[] = "(cl.MaxEnroll IS NOT NULL AND cl.Enrolled >= cl.MaxEnroll)";
 } elseif ($enrollmentStatus === 'waitlisted') {
     $conditions[] = "cl.Waitlisted > 0";
+} elseif ($enrollmentStatus === 'below_min') {
+    $conditions[] = "(cl.MinEnroll IS NOT NULL AND cl.MinEnroll > 0 AND cl.Enrolled < cl.MinEnroll)";
+} elseif ($enrollmentStatus === 'has_reserved') {
+    $conditions[] = "(cl.ReservedSeats IS NOT NULL AND cl.ReservedSeats > 0)";
+} elseif ($enrollmentStatus === 'has_pending') {
+    $conditions[] = "(cl.PendingApproval IS NOT NULL AND cl.PendingApproval > 0)";
 }
 
 // Build query
@@ -291,10 +302,16 @@ if ($isHtmxRequest) {
                     <!-- Status -->
                     <div class="mb-4">
                         <h3 class="h6 text-body-emphasis fw-semibold mb-3">Status</h3>
+                        <div class="form-text small mb-2">Leave all unchecked to show every status.</div>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="statuses[]" value="Active"
                                    id="status_active" <?= in_array('Active', $statuses) ? 'checked' : '' ?>>
                             <label class="form-check-label" for="status_active">Active</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="statuses[]" value="Requested"
+                                   id="status_requested" <?= in_array('Requested', $statuses) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="status_requested">Requested</label>
                         </div>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="statuses[]" value="Pending"
@@ -309,23 +326,21 @@ if ($isHtmxRequest) {
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="statuses[]" value="Inactive"
                                    id="status_inactive" <?= in_array('Inactive', $statuses) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="status_inactive">Inactive</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="statuses[]" value="Cancelled"
-                                   id="status_cancelled" <?= in_array('Cancelled', $statuses) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="status_cancelled">Cancelled</label>
+                            <label class="form-check-label" for="status_inactive">Inactive <span class="text-body-secondary">(cancelled)</span></label>
                         </div>
                     </div>
 
-                    <!-- Enrollment Status -->
+                    <!-- Enrollment -->
                     <div class="mb-4">
-                        <label for="enrollment-status" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Enrollment Status</label>
+                        <label for="enrollment-status" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Enrollment</label>
                         <select class="form-select" id="enrollment-status" name="enrollment_status">
-                            <option value="">All Classes</option>
-                            <option value="available" <?= $enrollmentStatus === 'available' ? 'selected' : '' ?>>Spots Available</option>
+                            <option value="">All classes</option>
+                            <option value="available" <?= $enrollmentStatus === 'available' ? 'selected' : '' ?>>Spots available</option>
+                            <option value="below_min" <?= $enrollmentStatus === 'below_min' ? 'selected' : '' ?>>Below minimum</option>
                             <option value="full" <?= $enrollmentStatus === 'full' ? 'selected' : '' ?>>Full</option>
-                            <option value="waitlisted" <?= $enrollmentStatus === 'waitlisted' ? 'selected' : '' ?>>Has Waitlist</option>
+                            <option value="waitlisted" <?= $enrollmentStatus === 'waitlisted' ? 'selected' : '' ?>>Has waitlist</option>
+                            <option value="has_reserved" <?= $enrollmentStatus === 'has_reserved' ? 'selected' : '' ?>>Has reserved seats</option>
+                            <option value="has_pending" <?= $enrollmentStatus === 'has_pending' ? 'selected' : '' ?>>Has pending approvals</option>
                         </select>
                     </div>
 
@@ -483,7 +498,7 @@ if ($isHtmxRequest) {
                                         <?php foreach (array_slice($dayClasses, 0, 3) as $cls) :
                                             $statusColor = match ($cls['Status']) {
                                                 'Active' => 'success',
-                                                'Cancelled', 'Inactive' => 'danger',
+                                                'Inactive' => 'danger',
                                                 'Closed' => 'secondary',
                                                 default => 'warning',
                                             };
@@ -509,7 +524,7 @@ if ($isHtmxRequest) {
                             <span class="d-inline-block bg-primary-subtle rounded px-2 me-1">&nbsp;</span> Today
                             <span class="d-inline-block bg-success-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Active
                             <span class="d-inline-block bg-warning-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Pending
-                            <span class="d-inline-block bg-danger-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Cancelled
+                            <span class="d-inline-block bg-danger-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Inactive
                             <span class="d-inline-block bg-secondary-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Closed
                         </div>
                         <a href="<?= $base ?>/documentation/ical-subscribe.php" class="btn btn-sm btn-outline-secondary">
@@ -582,7 +597,20 @@ if ($isHtmxRequest) {
                                                 echo csrfField();
                                                 echo '<input type="hidden" name="action" value="claim_facilitator">';
                                                 echo '<input type="hidden" name="class_id" value="' . htmlspecialchars($class['ClassID']) . '">';
-                                                echo '<input type="hidden" name="tab" value="' . htmlspecialchars($tab) . '">';
+                                                // Pass current filters so the POST-redirect lands back on the
+                                                // same tab with the same filters applied.
+                                                foreach ($_GET as $gk => $gv) {
+                                                    if (is_array($gv)) {
+                                                        foreach ($gv as $gvv) {
+                                                            echo '<input type="hidden" name="' . htmlspecialchars($gk) . '[]" value="' . htmlspecialchars((string)$gvv) . '">';
+                                                        }
+                                                    } else {
+                                                        echo '<input type="hidden" name="' . htmlspecialchars($gk) . '" value="' . htmlspecialchars((string)$gv) . '">';
+                                                    }
+                                                }
+                                                if (empty($_GET['tab'])) {
+                                                    echo '<input type="hidden" name="tab" value="' . htmlspecialchars($tab) . '">';
+                                                }
                                                 echo '<button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2">Claim</button>';
                                                 echo '</form>';
                                             }
