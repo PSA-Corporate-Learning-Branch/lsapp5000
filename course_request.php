@@ -428,9 +428,9 @@ include 'includes/header.php';
                     $isPsaLearningSystem = ($draft['platform_id'] ?? '') === 'psa-learning-system';
                     // Render 3 link rows so additional ones can be filled without JS
                     $linkRows = $draft['links'] ?? [];
-                    while (count($linkRows) < 3) {
-                        $linkRows[] = ['url' => '', 'title' => ''];
-                    }
+                while (count($linkRows) < 3) {
+                    $linkRows[] = ['url' => '', 'title' => ''];
+                }
                 ?>
                     <form method="post">
                         <?= csrfField() ?>
