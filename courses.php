@@ -247,6 +247,47 @@ $stmt = $db->prepare($query); // nosemgrep: php.lang.security.injection.tainted-
 $stmt->execute($params);
 $courses = $stmt->fetchAll();
 
+// ---------------- Export handlers ----------------
+$exportFormat = $_GET['export'] ?? '';
+if ($exportFormat === 'csv' || $exportFormat === 'xlsx') {
+    $headers = ['Course ID', 'Course Name', 'Method', 'Topics', 'Audience', 'Partner', 'Status'];
+    $rowBuilder = fn($c) => [
+        $c['CourseID'] ?? '',
+        $c['CourseName'] ?? '',
+        $c['Method'] ?? '',
+        $c['Topics'] ?? '',
+        $c['Audience'] ?? '',
+        $c['PartnerName'] ?? '',
+        $c['Status'] ?? '',
+    ];
+    $filename = 'courses-' . date('Y-m-d');
+
+    if ($exportFormat === 'csv') {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '.csv"');
+        $out = fopen('php://output', 'w');
+        fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        fputcsv($out, $headers, ',', '"', '');
+        foreach ($courses as $c) {
+            fputcsv($out, csvSafeRow($rowBuilder($c)), ',', '"', '');
+        }
+        fclose($out);
+        exit;
+    }
+
+    // XLSX
+    require_once __DIR__ . '/includes/XlsxWriter.php';
+    $xlsx = new XlsxWriter();
+    $sheet = $xlsx->addSheet('Courses');
+    $sheet->enableAutoFilter();
+    $sheet->setHeaders($headers);
+    foreach ($courses as $c) {
+        $sheet->addRow($rowBuilder($c));
+    }
+    $xlsx->downloadAs($filename . '.xlsx');
+    exit;
+}
+
 /**
  * Build a sort URL for a column header.
  * Preserves all current query params, toggles direction if already sorting by this column.
@@ -506,6 +547,22 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <?php if (count($courses) > 0) : ?>
+                    <?php
+                    $exportQs = $_GET;
+                    unset($exportQs['export']);
+                    $exportBase = http_build_query($exportQs);
+                    $exportBase = $exportBase === '' ? '' : ($exportBase . '&');
+                    ?>
+                <div class="d-flex justify-content-end gap-2 mb-2">
+                    <a href="courses.php?<?= htmlspecialchars($exportBase) ?>export=csv"
+                       class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-filetype-csv" aria-hidden="true"></i> Export CSV
+                    </a>
+                    <a href="courses.php?<?= htmlspecialchars($exportBase) ?>export=xlsx"
+                       class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-filetype-xlsx" aria-hidden="true"></i> Export Excel
+                    </a>
+                </div>
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -547,10 +604,36 @@ include 'includes/header.php';
                                                 <?= htmlspecialchars($course['CourseName']) ?>
                                             </a>
                                         </td>
-                                        <td><?= htmlspecialchars($course['Method'] ?? '') ?></td>
-                                        <td><?= htmlspecialchars($course['Topics'] ?? '') ?></td>
-                                        <td><?= htmlspecialchars($course['Audience'] ?? '') ?></td>
-                                        <td><?= htmlspecialchars($course['PartnerName'] ?? '') ?></td>
+                                        <td>
+                                            <?php if (!empty($course['Method'])) : ?>
+                                                <a href="courses.php?delivery%5B%5D=<?= urlencode($course['Method']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['Method']) ?>
+                                                </a>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($course['Topics'])) : ?>
+                                                <a href="courses.php?topics%5B%5D=<?= urlencode($course['Topics']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['Topics']) ?>
+                                                </a>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($course['Audience'])) : ?>
+                                                <a href="courses.php?audiences%5B%5D=<?= urlencode($course['Audience']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['Audience']) ?>
+                                                </a>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($course['PartnerName']) && !empty($course['LearningHubPartner'])) : ?>
+                                                <a href="courses.php?partners%5B%5D=<?= urlencode($course['LearningHubPartner']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['PartnerName']) ?>
+                                                </a>
+                                            <?php elseif (!empty($course['PartnerName'])) : ?>
+                                                <?= htmlspecialchars($course['PartnerName']) ?>
+                                            <?php endif; ?>
+                                        </td>
                                     </tr>
                                     <?php endforeach; ?>
                                 </tbody>
