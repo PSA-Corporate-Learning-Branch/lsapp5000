@@ -120,6 +120,7 @@ Strategic evaluations, migration plans, and architectural analyses are now group
 | [Course Change Process Assessment](assessments/features-and-workflows/course-change-process-assessment.md) | Mar 2026 | Assessment of the course change workflow and pain points |
 | [Course Change Process Follow-up](assessments/features-and-workflows/course-change-process-followup.md) | Mar 2026 | Follow-up recommendations after the course change assessment |
 | [Daily Email Digest Assessment](assessments/features-and-workflows/daily-email-digest-assessment-2026-04-11.md) | Apr 2026 | Recommended approach for profile-level daily notification digests |
+| [Daily Email Digest Build Spec](assessments/features-and-workflows/daily-email-digest-build-spec-2026-04-23.md) | Apr 2026 | Concrete implementation plan that was shipped — schema, migrations, routing rules, processor, and scheduler wiring |
 | [ELM XML Import Plan](assessments/features-and-workflows/elm-xml-import-plan.md) | Mar 2026 | PeopleSoft XML export feature plan (future) |
 | [ELM Class Components](assessments/features-and-workflows/elm-class-components-plan.md) | Mar 2026 | ELM class components architecture plan |
 | [Content Inventory Content Indexing](assessments/features-and-workflows/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |

@@ -46,6 +46,7 @@ The Settings hub is super-only and currently includes:
 - **Demographic API**
 - **CHES Email**
 - **GitHub**
+- **Daily Digest** — send time for the notification digest plus a Run Now action
 - **Scheduled Tasks**
 - **Backup Status**
 

@@ -1,6 +1,6 @@
 # Subsystem Inventory
 
-**Last verified against code:** 2026-04-11
+**Last verified against code:** 2026-04-23
 
 This page is the high-level systems map for LSApp. Use it to answer:
 
@@ -28,6 +28,7 @@ Managed via the `scheduled_tasks` table and trusted task registry in `includes/s
 | `sqlite_backup` | 1:15 AM daily | any | Create verified SQLite backups |
 | `sqlite_backup_health` | 20 minutes past each hour | any | Alert if backup health is stale or failed |
 | `leave_digest` | Monday 7 AM | any | Send weekly leave digest email |
+| `daily_notification_digest` | Every minute | any | Bundle opted-in notifications into one per-person email at configurable send time (`app_settings.digest_send_time`) |
 
 ## Sub-Applications
 
@@ -118,6 +119,7 @@ These are not subdirectories but matter operationally:
 - `tools/process-scheduled-campaigns.php`
 - `tools/newsletter-subscriber-audit.php`
 - `tools/send_leave_digest.php`
+- `tools/process_daily_notification_digests.php`
 - `tools/unassigned-changes-reminder.php`
 
 ### Backups and health

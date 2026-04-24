@@ -55,6 +55,10 @@ Each creates tables for a specific feature. Independent of each other unless not
 | `import_scheduling_config.php` | Seeds `course_scheduling_config` from `import-data/course_scheduling_config.json`. Upserts (INSERT OR REPLACE), safe to re-run. | After `migrate_scheduling.php` |
 | `migrate_vacation.php` | Creates `leave_types`, `leave_entries`, `holiday_calendar` tables with indexes, seed data (7 leave types, BC holidays 2025-2027), and audit triggers. | |
 | `migrate_flex_schedule.php` | Adds `flex_schedule` column to people. Rebuilds people audit triggers. Removes ETO leave type and imported EDO entries. | After `migrate_vacation.php` |
+| `migrate_notification_digest_add_preference.php` | Adds `people.email_notification_mode` column (`instant` / `daily_digest`). Rebuilds people audit triggers to include the new column. | |
+| `migrate_notification_digest_add_template_flag.php` | Adds `email_templates.allow_daily_digest` column. Rebuilds its audit triggers. Expands `email_log.status` CHECK to include `deferred`. Seeds the initial digest allowlist. | After email tables exist |
+| `migrate_notification_digest_items_table.php` | Creates `notification_digest_items` staging table with indexes. | |
+| `migrate_notification_digest_template.php` | Seeds the `daily-notification-digest` email template and registers the `daily_notification_digest` scheduled task (forces schedule to `* * * * *`). | After the three migrations above |
 | `import_vacation_data.php` | Parses vacation spreadsheet xlsx and imports future leave entries. Use `--dry-run` to preview, `--seed-file` to write `import-data/vacation_seed.sql`. | After `migrate_vacation.php` |
 | `import_vacation_seed.php` | Loads `import-data/vacation_seed.sql` into the database. Called by `setup.sh` for persistence across DB resets. | After `migrate_vacation.php` |
 

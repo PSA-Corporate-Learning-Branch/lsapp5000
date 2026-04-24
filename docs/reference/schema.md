@@ -27,7 +27,8 @@ courses ─────┬── classes ── venues
 
 partners ──── partner_contacts
 
-email_templates ── email_log
+email_templates ──┬── email_log
+                  └── notification_digest_items ── people
 ```
 
 ---
@@ -65,6 +66,10 @@ Staff, instructors, and application users.
 | audit_flag | TEXT | null = clean, "not_found" = API lookup failed |
 | profile_image | TEXT | Filename of cropped profile photo (in storage/uploads/profile-images/) |
 | flex_schedule | TEXT | EDO/flex day pattern (e.g., `fri-odd`, `mon-every`). See [Leave Calendar](leave-calendar.md) |
+| contractor_org | TEXT | Non-null marks the row as a contractor — excluded from demographic audits |
+| role_level | INTEGER | RBAC tier: `0` User, `1` Admin, `2` Super |
+| last_accessed_at | TEXT | Updated on each authenticated request — drives the "never" / "6+ months ago" badges on the people directory |
+| email_notification_mode | TEXT NOT NULL DEFAULT `'instant'` | `'instant'` (default) or `'daily_digest'` — per-person opt-in for the daily notification digest |
 
 ### courses
 
@@ -757,6 +762,7 @@ Editable email notification templates with placeholder tokens.
 | recipient_function_id | INTEGER | FK to functions(id) |
 | from_email | TEXT | Default: Corporate.Learning.NoReply@gov.bc.ca |
 | is_active | INTEGER | 1 = active |
+| allow_daily_digest | INTEGER NOT NULL DEFAULT 0 | 1 = eligible for the opt-in daily digest instead of immediate send |
 | created_at | DATETIME | |
 | updated_at | DATETIME | |
 
@@ -773,12 +779,37 @@ Audit trail of every email send attempt.
 | recipients | TEXT | |
 | subject | TEXT | |
 | body_preview | TEXT | |
-| status | TEXT | sent, failed, skipped (CHECK) |
+| status | TEXT | sent, failed, skipped, queued, deferred (CHECK) — `deferred` means the item was staged into `notification_digest_items` for a daily digest |
 | ches_tx_id | TEXT | CHES transaction ID |
 | error_message | TEXT | |
 | context_json | TEXT | |
 | sent_by | TEXT | |
 | sent_at | DATETIME | |
+
+### notification_digest_items
+
+Per-person, per-day staging for opted-in daily digest recipients. Items are moved from `pending` to `batched` (and linked to a single bundled `email_queue` row) by `tools/process_daily_notification_digests.php` when the scheduler clock matches `app_settings.digest_send_time`.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | **PK** (auto) |
+| person_idir | TEXT | FK to `people.IDIR` |
+| recipient_email | TEXT | Email as originally resolved |
+| template_id | INTEGER | FK to `email_templates` |
+| template_slug | TEXT | |
+| event_trigger | TEXT | Used to group items when rendering the digest body |
+| source_subject | TEXT | Pre-rendered subject captured at event time |
+| source_body_text | TEXT | |
+| source_body_html | TEXT | |
+| context_json | TEXT | Full context — digest renderer prefers `view_url` / `course_url` / `admin_url` / `review_url` / `schedule_url` / `profile_url` for the line item link |
+| digest_date | TEXT | `YYYY-MM-DD` target date |
+| status | TEXT | `pending`, `batched`, `skipped`, `failed` (CHECK). Only `pending` is processed |
+| email_queue_id | INTEGER | Set to the bundled `email_queue` row when the digest is built |
+| batched_at | TEXT | |
+| last_error | TEXT | |
+| created_at | TEXT | |
+
+No audit triggers (high-volume churn, self-auditing via `status` / `batched_at`).
 
 ---
 

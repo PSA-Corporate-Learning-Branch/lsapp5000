@@ -9,6 +9,7 @@ The settings hub links to each configuration area:
 - Demographic API
 - CHES Email
 - GitHub
+- Daily Digest
 - Scheduled Tasks
 - Backup Status
 
@@ -83,6 +84,20 @@ Configuration requires:
 **Test Connection** sends a test email to your address to verify the integration is working end-to-end. This confirms that OAuth2 authentication succeeds and the CHES API accepts email submissions.
 
 For details on email templates and notifications, see [Auto Email System](../auto-email-system.md). For newsletters and campaigns, see [Newsletter Emailer](../newsletter-emailer.md).
+
+## Daily Digest
+
+The settings area also includes **Daily Digest**, which configures the app-wide send time for the opt-in daily notification digest.
+
+The page shows:
+
+- counts of opted-in recipients, digest-eligible templates, and currently-pending digest items
+- a time picker that writes `digest_send_time` to `app_settings` (24-hour `HH:MM`, defaults to `16:30` local Pacific)
+- a **Run Digest Processor Now** button that runs `tools/process_daily_notification_digests.php --force` immediately, useful for testing without waiting for the configured time
+
+The scheduler runs the processor every minute; the processor silently short-circuits unless the current clock minute matches the configured send time (or `--force` is passed). Per-recipient opt-in lives on the person's profile (`people.email_notification_mode`), and per-template eligibility lives on the email template (`allow_daily_digest` checkbox on the template editor).
+
+For how routing and bundling work, see [Auto Email System](../auto-email-system.md) and [Email Notifications reference](../../reference/email-notifications.md).
 
 ## GitHub
 

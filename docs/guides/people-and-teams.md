@@ -10,7 +10,7 @@ Navigate to **People** from the main navigation to see all staff and instructors
 
 ![People directory with search and filters](../screenshots/people/people-list.png)
 
-The directory uses the standard sidebar-and-table layout. The table shows each person's name, photo (or initials avatar), title, team, email, and status.
+The directory uses the standard sidebar-and-table layout. The table shows each person's name, title, team (linked — branch teams open the filtered Teams view; "Internal" and "External" render as plain text), account status, when they last signed in, and access level. The **Account** column shows the account state (Active / Inactive / On Hold / Requested) plus contractor and audit flags. The **Last signed in** column shows either the date, a "6+ months ago" warning badge for dormant accounts, or a "never" badge for people who have never loaded the app — this is deliberately a separate column from Account so the two concepts don't collide.
 
 ### Search and Filter
 
@@ -97,6 +97,7 @@ Editable fields include:
 - **Access Level** -- User, Admin, or Super (visible and editable by Super users only; replaces the old Super user checkbox)
 - **Team assignment** -- can be changed manually, though the audit process may reassign it based on branch data
 - **Profile photo** -- upload, crop, or remove (see below)
+- **Email notifications** -- choose between receiving internal notifications as they happen (default) or receiving one end-of-day digest. Only internal FYI templates that admins have flagged as digest-eligible are ever deferred; confirmations and action-required emails always send immediately. The configured send time is app-wide and lives in **Settings > Daily Digest**. See [Auto Email System](auto-email-system.md) for routing details.
 
 ### Profile Photos
 

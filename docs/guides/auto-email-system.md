@@ -50,8 +50,46 @@ Editable fields:
 - **Function Group** — when recipient type is "Function", selects which function's members receive the email
 - **From Email** — sender address
 - **Active** — toggle to enable/disable without deleting
+- **Allow in daily digest** — when checked, recipients who opt into daily digests on their profile get this template rolled into their end-of-day summary instead of receiving it immediately. Recipients with the default "instant" preference, or recipients whose email doesn't match exactly one active person, still receive the email immediately. See the Daily Notification Digest section below.
 
 A reference panel on the right lists the available `{{placeholder}}` tokens for each event trigger, so you know what values you can use in the subject and body.
+
+## Daily Notification Digest
+
+Staff can opt into a daily summary email instead of receiving one email per triggering event. Opted-in recipients get a single bundled email per day; everyone else continues to receive emails immediately.
+
+### How it works
+
+Two switches control whether an event lands in a digest:
+
+- **Per person** — the user picks their preference on their profile edit page ("Send notifications as they happen" vs "Send me one daily digest"). Stored on `people.email_notification_mode`.
+- **Per template** — each template in the editor has an **Allow in daily digest** checkbox. Only templates flagged as digest-eligible can be deferred; confirmations, action-required emails, and external-facing templates stay immediate regardless of profile preference.
+
+When `triggerEmailEvent()` fires, it routes each recipient independently. If all three conditions are true — the template is digest-eligible, the recipient's email resolves to exactly one active person, and that person's preference is `daily_digest` — the item is staged in `notification_digest_items` instead of the email queue. Every other recipient gets their email immediately as before. One event can send immediately to some recipients and defer to others.
+
+### When the digest is sent
+
+`tools/process_daily_notification_digests.php` is registered in the scheduler and runs every minute. It exits silently unless the current clock minute matches the configured send time, at which point it bundles each opted-in person's pending items into one email queue row (grouped by event type with links back into LSApp).
+
+**Admins configure the send time** in **Settings > Daily Digest** (super only). The default is 4:30 PM local Pacific. The same page has a **Run Digest Processor Now** button that bypasses the time gate — useful for testing without waiting for the scheduled moment.
+
+### Initial digest-eligible templates
+
+Out of the box, these five internal notification templates are marked digest-eligible:
+
+- `course-change-comment`
+- `course-change-progress`
+- `course-change-closed`
+- `course-updated-team-notify`
+- `course-requested-team-notify`
+
+All other templates stay immediate. Toggle the **Allow in daily digest** checkbox on a template to add or remove it from the eligible set.
+
+### Visibility
+
+- **Email Log** shows `deferred` as a status for items routed to the digest, alongside the existing `sent`, `failed`, `skipped`, and `queued` statuses.
+- **Email Templates list** marks digest-eligible templates with a `digest` badge in the sidebar and a **Digest-eligible** badge on the detail Status row.
+- **Person profile** shows a "Daily digest at {{time}}" badge next to the contact details when the person has opted in (visible to the person themselves and to admins only).
 
 ## Email Log
 
@@ -64,7 +102,7 @@ The log shows:
 - **Event trigger** that caused the send
 - **Recipients** (email addresses)
 - **Subject** (rendered, with placeholders replaced)
-- **Status** — sent, failed, or skipped
+- **Status** — sent, failed, skipped, queued, or deferred (for items staged into the daily digest)
 - **CHES transaction ID** (for sent emails)
 - **Timestamp**
 

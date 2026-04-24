@@ -105,6 +105,7 @@ scheduled_tasks (
 | `sqlite_backup` | `15 1 * * *` | Any | Create verified SQLite backups with retention pruning |
 | `sqlite_backup_health` | `20 * * * *` | Any | Alert if backup health is stale or failed |
 | `leave_digest` | `0 7 * * 1` | Any | Send weekly leave digest email |
+| `daily_notification_digest` | `* * * * *` | Any | Run every minute; bundles opted-in notifications into one email per person when the clock matches the configured `digest_send_time` |
 
 ---
 
@@ -286,6 +287,20 @@ Builds the weekly leave summary from leave and flex-schedule data, renders diges
 
 **Options:** `--date=YYYY-MM-DD`, `--dry-run`
 **Database:** `course_management.db`
+
+---
+
+### Daily Notification Digest
+
+**Key:** `daily_notification_digest`
+**Script:** `tools/process_daily_notification_digests.php`
+**Default schedule:** Every minute (`* * * * *`)
+
+Bundles pending `notification_digest_items` into one bundled email per opted-in person when the current clock matches `app_settings.digest_send_time` (default `16:30` local). Every minute the script runs silently and exits without work unless the gate matches (or `--force` is passed). When it does run, it groups each person's pending items by event type, renders the `daily-notification-digest` template, and queues one `email_queue` row per person. Staged items are marked `status = 'batched'` with `email_queue_id` set. See [Email Notifications](email-notifications.md#daily-digest-routing) for the routing decision and recipient-resolution rules.
+
+**Options:** `--date=YYYY-MM-DD`, `--dry-run`, `--force` (bypass the time gate — used by the Run Now button in `/settings/digest.php`)
+**Database:** `course_management.db` (`notification_digest_items`, `email_queue`, `email_log`)
+**Settings UI:** `/settings/digest.php` (super only)
 
 ---
 

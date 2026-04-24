@@ -31,6 +31,12 @@ Sorting options include **Recent First** (default, by last modification date), *
 
 **Tip:** Combine filters to find exactly what you need. For example, select "eLearning" delivery method and "All Employees" audience to find self-paced courses available to the whole organization.
 
+**Tip:** In the results table, Method, Topics, Audience, and Partner each link back to the same filtered view for that value — click a partner name or topic name in a row to narrow the list to that facet.
+
+### Exporting the Filtered List
+
+Above the courses table there are **Export CSV** and **Export Excel** buttons. Both exports honour the currently-applied search, filters, and sort order. The Excel file uses a formatted table with sortable/filterable header dropdowns so you can continue slicing the data in Excel. Columns exported: Course ID, Course Name, Method, Topics, Audience, Partner, and Status. CSV includes a UTF-8 BOM so Excel opens it cleanly.
+
 ### Viewing Course Details
 
 Click a course name to open its full detail page. This shows all metadata associated with the course.

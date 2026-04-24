@@ -76,7 +76,7 @@ Standalone directories with own auth/header/footer:
 - `course-changes/`: Course change request workflow (categories, comments, files, timeline)
 - `emails/`: Email template management and send log viewer
 - `newsletters/`: Newsletter/campaign management (separate SQLite: `newsletters.db`). Includes scheduled campaigns, subscriber audit, and re-confirmation state machine.
-- `settings/`: Settings hub — demographic API, CHES email, GitHub API, task scheduler
+- `settings/`: Settings hub — demographic API, CHES email, GitHub API, daily digest send time, task scheduler, backup status
 - `partners-development/`: Development partners CRUD (distinct from LearningHUB partners)
 - `sync/`: Data sync dashboard — imports from ELM/PeopleSoft, publishes JSON feed for LearningHUB
 - `audit/`: Audit log viewer with entity/actor/date filtering
@@ -94,7 +94,8 @@ Standalone directories with own auth/header/footer:
 
 - `audit_service.php`: Audit logging service
 - `ches_client.php`: CHES email service client
-- `email_service.php`: Email sending, template rendering, queue helpers (`queueEmail`, `processEmailQueue`, `triggerEmailEvent`)
+- `email_service.php`: Email sending, template rendering, queue helpers (`queueEmail`, `processEmailQueue`, `triggerEmailEvent`). Branches per recipient into `includes/digest_service.php` when the recipient has opted into daily digests.
+- `digest_service.php`: Daily notification digest — recipient resolution (`findActivePersonByEmail`), per-recipient routing (`resolveDeliveryMode`), staging (`stageDigestItem`), and processor (`processDailyDigests`).
 - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
 - `helpers.php`: Utility functions auto-loaded via config — `classLocation()`, `shortName()`
 - `github_client.php`: GitHub API client for repo stats, docs sync, org info
@@ -121,7 +122,7 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Footer links**: `link_categories` (hierarchical with `parent_id`), `links`
 - **Access/settings/API**: `access_requests`, `app_settings` (encrypted), `api_tokens`, `api_rate_limits`
 - **Sync/audit**: `sync_runs`, `course_changes`, `audit_log` (auto-populated by triggers)
-- **Email**: `email_templates` (21 seeded, `{{placeholder}}` tokens), `email_log`, `email_queue`
+- **Email**: `email_templates` (31 seeded, `{{placeholder}}` tokens, `allow_daily_digest` flag per template), `email_log` (adds `deferred` status for staged digest items), `email_queue`, `notification_digest_items` (per-person-per-day staging for opt-in daily digests). `people.email_notification_mode` (`instant` | `daily_digest`) selects routing.
 - **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with `series_id` for recurrence), `scheduling_assignments` (facilitator/tech/onboard confirm/decline with `tech_type`, `tech_hours`), `course_scheduling_config` (course-level scheduling preferences: frequency, tech support rules, webinar platform, facilitator signup process)
 - **Leave calendar**: `leave_types` (canonical leave definitions, 7 seeded), `leave_entries` (date-range records with half-day portions, `source` = manual|import), `holiday_calendar` (stat holidays, 3 years seeded). `people.flex_schedule` stores per-person EDO pattern (e.g., `fri-odd`).
 - **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `scheduled_tasks`
@@ -192,9 +193,10 @@ People assigned to teams via `people.Role` → `teams.id`. The `teams.level3_bra
 
 Templated emails sent via CHES (Common Hosted Email Service). Key functions: `triggerEmailEvent()` for inline sends, `queueEmail()` for async delivery with retry.
 
-- **Templates**: 30 seeded in `schema.sql`, editable via `/emails/`. Events: `partner.requested`, `partner.approved`, `partner.course_submitted`, `partner.course_approved`, `partner.contact_requested`, `partner.contact_approved`, `account.*`, `course.requested.*`, `course.change.*`, `scheduling.*`
+- **Templates**: 31 seeded in `schema.sql`, editable via `/emails/`. Events: `partner.requested`, `partner.approved`, `partner.course_submitted`, `partner.course_approved`, `partner.contact_requested`, `partner.contact_approved`, `account.*`, `course.requested.*`, `course.change.*`, `scheduling.*`, `leave.weekly_digest`, `notifications.daily_digest`
 - **Queue**: `tools/process_email_queue.php` processes pending emails, retries up to 3 times, respects CHES rate limits (30/min)
-- **Config**: CHES credentials encrypted in `app_settings`, configured via `settings/ches-email.php`
+- **Daily digest**: Opted-in recipients (`people.email_notification_mode = 'daily_digest'`) receive one bundled email per day. `triggerEmailEvent()` stages eligible items into `notification_digest_items` instead of `email_queue`; `tools/process_daily_notification_digests.php` (registered in the scheduler, runs every minute) bundles each person's pending items into one `email_queue` row when the clock matches `app_settings.digest_send_time` (default `16:30`). Template opt-in via `email_templates.allow_daily_digest`.
+- **Config**: CHES credentials encrypted in `app_settings`, configured via `settings/ches-email.php`. Digest send time and manual "Run Now" at `settings/digest.php`.
 
 ## Unified Task Scheduler
 

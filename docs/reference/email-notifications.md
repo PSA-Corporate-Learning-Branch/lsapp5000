@@ -34,14 +34,21 @@ For each template:
 |------|---------|
 | `includes/ches_client.php` | CHES API client — OAuth2 token management, `sendEmail()`, `getCHESClient()` factory |
 | `includes/email_service.php` | Template rendering, recipient resolution, event triggering, logging |
-| `emails/index.php` | Admin UI — template list grouped by event |
-| `emails/template_edit.php` | Admin UI — edit template subject, body, recipients |
+| `includes/digest_service.php` | Daily digest routing — `findActivePersonByEmail()`, `resolveDeliveryMode()`, `stageDigestItem()`, `processDailyDigests()` |
+| `emails/index.php` | Admin UI — template list grouped by event, with digest-eligible badges |
+| `emails/template_edit.php` | Admin UI — edit template subject, body, recipients, and the "Allow in daily digest" flag |
 | `emails/log.php` | Admin UI — filterable log of all send attempts |
+| `settings/digest.php` | Admin UI — app-wide digest send time, stats, and manual Run Now |
+| `tools/process_daily_notification_digests.php` | Scheduler-driven processor that bundles staged digest items into one email_queue row per person when the clock matches the configured send time |
 | `tools/migrate_email_tables.php` | Migration — creates tables and seeds partner templates |
 | `tools/migrate_onboarding_email_templates.php` | Migration — seeds onboarding templates |
 | `tools/migrate_onboarding_emails_v2.php` | Migration — enriches onboarding templates, assigns function group |
 | `tools/migrate_partner_course_emails.php` | Migration — seeds partner course submission/approval templates |
 | `tools/migrate_course_change_emails.php` | Migration — seeds course request and change request templates |
+| `tools/migrate_notification_digest_add_preference.php` | Migration — adds `people.email_notification_mode`, rebuilds people audit triggers |
+| `tools/migrate_notification_digest_add_template_flag.php` | Migration — adds `email_templates.allow_daily_digest`, rebuilds its audit triggers, expands `email_log.status` CHECK to include `deferred`, seeds the initial allowlist |
+| `tools/migrate_notification_digest_items_table.php` | Migration — creates `notification_digest_items` with indexes |
+| `tools/migrate_notification_digest_template.php` | Migration — seeds the `daily-notification-digest` template and registers the scheduled task |
 
 ### Database Tables
 
@@ -58,6 +65,7 @@ For each template:
 | `recipient_function_id` | FK to `functions` table — used when `recipient_type = function` |
 | `from_email` | Sender address |
 | `is_active` | Whether the template is active |
+| `allow_daily_digest` | Whether opted-in recipients should receive this event via the end-of-day digest instead of immediately |
 
 **`email_log`** — audit trail of every send attempt
 
@@ -67,11 +75,28 @@ For each template:
 | `event_trigger` | The event that triggered the send |
 | `recipients` | Comma-separated email addresses |
 | `subject`, `body_preview` | Rendered subject and first 500 chars of body |
-| `status` | `sent`, `failed`, or `skipped` |
+| `status` | `sent`, `failed`, `skipped`, `queued`, or `deferred` (routed to daily digest) |
 | `ches_tx_id` | CHES transaction ID (for sent emails) |
 | `error_message` | Error detail (for failed/skipped emails) |
 | `context_json` | The placeholder values used for rendering |
 | `sent_by` | IDIR of the user whose action triggered the email |
+
+**`notification_digest_items`** — staging table for opted-in daily digest recipients
+
+| Column | Description |
+|--------|-------------|
+| `person_idir` | FK to `people.IDIR` — the opted-in recipient |
+| `recipient_email` | Email as it was originally resolved |
+| `template_id`, `template_slug` | The template that would have been sent immediately |
+| `event_trigger` | Original event name, used to group the digest |
+| `source_subject`, `source_body_text`, `source_body_html` | Pre-rendered content captured at the time of the event |
+| `context_json` | Original context (links like `view_url`/`course_url` are pulled from here when rendering the digest body) |
+| `digest_date` | `YYYY-MM-DD` — the date this item should be bundled into |
+| `status` | `pending` → `batched` (or `skipped`/`failed`). Only `pending` rows are processed |
+| `email_queue_id` | FK to the bundled `email_queue` row, set when the digest is built |
+| `batched_at`, `last_error`, `created_at` | Audit fields |
+
+The table has no audit triggers (high-volume churn, self-auditing via `status`/`batched_at`).
 
 ## CHES Configuration
 
@@ -114,7 +139,7 @@ When active:
 
 ## Default Templates
 
-30 templates are seeded in `database/schema.sql` and enriched by migrations in `setup.sh`. All are editable via the admin UI.
+31 templates are seeded in `database/schema.sql` and enriched by migrations in `setup.sh`. All are editable via the admin UI.
 
 ### Partner Lifecycle
 
@@ -178,21 +203,47 @@ When active:
 |------|-------|------------|---------|
 | `scheduling-term-opened` | `scheduling.term_opened` | Dynamic (assigned facilitators) | Ask facilitators to confirm their tentative assignments |
 
+### Leave Calendar
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `leave-weekly-digest` | `leave.weekly_digest` | Dynamic | Weekly team leave summary (sent Monday mornings by the leave digest task) |
+
+### Daily Notification Digest
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `daily-notification-digest` | `notifications.daily_digest` | Dynamic (one opted-in recipient per send) | End-of-day summary email built by the digest processor. Receives `{{digest_body}}` (pre-rendered grouped HTML/text), `{{item_count}}`, `{{digest_date_display}}`, and `{{profile_url}}`. Not itself digest-eligible. |
+
+**Initial digest-eligible template allowlist** (templates with `allow_daily_digest = 1` in the schema seed):
+
+- `course-change-comment`
+- `course-change-progress`
+- `course-change-closed`
+- `course-updated-team-notify`
+- `course-requested-team-notify`
+
+Any other template can be added to or removed from the digest path by toggling **Allow in daily digest** on the template editor.
+
 ## Admin UI
 
 Accessible from **Admin > Email Templates** in the navigation bar (super users only).
 
 ### Template List (`/emails/`)
 
-Sidebar lists all templates grouped by event trigger. Selecting a template shows its details: slug, event, recipient type, function group, active status, send count, and last sent date. The main area includes a rendered preview of the HTML body.
+Sidebar lists all templates grouped by event trigger. Templates that are `allow_daily_digest = 1` get a `digest` badge in the sidebar. Selecting a template shows its details: slug, event, recipient type, function group, active status, digest-eligible status, send count, and last sent date. The main area includes a rendered preview of the HTML body.
 
 ### Template Editor (`/emails/template_edit.php`)
 
-Edit any template's name, subject, HTML body, plain text body, recipient type, function group, from address, and active status. A reference panel on the right lists the available `{{placeholder}}` tokens for each event trigger.
+Edit any template's name, subject, HTML body, plain text body, recipient type, function group, from address, active status, and **Allow in daily digest** flag. A reference panel on the right lists the available `{{placeholder}}` tokens for each event trigger.
 
 ### Email Log (`/emails/log.php`)
 
-Filterable table of all send attempts. Filter by event trigger, status, and date range. Each row is expandable via `<details>` to show the CHES transaction ID, error messages, rendered body preview, and the full context JSON. Paginated at 50 per page.
+Filterable table of all send attempts. Filter by event trigger, status (including `deferred` for digest-staged items), and date range. Each row is expandable via `<details>` to show the CHES transaction ID, error messages, rendered body preview, and the full context JSON. Paginated at 50 per page.
+
+### Daily Digest Settings (`/settings/digest.php`, super only)
+
+Configures the app-wide digest send time and includes a **Run Digest Processor Now** button for testing. Shows live counts of opted-in recipients, digest-eligible templates, and pending items. See [Application Settings](../guides/admin/settings.md) for operational detail.
 
 ## Integration Points
 
@@ -214,8 +265,11 @@ Filterable table of all send attempts. Filter by event trigger, status, and date
 | `course.change.comment` | `course-changes/add-comment.php` — comment added |
 | `course.change.assigned` | `course-changes/update-claim.php` — request claimed/assigned |
 | `course.change.progress` | `course-changes/update-progress.php` — progress updated |
-| `course.change.closed` | `course-changes/update-progress.php` — request closed |
+| `course.change.closed` | `course-changes/update-progress.php` — request closed (progress set to Closed) |
+| `course.updated` | `course_edit.php` — course saved by an admin |
 | `scheduling.term_opened` | `includes/scheduling_service.php` — coordinator opens term for responses |
+| `leave.weekly_digest` | `tools/send_leave_digest.php` — weekly Monday 7am scheduled task |
+| `notifications.daily_digest` | `tools/process_daily_notification_digests.php` — scheduler-driven processor bundles per-person pending items into a single email when the clock matches `app_settings.digest_send_time` |
 
 ### Placeholder Tokens by Event
 
@@ -254,6 +308,34 @@ Filterable table of all send attempts. Filter by event trigger, status, and date
 
 5. **Update the placeholder reference** — add the new event's placeholders to the reference panel in `emails/template_edit.php`
 
+## Daily Digest Routing
+
+`triggerEmailEvent()` calls `resolveDeliveryMode($db, $template, $recipientEmail)` once per recipient. The decision order is:
+
+1. Template `allow_daily_digest = 0` → `instant` (immediate queue)
+2. Email doesn't resolve to exactly one `Status = 'Active'` person in `people` → `instant` (external, ambiguous, or inactive)
+3. Person's `email_notification_mode != 'daily_digest'` → `instant`
+4. Otherwise → `digest` (staged in `notification_digest_items`)
+
+Mixed recipient sets on a single event split correctly: the digest-opted staff get a single end-of-day summary, while external recipients and "instant" staff get the email immediately.
+
+### Processor behaviour
+
+`tools/process_daily_notification_digests.php` is wired into the scheduler registry as `daily_notification_digest` and runs every minute (`* * * * *`). It silently exits unless the current `H:i` matches `app_settings.digest_send_time` (default `16:30`). Pass `--force` to bypass the gate (this is what the **Run Digest Processor Now** button in `/settings/digest.php` does).
+
+When it runs it:
+
+1. Finds distinct opted-in people who have `status = 'pending'` items for the target date
+2. For each person, groups their pending items by `event_trigger` and renders HTML + plain text bodies with links drawn from each item's `context_json` (`view_url` → `course_url` → `admin_url` → `review_url` → `schedule_url` → `profile_url`)
+3. Renders the `daily-notification-digest` template with `{{digest_body}}`, `{{item_count}}`, `{{plural_s}}`, `{{digest_date_display}}`, `{{profile_url}}` and queues one `email_queue` row
+4. Updates the staged items to `status = 'batched'`, sets `email_queue_id`, stamps `batched_at`
+
+Failures mark the person's items as `failed` with `last_error`; the next run re-attempts them.
+
+### Adding a template to the digest path
+
+Toggle **Allow in daily digest** on the template editor (or set `allow_daily_digest = 1` in a migration). Recipients still must have their profile preference set to `daily_digest` to be routed there. Prefer internal FYI-style templates; leave confirmations, action-required emails, and external-recipient templates immediate.
+
 ## Database Migration
 
 For existing databases, run the migration scripts:
@@ -268,4 +350,4 @@ php tools/migrate_course_change_emails.php         # seeds course request and ch
 
 All use `INSERT OR IGNORE` and are safe to run multiple times.
 
-For new installations, all 30 templates are seeded by `database/schema.sql` and the migrations in `scripts/setup.sh` enrich them with full content and function group assignments. The schema also runs an `UPDATE` to set `recipient_function_id` on `function`-type templates.
+For new installations, all 31 templates are seeded by `database/schema.sql` and the migrations in `scripts/setup.sh` enrich them with full content and function group assignments. The schema also runs an `UPDATE` to set `recipient_function_id` on `function`-type templates, and sets `allow_daily_digest = 1` on the initial digest allowlist.
