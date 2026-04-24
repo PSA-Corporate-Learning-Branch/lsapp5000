@@ -111,6 +111,13 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 13,
         ],
+        'daily_notification_digest' => [
+            'label' => 'Daily Notification Digest',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/process_daily_notification_digests.php'],
+            'schedule' => '* * * * *',
+            'platform' => 'any',
+            'sort_order' => 14,
+        ],
     ];
 }
 

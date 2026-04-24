@@ -39,6 +39,9 @@ $base = APP_BASE_PATH;
                         <a class="nav-link" href="<?= $base ?>/settings/github.php">GitHub</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/digest.php">Daily Digest</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>
                     </li>
                     <li class="nav-item">
@@ -139,6 +142,25 @@ $base = APP_BASE_PATH;
                             </div>
                         </div>
                     </div>
+                    <!-- Daily Digest Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-envelope-paper"></i> Daily Digest</h2>
+                                <p class="card-text text-body-secondary">
+                                    Configure when opted-in recipients get their end-of-day notification digest.
+                                </p>
+                                <div class="mb-3">
+                                    <?php $digestTime = getAppSetting('digest_send_time') ?: '16:30'; ?>
+                                    <span class="badge bg-info-subtle text-info-emphasis">Sends at <?= htmlspecialchars($digestTime) ?></span>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/digest.php" class="btn btn-sm btn-outline-primary">Configure</a>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Scheduled Tasks Card -->
                     <div class="col-md-6 mb-4">
                         <div class="card h-100">

@@ -38,7 +38,8 @@ CREATE TABLE people (
     last_accessed_at TEXT,
     contractor_org TEXT,
     role_level INTEGER DEFAULT 0,
-    flex_schedule TEXT
+    flex_schedule TEXT,
+    email_notification_mode TEXT NOT NULL DEFAULT 'instant'
 );
 
 -- Venues table
@@ -814,6 +815,7 @@ CREATE TABLE IF NOT EXISTS email_templates (
     recipient_function_id INTEGER,
     from_email TEXT DEFAULT 'Corporate.Learning.NoReply@gov.bc.ca',
     is_active INTEGER DEFAULT 1,
+    allow_daily_digest INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT (datetime('now', 'localtime')),
     updated_at DATETIME DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (recipient_function_id) REFERENCES functions(id)
@@ -828,7 +830,7 @@ CREATE TABLE IF NOT EXISTS email_log (
     recipients TEXT,
     subject TEXT,
     body_preview TEXT,
-    status TEXT NOT NULL CHECK(status IN ('sent', 'failed', 'skipped', 'queued')),
+    status TEXT NOT NULL CHECK(status IN ('sent', 'failed', 'skipped', 'queued', 'deferred')),
     ches_tx_id TEXT,
     error_message TEXT,
     context_json TEXT,
@@ -864,6 +866,34 @@ CREATE TABLE IF NOT EXISTS email_queue (
 
 CREATE INDEX IF NOT EXISTS idx_email_queue_status ON email_queue(status);
 CREATE INDEX IF NOT EXISTS idx_email_queue_created ON email_queue(created_at);
+
+-- Notification digest items — deferred notifications awaiting a daily digest
+CREATE TABLE IF NOT EXISTS notification_digest_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_idir TEXT NOT NULL,
+    recipient_email TEXT NOT NULL,
+    template_id INTEGER,
+    template_slug TEXT NOT NULL,
+    event_trigger TEXT NOT NULL,
+    source_subject TEXT NOT NULL,
+    source_body_text TEXT,
+    source_body_html TEXT,
+    context_json TEXT,
+    digest_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK(status IN ('pending', 'batched', 'skipped', 'failed')),
+    email_queue_id INTEGER,
+    batched_at TEXT,
+    last_error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (person_idir) REFERENCES people(IDIR),
+    FOREIGN KEY (template_id) REFERENCES email_templates(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_notification_digest_items_pending
+    ON notification_digest_items(status, digest_date, person_idir);
+CREATE INDEX IF NOT EXISTS idx_notification_digest_items_person
+    ON notification_digest_items(person_idir, digest_date);
 
 -- =====================================================
 -- ACCESS REQUESTS (onboarding)
@@ -944,7 +974,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '0 2 * * *',   'windows', 8),
     ('content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 9),
     ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10),
-    ('leave_digest',             'Weekly Leave Digest',           'tools/send_leave_digest.php',                 '0 7 * * 1',   'any',     13);
+    ('leave_digest',             'Weekly Leave Digest',           'tools/send_leave_digest.php',                 '0 7 * * 1',   'any',     13),
+    ('daily_notification_digest','Daily Notification Digest',     'tools/process_daily_notification_digests.php','* * * * *',    'any',     14);
 
 
 -- Seed default email templates
@@ -1175,7 +1206,23 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Leave Calendar — Week of {{week_start_formatted}}',
  '<h2>Leave Calendar</h2><p>Week of <strong>{{week_start_formatted}}</strong> to <strong>{{week_end_formatted}}</strong></p><p>{{total_away}} people away this week.</p>{{digest_html}}<p style="margin-top:16px;"><a href="{{calendar_url}}">View Team Calendar</a></p>',
  'Leave Calendar — Week of {{week_start_formatted}} to {{week_end_formatted}}\n\n{{total_away}} people away this week.\n{{digest_text}}\nView calendar: {{calendar_url}}',
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('daily-notification-digest', 'notifications.daily_digest', 'Daily Notification Digest',
+ 'Rolls up opted-in internal notifications into one daily email per person.',
+ 'Your LSApp daily digest — {{item_count}} update{{plural_s}}',
+ '<h2>Your LSApp daily digest for {{digest_date_display}}</h2><p>Here are the internal LSApp notifications from today, grouped by type. You''re receiving this as a digest because your profile is set to <strong>Daily digest</strong>.</p>{{digest_body}}<hr><p style="font-size:smaller;color:#666;">To return to immediate delivery, update your profile at <a href="{{profile_url}}">{{profile_url}}</a>.</p>',
+ 'Your LSApp daily digest for {{digest_date_display}}\n\n{{digest_body}}\n\nTo return to immediate delivery, update your profile at {{profile_url}}.',
  'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+
+-- Initial daily-digest allowlist: low-risk internal FYI templates only
+UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
+    'course-change-comment',
+    'course-change-progress',
+    'course-change-closed',
+    'course-updated-team-notify',
+    'course-requested-team-notify'
+);
 
 -- =====================================================
 -- AUDIT TRIGGERS
@@ -1268,7 +1315,7 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
             'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
             'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
-            'flex_schedule', NEW.flex_schedule));
+            'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1282,7 +1329,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
                 'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
                 'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
-                'flex_schedule', OLD.flex_schedule),
+                'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode),
             json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
                 'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
                 'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
@@ -1291,7 +1338,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
                 'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
                 'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
-                'flex_schedule', NEW.flex_schedule)));
+                'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1304,7 +1351,7 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
             'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
             'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
-            'flex_schedule', OLD.flex_schedule));
+            'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode));
 END;
 
 -- venues
@@ -2023,7 +2070,7 @@ CREATE TRIGGER audit_email_templates_ins AFTER INSERT ON email_templates BEGIN
         json_object('id', NEW.id, 'slug', NEW.slug, 'event_trigger', NEW.event_trigger,
             'name', NEW.name, 'description', NEW.description, 'subject', NEW.subject,
             'recipient_type', NEW.recipient_type, 'from_email', NEW.from_email,
-            'is_active', NEW.is_active));
+            'is_active', NEW.is_active, 'allow_daily_digest', NEW.allow_daily_digest));
 END;
 CREATE TRIGGER audit_email_templates_upd AFTER UPDATE ON email_templates BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -2034,12 +2081,12 @@ CREATE TRIGGER audit_email_templates_upd AFTER UPDATE ON email_templates BEGIN
                 'name', OLD.name, 'description', OLD.description, 'subject', OLD.subject,
                 'body_html', OLD.body_html, 'body_text', OLD.body_text,
                 'recipient_type', OLD.recipient_type, 'from_email', OLD.from_email,
-                'is_active', OLD.is_active),
+                'is_active', OLD.is_active, 'allow_daily_digest', OLD.allow_daily_digest),
             json_object('id', NEW.id, 'slug', NEW.slug, 'event_trigger', NEW.event_trigger,
                 'name', NEW.name, 'description', NEW.description, 'subject', NEW.subject,
                 'body_html', NEW.body_html, 'body_text', NEW.body_text,
                 'recipient_type', NEW.recipient_type, 'from_email', NEW.from_email,
-                'is_active', NEW.is_active)));
+                'is_active', NEW.is_active, 'allow_daily_digest', NEW.allow_daily_digest)));
 END;
 CREATE TRIGGER audit_email_templates_del AFTER DELETE ON email_templates BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -2048,7 +2095,7 @@ CREATE TRIGGER audit_email_templates_del AFTER DELETE ON email_templates BEGIN
         json_object('id', OLD.id, 'slug', OLD.slug, 'event_trigger', OLD.event_trigger,
             'name', OLD.name, 'description', OLD.description, 'subject', OLD.subject,
             'recipient_type', OLD.recipient_type, 'from_email', OLD.from_email,
-            'is_active', OLD.is_active));
+            'is_active', OLD.is_active, 'allow_daily_digest', OLD.allow_daily_digest));
 END;
 
 -- app_settings

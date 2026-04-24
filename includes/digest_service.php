@@ -1,0 +1,280 @@
+<?php
+
+/**
+ * Digest service — routes internal notification emails into a per-person
+ * daily digest when the recipient has opted in and the template is eligible.
+ *
+ * See docs/assessments/features-and-workflows/daily-email-digest-build-spec-2026-04-23.md
+ */
+
+require_once __DIR__ . '/db_connection.php';
+require_once __DIR__ . '/email_service.php';
+
+/**
+ * Group labels shown in digest emails. Fallback humanises the event trigger.
+ */
+function digestEventGroupLabel(string $eventTrigger): string
+{
+    $labels = [
+        'course.change.comment'  => 'Course change comments',
+        'course.change.progress' => 'Course change progress',
+        'course.change.closed'  => 'Course changes closed',
+        'course.updated'         => 'Course updates',
+        'course.requested.team'  => 'Course requests',
+    ];
+
+    return $labels[$eventTrigger] ?? ucfirst(str_replace('.', ' ', $eventTrigger));
+}
+
+/**
+ * Return the single active person row for an email, or null if no/ambiguous match.
+ */
+function findActivePersonByEmail(PDO $db, string $email): ?array
+{
+    $email = trim($email);
+    if ($email === '') {
+        return null;
+    }
+
+    $stmt = $db->prepare("
+        SELECT *
+        FROM people
+        WHERE Email = ?
+          AND Status = 'Active'
+        LIMIT 2
+    ");
+    $stmt->execute([$email]);
+    $rows = $stmt->fetchAll();
+
+    if (count($rows) !== 1) {
+        return null;
+    }
+
+    return $rows[0];
+}
+
+/**
+ * Decide whether a (template, recipient) pair should be queued immediately
+ * or staged for the daily digest.
+ *
+ * Returns 'instant' or 'digest'.
+ */
+function resolveDeliveryMode(PDO $db, array $template, string $recipientEmail): string
+{
+    if (empty($template['allow_daily_digest'])) {
+        return 'instant';
+    }
+
+    $person = findActivePersonByEmail($db, $recipientEmail);
+    if (!$person) {
+        return 'instant';
+    }
+
+    $mode = $person['email_notification_mode'] ?? 'instant';
+    return $mode === 'daily_digest' ? 'digest' : 'instant';
+}
+
+/**
+ * Insert one pending digest item for the given recipient. Returns row id.
+ */
+function stageDigestItem(
+    PDO $db,
+    array $person,
+    array $template,
+    string $subject,
+    string $bodyText,
+    string $bodyHtml,
+    array $context
+): int {
+    $stmt = $db->prepare("
+        INSERT INTO notification_digest_items
+            (person_idir, recipient_email, template_id, template_slug, event_trigger,
+             source_subject, source_body_text, source_body_html, context_json, digest_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+    $stmt->execute([
+        $person['IDIR'],
+        $person['Email'],
+        $template['id'] ?? null,
+        $template['slug'],
+        $template['event_trigger'],
+        $subject,
+        $bodyText,
+        $bodyHtml,
+        json_encode($context),
+        date('Y-m-d'),
+    ]);
+
+    return (int)$db->lastInsertId();
+}
+
+/**
+ * Render the HTML and plain-text bodies for a person's digest.
+ *
+ * @param array<int, array<string, mixed>> $items digest item rows, all for one person
+ * @return array{html: string, text: string, item_count: int}
+ */
+function renderDigestBodies(array $items): array
+{
+    $groups = [];
+    foreach ($items as $item) {
+        $event = $item['event_trigger'];
+        $groups[$event][] = $item;
+    }
+
+    $htmlParts = [];
+    $textParts = [];
+
+    foreach ($groups as $event => $groupItems) {
+        $label = digestEventGroupLabel($event);
+        $count = count($groupItems);
+
+        $htmlParts[] = '<h3>' . htmlspecialchars($label) . ' (' . $count . ')</h3><ul>';
+        $textParts[] = "$label ($count)";
+
+        foreach ($groupItems as $item) {
+            $ctx = json_decode($item['context_json'] ?? '', true) ?: [];
+            $link = $ctx['view_url']
+                ?? $ctx['course_url']
+                ?? $ctx['admin_url']
+                ?? $ctx['review_url']
+                ?? $ctx['schedule_url']
+                ?? $ctx['profile_url']
+                ?? '';
+            $subject = $item['source_subject'];
+
+            if ($link !== '') {
+                $htmlParts[] = '<li><a href="' . htmlspecialchars($link) . '">'
+                    . htmlspecialchars($subject) . '</a></li>';
+                $textParts[] = "  - $subject ($link)";
+            } else {
+                $htmlParts[] = '<li>' . htmlspecialchars($subject) . '</li>';
+                $textParts[] = "  - $subject";
+            }
+        }
+
+        $htmlParts[] = '</ul>';
+        $textParts[] = '';
+    }
+
+    return [
+        'html' => implode("\n", $htmlParts),
+        'text' => trim(implode("\n", $textParts)),
+        'item_count' => count($items),
+    ];
+}
+
+/**
+ * Process all pending digest items for a given date, one email per person.
+ *
+ * @return array{sent:int, skipped:int, failed:int, errors:array<int,string>}
+ */
+function processDailyDigests(PDO $db, string $digestDate, bool $dryRun = false): array
+{
+    $stats = ['sent' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => []];
+
+    $tpl = $db->prepare("SELECT * FROM email_templates WHERE slug = 'daily-notification-digest' LIMIT 1");
+    $tpl->execute();
+    $digestTemplate = $tpl->fetch();
+    if (!$digestTemplate) {
+        $stats['errors'][] = 'daily-notification-digest template not found';
+        return $stats;
+    }
+
+    $personsStmt = $db->prepare("
+        SELECT DISTINCT person_idir
+        FROM notification_digest_items
+        WHERE digest_date = ? AND status = 'pending'
+        ORDER BY person_idir
+    ");
+    $personsStmt->execute([$digestDate]);
+    $idirs = $personsStmt->fetchAll(PDO::FETCH_COLUMN);
+
+    foreach ($idirs as $idir) {
+        $itemsStmt = $db->prepare("
+            SELECT * FROM notification_digest_items
+            WHERE person_idir = ? AND digest_date = ? AND status = 'pending'
+            ORDER BY event_trigger, id
+        ");
+        $itemsStmt->execute([$idir, $digestDate]);
+        $items = $itemsStmt->fetchAll();
+        if (!$items) {
+            continue;
+        }
+
+        $recipientEmail = $items[0]['recipient_email'];
+        $bodies = renderDigestBodies($items);
+
+        $context = [
+            'item_count'          => $bodies['item_count'],
+            'plural_s'            => $bodies['item_count'] === 1 ? '' : 's',
+            'digest_date_display' => date('F j, Y', strtotime($digestDate)),
+            'digest_body'         => $bodies['html'],
+            'profile_url'         => '/person_edit.php?idir=' . urlencode($idir),
+        ];
+
+        $subject  = renderTemplate($digestTemplate['subject'], $context);
+        $bodyHtml = renderTemplate($digestTemplate['body_html'], $context);
+        // Plain text uses the text body built by renderDigestBodies directly
+        $textContext = $context;
+        $textContext['digest_body'] = $bodies['text'];
+        $bodyText = renderTemplate($digestTemplate['body_text'], $textContext);
+
+        if ($dryRun) {
+            $stats['sent']++;
+            continue;
+        }
+
+        try {
+            $db->beginTransaction();
+
+            $queueId = queueEmail(
+                $db,
+                $recipientEmail,
+                '',
+                $subject,
+                $bodyText,
+                $bodyHtml,
+                json_encode([
+                    'event_trigger' => 'notifications.daily_digest',
+                    'template_slug' => 'daily-notification-digest',
+                    'person_idir'   => $idir,
+                    'item_ids'      => array_column($items, 'id'),
+                ])
+            );
+
+            $ids = array_column($items, 'id');
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $update = $db->prepare("
+                UPDATE notification_digest_items
+                SET status = 'batched', email_queue_id = ?, batched_at = datetime('now','localtime')
+                WHERE id IN ($placeholders)
+            ");
+            $update->execute(array_merge([$queueId], $ids));
+
+            $db->commit();
+            $stats['sent']++;
+        } catch (\Exception $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $stats['failed']++;
+            $stats['errors'][] = "Person $idir: " . $e->getMessage();
+
+            try {
+                $ids = array_column($items, 'id');
+                $placeholders = implode(',', array_fill(0, count($ids), '?'));
+                $mark = $db->prepare("
+                    UPDATE notification_digest_items
+                    SET status = 'failed', last_error = ?
+                    WHERE id IN ($placeholders)
+                ");
+                $mark->execute(array_merge([substr($e->getMessage(), 0, 500)], $ids));
+            } catch (\Exception $ignored) {
+                // swallow — failure is already counted
+            }
+        }
+    }
+
+    return $stats;
+}

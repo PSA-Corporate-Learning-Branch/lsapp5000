@@ -93,6 +93,9 @@ include __DIR__ . '/../includes/header.php';
                                     <?php if (!$t['is_active']) : ?>
                                         <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
                                     <?php endif; ?>
+                                    <?php if (!empty($t['allow_daily_digest'])) : ?>
+                                        <span class="badge bg-info-subtle text-info-emphasis" title="Digest-eligible">digest</span>
+                                    <?php endif; ?>
                                 </a>
                             </li>
                         <?php endforeach; ?>
@@ -224,6 +227,9 @@ include __DIR__ . '/../includes/header.php';
                                                 <span class="badge bg-success-subtle text-success-emphasis">Active</span>
                                             <?php else : ?>
                                                 <span class="badge bg-secondary-subtle text-secondary-emphasis">Inactive</span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($selected['allow_daily_digest'])) : ?>
+                                                <span class="badge bg-info-subtle text-info-emphasis" title="Rolled into the daily digest for recipients who opted in on their profile.">Digest-eligible</span>
                                             <?php endif; ?>
                                         </td>
                                     </tr>

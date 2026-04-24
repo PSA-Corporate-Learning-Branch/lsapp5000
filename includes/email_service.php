@@ -322,6 +322,10 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
         return [];
     }
 
+    if (!function_exists('resolveDeliveryMode')) {
+        require_once __DIR__ . '/digest_service.php';
+    }
+
     foreach ($templates as $tpl) {
         $slug = $tpl['slug'];
         $recipients = resolveRecipients($tpl, $context, $dynamicRecipients, $db);
@@ -336,23 +340,47 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
         $bodyHtml = $tpl['body_html'] ? renderTemplate($tpl['body_html'], $context) : '';
         $bodyText = $tpl['body_text'] ? renderTemplate($tpl['body_text'], $context) : strip_tags($bodyHtml);
 
-        // Queue one row per recipient for granular retry
         $contextJson = json_encode(array_merge($context, [
             'event_trigger' => $eventTrigger,
             'template_slug' => $slug,
         ]));
 
-        $queuedIds = [];
+        $queuedRecipients = [];
+        $deferredRecipients = [];
+
         foreach ($recipients as $recipientEmail) {
+            $mode = resolveDeliveryMode($db, $tpl, $recipientEmail);
             try {
-                $queuedIds[] = queueEmail($db, $recipientEmail, '', $subject, $bodyText, $bodyHtml, $contextJson);
+                if ($mode === 'digest') {
+                    $person = findActivePersonByEmail($db, $recipientEmail);
+                    if ($person) {
+                        stageDigestItem($db, $person, $tpl, $subject, $bodyText, $bodyHtml, $context);
+                        $deferredRecipients[] = $recipientEmail;
+                        continue;
+                    }
+                }
+                queueEmail($db, $recipientEmail, '', $subject, $bodyText, $bodyHtml, $contextJson);
+                $queuedRecipients[] = $recipientEmail;
             } catch (\Exception $e) {
-                app_log('error', 'Email service: queue insert failed', ['slug' => $slug, 'recipient' => $recipientEmail, 'error' => $e->getMessage()]);
+                app_log('error', 'Email service: delivery route failed', [
+                    'slug' => $slug, 'recipient' => $recipientEmail, 'mode' => $mode, 'error' => $e->getMessage(),
+                ]);
             }
         }
 
-        logEmailSend($tpl, $recipients, $context, 'queued', '', '', $db);
-        $results[] = ['slug' => $slug, 'status' => 'queued', 'queued' => count($queuedIds)];
+        if ($queuedRecipients) {
+            logEmailSend($tpl, $queuedRecipients, $context, 'queued', '', '', $db);
+        }
+        if ($deferredRecipients) {
+            logEmailSend($tpl, $deferredRecipients, $context, 'deferred', '', '', $db);
+        }
+
+        $results[] = [
+            'slug' => $slug,
+            'status' => $queuedRecipients ? 'queued' : ($deferredRecipients ? 'deferred' : 'skipped'),
+            'queued' => count($queuedRecipients),
+            'deferred' => count($deferredRecipients),
+        ];
     }
 
     return $results;

@@ -24,7 +24,7 @@ class ScheduledTasksTest extends TestCase
     public function testScheduledTasksSeedsTwelveTasks(): void
     {
         $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
-        $this->assertSame(13, $count);
+        $this->assertSame(14, $count);
     }
 
     public function testScheduledTasksSeedKeys(): void
@@ -44,6 +44,7 @@ class ScheduledTasksTest extends TestCase
             'sqlite_backup',
             'sqlite_backup_health',
             'leave_digest',
+            'daily_notification_digest',
         ];
         $this->assertSame($expected, $keys);
     }

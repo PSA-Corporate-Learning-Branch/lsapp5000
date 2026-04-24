@@ -42,6 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 recipient_function_id = ?,
                 from_email = ?,
                 is_active = ?,
+                allow_daily_digest = ?,
                 updated_at = datetime('now', 'localtime')
             WHERE slug = ?
         ");
@@ -55,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $recipientFunctionId,
             trim($_POST['from_email'] ?? '') ?: 'Corporate.Learning.NoReply@gov.bc.ca',
             isset($_POST['is_active']) ? 1 : 0,
+            isset($_POST['allow_daily_digest']) ? 1 : 0,
             $slug,
         ]);
         $message = 'Template updated.';
@@ -193,10 +195,23 @@ include __DIR__ . '/../includes/header.php';
                            value="<?= htmlspecialchars($template['from_email'] ?? '') ?>">
                 </div>
 
-                <div class="form-check mb-4">
+                <div class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1"
                            <?= $template['is_active'] ? 'checked' : '' ?>>
                     <label class="form-check-label" for="is_active">Active</label>
+                </div>
+
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" id="allow_daily_digest" name="allow_daily_digest" value="1"
+                           <?= !empty($template['allow_daily_digest']) ? 'checked' : '' ?>>
+                    <label class="form-check-label" for="allow_daily_digest">
+                        Allow in daily digest
+                    </label>
+                    <div class="form-text">
+                        When a recipient has opted into daily digests on their profile, this
+                        template is rolled into their once-a-day summary instead of being sent
+                        immediately.
+                    </div>
                 </div>
 
                 <div class="d-flex gap-2">

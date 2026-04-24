@@ -56,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $director = $resolvedFields['Director'];
     $roleLevel = $resolvedFields['role_level'];
     $contractorOrg = $resolvedFields['contractor_org'];
+    $notificationMode = $resolvedFields['email_notification_mode'];
 
     if (empty($name)) {
         $message = 'Name is required.';
@@ -95,7 +96,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         Email = :email, Title = :title,
                         Phone = :phone, Pronouns = :pronouns,
                         profile_image = :profile_image,
-                        github_handle = :github_handle";
+                        github_handle = :github_handle,
+                        email_notification_mode = :email_notification_mode";
             $params = [
                 ':idir' => $idir,
                 ':name' => $name,
@@ -106,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':pronouns' => $pronouns,
                 ':profile_image' => $newProfileImage,
                 ':github_handle' => $githubHandle ?: null,
+                ':email_notification_mode' => $notificationMode,
             ];
 
             if (isAdmin()) {
@@ -166,153 +169,203 @@ $base = APP_BASE_PATH;
         </ol>
     </nav>
 
+    <?php
+    require_once __DIR__ . '/includes/app_settings.php';
+    $digestSendTime = getAppSetting('digest_send_time') ?: '16:30';
+    $digestSendDisplay = date('g:ia', strtotime($digestSendTime));
+    $mode = $person['email_notification_mode'] ?? 'instant';
+    $directoryNote = isAdmin() ? '' : 'Directory-managed. Contact an admin to correct it.';
+    ?>
+
     <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6">
-            <div class="card">
-                <div class="card-header">
-                    <h1 class="h5 mb-0">Edit Profile — <?= htmlspecialchars($person['Name']) ?></h1>
+        <div class="col-xl-10 col-lg-11">
+            <?php if ($message) : ?>
+                <div class="alert alert-<?= htmlspecialchars($messageType) ?>" role="alert">
+                    <?= htmlspecialchars($message) ?>
                 </div>
-                <div class="card-body">
-                    <?php if ($message) : ?>
-                        <div class="alert alert-<?= htmlspecialchars($messageType) ?>" role="alert">
-                            <?= htmlspecialchars($message) ?>
-                        </div>
-                    <?php endif; ?>
+            <?php endif; ?>
 
-                    <form method="post" enctype="multipart/form-data">
-                        <?= csrfField() ?>
+            <form method="post" enctype="multipart/form-data">
+                <?= csrfField() ?>
 
-                        <!-- Profile Photo -->
-                        <div class="mb-3">
-                            <label class="form-label">Profile Photo</label>
-                            <div class="row g-3">
-                                <div class="col-auto">
-                                    <?php if (!empty($person['profile_image'])) : ?>
-                                        <img src="<?= $base ?>/profile-image.php?id=<?= htmlspecialchars(urlencode($idir)) ?>"
-                                             alt="Current profile photo" class="rounded-circle"
-                                             width="80" height="80" style="object-fit: cover;"
-                                             id="currentPhoto">
-                                    <?php else : ?>
-                                        <?= profilePlaceholder(displayName($person), 80) ?>
-                                    <?php endif; ?>
-                                </div>
-                                <div class="col">
-                                    <input type="file" class="form-control mb-2" id="profile_photo" name="profile_photo"
-                                           accept="image/jpeg,image/png,image/webp">
-                                    <div class="form-text">JPEG, PNG, or WebP. Max 5 MB. Will be cropped to a square and resized to 420 &times; 420.</div>
-                                    <?php if (!empty($person['profile_image'])) : ?>
-                                        <div class="form-check mt-1">
-                                            <input type="checkbox" class="form-check-input" id="remove_photo" name="remove_photo" value="1">
-                                            <label class="form-check-label small" for="remove_photo">Remove current photo</label>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h1 class="h4 mb-0">Edit Profile — <?= htmlspecialchars($person['Name']) ?></h1>
+                </div>
+
+                <!-- Profile Photo -->
+                <div class="card mb-3">
+                    <div class="card-header"><h2 class="h6 mb-0">Profile Photo</h2></div>
+                    <div class="card-body">
+                        <div class="row g-3 align-items-start">
+                            <div class="col-auto">
+                                <?php if (!empty($person['profile_image'])) : ?>
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= htmlspecialchars(urlencode($idir)) ?>"
+                                         alt="Current profile photo" class="rounded-circle"
+                                         width="96" height="96" style="object-fit: cover;"
+                                         id="currentPhoto">
+                                <?php else : ?>
+                                    <?= profilePlaceholder(displayName($person), 96) ?>
+                                <?php endif; ?>
                             </div>
+                            <div class="col">
+                                <input type="file" class="form-control mb-2" id="profile_photo" name="profile_photo"
+                                       accept="image/jpeg,image/png,image/webp">
+                                <div class="form-text">JPEG, PNG, or WebP. Max 5 MB. Cropped to a square and resized to 420 &times; 420.</div>
+                                <?php if (!empty($person['profile_image'])) : ?>
+                                    <div class="form-check mt-2">
+                                        <input type="checkbox" class="form-check-input" id="remove_photo" name="remove_photo" value="1">
+                                        <label class="form-check-label small" for="remove_photo">Remove current photo</label>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
 
-                            <!-- Crop UI (shown by JS after file selection) -->
-                            <div id="cropUI" class="mt-3 d-none">
-                                <div class="card bg-body-tertiary">
-                                    <div class="card-body">
-                                        <p class="small text-body-secondary mb-2">Drag to reposition. Scroll or use the slider to zoom.</p>
-                                        <div class="row g-3 align-items-start">
-                                            <div class="col">
-                                                <div id="cropContainer" style="position: relative; overflow: hidden; width: 100%; max-width: 400px; aspect-ratio: 1; border: 2px solid var(--bs-border-color); border-radius: var(--bs-border-radius); cursor: grab; touch-action: none;">
-                                                    <img id="cropSource" alt="Crop preview" style="position: absolute; user-select: none; -webkit-user-drag: none;">
-                                                </div>
-                                                <input type="range" class="form-range mt-2" id="cropZoom" min="100" max="300" value="100" style="max-width: 400px;" aria-label="Zoom">
+                        <!-- Crop UI (shown by JS after file selection) -->
+                        <div id="cropUI" class="mt-3 d-none">
+                            <div class="card bg-body-tertiary">
+                                <div class="card-body">
+                                    <p class="small text-body-secondary mb-2">Drag to reposition. Scroll or use the slider to zoom.</p>
+                                    <div class="row g-3 align-items-start">
+                                        <div class="col">
+                                            <div id="cropContainer" style="position: relative; overflow: hidden; width: 100%; max-width: 400px; aspect-ratio: 1; border: 2px solid var(--bs-border-color); border-radius: var(--bs-border-radius); cursor: grab; touch-action: none;">
+                                                <img id="cropSource" alt="Crop preview" style="position: absolute; user-select: none; -webkit-user-drag: none;">
                                             </div>
-                                            <div class="col-auto text-center">
-                                                <canvas id="cropPreview" width="120" height="120" class="rounded-circle" style="border: 2px solid var(--bs-border-color);"></canvas>
-                                                <div class="small text-body-secondary mt-1">Preview</div>
-                                            </div>
+                                            <input type="range" class="form-range mt-2" id="cropZoom" min="100" max="300" value="100" style="max-width: 400px;" aria-label="Zoom">
+                                        </div>
+                                        <div class="col-auto text-center">
+                                            <canvas id="cropPreview" width="120" height="120" class="rounded-circle" style="border: 2px solid var(--bs-border-color);"></canvas>
+                                            <div class="small text-body-secondary mt-1">Preview</div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-
-                            <input type="hidden" name="crop_x" id="crop_x" value="0">
-                            <input type="hidden" name="crop_y" id="crop_y" value="0">
-                            <input type="hidden" name="crop_w" id="crop_w" value="0">
-                            <input type="hidden" name="crop_h" id="crop_h" value="0">
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-label">IDIR</label>
-                            <input type="text" class="form-control" value="<?= htmlspecialchars($person['IDIR']) ?>" disabled>
-                        </div>
+                        <input type="hidden" name="crop_x" id="crop_x" value="0">
+                        <input type="hidden" name="crop_y" id="crop_y" value="0">
+                        <input type="hidden" name="crop_w" id="crop_w" value="0">
+                        <input type="hidden" name="crop_h" id="crop_h" value="0">
+                    </div>
+                </div>
 
-                        <div class="mb-3">
-                            <label for="name" class="form-label">Legal Name <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="name" name="name"
-                                   value="<?= htmlspecialchars($person['Name'] ?? '') ?>" <?= isAdmin() ? 'required' : 'readonly aria-readonly="true"' ?>>
-                            <div class="form-text"><?= isAdmin() ? 'Official name from the employee directory.' : 'Directory-managed. Contact an admin to correct it.' ?></div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="preferred_name" class="form-label">Preferred Name</label>
-                            <input type="text" class="form-control" id="preferred_name" name="preferred_name"
-                                   value="<?= htmlspecialchars($person['preferred_name'] ?? '') ?>"
-                                   placeholder="Leave blank to use legal name">
-                            <div class="form-text">If you go by a different first name, enter it here. It will replace your first name throughout the app (e.g., "Alex Smith" instead of "Alexander Smith").</div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="email" class="form-label">Email</label>
-                            <input type="email" class="form-control" id="email" name="email"
-                                   value="<?= htmlspecialchars($person['Email'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
-                            <?php if (!isAdmin()) : ?>
-                                <div class="form-text">Directory-managed. Contact an admin to correct it.</div>
-                            <?php endif; ?>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="title" class="form-label">Title</label>
-                            <input type="text" class="form-control" id="title" name="title"
-                                   value="<?= htmlspecialchars($person['Title'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
-                            <?php if (!isAdmin()) : ?>
-                                <div class="form-text">Directory-managed. Contact an admin to correct it.</div>
-                            <?php endif; ?>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="phone" class="form-label">Phone</label>
-                            <input type="text" class="form-control" id="phone" name="phone"
-                                   value="<?= htmlspecialchars($person['Phone'] ?? '') ?>">
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="pronouns" class="form-label">Pronouns</label>
-                            <input type="text" class="form-control" id="pronouns" name="pronouns"
-                                   value="<?= htmlspecialchars($person['Pronouns'] ?? '') ?>">
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="github_handle" class="form-label">GitHub</label>
-                            <div class="input-group">
-                                <span class="input-group-text">@</span>
-                                <input type="text" class="form-control" id="github_handle" name="github_handle"
-                                       value="<?= htmlspecialchars($person['github_handle'] ?? '') ?>"
-                                       placeholder="username">
+                <!-- Identity -->
+                <div class="card mb-3">
+                    <div class="card-header"><h2 class="h6 mb-0">Identity</h2></div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">IDIR</label>
+                                <input type="text" class="form-control" value="<?= htmlspecialchars($person['IDIR']) ?>" disabled>
                             </div>
-                            <div class="form-text">Your GitHub username. Shown on your profile with a link to your GitHub page.</div>
+                            <div class="col-md-4">
+                                <label for="name" class="form-label">Legal Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="name" name="name"
+                                       value="<?= htmlspecialchars($person['Name'] ?? '') ?>" <?= isAdmin() ? 'required' : 'readonly aria-readonly="true"' ?>>
+                                <div class="form-text"><?= isAdmin() ? 'Official name from the employee directory.' : $directoryNote ?></div>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="preferred_name" class="form-label">Preferred Name</label>
+                                <input type="text" class="form-control" id="preferred_name" name="preferred_name"
+                                       value="<?= htmlspecialchars($person['preferred_name'] ?? '') ?>"
+                                       placeholder="Leave blank to use legal name">
+                                <div class="form-text">Replaces your first name throughout the app.</div>
+                            </div>
                         </div>
+                    </div>
+                </div>
 
-                        <?php if (isAdmin()) : ?>
-                            <hr>
-                            <p class="text-body-secondary small">Admin fields</p>
+                <!-- Contact -->
+                <div class="card mb-3">
+                    <div class="card-header"><h2 class="h6 mb-0">Contact</h2></div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="email" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="email" name="email"
+                                       value="<?= htmlspecialchars($person['Email'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
+                                <?php if (!isAdmin()) : ?>
+                                    <div class="form-text"><?= $directoryNote ?></div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="phone" class="form-label">Phone</label>
+                                <input type="text" class="form-control" id="phone" name="phone"
+                                       value="<?= htmlspecialchars($person['Phone'] ?? '') ?>">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="title" class="form-label">Title</label>
+                                <input type="text" class="form-control" id="title" name="title"
+                                       value="<?= htmlspecialchars($person['Title'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
+                                <?php if (!isAdmin()) : ?>
+                                    <div class="form-text"><?= $directoryNote ?></div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="pronouns" class="form-label">Pronouns</label>
+                                <input type="text" class="form-control" id="pronouns" name="pronouns"
+                                       value="<?= htmlspecialchars($person['Pronouns'] ?? '') ?>">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="github_handle" class="form-label">GitHub</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">@</span>
+                                    <input type="text" class="form-control" id="github_handle" name="github_handle"
+                                           value="<?= htmlspecialchars($person['github_handle'] ?? '') ?>"
+                                           placeholder="username">
+                                </div>
+                                <div class="form-text">Shown on your profile with a link to your GitHub page.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
-                            <div class="mb-3">
+                <!-- Preferences -->
+                <div class="card mb-3">
+                    <div class="card-header"><h2 class="h6 mb-0">Preferences</h2></div>
+                    <div class="card-body">
+                        <fieldset>
+                            <legend class="form-label">Email notifications</legend>
+                            <div class="form-check">
+                                <input type="radio" class="form-check-input" id="notify_instant"
+                                       name="email_notification_mode" value="instant"
+                                       <?= $mode === 'instant' ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="notify_instant">
+                                    Send notifications as they happen (default)
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input type="radio" class="form-check-input" id="notify_digest"
+                                       name="email_notification_mode" value="daily_digest"
+                                       <?= $mode === 'daily_digest' ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="notify_digest">
+                                    Send me one daily digest at <?= htmlspecialchars($digestSendDisplay) ?>
+                                </label>
+                            </div>
+                            <div class="form-text">
+                                Only applies to internal LSApp updates. Confirmations and action-required
+                                emails are always sent immediately.
+                            </div>
+                        </fieldset>
+                    </div>
+                </div>
+
+                <?php if (isAdmin()) : ?>
+                <!-- Admin -->
+                <div class="card mb-3 border-warning-subtle">
+                    <div class="card-header bg-warning-subtle">
+                        <h2 class="h6 mb-0">Admin <span class="badge bg-warning-subtle text-warning-emphasis">admin only</span></h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-3">
                                 <label for="status" class="form-label">Status</label>
                                 <select class="form-select" id="status" name="status">
                                     <?php foreach (['Active', 'Inactive', 'On Hold', 'Requested'] as $s) : ?>
-                                        <option value="<?= $s ?>" <?= ($person['Status'] ?? '') === $s ? 'selected' : '' ?>>
-                                            <?= $s ?>
-                                        </option>
+                                        <option value="<?= $s ?>" <?= ($person['Status'] ?? '') === $s ? 'selected' : '' ?>><?= $s ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-
-                            <div class="mb-3">
+                            <div class="col-md-3">
                                 <label for="role" class="form-label">Team</label>
                                 <select class="form-select" id="role" name="role">
                                     <option value="">— None —</option>
@@ -324,27 +377,32 @@ $base = APP_BASE_PATH;
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-
-                            <div class="mb-3">
+                            <div class="col-md-3">
                                 <label for="director" class="form-label">Director</label>
                                 <input type="text" class="form-control" id="director" name="director"
                                        value="<?= htmlspecialchars($person['Director'] ?? '') ?>">
                             </div>
-
-                            <div class="mb-3">
-                                <label for="contractor_org" class="form-label">Contractor Organization</label>
+                            <div class="col-md-3">
+                                <label for="contractor_org" class="form-label">Contractor Org</label>
                                 <input type="text" class="form-control" id="contractor_org" name="contractor_org"
                                        value="<?= htmlspecialchars($person['contractor_org'] ?? '') ?>"
-                                       placeholder="e.g. TES (leave blank for regular employees)">
-                                <div class="form-text">Contractors are excluded from demographic API audits.</div>
+                                       placeholder="e.g. TES">
+                                <div class="form-text">Excluded from demographic audits.</div>
                             </div>
-                        <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
 
-                        <?php if (isSuperUser()) : ?>
-                            <hr>
-                            <p class="text-body-secondary small">Super admin fields</p>
-
-                            <div class="mb-3">
+                <?php if (isSuperUser()) : ?>
+                <!-- Super -->
+                <div class="card mb-3 border-danger-subtle">
+                    <div class="card-header bg-danger-subtle">
+                        <h2 class="h6 mb-0">Access Control <span class="badge bg-danger-subtle text-danger-emphasis">super only</span></h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-4">
                                 <label for="role_level" class="form-label">Permission Level</label>
                                 <select class="form-select" id="role_level" name="role_level">
                                     <?php
@@ -355,15 +413,16 @@ $base = APP_BASE_PATH;
                                 </select>
                                 <div class="form-text">User = view only. Admin = manage courses, people, partners. Super = full system access.</div>
                             </div>
-                        <?php endif; ?>
-
-                        <div class="d-flex gap-2">
-                            <button type="submit" class="btn btn-primary">Save Changes</button>
-                            <a href="<?= $base ?>/person.php?id=<?= htmlspecialchars(urlencode($idir)) ?>" class="btn btn-outline-secondary">Cancel</a>
                         </div>
-                    </form>
+                    </div>
                 </div>
-            </div>
+                <?php endif; ?>
+
+                <div class="d-flex gap-2 mb-4">
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                    <a href="<?= $base ?>/person.php?id=<?= htmlspecialchars(urlencode($idir)) ?>" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
         </div>
     </div>
 </div>

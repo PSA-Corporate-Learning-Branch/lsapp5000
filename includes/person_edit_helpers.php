@@ -6,6 +6,11 @@
 
 function resolveEditablePersonFields(array $postData, array $currentPerson, bool $isAdmin, bool $isSuper): array
 {
+    $notificationMode = $postData['email_notification_mode'] ?? ($currentPerson['email_notification_mode'] ?? 'instant');
+    if (!in_array($notificationMode, ['instant', 'daily_digest'], true)) {
+        $notificationMode = 'instant';
+    }
+
     $resolved = [
         'Name' => sanitizeText($postData['name'] ?? ''),
         'preferred_name' => sanitizeText($postData['preferred_name'] ?? '') ?: null,
@@ -19,6 +24,7 @@ function resolveEditablePersonFields(array $postData, array $currentPerson, bool
         'Director' => sanitizeText($postData['director'] ?? ''),
         'role_level' => isset($postData['role_level']) ? (int) $postData['role_level'] : null,
         'contractor_org' => trim((string)($postData['contractor_org'] ?? '')) ?: null,
+        'email_notification_mode' => $notificationMode,
     ];
 
     if (!$isAdmin) {

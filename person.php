@@ -503,6 +503,20 @@ if (!empty($person['Role'])) {
                                 <dd class="col-sm-8"><a href="mailto:<?= htmlspecialchars($person['Email']) ?>"><?= htmlspecialchars($person['Email']) ?></a></dd>
                                 <?php endif; ?>
 
+                                <?php
+                                $viewingOwnProfile = (getAuthenticatedUser() === $person['IDIR']);
+                                $notifyMode = $person['email_notification_mode'] ?? 'instant';
+                                if (($viewingOwnProfile || isAdmin()) && $notifyMode === 'daily_digest') :
+                                    require_once __DIR__ . '/includes/app_settings.php';
+                                    $digestSendTime = getAppSetting('digest_send_time') ?: '16:30';
+                                    $digestSendDisplay = date('g:ia', strtotime($digestSendTime));
+                                ?>
+                                <dt class="col-sm-4">Notifications</dt>
+                                <dd class="col-sm-8">
+                                    <span class="badge bg-info-subtle text-info-emphasis">Daily digest at <?= htmlspecialchars($digestSendDisplay) ?></span>
+                                </dd>
+                                <?php endif; ?>
+
                                 <?php if (!empty($person['Phone'])) : ?>
                                 <dt class="col-sm-4">Phone</dt>
                                 <dd class="col-sm-8"><a href="tel:<?= htmlspecialchars($person['Phone']) ?>"><?= htmlspecialchars($person['Phone']) ?></a></dd>
