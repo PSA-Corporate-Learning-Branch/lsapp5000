@@ -5,6 +5,33 @@ require_once __DIR__ . '/includes/db_connection.php';
 // Require authentication to view people
 requireAuth();
 
+/**
+ * Render the Team cell for a person row. Branch teams link to the Teams page;
+ * placeholder teams (Internal/External) show the team name as plain text.
+ * Falls back to the raw Role value or an em-dash when no team is mapped.
+ */
+function renderTeamCell(array $person): string
+{
+    $teamId = $person['Role'] ?? '';
+    $teamName = $person['team_name'] ?? '';
+    $isBranch = !empty($person['team_is_branch']);
+
+    if ($teamId === '' || $teamId === null) {
+        return '<span class="text-body-secondary">—</span>';
+    }
+
+    if ($teamName === '') {
+        return htmlspecialchars($teamId);
+    }
+
+    if ($isBranch) {
+        return '<a href="teams.php?team%5B%5D=' . urlencode($teamId) . '" class="text-decoration-none">'
+            . htmlspecialchars($teamName) . '</a>';
+    }
+
+    return '<span class="text-body-secondary">' . htmlspecialchars($teamName) . '</span>';
+}
+
 // Handle access request approval/denial
 $requestMessage = '';
 $requestMessageType = '';
@@ -255,7 +282,7 @@ $params = [];
 
 // Search filter
 if ($search) {
-    $conditions[] = "(Name LIKE :search OR preferred_name LIKE :search OR Email LIKE :search OR IDIR LIKE :search OR Title LIKE :search OR Role LIKE :search)";
+    $conditions[] = "(p.Name LIKE :search OR p.preferred_name LIKE :search OR p.Email LIKE :search OR p.IDIR LIKE :search OR p.Title LIKE :search OR p.Role LIKE :search OR t.name LIKE :search)";
     $params[':search'] = '%' . $search . '%';
 }
 
@@ -267,7 +294,7 @@ if (!empty($status)) {
         $statusPlaceholders[] = $placeholder;
         $params[$placeholder] = $statusValue;
     }
-    $conditions[] = "Status IN (" . implode(',', $statusPlaceholders) . ")";
+    $conditions[] = "p.Status IN (" . implode(',', $statusPlaceholders) . ")";
 }
 
 // Build query
@@ -280,15 +307,19 @@ if (!in_array($sortOrder, $validSorts)) {
     $sortOrder = 'name';
 }
 $orderBy = match ($sortOrder) {
-    'title' => "CASE WHEN Title IS NOT NULL AND Title != '' THEN Title ELSE 'ZZZ' END $sqlDir, Name ASC",
-    'role' => "CASE WHEN Role IS NOT NULL AND Role != '' THEN Role ELSE 'ZZZ' END $sqlDir, Name ASC",
-    'status' => "Status $sqlDir, Name ASC",
-    'director' => "CASE WHEN Director IS NOT NULL AND Director != '' THEN Director ELSE 'ZZZ' END $sqlDir, Name ASC",
-    'access' => "role_level $sqlDir, Name ASC",
-    default => "Name $sqlDir",
+    'title' => "CASE WHEN p.Title IS NOT NULL AND p.Title != '' THEN p.Title ELSE 'ZZZ' END $sqlDir, p.Name ASC",
+    'role' => "CASE WHEN t.name IS NOT NULL THEN t.name WHEN p.Role IS NOT NULL AND p.Role != '' THEN p.Role ELSE 'ZZZ' END $sqlDir, p.Name ASC",
+    'status' => "p.Status $sqlDir, p.Name ASC",
+    'director' => "CASE WHEN p.Director IS NOT NULL AND p.Director != '' THEN p.Director ELSE 'ZZZ' END $sqlDir, p.Name ASC",
+    'access' => "p.role_level $sqlDir, p.Name ASC",
+    default => "p.Name $sqlDir",
 };
 
-$query = "SELECT * FROM people $whereClause ORDER BY $orderBy";
+$query = "SELECT p.*, t.name AS team_name, t.is_branch AS team_is_branch
+          FROM people p
+          LEFT JOIN teams t ON t.id = p.Role
+          $whereClause
+          ORDER BY $orderBy";
 
 $stmt = $db->prepare($query);
 $stmt->execute($params);
@@ -310,7 +341,7 @@ include 'includes/header.php';
                         <label for="search" class="form-label">Search</label>
                         <input type="text" class="form-control" id="search" name="search" 
                                value="<?= htmlspecialchars($search) ?>" 
-                               placeholder="Name, email, IDIR, title, role...">
+                               placeholder="Name, email, IDIR, title, team...">
                     </div>
                     
                     <!-- Status Filter -->
@@ -336,7 +367,7 @@ include 'includes/header.php';
                         <label for="sort" class="form-label">Sort By</label>
                         <select class="form-select" id="sort" name="sort">
                             <option value="name" <?= $sortOrder === 'name' ? 'selected' : '' ?>>Name</option>
-                            <option value="role" <?= $sortOrder === 'role' ? 'selected' : '' ?>>Role</option>
+                            <option value="role" <?= $sortOrder === 'role' ? 'selected' : '' ?>>Team</option>
                             <option value="title" <?= $sortOrder === 'title' ? 'selected' : '' ?>>Title</option>
                         </select>
                     </div>
@@ -487,7 +518,7 @@ include 'includes/header.php';
                                         <tr>
                                             <th scope="col"><?= sortLink('name', 'Name', $sortOrder, $sortDir) ?></th>
                                             <th scope="col"><?= sortLink('title', 'Title', $sortOrder, $sortDir) ?></th>
-                                            <th scope="col"><?= sortLink('role', 'Role', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('role', 'Team', $sortOrder, $sortDir) ?></th>
                                             <th scope="col"><?= sortLink('director', 'Director', $sortOrder, $sortDir) ?></th>
                                             <th scope="col"><?= sortLink('access', 'Access', $sortOrder, $sortDir) ?></th>
                                         </tr>
@@ -501,7 +532,7 @@ include 'includes/header.php';
                                                     </a>
                                                 </td>
                                                 <td><?= htmlspecialchars($person['Title'] ?: '—') ?></td>
-                                                <td><?= htmlspecialchars($person['Role'] ?: '—') ?></td>
+                                                <td><?= renderTeamCell($person) ?></td>
                                                 <td><span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($person['Director']) ?></span></td>
                                                 <td>
                                                     <?php $rl = (int)($person['role_level'] ?? 0); ?>
@@ -529,8 +560,9 @@ include 'includes/header.php';
                                         <tr>
                                             <th scope="col"><?= sortLink('name', 'Name', $sortOrder, $sortDir) ?></th>
                                             <th scope="col"><?= sortLink('title', 'Title', $sortOrder, $sortDir) ?></th>
-                                            <th scope="col"><?= sortLink('role', 'Role', $sortOrder, $sortDir) ?></th>
-                                            <th scope="col"><?= sortLink('status', 'Status', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('role', 'Team', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col"><?= sortLink('status', 'Account', $sortOrder, $sortDir) ?></th>
+                                            <th scope="col">Last signed in</th>
                                             <th scope="col"><?= sortLink('access', 'Access', $sortOrder, $sortDir) ?></th>
                                         </tr>
                                     </thead>
@@ -549,13 +581,7 @@ include 'includes/header.php';
                                                         <span class="text-body-secondary">—</span>
                                                     <?php endif; ?>
                                                 </td>
-                                                <td>
-                                                    <?php if ($person['Role']) : ?>
-                                                        <?= htmlspecialchars($person['Role']) ?>
-                                                    <?php else : ?>
-                                                        <span class="text-body-secondary">—</span>
-                                                    <?php endif; ?>
-                                                </td>
+                                                <td><?= renderTeamCell($person) ?></td>
                                                 <td>
                                                     <span class="badge bg-<?= $person['Status'] === 'Active' ? 'success' : 'secondary' ?>">
                                                         <?= htmlspecialchars($person['Status']) ?>
@@ -566,8 +592,17 @@ include 'includes/header.php';
                                                     <?php if (!empty($person['audit_flag'])) : ?>
                                                         <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
                                                     <?php endif; ?>
-                                                    <?php if ($person['Status'] === 'Active' && (empty($person['last_accessed_at']) || strtotime($person['last_accessed_at']) < strtotime('-6 months'))) : ?>
-                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis">inactive</span>
+                                                </td>
+                                                <td>
+                                                    <?php if (empty($person['last_accessed_at'])) : ?>
+                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis" title="Has not used LSApp yet">never</span>
+                                                    <?php elseif (strtotime($person['last_accessed_at']) < strtotime('-6 months')) : ?>
+                                                        <span class="badge bg-warning-subtle text-warning-emphasis"
+                                                              title="Last sign-in: <?= htmlspecialchars(date('M j, Y', strtotime($person['last_accessed_at']))) ?>">
+                                                            6+ months ago
+                                                        </span>
+                                                    <?php else : ?>
+                                                        <span class="text-body-secondary small"><?= htmlspecialchars(date('M j, Y', strtotime($person['last_accessed_at']))) ?></span>
                                                     <?php endif; ?>
                                                 </td>
                                                 <td>
