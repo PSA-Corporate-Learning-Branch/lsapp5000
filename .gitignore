@@ -26,6 +26,7 @@ reports/
 # OS files
 .DS_Store
 .claude/settings.local.json
+.claude/*.lock
 
 # Office temp files
 ~$*
