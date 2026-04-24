@@ -510,7 +510,7 @@ if (!empty($person['Role'])) {
                                     require_once __DIR__ . '/includes/app_settings.php';
                                     $digestSendTime = getAppSetting('digest_send_time') ?: '16:30';
                                     $digestSendDisplay = date('g:ia', strtotime($digestSendTime));
-                                ?>
+                                    ?>
                                 <dt class="col-sm-4">Notifications</dt>
                                 <dd class="col-sm-8">
                                     <span class="badge bg-info-subtle text-info-emphasis">Daily digest at <?= htmlspecialchars($digestSendDisplay) ?></span>

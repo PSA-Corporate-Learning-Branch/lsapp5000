@@ -75,6 +75,7 @@ function buildPages()
     // People pages
     { path: '/people.php', name: 'People List' },
     { path: '/person.php?idir=jsmith', name: 'Person View' },
+    { path: '/person_edit.php?id=jsmith', name: 'Person Edit' },
 
     // Teams
     { path: '/teams.php', name: 'Teams' },
