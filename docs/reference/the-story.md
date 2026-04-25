@@ -1,30 +1,3 @@
-I want to tell a story about where we are now and where we want to be and how LSApp gets us there. I want to use an analogy to illustrate that Corporate Learning (CL) is a beautiful mountain pass that has evolved from a single walking trail to a well-travelled route that connects many different places and organizations across the public service; where the use of our trail has increased dramatically, but there is almost zero supporting infrastructure; no pavement, no guardrails, no monitoring, crashes and roadkill unattended to. "There be dragons..." 
-
-Using the `development-challenges.md` document, construct the story showing the place where we are now and how dangerous it is to our sustainability, and presenting the plan that is already well in place (use the assessments to relate to future plans to move to openshift where in order to do that we need to build proper system that *could* be migrated as opposed to our current state where if we were asked to migrate today we would implode), as "paving the cow paths" bringing bringing stability and oversight into our existing processes using lsapp as the tool that provides the harness we need to assess our current situation, clean it up and prepare, then transition into a new era where we meet our organizational OKRIs, providing wins on numerous fronts from transparency and succession management, to standards and best practices to better align with our profession and environment. Show that, rather than needing to adopt a whole new app or platform to manage things for us, that we already have all the pieces we need and that this directions creates a wholistic approach that meets us where we are and puts structure, documentation, and guidance as paramount concerns.
-
-STEP 1
-Acknowledge GitHub as our central content repository. A concisous decision to no longer attempt to use any other repo (e.g. LAN) but the PSACLB organization-based repository.
-
-STEP 2
-Acknowledge the necessity of adopting pre-determined course delivery models that are fully documented.
-
-STEP 3 
-Acknowldge the need to have enforced guardrails standardized and baked into the processes.
-
-STEP 4
-Affirm LSApp as the method by which we achieve steps 2 and 3. Finish LSApp 5000.
-
-STEP 5
-Take a fulsome inventory of the course content we are currently responsible for and clean house.
-
-STEP 6
-Review and test KeplerLMS and decide to integrate it into LSApp and rename LSApp to KeplerLMS.
-
-STEP 7
-Commit to develop the platform and prepare for a transition to OpenShift or otherwise off of Kepler.dmz
-
----
-
 # Paving the Cow Paths
 
 ## The Mountain Pass
@@ -183,3 +156,32 @@ The work is not to invent something new. The work is to connect what we have del
 
 The mountain pass is beautiful. Let's make it safe.
 
+---
+### The prompt used to create this:
+
+I want to tell a story about where we are now and where we want to be and how LSApp gets us there. I want to use an analogy to illustrate that Corporate Learning (CL) is a beautiful mountain pass that has evolved from a single walking trail to a well-travelled route that connects many different places and organizations across the public service; where the use of our trail has increased dramatically, but there is almost zero supporting infrastructure; no pavement, no guardrails, no monitoring, crashes and roadkill unattended to. "There be dragons..." 
+
+Using the `development-challenges.md` document, construct the story showing the place where we are now and how dangerous it is to our sustainability, and presenting the plan that is already well in place (use the assessments to relate to future plans to move to openshift where in order to do that we need to build proper system that *could* be migrated as opposed to our current state where if we were asked to migrate today we would implode), as "paving the cow paths" bringing bringing stability and oversight into our existing processes using lsapp as the tool that provides the harness we need to assess our current situation, clean it up and prepare, then transition into a new era where we meet our organizational OKRIs, providing wins on numerous fronts from transparency and succession management, to standards and best practices to better align with our profession and environment. Show that, rather than needing to adopt a whole new app or platform to manage things for us, that we already have all the pieces we need and that this directions creates a wholistic approach that meets us where we are and puts structure, documentation, and guidance as paramount concerns.
+
+STEP 1
+Acknowledge GitHub as our central content repository. A concisous decision to no longer attempt to use any other repo (e.g. LAN) but the PSACLB organization-based repository.
+
+STEP 2
+Acknowledge the necessity of adopting pre-determined course delivery models that are fully documented.
+
+STEP 3 
+Acknowldge the need to have enforced guardrails standardized and baked into the processes.
+
+STEP 4
+Affirm LSApp as the method by which we achieve steps 2 and 3. Finish LSApp 5000.
+
+STEP 5
+Take a fulsome inventory of the course content we are currently responsible for and clean house.
+
+STEP 6
+Review and test KeplerLMS and decide to integrate it into LSApp and rename LSApp to KeplerLMS.
+
+STEP 7
+Commit to develop the platform and prepare for a transition to OpenShift or otherwise off of Kepler.dmz
+
+---
