@@ -2363,6 +2363,24 @@ CREATE VIRTUAL TABLE IF NOT EXISTS github_docs_fts USING fts5(
     content
 );
 
+-- Keep github_docs_fts in sync with github_docs in real time so in-app
+-- writes (creates/edits/deletes from the documentation mini-CMS) are
+-- searchable immediately, without waiting for the github-docs-sync cron.
+-- Note: tools/github-docs-sync.php still does a full nuke-and-rebuild;
+-- these triggers handle the inline-write path.
+CREATE TRIGGER IF NOT EXISTS github_docs_fts_ins AFTER INSERT ON github_docs BEGIN
+    INSERT INTO github_docs_fts(path, title, content)
+    VALUES (NEW.path, NEW.title, NEW.content);
+END;
+CREATE TRIGGER IF NOT EXISTS github_docs_fts_upd AFTER UPDATE ON github_docs BEGIN
+    DELETE FROM github_docs_fts WHERE path = OLD.path;
+    INSERT INTO github_docs_fts(path, title, content)
+    VALUES (NEW.path, NEW.title, NEW.content);
+END;
+CREATE TRIGGER IF NOT EXISTS github_docs_fts_del AFTER DELETE ON github_docs BEGIN
+    DELETE FROM github_docs_fts WHERE path = OLD.path;
+END;
+
 -- Per-IDIR + UTC-hour bucket counters used by the documentation mini-CMS
 -- write service to enforce a per-user write ceiling. No audit triggers —
 -- this is bookkeeping, not user data.

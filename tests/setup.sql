@@ -2134,6 +2134,19 @@ CREATE VIRTUAL TABLE IF NOT EXISTS github_docs_fts USING fts5(
     content
 );
 
+CREATE TRIGGER IF NOT EXISTS github_docs_fts_ins AFTER INSERT ON github_docs BEGIN
+    INSERT INTO github_docs_fts(path, title, content)
+    VALUES (NEW.path, NEW.title, NEW.content);
+END;
+CREATE TRIGGER IF NOT EXISTS github_docs_fts_upd AFTER UPDATE ON github_docs BEGIN
+    DELETE FROM github_docs_fts WHERE path = OLD.path;
+    INSERT INTO github_docs_fts(path, title, content)
+    VALUES (NEW.path, NEW.title, NEW.content);
+END;
+CREATE TRIGGER IF NOT EXISTS github_docs_fts_del AFTER DELETE ON github_docs BEGIN
+    DELETE FROM github_docs_fts WHERE path = OLD.path;
+END;
+
 CREATE TABLE IF NOT EXISTS documentation_write_limits (
     idir TEXT NOT NULL,
     bucket_hour TEXT NOT NULL,
