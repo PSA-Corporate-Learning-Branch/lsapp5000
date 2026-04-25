@@ -27,6 +27,74 @@ function getGitHubConfig(): ?array
 }
 
 /**
+ * Test hook. When set, replaces the real curl-based HTTP layer used by
+ * `githubApiRequestRaw()`. Signature:
+ *   fn(string $method, string $url, array $headers, ?string $body): array
+ *     ['status' => int, 'body' => string|false, 'curl_errno' => int]
+ * Production code never sets this.
+ */
+$GLOBALS['__github_http_hook'] = null;
+
+/**
+ * Low-level HTTP for the GitHub API. Returns the raw status and decoded body
+ * regardless of success/failure so callers can map status codes themselves.
+ *
+ * @param string     $method   GET|POST|PUT|PATCH|DELETE
+ * @param string     $endpoint e.g. '/repos/owner/repo/contents/path'
+ * @param array|null $body     Request body to JSON-encode, or null
+ * @return array ['status' => int, 'body' => array|null, 'transport_error' => bool]
+ */
+function githubApiRequestRaw(string $method, string $endpoint, ?array $body = null): array
+{
+    $config = getGitHubConfig();
+    if (!$config) {
+        return ['status' => 0, 'body' => null, 'transport_error' => true, 'not_configured' => true];
+    }
+
+    $url = 'https://api.github.com' . $endpoint;
+    $jsonBody = $body !== null ? json_encode($body) : null;
+    $headers = [
+        'Authorization: Bearer ' . $config['token'],
+        'Accept: application/vnd.github+json',
+        'X-GitHub-Api-Version: 2022-11-28',
+        'User-Agent: LSApp/1.0',
+    ];
+    if ($jsonBody !== null) {
+        $headers[] = 'Content-Type: application/json';
+    }
+
+    if (isset($GLOBALS['__github_http_hook']) && is_callable($GLOBALS['__github_http_hook'])) {
+        $hookResult = ($GLOBALS['__github_http_hook'])($method, $url, $headers, $jsonBody);
+        $status = (int)($hookResult['status'] ?? 0);
+        $rawBody = $hookResult['body'] ?? false;
+        $curlErr = (int)($hookResult['curl_errno'] ?? 0);
+    } else {
+        $ch = curl_init($url);
+        $opts = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_TIMEOUT => 15,
+        ];
+        if ($jsonBody !== null) {
+            $opts[CURLOPT_POSTFIELDS] = $jsonBody;
+        }
+        curl_setopt_array($ch, $opts);
+        $rawBody = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_errno($ch);
+        curl_close($ch);
+    }
+
+    if ($curlErr !== 0 || $rawBody === false) {
+        return ['status' => $status, 'body' => null, 'transport_error' => true];
+    }
+
+    $decoded = is_string($rawBody) ? json_decode($rawBody, true) : null;
+    return ['status' => $status, 'body' => is_array($decoded) ? $decoded : null, 'transport_error' => false];
+}
+
+/**
  * Make an authenticated GET request to the GitHub REST API.
  *
  * @param string $endpoint e.g. '/repos/owner/repo' or '/orgs/orgname'
@@ -34,34 +102,11 @@ function getGitHubConfig(): ?array
  */
 function githubApiRequest(string $endpoint): ?array
 {
-    $config = getGitHubConfig();
-    if (!$config) {
+    $result = githubApiRequestRaw('GET', $endpoint, null);
+    if ($result['status'] !== 200 || $result['body'] === null) {
         return null;
     }
-
-    $url = 'https://api.github.com' . $endpoint;
-
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER => [
-            'Authorization: Bearer ' . $config['token'],
-            'Accept: application/vnd.github+json',
-            'X-GitHub-Api-Version: 2022-11-28',
-            'User-Agent: LSApp/1.0',
-        ],
-        CURLOPT_TIMEOUT => 10,
-    ]);
-
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    if ($httpCode !== 200 || !$response) {
-        return null;
-    }
-
-    return json_decode($response, true);
+    return $result['body'];
 }
 
 /**
@@ -153,39 +198,12 @@ function parseGitHubRepoUrl(string $url): ?array
  */
 function githubApiWrite(string $endpoint, array $data, string $method = 'POST'): ?array
 {
-    $config = getGitHubConfig();
-    if (!$config) {
+    $result = githubApiRequestRaw($method, $endpoint, $data);
+    if ($result['status'] < 200 || $result['status'] >= 300 || $result['body'] === null) {
+        app_log('error', "GitHub API $method $endpoint failed", ['status' => $result['status']]);
         return null;
     }
-
-    $url = 'https://api.github.com' . $endpoint;
-    $jsonBody = json_encode($data);
-
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CUSTOMREQUEST => $method,
-        CURLOPT_POSTFIELDS => $jsonBody,
-        CURLOPT_HTTPHEADER => [
-            'Authorization: Bearer ' . $config['token'],
-            'Accept: application/vnd.github+json',
-            'X-GitHub-Api-Version: 2022-11-28',
-            'Content-Type: application/json',
-            'User-Agent: LSApp/1.0',
-        ],
-        CURLOPT_TIMEOUT => 15,
-    ]);
-
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    if ($httpCode < 200 || $httpCode >= 300 || !$response) {
-        app_log('error', "GitHub API $method $endpoint failed", ['status' => $httpCode]);
-        return null;
-    }
-
-    return json_decode($response, true);
+    return $result['body'];
 }
 
 /**
@@ -381,4 +399,294 @@ function testGitHubConnection(): array
             . ' (' . ($data['description'] ?? 'no description') . ')'
             . '. Public repos: ' . ($data['public_repos'] ?? 0),
     ];
+}
+
+/* ------------------------------------------------------------------ */
+/* Documentation mini-CMS write primitives (Phase 1)                   */
+/*                                                                     */
+/* All four return a structured envelope:                              */
+/*   ['ok' => true,  'data' => [...]]                                  */
+/*   ['ok' => false, 'error' => string, 'http_status' => ?int,         */
+/*    'message' => string, 'github_response' => ?array]                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Map an HTTP status to one of our error tags.
+ */
+function githubMapErrorTag(int $status, bool $transportError): string
+{
+    if ($status === 0 && $transportError) {
+        return 'network';
+    }
+    if ($status === 404) {
+        return 'not_found';
+    }
+    if ($status === 403) {
+        return 'forbidden';
+    }
+    if ($status === 409) {
+        return 'conflict';
+    }
+    if ($status === 422) {
+        return 'validation';
+    }
+    if ($status >= 400 && $status < 500) {
+        return 'client_error';
+    }
+    if ($status >= 500) {
+        return 'server_error';
+    }
+    return 'unknown';
+}
+
+/**
+ * Build a failure envelope from a raw HTTP result.
+ */
+function githubFailureEnvelope(array $raw, string $contextMessage): array
+{
+    $isTransport = !empty($raw['transport_error']);
+    $status = (int)($raw['status'] ?? 0);
+    if (!empty($raw['not_configured'])) {
+        return [
+            'ok' => false,
+            'error' => 'not_configured',
+            'http_status' => null,
+            'message' => 'GitHub API not configured (missing token).',
+            'github_response' => null,
+        ];
+    }
+    $body = $raw['body'] ?? null;
+    $message = $contextMessage;
+    if (is_array($body) && isset($body['message'])) {
+        $message .= ': ' . $body['message'];
+    }
+    return [
+        'ok' => false,
+        'error' => githubMapErrorTag($status, $isTransport),
+        'http_status' => $status ?: null,
+        'message' => $message,
+        'github_response' => $body,
+    ];
+}
+
+/**
+ * Fetch the latest content + SHA of a file straight from GitHub, bypassing
+ * the local file cache used by `getCachedRepoFile`.
+ *
+ * @return array Success: ['ok'=>true,'data'=>['content'=>string,'sha'=>string,'size'=>int,'html_url'=>string]]
+ *               Failure: structured error envelope
+ */
+function githubGetFileFresh(string $owner, string $repo, string $path, string $branch = 'main'): array
+{
+    if ($owner === '' || $repo === '' || $path === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, and path are all required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo)
+        . '/contents/' . githubEncodeContentPath($path)
+        . '?ref=' . urlencode($branch);
+
+    $raw = githubApiRequestRaw('GET', $endpoint, null);
+
+    if ($raw['status'] !== 200 || !is_array($raw['body'])) {
+        return githubFailureEnvelope($raw, 'GET ' . $path . ' failed');
+    }
+
+    $body = $raw['body'];
+    if (!isset($body['content'], $body['sha'])) {
+        return [
+            'ok' => false,
+            'error' => 'unexpected_response',
+            'http_status' => 200,
+            'message' => 'GitHub response missing content or sha.',
+            'github_response' => $body,
+        ];
+    }
+
+    $decoded = base64_decode(str_replace("\n", '', $body['content']), true);
+    if ($decoded === false) {
+        return [
+            'ok' => false,
+            'error' => 'unexpected_response',
+            'http_status' => 200,
+            'message' => 'Could not base64-decode file content.',
+            'github_response' => $body,
+        ];
+    }
+
+    return [
+        'ok' => true,
+        'data' => [
+            'content' => $decoded,
+            'sha' => (string)$body['sha'],
+            'size' => (int)($body['size'] ?? strlen($decoded)),
+            'html_url' => (string)($body['html_url'] ?? ''),
+        ],
+    ];
+}
+
+/**
+ * Create or update a file in a GitHub repository.
+ *
+ * @param string|null $sha Existing file SHA when updating; null when creating.
+ */
+function githubWriteFile(
+    string $owner,
+    string $repo,
+    string $path,
+    string $content,
+    string $commitMessage,
+    ?string $sha,
+    string $branch = 'main'
+): array {
+    if ($owner === '' || $repo === '' || $path === '' || $commitMessage === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, path, and commit message are all required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo)
+        . '/contents/' . githubEncodeContentPath($path);
+
+    $body = [
+        'message' => $commitMessage,
+        'content' => base64_encode($content),
+        'branch' => $branch,
+    ];
+    if ($sha !== null && $sha !== '') {
+        $body['sha'] = $sha;
+    }
+
+    $raw = githubApiRequestRaw('PUT', $endpoint, $body);
+
+    if ($raw['status'] === 200 || $raw['status'] === 201) {
+        $resp = is_array($raw['body']) ? $raw['body'] : [];
+        return [
+            'ok' => true,
+            'data' => [
+                'sha' => (string)($resp['content']['sha'] ?? ''),
+                'commit_sha' => (string)($resp['commit']['sha'] ?? ''),
+                'html_url' => (string)($resp['content']['html_url'] ?? ''),
+                'commit_html_url' => (string)($resp['commit']['html_url'] ?? ''),
+            ],
+        ];
+    }
+
+    return githubFailureEnvelope($raw, 'PUT ' . $path . ' failed');
+}
+
+/**
+ * Delete a file from a GitHub repository. SHA is required.
+ */
+function githubDeleteFile(
+    string $owner,
+    string $repo,
+    string $path,
+    string $commitMessage,
+    string $sha,
+    string $branch = 'main'
+): array {
+    if ($owner === '' || $repo === '' || $path === '' || $commitMessage === '' || $sha === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, path, commit message, and sha are all required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo)
+        . '/contents/' . githubEncodeContentPath($path);
+
+    $body = [
+        'message' => $commitMessage,
+        'sha' => $sha,
+        'branch' => $branch,
+    ];
+
+    $raw = githubApiRequestRaw('DELETE', $endpoint, $body);
+
+    if ($raw['status'] === 200) {
+        $resp = is_array($raw['body']) ? $raw['body'] : [];
+        return [
+            'ok' => true,
+            'data' => [
+                'commit_sha' => (string)($resp['commit']['sha'] ?? ''),
+                'commit_html_url' => (string)($resp['commit']['html_url'] ?? ''),
+            ],
+        ];
+    }
+
+    return githubFailureEnvelope($raw, 'DELETE ' . $path . ' failed');
+}
+
+/**
+ * Rename a file by creating the new path then deleting the old. If the delete
+ * fails after the new file is created, returns ['error' => 'partial_rename']
+ * with both SHAs so the caller can decide whether to retry or revert.
+ */
+function githubRenameFile(
+    string $owner,
+    string $repo,
+    string $oldPath,
+    string $newPath,
+    string $commitMessage,
+    string $oldSha,
+    string $branch = 'main'
+): array {
+    if ($oldPath === $newPath) {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Old and new paths are identical.',
+            'github_response' => null,
+        ];
+    }
+
+    $fetched = githubGetFileFresh($owner, $repo, $oldPath, $branch);
+    if (!$fetched['ok']) {
+        return $fetched;
+    }
+    $content = $fetched['data']['content'];
+
+    $created = githubWriteFile($owner, $repo, $newPath, $content, $commitMessage, null, $branch);
+    if (!$created['ok']) {
+        return $created;
+    }
+
+    $deleted = githubDeleteFile($owner, $repo, $oldPath, $commitMessage, $oldSha, $branch);
+    if (!$deleted['ok']) {
+        return [
+            'ok' => false,
+            'error' => 'partial_rename',
+            'http_status' => $deleted['http_status'] ?? null,
+            'message' => 'New file was created but old file could not be deleted: ' . ($deleted['message'] ?? ''),
+            'github_response' => $deleted['github_response'] ?? null,
+            'new_sha' => $created['data']['sha'] ?? '',
+            'old_sha' => $oldSha,
+        ];
+    }
+
+    return $created;
+}
+
+/**
+ * URL-encode each path segment for the Contents API while keeping slashes.
+ */
+function githubEncodeContentPath(string $path): string
+{
+    $parts = explode('/', $path);
+    return implode('/', array_map('rawurlencode', $parts));
 }
