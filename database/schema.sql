@@ -3263,3 +3263,28 @@ CREATE TRIGGER audit_holiday_calendar_del AFTER DELETE ON holiday_calendar BEGIN
     VALUES ('holiday_calendar.deleted', 'holiday_calendar', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'date', OLD.date, 'name', OLD.name));
 END;
+
+-- github_docs (documentation mini-CMS)
+-- Content body deliberately excluded from JSON payloads — sha is the
+-- canonical pointer to the body in GitHub commit history.
+CREATE TRIGGER audit_github_docs_ins AFTER INSERT ON github_docs BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('github_docs.inserted', 'github_docs', NEW.path, 'insert', audit_actor(), audit_ip(),
+        json_object('path', NEW.path, 'name', NEW.name, 'directory', NEW.directory,
+            'title', NEW.title, 'sha', NEW.sha, 'size', NEW.size));
+END;
+CREATE TRIGGER audit_github_docs_upd AFTER UPDATE ON github_docs BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('github_docs.updated', 'github_docs', NEW.path, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('path', OLD.path, 'name', OLD.name, 'directory', OLD.directory,
+                'title', OLD.title, 'sha', OLD.sha, 'size', OLD.size),
+            json_object('path', NEW.path, 'name', NEW.name, 'directory', NEW.directory,
+                'title', NEW.title, 'sha', NEW.sha, 'size', NEW.size)));
+END;
+CREATE TRIGGER audit_github_docs_del AFTER DELETE ON github_docs BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('github_docs.deleted', 'github_docs', OLD.path, 'delete', audit_actor(), audit_ip(),
+        json_object('path', OLD.path, 'name', OLD.name, 'directory', OLD.directory,
+            'title', OLD.title, 'sha', OLD.sha, 'size', OLD.size));
+END;
