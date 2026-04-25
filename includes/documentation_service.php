@@ -42,6 +42,48 @@ function getDocumentationWriteRateLimit(): int
 }
 
 /* -------------------------------------------------------------------- */
+/* Filename + content helpers                                           */
+/* -------------------------------------------------------------------- */
+
+/**
+ * Convert a free-text title into a kebab-case filename suitable for
+ * `validateDocumentationPath()`. Always ASCII-only; non-ASCII characters
+ * collapse to dashes. Returns empty string for an empty/punctuation-only
+ * title (caller should treat that as "user must provide a filename").
+ */
+function slugifyDocumentationFilename(string $title): string
+{
+    $slug = strtolower($title);
+    // Drop anything that isn't a letter, digit, period, underscore, or dash.
+    $slug = preg_replace('/[^a-z0-9._-]+/', '-', $slug) ?? '';
+    $slug = trim($slug, '-');
+    if ($slug === '') {
+        return '';
+    }
+    if (!str_ends_with($slug, '.md')) {
+        $slug .= '.md';
+    }
+    return $slug;
+}
+
+/**
+ * Build the markdown body for a new page. If the user-provided body
+ * already starts with a markdown heading, return it unchanged. Otherwise
+ * prepend `# <title>` so every doc has a top-level title.
+ */
+function composeDocumentationContent(string $title, string $body): string
+{
+    $body = trim($body);
+    if ($body !== '' && preg_match('/^\s*#\s+/', $body)) {
+        return $body . "\n";
+    }
+    if ($body === '') {
+        return "# {$title}\n";
+    }
+    return "# {$title}\n\n{$body}\n";
+}
+
+/* -------------------------------------------------------------------- */
 /* Path validation                                                      */
 /* -------------------------------------------------------------------- */
 

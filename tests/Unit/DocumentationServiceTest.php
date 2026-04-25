@@ -384,6 +384,59 @@ class DocumentationServiceTest extends TestCase
     }
 
     /* ------------------------------------------------------------------ */
+    /* Phase 3: slug + content helpers                                     */
+    /* ------------------------------------------------------------------ */
+
+    public function testSlugifySpacesBecomeDashes(): void
+    {
+        $this->assertSame('with-spaces.md', slugifyDocumentationFilename('With Spaces'));
+    }
+
+    public function testSlugifyDropsPunctuation(): void
+    {
+        $this->assertSame('hello-world.md', slugifyDocumentationFilename("Hello, World!"));
+    }
+
+    public function testSlugifyLowercases(): void
+    {
+        $this->assertSame('mixed-case.md', slugifyDocumentationFilename('Mixed CASE'));
+    }
+
+    public function testSlugifyEmptyTitleReturnsEmpty(): void
+    {
+        $this->assertSame('', slugifyDocumentationFilename(''));
+        $this->assertSame('', slugifyDocumentationFilename('   '));
+        $this->assertSame('', slugifyDocumentationFilename('!!!'));
+    }
+
+    public function testSlugifyAlreadyEndingMdNotDoubled(): void
+    {
+        $this->assertSame('foo.md', slugifyDocumentationFilename('foo.md'));
+    }
+
+    public function testSlugifyNonAsciiBecomesDashes(): void
+    {
+        $slug = slugifyDocumentationFilename('Café résumé');
+        $this->assertMatchesRegularExpression('/^[a-z0-9.-]+\.md$/', $slug);
+    }
+
+    public function testComposeContentLeavesBodyWithHeadingAlone(): void
+    {
+        $body = "# Existing\n\nA paragraph.";
+        $this->assertSame("# Existing\n\nA paragraph.\n", composeDocumentationContent('Ignored Title', $body));
+    }
+
+    public function testComposeContentPrependsHeadingWhenBodyHasNone(): void
+    {
+        $this->assertSame("# Foo\n\nBody.\n", composeDocumentationContent('Foo', 'Body.'));
+    }
+
+    public function testComposeContentBareTitleWhenBodyEmpty(): void
+    {
+        $this->assertSame("# Foo\n", composeDocumentationContent('Foo', ''));
+    }
+
+    /* ------------------------------------------------------------------ */
     /* Phase 2: getDocumentationRow + loadDocumentationFromGithubAndCache  */
     /* ------------------------------------------------------------------ */
 

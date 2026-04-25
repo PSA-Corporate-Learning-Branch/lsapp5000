@@ -1,0 +1,343 @@
+<?php
+
+namespace App\Tests\Integration;
+
+use App\Tests\TestCase;
+
+class DocumentationCreateTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->loadFixture('basic_data.sql');
+
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/guides/leave-calendar.md', 'leave-calendar.md', 'docs/guides',
+                     'Leave Calendar', '# Leave Calendar', 'cachedsha', 16, '2026-04-20 09:00:00')"
+        )->execute();
+
+        $this->db->exec("INSERT INTO app_settings (key, value) VALUES ('documentation_write_repo', 'lsapp5000')");
+        $this->db->exec("INSERT INTO app_settings (key, value) VALUES ('documentation_write_rate_limit_per_hour', '30')");
+    }
+
+    private function setWriteMode(string $mode): void
+    {
+        $this->db->prepare("INSERT INTO app_settings (key, value) VALUES ('documentation_write_mode', :v)
+                            ON CONFLICT(key) DO UPDATE SET value = :v")
+            ->execute([':v' => $mode]);
+    }
+
+    /**
+     * @param array<int, array{status:int,body:array|string,curl_errno?:int}> $responses
+     */
+    private function githubQueueEnv(array $responses): array
+    {
+        return ['LSAPP_TEST_GITHUB_QUEUE' => base64_encode(json_encode($responses))];
+    }
+
+    public function testNonAdminGets403(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/new.php',
+            [],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertSame(403, $response['status']);
+    }
+
+    public function testAdminGetsFormWithFolderDropdown(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/new.php',
+            [],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('docs/guides', $response['body']);
+        $this->assertStringContainsString('value="__new__"', $response['body']);
+        $this->assertStringContainsString('data-easymde', $response['body']);
+    }
+
+    public function testDirQueryParamPreFillsFolder(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/new.php',
+            ['dir' => 'docs/guides'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        // The selected option should appear; we look for the substring
+        // 'value="docs/guides" selected'.
+        $this->assertMatchesRegularExpression(
+            '/value="docs\/guides"\s+selected/',
+            $response['body']
+        );
+    }
+
+    public function testDirQueryParamWithInvalidPathFallsBackToDocs(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/new.php',
+            ['dir' => '../etc'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertMatchesRegularExpression(
+            '/value="docs"\s+selected/',
+            $response['body']
+        );
+    }
+
+    public function testHappyPathCreatesPage(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $env = $this->githubQueueEnv([
+            // Phase 1's createDocumentationPage first checks for an existing file
+            // via githubGetFileFresh — return 404 to indicate "free path".
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            // Then the actual create.
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 'createdsha', 'html_url' => ''],
+                'commit' => ['sha' => 'cc', 'html_url' => ''],
+            ]],
+        ]);
+
+        $response = $this->requestPage(
+            'documentation/new.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'folder' => 'docs/guides',
+                'filename' => 'fresh-page.md',
+                'title' => 'Fresh Page',
+                'body' => 'New body content.',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            $env
+        );
+
+        $this->assertSame(302, $response['status']);
+        $this->assertSame('Page created.', $response['session']['_flash']['message'] ?? '');
+        $this->assertSame('success', $response['session']['_flash']['type'] ?? '');
+
+        $row = $this->db->query(
+            "SELECT path, content, sha FROM github_docs WHERE path = 'docs/guides/fresh-page.md'"
+        )->fetch();
+        $this->assertNotFalse($row);
+        $this->assertSame("# Fresh Page\n\nNew body content.\n", $row['content']);
+        $this->assertSame('createdsha', $row['sha']);
+
+        // Audit insert row from the trigger.
+        $audit = $this->db->query(
+            "SELECT action, entity_id FROM audit_log
+             WHERE entity_type = 'github_docs' AND action = 'insert'
+             ORDER BY id DESC LIMIT 1"
+        )->fetch();
+        $this->assertSame('docs/guides/fresh-page.md', $audit['entity_id']);
+    }
+
+    public function testFilenameAutoSlugifiesFromTitleWhenBlank(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $env = $this->githubQueueEnv([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 's', 'html_url' => ''],
+                'commit' => ['sha' => 'c', 'html_url' => ''],
+            ]],
+        ]);
+
+        $this->requestPage(
+            'documentation/new.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'folder' => 'docs/guides',
+                'filename' => '',
+                'title' => 'My Brand New Guide',
+                'body' => '',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            $env
+        );
+
+        $row = $this->db->query(
+            "SELECT path FROM github_docs WHERE path LIKE 'docs/guides/my-brand%'"
+        )->fetch();
+        $this->assertSame('docs/guides/my-brand-new-guide.md', $row['path']);
+    }
+
+    public function testBodyWithExistingHeadingNotPrepended(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $env = $this->githubQueueEnv([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 's', 'html_url' => ''],
+                'commit' => ['sha' => 'c', 'html_url' => ''],
+            ]],
+        ]);
+
+        $this->requestPage(
+            'documentation/new.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'folder' => 'docs/guides',
+                'filename' => 'preheaded.md',
+                'title' => 'Ignored',
+                'body' => "# Already has heading\n\nBody.",
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            $env
+        );
+
+        $row = $this->db->query(
+            "SELECT content FROM github_docs WHERE path = 'docs/guides/preheaded.md'"
+        )->fetch();
+        $this->assertStringStartsWith("# Already has heading", $row['content']);
+        $this->assertStringNotContainsString('# Ignored', $row['content']);
+    }
+
+    public function testCollisionRendersFormWithFlash(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $env = $this->githubQueueEnv([
+            // Existing-file check returns 200 → already exists.
+            ['status' => 200, 'body' => [
+                'content' => base64_encode('existing'),
+                'sha' => 'existsha',
+                'size' => 8,
+            ]],
+        ]);
+
+        $response = $this->requestPage(
+            'documentation/new.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'folder' => 'docs/guides',
+                'filename' => 'leave-calendar.md',
+                'title' => 'Override',
+                'body' => 'My body',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            $env
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('A page already exists at that path.', $response['body']);
+        // User's input preserved
+        $this->assertStringContainsString('value="Override"', $response['body']);
+        $this->assertStringContainsString('My body', $response['body']);
+    }
+
+    public function testBadCsrfReturns403(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/new.php',
+            [],
+            [
+                'csrf_token' => 'wrong-token',
+                'folder' => 'docs/guides',
+                'filename' => 'foo.md',
+                'title' => 'Foo',
+                'body' => 'body',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf']
+        );
+
+        $this->assertSame(403, $response['status']);
+    }
+
+    public function testWritesDisabledRedirectsWithFlash(): void
+    {
+        $this->setWriteMode('disabled');
+        $response = $this->requestPage(
+            'documentation/new.php',
+            [],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertSame(302, $response['status']);
+        $this->assertStringContainsString('disabled', $response['session']['_flash']['message'] ?? '');
+    }
+
+    public function testNewFolderOptionUsesNewFolderField(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $env = $this->githubQueueEnv([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 's', 'html_url' => ''],
+                'commit' => ['sha' => 'c', 'html_url' => ''],
+            ]],
+        ]);
+
+        $this->requestPage(
+            'documentation/new.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'folder' => '__new__',
+                'new_folder' => 'docs/brand-new-folder',
+                'filename' => 'first-page.md',
+                'title' => 'First Page',
+                'body' => '',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            $env
+        );
+
+        $row = $this->db->query(
+            "SELECT path FROM github_docs WHERE path = 'docs/brand-new-folder/first-page.md'"
+        )->fetch();
+        $this->assertNotFalse($row);
+    }
+
+    public function testIndexShowsNewPageButtonForAdminWhenWritesEnabled(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/index.php',
+            [],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertStringContainsString('documentation/new.php', $response['body']);
+        $this->assertStringContainsString('New page', $response['body']);
+    }
+
+    public function testIndexHidesNewPageButtonForNonAdmins(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/index.php',
+            [],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertStringNotContainsString('documentation/new.php', $response['body']);
+    }
+}

@@ -163,12 +163,23 @@ if (!$isRoot && $q === '') {
     }
 }
 
+require_once __DIR__ . '/../includes/documentation_service.php';
+$canCreateDocs = isAdmin() && isDocumentationWriteEnabled();
+
 $page_title = 'Documentation';
 include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container py-4">
-    <h1 class="mb-2">Documentation</h1>
+    <div class="d-flex justify-content-between align-items-start mb-2">
+        <h1 class="mb-0">Documentation</h1>
+        <?php if ($canCreateDocs) : ?>
+            <a href="<?= $base ?>/documentation/new.php<?= $currentDir !== 'docs' ? '?dir=' . urlencode($currentDir) : '' ?>"
+               class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New page
+            </a>
+        <?php endif; ?>
+    </div>
     <p class="text-body-secondary mb-4">
         <?php if ($docCount > 0) : ?>
             From the <a href="https://github.com/<?= $owner ?>/<?= $repo ?>/tree/main/docs" target="_blank" rel="noopener"><code>docs/</code></a> directory on GitHub.
