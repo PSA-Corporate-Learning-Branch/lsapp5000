@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Documentation edit form — admin-only, included from github-doc.php
  * when ?edit=1 is present.

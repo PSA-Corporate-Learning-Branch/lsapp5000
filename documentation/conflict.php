@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Side-by-side conflict view — included from save.php when GitHub returns
  * 409 (someone edited the same file upstream after the editor was opened).
@@ -6,6 +7,7 @@
  * Expected variables in scope:
  *   $base, $path, $upstream, $attempted
  */
+
 ?>
 <div class="container py-4">
     <div class="alert alert-warning">

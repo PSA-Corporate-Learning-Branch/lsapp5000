@@ -32,6 +32,12 @@ parameters:
         -
             message: '#Variable \$(schema|snippetUrlFn) (might not be defined|in isset)#'
             path: queries/includes/schema_browser.php
+        -
+            message: '#Variable \$(base|path|title|docDirectory|fresh) might not be defined#'
+            path: documentation/edit_form.php
+        -
+            message: '#Variable \$(base|path|upstream|attempted) might not be defined#'
+            path: documentation/conflict.php
 
         # Constants defined in config.php / config.local.php
         - '#Constant APP_ENCRYPTION_KEY not found#'
