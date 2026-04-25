@@ -1,0 +1,347 @@
+<?php
+
+namespace App\Tests\Integration;
+
+use App\Tests\TestCase;
+
+class DocumentationEditTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->loadFixture('basic_data.sql');
+
+        // TEST001 = level 0 (regular user); TEST002 = level 2 (super, also passes admin checks).
+        // Insert one cached doc that we can render and edit.
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/guides/leave-calendar.md', 'leave-calendar.md', 'docs/guides',
+                     'Leave Calendar', '# Leave Calendar' || char(10) || char(10) || 'Cached body.',
+                     'cachedsha', 32, '2026-04-20 09:00:00')"
+        )->execute();
+
+        // Seed app_settings the page reads. Encryption key is set by the
+        // shared APP_ENCRYPTION_KEY constant defined in render_page.php's chain.
+        $this->db->exec("INSERT INTO app_settings (key, value) VALUES ('github_org', 'PSA-Corporate-Learning-Branch')");
+        $this->db->exec("INSERT INTO app_settings (key, value) VALUES ('documentation_write_repo', 'lsapp5000')");
+        $this->db->exec("INSERT INTO app_settings (key, value) VALUES ('documentation_write_rate_limit_per_hour', '30')");
+    }
+
+    private function setWriteMode(string $mode): void
+    {
+        $this->db->prepare("INSERT INTO app_settings (key, value) VALUES ('documentation_write_mode', :v)
+                            ON CONFLICT(key) DO UPDATE SET value = :v")
+            ->execute([':v' => $mode]);
+    }
+
+    /**
+     * @param array<int, array{status:int,body:array|string,curl_errno?:int}> $responses
+     */
+    private function githubQueueEnv(array $responses): array
+    {
+        return ['LSAPP_TEST_GITHUB_QUEUE' => base64_encode(json_encode($responses))];
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Viewer affordances                                                  */
+    /* ------------------------------------------------------------------ */
+
+    public function testNonAdminDoesNotSeeEditButtonOnViewer(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/leave-calendar.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('Leave Calendar', $response['body']);
+        $this->assertStringNotContainsString('?path=docs/guides/leave-calendar.md&amp;edit=1', $response['body']);
+    }
+
+    public function testAdminWithoutWritesEnabledDoesNotSeeEditButton(): void
+    {
+        $this->setWriteMode('disabled');
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/leave-calendar.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringNotContainsString('?path=docs/guides/leave-calendar.md&amp;edit=1', $response['body']);
+    }
+
+    public function testAdminWithWritesEnabledSeesEditButton(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/leave-calendar.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('edit=1', $response['body']);
+        $this->assertStringContainsString('History', $response['body']);
+    }
+
+    public function testHistoryLinkVisibleEvenToNonAdmins(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/leave-calendar.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertStringContainsString('audit/?entity_type=github_docs', $response['body']);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Edit form rendering                                                 */
+    /* ------------------------------------------------------------------ */
+
+    public function testNonAdminCannotEnterEditMode(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/leave-calendar.md', 'edit' => '1'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        // Falls through to viewer (not the edit form).
+        $this->assertSame(200, $response['status']);
+        $this->assertStringNotContainsString('data-easymde', $response['body']);
+        $this->assertStringNotContainsString('expected_sha', $response['body']);
+    }
+
+    public function testAdminEditFormRendersWithUpstreamContentAndSha(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $upstream = "# Upstream version\n\nFresh content from GitHub.";
+        $env = $this->githubQueueEnv([
+            ['status' => 200, 'body' => [
+                'content' => base64_encode($upstream),
+                'sha' => 'upstreamsha999',
+                'size' => strlen($upstream),
+            ]],
+        ]);
+
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/leave-calendar.md', 'edit' => '1'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            [],
+            $env
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('data-easymde', $response['body']);
+        $this->assertStringContainsString('value="upstreamsha999"', $response['body']);
+        $this->assertStringContainsString('Fresh content from GitHub.', $response['body']);
+    }
+
+    public function testEditFormShowsStaleBannerWhenUpstreamDiffersFromCache(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $env = $this->githubQueueEnv([
+            ['status' => 200, 'body' => [
+                'content' => base64_encode('Different upstream content.'),
+                'sha' => 'differentsha',
+                'size' => 27,
+            ]],
+        ]);
+
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/leave-calendar.md', 'edit' => '1'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            [],
+            $env
+        );
+
+        $this->assertStringContainsString('Upstream is ahead of our cache', $response['body']);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* save.php POST handler                                               */
+    /* ------------------------------------------------------------------ */
+
+    public function testSaveHappyPathRedirectsAndUpdatesRow(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $env = $this->githubQueueEnv([
+            ['status' => 200, 'body' => [
+                'content' => ['sha' => 'newsha', 'html_url' => 'https://github.com/x/y/blob/main/docs/guides/leave-calendar.md'],
+                'commit' => ['sha' => 'committed', 'html_url' => ''],
+            ]],
+        ]);
+
+        $response = $this->requestPage(
+            'documentation/save.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'path' => 'docs/guides/leave-calendar.md',
+                'expected_sha' => 'cachedsha',
+                'content' => "# Leave Calendar\n\nUpdated body.",
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            $env
+        );
+
+        $this->assertSame(302, $response['status']);
+        $this->assertSame('Page saved.', $response['session']['_flash']['message'] ?? '');
+        $this->assertSame('success', $response['session']['_flash']['type'] ?? '');
+
+        $row = $this->db->query(
+            "SELECT content, sha FROM github_docs WHERE path = 'docs/guides/leave-calendar.md'"
+        )->fetch();
+        $this->assertSame("# Leave Calendar\n\nUpdated body.", $row['content']);
+        $this->assertSame('newsha', $row['sha']);
+
+        // Audit row from the trigger.
+        $audit = $this->db->query(
+            "SELECT action, entity_id FROM audit_log
+             WHERE entity_type = 'github_docs' AND action = 'update'
+             ORDER BY id DESC LIMIT 1"
+        )->fetch();
+        $this->assertNotFalse($audit);
+        $this->assertSame('docs/guides/leave-calendar.md', $audit['entity_id']);
+    }
+
+    public function testSaveByNonAdminReturns403(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/save.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'path' => 'docs/guides/leave-calendar.md',
+                'expected_sha' => 'cachedsha',
+                'content' => 'malicious',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'valid-csrf']
+        );
+
+        $this->assertSame(403, $response['status']);
+    }
+
+    public function testSaveWithBadCsrfReturns403(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $response = $this->requestPage(
+            'documentation/save.php',
+            [],
+            [
+                'csrf_token' => 'wrong-token',
+                'path' => 'docs/guides/leave-calendar.md',
+                'expected_sha' => 'cachedsha',
+                'content' => 'body',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf']
+        );
+
+        $this->assertSame(403, $response['status']);
+    }
+
+    public function testSaveWithStaleShaRendersConflictView(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $env = $this->githubQueueEnv([
+            // First call: githubWriteFile returns 409.
+            ['status' => 409, 'body' => ['message' => 'is at upstreamSha but expected staleSha']],
+            // Second call: saveDocumentationPage fetches fresh upstream for the conflict envelope.
+            ['status' => 200, 'body' => [
+                'content' => base64_encode("# Upstream\n\nNewer content."),
+                'sha' => 'reallyfresh',
+                'size' => 24,
+            ]],
+        ]);
+
+        $response = $this->requestPage(
+            'documentation/save.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'path' => 'docs/guides/leave-calendar.md',
+                'expected_sha' => 'staleSha',
+                'content' => "My local edits.",
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            $env
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('Latest on GitHub', $response['body']);
+        $this->assertStringContainsString('Your attempted save', $response['body']);
+        $this->assertStringContainsString('Newer content.', $response['body']);
+        $this->assertStringContainsString('My local edits.', $response['body']);
+        $this->assertStringContainsString('Reload upstream and re-edit', $response['body']);
+    }
+
+    public function testSaveWhenWritesDisabledFlashesError(): void
+    {
+        $this->setWriteMode('disabled');
+        $response = $this->requestPage(
+            'documentation/save.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'path' => 'docs/guides/leave-calendar.md',
+                'expected_sha' => 'cachedsha',
+                'content' => 'body',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf']
+        );
+
+        $this->assertSame(302, $response['status']);
+        $this->assertStringContainsString('disabled', $response['session']['_flash']['message'] ?? '');
+        $this->assertSame('danger', $response['session']['_flash']['type'] ?? '');
+    }
+
+    public function testSaveRateLimitedFlashesError(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $this->db->exec("UPDATE app_settings SET value = '1' WHERE key = 'documentation_write_rate_limit_per_hour'");
+        // Pre-fill the bucket so the next save hits the ceiling. Note that
+        // getAuthenticatedUser() strips the "IDIR\" prefix, so the IDIR seen
+        // by the service is "TEST002", not "IDIR\TEST002".
+        $bucket = gmdate('Y-m-d H');
+        $this->db->prepare(
+            "INSERT INTO documentation_write_limits (idir, bucket_hour, write_count) VALUES (?, ?, 1)"
+        )->execute(['TEST002', $bucket]);
+
+        $response = $this->requestPage(
+            'documentation/save.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'path' => 'docs/guides/leave-calendar.md',
+                'expected_sha' => 'cachedsha',
+                'content' => 'body',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf']
+        );
+
+        $this->assertSame(302, $response['status']);
+        $this->assertStringContainsString('limit reached', $response['session']['_flash']['message'] ?? '');
+    }
+}

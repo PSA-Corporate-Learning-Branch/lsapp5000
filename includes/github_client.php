@@ -36,6 +36,52 @@ function getGitHubConfig(): ?array
 $GLOBALS['__github_http_hook'] = null;
 
 /**
+ * Integration tests run pages in a subprocess via proc_open, so an
+ * in-process hook set in the test class doesn't reach the subprocess.
+ * This helper installs the same hook in the subprocess by reading a
+ * base64+JSON-encoded queue of canned responses from the
+ * LSAPP_TEST_GITHUB_QUEUE env var.
+ *
+ * The env var carries a JSON array; each element is one response in
+ * order: {"status": int, "body": array|string, "curl_errno": int}.
+ * After the queue is exhausted, the last response is reused.
+ *
+ * Production never sets this env var.
+ */
+function githubLoadHttpHookFromEnvIfNeeded(): void
+{
+    if (isset($GLOBALS['__github_http_hook']) && is_callable($GLOBALS['__github_http_hook'])) {
+        return;
+    }
+    $envQueue = getenv('LSAPP_TEST_GITHUB_QUEUE');
+    if ($envQueue === false || $envQueue === '') {
+        return;
+    }
+    $decoded = base64_decode($envQueue, true);
+    if ($decoded === false) {
+        return;
+    }
+    $responses = json_decode($decoded, true);
+    if (!is_array($responses)) {
+        return;
+    }
+    $i = 0;
+    $GLOBALS['__github_http_hook'] = function (string $method, string $url, array $headers, ?string $body) use (&$i, $responses): array {
+        $resp = $responses[$i] ?? end($responses);
+        $i++;
+        $val = $resp['body'] ?? '';
+        if (is_array($val)) {
+            $val = json_encode($val);
+        }
+        return [
+            'status' => (int)($resp['status'] ?? 0),
+            'body' => $val,
+            'curl_errno' => (int)($resp['curl_errno'] ?? 0),
+        ];
+    };
+}
+
+/**
  * Low-level HTTP for the GitHub API. Returns the raw status and decoded body
  * regardless of success/failure so callers can map status codes themselves.
  *
@@ -46,7 +92,10 @@ $GLOBALS['__github_http_hook'] = null;
  */
 function githubApiRequestRaw(string $method, string $endpoint, ?array $body = null): array
 {
-    $config = getGitHubConfig();
+    githubLoadHttpHookFromEnvIfNeeded();
+    $hookInstalled = isset($GLOBALS['__github_http_hook']) && is_callable($GLOBALS['__github_http_hook']);
+
+    $config = $hookInstalled ? ['token' => 'test', 'org' => 'test'] : getGitHubConfig();
     if (!$config) {
         return ['status' => 0, 'body' => null, 'transport_error' => true, 'not_configured' => true];
     }
@@ -63,7 +112,7 @@ function githubApiRequestRaw(string $method, string $endpoint, ?array $body = nu
         $headers[] = 'Content-Type: application/json';
     }
 
-    if (isset($GLOBALS['__github_http_hook']) && is_callable($GLOBALS['__github_http_hook'])) {
+    if ($hookInstalled) {
         $hookResult = ($GLOBALS['__github_http_hook'])($method, $url, $headers, $jsonBody);
         $status = (int)($hookResult['status'] ?? 0);
         $rawBody = $hookResult['body'] ?? false;
