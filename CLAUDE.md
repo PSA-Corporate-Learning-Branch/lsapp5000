@@ -83,7 +83,7 @@ Standalone directories with own auth/header/footer:
 - `content-inventory/`: Production /Learning folder inventory and soft-delete pipeline (separate SQLite: `content_inventory.db`)
 - `queries/`: Saved SQL query editor/runner with CSV export (superadmin, read-only PDO connection)
 - `links/`: Footer link manager — hierarchical categories with CRUD admin
-- `documentation/`: Documentation hub — GitHub docs mirror with FTS search, Parsedown rendering, image proxy
+- `documentation/`: Documentation hub — GitHub docs mirror with FTS search, Parsedown rendering, image proxy. Admins (`role_level >= 1`) can edit pages in-app via EasyMDE when `documentation_write_mode = direct-to-main`; saves commit straight to `main` with `[skip ci]` and an audit row. See [Documentation Hub guide](docs/guides/documentation-hub.md).
 - `api/`: REST API with bearer token auth, rate limiting, 23+ endpoints
 - `openaccess/`: Public course pages gated by shared access codes
 - `partners/`: Partner approval workflow with email notifications

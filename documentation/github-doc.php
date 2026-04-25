@@ -191,7 +191,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
             </span>
             <div class="d-flex gap-2">
-                <a href="<?= $base ?>/audit/?entity_type=github_docs&amp;q=<?= urlencode($path) ?>"
+                <a href="<?= $base ?>/audit/?entity_type=github_docs&amp;entity_id=<?= urlencode($path) ?>"
                    class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History
                 </a>

@@ -8,6 +8,7 @@ $base = APP_BASE_PATH;
 
 // Filters
 $filterEntity = $_GET['entity_type'] ?? '';
+$filterEntityId = $_GET['entity_id'] ?? '';
 $filterActor  = $_GET['actor'] ?? '';
 $filterFrom   = $_GET['from'] ?? '';
 $filterTo     = $_GET['to'] ?? '';
@@ -23,6 +24,10 @@ $params = [];
 if ($filterEntity) {
     $where[] = 'entity_type = ?';
     $params[] = $filterEntity;
+}
+if ($filterEntityId !== '') {
+    $where[] = 'entity_id = ?';
+    $params[] = $filterEntityId;
 }
 if ($filterActor) {
     $where[] = 'actor = ?';
@@ -122,6 +127,13 @@ include __DIR__ . '/../includes/header.php';
                             </option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+
+                <div class="mb-3">
+                    <label for="entity_id" class="form-label small mb-1">Entity ID</label>
+                    <input type="text" class="form-control form-control-sm" id="entity_id" name="entity_id"
+                           placeholder="exact match"
+                           value="<?= htmlspecialchars($filterEntityId) ?>">
                 </div>
 
                 <div class="mb-3">

@@ -101,6 +101,11 @@ class DocumentationEditTest extends TestCase
         );
 
         $this->assertStringContainsString('audit/?entity_type=github_docs', $response['body']);
+        // Exact-match filter rather than the looser ?q= LIKE search.
+        $this->assertStringContainsString(
+            'entity_id=' . urlencode('docs/guides/leave-calendar.md'),
+            $response['body']
+        );
     }
 
     /* ------------------------------------------------------------------ */
