@@ -41,6 +41,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $testResult = testGitHubConnection();
         $message = $testResult['message'];
         $messageType = $testResult['success'] ? 'success' : 'danger';
+    } elseif ($action === 'save_documentation_writes') {
+        $mode = $_POST['documentation_write_mode'] ?? 'disabled';
+        if (!in_array($mode, ['disabled', 'direct-to-main'], true)) {
+            $mode = 'disabled';
+        }
+        $repo = trim($_POST['documentation_write_repo'] ?? '');
+        $rateLimit = (int)($_POST['documentation_write_rate_limit_per_hour'] ?? 30);
+        if ($rateLimit < 1) {
+            $rateLimit = 1;
+        } elseif ($rateLimit > 1000) {
+            $rateLimit = 1000;
+        }
+
+        setAppSetting('documentation_write_mode', $mode);
+        if ($repo !== '') {
+            setAppSetting('documentation_write_repo', $repo);
+        }
+        setAppSetting('documentation_write_rate_limit_per_hour', (string)$rateLimit);
+
+        $message = 'Documentation write settings saved.';
+        $messageType = 'success';
     }
 
     // POST-Redirect-GET
@@ -59,6 +80,9 @@ if ($flash) {
 // Load current settings
 $currentOrg = getAppSetting('github_org') ?? 'PSA-Corporate-Learning-Branch';
 $hasToken = getAppSetting('github_api_token_encrypted') !== null;
+$docWriteMode = getAppSetting('documentation_write_mode') ?: 'disabled';
+$docWriteRepo = getAppSetting('documentation_write_repo') ?: 'lsapp5000';
+$docWriteRateLimit = (int)(getAppSetting('documentation_write_rate_limit_per_hour') ?: 30);
 
 $page_title = 'GitHub Settings';
 include __DIR__ . '/../includes/header.php';
@@ -166,6 +190,73 @@ include __DIR__ . '/../includes/header.php';
                                 <button type="submit" class="btn btn-sm btn-outline-danger">Clear Saved Token</button>
                             </form>
                         <?php endif; ?>
+                    </div>
+                </div>
+
+                <!-- Documentation Writes -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">Documentation Writes</h2>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-body-secondary">
+                            Controls the documentation mini-CMS. When enabled, admins can edit, create,
+                            and delete documentation pages from inside the app, with each change committed
+                            back to the configured repository on <code>main</code>.
+                        </p>
+
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="save_documentation_writes">
+
+                            <div class="mb-3">
+                                <label class="form-label d-block">Write mode</label>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="documentation_write_mode"
+                                           id="doc_write_mode_disabled" value="disabled"
+                                           <?= $docWriteMode === 'disabled' ? 'checked' : '' ?>>
+                                    <label class="form-check-label" for="doc_write_mode_disabled">
+                                        Disabled <span class="text-body-secondary">— read-only browser only</span>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="documentation_write_mode"
+                                           id="doc_write_mode_direct" value="direct-to-main"
+                                           <?= $docWriteMode === 'direct-to-main' ? 'checked' : '' ?>
+                                           <?= !$hasToken ? 'disabled' : '' ?>>
+                                    <label class="form-check-label" for="doc_write_mode_direct">
+                                        Direct-to-main <span class="text-body-secondary">— admins commit straight to <code>main</code></span>
+                                    </label>
+                                </div>
+                                <?php if (!$hasToken) : ?>
+                                    <div class="form-text text-warning">Save a GitHub token first to enable writes.</div>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="documentation_write_repo" class="form-label">Repository</label>
+                                <input type="text" class="form-control" id="documentation_write_repo"
+                                       name="documentation_write_repo"
+                                       value="<?= htmlspecialchars($docWriteRepo) ?>"
+                                       placeholder="lsapp5000">
+                                <div class="form-text">
+                                    Repository name under <code><?= htmlspecialchars($currentOrg) ?></code>.
+                                    Use <code>lsapp-docs-test</code> when running the Phase 1 ship-criterion harness.
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="documentation_write_rate_limit_per_hour" class="form-label">
+                                    Rate limit (writes per hour, per user)
+                                </label>
+                                <input type="number" class="form-control" id="documentation_write_rate_limit_per_hour"
+                                       name="documentation_write_rate_limit_per_hour"
+                                       value="<?= $docWriteRateLimit ?>" min="1" max="1000" style="max-width: 8rem;">
+                                <div class="form-text">Bucket resets every UTC hour. Default 30.</div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">Save Documentation Settings</button>
+                        </form>
                     </div>
                 </div>
 
