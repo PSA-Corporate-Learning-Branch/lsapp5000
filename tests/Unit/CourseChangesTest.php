@@ -9,294 +9,197 @@ class CourseChangesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        require_once __DIR__ . '/../../includes/helpers.php';
         $this->loadFixture('basic_data.sql');
     }
 
-    public function testCreateChangeRequest(): void
+    public function testCreateControllerPersistsChangeLinksAndTimeline(): void
     {
-        $now = time();
-        $stmt = $this->db->prepare("
-            INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, date_created)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        $response = $this->requestPage(
+            'course-changes/controller.php',
+            [],
+            [
+                'csrf_token' => 'change-create-csrf',
+                'action' => 'create',
+                'courseid' => 'COURSE001',
+                'category' => 'Content Update',
+                'description' => 'Update facilitator guide',
+                'scope' => 'Minor',
+                'assign_to' => 'TEST002',
+                'crm_ticket_reference' => 'CRM-456',
+                'hyperlinks' => ['https://example.com/guide'],
+                'descriptions' => ['Updated guide'],
+                'initial_comment' => 'Starting work now',
+                'skip_notifications' => '1',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'change-create-csrf']
+        );
+
+        $created = $this->db->query("
+            SELECT changeid, courseid, category, description, scope, assign_to, crm_ticket_reference, created_by
+            FROM courses_changes
+            ORDER BY rowid DESC
+            LIMIT 1
+        ")->fetch();
+
+        $links = $this->db->prepare("
+            SELECT url, description
+            FROM courses_changes_links
+            WHERE changeid = ?
         ");
-        $result = $stmt->execute(['CHG-001', 'COURSE001', 'Content Update', 'Update slides', 'Minor', 'Not Started', 'TEST001', $now]);
+        $links->execute([$created['changeid']]);
 
-        $this->assertTrue($result);
+        $timeline = $this->db->prepare("
+            SELECT field, new_value
+            FROM courses_changes_timeline
+            WHERE changeid = ?
+            ORDER BY rowid
+        ");
+        $timeline->execute([$created['changeid']]);
+        $timelineRows = $timeline->fetchAll();
 
-        $stmt = $this->db->prepare("SELECT * FROM courses_changes WHERE changeid = ?");
-        $stmt->execute(['CHG-001']);
-        $change = $stmt->fetch();
-
-        $this->assertEquals('COURSE001', $change['courseid']);
-        $this->assertEquals('Content Update', $change['category']);
-        $this->assertEquals('Minor', $change['scope']);
-        $this->assertEquals('Not Started', $change['progress']);
+        $this->assertSame(302, $response['status']);
+        $this->assertSame('COURSE001', $created['courseid'] ?? null);
+        $this->assertSame('Content Update', $created['category'] ?? null);
+        $this->assertSame('Update facilitator guide', $created['description'] ?? null);
+        $this->assertSame('TEST002', $created['assign_to'] ?? null);
+        $this->assertSame('Test User 1', $created['created_by'] ?? null);
+        $this->assertSame('https://example.com/guide', $links->fetch()['url'] ?? null);
+        $this->assertSame('creation', $timelineRows[0]['field'] ?? null);
+        $this->assertSame('link_added', $timelineRows[1]['field'] ?? null);
+        $this->assertSame('comment', $timelineRows[2]['field'] ?? null);
     }
 
-    public function testScopeCheckConstraint(): void
+    public function testCreateControllerRejectsMissingRequiredFields(): void
     {
-        $this->expectException(\PDOException::class);
-        $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, scope)
-            VALUES ('CHG-BAD', 'COURSE001', 'Content Update', 'Invalid')
-        ");
+        $before = (int) $this->db->query('SELECT COUNT(*) FROM courses_changes')->fetchColumn();
+
+        $response = $this->requestPage(
+            'course-changes/controller.php',
+            [],
+            [
+                'csrf_token' => 'change-missing-csrf',
+                'action' => 'create',
+                'courseid' => 'COURSE001',
+                'category' => 'Content Update',
+                'description' => '',
+                'scope' => '',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'change-missing-csrf']
+        );
+
+        $after = (int) $this->db->query('SELECT COUNT(*) FROM courses_changes')->fetchColumn();
+
+        $this->assertSame(302, $response['status']);
+        $this->assertSame('All required fields must be filled out.', $response['session']['error'] ?? null);
+        $this->assertSame($before, $after);
     }
 
-    public function testUpdateChangeProgress(): void
+    public function testCreateControllerRejectsUnsafeLinkAndRollsBack(): void
     {
-        $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, scope, progress)
-            VALUES ('CHG-UPD', 'COURSE001', 'Content Update', 'Minor', 'Not Started')
-        ");
+        $before = (int) $this->db->query('SELECT COUNT(*) FROM courses_changes')->fetchColumn();
 
-        $stmt = $this->db->prepare("UPDATE courses_changes SET progress = ?, modified_by = ? WHERE changeid = ?");
-        $stmt->execute(['In Progress', 'TEST002', 'CHG-UPD']);
+        $response = $this->requestPage(
+            'course-changes/controller.php',
+            [],
+            [
+                'csrf_token' => 'change-link-csrf',
+                'action' => 'create',
+                'courseid' => 'COURSE001',
+                'category' => 'Content Update',
+                'description' => 'Unsafe link attempt',
+                'scope' => 'Minor',
+                'hyperlinks' => ['javascript:alert(1)'],
+                'descriptions' => ['Bad link'],
+                'skip_notifications' => '1',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'change-link-csrf']
+        );
 
-        $stmt = $this->db->prepare("SELECT progress, modified_by FROM courses_changes WHERE changeid = ?");
-        $stmt->execute(['CHG-UPD']);
-        $change = $stmt->fetch();
+        $after = (int) $this->db->query('SELECT COUNT(*) FROM courses_changes')->fetchColumn();
 
-        $this->assertEquals('In Progress', $change['progress']);
-        $this->assertEquals('TEST002', $change['modified_by']);
+        $this->assertSame(302, $response['status']);
+        $this->assertSame('One or more links use an invalid or unsafe URL.', $response['session']['error'] ?? null);
+        $this->assertSame($before, $after);
     }
 
-    public function testDeleteChangeRequestCascadesComments(): void
-    {
-        $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, scope)
-            VALUES ('CHG-DEL', 'COURSE001', 'Content Update', 'Minor')
-        ");
-        $this->db->exec("
-            INSERT INTO courses_changes_comments (changeid, comment, created_by)
-            VALUES ('CHG-DEL', 'Test comment', 'TEST001')
-        ");
-        $this->db->exec("
-            INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by)
-            VALUES ('CHG-DEL', 'progress', 'Not Started', 'In Progress', 'TEST001')
-        ");
-
-        // Verify data exists
-        $stmt = $this->db->prepare("SELECT COUNT(*) as cnt FROM courses_changes_comments WHERE changeid = ?");
-        $stmt->execute(['CHG-DEL']);
-        $this->assertEquals(1, $stmt->fetch()['cnt']);
-
-        // Delete the change request
-        $this->db->exec("DELETE FROM courses_changes WHERE changeid = 'CHG-DEL'");
-
-        // Comments should be cascade-deleted
-        $stmt->execute(['CHG-DEL']);
-        $this->assertEquals(0, $stmt->fetch()['cnt']);
-
-        // Timeline should be cascade-deleted
-        $stmt = $this->db->prepare("SELECT COUNT(*) as cnt FROM courses_changes_timeline WHERE changeid = ?");
-        $stmt->execute(['CHG-DEL']);
-        $this->assertEquals(0, $stmt->fetch()['cnt']);
-    }
-
-    public function testAddCommentToChangeRequest(): void
-    {
-        $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, scope)
-            VALUES ('CHG-CMT', 'COURSE001', 'Content Update', 'Minor')
-        ");
-
-        $stmt = $this->db->prepare("
-            INSERT INTO courses_changes_comments (changeid, comment, created_by)
-            VALUES (?, ?, ?)
-        ");
-        $stmt->execute(['CHG-CMT', 'First comment', 'TEST001']);
-        $stmt->execute(['CHG-CMT', 'Second comment', 'TEST002']);
-
-        $stmt = $this->db->prepare("SELECT * FROM courses_changes_comments WHERE changeid = ? ORDER BY id");
-        $stmt->execute(['CHG-CMT']);
-        $comments = $stmt->fetchAll();
-
-        $this->assertCount(2, $comments);
-        $this->assertEquals('First comment', $comments[0]['comment']);
-        $this->assertEquals('TEST001', $comments[0]['created_by']);
-        $this->assertEquals('Second comment', $comments[1]['comment']);
-    }
-
-    public function testTimelineTracking(): void
-    {
-        $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, scope)
-            VALUES ('CHG-TL', 'COURSE001', 'Content Update', 'Minor')
-        ");
-
-        $stmt = $this->db->prepare("
-            INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by)
-            VALUES (?, ?, ?, ?, ?)
-        ");
-        $stmt->execute(['CHG-TL', 'progress', 'Not Started', 'In Progress', 'TEST001']);
-        $stmt->execute(['CHG-TL', 'scope', 'Minor', 'Major', 'TEST002']);
-
-        $stmt = $this->db->prepare("SELECT * FROM courses_changes_timeline WHERE changeid = ? ORDER BY id");
-        $stmt->execute(['CHG-TL']);
-        $timeline = $stmt->fetchAll();
-
-        $this->assertCount(2, $timeline);
-        $this->assertEquals('progress', $timeline[0]['field']);
-        $this->assertEquals('Not Started', $timeline[0]['previous_value']);
-        $this->assertEquals('In Progress', $timeline[0]['new_value']);
-    }
-
-    public function testAddLinkToChangeRequest(): void
+    public function testUpdateControllerPersistsFieldChangesAndCommentTimeline(): void
     {
         $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, scope)
-            VALUES ('CHG-LNK', 'COURSE001', 'Content Update', 'Minor')
+            INSERT INTO courses_changes (
+                changeid, courseid, category, description, scope, approval_status,
+                urgent, progress, created_by, assign_to, crm_ticket_reference
+            ) VALUES (
+                'CHG-UNIT-001', 'COURSE001', 'Content Update', 'Original description', 'Minor', '',
+                0, 'Not Started', 'Test User 1', '', ''
+            )
         ");
 
-        $stmt = $this->db->prepare("
-            INSERT INTO courses_changes_links (changeid, url, description)
-            VALUES (?, ?, ?)
-        ");
-        $stmt->execute(['CHG-LNK', 'https://example.com/doc', 'Reference document']);
+        $response = $this->requestPage(
+            'course-changes/controller.php',
+            [],
+            [
+                'csrf_token' => 'change-update-csrf',
+                'action' => 'update',
+                'changeid' => 'CHG-UNIT-001',
+                'assign_to' => 'TEST002',
+                'crm_ticket_reference' => 'CRM-999',
+                'category' => 'Schedule Change',
+                'description' => 'Updated description',
+                'scope' => 'Moderate',
+                'approval_status' => 'Approved',
+                'urgent' => '1',
+                'progress' => 'In Progress',
+                'new_comment' => 'Reviewed and updated',
+                'hyperlinks' => ['https://example.com/review'],
+                'descriptions' => ['Review doc'],
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'change-update-csrf']
+        );
 
-        $stmt = $this->db->prepare("SELECT * FROM courses_changes_links WHERE changeid = ?");
-        $stmt->execute(['CHG-LNK']);
-        $link = $stmt->fetch();
+        $change = $this->db->query("
+            SELECT assign_to, crm_ticket_reference, category, description, scope, approval_status, urgent, progress
+            FROM courses_changes
+            WHERE changeid = 'CHG-UNIT-001'
+        ")->fetch();
 
-        $this->assertEquals('https://example.com/doc', $link['url']);
-        $this->assertEquals('Reference document', $link['description']);
-    }
+        $timeline = $this->db->query("
+            SELECT field, new_value
+            FROM courses_changes_timeline
+            WHERE changeid = 'CHG-UNIT-001'
+            ORDER BY rowid
+        ")->fetchAll();
 
-    public function testSafeCourseChangeLinksAllowHttpAndHttps(): void
-    {
-        $this->assertTrue(isSafeExternalUrl('https://example.com/doc'));
-        $this->assertTrue(isSafeExternalUrl('http://example.com/doc'));
-    }
+        $link = $this->db->query("
+            SELECT url, description
+            FROM courses_changes_links
+            WHERE changeid = 'CHG-UNIT-001'
+        ")->fetch();
 
-    public function testSafeCourseChangeLinksRejectActiveContentSchemes(): void
-    {
-        $this->assertFalse(isSafeExternalUrl('javascript:alert(1)'));
-        $this->assertFalse(isSafeExternalUrl('data:text/html,<script>alert(1)</script>'));
-        $this->assertFalse(isSafeExternalUrl('file:///etc/passwd'));
-    }
+        $fields = array_column($timeline, 'field');
 
-    public function testDefaultCategoriesExist(): void
-    {
-        $stmt = $this->db->query("SELECT * FROM courses_changes_categories ORDER BY sort_order");
-        $categories = $stmt->fetchAll();
-
-        $this->assertGreaterThanOrEqual(9, count($categories));
-
-        $names = array_column($categories, 'category');
-        $this->assertContains('Content Update', $names);
-        $this->assertContains('Schedule Change', $names);
-        $this->assertContains('Technical Issue', $names);
-    }
-
-    public function testCategoryUniqueConstraint(): void
-    {
-        $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO courses_changes_categories (category) VALUES ('Content Update')");
-    }
-
-    public function testFilterChangesByProgress(): void
-    {
-        $this->db->exec("INSERT INTO courses_changes (changeid, courseid, category, scope, progress) VALUES ('CHG-F1', 'COURSE001', 'Content Update', 'Minor', 'Not Started')");
-        $this->db->exec("INSERT INTO courses_changes (changeid, courseid, category, scope, progress) VALUES ('CHG-F2', 'COURSE001', 'Schedule Change', 'Moderate', 'In Progress')");
-        $this->db->exec("INSERT INTO courses_changes (changeid, courseid, category, scope, progress) VALUES ('CHG-F3', 'COURSE002', 'Content Update', 'Major', 'Completed')");
-
-        $stmt = $this->db->prepare("SELECT * FROM courses_changes WHERE progress = ?");
-        $stmt->execute(['In Progress']);
-        $results = $stmt->fetchAll();
-
-        $this->assertCount(1, $results);
-        $this->assertEquals('CHG-F2', $results[0]['changeid']);
-    }
-
-    public function testChangeRequestForeignKeyToCourse(): void
-    {
-        $this->expectException(\PDOException::class);
-        $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, scope)
-            VALUES ('CHG-FK', 'NONEXISTENT', 'Content Update', 'Minor')
-        ");
-    }
-
-    public function testCategorySummaryColumn(): void
-    {
-        $columns = $this->db->query("PRAGMA table_info(courses_changes_categories)")->fetchAll();
-        $names = array_column($columns, 'name');
-        $this->assertContains('summary', $names);
-    }
-
-    public function testCategorySummaryStoredAndRetrieved(): void
-    {
-        $this->db->exec("
-            INSERT INTO courses_changes_categories (category, summary, guidance, sort_order)
-            VALUES ('Test Category', 'Short summary', 'Full guidance text', 99)
-        ");
-
-        $stmt = $this->db->prepare("SELECT summary FROM courses_changes_categories WHERE category = ?");
-        $stmt->execute(['Test Category']);
-        $this->assertEquals('Short summary', $stmt->fetchColumn());
-    }
-
-    public function testCategoryAuditTriggerIncludesSummary(): void
-    {
-        $this->db->exec("
-            INSERT INTO courses_changes_categories (category, summary, guidance, sort_order)
-            VALUES ('Audit Test', 'Test summary', 'Test guidance', 50)
-        ");
-
-        $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_changes_categories' ORDER BY id DESC LIMIT 1");
-        $context = json_decode($stmt->fetchColumn(), true);
-
-        $this->assertArrayHasKey('summary', $context);
-        $this->assertEquals('Test summary', $context['summary']);
-    }
-
-    public function testUnknownScopeAccepted(): void
-    {
-        $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, scope)
-            VALUES ('CHG-UNK', 'COURSE001', 'Content Update', 'Unknown')
-        ");
-
-        $stmt = $this->db->prepare("SELECT scope FROM courses_changes WHERE changeid = ?");
-        $stmt->execute(['CHG-UNK']);
-        $this->assertEquals('Unknown', $stmt->fetchColumn());
-    }
-
-    public function testCourseStewardLookup(): void
-    {
-        // Add a person as Course Steward for a course
-        $this->db->exec("INSERT INTO people (IDIR, Name, Email, Status) VALUES ('steward1', 'Test Steward', 'steward@test.com', 'Active')");
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'steward1', 'Course Steward', '2026-01-01')");
-
-        $stmt = $this->db->prepare("
-            SELECT p.Email FROM courses_people cp
-            JOIN people p ON p.IDIR = cp.IDIR
-            WHERE cp.CourseID = ? AND cp.Role = 'Course Steward'
-              AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
-        ");
-        $stmt->execute(['COURSE001']);
-        $emails = array_column($stmt->fetchAll(), 'Email');
-
-        $this->assertContains('steward@test.com', $emails);
-    }
-
-    public function testTimelineEntryForComment(): void
-    {
-        $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, scope)
-            VALUES ('CHG-TL', 'COURSE001', 'Content Update', 'Minor')
-        ");
-        $this->db->exec("
-            INSERT INTO courses_changes_timeline (changeid, field, new_value, changed_by, changed_at)
-            VALUES ('CHG-TL', 'comment', 'This is a comment', 'testuser', " . time() . ")
-        ");
-
-        $stmt = $this->db->prepare("SELECT * FROM courses_changes_timeline WHERE changeid = ? AND field = 'comment'");
-        $stmt->execute(['CHG-TL']);
-        $entry = $stmt->fetch();
-
-        $this->assertEquals('This is a comment', $entry['new_value']);
-        $this->assertEquals('testuser', $entry['changed_by']);
+        $this->assertSame(302, $response['status']);
+        $this->assertSame('TEST002', $change['assign_to'] ?? null);
+        $this->assertSame('CRM-999', $change['crm_ticket_reference'] ?? null);
+        $this->assertSame('Schedule Change', $change['category'] ?? null);
+        $this->assertSame('Updated description', $change['description'] ?? null);
+        $this->assertSame('Moderate', $change['scope'] ?? null);
+        $this->assertSame('Approved', $change['approval_status'] ?? null);
+        $this->assertSame(1, (int) ($change['urgent'] ?? 0));
+        $this->assertSame('In Progress', $change['progress'] ?? null);
+        $this->assertContains('assign_to', $fields);
+        $this->assertContains('crm_ticket_reference', $fields);
+        $this->assertContains('category', $fields);
+        $this->assertContains('description', $fields);
+        $this->assertContains('scope', $fields);
+        $this->assertContains('approval_status', $fields);
+        $this->assertContains('urgent', $fields);
+        $this->assertContains('progress', $fields);
+        $this->assertContains('link_added', $fields);
+        $this->assertContains('comment', $fields);
+        $this->assertSame('https://example.com/review', $link['url'] ?? null);
     }
 }

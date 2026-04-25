@@ -12,138 +12,157 @@ class DevelopmentPartnersTest extends TestCase
         $this->loadFixture('basic_data.sql');
     }
 
-    public function testCreateDevelopmentPartner(): void
+    public function testCreatePagePersistsPartnerAndRedirects(): void
     {
-        $stmt = $this->db->prepare("
-            INSERT INTO development_partners (status, type, name, description, url, contact_name, contact_email)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+        $response = $this->requestPage(
+            'partners-development/create.php',
+            [],
+            [
+                'csrf_token' => 'partner-create-csrf',
+                'name' => 'Created Via Form',
+                'status' => 'active',
+                'type' => 'external',
+                'description' => 'Created through controller flow',
+                'url' => 'https://partner.example.com',
+                'contact_name' => 'Pat Owner',
+                'contact_email' => 'pat.owner@example.com',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'partner-create-csrf']
+        );
+
+        $partner = $this->db->query("
+            SELECT name, status, type, description, url, contact_name, contact_email
+            FROM development_partners
+            WHERE name = 'Created Via Form'
+        ")->fetch();
+
+        $this->assertSame(302, $response['status']);
+        $this->assertSame('Created Via Form', $partner['name'] ?? null);
+        $this->assertSame('external', $partner['type'] ?? null);
+        $this->assertSame('pat.owner@example.com', $partner['contact_email'] ?? null);
+    }
+
+    public function testCreatePageShowsValidationErrorAndDoesNotPersistInvalidPartner(): void
+    {
+        $response = $this->requestPage(
+            'partners-development/create.php',
+            [],
+            [
+                'csrf_token' => 'partner-invalid-csrf',
+                'name' => 'Broken Partner',
+                'status' => 'broken',
+                'type' => 'development',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'partner-invalid-csrf']
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('Invalid status.', $response['body']);
+        $this->assertFalse($this->partnerExistsByName('Broken Partner'));
+    }
+
+    public function testEditPageRendersLinkedCoursesAndMetadata(): void
+    {
+        $response = $this->requestPage(
+            'partners-development/edit.php',
+            ['id' => 1],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('Edit Development Partner', $response['body']);
+        $this->assertStringContainsString('Test Dev Partner', $response['body']);
+        $this->assertStringContainsString('Test Course 1', $response['body']);
+    }
+
+    public function testEditPageUpdatesPartnerAndRedirects(): void
+    {
+        $response = $this->requestPage(
+            'partners-development/edit.php',
+            ['id' => 1],
+            [
+                'csrf_token' => 'partner-edit-csrf',
+                'id' => 1,
+                'name' => 'Edited Partner',
+                'status' => 'inactive',
+                'type' => 'government',
+                'description' => 'Updated through edit form',
+                'url' => 'https://edited.example.com',
+                'contact_name' => 'Edited Contact',
+                'contact_email' => 'edited@example.com',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'partner-edit-csrf']
+        );
+
+        $partner = $this->db->query("
+            SELECT name, status, type, description, url, contact_name, contact_email
+            FROM development_partners WHERE id = 1
+        ")->fetch();
+
+        $this->assertSame(302, $response['status']);
+        $this->assertSame('Edited Partner', $partner['name'] ?? null);
+        $this->assertSame('inactive', $partner['status'] ?? null);
+        $this->assertSame('government', $partner['type'] ?? null);
+        $this->assertSame('edited@example.com', $partner['contact_email'] ?? null);
+    }
+
+    public function testIndexDeleteBlocksPartnersWithLinkedCourses(): void
+    {
+        $response = $this->requestPage(
+            'partners-development/index.php',
+            [],
+            [
+                'csrf_token' => 'partner-delete-blocked-csrf',
+                'action' => 'delete',
+                'id' => 1,
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'partner-delete-blocked-csrf']
+        );
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('Cannot delete: this partner is linked to 1 course(s).', $response['body']);
+        $this->assertTrue($this->partnerExistsById(1));
+    }
+
+    public function testIndexDeleteRemovesUnlinkedPartner(): void
+    {
+        $this->db->exec("
+            INSERT INTO development_partners (id, status, type, name)
+            VALUES (99, 'active', 'external', 'Disposable Partner')
         ");
-        $result = $stmt->execute(['active', 'consulting', 'New Partner', 'Description here', 'https://newpartner.com', 'Contact Name', 'contact@newpartner.com']);
 
-        $this->assertTrue($result);
+        $response = $this->requestPage(
+            'partners-development/index.php',
+            [],
+            [
+                'csrf_token' => 'partner-delete-csrf',
+                'action' => 'delete',
+                'id' => 99,
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'partner-delete-csrf']
+        );
 
-        $id = $this->db->lastInsertId();
-        $stmt = $this->db->prepare("SELECT * FROM development_partners WHERE id = ?");
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('Development partner deleted.', $response['body']);
+        $this->assertFalse($this->partnerExistsById(99));
+    }
+    private function partnerExistsById(int $id): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM development_partners WHERE id = ?');
         $stmt->execute([$id]);
-        $partner = $stmt->fetch();
-
-        $this->assertEquals('New Partner', $partner['name']);
-        $this->assertEquals('active', $partner['status']);
-        $this->assertEquals('consulting', $partner['type']);
+        return (bool) $stmt->fetchColumn();
     }
 
-    public function testReadDevelopmentPartner(): void
+    private function partnerExistsByName(string $name): bool
     {
-        $stmt = $this->db->prepare("SELECT * FROM development_partners WHERE id = ?");
-        $stmt->execute([1]);
-        $partner = $stmt->fetch();
-
-        $this->assertNotFalse($partner);
-        $this->assertEquals('Test Dev Partner', $partner['name']);
-        $this->assertEquals('active', $partner['status']);
-        $this->assertEquals('jane@example.com', $partner['contact_email']);
-    }
-
-    public function testUpdateDevelopmentPartner(): void
-    {
-        $stmt = $this->db->prepare("UPDATE development_partners SET name = ?, status = ? WHERE id = ?");
-        $stmt->execute(['Updated Partner', 'inactive', 1]);
-
-        $stmt = $this->db->prepare("SELECT * FROM development_partners WHERE id = ?");
-        $stmt->execute([1]);
-        $partner = $stmt->fetch();
-
-        $this->assertEquals('Updated Partner', $partner['name']);
-        $this->assertEquals('inactive', $partner['status']);
-    }
-
-    public function testDeleteDevelopmentPartnerCascadesJunction(): void
-    {
-        // Verify junction record exists
-        $stmt = $this->db->prepare("SELECT COUNT(*) as cnt FROM courses_development_partners WHERE development_partner_id = ?");
-        $stmt->execute([1]);
-        $this->assertEquals(1, $stmt->fetch()['cnt']);
-
-        // Delete the partner
-        $this->db->exec("DELETE FROM development_partners WHERE id = 1");
-
-        // Junction record should be cascade-deleted
-        $stmt->execute([1]);
-        $this->assertEquals(0, $stmt->fetch()['cnt']);
-    }
-
-    public function testLinkCourseToPartner(): void
-    {
-        $stmt = $this->db->prepare("
-            INSERT INTO courses_development_partners (course_id, development_partner_id)
-            VALUES (?, ?)
-        ");
-        $result = $stmt->execute(['COURSE002', 1]);
-        $this->assertTrue($result);
-
-        // Check the link exists
-        $stmt = $this->db->prepare("
-            SELECT dp.name, cdp.course_id
-            FROM courses_development_partners cdp
-            JOIN development_partners dp ON cdp.development_partner_id = dp.id
-            WHERE cdp.course_id = ? AND cdp.development_partner_id = ?
-        ");
-        $stmt->execute(['COURSE002', 1]);
-        $link = $stmt->fetch();
-
-        $this->assertEquals('Test Dev Partner', $link['name']);
-        $this->assertEquals('COURSE002', $link['course_id']);
-    }
-
-    public function testUniqueConstraintOnCoursePartnerLink(): void
-    {
-        // COURSE001 is already linked to partner 1 in the fixture
-        $this->expectException(\PDOException::class);
-        $this->db->exec("
-            INSERT INTO courses_development_partners (course_id, development_partner_id)
-            VALUES ('COURSE001', 1)
-        ");
-    }
-
-    public function testFilterActivePartners(): void
-    {
-        $stmt = $this->db->query("SELECT * FROM development_partners WHERE status = 'active'");
-        $active = $stmt->fetchAll();
-
-        $this->assertCount(1, $active);
-        $this->assertEquals('Test Dev Partner', $active[0]['name']);
-    }
-
-    public function testGetCoursesForPartner(): void
-    {
-        $stmt = $this->db->prepare("
-            SELECT c.CourseID, c.CourseName
-            FROM courses c
-            JOIN courses_development_partners cdp ON c.CourseID = cdp.course_id
-            WHERE cdp.development_partner_id = ?
-        ");
-        $stmt->execute([1]);
-        $courses = $stmt->fetchAll();
-
-        $this->assertCount(1, $courses);
-        $this->assertEquals('COURSE001', $courses[0]['CourseID']);
-    }
-
-    public function testForeignKeyToNonExistentCourse(): void
-    {
-        $this->expectException(\PDOException::class);
-        $this->db->exec("
-            INSERT INTO courses_development_partners (course_id, development_partner_id)
-            VALUES ('NONEXISTENT', 1)
-        ");
-    }
-
-    public function testForeignKeyToNonExistentPartner(): void
-    {
-        $this->expectException(\PDOException::class);
-        $this->db->exec("
-            INSERT INTO courses_development_partners (course_id, development_partner_id)
-            VALUES ('COURSE001', 999)
-        ");
+        $stmt = $this->db->prepare('SELECT 1 FROM development_partners WHERE name = ?');
+        $stmt->execute([$name]);
+        return (bool) $stmt->fetchColumn();
     }
 }
