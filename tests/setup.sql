@@ -2134,6 +2134,13 @@ CREATE VIRTUAL TABLE IF NOT EXISTS github_docs_fts USING fts5(
     content
 );
 
+CREATE TABLE IF NOT EXISTS documentation_write_limits (
+    idir TEXT NOT NULL,
+    bucket_hour TEXT NOT NULL,
+    write_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (idir, bucket_hour)
+);
+
 -- =====================================================
 -- ENROLLMENT / COHORT / SCORM TABLES
 -- Adapted from KeplerLMS for learning delivery tracking.

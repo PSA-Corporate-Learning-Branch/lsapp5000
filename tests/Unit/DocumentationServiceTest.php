@@ -1,0 +1,397 @@
+<?php
+
+namespace App\Tests\Unit;
+
+use App\Tests\TestCase;
+
+class DocumentationServiceTest extends TestCase
+{
+    /** @var array<int, array{method:string,url:string,headers:array,body:?string}> */
+    private array $capturedRequests = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (!defined('APP_ENCRYPTION_KEY')) {
+            define('APP_ENCRYPTION_KEY', base64_encode(str_repeat('k', SODIUM_CRYPTO_SECRETBOX_KEYBYTES)));
+        }
+
+        require_once __DIR__ . '/../../includes/config.php';
+        require_once __DIR__ . '/../../includes/app_settings.php';
+        require_once __DIR__ . '/../../includes/github_client.php';
+        require_once __DIR__ . '/../../includes/documentation_service.php';
+
+        $GLOBALS['db'] = $this->db;
+
+        setAppSetting('github_api_token_encrypted', 'fake-test-token');
+        setAppSetting('github_org', 'PSA-Corporate-Learning-Branch');
+        setAppSetting('documentation_write_mode', 'direct-to-main');
+        setAppSetting('documentation_write_repo', 'lsapp-docs-test');
+        setAppSetting('documentation_write_rate_limit_per_hour', '30');
+
+        $this->capturedRequests = [];
+        $GLOBALS['__github_http_hook'] = null;
+    }
+
+    protected function tearDown(): void
+    {
+        $GLOBALS['__github_http_hook'] = null;
+        parent::tearDown();
+    }
+
+    /**
+     * @param array<int, array{status:int,body:array|string|null,curl_errno?:int}> $responses
+     */
+    private function installHook(array $responses): void
+    {
+        $i = 0;
+        $captured = &$this->capturedRequests;
+        $GLOBALS['__github_http_hook'] = function (string $method, string $url, array $headers, ?string $body) use (&$i, $responses, &$captured): array {
+            $captured[] = ['method' => $method, 'url' => $url, 'body' => $body];
+            $resp = $responses[$i] ?? end($responses);
+            $i++;
+            $val = $resp['body'];
+            if (is_array($val)) {
+                $val = json_encode($val);
+            }
+            return [
+                'status' => (int)$resp['status'],
+                'body' => $val ?? '',
+                'curl_errno' => (int)($resp['curl_errno'] ?? 0),
+            ];
+        };
+    }
+
+    private function adminUser(): array
+    {
+        return ['idir' => 'IDIR\\TEST001', 'displayName' => 'Test Admin', 'role_level' => 1];
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Path validation                                                     */
+    /* ------------------------------------------------------------------ */
+
+    public function testValidPathAccepted(): void
+    {
+        $r = validateDocumentationPath('docs/guides/leave-calendar.md');
+        $this->assertTrue($r['ok']);
+    }
+
+    public function testEmptyPathRejected(): void
+    {
+        $this->assertFalse(validateDocumentationPath('')['ok']);
+    }
+
+    public function testPathMustStartWithDocs(): void
+    {
+        $this->assertFalse(validateDocumentationPath('other/foo.md')['ok']);
+    }
+
+    public function testPathMustEndWithMd(): void
+    {
+        $this->assertFalse(validateDocumentationPath('docs/foo.txt')['ok']);
+    }
+
+    public function testPathRejectsDotDot(): void
+    {
+        $this->assertFalse(validateDocumentationPath('docs/../etc/passwd.md')['ok']);
+    }
+
+    public function testPathRejectsDoubleSlash(): void
+    {
+        $this->assertFalse(validateDocumentationPath('docs//foo.md')['ok']);
+    }
+
+    public function testPathRejectsLeadingSlash(): void
+    {
+        $this->assertFalse(validateDocumentationPath('/docs/foo.md')['ok']);
+    }
+
+    public function testPathRejectsBackslash(): void
+    {
+        $this->assertFalse(validateDocumentationPath('docs\\foo.md')['ok']);
+    }
+
+    public function testPathRejectsNullByte(): void
+    {
+        $this->assertFalse(validateDocumentationPath("docs/foo\0.md")['ok']);
+    }
+
+    public function testPathRejectsSpaces(): void
+    {
+        $this->assertFalse(validateDocumentationPath('docs/has space.md')['ok']);
+    }
+
+    public function testPathRejectsTooLong(): void
+    {
+        $longSegment = str_repeat('a', 250);
+        $this->assertFalse(validateDocumentationPath('docs/' . $longSegment . '.md')['ok']);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Commit message                                                      */
+    /* ------------------------------------------------------------------ */
+
+    public function testCommitMessageFormatForUpdate(): void
+    {
+        $msg = composeDocumentationCommitMessage('update', 'docs/foo.md', [
+            'idir' => 'IDIR\\AHAGGETT', 'displayName' => 'Allan Haggett',
+        ]);
+        $this->assertSame(
+            "docs: update docs/foo.md\n\nEdited by Allan Haggett (IDIR\\AHAGGETT) via LSApp Documentation",
+            $msg
+        );
+    }
+
+    public function testCommitMessageFormatForCreate(): void
+    {
+        $msg = composeDocumentationCommitMessage('create', 'docs/new.md', [
+            'idir' => 'IDIR\\X', 'displayName' => 'Pat',
+        ]);
+        $this->assertStringStartsWith("docs: create docs/new.md\n\nCreated by Pat", $msg);
+    }
+
+    public function testCommitMessageFormatForDelete(): void
+    {
+        $msg = composeDocumentationCommitMessage('delete', 'docs/old.md', [
+            'idir' => 'IDIR\\X', 'displayName' => 'Pat',
+        ]);
+        $this->assertStringStartsWith("docs: delete docs/old.md\n\nDeleted by Pat", $msg);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Rate limit                                                          */
+    /* ------------------------------------------------------------------ */
+
+    public function testRateLimitOkWhenNoRow(): void
+    {
+        $r = checkDocumentationRateLimit($this->db, 'IDIR\\NEW');
+        $this->assertTrue($r['ok']);
+        $this->assertSame(0, $r['used']);
+    }
+
+    public function testIncrementRateLimitUpserts(): void
+    {
+        incrementDocumentationRateLimit($this->db, 'IDIR\\X');
+        incrementDocumentationRateLimit($this->db, 'IDIR\\X');
+        $r = checkDocumentationRateLimit($this->db, 'IDIR\\X');
+        $this->assertSame(2, $r['used']);
+    }
+
+    public function testRateLimitBlocksAtCeiling(): void
+    {
+        setAppSetting('documentation_write_rate_limit_per_hour', '3');
+        $idir = 'IDIR\\Y';
+        incrementDocumentationRateLimit($this->db, $idir);
+        incrementDocumentationRateLimit($this->db, $idir);
+        $this->assertTrue(checkDocumentationRateLimit($this->db, $idir)['ok']);
+        incrementDocumentationRateLimit($this->db, $idir);
+        $this->assertFalse(checkDocumentationRateLimit($this->db, $idir)['ok']);
+    }
+
+    public function testRateLimitPrunesOldBuckets(): void
+    {
+        $oldHour = gmdate('Y-m-d H', time() - 10 * 86400);
+        $this->db->prepare(
+            "INSERT INTO documentation_write_limits (idir, bucket_hour, write_count) VALUES (?, ?, 5)"
+        )->execute(['IDIR\\OLD', $oldHour]);
+
+        incrementDocumentationRateLimit($this->db, 'IDIR\\OTHER');
+
+        $remaining = $this->db->query(
+            "SELECT COUNT(*) FROM documentation_write_limits WHERE idir = 'IDIR\\OLD'"
+        )->fetchColumn();
+        $this->assertSame(0, (int)$remaining);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Save / create / delete                                              */
+    /* ------------------------------------------------------------------ */
+
+    public function testSaveShortCircuitsWhenDisabled(): void
+    {
+        setAppSetting('documentation_write_mode', 'disabled');
+        $r = saveDocumentationPage($this->db, 'docs/foo.md', 'body', 'sha', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('disabled', $r['error']);
+    }
+
+    public function testSaveShortCircuitsForNonAdmin(): void
+    {
+        $user = ['idir' => 'IDIR\\X', 'displayName' => 'X', 'role_level' => 0];
+        $r = saveDocumentationPage($this->db, 'docs/foo.md', 'body', 'sha', $user);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('forbidden', $r['error']);
+    }
+
+    public function testSaveShortCircuitsOnInvalidPath(): void
+    {
+        $r = saveDocumentationPage($this->db, 'other/foo.md', 'body', 'sha', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('invalid_path', $r['error']);
+    }
+
+    public function testSaveShortCircuitsOnRateLimit(): void
+    {
+        setAppSetting('documentation_write_rate_limit_per_hour', '1');
+        incrementDocumentationRateLimit($this->db, 'IDIR\\TEST001');
+
+        $r = saveDocumentationPage($this->db, 'docs/foo.md', 'body', 'sha', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('rate_limited', $r['error']);
+    }
+
+    public function testSaveHappyPathRefreshesRow(): void
+    {
+        // Pre-seed an existing github_docs row
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+             VALUES ('docs/foo.md', 'foo.md', 'docs', 'Foo', 'old body', 'oldsha', 8)"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 200, 'body' => [
+                'content' => ['sha' => 'newsha', 'html_url' => 'https://github.com/x/y/blob/main/docs/foo.md'],
+                'commit' => ['sha' => 'cc', 'html_url' => ''],
+            ]],
+        ]);
+
+        $r = saveDocumentationPage($this->db, 'docs/foo.md', "# Foo\n\nNew body.", 'oldsha', $this->adminUser());
+
+        $this->assertTrue($r['ok']);
+        $this->assertSame('newsha', $r['sha']);
+
+        $row = $this->db->query("SELECT content, sha FROM github_docs WHERE path = 'docs/foo.md'")->fetch();
+        $this->assertSame("# Foo\n\nNew body.", $row['content']);
+        $this->assertSame('newsha', $row['sha']);
+
+        $usage = checkDocumentationRateLimit($this->db, 'IDIR\\TEST001');
+        $this->assertSame(1, $usage['used']);
+    }
+
+    public function testSaveDoesNotRefreshRowOnFailure(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+             VALUES ('docs/foo.md', 'foo.md', 'docs', 'Foo', 'old body', 'oldsha', 8)"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 422, 'body' => ['message' => 'Invalid request']],
+        ]);
+
+        $r = saveDocumentationPage($this->db, 'docs/foo.md', 'new body', 'oldsha', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('validation', $r['error']);
+
+        $row = $this->db->query("SELECT content, sha FROM github_docs WHERE path = 'docs/foo.md'")->fetch();
+        $this->assertSame('old body', $row['content']);
+        $this->assertSame('oldsha', $row['sha']);
+
+        $usage = checkDocumentationRateLimit($this->db, 'IDIR\\TEST001');
+        $this->assertSame(0, $usage['used']);
+    }
+
+    public function testSaveReturnsConflictEnvelopeWithUpstream(): void
+    {
+        $this->installHook([
+            ['status' => 409, 'body' => ['message' => 'is at abc but expected def']],
+            ['status' => 200, 'body' => [
+                'content' => base64_encode("# Updated upstream\n"),
+                'sha' => 'realfreshsha',
+                'size' => 20,
+            ]],
+        ]);
+
+        $r = saveDocumentationPage($this->db, 'docs/foo.md', 'my changes', 'staleSha', $this->adminUser());
+
+        $this->assertFalse($r['ok']);
+        $this->assertSame('conflict', $r['error']);
+        $this->assertSame("# Updated upstream\n", $r['upstream']['content']);
+        $this->assertSame('realfreshsha', $r['upstream']['sha']);
+        $this->assertSame('my changes', $r['attempted']['content']);
+        $this->assertSame('staleSha', $r['attempted']['sha']);
+    }
+
+    public function testCreateRejectsExistingPath(): void
+    {
+        $this->installHook([
+            // Pre-existence check returns 200 → already exists
+            ['status' => 200, 'body' => [
+                'content' => base64_encode('existing'),
+                'sha' => 's',
+                'size' => 8,
+            ]],
+        ]);
+
+        $r = createDocumentationPage($this->db, 'docs/already.md', 'body', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('already_exists', $r['error']);
+    }
+
+    public function testCreateInsertsRowOnSuccess(): void
+    {
+        $this->installHook([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 'createdsha', 'html_url' => ''],
+                'commit' => ['sha' => 'cc', 'html_url' => ''],
+            ]],
+        ]);
+
+        $r = createDocumentationPage($this->db, 'docs/new-page.md', "# New\n", $this->adminUser());
+
+        $this->assertTrue($r['ok']);
+        $row = $this->db->query("SELECT path, title, sha FROM github_docs WHERE path = 'docs/new-page.md'")->fetch();
+        $this->assertSame('docs/new-page.md', $row['path']);
+        $this->assertSame('New', $row['title']);
+        $this->assertSame('createdsha', $row['sha']);
+    }
+
+    public function testDeleteRequiresSha(): void
+    {
+        $r = deleteDocumentationPage($this->db, 'docs/foo.md', '', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('invalid_argument', $r['error']);
+    }
+
+    public function testDeleteRemovesRowOnSuccess(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+             VALUES ('docs/gone.md', 'gone.md', 'docs', 'Gone', 'body', 'sh', 4)"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['commit' => ['sha' => 'dc', 'html_url' => '']]],
+        ]);
+
+        $r = deleteDocumentationPage($this->db, 'docs/gone.md', 'sh', $this->adminUser());
+
+        $this->assertTrue($r['ok']);
+        $count = $this->db->query("SELECT COUNT(*) FROM github_docs WHERE path = 'docs/gone.md'")->fetchColumn();
+        $this->assertSame(0, (int)$count);
+    }
+
+    public function testCommitMessageIncludedInRequestBody(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+             VALUES ('docs/foo.md', 'foo.md', 'docs', 'Foo', 'old', 'oldsha', 3)"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 200, 'body' => [
+                'content' => ['sha' => 'ns', 'html_url' => ''],
+                'commit' => ['sha' => 'cs', 'html_url' => ''],
+            ]],
+        ]);
+
+        saveDocumentationPage($this->db, 'docs/foo.md', 'new', 'oldsha', $this->adminUser());
+
+        $sentBody = json_decode($this->capturedRequests[0]['body'], true);
+        $this->assertStringContainsString('Edited by Test Admin (IDIR\\TEST001) via LSApp Documentation', $sentBody['message']);
+        $this->assertSame('main', $sentBody['branch']);
+    }
+}

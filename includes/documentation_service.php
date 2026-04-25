@@ -1,0 +1,399 @@
+<?php
+
+/**
+ * Documentation mini-CMS service (Phase 1).
+ *
+ * Orchestrates writes from the documentation sub-app to the configured
+ * GitHub repository. Wraps `includes/github_client.php` write primitives
+ * with path validation, rate limiting, and inline `github_docs` row
+ * refreshes so the local view reflects upstream immediately.
+ *
+ * No HTTP / HTML output — service functions return result arrays.
+ */
+
+require_once __DIR__ . '/github_client.php';
+require_once __DIR__ . '/app_settings.php';
+
+const DOC_WRITE_REPO_OWNER = 'PSA-Corporate-Learning-Branch';
+const DOC_WRITE_BRANCH = 'main';
+const DOC_WRITE_COMMIT_SUFFIX = 'via LSApp Documentation';
+const DOC_WRITE_MAX_PATH_LENGTH = 200;
+const DOC_WRITE_RATE_LIMIT_PRUNE_DAYS = 7;
+
+/* -------------------------------------------------------------------- */
+/* Configuration                                                        */
+/* -------------------------------------------------------------------- */
+
+function isDocumentationWriteEnabled(): bool
+{
+    $mode = getAppSetting('documentation_write_mode') ?: 'disabled';
+    return $mode === 'direct-to-main';
+}
+
+function getDocumentationWriteRepo(): string
+{
+    return getAppSetting('documentation_write_repo') ?: 'lsapp5000';
+}
+
+function getDocumentationWriteRateLimit(): int
+{
+    $limit = (int)(getAppSetting('documentation_write_rate_limit_per_hour') ?: 30);
+    return $limit > 0 ? $limit : 30;
+}
+
+/* -------------------------------------------------------------------- */
+/* Path validation                                                      */
+/* -------------------------------------------------------------------- */
+
+/**
+ * @return array ['ok' => bool, 'error' => string|null]
+ */
+function validateDocumentationPath(string $path): array
+{
+    if ($path === '') {
+        return ['ok' => false, 'error' => 'Path is required.'];
+    }
+    if (strlen($path) > DOC_WRITE_MAX_PATH_LENGTH) {
+        return ['ok' => false, 'error' => 'Path exceeds ' . DOC_WRITE_MAX_PATH_LENGTH . ' characters.'];
+    }
+    if (str_contains($path, "\0")) {
+        return ['ok' => false, 'error' => 'Path contains null byte.'];
+    }
+    if (str_contains($path, '\\')) {
+        return ['ok' => false, 'error' => 'Path must use forward slashes.'];
+    }
+    if (str_starts_with($path, '/')) {
+        return ['ok' => false, 'error' => 'Path must not start with /.'];
+    }
+    if (!str_starts_with($path, 'docs/')) {
+        return ['ok' => false, 'error' => 'Path must start with docs/.'];
+    }
+    if (str_contains($path, '//')) {
+        return ['ok' => false, 'error' => 'Path must not contain //.'];
+    }
+    if (!preg_match('/\.md$/i', $path)) {
+        return ['ok' => false, 'error' => 'Path must end with .md.'];
+    }
+
+    foreach (explode('/', $path) as $segment) {
+        if ($segment === '.' || $segment === '..') {
+            return ['ok' => false, 'error' => 'Path must not contain . or .. segments.'];
+        }
+        if (!preg_match('/^[A-Za-z0-9._-]+$/', $segment)) {
+            return ['ok' => false, 'error' => 'Path segments may only contain letters, numbers, ".", "_", and "-".'];
+        }
+    }
+
+    return ['ok' => true, 'error' => null];
+}
+
+/* -------------------------------------------------------------------- */
+/* Commit message                                                       */
+/* -------------------------------------------------------------------- */
+
+/**
+ * Compose a commit message of the form:
+ *   docs: <action> <path>
+ *
+ *   <action-past> by <Display Name> (<IDIR>) via LSApp Documentation
+ *
+ * @param string $action 'update' | 'create' | 'delete' | 'rename'
+ * @param array  $user   ['idir' => string, 'displayName' => string]
+ */
+function composeDocumentationCommitMessage(string $action, string $path, array $user): string
+{
+    $past = match ($action) {
+        'create' => 'Created',
+        'update' => 'Edited',
+        'delete' => 'Deleted',
+        'rename' => 'Renamed',
+        default => 'Modified',
+    };
+
+    $idir = $user['idir'] ?? 'unknown';
+    $name = $user['displayName'] ?? $idir;
+
+    return sprintf(
+        "docs: %s %s\n\n%s by %s (%s) %s",
+        $action,
+        $path,
+        $past,
+        $name,
+        $idir,
+        DOC_WRITE_COMMIT_SUFFIX
+    );
+}
+
+/* -------------------------------------------------------------------- */
+/* Rate limit                                                           */
+/* -------------------------------------------------------------------- */
+
+function documentationCurrentBucketHour(): string
+{
+    return gmdate('Y-m-d H');
+}
+
+/**
+ * @return array ['ok' => bool, 'limit' => int, 'used' => int, 'remaining' => int]
+ */
+function checkDocumentationRateLimit(PDO $db, string $idir): array
+{
+    $limit = getDocumentationWriteRateLimit();
+    $stmt = $db->prepare(
+        "SELECT write_count FROM documentation_write_limits
+         WHERE idir = :idir AND bucket_hour = :hour"
+    );
+    $stmt->execute([':idir' => $idir, ':hour' => documentationCurrentBucketHour()]);
+    $used = (int)($stmt->fetchColumn() ?: 0);
+
+    return [
+        'ok' => $used < $limit,
+        'limit' => $limit,
+        'used' => $used,
+        'remaining' => max(0, $limit - $used),
+    ];
+}
+
+function incrementDocumentationRateLimit(PDO $db, string $idir): void
+{
+    pruneDocumentationRateLimits($db);
+
+    $stmt = $db->prepare(
+        "INSERT INTO documentation_write_limits (idir, bucket_hour, write_count)
+         VALUES (:idir, :hour, 1)
+         ON CONFLICT(idir, bucket_hour)
+         DO UPDATE SET write_count = write_count + 1"
+    );
+    $stmt->execute([':idir' => $idir, ':hour' => documentationCurrentBucketHour()]);
+}
+
+function pruneDocumentationRateLimits(PDO $db): void
+{
+    $cutoff = gmdate('Y-m-d H', time() - DOC_WRITE_RATE_LIMIT_PRUNE_DAYS * 86400);
+    $stmt = $db->prepare("DELETE FROM documentation_write_limits WHERE bucket_hour < :cutoff");
+    $stmt->execute([':cutoff' => $cutoff]);
+}
+
+/* -------------------------------------------------------------------- */
+/* Local row refresh                                                    */
+/* -------------------------------------------------------------------- */
+
+/**
+ * Update the `github_docs` row to reflect a successful write. The existing
+ * audit trigger on `github_docs` fires automatically. If no row exists yet
+ * (a freshly-created page that the cron sync has not seen), insert one.
+ */
+function refreshDocumentationRow(PDO $db, string $path, string $content, string $sha): void
+{
+    $segments = explode('/', $path);
+    $filename = array_pop($segments);
+    $directory = implode('/', $segments);
+    $title = extractDocumentationTitle($content, $filename);
+    $size = strlen($content);
+    $now = date('Y-m-d H:i:s');
+
+    $stmt = $db->prepare(
+        "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+         VALUES (:path, :name, :dir, :title, :content, :sha, :size, :now)
+         ON CONFLICT(path) DO UPDATE SET
+            name = excluded.name,
+            directory = excluded.directory,
+            title = excluded.title,
+            content = excluded.content,
+            sha = excluded.sha,
+            size = excluded.size,
+            synced_at = excluded.synced_at"
+    );
+    $stmt->execute([
+        ':path' => $path,
+        ':name' => $filename,
+        ':dir' => $directory,
+        ':title' => $title,
+        ':content' => $content,
+        ':sha' => $sha,
+        ':size' => $size,
+        ':now' => $now,
+    ]);
+}
+
+function removeDocumentationRow(PDO $db, string $path): void
+{
+    $stmt = $db->prepare("DELETE FROM github_docs WHERE path = :path");
+    $stmt->execute([':path' => $path]);
+}
+
+function extractDocumentationTitle(string $content, string $fallback): string
+{
+    if (preg_match('/^\s*#\s+(.+?)\s*$/m', $content, $m)) {
+        return trim($m[1]);
+    }
+    return $fallback;
+}
+
+/* -------------------------------------------------------------------- */
+/* Save / create / delete                                               */
+/* -------------------------------------------------------------------- */
+
+/**
+ * Update an existing documentation page. Caller must supply the SHA from a
+ * prior `githubGetFileFresh` call so we can detect upstream conflicts.
+ *
+ * @return array Success: ['ok' => true, 'sha' => string, 'commit_sha' => string, 'html_url' => string]
+ *               Failure: ['ok' => false, 'error' => string, ...]
+ *               Conflict: ['ok' => false, 'error' => 'conflict',
+ *                          'upstream' => ['content' => string, 'sha' => string],
+ *                          'attempted' => ['content' => string, 'sha' => string]]
+ */
+function saveDocumentationPage(
+    PDO $db,
+    string $path,
+    string $content,
+    string $expectedSha,
+    array $user
+): array {
+    $pre = preflightDocumentationWrite($db, $path, $user);
+    if (!$pre['ok']) {
+        return $pre;
+    }
+
+    if ($expectedSha === '') {
+        return ['ok' => false, 'error' => 'invalid_argument', 'message' => 'expectedSha is required for updates.'];
+    }
+
+    $repo = getDocumentationWriteRepo();
+    $message = composeDocumentationCommitMessage('update', $path, $user);
+
+    $result = githubWriteFile(DOC_WRITE_REPO_OWNER, $repo, $path, $content, $message, $expectedSha, DOC_WRITE_BRANCH);
+
+    if (!$result['ok'] && ($result['error'] ?? '') === 'conflict') {
+        $fresh = githubGetFileFresh(DOC_WRITE_REPO_OWNER, $repo, $path, DOC_WRITE_BRANCH);
+        return [
+            'ok' => false,
+            'error' => 'conflict',
+            'message' => 'The page changed upstream after you started editing.',
+            'upstream' => $fresh['ok'] ? [
+                'content' => $fresh['data']['content'],
+                'sha' => $fresh['data']['sha'],
+            ] : null,
+            'attempted' => ['content' => $content, 'sha' => $expectedSha],
+        ];
+    }
+
+    if (!$result['ok']) {
+        return $result;
+    }
+
+    refreshDocumentationRow($db, $path, $content, (string)$result['data']['sha']);
+    incrementDocumentationRateLimit($db, $user['idir']);
+
+    return [
+        'ok' => true,
+        'sha' => (string)$result['data']['sha'],
+        'commit_sha' => (string)$result['data']['commit_sha'],
+        'html_url' => (string)$result['data']['html_url'],
+    ];
+}
+
+function createDocumentationPage(PDO $db, string $path, string $content, array $user): array
+{
+    $pre = preflightDocumentationWrite($db, $path, $user);
+    if (!$pre['ok']) {
+        return $pre;
+    }
+
+    $repo = getDocumentationWriteRepo();
+
+    $existing = githubGetFileFresh(DOC_WRITE_REPO_OWNER, $repo, $path, DOC_WRITE_BRANCH);
+    if ($existing['ok']) {
+        return ['ok' => false, 'error' => 'already_exists', 'message' => 'A page already exists at that path.'];
+    }
+    if (!$existing['ok'] && ($existing['error'] ?? '') !== 'not_found') {
+        return $existing;
+    }
+
+    $message = composeDocumentationCommitMessage('create', $path, $user);
+    $result = githubWriteFile(DOC_WRITE_REPO_OWNER, $repo, $path, $content, $message, null, DOC_WRITE_BRANCH);
+
+    if (!$result['ok']) {
+        return $result;
+    }
+
+    refreshDocumentationRow($db, $path, $content, (string)$result['data']['sha']);
+    incrementDocumentationRateLimit($db, $user['idir']);
+
+    return [
+        'ok' => true,
+        'sha' => (string)$result['data']['sha'],
+        'commit_sha' => (string)$result['data']['commit_sha'],
+        'html_url' => (string)$result['data']['html_url'],
+    ];
+}
+
+function deleteDocumentationPage(PDO $db, string $path, string $expectedSha, array $user): array
+{
+    $pre = preflightDocumentationWrite($db, $path, $user);
+    if (!$pre['ok']) {
+        return $pre;
+    }
+
+    if ($expectedSha === '') {
+        return ['ok' => false, 'error' => 'invalid_argument', 'message' => 'expectedSha is required for deletes.'];
+    }
+
+    $repo = getDocumentationWriteRepo();
+    $message = composeDocumentationCommitMessage('delete', $path, $user);
+
+    $result = githubDeleteFile(DOC_WRITE_REPO_OWNER, $repo, $path, $message, $expectedSha, DOC_WRITE_BRANCH);
+
+    if (!$result['ok']) {
+        return $result;
+    }
+
+    removeDocumentationRow($db, $path);
+    incrementDocumentationRateLimit($db, $user['idir']);
+
+    return [
+        'ok' => true,
+        'commit_sha' => (string)$result['data']['commit_sha'],
+    ];
+}
+
+/**
+ * Shared up-front checks: write enabled, role, path valid, rate limit.
+ *
+ * @return array ['ok' => bool, 'error' => string|null, 'message' => string|null]
+ */
+function preflightDocumentationWrite(PDO $db, string $path, array $user): array
+{
+    if (!isDocumentationWriteEnabled()) {
+        return ['ok' => false, 'error' => 'disabled', 'message' => 'Documentation writes are disabled in settings.'];
+    }
+
+    $roleLevel = (int)($user['role_level'] ?? -1);
+    if ($roleLevel < 1) {
+        return ['ok' => false, 'error' => 'forbidden', 'message' => 'Documentation writes require admin privileges.'];
+    }
+
+    $idir = trim((string)($user['idir'] ?? ''));
+    if ($idir === '') {
+        return ['ok' => false, 'error' => 'invalid_argument', 'message' => 'User IDIR is required.'];
+    }
+
+    $pathValidation = validateDocumentationPath($path);
+    if (!$pathValidation['ok']) {
+        return ['ok' => false, 'error' => 'invalid_path', 'message' => $pathValidation['error']];
+    }
+
+    $limit = checkDocumentationRateLimit($db, $idir);
+    if (!$limit['ok']) {
+        return [
+            'ok' => false,
+            'error' => 'rate_limited',
+            'message' => 'Hourly documentation write limit reached (' . $limit['limit'] . '/hour).',
+            'limit' => $limit['limit'],
+            'used' => $limit['used'],
+        ];
+    }
+
+    return ['ok' => true, 'error' => null, 'message' => null];
+}
