@@ -139,7 +139,7 @@ class DocumentationServiceTest extends TestCase
             'idir' => 'IDIR\\AHAGGETT', 'displayName' => 'Allan Haggett',
         ]);
         $this->assertSame(
-            "docs: update docs/foo.md\n\nEdited by Allan Haggett (IDIR\\AHAGGETT) via LSApp Documentation",
+            "docs: update docs/foo.md [skip ci]\n\nEdited by Allan Haggett (IDIR\\AHAGGETT) via LSApp Documentation",
             $msg
         );
     }
@@ -149,7 +149,7 @@ class DocumentationServiceTest extends TestCase
         $msg = composeDocumentationCommitMessage('create', 'docs/new.md', [
             'idir' => 'IDIR\\X', 'displayName' => 'Pat',
         ]);
-        $this->assertStringStartsWith("docs: create docs/new.md\n\nCreated by Pat", $msg);
+        $this->assertStringStartsWith("docs: create docs/new.md [skip ci]\n\nCreated by Pat", $msg);
     }
 
     public function testCommitMessageFormatForDelete(): void
@@ -157,7 +157,16 @@ class DocumentationServiceTest extends TestCase
         $msg = composeDocumentationCommitMessage('delete', 'docs/old.md', [
             'idir' => 'IDIR\\X', 'displayName' => 'Pat',
         ]);
-        $this->assertStringStartsWith("docs: delete docs/old.md\n\nDeleted by Pat", $msg);
+        $this->assertStringStartsWith("docs: delete docs/old.md [skip ci]\n\nDeleted by Pat", $msg);
+    }
+
+    public function testCommitMessageContainsSkipCiOnFirstLine(): void
+    {
+        $msg = composeDocumentationCommitMessage('update', 'docs/foo.md', [
+            'idir' => 'IDIR\\X', 'displayName' => 'Pat',
+        ]);
+        $firstLine = strtok($msg, "\n");
+        $this->assertStringContainsString('[skip ci]', $firstLine);
     }
 
     /* ------------------------------------------------------------------ */
@@ -372,6 +381,102 @@ class DocumentationServiceTest extends TestCase
         $this->assertTrue($r['ok']);
         $count = $this->db->query("SELECT COUNT(*) FROM github_docs WHERE path = 'docs/gone.md'")->fetchColumn();
         $this->assertSame(0, (int)$count);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Phase 2: getDocumentationRow + loadDocumentationFromGithubAndCache  */
+    /* ------------------------------------------------------------------ */
+
+    public function testGetDocumentationRowReturnsNullForMissingPath(): void
+    {
+        $this->assertNull(getDocumentationRow($this->db, 'docs/nope.md'));
+    }
+
+    public function testGetDocumentationRowReturnsRowWhenPresent(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+             VALUES ('docs/foo.md', 'foo.md', 'docs', 'Foo', 'body', 'sha1', 4)"
+        )->execute();
+
+        $row = getDocumentationRow($this->db, 'docs/foo.md');
+        $this->assertNotNull($row);
+        $this->assertSame('Foo', $row['title']);
+        $this->assertSame('sha1', $row['sha']);
+    }
+
+    public function testLoadFromGithubLeavesRowAloneWhenUpstreamMatches(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/foo.md', 'foo.md', 'docs', 'Foo', 'identical body', 'oldsha', 14, '2026-04-01 00:00:00')"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 200, 'body' => [
+                'content' => base64_encode('identical body'),
+                'sha' => 'oldsha',
+                'size' => 14,
+            ]],
+        ]);
+
+        $r = loadDocumentationFromGithubAndCache($this->db, 'docs/foo.md');
+
+        $this->assertTrue($r['ok']);
+        $this->assertFalse($r['cached_differs']);
+
+        // Row's synced_at should not have moved.
+        $row = getDocumentationRow($this->db, 'docs/foo.md');
+        $this->assertSame('2026-04-01 00:00:00', $row['synced_at']);
+        $this->assertSame('oldsha', $row['sha']);
+    }
+
+    public function testLoadFromGithubRefreshesRowWhenUpstreamDiffers(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/foo.md', 'foo.md', 'docs', 'Foo', 'old body', 'oldsha', 8, '2026-04-01 00:00:00')"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 200, 'body' => [
+                'content' => base64_encode("# Updated\n\nNew body."),
+                'sha' => 'newsha',
+                'size' => 21,
+            ]],
+        ]);
+
+        $r = loadDocumentationFromGithubAndCache($this->db, 'docs/foo.md');
+
+        $this->assertTrue($r['ok']);
+        $this->assertTrue($r['cached_differs']);
+
+        $row = getDocumentationRow($this->db, 'docs/foo.md');
+        $this->assertSame("# Updated\n\nNew body.", $row['content']);
+        $this->assertSame('newsha', $row['sha']);
+        $this->assertSame('Updated', $row['title']);
+    }
+
+    public function testLoadFromGithubReturnsNotFoundWithoutTouchingRow(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+             VALUES ('docs/foo.md', 'foo.md', 'docs', 'Foo', 'body', 'sha1', 4)"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+        ]);
+
+        $r = loadDocumentationFromGithubAndCache($this->db, 'docs/foo.md');
+
+        $this->assertFalse($r['ok']);
+        $this->assertSame('not_found', $r['error']);
+
+        // Row should be untouched.
+        $row = getDocumentationRow($this->db, 'docs/foo.md');
+        $this->assertSame('body', $row['content']);
+        $this->assertSame('sha1', $row['sha']);
     }
 
     public function testCommitMessageIncludedInRequestBody(): void

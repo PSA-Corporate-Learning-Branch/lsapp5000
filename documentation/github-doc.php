@@ -2,12 +2,18 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
+require_once __DIR__ . '/../includes/documentation_service.php';
 
 requireAuth();
 
 $base = APP_BASE_PATH;
 $owner = 'PSA-Corporate-Learning-Branch';
 $repo = 'lsapp5000';
+
+$isAdmin = isAdmin();
+$writesEnabled = isDocumentationWriteEnabled();
+$canEdit = $isAdmin && $writesEnabled;
+$isEditMode = $canEdit && ($_GET['edit'] ?? '') === '1';
 
 function normalizeDocPath(string $path): string
 {
@@ -60,6 +66,18 @@ if (!$doc) {
         <a href="<?= $base ?>/documentation/" class="btn btn-outline-primary">Back to Documentation</a>
     </div>
     <?php
+    include __DIR__ . '/../includes/footer.php';
+    exit;
+}
+
+// Edit-mode branch — render the editor instead of the rendered markdown.
+if ($isEditMode) {
+    $fresh = loadDocumentationFromGithubAndCache($db, $path);
+    $title = $doc['title'];
+    $docDirectory = $doc['directory'];
+    $page_title = 'Editing ' . $title;
+    include __DIR__ . '/../includes/header.php';
+    include __DIR__ . '/edit_form.php';
     include __DIR__ . '/../includes/footer.php';
     exit;
 }
@@ -172,9 +190,21 @@ include __DIR__ . '/../includes/header.php';
                     &middot; Synced <?= htmlspecialchars(date('M j, Y g:ia', strtotime($syncedAt))) ?>
                 <?php endif; ?>
             </span>
-            <a href="<?= htmlspecialchars($githubUrl) ?>" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">
-                <i class="bi bi-github me-1" aria-hidden="true"></i>View on GitHub
-            </a>
+            <div class="d-flex gap-2">
+                <a href="<?= $base ?>/audit/?entity_type=github_docs&amp;q=<?= urlencode($path) ?>"
+                   class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History
+                </a>
+                <?php if ($canEdit) : ?>
+                    <a href="?path=<?= urlencode($path) ?>&amp;edit=1"
+                       class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+                    </a>
+                <?php endif; ?>
+                <a href="<?= htmlspecialchars($githubUrl) ?>" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">
+                    <i class="bi bi-github me-1" aria-hidden="true"></i>View on GitHub
+                </a>
+            </div>
         </div>
         <div class="card-body">
             <div class="markdown-body">

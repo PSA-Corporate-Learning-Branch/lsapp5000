@@ -442,6 +442,7 @@ Each commit independently testable; commit 1 is reversible without reverting 2 (
 - **Write target is `lsapp5000` directly.** No `lsapp-docs-test` step for Phase 2 — every change is a normal commit on `main` and revertable in the GitHub UI in two clicks. The test repo remains useful only for the Phase 1 CLI harness, where junk commits would otherwise clutter `lsapp5000`'s history.
 - **Add a "View history" link** on the viewer card-header, next to "View on GitHub". Links to `/audit/?entity_type=github_docs&entity_id=<urlencoded path>`. ~5 lines; gives users a built-in answer to "who changed this doc, and when?" using the audit rows the new triggers produce.
 - **No "Editing" badge** in the breadcrumb during edit mode. EasyMDE's toolbar is unmistakable on its own — extra visual chrome is not worth the surface area.
+- **Append `[skip ci]` to every doc-edit commit message** (first line). Every doc-edit on `main` would otherwise trigger a full CI run for changes that touch nothing CI cares about. This applies to all four actions (create/update/delete/rename). Implemented in `composeDocumentationCommitMessage()`.
 
 ## Next step
 

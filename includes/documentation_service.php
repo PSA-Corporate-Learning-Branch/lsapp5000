@@ -114,7 +114,7 @@ function composeDocumentationCommitMessage(string $action, string $path, array $
     $name = $user['displayName'] ?? $idir;
 
     return sprintf(
-        "docs: %s %s\n\n%s by %s (%s) %s",
+        "docs: %s %s [skip ci]\n\n%s by %s (%s) %s",
         $action,
         $path,
         $past,
@@ -183,6 +183,51 @@ function pruneDocumentationRateLimits(PDO $db): void
  * audit trigger on `github_docs` fires automatically. If no row exists yet
  * (a freshly-created page that the cron sync has not seen), insert one.
  */
+/**
+ * Read the cached github_docs row for a path.
+ *
+ * @return array|null Row as associative array, or null if not present.
+ */
+function getDocumentationRow(PDO $db, string $path): ?array
+{
+    $stmt = $db->prepare(
+        "SELECT path, name, directory, title, content, sha, size, synced_at
+         FROM github_docs WHERE path = :path"
+    );
+    $stmt->execute([':path' => $path]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+/**
+ * Fetch a doc fresh from GitHub and refresh the local row if upstream
+ * differs from the cached body. Used by the edit-form GET so the editor
+ * is always populated with the latest upstream content and embeds the
+ * fresh SHA in its hidden field.
+ *
+ * @return array Same envelope as `githubGetFileFresh`. On success, adds
+ *               `cached_differs` (bool) — true if we just refreshed the
+ *               local row because upstream had changed.
+ */
+function loadDocumentationFromGithubAndCache(PDO $db, string $path): array
+{
+    $repo = getDocumentationWriteRepo();
+    $fresh = githubGetFileFresh(DOC_WRITE_REPO_OWNER, $repo, $path, DOC_WRITE_BRANCH);
+    if (!$fresh['ok']) {
+        return $fresh;
+    }
+
+    $cached = getDocumentationRow($db, $path);
+    $cachedDiffers = $cached !== null && $cached['content'] !== $fresh['data']['content'];
+
+    if ($cachedDiffers) {
+        refreshDocumentationRow($db, $path, $fresh['data']['content'], $fresh['data']['sha']);
+    }
+
+    $fresh['cached_differs'] = $cachedDiffers;
+    return $fresh;
+}
+
 function refreshDocumentationRow(PDO $db, string $path, string $content, string $sha): void
 {
     $segments = explode('/', $path);
