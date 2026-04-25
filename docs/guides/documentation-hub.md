@@ -1,6 +1,6 @@
 # Documentation Hub
 
-This guide covers the internal documentation browser and editor at `/documentation/`. Testing 123.
+This guide covers the internal documentation browser and editor at `/documentation/`.
 
 ## What It Is For
 
@@ -94,6 +94,48 @@ Every change to a documentation page (whether from the in-app editor or the hour
 You'll land on the audit log filtered to `entity_type = github_docs` and `entity_id = <path>`. You can see every change in chronological order, with the actor's IDIR (or `cli` for sync-driven updates) and the SHA-to-SHA diff in each row.
 
 The History link is visible to all authenticated users — read-only audit, even when editing isn't enabled for the user.
+
+### Creating New Pages (Admins)
+
+From the directory browser at `/documentation/`, admins see a **New page** button next to the page title. Clicking it opens a form with:
+
+- **Folder** — a dropdown of every existing folder under `docs/`, with a **New folder…** option at the bottom for creating a new one. Selecting that reveals a separate text field for the new folder path.
+- **Title** — required. Becomes the first `#` heading of the page if your body doesn't have one.
+- **Filename** — optional. If left blank, it's auto-derived from the title (`Statement on A11Y` → `statement-on-a11y.md`). The `.md` suffix is appended automatically.
+- **Body** — Markdown, EasyMDE-backed. May start with its own `# Heading` — if it does, the title-as-heading is not prepended.
+
+The button passes the currently-browsed folder via `?dir=`, so creating a new page from inside `docs/guides` pre-selects that folder.
+
+**Validation:**
+
+- Path must start with `docs/` and end with `.md`.
+- Path segments may only contain letters, numbers, `.`, `_`, and `-` (no spaces, no slashes other than separators).
+- A fresh GitHub HEAD is checked before committing — if the path already exists, the form re-renders with your input preserved and a clear "A page already exists" flash.
+
+The created page is searchable immediately — no waiting for the sync cron, thanks to the FTS-sync triggers added in this phase.
+
+### Moving or Renaming Pages (Admins)
+
+The edit form has a **Move or rename this page** `<details>` reveal below the save row. Expand it, type a new path (e.g. change folder, change filename, or both), and click Move/rename.
+
+GitHub records this as a **create at the new path + delete at the old path** — two separate commits — and the in-app history mirrors that with two audit rows. The original page is gone from the local mirror immediately; the new path renders the same content on its own viewer URL.
+
+**Caveat:** internal markdown links to the renamed page (`[…](old-name.md)` inside other docs) are **not** auto-updated. You'll need to grep for them and update by hand. There's no in-app link checker yet.
+
+**`partial_rename`:** if GitHub creates the new file but fails to delete the old one (e.g. someone else committed to the old path mid-rename, returning 409), the in-app flash explains what happened. You're left with two pages briefly; visit the old path and delete it manually if needed.
+
+### Deleting Pages (Admins)
+
+The edit form has a **Delete this page** `<details>` reveal below the rename block. Expand it, then click "Yes, delete `<path>`". Two-step intent — opening the reveal, then clicking the destructive button — replaces the JS confirm() popup that this codebase otherwise wouldn't allow.
+
+A successful delete:
+
+- Commits a delete to GitHub `main` immediately.
+- Removes the page from the local mirror.
+- Writes an audit `delete` row.
+- Redirects you back to `/documentation/` with a success flash.
+
+**There is no in-app undo.** The page can be restored via GitHub's UI by reverting the delete commit, but nothing in LSApp can recover it.
 
 ## Operational Dependency
 

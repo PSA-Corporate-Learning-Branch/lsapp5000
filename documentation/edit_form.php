@@ -117,6 +117,29 @@ $bcCumulative = '';
                     </form>
                 </div>
             </details>
+
+            <details class="mt-2">
+                <summary class="text-danger small" style="cursor: pointer;">
+                    <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete this page
+                </summary>
+
+                <div class="alert alert-danger mt-3">
+                    <p class="mb-2 small">
+                        Deleting commits a removal to GitHub <code>main</code> immediately and
+                        removes the page from the local mirror. The page can be restored from
+                        GitHub history via the GitHub UI, but there is no in-app undo.
+                    </p>
+                    <form method="post" action="<?= $base ?>/documentation/delete.php">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="path" value="<?= htmlspecialchars($path) ?>">
+                        <input type="hidden" name="expected_sha" value="<?= htmlspecialchars($upstreamSha) ?>">
+                        <input type="hidden" name="confirmed" value="1">
+                        <button type="submit" class="btn btn-sm btn-danger">
+                            Yes, delete <code><?= htmlspecialchars($path) ?></code>
+                        </button>
+                    </form>
+                </div>
+            </details>
         </div>
     </div>
 </div>
