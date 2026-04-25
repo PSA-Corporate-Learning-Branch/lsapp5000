@@ -87,6 +87,36 @@ $bcCumulative = '';
                        class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
+
+            <hr class="my-4">
+
+            <details>
+                <summary class="text-warning small" style="cursor: pointer;">
+                    <i class="bi bi-arrows-move me-1" aria-hidden="true"></i>Move or rename this page
+                </summary>
+
+                <div class="alert alert-warning mt-3">
+                    <p class="mb-2 small">
+                        Renames or moves the file. GitHub records this as a create at the
+                        new path plus a delete at the old path; the in-app history will
+                        show two audit rows. Internal markdown links to this page will not
+                        be updated automatically.
+                    </p>
+                    <form method="post" action="<?= $base ?>/documentation/rename.php">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="path" value="<?= htmlspecialchars($path) ?>">
+                        <input type="hidden" name="expected_sha" value="<?= htmlspecialchars($upstreamSha) ?>">
+                        <div class="mb-2">
+                            <label for="new_path" class="form-label small mb-1">New path</label>
+                            <input type="text" class="form-control form-control-sm" id="new_path" name="new_path"
+                                   placeholder="docs/folder/new-name.md"
+                                   value="<?= htmlspecialchars($path) ?>">
+                            <div class="form-text">Must start with <code>docs/</code> and end with <code>.md</code>.</div>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-warning">Move/rename</button>
+                    </form>
+                </div>
+            </details>
         </div>
     </div>
 </div>

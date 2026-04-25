@@ -446,6 +446,86 @@ function deleteDocumentationPage(PDO $db, string $path, string $expectedSha, arr
 }
 
 /**
+ * Move or rename a documentation page. GitHub records this as a create at
+ * the new path plus a delete at the old path; the local mirror gets the
+ * same insert+delete pair, so the audit trail mirrors GitHub's two events.
+ *
+ * @return array Success: ['ok'=>true,'sha'=>string,'commit_sha'=>string,'old_path'=>string,'new_path'=>string]
+ *               Failure: structured envelope including 'partial_rename'
+ *               when the new file was created but the old delete failed.
+ */
+function renameDocumentationPage(
+    PDO $db,
+    string $oldPath,
+    string $newPath,
+    string $expectedOldSha,
+    array $user
+): array {
+    // Preflight on the OLD path (write enabled, role, valid path, rate limit).
+    $pre = preflightDocumentationWrite($db, $oldPath, $user);
+    if (!$pre['ok']) {
+        return $pre;
+    }
+
+    if ($oldPath === $newPath) {
+        return ['ok' => false, 'error' => 'invalid_argument', 'message' => 'New path is the same as old path.'];
+    }
+
+    if ($expectedOldSha === '') {
+        return ['ok' => false, 'error' => 'invalid_argument', 'message' => 'expectedSha is required.'];
+    }
+
+    // Validate the new path independently of the old.
+    $newValidation = validateDocumentationPath($newPath);
+    if (!$newValidation['ok']) {
+        return ['ok' => false, 'error' => 'invalid_path', 'message' => $newValidation['error']];
+    }
+
+    $repo = getDocumentationWriteRepo();
+
+    // Collision check on the new path.
+    $existing = githubGetFileFresh(DOC_WRITE_REPO_OWNER, $repo, $newPath, DOC_WRITE_BRANCH);
+    if ($existing['ok']) {
+        return ['ok' => false, 'error' => 'already_exists', 'message' => 'A page already exists at the new path.'];
+    }
+    if (($existing['error'] ?? '') !== 'not_found') {
+        return $existing;
+    }
+
+    $message = composeDocumentationCommitMessage('rename', $oldPath . ' -> ' . $newPath, $user);
+
+    $result = githubRenameFile(
+        DOC_WRITE_REPO_OWNER,
+        $repo,
+        $oldPath,
+        $newPath,
+        $message,
+        $expectedOldSha,
+        DOC_WRITE_BRANCH
+    );
+
+    if (!$result['ok']) {
+        return $result;
+    }
+
+    // Local mirror: insert at new path with the existing content, delete at
+    // old path. The audit + FTS triggers fire for both rows automatically.
+    $oldRow = getDocumentationRow($db, $oldPath);
+    $content = (string)($oldRow['content'] ?? '');
+    refreshDocumentationRow($db, $newPath, $content, (string)$result['data']['sha']);
+    removeDocumentationRow($db, $oldPath);
+    incrementDocumentationRateLimit($db, $user['idir']);
+
+    return [
+        'ok' => true,
+        'sha' => (string)$result['data']['sha'],
+        'commit_sha' => (string)$result['data']['commit_sha'],
+        'old_path' => $oldPath,
+        'new_path' => $newPath,
+    ];
+}
+
+/**
  * Shared up-front checks: write enabled, role, path valid, rate limit.
  *
  * @return array ['ok' => bool, 'error' => string|null, 'message' => string|null]

@@ -532,6 +532,158 @@ class DocumentationServiceTest extends TestCase
         $this->assertSame('sha1', $row['sha']);
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Phase 3: renameDocumentationPage                                    */
+    /* ------------------------------------------------------------------ */
+
+    public function testRenameRejectsSamePath(): void
+    {
+        $r = renameDocumentationPage($this->db, 'docs/foo.md', 'docs/foo.md', 'sha', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('invalid_argument', $r['error']);
+    }
+
+    public function testRenameRejectsEmptySha(): void
+    {
+        $r = renameDocumentationPage($this->db, 'docs/foo.md', 'docs/bar.md', '', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('invalid_argument', $r['error']);
+    }
+
+    public function testRenameRejectsInvalidNewPath(): void
+    {
+        $r = renameDocumentationPage(
+            $this->db,
+            'docs/foo.md',
+            'other/bar.md',
+            'sha1',
+            $this->adminUser()
+        );
+        $this->assertFalse($r['ok']);
+        $this->assertSame('invalid_path', $r['error']);
+    }
+
+    public function testRenameRejectsCollisionOnNewPath(): void
+    {
+        $this->installHook([
+            // Collision check on the new path returns 200 — already exists.
+            ['status' => 200, 'body' => [
+                'content' => base64_encode('existing'),
+                'sha' => 'existsha',
+                'size' => 8,
+            ]],
+        ]);
+
+        $r = renameDocumentationPage(
+            $this->db,
+            'docs/foo.md',
+            'docs/bar.md',
+            'oldsha',
+            $this->adminUser()
+        );
+
+        $this->assertFalse($r['ok']);
+        $this->assertSame('already_exists', $r['error']);
+    }
+
+    public function testRenameHappyPathSwapsRowAndUpdatesRateLimit(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/old.md', 'old.md', 'docs', 'Old', '# Old\n\nBody.', 'oldsha', 12, '2026-04-01 00:00:00')"
+        )->execute();
+
+        $this->installHook([
+            // Collision check: 404 = path is free.
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            // githubRenameFile internals: GET old, PUT new, DELETE old.
+            ['status' => 200, 'body' => [
+                'content' => base64_encode("# Old\n\nBody."),
+                'sha' => 'oldsha',
+                'size' => 12,
+            ]],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 'newsha', 'html_url' => ''],
+                'commit' => ['sha' => 'createcommit', 'html_url' => ''],
+            ]],
+            ['status' => 200, 'body' => [
+                'commit' => ['sha' => 'deletecommit', 'html_url' => ''],
+            ]],
+        ]);
+
+        $r = renameDocumentationPage(
+            $this->db,
+            'docs/old.md',
+            'docs/new.md',
+            'oldsha',
+            $this->adminUser()
+        );
+
+        $this->assertTrue($r['ok']);
+        $this->assertSame('docs/new.md', $r['new_path']);
+
+        // Old row gone, new row present.
+        $oldRow = $this->db->query("SELECT path FROM github_docs WHERE path = 'docs/old.md'")->fetch();
+        $this->assertFalse($oldRow);
+        $newRow = $this->db->query("SELECT path, content, sha FROM github_docs WHERE path = 'docs/new.md'")->fetch();
+        $this->assertNotFalse($newRow);
+        $this->assertSame("# Old\n\nBody.", $newRow['content']);
+        $this->assertSame('newsha', $newRow['sha']);
+
+        // Rate limit incremented exactly once for the rename.
+        $usage = checkDocumentationRateLimit($this->db, 'IDIR\\TEST001');
+        $this->assertSame(1, $usage['used']);
+    }
+
+    public function testRenameSurfacesPartialRename(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+             VALUES ('docs/old.md', 'old.md', 'docs', 'Old', '# Old', 'oldsha', 5)"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            ['status' => 200, 'body' => [
+                'content' => base64_encode("# Old"),
+                'sha' => 'oldsha',
+                'size' => 5,
+            ]],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 'newsha', 'html_url' => ''],
+                'commit' => ['sha' => 'cc', 'html_url' => ''],
+            ]],
+            // DELETE on the old path fails with 409.
+            ['status' => 409, 'body' => ['message' => 'is at X but expected Y']],
+        ]);
+
+        $r = renameDocumentationPage(
+            $this->db,
+            'docs/old.md',
+            'docs/new.md',
+            'oldsha',
+            $this->adminUser()
+        );
+
+        $this->assertFalse($r['ok']);
+        $this->assertSame('partial_rename', $r['error']);
+        $this->assertSame('newsha', $r['new_sha']);
+    }
+
+    public function testRenameShortCircuitsWhenWritesDisabled(): void
+    {
+        setAppSetting('documentation_write_mode', 'disabled');
+        $r = renameDocumentationPage(
+            $this->db,
+            'docs/foo.md',
+            'docs/bar.md',
+            'sha',
+            $this->adminUser()
+        );
+        $this->assertFalse($r['ok']);
+        $this->assertSame('disabled', $r['error']);
+    }
+
     public function testCommitMessageIncludedInRequestBody(): void
     {
         $this->db->prepare(
