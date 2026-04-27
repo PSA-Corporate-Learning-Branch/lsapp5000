@@ -10,6 +10,7 @@ $base = APP_BASE_PATH;
 
 $results = [];
 $resultLimit = 8;
+$resultFetchCap = 500; // fetch up to this many per category so totals/"View all" reflect reality
 
 // Sanitize search for FTS5: strip operators, wrap in quotes
 $ftsSafe = preg_replace('/[+\-*(){}[\]^~<>:;!@#$%&|\\\\\/]/', ' ', $q);
@@ -27,25 +28,25 @@ if (strlen($q) >= 2) {
         LIMIT :lim
     ");
     $stmt->bindValue(':q', $like, PDO::PARAM_STR);
-    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
     $stmt->execute();
     $results['people'] = $stmt->fetchAll();
 
     // --- Courses (FTS5 + fallback) ---
     try {
         $stmt = $db->prepare("
-            SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
+            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, c.Method,
                    p.name AS PartnerName, bm25(courses_fts) AS rank
             FROM courses_fts fts
             JOIN courses c ON c.CourseID = fts.CourseID
             LEFT JOIN partners p ON c.LearningHubPartner = p.id
             WHERE courses_fts MATCH :search
             UNION
-            SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
+            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, c.Method,
                    p.name AS PartnerName, -100 AS rank
             FROM courses c
             LEFT JOIN partners p ON c.LearningHubPartner = p.id
-            WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like)
+            WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like OR c.ItemCode LIKE :exact)
             AND c.CourseID NOT IN (
                 SELECT c2.CourseID FROM courses_fts fts2
                 JOIN courses c2 ON c2.CourseID = fts2.CourseID
@@ -57,23 +58,23 @@ if (strlen($q) >= 2) {
         $stmt->bindValue(':search', $ftsSafe, PDO::PARAM_STR);
         $stmt->bindValue(':exact', $like, PDO::PARAM_STR);
         $stmt->bindValue(':like', $q . '%', PDO::PARAM_STR);
-        $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+        $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
         $stmt->execute();
         $results['courses'] = $stmt->fetchAll();
     } catch (PDOException $e) {
         // FTS query failed — fall back to LIKE only
         $stmt = $db->prepare("
-            SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Method,
+            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, c.Method,
                    p.name AS PartnerName, 0 AS rank
             FROM courses c
             LEFT JOIN partners p ON c.LearningHubPartner = p.id
-            WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like)
+            WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like OR c.ItemCode LIKE :exact)
             ORDER BY c.CourseName
             LIMIT :lim
         ");
         $stmt->bindValue(':exact', $like, PDO::PARAM_STR);
         $stmt->bindValue(':like', $q . '%', PDO::PARAM_STR);
-        $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+        $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
         $stmt->execute();
         $results['courses'] = $stmt->fetchAll();
     }
@@ -87,7 +88,7 @@ if (strlen($q) >= 2) {
         LIMIT :lim
     ");
     $stmt->bindValue(':q', $like, PDO::PARAM_STR);
-    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
     $stmt->execute();
     $results['partners'] = $stmt->fetchAll();
 
@@ -101,7 +102,7 @@ if (strlen($q) >= 2) {
         LIMIT :lim
     ");
     $stmt->bindValue(':q', $like, PDO::PARAM_STR);
-    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
     $stmt->execute();
     $results['partner_contacts'] = $stmt->fetchAll();
 
@@ -117,7 +118,7 @@ if (strlen($q) >= 2) {
         LIMIT :lim
     ");
     $stmt->bindValue(':q', $like, PDO::PARAM_STR);
-    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
     $stmt->execute();
     $results['change_requests'] = $stmt->fetchAll();
 
@@ -130,7 +131,7 @@ if (strlen($q) >= 2) {
         LIMIT :lim
     ");
     $stmt->bindValue(':q', $like, PDO::PARAM_STR);
-    $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+    $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
     $stmt->execute();
     $results['venues'] = $stmt->fetchAll();
 
@@ -148,7 +149,7 @@ if (strlen($q) >= 2) {
             LIMIT :lim
         ");
         $stmt->bindValue(':q', $ftsDocQuery, PDO::PARAM_STR);
-        $stmt->bindValue(':lim', $resultLimit + 1, PDO::PARAM_INT);
+        $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
         $stmt->execute();
         $results['docs'] = $stmt->fetchAll();
     } catch (PDOException $e) {
@@ -159,7 +160,7 @@ if (strlen($q) >= 2) {
 
 $totalResults = 0;
 foreach ($results as $group) {
-    $totalResults += min(count($group), $resultLimit);
+    $totalResults += count($group);
 }
 
 require_once 'includes/header.php';
@@ -183,15 +184,21 @@ require_once 'includes/header.php';
             <?php elseif ($q && $totalResults === 0) : ?>
                 <p class="text-body-secondary">No results found for <strong>&ldquo;<?= htmlspecialchars($q) ?>&rdquo;</strong>.</p>
             <?php elseif ($q) : ?>
-                <p class="text-body-secondary mb-4"><?= $totalResults ?> result<?= $totalResults !== 1 ? 's' : '' ?> for <strong>&ldquo;<?= htmlspecialchars($q) ?>&rdquo;</strong><?= $totalResults > $resultLimit ? ' (showing first ' . $resultLimit . ' per category)' : '' ?></p>
+                <?php
+                $anyGroupTrimmed = false;
+                foreach ($results as $g) {
+                    if (count($g) > $resultLimit) { $anyGroupTrimmed = true; break; }
+                }
+                ?>
+                <p class="text-body-secondary mb-4"><?= $totalResults ?> result<?= $totalResults !== 1 ? 's' : '' ?> for <strong>&ldquo;<?= htmlspecialchars($q) ?>&rdquo;</strong><?= $anyGroupTrimmed ? ' (showing first ' . $resultLimit . ' per category)' : '' ?></p>
 
                 <?php // --- People Results --- ?>
                 <?php if (!empty($results['people'])) : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h6 mb-0"><i class="bi bi-people-fill" aria-hidden="true"></i> People</h2>
+                        <h2 class="h6 mb-0"><i class="bi bi-people-fill" aria-hidden="true"></i> People <span class="text-body-secondary fw-normal">(<?= count($results['people']) ?>)</span></h2>
                         <?php if (count($results['people']) > $resultLimit) : ?>
-                            <a href="<?= $base ?>/people.php?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                            <a href="<?= $base ?>/people.php?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all <?= count($results['people']) ?></a>
                         <?php endif; ?>
                     </div>
                     <div class="list-group list-group-flush">
@@ -221,13 +228,32 @@ require_once 'includes/header.php';
                 <?php endif; ?>
 
                 <?php // --- Course Results --- ?>
-                <?php if (!empty($results['courses'])) : ?>
+                <?php if (!empty($results['courses'])) :
+                    $activeCourseCount = 0;
+                    $inactiveCourseCount = 0;
+                    foreach ($results['courses'] as $row) {
+                        if (($row['Status'] ?? '') === 'Active') {
+                            $activeCourseCount++;
+                        } else {
+                            $inactiveCourseCount++;
+                        }
+                    }
+                    $totalCourseCount = $activeCourseCount + $inactiveCourseCount;
+                    $inactiveStatusQs = 'status%5B%5D=Draft&status%5B%5D=Inactive&status%5B%5D=Request&status%5B%5D=Requested';
+                    ?>
                 <div class="card mb-3">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h6 mb-0"><i class="bi bi-book-fill" aria-hidden="true"></i> Courses</h2>
-                        <?php if (count($results['courses']) > $resultLimit) : ?>
-                            <a href="<?= $base ?>/courses.php?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all</a>
-                        <?php endif; ?>
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h2 class="h6 mb-0"><i class="bi bi-book-fill" aria-hidden="true"></i> Courses
+                            <span class="text-body-secondary fw-normal">(<?= $totalCourseCount ?><?php if ($activeCourseCount && $inactiveCourseCount) : ?> &mdash; <?= $activeCourseCount ?> active, <?= $inactiveCourseCount ?> inactive<?php endif; ?>)</span>
+                        </h2>
+                        <div class="d-flex gap-1">
+                            <?php if ($activeCourseCount > 0) : ?>
+                                <a href="<?= $base ?>/courses.php?search=<?= htmlspecialchars(urlencode($q)) ?>&status%5B%5D=Active" class="btn btn-sm btn-outline-primary">View <?= $activeCourseCount ?> active</a>
+                            <?php endif; ?>
+                            <?php if ($inactiveCourseCount > 0) : ?>
+                                <a href="<?= $base ?>/courses.php?search=<?= htmlspecialchars(urlencode($q)) ?>&<?= $inactiveStatusQs ?>" class="btn btn-sm btn-outline-secondary">View <?= $inactiveCourseCount ?> inactive</a>
+                            <?php endif; ?>
+                        </div>
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['courses'], 0, $resultLimit) as $course) : ?>
@@ -249,9 +275,15 @@ require_once 'includes/header.php';
                                     <?php endif; ?>
                                 </div>
                             </div>
-                            <?php if ($course['PartnerName']) : ?>
-                                <small class="text-body-secondary"><?= htmlspecialchars($course['PartnerName']) ?></small>
-                            <?php endif; ?>
+                            <small class="text-body-secondary">
+                                <?php if ($course['ItemCode']) : ?>
+                                    <code><?= htmlspecialchars($course['ItemCode']) ?></code>
+                                    <?php if ($course['PartnerName']) : ?> &middot; <?php endif; ?>
+                                <?php endif; ?>
+                                <?php if ($course['PartnerName']) : ?>
+                                    <?= htmlspecialchars($course['PartnerName']) ?>
+                                <?php endif; ?>
+                            </small>
                         </a>
                         <?php endforeach; ?>
                     </div>
@@ -262,9 +294,9 @@ require_once 'includes/header.php';
                 <?php if (!empty($results['partners'])) : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h6 mb-0"><i class="bi bi-building" aria-hidden="true"></i> Partners</h2>
+                        <h2 class="h6 mb-0"><i class="bi bi-building" aria-hidden="true"></i> Partners <span class="text-body-secondary fw-normal">(<?= count($results['partners']) ?>)</span></h2>
                         <?php if (count($results['partners']) > $resultLimit) : ?>
-                            <a href="<?= $base ?>/partners/?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                            <a href="<?= $base ?>/partners/?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all <?= count($results['partners']) ?></a>
                         <?php endif; ?>
                     </div>
                     <div class="list-group list-group-flush">
@@ -290,7 +322,7 @@ require_once 'includes/header.php';
                 <?php if (!empty($results['partner_contacts'])) : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h6 mb-0"><i class="bi bi-person-badge-fill" aria-hidden="true"></i> Partner Contacts</h2>
+                        <h2 class="h6 mb-0"><i class="bi bi-person-badge-fill" aria-hidden="true"></i> Partner Contacts <span class="text-body-secondary fw-normal">(<?= count($results['partner_contacts']) ?>)</span></h2>
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['partner_contacts'], 0, $resultLimit) as $contact) : ?>
@@ -318,8 +350,10 @@ require_once 'includes/header.php';
                 <?php if (!empty($results['change_requests'])) : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h6 mb-0"><i class="bi bi-pencil-square" aria-hidden="true"></i> Change Requests</h2>
-                        <a href="<?= $base ?>/course-changes/" class="btn btn-sm btn-outline-primary">View all</a>
+                        <h2 class="h6 mb-0"><i class="bi bi-pencil-square" aria-hidden="true"></i> Change Requests <span class="text-body-secondary fw-normal">(<?= count($results['change_requests']) ?>)</span></h2>
+                        <?php if (count($results['change_requests']) > $resultLimit) : ?>
+                            <a href="<?= $base ?>/course-changes/?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all <?= count($results['change_requests']) ?></a>
+                        <?php endif; ?>
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['change_requests'], 0, $resultLimit) as $cr) : ?>
@@ -348,8 +382,10 @@ require_once 'includes/header.php';
                 <?php if (!empty($results['venues'])) : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h6 mb-0"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Venues</h2>
-                        <a href="<?= $base ?>/venues.php" class="btn btn-sm btn-outline-primary">View all</a>
+                        <h2 class="h6 mb-0"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Venues <span class="text-body-secondary fw-normal">(<?= count($results['venues']) ?>)</span></h2>
+                        <?php if (count($results['venues']) > $resultLimit) : ?>
+                            <a href="<?= $base ?>/venues.php" class="btn btn-sm btn-outline-primary">View all <?= count($results['venues']) ?></a>
+                        <?php endif; ?>
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['venues'], 0, $resultLimit) as $venue) : ?>
@@ -374,8 +410,10 @@ require_once 'includes/header.php';
                 <?php if (!empty($results['docs'])) : ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h2 class="h6 mb-0"><i class="bi bi-file-earmark-text-fill" aria-hidden="true"></i> Documentation</h2>
-                        <a href="<?= $base ?>/documentation/?q=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all</a>
+                        <h2 class="h6 mb-0"><i class="bi bi-file-earmark-text-fill" aria-hidden="true"></i> Documentation <span class="text-body-secondary fw-normal">(<?= count($results['docs']) ?>)</span></h2>
+                        <?php if (count($results['docs']) > $resultLimit) : ?>
+                            <a href="<?= $base ?>/documentation/?q=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all <?= count($results['docs']) ?></a>
+                        <?php endif; ?>
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['docs'], 0, $resultLimit) as $doc) :

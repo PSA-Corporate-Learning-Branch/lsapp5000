@@ -125,7 +125,7 @@ if ($search) {
                                c.HUBInclude, p.name as PartnerName, -100 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
-                        WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start)
+                        WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start OR c.ItemCode LIKE :search_exact)
                         AND c.CourseID NOT IN (
                             SELECT c2.CourseID FROM courses_fts fts2
                             JOIN courses c2 ON c2.CourseID = fts2.CourseID
@@ -145,7 +145,7 @@ if ($search) {
                         FROM courses c
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
                         WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start
-                               OR c.CourseDescription LIKE :search_exact)";
+                               OR c.CourseDescription LIKE :search_exact OR c.ItemCode LIKE :search_exact)";
         $baseParams = [
             ':search_exact' => '%' . $search . '%',
             ':search_start' => $search . '%'

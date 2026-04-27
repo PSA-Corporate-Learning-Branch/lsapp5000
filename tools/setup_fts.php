@@ -28,6 +28,7 @@ try {
             CourseID UNINDEXED,
             CourseName,
             CourseShort,
+            ItemCode,
             CourseDescription,
             CourseAbstract,
             Topics,
@@ -46,8 +47,8 @@ try {
     // Insert trigger
     $insertTrigger = "
         CREATE TRIGGER courses_fts_insert AFTER INSERT ON courses BEGIN
-            INSERT INTO courses_fts(CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
-            VALUES (new.CourseID, new.CourseName, new.CourseShort, new.CourseDescription, new.CourseAbstract, new.Topics, new.Audience, new.Keywords, new.Prerequisites);
+            INSERT INTO courses_fts(CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
+            VALUES (new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Topics, new.Audience, new.Keywords, new.Prerequisites);
         END";
 
     $db->exec($insertTrigger);
@@ -60,6 +61,7 @@ try {
                 CourseID = new.CourseID,
                 CourseName = new.CourseName,
                 CourseShort = new.CourseShort,
+                ItemCode = new.ItemCode,
                 CourseDescription = new.CourseDescription,
                 CourseAbstract = new.CourseAbstract,
                 Topics = new.Topics,
@@ -83,8 +85,8 @@ try {
 
     // Populate FTS table with existing data (all courses, not just active)
     $populateQuery = "
-        INSERT INTO courses_fts(CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
-        SELECT CourseID, CourseName, CourseShort, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites
+        INSERT INTO courses_fts(CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
+        SELECT CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites
         FROM courses";
 
     $stmt = $db->prepare($populateQuery);

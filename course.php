@@ -1126,6 +1126,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if ($course['CourseShort'] && $course['CourseShort'] !== $course['CourseName']) : ?>
                 <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['CourseShort']) ?></p>
             <?php endif; ?>
+            <?php if (!empty($course['ItemCode'])) : ?>
+                <p class="text-body-secondary mb-2 small">
+                    <span class="text-uppercase">Item Code:</span>
+                    <code class="text-body-emphasis"><?= htmlspecialchars($course['ItemCode']) ?></code>
+                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['ItemCode']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                </p>
+            <?php endif; ?>
 
             <!-- Main tabs -->
             <?php if ($isMainTabHtmx) {
@@ -2498,6 +2505,18 @@ document.addEventListener('DOMContentLoaded', function() {
         sidebar.addEventListener('shown.bs.collapse', function() { document.body.style.overflow = 'hidden'; });
         sidebar.addEventListener('hidden.bs.collapse', function() { document.body.style.overflow = ''; });
     }
+});
+</script>
+<script>
+document.querySelectorAll('.copy-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var text = this.getAttribute('data-copy');
+        navigator.clipboard.writeText(text).then(function () {
+            var icon = btn.querySelector('i');
+            icon.className = 'bi bi-check2';
+            setTimeout(function () { icon.className = 'bi bi-clipboard'; }, 1500);
+        });
+    });
 });
 </script>
 
