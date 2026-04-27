@@ -280,6 +280,8 @@ if ($exportFormat === 'csv' || $exportFormat === 'xlsx') {
     $xlsx = new XlsxWriter();
     $sheet = $xlsx->addSheet('Courses');
     $sheet->enableAutoFilter();
+    // Course ID is column 0 — force text so Excel doesn't render 14-digit IDs as scientific notation.
+    $sheet->setTextColumns([0]);
     $sheet->setHeaders($headers);
     foreach ($courses as $c) {
         $sheet->addRow($rowBuilder($c));

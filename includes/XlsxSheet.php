@@ -18,6 +18,9 @@ class XlsxSheet
 
     private bool $autoFilter = false;
 
+    /** @var array<int,true> Column indexes (0-based) that must be written as text, no numeric coercion. */
+    private array $forcedTextCols = [];
+
     public function __construct(string $name, XlsxWriter $writer)
     {
         // Sheet names: max 31 chars, no []:*?/\
@@ -36,6 +39,41 @@ class XlsxSheet
     public function enableAutoFilter(): self
     {
         $this->autoFilter = true;
+        return $this;
+    }
+
+    /**
+     * Force the given 0-based column indexes to be written as text, bypassing numeric coercion.
+     * Use for identifier-like columns (CourseID, ItemCode, ELMCourseID, IDIR) that Excel would
+     * otherwise display in scientific notation.
+     *
+     * @param list<int> $indexes
+     */
+    public function setTextColumns(array $indexes): self
+    {
+        foreach ($indexes as $i) {
+            $this->forcedTextCols[$i] = true;
+        }
+        return $this;
+    }
+
+    /**
+     * Inspect a header row and force any identifier-shaped columns (CourseID, ItemCode,
+     * ELMCourseID, IDIR, ClassID, VenueID, changeid) to text. Match is case-insensitive
+     * and ignores underscores/spaces. Use with dynamic-column exports (saved queries,
+     * newsletter attachments) where the column list isn't known at write time.
+     *
+     * @param list<string> $headers
+     */
+    public function forceIdentifierColumns(array $headers): self
+    {
+        $known = ['courseid', 'itemcode', 'elmcourseid', 'idir', 'classid', 'venueid', 'changeid'];
+        foreach ($headers as $i => $name) {
+            $norm = strtolower(preg_replace('/[\s_]+/', '', (string)$name));
+            if (in_array($norm, $known, true)) {
+                $this->forcedTextCols[$i] = true;
+            }
+        }
         return $this;
     }
 
@@ -65,7 +103,13 @@ class XlsxSheet
     {
         $cells = [];
         foreach ($values as $i => $value) {
-            $cells[] = $this->classifyCell($value);
+            if (isset($this->forcedTextCols[$i])) {
+                $cells[] = ($value === null || $value === '')
+                    ? ['value' => '', 'type' => 'empty']
+                    : ['value' => (string)$value, 'type' => 'string'];
+            } else {
+                $cells[] = $this->classifyCell($value);
+            }
             $this->trackWidth($i, $value);
         }
         $this->rows[] = ['cells' => $cells, 'style' => 0];

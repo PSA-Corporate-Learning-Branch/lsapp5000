@@ -106,7 +106,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $sheet = $xlsx->addSheet('Results');
                     $sheet->enableAutoFilter();
                     if (!empty($rows)) {
-                        $sheet->setHeaders(array_keys($rows[0]));
+                        $headers = array_keys($rows[0]);
+                        $sheet->forceIdentifierColumns($headers);
+                        $sheet->setHeaders($headers);
                         foreach ($rows as $row) {
                             $sheet->addRow(array_values($row));
                         }
