@@ -160,6 +160,6 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
 </footer>
 
 <script>document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el){new bootstrap.Tooltip(el)})</script>
-<script type="text/javascript" src="//app.pageproofer.com/embed/922fd2b2-ff54-51b4-8d89-4a03e5e590ec" async="true"></script>
+<script type="text/javascript" src="https://app.pageproofer.com/embed/922fd2b2-ff54-51b4-8d89-4a03e5e590ec" async="true"></script>
 </body>
 </html>

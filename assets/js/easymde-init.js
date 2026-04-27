@@ -109,3 +109,31 @@ document.addEventListener('DOMContentLoaded', function () { initEasyMDE(); });
 
 // Re-initialize after htmx swaps in new content
 document.addEventListener('htmx:afterSettle', function () { initEasyMDE(); });
+
+// Sync EasyMDE → underlying textarea before the form is serialized.
+// Needed because EasyMDE inside a collapsed <details> can fail to mirror
+// its value back to the textarea, which leaves htmx/native submits empty.
+function syncEasyMDETextareas(form) {
+    if (!form) return;
+    form.querySelectorAll('textarea[data-easymde]').forEach(function (ta) {
+        if (ta._easymde && typeof ta._easymde.codemirror !== 'undefined') {
+            ta.value = ta._easymde.value();
+        }
+    });
+}
+
+document.addEventListener('submit', function (e) {
+    syncEasyMDETextareas(e.target);
+}, true);
+
+document.addEventListener('htmx:configRequest', function (e) {
+    var form = e.detail.elt && e.detail.elt.closest ? e.detail.elt.closest('form') : null;
+    syncEasyMDETextareas(form);
+    if (form) {
+        form.querySelectorAll('textarea[data-easymde]').forEach(function (ta) {
+            if (ta.name) {
+                e.detail.parameters[ta.name] = ta.value;
+            }
+        });
+    }
+});
