@@ -12,22 +12,63 @@
  * - Unauthenticated users can access the new partner request form
  */
 
+function hubResolveLsappIncludesDir(): string
+{
+    $hubLocalConfig = dirname(__DIR__) . '/config.local.php';
+    if (file_exists($hubLocalConfig)) {
+        require_once $hubLocalConfig;
+    }
+
+    if (defined('LSAPP_INCLUDES_DIR')) {
+        return rtrim(LSAPP_INCLUDES_DIR, "/\\");
+    }
+
+    $envIncludes = getenv('LSAPP_INCLUDES_DIR');
+    if ($envIncludes !== false && $envIncludes !== '') {
+        return rtrim($envIncludes, "/\\");
+    }
+
+    $candidates = [];
+
+    // Dev/default: learninghub/ lives inside the main app repo.
+    $candidates[] = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'includes';
+
+    // Production: learninghub/ may live beside the main app directory.
+    $wwwRoot = dirname(dirname(__DIR__));
+    foreach (glob($wwwRoot . DIRECTORY_SEPARATOR . '*' . DIRECTORY_SEPARATOR . 'includes', GLOB_ONLYDIR) ?: [] as $candidate) {
+        $parentDir = basename(dirname($candidate));
+        if ($parentDir === 'learninghub') {
+            continue;
+        }
+        $candidates[] = $candidate;
+    }
+
+    // Prefer sibling directories that look like LSApp deployments.
+    usort($candidates, static function (string $left, string $right): int {
+        $leftBase = strtolower(basename(dirname($left)));
+        $rightBase = strtolower(basename(dirname($right)));
+        $leftScore = str_starts_with($leftBase, 'lsapp') ? 0 : 1;
+        $rightScore = str_starts_with($rightBase, 'lsapp') ? 0 : 1;
+        return $leftScore <=> $rightScore ?: strcmp($left, $right);
+    });
+
+    foreach (array_unique($candidates) as $candidate) {
+        if (is_file($candidate . DIRECTORY_SEPARATOR . 'auth.php')
+            && is_file($candidate . DIRECTORY_SEPARATOR . 'config.php')) {
+            return $candidate;
+        }
+    }
+
+    return dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'includes';
+}
+
 // Resolve the path to the main LSApp includes/ directory.
 // In dev, the sub-app sits inside the main app, so the default works.
 // In production the sub-app may live elsewhere on disk — override via:
 //   - environment variable LSAPP_INCLUDES_DIR, or
 //   - define('LSAPP_INCLUDES_DIR', '...') in learninghub/config.local.php
 if (!defined('LSAPP_INCLUDES_DIR')) {
-    $hubLocalConfig = dirname(__DIR__) . '/config.local.php';
-    if (file_exists($hubLocalConfig)) {
-        require_once $hubLocalConfig;
-    }
-    if (!defined('LSAPP_INCLUDES_DIR')) {
-        $envIncludes = getenv('LSAPP_INCLUDES_DIR');
-        define('LSAPP_INCLUDES_DIR', ($envIncludes !== false && $envIncludes !== '')
-            ? rtrim($envIncludes, "/\\")
-            : dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'includes');
-    }
+    define('LSAPP_INCLUDES_DIR', hubResolveLsappIncludesDir());
 }
 
 // Delegate core auth, sessions, CSRF, and security headers to the main app

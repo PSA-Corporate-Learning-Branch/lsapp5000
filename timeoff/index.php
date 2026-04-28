@@ -63,6 +63,7 @@ if ($sort === 'name-desc') {
 $teamQs = $teamFilter ? '&team=' . urlencode($teamFilter) : '';
 $sortQs = $sort !== 'name-asc' ? '&sort=' . urlencode($sort) : '';
 $filterQs = $teamQs . $sortQs;
+$todayDate = date('Y-m-d');
 
 // ── htmx fragment: return only the calendar panel ───────────────────────
 
@@ -75,6 +76,35 @@ if (!$isHtmx) {
     include __DIR__ . '/../includes/header.php';
 }
 ?>
+
+<style>
+.timeoff-calendar-scroll {
+    max-height: calc(100vh - 16rem);
+    overflow: auto;
+}
+
+.timeoff-calendar-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.timeoff-calendar-table thead th:first-child {
+    z-index: 4;
+}
+
+.timeoff-calendar-table tbody td.position-sticky {
+    z-index: 1;
+}
+
+.timeoff-calendar-table .timeoff-today {
+    box-shadow: inset 2px 0 0 rgba(var(--bs-primary-rgb), 0.65), inset -2px 0 0 rgba(var(--bs-primary-rgb), 0.65);
+}
+
+.timeoff-calendar-table thead .timeoff-today {
+    background-color: rgba(var(--bs-primary-rgb), 0.16) !important;
+}
+</style>
 
 <?php if (!$isHtmx) : ?>
 <div class="container-fluid">
@@ -171,15 +201,15 @@ if (!$isHtmx) {
             <?php else : ?>
             <div class="card bg-body-tertiary-subtle">
                 <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-hover table-sm mb-0 small" style="table-layout: fixed;">
+                    <div class="table-responsive timeoff-calendar-scroll">
+                        <table class="table table-bordered table-hover table-sm mb-0 small timeoff-calendar-table" style="table-layout: fixed;">
                             <colgroup>
                                 <col style="width: 160px; min-width: 160px;">
                                 <?php for ($d = 1; $d <= $daysInMonth; $d++) : ?>
                                 <col style="width: 34px; min-width: 34px;">
                                 <?php endfor; ?>
                             </colgroup>
-                            <thead class="sticky-top bg-body-tertiary" style="z-index: 1;">
+                            <thead class="bg-body-tertiary">
                                 <tr>
                                     <?php $toggleSort = $sort === 'name-asc' ? 'name-desc' : 'name-asc'; ?>
                                     <th scope="col" class="position-sticky start-0 bg-body-tertiary" style="z-index: 2;">
@@ -192,8 +222,12 @@ if (!$isHtmx) {
                                         $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $d);
                                         $isWe = isWeekend($dateStr);
                                         $isHol = isset($holidays[$dateStr]);
+                                        $isToday = $dateStr === $todayDate;
                                         $dow = date('D', strtotime($dateStr));
                                         $headerClass = $isHol ? 'bg-warning-subtle' : ($isWe ? 'bg-body-secondary' : '');
+                                        if ($isToday) {
+                                            $headerClass .= ' timeoff-today';
+                                        }
                                         ?>
                                         <?php
                                         $isPayday = !$isWe && (int)(new DateTime($dateStr))->format('N') === 5
@@ -228,6 +262,7 @@ if (!$isHtmx) {
                                         $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $d);
                                         $isWe = isWeekend($dateStr);
                                         $isHol = isset($holidays[$dateStr]);
+                                        $isToday = $dateStr === $todayDate;
                                         $dayLeave = $personLeave[$dateStr] ?? [];
                                         $isFlex = !$isWe && !$isHol && !$dayLeave && $edoType
                                             && isFlexDay($dateStr, $person['flex_schedule'] ?? null);
@@ -260,6 +295,10 @@ if (!$isHtmx) {
                                             $cellStyle = 'background-color: ' . htmlspecialchars($edoType['color']) . '; color: ' . contrastTextColor($edoType['color']) . ';';
                                             $cellClass = 'text-center p-0';
                                             $cellTitle = 'EDO / Flex Day';
+                                        }
+
+                                        if ($isToday) {
+                                            $cellClass .= ' timeoff-today';
                                         }
                                         ?>
                                     <td class="<?= $cellClass ?>" style="<?= $cellStyle ?>"
