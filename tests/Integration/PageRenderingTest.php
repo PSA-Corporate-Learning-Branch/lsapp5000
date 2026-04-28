@@ -33,6 +33,15 @@ class PageRenderingTest extends TestCase
 
     public function testSearchPageRendersPeopleAndCourseMatches(): void
     {
+        $this->db->exec("
+            INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, modified_by)
+            VALUES ('CHG-SEARCH-001', 'COURSE001', 'Content', 'Test search change request', 'Minor', 'Open', 'TEST001', 'TEST001')
+        ");
+        $this->db->exec("
+            INSERT INTO courses_changes_categories (category, summary, guidance, sort_order, active)
+            VALUES ('Content', 'Guidance summary for test updates', 'Detailed Test guidance for course updates.', 1, 1)
+        ");
+
         $html = $this->renderPage('search.php', ['q' => 'Test']);
 
         $this->assertStringContainsString('<title>Search: Test', $html);
@@ -40,6 +49,10 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('Courses', $html);
         $this->assertStringContainsString('Test User 1', $html);
         $this->assertStringContainsString('Test Course 1', $html);
+        $this->assertStringContainsString('/course-changes/view.php?id=CHG-SEARCH-001', $html);
+        $this->assertStringContainsString('Course Guidance', $html);
+        $this->assertStringContainsString('Guidance summary for test updates', $html);
+        $this->assertStringContainsString('/course-changes/index.php?categories%5B%5D=Content', $html);
     }
 
     public function testCoursePageRendersCourseDetailsAndRelatedSections(): void

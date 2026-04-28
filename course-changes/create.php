@@ -235,6 +235,7 @@ $recipientGroups = [];
 $notificationPreview = [];
 if ($step === 8) {
     require_once __DIR__ . '/../includes/email_service.php';
+    repairDefaultEmailTemplates($db);
 
     $authenticatedUser = getAuthenticatedUser();
     $creatorData = getUserData($authenticatedUser);
@@ -262,9 +263,10 @@ if ($step === 8) {
         'scope' => $draft['scope'] ?? '',
         'creator_name' => $creatorName,
         'assignee_name' => $assigneeName ?: 'Unassigned',
+        'assignment_status' => $assigneeName ? ('assigned to ' . $assigneeName) : 'currently unassigned',
         'submitter_email' => $creatorEmail,
     ];
-    $dynamicRecipients = $assigneeEmail ? [$assigneeEmail] : [];
+    $notificationRecipients = $assigneeEmail ? [$assigneeEmail] : [];
 
     // Current course team members (ended_at IS NULL means still on the team)
     $teamStmt = $db->prepare("
@@ -276,7 +278,7 @@ if ($step === 8) {
     ");
     $teamStmt->execute([$courseid]);
     $teamEmails = array_column($teamStmt->fetchAll(), 'Email');
-    $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $teamEmails));
+    $notificationRecipients = array_unique(array_merge($notificationRecipients, $teamEmails));
 
     // Urgent requests always notify directors of Employees and Leaders teams
     $urgentDirectorEmails = [];
@@ -290,62 +292,71 @@ if ($step === 8) {
         ");
         $dirStmt->execute();
         $urgentDirectorEmails = array_column($dirStmt->fetchAll(), 'Email');
-        $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $urgentDirectorEmails));
+        $notificationRecipients = array_unique(array_merge($notificationRecipients, $urgentDirectorEmails));
     }
+
+    $assigneeRecipients = $assigneeEmail ? [$assigneeEmail] : [];
+    $stakeholderRecipients = array_values(array_diff($notificationRecipients, $assigneeRecipients));
 
     // Template-based recipients — grouped by source for display
     // Groups: 'submitter' => [...], 'function:FunctionName' => [...], 'role:Steward' => [...]
     $recipientGroups = [];
 
-    $tplStmt = $db->prepare("SELECT * FROM email_templates WHERE event_trigger = 'course.change.created' AND is_active = 1");
-    $tplStmt->execute();
-    foreach ($tplStmt->fetchAll() as $tpl) {
-        $recipients = resolveRecipients($tpl, $emailContext, $dynamicRecipients);
-        if (empty($recipients)) {
-            continue;
-        }
+    $eventRecipientMap = [
+        'course.change.created' => $assigneeRecipients,
+        'course.change.created.stakeholder' => $stakeholderRecipients,
+    ];
 
-        $notificationPreview[] = [
-            'slug' => $tpl['slug'],
-            'name' => $tpl['name'],
-            'recipients' => $recipients,
-            'recipient_type' => $tpl['recipient_type'],
-        ];
+    foreach ($eventRecipientMap as $eventTrigger => $dynamicRecipients) {
+        $tplStmt = $db->prepare("SELECT * FROM email_templates WHERE event_trigger = ? AND is_active = 1");
+        $tplStmt->execute([$eventTrigger]);
+        foreach ($tplStmt->fetchAll() as $tpl) {
+            $recipients = resolveRecipients($tpl, $emailContext, $dynamicRecipients);
+            if (empty($recipients)) {
+                continue;
+            }
 
-        // Determine the group label for this template
-        switch ($tpl['recipient_type']) {
-            case 'submitter':
-                $groupKey = 'submitter';
-                break;
-            case 'function':
-                $funcName = 'Function';
-                if (!empty($tpl['recipient_function_id'])) {
-                    $fnStmt = $db->prepare("SELECT name FROM functions WHERE id = ?");
-                    $fnStmt->execute([$tpl['recipient_function_id']]);
-                    $funcName = $fnStmt->fetchColumn() ?: 'Function';
-                }
-                $groupKey = 'function:' . $funcName;
-                break;
-            case 'dynamic':
-                $groupKey = 'dynamic';
-                break;
-            case 'superusers':
-                $groupKey = 'superusers';
-                break;
-            default:
-                $groupKey = 'other';
-        }
+            $notificationPreview[] = [
+                'slug' => $tpl['slug'],
+                'name' => $tpl['name'],
+                'recipients' => $recipients,
+                'recipient_type' => $tpl['recipient_type'],
+            ];
 
-        foreach ($recipients as $email) {
-            $recipientGroups[$groupKey][$email] = true;
+            switch ($tpl['recipient_type']) {
+                case 'submitter':
+                    $groupKey = 'submitter';
+                    break;
+                case 'function':
+                    $funcName = 'Function';
+                    if (!empty($tpl['recipient_function_id'])) {
+                        $fnStmt = $db->prepare("SELECT name FROM functions WHERE id = ?");
+                        $fnStmt->execute([$tpl['recipient_function_id']]);
+                        $funcName = $fnStmt->fetchColumn() ?: 'Function';
+                    }
+                    $groupKey = 'function:' . $funcName;
+                    break;
+                case 'dynamic':
+                    $groupKey = 'dynamic';
+                    break;
+                case 'superusers':
+                    $groupKey = 'superusers';
+                    break;
+                default:
+                    $groupKey = 'other';
+            }
+
+            foreach ($recipients as $email) {
+                $recipientGroups[$groupKey][$email] = true;
+            }
         }
     }
 
     // For dynamic recipients, resolve their course roles for display labels
     $courseRolesByEmail = [];
-    if (!empty($dynamicRecipients)) {
+    if (!empty($notificationRecipients)) {
         // Look up course-people roles for this course
-        $rolePlaceholders = implode(',', array_fill(0, count($dynamicRecipients), '?'));
+        $rolePlaceholders = implode(',', array_fill(0, count($notificationRecipients), '?'));
         $roleStmt = $db->prepare("
             SELECT p.Email, cp.Role
             FROM courses_people cp
@@ -353,7 +364,7 @@ if ($step === 8) {
             WHERE cp.CourseID = ? AND cp.ended_at IS NULL
               AND p.Email IN ($rolePlaceholders)
         ");
-        $roleStmt->execute(array_merge([$courseid], $dynamicRecipients));
+        $roleStmt->execute(array_merge([$courseid], $notificationRecipients));
         foreach ($roleStmt->fetchAll() as $row) {
             $courseRolesByEmail[$row['Email']][] = ucfirst($row['Role']);
         }

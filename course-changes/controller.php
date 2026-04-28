@@ -46,6 +46,20 @@ function getCourseTeamEmails(string $courseId): array
     return array_column($stmt->fetchAll(), 'Email');
 }
 
+function splitNotificationRecipients(array $allRecipients, ?string $assigneeEmail = null): array
+{
+    $allRecipients = array_values(array_unique(array_filter($allRecipients)));
+    $assigneeRecipients = [];
+    $stakeholderRecipients = $allRecipients;
+
+    if ($assigneeEmail) {
+        $assigneeRecipients = in_array($assigneeEmail, $allRecipients, true) ? [$assigneeEmail] : [];
+        $stakeholderRecipients = array_values(array_diff($allRecipients, [$assigneeEmail]));
+    }
+
+    return [$assigneeRecipients, $stakeholderRecipients];
+}
+
 function addTimelineEntry($changeid, $field, $previousValue, $newValue, $changedBy)
 {
     global $db;
@@ -294,21 +308,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'scope' => $scope,
                         'creator_name' => $changedBy,
                         'assignee_name' => $assignTo ?: 'Unassigned',
+                        'assignment_status' => $assignTo ? ('assigned to ' . $assignTo) : 'currently unassigned',
                         'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId),
                         'submitter_email' => $creatorEmail,
                     ];
 
-                    $dynamicRecipients = $assigneeEmail ? [$assigneeEmail] : [];
+                    $notificationRecipients = $assigneeEmail ? [$assigneeEmail] : [];
 
                     // Auto-include all course team members (stewards, developers, etc.)
                     $teamEmails = getCourseTeamEmails($courseid);
-                    $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $teamEmails));
+                    $notificationRecipients = array_unique(array_merge($notificationRecipients, $teamEmails));
 
                     // If coming from review page or wizard, filter to only checked recipients
                     if ((!empty($_POST['from_review']) || !empty($_POST['from_wizard'])) && isset($_POST['notify_emails'])) {
                         $allowedEmails = $_POST['notify_emails'];
-                        // Override dynamic recipients to only include checked ones
-                        $dynamicRecipients = array_intersect($dynamicRecipients, $allowedEmails);
+                        $notificationRecipients = array_intersect($notificationRecipients, $allowedEmails);
                     }
 
                     // Urgent requests always notify directors of Employees and Leaders teams
@@ -322,10 +336,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ");
                         $dirStmt->execute();
                         $directorEmails = array_column($dirStmt->fetchAll(), 'Email');
-                        $dynamicRecipients = array_unique(array_merge($dynamicRecipients, $directorEmails));
+                        $notificationRecipients = array_unique(array_merge($notificationRecipients, $directorEmails));
                     }
 
-                    triggerEmailEvent('course.change.created', $emailContext, $dynamicRecipients);
+                    [$assigneeRecipients, $stakeholderRecipients] = splitNotificationRecipients($notificationRecipients, $assigneeEmail);
+
+                    triggerEmailEvent('course.change.created', $emailContext, $assigneeRecipients);
+                    triggerEmailEvent('course.change.created.stakeholder', $emailContext, $stakeholderRecipients);
                 }
 
                 // Create GitHub issue if the course has a linked repository

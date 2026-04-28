@@ -77,11 +77,11 @@ class EmailServiceTest extends TestCase
         $this->assertStringContainsString('partner-approved-welcome: CHES not configured', $summary);
     }
 
-    public function testGetDefaultEmailTemplatesReturnsAllPartnerTemplates(): void
+    public function testGetDefaultEmailTemplatesReturnsAllSeededDefaults(): void
     {
         $defaults = getDefaultEmailTemplates();
 
-        $this->assertCount(12, $defaults);
+        $this->assertCount(13, $defaults);
 
         $expectedSlugs = [
             'partner-request-team-notify',
@@ -96,6 +96,7 @@ class EmailServiceTest extends TestCase
             'partner-contact-request-team-notify',
             'partner-contact-approved-welcome',
             'partner-contact-approved-team-notify',
+            'course-change-created-stakeholder',
         ];
 
         foreach ($expectedSlugs as $slug) {
@@ -124,7 +125,7 @@ class EmailServiceTest extends TestCase
     public function testSchemaSeeds22EmailTemplates(): void
     {
         $count = $this->db->query("SELECT COUNT(*) FROM email_templates")->fetchColumn();
-        $this->assertSame(31, (int)$count, 'schema.sql should seed exactly 31 email templates');
+        $this->assertSame(32, (int)$count, 'schema.sql should seed exactly 32 email templates');
     }
 
     public function testSchemaTemplatesHaveUniqueSlug(): void
@@ -149,6 +150,7 @@ class EmailServiceTest extends TestCase
             'course.change.closed',
             'course.change.comment',
             'course.change.created',
+            'course.change.created.stakeholder',
             'course.change.progress',
             'course.requested',
             'course.requested.team',
@@ -191,5 +193,18 @@ class EmailServiceTest extends TestCase
 
         $this->assertNotFalse($template, 'Developer Pool template should exist');
         $this->assertSame('function', $template['recipient_type']);
+    }
+
+    public function testStakeholderNotificationTemplateExists(): void
+    {
+        $template = $this->db->query("
+            SELECT slug, recipient_type, event_trigger
+            FROM email_templates
+            WHERE slug = 'course-change-created-stakeholder'
+        ")->fetch();
+
+        $this->assertNotFalse($template, 'Stakeholder notification template should exist');
+        $this->assertSame('dynamic', $template['recipient_type']);
+        $this->assertSame('course.change.created.stakeholder', $template['event_trigger']);
     }
 }

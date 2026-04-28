@@ -130,6 +130,15 @@ function getDefaultEmailTemplates(): array
             'recipient_type' => 'function',
             'recipient_function_id' => 35,
         ],
+        'course-change-created-stakeholder' => [
+            'event_trigger' => 'course.change.created.stakeholder',
+            'name' => 'Course Change Created — Stakeholder Notification',
+            'description' => 'Notifies course team stakeholders of a new unassigned or newly created change request.',
+            'subject' => 'New Course Change Request: {{course_name}} ({{category}})',
+            'body_html' => '<h2>New Course Change Request</h2><p>A new <strong>{{category}}</strong> course change request has been created for <strong>{{course_name}}</strong>.</p><p>You are receiving this because you are connected to the course team or were selected as a stakeholder to notify. This request is <strong>{{assignment_status}}</strong>.</p><p><strong>Created by:</strong> {{creator_name}}</p><p><strong>Scope:</strong> {{scope}}</p><p><strong>Preview:</strong> {{description_preview}}</p><p><a href="{{view_url}}">View change request</a></p>',
+            'body_text' => "New Course Change Request\n\nA new {{category}} course change request has been created for {{course_name}}.\n\nYou are receiving this because you are connected to the course team or were selected as a stakeholder to notify. This request is {{assignment_status}}.\n\nCreated by: {{creator_name}}\nScope: {{scope}}\nPreview: {{description_preview}}\n\nView change request: {{view_url}}",
+            'recipient_type' => 'dynamic',
+        ],
     ];
 }
 
@@ -191,12 +200,45 @@ function repairDefaultEmailTemplates(?PDO $db = null): void
         $stmt = $db->query("
             SELECT id, slug, name, description, subject, body_html, body_text, recipient_type, recipient_function_id
             FROM email_templates
-            WHERE slug IN ('partner-request-team-notify', 'partner-request-confirmation', 'partner-approved-team-notify', 'partner-approved-welcome')
         ");
         $templates = $stmt->fetchAll();
     } catch (\Exception $e) {
         app_log('error', 'Email service: failed to inspect default templates', ['error' => $e->getMessage()]);
         return;
+    }
+
+    $existingBySlug = [];
+    foreach ($templates as $template) {
+        $existingBySlug[$template['slug']] = $template;
+    }
+
+    foreach ($defaults as $slug => $default) {
+        if (isset($existingBySlug[$slug])) {
+            continue;
+        }
+
+        try {
+            $insert = $db->prepare("
+                INSERT INTO email_templates
+                    (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email)
+                VALUES
+                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $insert->execute([
+                $slug,
+                $default['event_trigger'],
+                $default['name'],
+                $default['description'] ?? '',
+                $default['subject'],
+                $default['body_html'] ?? '',
+                $default['body_text'] ?? '',
+                $default['recipient_type'],
+                $default['recipient_function_id'] ?? null,
+                $default['from_email'] ?? 'Corporate.Learning.NoReply@gov.bc.ca',
+            ]);
+        } catch (\Exception $e) {
+            app_log('error', 'Email service: failed to insert missing default template', ['slug' => $slug, 'error' => $e->getMessage()]);
+        }
     }
 
     foreach ($templates as $template) {

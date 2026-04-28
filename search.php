@@ -122,6 +122,19 @@ if (strlen($q) >= 2) {
     $stmt->execute();
     $results['change_requests'] = $stmt->fetchAll();
 
+    // --- Course Guidance ---
+    $stmt = $db->prepare("
+        SELECT ccc.id, ccc.category, ccc.summary, ccc.guidance, ccc.active, ccc.sort_order
+        FROM courses_changes_categories ccc
+        WHERE ccc.category LIKE :q OR ccc.summary LIKE :q OR ccc.guidance LIKE :q
+        ORDER BY ccc.active DESC, ccc.sort_order ASC, ccc.category ASC
+        LIMIT :lim
+    ");
+    $stmt->bindValue(':q', $like, PDO::PARAM_STR);
+    $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
+    $stmt->execute();
+    $results['course_guidance'] = $stmt->fetchAll();
+
     // --- Venues ---
     $stmt = $db->prepare("
         SELECT VenueID, VenueName, City, ContactName
@@ -357,7 +370,7 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['change_requests'], 0, $resultLimit) as $cr) : ?>
-                        <a href="<?= $base ?>/course-changes/view.php?id=<?= (int)$cr['changeid'] ?>"
+                        <a href="<?= $base ?>/course-changes/view.php?id=<?= urlencode((string)$cr['changeid']) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
@@ -372,6 +385,42 @@ require_once 'includes/header.php';
                                 </div>
                             </div>
                             <small class="text-body-secondary"><?= htmlspecialchars(mb_strimwidth($cr['description'], 0, 120, '…')) ?></small>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php // --- Course Guidance Results --- ?>
+                <?php if (!empty($results['course_guidance'])) : ?>
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0"><i class="bi bi-journal-text" aria-hidden="true"></i> Course Guidance <span class="text-body-secondary fw-normal">(<?= count($results['course_guidance']) ?>)</span></h2>
+                        <?php if (isAdmin() && count($results['course_guidance']) > $resultLimit) : ?>
+                            <a href="<?= $base ?>/course-changes/guidance.php?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all <?= count($results['course_guidance']) ?></a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <?php foreach (array_slice($results['course_guidance'], 0, $resultLimit) as $guidance) :
+                            $guidanceUrl = isAdmin()
+                                ? $base . '/course-changes/guidance.php?edit=' . (int)$guidance['id']
+                                : $base . '/course-changes/index.php?categories%5B%5D=' . urlencode((string)$guidance['category']);
+                            $guidancePreview = $guidance['summary'] ?: $guidance['guidance'];
+                            ?>
+                        <a href="<?= $guidanceUrl ?>"
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong><?= htmlspecialchars($guidance['category']) ?></strong>
+                                    <?php if (empty($guidance['active'])) : ?>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">Inactive</span>
+                                    <?php endif; ?>
+                                </div>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">Guidance</span>
+                            </div>
+                            <?php if ($guidancePreview) : ?>
+                                <small class="text-body-secondary"><?= htmlspecialchars(mb_strimwidth(trim(strip_tags((string)$guidancePreview)), 0, 160, '…')) ?></small>
+                            <?php endif; ?>
                         </a>
                         <?php endforeach; ?>
                     </div>

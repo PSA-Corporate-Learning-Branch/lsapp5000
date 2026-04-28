@@ -18,6 +18,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/email_service.php';
 
 requireAuth();
+repairDefaultEmailTemplates($db);
 
 $base = APP_BASE_PATH;
 
@@ -113,9 +114,10 @@ $emailContext = [
     'scope' => $formData['scope'],
     'creator_name' => $creatorName,
     'assignee_name' => $assigneeName ?: 'Unassigned',
+    'assignment_status' => $assigneeName ? ('assigned to ' . $assigneeName) : 'currently unassigned',
     'submitter_email' => $creatorEmail,
 ];
-$dynamicRecipients = $assigneeEmail ? [$assigneeEmail] : [];
+$notificationRecipients = $assigneeEmail ? [$assigneeEmail] : [];
 
 // Auto-include Course Stewards for this course
 $stewardStmt = $db->prepare("
@@ -127,21 +129,29 @@ $stewardStmt = $db->prepare("
 ");
 $stewardStmt->execute([$formData['courseid']]);
 $stewardEmails = array_column($stewardStmt->fetchAll(), 'Email');
-$dynamicRecipients = array_unique(array_merge($dynamicRecipients, $stewardEmails));
+$notificationRecipients = array_unique(array_merge($notificationRecipients, $stewardEmails));
+
+$assigneeRecipients = $assigneeEmail ? [$assigneeEmail] : [];
+$stakeholderRecipients = array_values(array_diff($notificationRecipients, $assigneeRecipients));
 
 // Get all active templates for the create event and resolve recipients
-$templates = $db->prepare("SELECT * FROM email_templates WHERE event_trigger = 'course.change.created' AND is_active = 1");
-$templates->execute();
 $notificationPreview = [];
-foreach ($templates->fetchAll() as $tpl) {
-    $recipients = resolveRecipients($tpl, $emailContext, $dynamicRecipients);
-    if (!empty($recipients)) {
-        $notificationPreview[] = [
-            'slug' => $tpl['slug'],
-            'name' => $tpl['name'],
-            'recipients' => $recipients,
-            'recipient_type' => $tpl['recipient_type'],
-        ];
+foreach ([
+    'course.change.created' => $assigneeRecipients,
+    'course.change.created.stakeholder' => $stakeholderRecipients,
+] as $eventTrigger => $dynamicRecipients) {
+    $templates = $db->prepare("SELECT * FROM email_templates WHERE event_trigger = ? AND is_active = 1");
+    $templates->execute([$eventTrigger]);
+    foreach ($templates->fetchAll() as $tpl) {
+        $recipients = resolveRecipients($tpl, $emailContext, $dynamicRecipients);
+        if (!empty($recipients)) {
+            $notificationPreview[] = [
+                'slug' => $tpl['slug'],
+                'name' => $tpl['name'],
+                'recipients' => $recipients,
+                'recipient_type' => $tpl['recipient_type'],
+            ];
+        }
     }
 }
 
