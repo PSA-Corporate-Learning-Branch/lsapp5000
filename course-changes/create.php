@@ -27,6 +27,24 @@ $base = APP_BASE_PATH;
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
 
+function deleteDraftTempFile(string $path): void
+{
+    $tempDir = sys_get_temp_dir() . '/lsapp_change_uploads_' . session_id();
+    $tempDirReal = realpath($tempDir);
+    $pathReal = realpath($path);
+
+    if ($tempDirReal === false || $pathReal === false) {
+        return;
+    }
+
+    $tempDirPrefix = rtrim($tempDirReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    if (!str_starts_with($pathReal, $tempDirPrefix) || !is_file($pathReal)) {
+        return;
+    }
+
+    @unlink($pathReal);
+}
+
 // ── Course validation ────────────────────────────────────────────────
 
 $courseid = $_GET['courseid'] ?? $_POST['courseid'] ?? '';
@@ -54,8 +72,9 @@ if (($_GET['action'] ?? '') === 'cancel') {
     if (!empty($draft['temp_files'])) {
         $tempDir = sys_get_temp_dir() . '/lsapp_change_uploads_' . session_id();
         foreach ($draft['temp_files'] as $f) {
-            if (is_file($f['tmp_name'])) {
-                @unlink($f['tmp_name']);
+            $tmpName = (string)($f['tmp_name'] ?? '');
+            if ($tmpName !== '') {
+                deleteDraftTempFile($tmpName);
             }
         }
         @rmdir($tempDir);
@@ -167,7 +186,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $removeIndex = (int)$_POST['remove_file'];
                 $tempFiles = $draft['temp_files'] ?? [];
                 if (isset($tempFiles[$removeIndex])) {
-                    @unlink($tempFiles[$removeIndex]['tmp_name']); // nosemgrep: tainted-sql-string
+                    $tmpName = (string)($tempFiles[$removeIndex]['tmp_name'] ?? '');
+                    if ($tmpName !== '') {
+                        deleteDraftTempFile($tmpName);
+                    }
                     array_splice($tempFiles, $removeIndex, 1);
                     $draft['temp_files'] = $tempFiles;
                 }

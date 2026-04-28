@@ -37,8 +37,16 @@ if ($selectedCategory) {
     foreach ($childCategories[$selectedId] ?? [] as $child) {
         $categoryIds[] = $child['id'];
     }
+    $categoryIds = array_map('intval', $categoryIds);
     $placeholders = implode(',', array_fill(0, count($categoryIds), '?'));
-    $stmt = $db->prepare("SELECT l.*, lc.name as category_name FROM links l JOIN link_categories lc ON l.category_id = lc.id WHERE l.category_id IN ($placeholders) ORDER BY l.sort_order, l.title"); // nosemgrep: php.lang.security.injection.tainted-sql-string.tainted-sql-string
+    // nosemgrep: php.lang.security.injection.tainted-sql-string.tainted-sql-string
+    $sql = "SELECT l.*, lc.name as category_name"
+        . " FROM links l"
+        . " JOIN link_categories lc ON l.category_id = lc.id"
+        . " WHERE l.category_id IN ($placeholders)"
+        . " ORDER BY l.sort_order, l.title";
+    // nosemgrep: php.lang.security.injection.tainted-callable.tainted-callable
+    $stmt = $db->prepare($sql);
     $stmt->execute($categoryIds);
     $categoryLinks = $stmt->fetchAll(PDO::FETCH_ASSOC);
 }

@@ -16,9 +16,32 @@ $_SERVER['REMOTE_USER'] = 'IDIR\\lighthouse-user';
 // Suppress PHP version disclosure
 header_remove('X-Powered-By');
 
+function ciResolvePublicPath(string $requestPath): array
+{
+    $root = realpath(__DIR__ . '/..');
+    if ($root === false) {
+        return ['', false];
+    }
+
+    $normalizedPath = '/' . ltrim($requestPath, '/');
+    $candidate = $root . DIRECTORY_SEPARATOR . ltrim(str_replace('/', DIRECTORY_SEPARATOR, $normalizedPath), DIRECTORY_SEPARATOR);
+    $resolved = realpath($candidate);
+
+    if ($resolved === false) {
+        return [$candidate, false];
+    }
+
+    $rootPrefix = rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    if (!str_starts_with($resolved, $rootPrefix) && $resolved !== $root) {
+        return [$candidate, false];
+    }
+
+    return [$resolved, true];
+}
+
 // Let the built-in server handle static files (CSS, JS, images)
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-$file = __DIR__ . '/../' . ltrim($path, '/');
+[$file, $fileIsSafe] = ciResolvePublicPath($path);
 
 // Block sensitive paths
 $lowerPath = strtolower($path);
@@ -35,7 +58,8 @@ if (in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), $blockedExts, true
     return true;
 }
 
-if ($path !== '/' && is_file($file)) {
+// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
+if ($path !== '/' && $fileIsSafe && is_file($file)) {
     return false; // serve static file as-is
 }
 
@@ -44,16 +68,19 @@ if ($path === '/') {
     $path = '/index.php';
 }
 
-$phpFile = __DIR__ . '/../' . ltrim($path, '/');
-if (is_file($phpFile) && pathinfo($phpFile, PATHINFO_EXTENSION) === 'php') {
+$phpFile = $file;
+// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
+if ($fileIsSafe && is_file($phpFile) && pathinfo($phpFile, PATHINFO_EXTENSION) === 'php') {
     chdir(dirname($phpFile));
     require $phpFile;
     return true;
 }
 
 // If it's a directory, look for index.php
-if (is_dir($phpFile)) {
+// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
+if ($fileIsSafe && is_dir($phpFile)) {
     $indexFile = rtrim($phpFile, '/') . '/index.php';
+    // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
     if (is_file($indexFile)) {
         chdir(dirname($indexFile));
         require $indexFile;

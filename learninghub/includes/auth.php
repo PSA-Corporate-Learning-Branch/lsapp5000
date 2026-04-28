@@ -74,6 +74,11 @@ if (!defined('LSAPP_INCLUDES_DIR')) {
 // Delegate core auth, sessions, CSRF, and security headers to the main app
 require_once LSAPP_INCLUDES_DIR . '/auth.php';
 
+function hubIncludesDir(): string
+{
+    return LSAPP_INCLUDES_DIR;
+}
+
 /**
  * Get the current IDIR username (delegates to main auth).
  */

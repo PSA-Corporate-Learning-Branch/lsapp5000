@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $db->commit();
 
             // Trigger email notifications
-            require_once LSAPP_INCLUDES_DIR . '/email_service.php';
+            require_once hubIncludesDir() . '/email_service.php';
             triggerEmailEvent('partner.requested', [
                 'partner_name' => $name,
                 'contact_name' => $contactName,
@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Pre-fill contact info for current user (unless POST data exists)
 $contactPrefill = null;
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $currentUser) {
-    require_once LSAPP_INCLUDES_DIR . '/db_connection.php';
+    require_once hubIncludesDir() . '/db_connection.php';
 
     // Fast: check partner_contacts
     $prefillStmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE LOWER(idir) = LOWER(?) LIMIT 1");

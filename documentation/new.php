@@ -8,6 +8,12 @@ requireAuth(1);
 
 $base = APP_BASE_PATH;
 
+function documentationCreateErrorMessage(array $result): string
+{
+    $message = $result['message'] ?? $result['error'] ?? 'unknown';
+    return 'Create failed: ' . $message;
+}
+
 if (!isDocumentationWriteEnabled()) {
     redirectWithFlash(
         $base . '/documentation/',
@@ -109,7 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'forbidden' => 'You do not have permission to create pages.',
                     'validation' => 'GitHub rejected the request: ' . ($result['message'] ?? ''),
                     'network' => 'Could not reach GitHub. Please try again.',
-                    default => 'Create failed: ' . ($result['message'] ?? $result['error'] ?? 'unknown'),
+                    default => documentationCreateErrorMessage($result),
                 };
             }
         }

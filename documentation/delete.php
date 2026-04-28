@@ -8,6 +8,12 @@ requireAuth(1);
 
 $base = APP_BASE_PATH;
 
+function documentationDeleteErrorMessage(array $result): string
+{
+    $message = $result['message'] ?? $result['error'] ?? 'unknown';
+    return 'Delete failed: ' . $message;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ' . $base . '/documentation/');
     exit;
@@ -51,7 +57,7 @@ $msg = match ($result['error'] ?? '') {
     'conflict' => 'The page changed upstream; refresh and try again.',
     'not_found' => 'Page not found on GitHub.',
     'network' => 'Could not reach GitHub. Please try again.',
-    default => 'Delete failed: ' . ($result['message'] ?? $result['error'] ?? 'unknown'),
+    default => documentationDeleteErrorMessage($result),
 };
 
 redirectWithFlash($viewerUrl, $msg, 'danger');

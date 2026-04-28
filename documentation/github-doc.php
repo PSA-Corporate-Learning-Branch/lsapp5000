@@ -133,6 +133,8 @@ $html = preg_replace(
 );
 
 $githubUrl = "https://github.com/$owner/$repo/blob/main/" . $path;
+$auditUrl = $base . '/audit/?entity_type=github_docs&entity_id=' . urlencode($path);
+$editUrl = '?path=' . urlencode($path) . '&edit=1';
 
 $page_title = $title;
 include __DIR__ . '/../includes/header.php';
@@ -191,12 +193,12 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
             </span>
             <div class="d-flex gap-2">
-                <a href="<?= $base ?>/audit/?entity_type=github_docs&amp;entity_id=<?= urlencode($path) ?>"
+                <a href="<?= htmlspecialchars($auditUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
                    class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History
                 </a>
                 <?php if ($canEdit) : ?>
-                    <a href="?path=<?= urlencode($path) ?>&amp;edit=1"
+                    <a href="<?= htmlspecialchars($editUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
                        class="btn btn-sm btn-outline-primary">
                         <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                     </a>

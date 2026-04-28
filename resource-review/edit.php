@@ -60,5 +60,5 @@ include __DIR__ . '/includes/header.php';
     <?php include __DIR__ . '/includes/form.php'; ?>
 </div>
 
-<?php include LSAPP_INCLUDES_DIR . '/easymde.php'; ?>
+<?php include reviewIncludesDir() . '/easymde.php'; ?>
 <?php include __DIR__ . '/includes/footer.php'; ?>

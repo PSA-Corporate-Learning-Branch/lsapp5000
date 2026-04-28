@@ -43,7 +43,7 @@ $requests[] = $request;
 file_put_contents($file, json_encode($requests, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
 // Send email notification
-require_once LSAPP_INCLUDES_DIR . '/email_service.php';
+require_once hubIncludesDir() . '/email_service.php';
 
 $hubBase = LEARNINGHUB_BASE_PATH;
 

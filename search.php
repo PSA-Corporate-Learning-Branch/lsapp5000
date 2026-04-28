@@ -200,7 +200,10 @@ require_once 'includes/header.php';
                 <?php
                 $anyGroupTrimmed = false;
                 foreach ($results as $g) {
-                    if (count($g) > $resultLimit) { $anyGroupTrimmed = true; break; }
+                    if (count($g) > $resultLimit) {
+                        $anyGroupTrimmed = true;
+                        break;
+                    }
                 }
                 ?>
                 <p class="text-body-secondary mb-4"><?= $totalResults ?> result<?= $totalResults !== 1 ? 's' : '' ?> for <strong>&ldquo;<?= htmlspecialchars($q) ?>&rdquo;</strong><?= $anyGroupTrimmed ? ' (showing first ' . $resultLimit . ' per category)' : '' ?></p>
@@ -253,11 +256,15 @@ require_once 'includes/header.php';
                     }
                     $totalCourseCount = $activeCourseCount + $inactiveCourseCount;
                     $inactiveStatusQs = 'status%5B%5D=Draft&status%5B%5D=Inactive&status%5B%5D=Request&status%5B%5D=Requested';
+                    $courseSummary = '';
+                    if ($activeCourseCount && $inactiveCourseCount) {
+                        $courseSummary = " &mdash; {$activeCourseCount} active, {$inactiveCourseCount} inactive";
+                    }
                     ?>
                 <div class="card mb-3">
                     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <h2 class="h6 mb-0"><i class="bi bi-book-fill" aria-hidden="true"></i> Courses
-                            <span class="text-body-secondary fw-normal">(<?= $totalCourseCount ?><?php if ($activeCourseCount && $inactiveCourseCount) : ?> &mdash; <?= $activeCourseCount ?> active, <?= $inactiveCourseCount ?> inactive<?php endif; ?>)</span>
+                            <span class="text-body-secondary fw-normal">(<?= $totalCourseCount ?><?= $courseSummary ?>)</span>
                         </h2>
                         <div class="d-flex gap-1">
                             <?php if ($activeCourseCount > 0) : ?>
@@ -291,7 +298,9 @@ require_once 'includes/header.php';
                             <small class="text-body-secondary">
                                 <?php if ($course['ItemCode']) : ?>
                                     <code><?= htmlspecialchars($course['ItemCode']) ?></code>
-                                    <?php if ($course['PartnerName']) : ?> &middot; <?php endif; ?>
+                                    <?php if ($course['PartnerName']) : ?>
+                                        &middot;
+                                    <?php endif; ?>
                                 <?php endif; ?>
                                 <?php if ($course['PartnerName']) : ?>
                                     <?= htmlspecialchars($course['PartnerName']) ?>

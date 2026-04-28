@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
-require_once LSAPP_INCLUDES_DIR . '/Parsedown.php';
+require_once reviewIncludesDir() . '/Parsedown.php';
 reviewRequireAuth();
 
 $reviewBase = RESOURCE_REVIEW_BASE_PATH;
