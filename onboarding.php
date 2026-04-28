@@ -30,7 +30,7 @@ if ($existingUser) {
 }
 
 // Check for existing access request
-$stmt = $db->prepare("SELECT * FROM access_requests WHERE idir = :idir LIMIT 1");
+$stmt = $db->prepare("SELECT * FROM access_requests WHERE LOWER(idir) = LOWER(:idir) LIMIT 1");
 $stmt->execute([':idir' => $username]);
 $existingRequest = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -191,7 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 ], ['corporate.learning.admin@gov.bc.ca']);
 
                 // Reload the existing request to show the pending state
-                $stmt = $db->prepare("SELECT * FROM access_requests WHERE idir = :idir LIMIT 1");
+                $stmt = $db->prepare("SELECT * FROM access_requests WHERE LOWER(idir) = LOWER(:idir) LIMIT 1");
                 $stmt->execute([':idir' => $username]);
                 $existingRequest = $stmt->fetch(PDO::FETCH_ASSOC);
             } catch (Exception $e) {

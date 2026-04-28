@@ -62,6 +62,19 @@ class AuthTest extends TestCase
         $this->assertEquals('plainuser', getAuthenticatedUser());
     }
 
+    public function testNormalizeIdirStripsPrefixAndLowercases(): void
+    {
+        $this->assertSame('testuser', normalizeIdir('IDIR\\TestUser'));
+        $this->assertSame('testuser', normalizeIdir('testuser'));
+    }
+
+    public function testIdirEqualsIgnoresPrefixAndCase(): void
+    {
+        $this->assertTrue(idirEquals('IDIR\\TESTUSER', 'testuser'));
+        $this->assertTrue(idirEquals('idir\\testuser', 'TESTUSER'));
+        $this->assertFalse(idirEquals('testuser', 'otheruser'));
+    }
+
     public function testGetAuthenticatedUserFallsBackToPhpAuthUserInTestMode(): void
     {
         $_SERVER['PHP_AUTH_USER'] = 'IDIR\\fallbackuser';
@@ -81,6 +94,13 @@ class AuthTest extends TestCase
     {
         $result = getUserData('NONEXISTENT');
         $this->assertFalse($result);
+    }
+
+    public function testGetUserDataMatchesCaseInsensitivelyAndWithPrefix(): void
+    {
+        $userData = getUserData('idir\\test001');
+        $this->assertIsArray($userData);
+        $this->assertSame('TEST001', $userData['IDIR']);
     }
 
     public function testGetUserDataReturnsFalseForEmptyInput(): void
@@ -172,5 +192,14 @@ class AuthTest extends TestCase
         $_SESSION['dev_remote_user'] = 'IDIR\\devuser';
         clearTestUser();
         $this->assertArrayNotHasKey('dev_remote_user', $_SESSION);
+    }
+
+    public function testGetAuthenticatedUserPrefersCanonicalSessionUserIdir(): void
+    {
+        $_SESSION['authenticated'] = true;
+        $_SESSION['user_idir'] = 'clan';
+        $_SERVER['REMOTE_USER'] = 'IDIR\\CLAN';
+
+        $this->assertSame('clan', getAuthenticatedUser());
     }
 }

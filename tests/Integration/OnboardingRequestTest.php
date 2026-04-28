@@ -42,4 +42,23 @@ class OnboardingRequestTest extends TestCase
         $this->assertStringContainsString('Access Request Pending', $response['body']);
         $this->assertStringContainsString('new.user@gov.bc.ca', $response['body']);
     }
+
+    public function testExistingUserMatchesCaseInsensitivelyAndSkipsOnboarding(): void
+    {
+        $stmt = $this->db->prepare("
+            INSERT INTO people (IDIR, Role, Name, Email, Status, Super, role_level, Title)
+            VALUES ('clan', 'Instructor', 'Clan User', 'clan@example.com', 'Active', '0', 0, 'Facilitator')
+        ");
+        $stmt->execute();
+
+        $response = $this->requestPage(
+            'onboarding.php',
+            [],
+            [],
+            ['REMOTE_USER' => 'IDIR\\CLAN']
+        );
+
+        $this->assertSame(302, $response['status']);
+        $this->assertSame('', $response['body']);
+    }
 }

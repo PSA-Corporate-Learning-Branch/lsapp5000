@@ -13,6 +13,42 @@
 
 require_once __DIR__ . '/db_connection.php';
 
+function stripIdirPrefix(?string $idir): ?string
+{
+    if ($idir === null) {
+        return null;
+    }
+
+    $idir = trim($idir);
+    if ($idir === '') {
+        return null;
+    }
+
+    if (stripos($idir, 'IDIR\\') === 0) {
+        return substr($idir, 5);
+    }
+
+    return $idir;
+}
+
+function normalizeIdir(?string $idir): ?string
+{
+    $idir = stripIdirPrefix($idir);
+    if ($idir === null) {
+        return null;
+    }
+
+    return strtolower($idir);
+}
+
+function idirEquals(?string $left, ?string $right): bool
+{
+    $left = normalizeIdir($left);
+    $right = normalizeIdir($right);
+
+    return $left !== null && $right !== null && $left === $right;
+}
+
 // Use database-backed sessions for HA readiness (shared across pods)
 if (session_status() !== PHP_SESSION_ACTIVE) {
     require_once __DIR__ . '/session_handler.php';
@@ -69,13 +105,17 @@ function getAuthenticatedUser()
         return null;
     }
 
-    // Strip IDIR\ prefix if present
-    if (stripos($remoteUser, 'IDIR\\') === 0) {
-        return substr($remoteUser, 5);
+    $username = stripIdirPrefix($remoteUser);
+    if ($username === null) {
+        return null;
     }
 
-    // Return as-is if no IDIR prefix
-    return $remoteUser;
+    // Once authenticated, prefer the canonical IDIR from the people table.
+    if (!empty($_SESSION['authenticated']) && isset($_SESSION['user_idir']) && idirEquals($_SESSION['user_idir'], $username)) {
+        return $_SESSION['user_idir'];
+    }
+
+    return $username;
 }
 
 /**
@@ -88,13 +128,14 @@ function getUserData($idir)
 {
     global $db;
 
-    if (!$idir) {
+    $normalizedIdir = normalizeIdir($idir);
+    if ($normalizedIdir === null) {
         return false;
     }
 
     try {
-        $stmt = $db->prepare("SELECT * FROM people WHERE IDIR = :idir LIMIT 1");
-        $stmt->execute([':idir' => $idir]);
+        $stmt = $db->prepare("SELECT * FROM people WHERE LOWER(IDIR) = :idir LIMIT 1");
+        $stmt->execute([':idir' => $normalizedIdir]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return $user ?: false;
@@ -114,7 +155,7 @@ function isAuthenticated()
     $username = getAuthenticatedUser();
 
     // Check if REMOTE_USER has changed (user switched)
-    if (isset($_SESSION['user_idir']) && $_SESSION['user_idir'] !== $username) {
+    if (isset($_SESSION['user_idir']) && !idirEquals($_SESSION['user_idir'], $username)) {
         // User has changed, clear the session
         session_destroy();
         session_start();
@@ -123,7 +164,7 @@ function isAuthenticated()
 
     // Check session cache first
     if (isset($_SESSION['authenticated']) && $_SESSION['authenticated'] === true &&
-        isset($_SESSION['user_idir']) && $_SESSION['user_idir'] === $username &&
+        isset($_SESSION['user_idir']) && idirEquals($_SESSION['user_idir'], $username) &&
         array_key_exists('role_level', $_SESSION['user_data'] ?? [])) {
         return true;
     }
@@ -140,14 +181,14 @@ function isAuthenticated()
         }
         // Cache authentication in session
         $_SESSION['authenticated'] = true;
-        $_SESSION['user_idir'] = $username;
+        $_SESSION['user_idir'] = $userData['IDIR'];
         $_SESSION['user_data'] = $userData;
 
         // Record last access (once per session, not every page load)
         if (empty($_SESSION['last_access_recorded'])) {
             try {
                 global $db;
-                $db->prepare("UPDATE people SET last_accessed_at = datetime('now', 'localtime') WHERE IDIR = ?")->execute([$username]);
+                $db->prepare("UPDATE people SET last_accessed_at = datetime('now', 'localtime') WHERE LOWER(IDIR) = ?")->execute([normalizeIdir($userData['IDIR'])]);
                 $_SESSION['last_access_recorded'] = true;
             } catch (PDOException $e) {
                 // Column may not exist yet — silently skip
