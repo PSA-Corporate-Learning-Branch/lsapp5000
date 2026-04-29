@@ -267,7 +267,7 @@ $base = APP_BASE_PATH;
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="btn btn-sm btn-outline-primary" href="<?= $base ?>/requests.php"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Requests</a>
+                        <a class="btn btn-sm btn-primary" href="<?= $base ?>/requests.php"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Requests</a>
                     </li>
                     <?php endif; ?>
                     <!-- Color mode switcher -->

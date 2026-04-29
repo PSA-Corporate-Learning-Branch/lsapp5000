@@ -87,6 +87,72 @@ body > main#main-content {
     --bs-btn-active-border-color: #0f5132;
 }
 
+/* Solid primary: Bootstrap's #0d6efd white-on-blue is ~4.47:1 — just under AA.
+   Darken to Bootstrap's $primary-700 so white text has comfortable margin. */
+.btn-primary {
+    --bs-btn-bg: #0a58ca;
+    --bs-btn-border-color: #0a58ca;
+    --bs-btn-hover-bg: #084298;
+    --bs-btn-hover-border-color: #084298;
+    --bs-btn-active-bg: #084298;
+    --bs-btn-active-border-color: #084298;
+}
+
+/* Solid danger: #dc3545 white-on-red is ~4.5:1 borderline; darken */
+.btn-danger {
+    --bs-btn-bg: #b02a37;
+    --bs-btn-border-color: #b02a37;
+    --bs-btn-hover-bg: #842029;
+    --bs-btn-hover-border-color: #842029;
+    --bs-btn-active-bg: #842029;
+    --bs-btn-active-border-color: #842029;
+}
+
+/* Solid secondary: #6c757d white-on-grey is ~4.54:1 marginal; darken */
+.btn-secondary {
+    --bs-btn-bg: #5c636a;
+    --bs-btn-border-color: #5c636a;
+    --bs-btn-hover-bg: #4d5459;
+    --bs-btn-hover-border-color: #4d5459;
+    --bs-btn-active-bg: #4d5459;
+    --bs-btn-active-border-color: #4d5459;
+}
+
+/* Outline button idle-state text colors: Bootstrap defaults sit right at
+   4.5:1 on white, which fails real-world AA when stroke widths are thin.
+   Darken so each variant clears the bar by a comfortable margin. */
+.btn-outline-primary {
+    --bs-btn-color: #0a58ca;
+    --bs-btn-border-color: #0a58ca;
+}
+.btn-outline-secondary {
+    --bs-btn-color: #5c636a;
+    --bs-btn-border-color: #5c636a;
+}
+.btn-outline-success {
+    --bs-btn-color: #146c43;
+    --bs-btn-border-color: #146c43;
+}
+.btn-outline-danger {
+    --bs-btn-color: #b02a37;
+    --bs-btn-border-color: #b02a37;
+}
+
+/* Outline-primary hover/focus: Bootstrap's default fills with #0d6efd —
+   the same 4.47:1 problem. Match the pattern used for the other outline
+   variants and darken the fill. */
+.btn-outline-primary:hover,
+.btn-outline-primary:focus-visible,
+.btn-outline-primary:active {
+    --bs-btn-hover-bg: #0a58ca;
+    --bs-btn-active-bg: #0a58ca;
+    --bs-btn-hover-border-color: #0a58ca;
+    --bs-btn-active-border-color: #0a58ca;
+    background-color: #0a58ca;
+    border-color: #0a58ca;
+    color: #fff;
+}
+
 /* Dark mode: outline button idle text needs sufficient contrast against dark bg */
 [data-bs-theme="dark"] .btn-outline-primary { color: #6ea8fe; border-color: #6ea8fe; }
 [data-bs-theme="dark"] .btn-outline-secondary { color: #a7acb1; border-color: #a7acb1; }
