@@ -14,7 +14,7 @@ function validatePageFeedbackPriority(string $priority): string
 function validatePageFeedbackStatus(string $status): string
 {
     $status = strtolower(trim($status));
-    $allowed = ['open', 'triaged', 'in_progress', 'resolved', 'closed', 'archived'];
+    $allowed = ['open', 'in_progress', 'in_review', 'closed', 'archived'];
     if (!in_array($status, $allowed, true)) {
         throw new InvalidArgumentException('Invalid feedback status.');
     }
@@ -395,9 +395,11 @@ function setPageFeedbackStatus(PDO $db, int $threadId, string $status, string $u
     }
 
     $status = validatePageFeedbackStatus($status);
+    $statusChanged = ((string)($thread['status'] ?? '')) !== $status;
+
     $now = date('Y-m-d H:i:s');
-    $resolvedAt = in_array($status, ['resolved', 'closed', 'archived'], true) ? $now : null;
-    $resolvedBy = in_array($status, ['resolved', 'closed', 'archived'], true) ? $userId : null;
+    $resolvedAt = in_array($status, ['in_review', 'closed', 'archived'], true) ? $now : null;
+    $resolvedBy = in_array($status, ['in_review', 'closed', 'archived'], true) ? $userId : null;
 
     $stmt = $db->prepare("
         UPDATE page_feedback_threads
@@ -415,5 +417,29 @@ function setPageFeedbackStatus(PDO $db, int $threadId, string $status, string $u
         ':id' => $threadId,
     ]);
 
-    return getPageFeedbackThread($db, $threadId) ?? [];
+    $updated = getPageFeedbackThread($db, $threadId) ?? [];
+
+    // When the local status changes and the thread mirrors a GitHub
+    // issue, push immediately so the issue's labels (status:<value>)
+    // and open/closed state reflect the new kanban position. Failures
+    // are non-fatal — the cron push will retry — and the local update
+    // already persisted above.
+    //
+    // The GitHub service is loaded just-in-time so callers (e.g. the
+    // kanban POST handler) don't have to require it themselves. A
+    // top-level require here would be circular: github_service requires
+    // this file. require_once inside the branch sidesteps that.
+    if ($statusChanged && (int)($updated['github_issue_number'] ?? 0) > 0) {
+        require_once __DIR__ . '/page_feedback_github_service.php';
+        if (isPageFeedbackGitHubEnabled()) {
+            try {
+                pushPageFeedbackThreadToGitHub($db, $threadId);
+            } catch (Throwable $e) {
+                error_log('page_feedback status push failed: ' . $e->getMessage());
+            }
+            $updated = getPageFeedbackThread($db, $threadId) ?? $updated;
+        }
+    }
+
+    return $updated;
 }

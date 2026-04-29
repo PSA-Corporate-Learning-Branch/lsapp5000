@@ -54,10 +54,10 @@ The thread is the root of a feedback note. One row per pin.
 | `scroll_x`, `scroll_y` | INTEGER | Captured at create time. |
 | `note_title`, `note_body` | TEXT | `note_body` required. |
 | `priority` | TEXT | `low` \| `normal` \| `high` \| `critical` (CHECK). |
-| `status` | TEXT | `open` \| `triaged` \| `in_progress` \| `resolved` \| `closed` \| `archived` (CHECK). |
+| `status` | TEXT | `open` \| `in_progress` \| `in_review` \| `closed` \| `archived` (CHECK). Maps to kanban columns: To Do, In Progress, In Review, Closed; archived has no column. |
 | `visibility` | TEXT | `internal` \| `team` (CHECK). Reserved for finer-grained gating. |
 | `created_by`, `created_at`, `updated_at` | | Standard. |
-| `resolved_at`, `resolved_by` | | Set automatically on transition into `resolved` or `closed`. |
+| `resolved_at`, `resolved_by` | | Set automatically on transition into `in_review`, `closed`, or `archived`. (Column names predate the rename — `in_review` is the new "ready for review" state, not a true resolution.) |
 | `github_*` | | Mirror metadata. See [GitHub sync](#github-sync). |
 | `sync_status` | TEXT | `pending` \| `synced` \| `error` \| `orphaned` (CHECK). |
 | `sync_error` | TEXT | Last push/pull error message. Cleared on success. |
@@ -189,7 +189,7 @@ php tools/page-feedback-pull.php --dry-run
 php tools/page-feedback-pull.php --batch=20
 ```
 
-Walks every thread with a known `github_issue_number` and pulls the latest issue state plus any new comments. Imports new comments as `source = 'github'`. Refreshes `github_state`, `github_labels_json`, `github_assignees_json`, `github_milestone_number`, and `github_last_synced_at`. May flip `status` from `open`/`triaged`/`in_progress` to `closed` when GitHub has the issue closed.
+Walks every thread with a known `github_issue_number` and pulls the latest issue state plus any new comments. Imports new comments as `source = 'github'`. Refreshes `github_state`, `github_labels_json`, `github_assignees_json`, `github_milestone_number`, and `github_last_synced_at`. May flip `status` from `open`/`in_progress`/`in_review` to `closed` when GitHub has the issue closed.
 
 ### `tools/page-feedback-repair.php`
 
@@ -253,6 +253,9 @@ Cascade rules: deleting a thread cascades the attachment row and removes the fil
 1. `page:<normalized-path>` — the `normalizePageFeedbackLabelPath()` value, slug-safe and truncated to 40 chars.
 2. The defaults from `page_feedback_github_labels_default`.
 3. The thread's priority as `priority:<value>`.
+4. The thread's status as `status:<value>` — replaced on every push, so the GitHub label always reflects the kanban column.
+
+Pushes resend the full label list, so when a status changes the old `status:*` label is dropped and the new one takes its place. `setPageFeedbackStatus()` triggers a synchronous push immediately on any status change for threads that have `github_issue_number` set (and sync is enabled), so kanban moves are reflected on GitHub right away rather than waiting for the next 5-minute cron tick. The push is best-effort — failures are recorded in `sync_status`/`sync_error` and the cron retries.
 
 ### Comment bodies
 
@@ -262,12 +265,12 @@ Cascade rules: deleting a thread cascades the attachment row and removes the fil
 
 `mapPageFeedbackStatusToGitHubState()`:
 
-- `resolved`, `closed`, `archived` → GitHub `closed`
+- `closed`, `archived` → GitHub `closed`
 - everything else → GitHub `open`
 
 `mapGitHubIssueStateToPageFeedbackStatus()`:
 
-- GitHub `closed` + LSApp `open`/`triaged`/`in_progress` → LSApp `closed`
+- GitHub `closed` + LSApp `open`/`in_progress`/`in_review` → LSApp `closed`
 - otherwise: keep current LSApp status
 
 The asymmetry is intentional: closing on GitHub closes locally, but reopening on GitHub does not auto-reopen LSApp — the local status reflects the reviewer's intent and shouldn't be churned by remote toggles.

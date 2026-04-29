@@ -224,6 +224,10 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
                         <input class="form-check-input" type="checkbox" id="pageFeedbackMineOnly">
                         <label class="form-check-label" for="pageFeedbackMineOnly">Show only my feedback</label>
                     </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="pageFeedbackShowResolved">
+                        <label class="form-check-label" for="pageFeedbackShowResolved">Include resolved/closed</label>
+                    </div>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <strong class="small text-uppercase">Notes On This Page</strong>

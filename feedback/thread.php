@@ -158,11 +158,19 @@ $syncEnabled = isPageFeedbackGitHubEnabled();
 $statusKey = (string)$thread['status'];
 $statusBadge = match ($statusKey) {
     'open' => 'bg-warning-subtle text-warning-emphasis',
-    'triaged', 'in_progress' => 'bg-info-subtle text-info-emphasis',
-    'resolved', 'closed' => 'bg-success-subtle text-success-emphasis',
+    'in_progress' => 'bg-info-subtle text-info-emphasis',
+    'in_review' => 'bg-primary-subtle text-primary-emphasis',
+    'closed' => 'bg-success-subtle text-success-emphasis',
     'archived' => 'bg-secondary-subtle text-secondary-emphasis',
     default => 'bg-secondary-subtle text-secondary-emphasis',
 };
+$statusLabels = [
+    'open' => 'To Do',
+    'in_progress' => 'In Progress',
+    'in_review' => 'In Review',
+    'closed' => 'Closed',
+    'archived' => 'Archived',
+];
 $priorityKey = (string)$thread['priority'];
 $priorityBadge = match ($priorityKey) {
     'critical' => 'bg-danger-subtle text-danger-emphasis',
@@ -191,7 +199,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="p-3 rounded border <?= $statusBadge ?> mb-3 small">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <span class="text-uppercase fw-semibold small">Status</span>
-                    <span class="fw-semibold"><?= htmlspecialchars(ucwords(str_replace('_', ' ', $statusKey))) ?></span>
+                    <span class="fw-semibold"><?= htmlspecialchars($statusLabels[$statusKey] ?? ucwords(str_replace('_', ' ', $statusKey))) ?></span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="text-uppercase fw-semibold small">Priority</span>
@@ -263,8 +271,8 @@ include __DIR__ . '/../includes/header.php';
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="status">
                 <select class="form-select form-select-sm" id="feedbackStatus" name="status" aria-label="Status">
-                    <?php foreach (['open', 'triaged', 'in_progress', 'resolved', 'closed', 'archived'] as $status) : ?>
-                    <option value="<?= $status ?>" <?= $thread['status'] === $status ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $status)) ?></option>
+                    <?php foreach ($statusLabels as $status => $label) : ?>
+                    <option value="<?= $status ?>" <?= $thread['status'] === $status ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
                     <?php endforeach; ?>
                 </select>
                 <button type="submit" class="btn btn-sm btn-outline-primary">Update status</button>

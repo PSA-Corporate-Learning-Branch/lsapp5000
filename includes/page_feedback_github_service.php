@@ -97,8 +97,11 @@ function buildPageFeedbackIssueBody(array $thread, ?PDO $db = null): string
 /**
  * Build the labels list for a thread issue.
  *
- * Default labels come from `page_feedback_github_labels_default`. We always
- * append `page:{normalized_path}` and `priority:{priority}`.
+ * Default labels come from `page_feedback_github_labels_default`. We
+ * always append `page:{normalized_path}`, `priority:{priority}`, and
+ * `status:{status}`. The status label lets GitHub reflect the kanban
+ * column the thread sits in — pushes resend the full label list, so
+ * stale `status:*` labels are replaced rather than accumulated.
  */
 function buildPageFeedbackIssueLabels(array $thread): array
 {
@@ -116,6 +119,7 @@ function buildPageFeedbackIssueLabels(array $thread): array
 
     $labels[] = 'page:' . normalizePageFeedbackLabelPath((string)($thread['page_path'] ?? ''));
     $labels[] = 'priority:' . (string)($thread['priority'] ?? 'normal');
+    $labels[] = 'status:' . (string)($thread['status'] ?? 'open');
 
     return array_values(array_unique($labels));
 }
@@ -400,7 +404,9 @@ function pushPendingPageFeedbackComments(PDO $db, int $threadId): array
  */
 function mapPageFeedbackStatusToGitHubState(string $status): string
 {
-    return in_array($status, ['resolved', 'closed', 'archived'], true) ? 'closed' : 'open';
+    // in_review is not terminal — it's "ready for review", so keep the
+    // GitHub issue open while reviewers are still looking at it.
+    return in_array($status, ['closed', 'archived'], true) ? 'closed' : 'open';
 }
 
 /**
@@ -562,19 +568,18 @@ function markPageFeedbackCommentSyncStatus(PDO $db, int $commentId, string $stat
 /**
  * Map a remote GitHub issue state to a local feedback status.
  *
- * - GitHub closed an open-ish thread → resolved.
- * - GitHub reopened a closed-ish thread → open.
- * - Otherwise the local state wins so triaged/in_progress/archived are preserved.
+ * - GitHub closed an active thread → closed.
+ * - GitHub reopened a closed thread → open.
+ * - Otherwise local wins (preserves in_progress, in_review, archived).
  */
 function mapGitHubIssueStateToPageFeedbackStatus(string $githubState, string $currentStatus): string
 {
-    $openLocal = ['open', 'triaged', 'in_progress'];
-    $closedLocal = ['resolved', 'closed'];
+    $openLocal = ['open', 'in_progress', 'in_review'];
 
     if ($githubState === 'closed' && in_array($currentStatus, $openLocal, true)) {
-        return 'resolved';
+        return 'closed';
     }
-    if ($githubState === 'open' && in_array($currentStatus, $closedLocal, true)) {
+    if ($githubState === 'open' && $currentStatus === 'closed') {
         return 'open';
     }
     return $currentStatus;

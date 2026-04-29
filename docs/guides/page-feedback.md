@@ -7,7 +7,7 @@ Pinned, page-anchored feedback notes that any signed-in user can drop on any pag
 - **Floating launcher** — every page has a "Feedback" button bottom-right. Click to open the side drawer.
 - **Drop a pin** — in the drawer, click "Start Review Mode", then click anywhere on the page to anchor a new note. A modal collects the title, body, and priority.
 - **Per-page scope** — pins are scoped to the page they were dropped on, including htmx tabs (`?tab=...`) and the documentation hub (`?path=docs/...`).
-- **Review dashboard** — `/feedback/` shows every thread filtered by status, priority, sync state, page path, or "mine".
+- **Kanban dashboard** — `/feedback/` is a 4-column board (To Do / In Progress / In Review / Closed). Drag cards to move them, or use each card's menu. Archived threads are hidden by default.
 - **Thread page** — `/feedback/thread.php?id=N` is the per-thread workspace: comments, attachments, status, and GitHub controls.
 - **GitHub mirror** — when enabled in settings, threads and comments push to a GitHub issue and pull replies back.
 
@@ -48,18 +48,24 @@ Pins are scoped by `page_path`. A few special cases:
 
 If you need pin-scope isolation for another tabbed page, see the implementation note in `reference/page-feedback.md`.
 
-## Review dashboard (`/feedback/`)
+## Kanban dashboard (`/feedback/`)
 
-Tabs along the top:
+Four-column board: **To Do**, **In Progress**, **In Review**, **Closed**. Each card shows the thread title, priority, page path, comment count, and sync-status badge (when out of sync).
 
-| Tab | What's in it |
-|---|---|
-| All | Every thread the current user is allowed to see |
-| Mine | Threads you authored |
-| Needs sync | Threads with `sync_status` of `pending`, `error`, or `orphaned` |
-| Recent comments | Threads ordered by their most recent comment timestamp |
+**Moving cards** (admin only):
 
-Filters in the toolbar (`page_path`, `status`, `priority`, `created_by`, free-text `search`) apply on top of the active tab.
+- **Drag and drop** — drag a card to another column. The status updates server-side and the board refreshes.
+- **Per-card menu** — the three-dot menu on each card lets you pick the destination column. Works without JavaScript (the form submits and the page reloads).
+
+**Filters** (sidebar):
+
+- Search (title or body)
+- Priority
+- Page path
+- "Show only my feedback" toggle
+- "Show archived" toggle — archived threads are hidden by default; toggle this on to see an archived section below the board.
+
+The kanban does not have a "needs sync" or "recent comments" tab. Sync issues surface as badges on individual cards. To find threads that need sync, filter by `sync_status` via the JSON API or open `/feedback/api.php?action=list`.
 
 ## Thread page (`/feedback/thread.php?id=N`)
 
@@ -72,14 +78,24 @@ Comments from GitHub render with a "from GitHub" badge and a `view` link to the 
 
 ### Status workflow
 
-`status` values: `open` → `triaged` → `in_progress` → `resolved` → `closed`. Plus `archived` for parking notes that are no longer actionable. Admins set the status from the sidebar form. The status maps to GitHub issue state:
+Five statuses map to four kanban columns plus an archived bucket:
+
+| Status | Column | Meaning |
+|---|---|---|
+| `open` | To Do | New or untriaged. |
+| `in_progress` | In Progress | Actively being worked on. |
+| `in_review` | In Review | Work is done, awaiting review/sign-off. |
+| `closed` | Closed | Reviewed and accepted; no further action. |
+| `archived` | (no column — hidden by default) | Parked, no longer actionable. |
+
+Admins move threads between statuses by dragging cards or using the card menu on the kanban. Status maps to GitHub issue state:
 
 | LSApp status | GitHub state |
 |---|---|
-| `resolved`, `closed`, `archived` | `closed` |
-| everything else | `open` |
+| `closed`, `archived` | `closed` |
+| `open`, `in_progress`, `in_review` | `open` |
 
-A pull from GitHub flips the LSApp status only if the local thread is currently `open`/`triaged`/`in_progress` and GitHub has the issue closed; it won't blow away an explicit `archived` or already-`resolved` state.
+`in_review` is intentionally **not** a GitHub-closing state — work is done locally but the issue stays open while reviewers look at it. A pull from GitHub flips the LSApp status to `closed` only if the local thread is currently active (`open`/`in_progress`/`in_review`); it won't blow away an explicit `archived`.
 
 ### Attachments
 
@@ -115,6 +131,17 @@ Set under `app_settings` (Settings → GitHub):
 | `page_feedback_public_base_url` | Optional. URL prefix used when the GitHub issue body links back to the page. |
 
 GitHub authentication uses the same PAT configured for the documentation-hub and other GitHub features (see `reference/api.md` for the auth setup).
+
+### Labels on the issue
+
+Every push sends the full label list, so the labels on a GitHub issue mirror the LSApp thread state:
+
+- `page:<path>` — which page the feedback was anchored to
+- `priority:<value>` — `low`/`normal`/`high`/`critical`
+- `status:<value>` — `open`/`in_progress`/`in_review`/`closed`/`archived` — replaced on every push, so when you drag a card between kanban columns the old `status:*` label disappears and the new one takes its place
+- whatever's configured in `page_feedback_github_labels_default`
+
+Status changes trigger an immediate push when the thread is linked to an issue and sync is enabled — the GitHub issue updates as soon as a kanban move completes, not on the next cron tick.
 
 ### What ends up on GitHub
 

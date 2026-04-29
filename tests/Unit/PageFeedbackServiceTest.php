@@ -320,9 +320,9 @@ class PageFeedbackServiceTest extends TestCase
             'note_body' => 'Dashboard issue',
         ], 'TEST001');
 
-        $updated = setPageFeedbackStatus($this->db, (int)$thread['id'], 'resolved', 'TEST002');
+        $updated = setPageFeedbackStatus($this->db, (int)$thread['id'], 'in_review', 'TEST002');
 
-        $this->assertSame('resolved', $updated['status']);
+        $this->assertSame('in_review', $updated['status']);
         $this->assertSame('TEST002', $updated['resolved_by']);
         $this->assertNotEmpty($updated['resolved_at']);
     }

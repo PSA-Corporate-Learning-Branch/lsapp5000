@@ -15,20 +15,27 @@
         // Drawer filter prefs persist across pages so the user only has to
         // set them once per session. Read with a defensive try/catch in case
         // localStorage is unavailable (private mode, quota, etc).
+        // Threads in these statuses are considered "active" — they're the
+        // default visible set. Resolved/closed/archived are hidden unless
+        // the drawer's "Include resolved/closed" toggle is on.
+        const ACTIVE_STATUSES = ['open', 'in_progress', 'in_review'];
+
         const PREFS_KEY = 'lsapp.pageFeedback.prefs.v1';
         function readPrefs() {
+            const defaults = { hidePins: false, mineOnly: false, showResolved: false };
             try {
                 const raw = window.localStorage.getItem(PREFS_KEY);
                 if (!raw) {
-                    return { hidePins: false, mineOnly: false };
+                    return defaults;
                 }
                 const parsed = JSON.parse(raw);
                 return {
                     hidePins: !!parsed.hidePins,
-                    mineOnly: !!parsed.mineOnly
+                    mineOnly: !!parsed.mineOnly,
+                    showResolved: !!parsed.showResolved
                 };
             } catch (e) {
-                return { hidePins: false, mineOnly: false };
+                return { hidePins: false, mineOnly: false, showResolved: false };
             }
         }
         function writePrefs(prefs) {
@@ -79,6 +86,7 @@
         const formEl = document.getElementById('pageFeedbackCreateForm');
         const hidePinsEl = document.getElementById('pageFeedbackHidePins');
         const mineOnlyEl = document.getElementById('pageFeedbackMineOnly');
+        const showResolvedEl = document.getElementById('pageFeedbackShowResolved');
 
         if (hidePinsEl) {
             hidePinsEl.checked = prefs.hidePins;
@@ -97,13 +105,25 @@
                 renderList();
             });
         }
+        if (showResolvedEl) {
+            showResolvedEl.checked = prefs.showResolved;
+            showResolvedEl.addEventListener('change', function () {
+                prefs.showResolved = showResolvedEl.checked;
+                writePrefs(prefs);
+                renderPins();
+                renderList();
+            });
+        }
 
         function visibleThreads() {
-            if (!prefs.mineOnly || !config.currentUser) {
-                return state.threads;
-            }
             return state.threads.filter(function (t) {
-                return (t.created_by || '') === config.currentUser;
+                if (!prefs.showResolved && ACTIVE_STATUSES.indexOf(t.status || 'open') === -1) {
+                    return false;
+                }
+                if (prefs.mineOnly && config.currentUser && (t.created_by || '') !== config.currentUser) {
+                    return false;
+                }
+                return true;
             });
         }
 
@@ -480,9 +500,19 @@
             if (!threads.length) {
                 const empty = document.createElement('div');
                 empty.className = 'text-body-secondary small';
-                empty.textContent = prefs.mineOnly && state.threads.length
-                    ? 'None of your feedback on this page.'
-                    : 'No feedback pins yet for this page.';
+                if (state.threads.length) {
+                    if (prefs.mineOnly && prefs.showResolved) {
+                        empty.textContent = 'None of your feedback on this page.';
+                    } else if (prefs.mineOnly) {
+                        empty.textContent = 'None of your active feedback on this page.';
+                    } else if (!prefs.showResolved) {
+                        empty.textContent = 'No active feedback on this page. Toggle "Include resolved/closed" to see archived notes.';
+                    } else {
+                        empty.textContent = 'No feedback pins yet for this page.';
+                    }
+                } else {
+                    empty.textContent = 'No feedback pins yet for this page.';
+                }
                 listEl.appendChild(empty);
                 return;
             }
