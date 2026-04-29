@@ -195,7 +195,7 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
         <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Feedback
     </button>
 
-    <div class="page-feedback-review-banner" id="pageFeedbackReviewBanner" hidden role="status" aria-live="polite">
+    <div class="page-feedback-review-banner" id="pageFeedbackReviewBanner" hidden role="status" aria-live="polite" data-bs-theme="dark">
         <span class="me-2"><i class="bi bi-pin-map me-1" aria-hidden="true"></i>Review mode</span>
         <span class="text-body-secondary me-3">Click anywhere on the page to drop a pin.</span>
         <button type="button" class="btn btn-sm btn-outline-light" id="pageFeedbackReviewBannerCancel">Cancel</button>

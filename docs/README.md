@@ -25,6 +25,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Content Inventory](guides/content-inventory.md) | File inventory dashboard, deletion queue, and cleanup operations |
 | [Surveys](guides/surveys.md) | CHEFS survey configuration, sync, reports, and export |
 | [Documentation Hub](guides/documentation-hub.md) | Searchable GitHub-synced documentation browser |
+| [Page Feedback](guides/page-feedback.md) | Pinned page feedback drawer, review dashboard, GitHub-issue mirror |
 | [Admin and Settings Overview](guides/admin-and-settings.md) | High-level map of admin-only tools and settings areas |
 | [Admin Dashboard](guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
 | [Application Settings](guides/admin/settings.md) | Demographic API, CHES email, GitHub, scheduler, and backup status |
@@ -72,6 +73,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Scheduled Tasks](reference/scheduled-tasks.md) | Developers, admins | Background tasks, scheduler cadence, and operational notes |
 | [Subsystem Inventory](reference/subsystem-inventory.md) | Developers, admins | High-level inventory of scheduled tasks, sub-apps, integrations, and CLI tooling |
 | [Documentation Hub](reference/documentation-hub.md) | Developers, admins | GitHub-synced docs mirror, rendered markdown viewer, and search behavior |
+| [Page Feedback](reference/page-feedback.md) | Developers, admins | Schema, scope normalization, GitHub sync internals, CLI tools, API endpoints |
 | [Leave Calendar](reference/leave-calendar.md) | Developers, admins | Leave calendar schema, service functions, import pipeline, flex schedules |
 | [The Story](reference/the-story.md) | Everyone | How LSApp came to be — paving the cow paths |
 

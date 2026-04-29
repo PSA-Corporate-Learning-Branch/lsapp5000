@@ -1,0 +1,313 @@
+# Page Feedback — Reference
+
+Technical reference for the page-feedback subsystem. For the user-facing how-to (drawer UI, review mode, dashboard tabs, GitHub sync setup), see [the page-feedback guide](../guides/page-feedback.md).
+
+## Code map
+
+```
+feedback/
+  index.php                       Review dashboard (list view, tabs, filters)
+  thread.php                      Per-thread page (sidebar layout, comments, attachments)
+  attachments.php                 Authenticated download endpoint with optional ?download=1
+  api.php                         JSON endpoints used by the in-page drawer
+
+includes/
+  page_feedback_service.php             CRUD, listing, status transitions, scope normalization
+  page_feedback_github_service.php      Push/pull/repair, label/title/body builders, state mapping
+  page_feedback_attachment_service.php  Upload validation, storage, listing, deletion
+  auth.php                              canViewPageFeedback / canCreatePageFeedback / canModeratePageFeedback
+
+assets/
+  js/page-feedback.js             Drawer + pin overlay + create modal client logic
+  css/page-feedback.css           Launcher, banner, pin, popover styles
+
+tools/
+  page-feedback-push.php          Push pending local threads/comments to GitHub
+  page-feedback-pull.php          Pull GitHub state and new comments back to LSApp
+  page-feedback-repair.php        Re-verify orphaned links and retry errored threads
+  backfill_page_feedback_doc_paths.php   One-off: rescope doc-hub pins from page_url
+  migrate_page_feedback_phaseN.php       Schema phase migrations (idempotent)
+```
+
+The footer (`includes/footer.php`) injects the launcher, drawer, banner, and create modal on every page when `canViewPageFeedback()` is true. The current user, page path, page URL, and page title are passed to the JS via `data-*` attributes on `#pageFeedbackRoot`.
+
+## Schema
+
+All tables are defined in `database/schema.sql`. Audit triggers are emitted alongside (see lines 2280+).
+
+### `page_feedback_threads`
+
+The thread is the root of a feedback note. One row per pin.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INTEGER PK | |
+| `site_key` | TEXT | Default `'lsapp'`. Reserved for future multi-site use. |
+| `page_url` | TEXT NOT NULL | Full absolute URL captured at create time. Source of truth for re-anchoring on rescope. |
+| `page_path` | TEXT NOT NULL | Normalized scope key. See [scope normalization](#scope-normalization). |
+| `page_title` | TEXT | Document title at create time. |
+| `selector`, `selector_text`, `selector_hash` | TEXT | CSS selector and the anchored element's text — used for pin re-resolution. |
+| `anchor_text_before`, `anchor_text_after` | TEXT | First/last 80 chars of the anchored element. Used for the staleness check on render. |
+| `x`, `y` | INTEGER | Absolute pageX/pageY at click time. Fallback when the selector resolves to the wrong element. |
+| `anchor_offset_x`, `anchor_offset_y` | REAL | 0–1 ratio of the click within the anchored element's bounding rect. |
+| `viewport_width`, `viewport_height` | INTEGER | Captured at create time. |
+| `scroll_x`, `scroll_y` | INTEGER | Captured at create time. |
+| `note_title`, `note_body` | TEXT | `note_body` required. |
+| `priority` | TEXT | `low` \| `normal` \| `high` \| `critical` (CHECK). |
+| `status` | TEXT | `open` \| `triaged` \| `in_progress` \| `resolved` \| `closed` \| `archived` (CHECK). |
+| `visibility` | TEXT | `internal` \| `team` (CHECK). Reserved for finer-grained gating. |
+| `created_by`, `created_at`, `updated_at` | | Standard. |
+| `resolved_at`, `resolved_by` | | Set automatically on transition into `resolved` or `closed`. |
+| `github_*` | | Mirror metadata. See [GitHub sync](#github-sync). |
+| `sync_status` | TEXT | `pending` \| `synced` \| `error` \| `orphaned` (CHECK). |
+| `sync_error` | TEXT | Last push/pull error message. Cleared on success. |
+
+Indexes: `(page_path, status)`, `(github_owner, github_repo, github_issue_number)`, `(sync_status)`, `(created_by)`.
+
+### `page_feedback_comments`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INTEGER PK | |
+| `thread_id` | INTEGER NOT NULL | FK with `ON DELETE CASCADE`. |
+| `body` | TEXT NOT NULL | |
+| `created_by`, `created_at`, `updated_at` | | Standard. |
+| `source` | TEXT | `local` \| `github` (CHECK). |
+| `github_comment_id`, `github_comment_url`, `github_last_synced_at` | | Mirror metadata. |
+| `sync_status`, `sync_error` | TEXT | Per-comment sync state. |
+
+Index: `(thread_id)`.
+
+### `page_feedback_attachments`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INTEGER PK | |
+| `thread_id` | INTEGER NOT NULL | FK with `ON DELETE CASCADE`. |
+| `comment_id` | INTEGER | FK with `ON DELETE SET NULL`. Nullable; reserved for attaching to a specific comment in a future iteration. |
+| `filename` | TEXT NOT NULL | Original (sanitized) display name. |
+| `mime_type` | TEXT NOT NULL | Detected via `finfo`, validated against the allow-list. |
+| `size_bytes` | INTEGER NOT NULL | |
+| `storage_path` | TEXT NOT NULL | Relative to `STORAGE_DIR`. |
+| `sha256` | TEXT NOT NULL | Hex-encoded content digest. |
+| `created_by`, `created_at` | | Standard. |
+
+Indexes: `(thread_id)`, `(sha256)`.
+
+### `page_feedback_sync_runs`
+
+One row per CLI run (`tools/page-feedback-push.php`, `…-pull.php`, `…-repair.php`). Used by the per-thread "Sync history" panel.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INTEGER PK | |
+| `direction` | TEXT | `push` \| `pull` \| `repair` (CHECK). |
+| `status` | TEXT | `running` \| `success` \| `partial` \| `error` (CHECK). |
+| `started_at`, `finished_at` | | |
+| `items_processed`, `items_failed` | INTEGER | |
+| `log_json` | TEXT | Optional structured log. |
+
+There is no per-thread foreign key — `getPageFeedbackSyncRunsForThread()` joins via the thread's GitHub identity inside the run's log.
+
+## App settings
+
+Stored in `app_settings`. Configured via Settings → GitHub. None are pre-seeded.
+
+| Key | Purpose | Default |
+|---|---|---|
+| `page_feedback_enabled` | `'1'` to enable GitHub sync. Anything else disables it. | unset (disabled) |
+| `page_feedback_github_owner` | GitHub org/user. | unset |
+| `page_feedback_github_repo` | GitHub repo. | unset |
+| `page_feedback_github_labels_default` | Comma-separated extra labels. | unset |
+| `page_feedback_public_base_url` | Optional URL prefix used when rebuilding LSApp links inside GitHub issue bodies (e.g., for replays from prod links pointing at staging). | unset |
+
+GitHub auth piggybacks on the project's existing PAT (see `reference/api.md`). The PAT needs `issues:write` and `pull-requests:read` is not required.
+
+## Scope normalization
+
+`normalizePageFeedbackPath()` in `includes/page_feedback_service.php` produces the canonical `page_path` value. Rules:
+
+1. Parse out only the URL path component.
+2. Strip `APP_BASE_PATH` if present (`/lsapp/foo.php` → `/foo.php`).
+3. Collapse repeated slashes.
+4. **Documentation hub special case**: when the path is `/documentation/github-doc.php`, append `?path=<docpath>` if the URL has a `path` query parameter that matches `^docs/[A-Za-z0-9._/-]{1,200}\.md$`.
+5. **Tab allowlist**: otherwise, append `?tab=<value>` if the URL has a `tab` query parameter matching `[A-Za-z0-9_-]{1,40}`.
+6. All other query parameters are dropped.
+
+The matching JS lives in `currentPagePath()` in `assets/js/page-feedback.js` — both must agree on the normalization or pin lookups won't find their threads.
+
+To add a new query param to the allowlist (e.g., a different sub-app needs scope isolation), edit both functions in lockstep and add a unit test in `tests/Unit/PageFeedbackServiceTest.php`.
+
+## Permissions
+
+| Function | Returns | Used by |
+|---|---|---|
+| `canViewPageFeedback()` | `isAuthenticated()` | Drawer injection in footer, dashboard, thread page, all API endpoints |
+| `canCreatePageFeedback()` | `isAuthenticated()` | Create-thread API, comment API, attachment upload, drawer's Start Review Mode button |
+| `canModeratePageFeedback()` | `getUserRoleLevel() >= 1` | Status changes, GitHub push/pull/repair, attachment delete, thread delete |
+
+Defined in `includes/auth.php`. Wire any new feedback endpoint to the appropriate gate.
+
+## API endpoints (`feedback/api.php`)
+
+All endpoints return `application/json`. CSRF: GET endpoints don't require a token; POST endpoints require `requireCSRFToken()` via `csrfField()`.
+
+| Method | `?action=...` | Body / params | Returns |
+|---|---|---|---|
+| GET | `list` | `page_path` | `{threads: [...]}` for the given normalized path. |
+| GET | `thread` | `id` | Single thread with `comments` array. |
+| GET | `preview` | `id` | Compact preview used by the pin popover. |
+| POST | `create` | Form fields matching the create modal | New thread row. |
+| POST | `comment` | `id`, `body` | Adds a local comment. |
+| POST | `status` | `id`, `status` | Admin only. Updates status. |
+| POST | `sync_thread` | `id` | Admin only. Push to GitHub now. |
+| POST | `pull_thread` | `id` | Admin only. Pull from GitHub now. |
+| POST | `delete_thread` | `id` | Admin only. Hard delete (cascades comments and attachments). |
+| POST | `repair_thread` | `id` | Admin only. Verify the GitHub link, set `orphaned` if missing. |
+
+Auth gate is centralized at the top of `api.php` — every action checks `canViewPageFeedback()` first, then the per-action `canCreate*` or `canModerate*` as appropriate.
+
+## CLI tools
+
+All run via the unified scheduler. Each registers its run in `page_feedback_sync_runs` so the dashboard's per-thread sync history can render it.
+
+### `tools/page-feedback-push.php`
+
+```
+php tools/page-feedback-push.php
+php tools/page-feedback-push.php --dry-run
+php tools/page-feedback-push.php --batch=20
+```
+
+Pushes any thread with `sync_status` in (`pending`, `error`) and any comment with `sync_status = 'pending'`. Creates GitHub issues for threads that don't have one yet, otherwise updates the existing issue (title, body, labels, state).
+
+### `tools/page-feedback-pull.php`
+
+```
+php tools/page-feedback-pull.php
+php tools/page-feedback-pull.php --dry-run
+php tools/page-feedback-pull.php --batch=20
+```
+
+Walks every thread with a known `github_issue_number` and pulls the latest issue state plus any new comments. Imports new comments as `source = 'github'`. Refreshes `github_state`, `github_labels_json`, `github_assignees_json`, `github_milestone_number`, and `github_last_synced_at`. May flip `status` from `open`/`triaged`/`in_progress` to `closed` when GitHub has the issue closed.
+
+### `tools/page-feedback-repair.php`
+
+```
+php tools/page-feedback-repair.php
+php tools/page-feedback-repair.php --dry-run
+php tools/page-feedback-repair.php --batch=20
+```
+
+For each thread in `error` or `orphaned`: verifies the linked issue still exists. Missing issues get downgraded to `orphaned` so the dashboard surfaces them. Also retries the most recent push for `error` rows.
+
+### `tools/backfill_page_feedback_doc_paths.php`
+
+One-off. Re-scopes pre-fix doc-hub threads from `/documentation/github-doc.php` (collapsed scope) to `/documentation/github-doc.php?path=docs/foo.md` by parsing each thread's stored `page_url`. Idempotent. Already run on prod; left in the repo as a reference.
+
+## Scheduled tasks
+
+Registered in `database/schema.sql` (the `scheduled_tasks` seed) and `includes/scheduler.php`:
+
+| Task ID | Cron | Tool |
+|---|---|---|
+| `page_feedback_push` | `*/5 * * * *` | `tools/page-feedback-push.php` |
+| `page_feedback_pull` | `*/15 * * * *` | `tools/page-feedback-pull.php` |
+| `page_feedback_repair` | `0 */2 * * *` | `tools/page-feedback-repair.php` |
+
+All three are platform-`any`. They participate in the global scheduler lock; per-task `flock()` files live in `storage/scheduler/locks/`.
+
+## Attachments
+
+`includes/page_feedback_attachment_service.php`:
+
+- **Max size**: `pageFeedbackAttachmentMaxBytes()` returns `10 * 1024 * 1024` (10 MB). Bump in code if needed.
+- **Allowed MIMEs**: `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `application/pdf`. Detected via `finfo_file`, not the client-supplied `Content-Type`.
+- **Storage**: `STORAGE_DIR/page_feedback/<thread_id>/<sha256>-<safe-name>`. The SHA-256 prefix prevents same-name collisions and lays the groundwork for future content-addressable dedup.
+- **Filename safety**: `pageFeedbackAttachmentSafeFilename()` strips path separators, control chars, and reserved Windows names; truncates to 100 chars; preserves the extension.
+
+The download endpoint is `feedback/attachments.php?id=<attachment_id>`. Add `&download=1` for `Content-Disposition: attachment`. Without it, the file inlines in the browser.
+
+Cascade rules: deleting a thread cascades the attachment row and removes the file from disk. Deleting an attachment row removes the file from disk. Detaching a comment (`comment_id`) sets the FK to NULL; the file stays.
+
+## GitHub sync internals
+
+### Issue title
+
+`buildPageFeedbackIssueTitle()` — `[<page-path>] <note-title-or-page-title>`. Truncated to GitHub's title limit.
+
+### Issue body
+
+`buildPageFeedbackIssueBody()` — Markdown including:
+
+- Author attribution line (the LSApp author's display name from `people`, never the bot's GitHub identity)
+- A link back to the LSApp page (using `page_feedback_public_base_url` if set, otherwise the captured `page_url`)
+- A link to the thread page in LSApp
+- The note body
+- Anchor metadata (selector + first 80 chars of anchored text) for repro
+
+### Labels
+
+`buildPageFeedbackIssueLabels()`:
+
+1. `page:<normalized-path>` — the `normalizePageFeedbackLabelPath()` value, slug-safe and truncated to 40 chars.
+2. The defaults from `page_feedback_github_labels_default`.
+3. The thread's priority as `priority:<value>`.
+
+### Comment bodies
+
+`buildPageFeedbackGitHubCommentBody()` prepends an attribution header (`> <author-display-name> via LSApp`) so GitHub readers see who really wrote it.
+
+### State mapping
+
+`mapPageFeedbackStatusToGitHubState()`:
+
+- `resolved`, `closed`, `archived` → GitHub `closed`
+- everything else → GitHub `open`
+
+`mapGitHubIssueStateToPageFeedbackStatus()`:
+
+- GitHub `closed` + LSApp `open`/`triaged`/`in_progress` → LSApp `closed`
+- otherwise: keep current LSApp status
+
+The asymmetry is intentional: closing on GitHub closes locally, but reopening on GitHub does not auto-reopen LSApp — the local status reflects the reviewer's intent and shouldn't be churned by remote toggles.
+
+### Conflict handling
+
+There's no merge for the body or title — push always wins. Comments are append-only on both sides; pulls dedup by `github_comment_id`. If you edit a comment on GitHub after it's been imported, the LSApp copy is **not** updated (intentional — the import is a one-time materialization).
+
+## Documentation hub interaction
+
+The doc hub uses `?path=docs/foo.md` as its URL for all docs. Without the doc-hub special case in `normalizePageFeedbackPath()`, every doc would share a pin scope. The fix preserves the `path` param but only when it matches the doc-hub URL and the doc-path regex — keeping arbitrary `path` params on other pages from polluting the scope.
+
+## Audit trail
+
+`page_feedback_threads` and `page_feedback_comments` are both audited by triggers in `database/schema.sql` (lines 2280+). The audit log captures inserts, updates, and deletes with a `json_object()` snapshot of the row.
+
+If you add a column to either table, update its audit triggers in:
+
+- `database/schema.sql` (the canonical definitions)
+- `tests/setup.sql` (test database mirror)
+- A migration script for existing databases
+
+## Testing
+
+`tests/Unit/PageFeedbackServiceTest.php` covers:
+
+- Path normalization (tab allowlist, doc-hub path allowlist, validation rejection)
+- Thread create/update with anchor metadata round-trips
+- Anchor offset clamping
+- Listing filtered by path, by sync status, ordered by recent comments
+- Comment add and link
+- Thread delete cascades
+- Status transitions setting `resolved_at` / `resolved_by`
+
+Run: `./vendor/bin/phpunit tests/Unit/PageFeedbackServiceTest.php`.
+
+## See also
+
+- [Page Feedback (guide)](../guides/page-feedback.md) — user/admin walkthrough
+- [Database Schema](schema.md) — full schema, where these tables live
+- [API Reference](api.md) — REST API; the `/feedback/api.php` JSON endpoints are app-internal, not part of the public REST API
+- [Scheduled Tasks](scheduled-tasks.md) — push/pull/repair cadence
+- [Subsystem Inventory](subsystem-inventory.md) — high-level system map
