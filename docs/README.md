@@ -125,6 +125,7 @@ Strategic evaluations, migration plans, and architectural analyses are now group
 | [ELM Class Components](assessments/features-and-workflows/elm-class-components-plan.md) | Mar 2026 | ELM class components architecture plan |
 | [Content Inventory Content Indexing](assessments/features-and-workflows/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |
 | [Learning Folder Report](assessments/features-and-workflows/learning_folder_report.md) | 2026 | Assessment and findings for learning folder content |
+| [LSApp Page Feedback Build Checklist](assessments/features-and-workflows/page-feedback-build-checklist-2026-04-28.md) | Apr 2026 | File-by-file implementation checklist for an LSApp-native page review system with GitHub Issues sync |
 | [Vacation Calendar Subapp Assessment](assessments/features-and-workflows/vacation-calendar-subapp-assessment-2026-04-10.md) | Apr 2026 | Assessment of the vacation calendar sub-application |
 
 ### Operations and Infrastructure
