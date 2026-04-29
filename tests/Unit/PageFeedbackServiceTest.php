@@ -103,6 +103,33 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertSame('Confirmed in Firefox.', $reloaded['comments'][0]['body']);
     }
 
+    public function testDeleteThreadRemovesThreadAndComments(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Dashboard issue',
+        ], 'TEST001');
+        $threadId = (int)$thread['id'];
+        addPageFeedbackComment($this->db, $threadId, 'Reproduced.', 'TEST002');
+        addPageFeedbackComment($this->db, $threadId, 'Confirmed in Firefox.', 'TEST002');
+
+        $deleted = deletePageFeedbackThread($this->db, $threadId);
+
+        $this->assertTrue($deleted);
+        $this->assertNull(getPageFeedbackThread($this->db, $threadId));
+        $remainingComments = (int)$this->db->query(
+            "SELECT COUNT(*) FROM page_feedback_comments WHERE thread_id = $threadId"
+        )->fetchColumn();
+        $this->assertSame(0, $remainingComments);
+    }
+
+    public function testDeleteThreadRejectsMissingThread(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        deletePageFeedbackThread($this->db, 999999);
+    }
+
     public function testStatusTransitionSetsResolvedMetadata(): void
     {
         $thread = createPageFeedbackThread($this->db, [

@@ -408,3 +408,229 @@ function markPageFeedbackCommentSyncStatus(PDO $db, int $commentId, string $stat
         ':id' => $commentId,
     ]);
 }
+
+/**
+ * Map a remote GitHub issue state to a local feedback status.
+ *
+ * - GitHub closed an open-ish thread → resolved.
+ * - GitHub reopened a closed-ish thread → open.
+ * - Otherwise the local state wins so triaged/in_progress/archived are preserved.
+ */
+function mapGitHubIssueStateToPageFeedbackStatus(string $githubState, string $currentStatus): string
+{
+    $openLocal = ['open', 'triaged', 'in_progress'];
+    $closedLocal = ['resolved', 'closed'];
+
+    if ($githubState === 'closed' && in_array($currentStatus, $openLocal, true)) {
+        return 'resolved';
+    }
+    if ($githubState === 'open' && in_array($currentStatus, $closedLocal, true)) {
+        return 'open';
+    }
+    return $currentStatus;
+}
+
+/**
+ * Pull a thread from GitHub: refresh metadata, import any new GitHub-side
+ * comments, and sync the local status if the issue state changed.
+ *
+ * Returns ['ok' => bool, 'data' => ['comments_imported' => int]] or an
+ * error envelope.
+ */
+function pullPageFeedbackThreadFromGitHub(PDO $db, int $threadId): array
+{
+    if (!isPageFeedbackGitHubEnabled()) {
+        return [
+            'ok' => false,
+            'error' => 'disabled',
+            'http_status' => null,
+            'message' => 'Page feedback GitHub sync is disabled.',
+            'github_response' => null,
+        ];
+    }
+
+    $thread = getPageFeedbackThread($db, $threadId);
+    if ($thread === null) {
+        return [
+            'ok' => false,
+            'error' => 'not_found',
+            'http_status' => null,
+            'message' => 'Feedback thread not found.',
+            'github_response' => null,
+        ];
+    }
+
+    $owner = (string)($thread['github_owner'] ?? '');
+    $repo = (string)($thread['github_repo'] ?? '');
+    $issueNumber = (int)($thread['github_issue_number'] ?? 0);
+    if ($owner === '' || $repo === '' || $issueNumber <= 0) {
+        return [
+            'ok' => false,
+            'error' => 'not_linked',
+            'http_status' => null,
+            'message' => 'Thread is not linked to a GitHub issue yet.',
+            'github_response' => null,
+        ];
+    }
+
+    $issueResult = getGitHubIssue($owner, $repo, $issueNumber);
+    if (!$issueResult['ok']) {
+        if (($issueResult['error'] ?? '') === 'not_found') {
+            markPageFeedbackThreadSyncStatus($db, $threadId, 'orphaned', 'GitHub issue not found.');
+        } else {
+            markPageFeedbackThreadSyncStatus($db, $threadId, 'error', (string)($issueResult['message'] ?? 'GitHub pull failed.'));
+        }
+        return $issueResult;
+    }
+
+    persistPageFeedbackThreadGitHubMetadata($db, $threadId, $owner, $repo, $issueResult['data']);
+
+    $current = getPageFeedbackThread($db, $threadId);
+    $mappedStatus = mapGitHubIssueStateToPageFeedbackStatus(
+        (string)($issueResult['data']['state'] ?? ''),
+        (string)($current['status'] ?? 'open')
+    );
+    if ($mappedStatus !== (string)$current['status']) {
+        setPageFeedbackStatus($db, $threadId, $mappedStatus, 'github-sync');
+    }
+
+    $commentsResult = listGitHubIssueComments($owner, $repo, $issueNumber);
+    if (!$commentsResult['ok']) {
+        return [
+            'ok' => false,
+            'error' => $commentsResult['error'] ?? 'unknown',
+            'http_status' => $commentsResult['http_status'] ?? null,
+            'message' => $commentsResult['message'] ?? 'Failed to list GitHub comments.',
+            'github_response' => $commentsResult['github_response'] ?? null,
+            'data' => ['comments_imported' => 0],
+        ];
+    }
+
+    $imported = importPageFeedbackGitHubComments($db, $threadId, $commentsResult['data']);
+
+    return [
+        'ok' => true,
+        'data' => ['comments_imported' => $imported],
+    ];
+}
+
+/**
+ * Insert any GitHub-side comments that aren't already mirrored locally.
+ * Returns the count newly inserted.
+ */
+function importPageFeedbackGitHubComments(PDO $db, int $threadId, array $remoteComments): int
+{
+    $existingStmt = $db->prepare("
+        SELECT github_comment_id
+        FROM page_feedback_comments
+        WHERE thread_id = :thread_id AND github_comment_id IS NOT NULL
+    ");
+    $existingStmt->execute([':thread_id' => $threadId]);
+    $existing = array_map('intval', $existingStmt->fetchAll(PDO::FETCH_COLUMN));
+
+    $insert = $db->prepare("
+        INSERT INTO page_feedback_comments (
+            thread_id, body, created_by, created_at, updated_at,
+            source, github_comment_id, github_comment_url, github_last_synced_at,
+            sync_status, sync_error
+        ) VALUES (
+            :thread_id, :body, :created_by, :created_at, :updated_at,
+            'github', :github_comment_id, :github_comment_url, :github_last_synced_at,
+            'synced', NULL
+        )
+    ");
+
+    $now = date('Y-m-d H:i:s');
+    $imported = 0;
+
+    foreach ($remoteComments as $comment) {
+        if (!is_array($comment)) {
+            continue;
+        }
+        $commentId = (int)($comment['id'] ?? 0);
+        if ($commentId <= 0 || in_array($commentId, $existing, true)) {
+            continue;
+        }
+        $createdAt = (string)($comment['created_at'] ?? '');
+        if ($createdAt !== '') {
+            $ts = strtotime($createdAt);
+            $createdAt = $ts !== false ? date('Y-m-d H:i:s', $ts) : $now;
+        } else {
+            $createdAt = $now;
+        }
+
+        $insert->execute([
+            ':thread_id' => $threadId,
+            ':body' => (string)($comment['body'] ?? ''),
+            ':created_by' => 'github:' . (string)($comment['user']['login'] ?? 'unknown'),
+            ':created_at' => $createdAt,
+            ':updated_at' => $now,
+            ':github_comment_id' => $commentId,
+            ':github_comment_url' => (string)($comment['html_url'] ?? ''),
+            ':github_last_synced_at' => $now,
+        ]);
+        $existing[] = $commentId;
+        $imported++;
+    }
+
+    if ($imported > 0) {
+        $db->prepare("UPDATE page_feedback_threads SET updated_at = :updated_at WHERE id = :id")
+            ->execute([':updated_at' => $now, ':id' => $threadId]);
+    }
+
+    return $imported;
+}
+
+/**
+ * Repair a thread's sync state. Re-checks the linked issue exists and
+ * refreshes metadata. Marks orphaned if the issue is gone.
+ */
+function repairPageFeedbackThreadSync(PDO $db, int $threadId): array
+{
+    if (!isPageFeedbackGitHubEnabled()) {
+        return [
+            'ok' => false,
+            'error' => 'disabled',
+            'http_status' => null,
+            'message' => 'Page feedback GitHub sync is disabled.',
+            'github_response' => null,
+        ];
+    }
+
+    $thread = getPageFeedbackThread($db, $threadId);
+    if ($thread === null) {
+        return [
+            'ok' => false,
+            'error' => 'not_found',
+            'http_status' => null,
+            'message' => 'Feedback thread not found.',
+            'github_response' => null,
+        ];
+    }
+
+    $owner = (string)($thread['github_owner'] ?? '');
+    $repo = (string)($thread['github_repo'] ?? '');
+    $issueNumber = (int)($thread['github_issue_number'] ?? 0);
+    if ($owner === '' || $repo === '' || $issueNumber <= 0) {
+        return [
+            'ok' => false,
+            'error' => 'not_linked',
+            'http_status' => null,
+            'message' => 'Thread is not linked to a GitHub issue yet.',
+            'github_response' => null,
+        ];
+    }
+
+    $issueResult = getGitHubIssue($owner, $repo, $issueNumber);
+    if (!$issueResult['ok']) {
+        if (($issueResult['error'] ?? '') === 'not_found') {
+            markPageFeedbackThreadSyncStatus($db, $threadId, 'orphaned', 'GitHub issue not found.');
+        } else {
+            markPageFeedbackThreadSyncStatus($db, $threadId, 'error', (string)($issueResult['message'] ?? 'GitHub repair failed.'));
+        }
+        return $issueResult;
+    }
+
+    persistPageFeedbackThreadGitHubMetadata($db, $threadId, $owner, $repo, $issueResult['data']);
+    return ['ok' => true, 'data' => $issueResult['data']];
+}

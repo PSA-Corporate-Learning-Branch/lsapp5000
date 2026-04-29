@@ -395,4 +395,273 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertSame(0, $result['processed']);
         $this->assertEmpty($this->capturedRequests);
     }
+
+    private function makeLinkedThread(array $overrides = []): array
+    {
+        $thread = $this->makeThread($overrides);
+        $this->db->prepare("
+            UPDATE page_feedback_threads
+            SET github_owner = 'PSA-Corporate-Learning-Branch',
+                github_repo = 'lsapp-feedback',
+                github_issue_number = 142,
+                github_issue_url = 'https://github.com/PSA-Corporate-Learning-Branch/lsapp-feedback/issues/142',
+                sync_status = 'synced'
+            WHERE id = :id
+        ")->execute([':id' => (int)$thread['id']]);
+        return getPageFeedbackThread($this->db, (int)$thread['id']);
+    }
+
+    public function testStatusMapperClosesOpenThreadWhenIssueClosed(): void
+    {
+        $this->assertSame('resolved', mapGitHubIssueStateToPageFeedbackStatus('closed', 'open'));
+        $this->assertSame('resolved', mapGitHubIssueStateToPageFeedbackStatus('closed', 'triaged'));
+        $this->assertSame('resolved', mapGitHubIssueStateToPageFeedbackStatus('closed', 'in_progress'));
+    }
+
+    public function testStatusMapperPreservesAlreadyClosedStates(): void
+    {
+        $this->assertSame('resolved', mapGitHubIssueStateToPageFeedbackStatus('closed', 'resolved'));
+        $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'closed'));
+        $this->assertSame('archived', mapGitHubIssueStateToPageFeedbackStatus('closed', 'archived'));
+    }
+
+    public function testStatusMapperReopensClosedThreadWhenIssueReopened(): void
+    {
+        $this->assertSame('open', mapGitHubIssueStateToPageFeedbackStatus('open', 'resolved'));
+        $this->assertSame('open', mapGitHubIssueStateToPageFeedbackStatus('open', 'closed'));
+    }
+
+    public function testStatusMapperPreservesOpenLocalStates(): void
+    {
+        $this->assertSame('triaged', mapGitHubIssueStateToPageFeedbackStatus('open', 'triaged'));
+        $this->assertSame('in_progress', mapGitHubIssueStateToPageFeedbackStatus('open', 'in_progress'));
+        $this->assertSame('open', mapGitHubIssueStateToPageFeedbackStatus('open', 'open'));
+        $this->assertSame('archived', mapGitHubIssueStateToPageFeedbackStatus('open', 'archived'));
+    }
+
+    public function testPullClosedIssueResolvesLocalThread(): void
+    {
+        $thread = $this->makeLinkedThread();
+
+        $this->installHook([
+            // GET issue
+            ['status' => 200, 'body' => [
+                'number' => 142,
+                'state' => 'closed',
+                'html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/lsapp-feedback/issues/142',
+                'labels' => [['name' => 'page-feedback']],
+            ]],
+            // GET comments
+            ['status' => 200, 'body' => []],
+        ]);
+
+        $result = pullPageFeedbackThreadFromGitHub($this->db, (int)$thread['id']);
+
+        $this->assertTrue($result['ok']);
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('resolved', $reloaded['status']);
+        $this->assertSame('closed', $reloaded['github_state']);
+        $this->assertNotEmpty($reloaded['resolved_at']);
+    }
+
+    public function testPullReopenedIssuePreservesAdvancedLocalState(): void
+    {
+        $thread = $this->makeLinkedThread();
+        setPageFeedbackStatus($this->db, (int)$thread['id'], 'in_progress', 'TEST002');
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['number' => 142, 'state' => 'open', 'html_url' => '']],
+            ['status' => 200, 'body' => []],
+        ]);
+
+        $result = pullPageFeedbackThreadFromGitHub($this->db, (int)$thread['id']);
+
+        $this->assertTrue($result['ok']);
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('in_progress', $reloaded['status']);
+    }
+
+    public function testPullImportsGitHubCommentsOnce(): void
+    {
+        $thread = $this->makeLinkedThread();
+
+        $payload = [
+            ['status' => 200, 'body' => ['number' => 142, 'state' => 'open', 'html_url' => '']],
+            ['status' => 200, 'body' => [
+                [
+                    'id' => 9001,
+                    'body' => 'Looks good to me.',
+                    'html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/lsapp-feedback/issues/142#issuecomment-9001',
+                    'user' => ['login' => 'bcgov-bot'],
+                    'created_at' => '2026-04-28T10:11:12Z',
+                ],
+                [
+                    'id' => 9002,
+                    'body' => 'Confirmed in production.',
+                    'html_url' => '',
+                    'user' => ['login' => 'reviewer'],
+                    'created_at' => '2026-04-28T10:15:00Z',
+                ],
+            ]],
+        ];
+
+        $this->installHook($payload);
+        $first = pullPageFeedbackThreadFromGitHub($this->db, (int)$thread['id']);
+        $this->assertTrue($first['ok']);
+        $this->assertSame(2, $first['data']['comments_imported']);
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertCount(2, $reloaded['comments']);
+        $sources = array_column($reloaded['comments'], 'source');
+        $this->assertSame(['github', 'github'], $sources);
+
+        // Re-pull with same payload — no new comments inserted.
+        $this->capturedRequests = [];
+        $this->installHook($payload);
+        $second = pullPageFeedbackThreadFromGitHub($this->db, (int)$thread['id']);
+        $this->assertTrue($second['ok']);
+        $this->assertSame(0, $second['data']['comments_imported']);
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertCount(2, $reloaded['comments']);
+    }
+
+    public function testPullMarksMissingIssueOrphaned(): void
+    {
+        $thread = $this->makeLinkedThread();
+
+        $this->installHook([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+        ]);
+
+        $result = pullPageFeedbackThreadFromGitHub($this->db, (int)$thread['id']);
+
+        $this->assertFalse($result['ok']);
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('orphaned', $reloaded['sync_status']);
+    }
+
+    public function testPullSkipsThreadsWithoutLink(): void
+    {
+        $thread = $this->makeThread();
+        $result = pullPageFeedbackThreadFromGitHub($this->db, (int)$thread['id']);
+        $this->assertFalse($result['ok']);
+        $this->assertSame('not_linked', $result['error']);
+        $this->assertEmpty($this->capturedRequests);
+    }
+
+    public function testRepairThreadRecoversWhenIssueExists(): void
+    {
+        $thread = $this->makeLinkedThread();
+        markPageFeedbackThreadSyncStatus($this->db, (int)$thread['id'], 'error', 'Earlier failure');
+
+        $this->installHook([
+            ['status' => 200, 'body' => [
+                'number' => 142,
+                'state' => 'open',
+                'html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/lsapp-feedback/issues/142',
+            ]],
+        ]);
+
+        $result = repairPageFeedbackThreadSync($this->db, (int)$thread['id']);
+
+        $this->assertTrue($result['ok']);
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('synced', $reloaded['sync_status']);
+        $this->assertNull($reloaded['sync_error']);
+    }
+
+    public function testRepairThreadMarksOrphanedOnMissingIssue(): void
+    {
+        $thread = $this->makeLinkedThread();
+
+        $this->installHook([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+        ]);
+
+        $result = repairPageFeedbackThreadSync($this->db, (int)$thread['id']);
+
+        $this->assertFalse($result['ok']);
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('orphaned', $reloaded['sync_status']);
+    }
+
+    public function testRunPageFeedbackPullProcessesLinkedThreads(): void
+    {
+        require_once __DIR__ . '/../../tools/page-feedback-pull.php';
+
+        $thread = $this->makeLinkedThread();
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['number' => 142, 'state' => 'closed', 'html_url' => '']],
+            ['status' => 200, 'body' => []],
+        ]);
+
+        $result = runPageFeedbackPull($this->db);
+
+        $this->assertSame(1, $result['processed']);
+        $this->assertSame(0, $result['failed']);
+        $this->assertContains((int)$thread['id'], $result['thread_ids']);
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('resolved', $reloaded['status']);
+
+        $run = $this->db->query("SELECT * FROM page_feedback_sync_runs WHERE direction='pull' ORDER BY id DESC LIMIT 1")->fetch();
+        $this->assertSame('success', $run['status']);
+    }
+
+    public function testRunPageFeedbackPullSkipsArchivedAndOrphaned(): void
+    {
+        require_once __DIR__ . '/../../tools/page-feedback-pull.php';
+
+        $thread = $this->makeLinkedThread();
+        $this->db->prepare("UPDATE page_feedback_threads SET status = 'archived' WHERE id = :id")
+            ->execute([':id' => (int)$thread['id']]);
+
+        $result = runPageFeedbackPull($this->db);
+
+        $this->assertSame(0, $result['processed']);
+        $this->assertEmpty($this->capturedRequests);
+    }
+
+    public function testRunPageFeedbackRepairCatchesMissingIssues(): void
+    {
+        require_once __DIR__ . '/../../tools/page-feedback-repair.php';
+
+        $thread = $this->makeLinkedThread();
+        markPageFeedbackThreadSyncStatus($this->db, (int)$thread['id'], 'error', 'Earlier failure');
+
+        $this->installHook([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+        ]);
+
+        $result = runPageFeedbackRepair($this->db);
+
+        $this->assertSame(0, $result['processed']);
+        $this->assertSame(1, $result['failed']);
+        $this->assertSame(1, $result['orphaned']);
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('orphaned', $reloaded['sync_status']);
+    }
+
+    public function testRunPageFeedbackRepairRecoversErroredThread(): void
+    {
+        require_once __DIR__ . '/../../tools/page-feedback-repair.php';
+
+        $thread = $this->makeLinkedThread();
+        markPageFeedbackThreadSyncStatus($this->db, (int)$thread['id'], 'error', 'Earlier failure');
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['number' => 142, 'state' => 'open', 'html_url' => '']],
+        ]);
+
+        $result = runPageFeedbackRepair($this->db);
+
+        $this->assertSame(1, $result['processed']);
+        $this->assertSame(0, $result['failed']);
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('synced', $reloaded['sync_status']);
+    }
 }

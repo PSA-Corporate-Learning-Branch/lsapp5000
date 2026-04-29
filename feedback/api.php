@@ -149,6 +149,71 @@ try {
             'comments_failed' => $commentsResult['data']['failed'] ?? 0,
         ]);
     }
+
+    if ($action === 'pull_thread' && $method === 'POST') {
+        if (!canModeratePageFeedback()) {
+            pageFeedbackJsonError('Feedback sync is not allowed.', 403);
+        }
+        pageFeedbackRequireCsrf($body);
+        $threadId = (int)($body['thread_id'] ?? 0);
+        if ($threadId <= 0) {
+            pageFeedbackJsonError('Thread id is required.', 422);
+        }
+
+        $pullResult = pullPageFeedbackThreadFromGitHub($db, $threadId);
+        if (!$pullResult['ok']) {
+            pageFeedbackJsonResponse([
+                'ok' => false,
+                'error' => $pullResult['error'] ?? 'pull_failed',
+                'message' => $pullResult['message'] ?? 'GitHub pull failed.',
+            ], statusForPageFeedbackSyncError($pullResult['error'] ?? ''));
+        }
+
+        pageFeedbackJsonResponse([
+            'ok' => true,
+            'thread' => getPageFeedbackThread($db, $threadId),
+            'comments_imported' => $pullResult['data']['comments_imported'] ?? 0,
+        ]);
+    }
+
+    if ($action === 'delete_thread' && $method === 'POST') {
+        if (!canModeratePageFeedback()) {
+            pageFeedbackJsonError('Feedback deletion is not allowed.', 403);
+        }
+        pageFeedbackRequireCsrf($body);
+        $threadId = (int)($body['thread_id'] ?? 0);
+        if ($threadId <= 0) {
+            pageFeedbackJsonError('Thread id is required.', 422);
+        }
+        deletePageFeedbackThread($db, $threadId);
+        pageFeedbackJsonResponse(['ok' => true, 'deleted_thread_id' => $threadId]);
+    }
+
+    if ($action === 'repair_thread' && $method === 'POST') {
+        if (!canModeratePageFeedback()) {
+            pageFeedbackJsonError('Feedback sync is not allowed.', 403);
+        }
+        pageFeedbackRequireCsrf($body);
+        $threadId = (int)($body['thread_id'] ?? 0);
+        if ($threadId <= 0) {
+            pageFeedbackJsonError('Thread id is required.', 422);
+        }
+
+        $repairResult = repairPageFeedbackThreadSync($db, $threadId);
+        if (!$repairResult['ok']) {
+            pageFeedbackJsonResponse([
+                'ok' => false,
+                'error' => $repairResult['error'] ?? 'repair_failed',
+                'message' => $repairResult['message'] ?? 'GitHub repair failed.',
+                'thread' => getPageFeedbackThread($db, $threadId),
+            ], statusForPageFeedbackSyncError($repairResult['error'] ?? ''));
+        }
+
+        pageFeedbackJsonResponse([
+            'ok' => true,
+            'thread' => getPageFeedbackThread($db, $threadId),
+        ]);
+    }
 } catch (InvalidArgumentException $e) {
     pageFeedbackJsonError($e->getMessage(), 422);
 } catch (PDOException $e) {

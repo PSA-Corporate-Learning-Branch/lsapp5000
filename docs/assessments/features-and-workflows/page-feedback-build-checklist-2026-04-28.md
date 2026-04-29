@@ -610,7 +610,25 @@ Reuse the GitHub hook style from:
 
 Add inbound sync from GitHub back to LSApp.
 
-**Status:** Do not start this until Phase 2 outbound sync is stable.
+**Status:** Implemented and locally verified.
+
+Implemented files:
+
+- [database/schema.sql](../../../database/schema.sql) and [tests/setup.sql](../../../tests/setup.sql) — added `source` column ('local' | 'github') on `page_feedback_comments`; refreshed audit triggers
+- [tools/migrate_page_feedback_phase3.php](../../../tools/migrate_page_feedback_phase3.php) — idempotent migration that adds the column and refreshes the comment audit triggers
+- [includes/page_feedback_github_service.php](../../../includes/page_feedback_github_service.php) — `pullPageFeedbackThreadFromGitHub`, `repairPageFeedbackThreadSync`, `mapGitHubIssueStateToPageFeedbackStatus`, `importPageFeedbackGitHubComments`
+- [feedback/api.php](../../../feedback/api.php) — `pull_thread` and `repair_thread` actions
+- [feedback/thread.php](../../../feedback/thread.php) — `Pull now`, `Repair link`, "from GitHub" comment marker
+- [tools/page-feedback-pull.php](../../../tools/page-feedback-pull.php) — scheduled pull job (every 15 min)
+- [tools/page-feedback-repair.php](../../../tools/page-feedback-repair.php) — scheduled repair job (every 2 hours)
+- [includes/scheduler.php](../../../includes/scheduler.php) — registered `page_feedback_pull` and `page_feedback_repair`
+
+Decisions during implementation:
+
+- Pulled comments are inserted with `source = 'github'`, `created_by = github:<login>`, and `sync_status = 'synced'`. Re-pulling is idempotent — existing rows are matched by `(thread_id, github_comment_id)`.
+- `mapGitHubIssueStateToPageFeedbackStatus()` only flips local status when GitHub disagrees with the local closed/open polarity. Triaged/in-progress/archived are preserved across pulls.
+- A 404 from GitHub during pull or repair downgrades the thread to `sync_status = 'orphaned'` rather than dropping the link, so admins can still see what happened. Orphaned threads are skipped by the pull job and surfaced to the repair job.
+- The repair job picks up both `error` and `orphaned` threads so a re-created remote issue can recover automatically.
 
 ### 3a. Schema refinement
 

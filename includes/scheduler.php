@@ -125,6 +125,20 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 15,
         ],
+        'page_feedback_pull' => [
+            'label' => 'Page Feedback Pull',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/page-feedback-pull.php'],
+            'schedule' => '*/15 * * * *',
+            'platform' => 'any',
+            'sort_order' => 16,
+        ],
+        'page_feedback_repair' => [
+            'label' => 'Page Feedback Repair',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/page-feedback-repair.php'],
+            'schedule' => '0 */2 * * *',
+            'platform' => 'any',
+            'sort_order' => 17,
+        ],
     ];
 }
 

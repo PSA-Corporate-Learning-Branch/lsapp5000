@@ -52,6 +52,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'success'
             );
         }
+
+        if (($_POST['action'] ?? '') === 'pull' && canModeratePageFeedback()) {
+            $pullResult = pullPageFeedbackThreadFromGitHub($db, $threadId);
+            if (!$pullResult['ok']) {
+                redirectWithFlash(
+                    'thread.php?id=' . $threadId,
+                    'GitHub pull failed: ' . ($pullResult['message'] ?? 'unknown error'),
+                    'danger'
+                );
+            }
+            $imported = (int)($pullResult['data']['comments_imported'] ?? 0);
+            $importedMsg = $imported > 0 ? ' Imported ' . $imported . ' GitHub comment(s).' : '';
+            redirectWithFlash(
+                'thread.php?id=' . $threadId,
+                'Pulled latest from GitHub.' . $importedMsg,
+                'success'
+            );
+        }
+
+        if (($_POST['action'] ?? '') === 'repair' && canModeratePageFeedback()) {
+            $repairResult = repairPageFeedbackThreadSync($db, $threadId);
+            if (!$repairResult['ok']) {
+                redirectWithFlash(
+                    'thread.php?id=' . $threadId,
+                    'Repair failed: ' . ($repairResult['message'] ?? 'unknown error'),
+                    'danger'
+                );
+            }
+            redirectWithFlash(
+                'thread.php?id=' . $threadId,
+                'Sync link verified.',
+                'success'
+            );
+        }
+
+        if (($_POST['action'] ?? '') === 'delete' && canModeratePageFeedback()) {
+            if (trim((string)($_POST['confirm'] ?? '')) !== 'DELETE') {
+                redirectWithFlash(
+                    'thread.php?id=' . $threadId,
+                    'Type DELETE to confirm thread deletion.',
+                    'danger'
+                );
+            }
+            deletePageFeedbackThread($db, $threadId);
+            redirectWithFlash('index.php', 'Feedback thread #' . $threadId . ' deleted.', 'success');
+        }
     } catch (InvalidArgumentException $e) {
         setFlash($e->getMessage(), 'danger');
         header('Location: thread.php?id=' . $threadId);
@@ -121,10 +167,22 @@ include __DIR__ . '/../includes/header.php';
                     <?php else : ?>
                         <div class="d-flex flex-column gap-3 mb-4">
                             <?php foreach ($thread['comments'] as $comment) : ?>
-                            <div class="border rounded p-3">
+                                <?php $isGithub = ($comment['source'] ?? 'local') === 'github'; ?>
+                            <div class="border rounded p-3 <?= $isGithub ? 'bg-info-subtle' : '' ?>">
                                 <div class="d-flex justify-content-between small text-body-secondary mb-2">
-                                    <span><?= htmlspecialchars((string)$comment['created_by']) ?></span>
-                                    <span><?= htmlspecialchars((string)$comment['created_at']) ?></span>
+                                    <span>
+                                        <?= htmlspecialchars((string)$comment['created_by']) ?>
+                                        <?php if ($isGithub) : ?>
+                                        <span class="badge text-bg-info ms-2">from GitHub</span>
+                                        <?php endif; ?>
+                                    </span>
+                                    <span>
+                                        <?= htmlspecialchars((string)$comment['created_at']) ?>
+                                        <?php if ($isGithub && !empty($comment['github_comment_url'])) : ?>
+                                        <a class="ms-2" href="<?= htmlspecialchars((string)$comment['github_comment_url']) ?>"
+                                           target="_blank" rel="noopener">view</a>
+                                        <?php endif; ?>
+                                    </span>
                                 </div>
                                 <div><?= nl2br(htmlspecialchars((string)$comment['body'])) ?></div>
                             </div>
@@ -187,11 +245,25 @@ include __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
 
                     <?php if (canModeratePageFeedback() && $syncEnabled) : ?>
-                    <form method="post" class="d-grid">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="action" value="sync">
-                        <button type="submit" class="btn btn-sm btn-outline-primary">Push now</button>
-                    </form>
+                    <div class="d-grid gap-2">
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="sync">
+                            <button type="submit" class="btn btn-sm btn-outline-primary w-100">Push now</button>
+                        </form>
+                        <?php if ((int)($thread['github_issue_number'] ?? 0) > 0) : ?>
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="pull">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Pull now</button>
+                        </form>
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="repair">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Repair link</button>
+                        </form>
+                        <?php endif; ?>
+                    </div>
                     <?php elseif (canModeratePageFeedback() && !$syncEnabled) : ?>
                     <p class="small text-body-secondary mb-0">
                         GitHub sync is disabled. Enable it in <code>app_settings</code>
@@ -220,6 +292,35 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                         <button type="submit" class="btn btn-outline-primary">Update Status</button>
                     </form>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <?php if (canModeratePageFeedback()) : ?>
+            <div class="card shadow-sm border-danger-subtle mb-4">
+                <div class="card-header bg-danger-subtle">
+                    <strong>Danger zone</strong>
+                </div>
+                <div class="card-body">
+                    <p class="small text-body-secondary mb-3">
+                        Deleting this thread removes the local record and all of its comments.
+                        It does <strong>not</strong> close or delete the GitHub issue. Use this
+                        when the remote issue has been deleted and the LSApp thread is now
+                        orphaned, or when the feedback was filed in error.
+                    </p>
+                    <details>
+                        <summary class="btn btn-sm btn-outline-danger">Delete this feedback</summary>
+                        <form method="post" class="mt-3">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="delete">
+                            <p class="small mb-2">Type <code>DELETE</code> to confirm.</p>
+                            <input type="text" name="confirm" pattern="DELETE" required
+                                   class="form-control form-control-sm mb-2" autocomplete="off">
+                            <button type="submit" class="btn btn-sm btn-danger w-100">
+                                Permanently delete
+                            </button>
+                        </form>
+                    </details>
                 </div>
             </div>
             <?php endif; ?>

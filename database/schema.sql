@@ -987,6 +987,8 @@ CREATE TABLE IF NOT EXISTS page_feedback_comments (
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
+    source TEXT NOT NULL DEFAULT 'local'
+        CHECK(source IN ('local', 'github')),
     github_comment_id INTEGER,
     github_comment_url TEXT,
     github_last_synced_at TEXT,
@@ -1073,7 +1075,9 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10),
     ('leave_digest',             'Weekly Leave Digest',           'tools/send_leave_digest.php',                 '0 7 * * 1',   'any',     13),
     ('daily_notification_digest','Daily Notification Digest',     'tools/process_daily_notification_digests.php','* * * * *',    'any',     14),
-    ('page_feedback_push',       'Page Feedback Push',            'tools/page-feedback-push.php',                '*/5 * * * *', 'any',     15);
+    ('page_feedback_push',       'Page Feedback Push',            'tools/page-feedback-push.php',                '*/5 * * * *', 'any',     15),
+    ('page_feedback_pull',       'Page Feedback Pull',            'tools/page-feedback-pull.php',                '*/15 * * * *','any',     16),
+    ('page_feedback_repair',     'Page Feedback Repair',          'tools/page-feedback-repair.php',              '0 */2 * * *', 'any',     17);
 
 
 -- Seed default email templates
@@ -2291,7 +2295,8 @@ CREATE TRIGGER audit_page_feedback_comments_ins AFTER INSERT ON page_feedback_co
     VALUES ('page_feedback_comments.inserted', 'page_feedback_comments', CAST(NEW.id AS TEXT), 'insert',
         audit_actor(), audit_ip(),
         json_object(
-            'id', NEW.id, 'thread_id', NEW.thread_id, 'body', NEW.body, 'created_by', NEW.created_by
+            'id', NEW.id, 'thread_id', NEW.thread_id, 'body', NEW.body, 'created_by', NEW.created_by,
+            'source', NEW.source
         ));
 END;
 CREATE TRIGGER audit_page_feedback_comments_upd AFTER UPDATE ON page_feedback_comments BEGIN
@@ -2301,11 +2306,13 @@ CREATE TRIGGER audit_page_feedback_comments_upd AFTER UPDATE ON page_feedback_co
         audit_diff(
             json_object(
                 'thread_id', OLD.thread_id, 'body', OLD.body, 'created_by', OLD.created_by,
-                'updated_at', OLD.updated_at, 'sync_status', OLD.sync_status, 'sync_error', OLD.sync_error
+                'updated_at', OLD.updated_at, 'source', OLD.source,
+                'sync_status', OLD.sync_status, 'sync_error', OLD.sync_error
             ),
             json_object(
                 'thread_id', NEW.thread_id, 'body', NEW.body, 'created_by', NEW.created_by,
-                'updated_at', NEW.updated_at, 'sync_status', NEW.sync_status, 'sync_error', NEW.sync_error
+                'updated_at', NEW.updated_at, 'source', NEW.source,
+                'sync_status', NEW.sync_status, 'sync_error', NEW.sync_error
             )));
 END;
 CREATE TRIGGER audit_page_feedback_comments_del AFTER DELETE ON page_feedback_comments BEGIN
@@ -2313,7 +2320,8 @@ CREATE TRIGGER audit_page_feedback_comments_del AFTER DELETE ON page_feedback_co
     VALUES ('page_feedback_comments.deleted', 'page_feedback_comments', CAST(OLD.id AS TEXT), 'delete',
         audit_actor(), audit_ip(),
         json_object(
-            'id', OLD.id, 'thread_id', OLD.thread_id, 'body', OLD.body, 'created_by', OLD.created_by
+            'id', OLD.id, 'thread_id', OLD.thread_id, 'body', OLD.body, 'created_by', OLD.created_by,
+            'source', OLD.source
         ));
 END;
 

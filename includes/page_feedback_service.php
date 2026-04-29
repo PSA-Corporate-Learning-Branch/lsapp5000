@@ -272,6 +272,18 @@ function addPageFeedbackComment(PDO $db, int $threadId, string $body, string $us
     return $commentStmt->fetch(PDO::FETCH_ASSOC) ?: [];
 }
 
+function deletePageFeedbackThread(PDO $db, int $threadId): bool
+{
+    $thread = getPageFeedbackThread($db, $threadId);
+    if ($thread === null) {
+        throw new InvalidArgumentException('Feedback thread not found.');
+    }
+
+    $stmt = $db->prepare("DELETE FROM page_feedback_threads WHERE id = :id");
+    $stmt->execute([':id' => $threadId]);
+    return $stmt->rowCount() > 0;
+}
+
 function setPageFeedbackStatus(PDO $db, int $threadId, string $status, string $userId): array
 {
     $thread = getPageFeedbackThread($db, $threadId);
