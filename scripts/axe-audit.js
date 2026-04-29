@@ -146,6 +146,9 @@ function buildPages() {
     { path: '/timeoff/my.php', name: 'My Time Off' },
     { path: '/timeoff/admin.php', name: 'Leave Calendar Admin' },
 
+    // Page Feedback
+    { path: '/feedback/', name: 'Feedback Kanban' },
+
     // Resource Review system (served at /resource-review/, not /lsapp/)
     { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
     { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },

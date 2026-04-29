@@ -126,7 +126,7 @@ class PageFeedbackApiTest extends TestCase
             'POST',
             json_encode([
                 'thread_id' => $threadId,
-                'status' => 'resolved',
+                'status' => 'in_review',
             ])
         );
         $body = json_decode($response['body'], true);
@@ -316,7 +316,7 @@ class PageFeedbackApiTest extends TestCase
             'POST',
             json_encode([
                 'thread_id' => $threadId,
-                'status' => 'resolved',
+                'status' => 'in_review',
             ])
         );
         $body = json_decode($response['body'], true);
@@ -324,7 +324,7 @@ class PageFeedbackApiTest extends TestCase
 
         $this->assertSame(200, $response['status']);
         $this->assertTrue($body['ok'] ?? false);
-        $this->assertSame('resolved', $row['status'] ?? null);
+        $this->assertSame('in_review', $row['status'] ?? null);
         $this->assertSame('TEST002', $row['resolved_by'] ?? null);
     }
 }

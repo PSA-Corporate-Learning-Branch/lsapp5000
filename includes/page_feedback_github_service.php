@@ -646,7 +646,10 @@ function pullPageFeedbackThreadFromGitHub(PDO $db, int $threadId): array
         (string)($current['status'] ?? 'open')
     );
     if ($mappedStatus !== (string)$current['status']) {
-        setPageFeedbackStatus($db, $threadId, $mappedStatus, 'github-sync');
+        // pushToGitHub=false: a pull-driven status flip mustn't echo the
+        // change back to GitHub — that would be redundant and (in tests
+        // with mocked HTTP) consume an unmocked response.
+        setPageFeedbackStatus($db, $threadId, $mappedStatus, 'github-sync', false);
     }
 
     $commentsResult = listGitHubIssueComments($owner, $repo, $issueNumber);

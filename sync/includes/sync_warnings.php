@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Sync warning collector.
  *
@@ -13,6 +11,8 @@ declare(strict_types=1);
  * value collapse into a single entry with an occurrence count. The detail
  * field is recorded once per unique key (first non-null wins).
  */
+
+declare(strict_types=1);
 
 if (!function_exists('syncWarningsStore')) {
 

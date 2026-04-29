@@ -532,30 +532,30 @@ class PageFeedbackGitHubSyncTest extends TestCase
 
     public function testStatusMapperClosesOpenThreadWhenIssueClosed(): void
     {
-        $this->assertSame('resolved', mapGitHubIssueStateToPageFeedbackStatus('closed', 'open'));
-        $this->assertSame('resolved', mapGitHubIssueStateToPageFeedbackStatus('closed', 'triaged'));
-        $this->assertSame('resolved', mapGitHubIssueStateToPageFeedbackStatus('closed', 'in_progress'));
+        // GitHub close maps every active local status to closed.
+        $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'open'));
+        $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'in_progress'));
+        $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'in_review'));
     }
 
     public function testStatusMapperPreservesAlreadyClosedStates(): void
     {
-        $this->assertSame('resolved', mapGitHubIssueStateToPageFeedbackStatus('closed', 'resolved'));
         $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'closed'));
         $this->assertSame('archived', mapGitHubIssueStateToPageFeedbackStatus('closed', 'archived'));
     }
 
     public function testStatusMapperReopensClosedThreadWhenIssueReopened(): void
     {
-        $this->assertSame('open', mapGitHubIssueStateToPageFeedbackStatus('open', 'resolved'));
+        // GitHub reopen only flips closed back to open; archived is sticky.
         $this->assertSame('open', mapGitHubIssueStateToPageFeedbackStatus('open', 'closed'));
+        $this->assertSame('archived', mapGitHubIssueStateToPageFeedbackStatus('open', 'archived'));
     }
 
     public function testStatusMapperPreservesOpenLocalStates(): void
     {
-        $this->assertSame('triaged', mapGitHubIssueStateToPageFeedbackStatus('open', 'triaged'));
-        $this->assertSame('in_progress', mapGitHubIssueStateToPageFeedbackStatus('open', 'in_progress'));
         $this->assertSame('open', mapGitHubIssueStateToPageFeedbackStatus('open', 'open'));
-        $this->assertSame('archived', mapGitHubIssueStateToPageFeedbackStatus('open', 'archived'));
+        $this->assertSame('in_progress', mapGitHubIssueStateToPageFeedbackStatus('open', 'in_progress'));
+        $this->assertSame('in_review', mapGitHubIssueStateToPageFeedbackStatus('open', 'in_review'));
     }
 
     public function testPullClosedIssueResolvesLocalThread(): void
@@ -578,7 +578,7 @@ class PageFeedbackGitHubSyncTest extends TestCase
 
         $this->assertTrue($result['ok']);
         $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
-        $this->assertSame('resolved', $reloaded['status']);
+        $this->assertSame('closed', $reloaded['status']);
         $this->assertSame('closed', $reloaded['github_state']);
         $this->assertNotEmpty($reloaded['resolved_at']);
     }
@@ -723,7 +723,7 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertContains((int)$thread['id'], $result['thread_ids']);
 
         $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
-        $this->assertSame('resolved', $reloaded['status']);
+        $this->assertSame('closed', $reloaded['status']);
 
         $run = $this->db->query("SELECT * FROM page_feedback_sync_runs WHERE direction='pull' ORDER BY id DESC LIMIT 1")->fetch();
         $this->assertSame('success', $run['status']);

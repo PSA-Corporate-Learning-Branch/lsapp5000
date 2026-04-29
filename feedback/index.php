@@ -208,9 +208,9 @@ function renderKanbanBoard(array $kanbanColumns, array $buckets, array $archived
                 <?php if ($count === 0) : ?>
                 <div class="kanban-empty text-body-secondary small">No threads.</div>
                 <?php else : ?>
-                <?php foreach ($buckets[$statusKey] as $thread) : ?>
-                    <?= renderKanbanCard($thread, $kanbanColumns) ?>
-                <?php endforeach; ?>
+                    <?php foreach ($buckets[$statusKey] as $thread) : ?>
+                        <?= renderKanbanCard($thread, $kanbanColumns) ?>
+                    <?php endforeach; ?>
                 <?php endif; ?>
             </div>
         </section>

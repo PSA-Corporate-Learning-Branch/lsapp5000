@@ -134,7 +134,14 @@
 
         state.pinLayer = document.createElement('div');
         state.pinLayer.className = 'page-feedback-pin-layer';
-        document.body.appendChild(state.pinLayer);
+        // The pin overlay is a mouse-targeted visual affordance — every
+        // pin is also reachable from the drawer list, which is the
+        // keyboard/screen-reader path. Hide the layer from AT and
+        // attach it inside the page's <main> landmark so axe's `region`
+        // rule isn't tripped by content sitting at the body root.
+        state.pinLayer.setAttribute('aria-hidden', 'true');
+        const pinLayerHost = document.querySelector('main') || document.body;
+        pinLayerHost.appendChild(state.pinLayer);
 
         if (window.bootstrap && document.getElementById('pageFeedbackCreateModal')) {
             state.modal = new window.bootstrap.Modal(document.getElementById('pageFeedbackCreateModal'));
@@ -272,7 +279,12 @@
                 pin.style.left = String(position.x) + 'px';
                 pin.style.top = String(position.y) + 'px';
                 pin.title = thread.note_title || thread.note_body || 'Page feedback';
-                pin.setAttribute('aria-label', thread.note_title || thread.note_body || 'Open feedback thread');
+                // Pins are mouse-targeted: the drawer list is the
+                // keyboard/AT entry point. Removing them from the focus
+                // order also keeps axe's aria-hidden-focus rule happy
+                // since the parent layer is aria-hidden.
+                pin.setAttribute('tabindex', '-1');
+                pin.setAttribute('aria-hidden', 'true');
                 pin.addEventListener('click', handlePinClick);
                 state.pinLayer.appendChild(pin);
             });

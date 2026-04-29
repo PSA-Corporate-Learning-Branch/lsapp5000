@@ -387,7 +387,7 @@ function deletePageFeedbackThread(PDO $db, int $threadId): bool
     return $stmt->rowCount() > 0;
 }
 
-function setPageFeedbackStatus(PDO $db, int $threadId, string $status, string $userId): array
+function setPageFeedbackStatus(PDO $db, int $threadId, string $status, string $userId, bool $pushToGitHub = true): array
 {
     $thread = getPageFeedbackThread($db, $threadId);
     if ($thread === null) {
@@ -429,7 +429,7 @@ function setPageFeedbackStatus(PDO $db, int $threadId, string $status, string $u
     // kanban POST handler) don't have to require it themselves. A
     // top-level require here would be circular: github_service requires
     // this file. require_once inside the branch sidesteps that.
-    if ($statusChanged && (int)($updated['github_issue_number'] ?? 0) > 0) {
+    if ($pushToGitHub && $statusChanged && (int)($updated['github_issue_number'] ?? 0) > 0) {
         require_once __DIR__ . '/page_feedback_github_service.php';
         if (isPageFeedbackGitHubEnabled()) {
             try {
