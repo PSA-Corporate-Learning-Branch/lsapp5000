@@ -416,7 +416,7 @@ function createCourseSeriesInTerm(
     $pattern = (string)$config['recurrence_pattern'];
 
     $courseStmt = $db->prepare(
-        "SELECT c.CourseID, c.StartTime, c.EndTime, c.MinEnroll, c.MaxEnroll,
+        "SELECT c.CourseID, c.ClassDays, c.StartTime, c.EndTime, c.MinEnroll, c.MaxEnroll,
                 dm.name AS delivery_method_name, p.name AS platform_name
          FROM courses c
          LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
@@ -465,6 +465,7 @@ function createCourseSeriesInTerm(
 
     $seriesId = 'SER-' . date('YmdHis') . '-' . bin2hex(random_bytes(4));
     $preferredSlot = 1;
+    $durationDays = schedulingDurationDays((string)($course['ClassDays'] ?? ''));
     $placedIds = [];
     $bumpedNotes = [];
     $skippedNotes = [];
@@ -484,7 +485,7 @@ function createCourseSeriesInTerm(
                 $isBumped = ($alt !== $origDate);
             }
 
-            $slot = findAvailableSlot($db, $termId, $targetDate, $preferredSlot);
+            $slot = findAvailableSlot($db, $termId, $targetDate, $preferredSlot, $durationDays);
             if ($slot === null) {
                 // Original day full; try to bump off the full day to a nearby
                 // weekday even though it wasn't a holiday.
@@ -492,7 +493,7 @@ function createCourseSeriesInTerm(
                 if ($alt !== null && $alt !== $targetDate
                     && $alt >= $term['start_date'] && $alt <= $term['end_date']
                 ) {
-                    $slot = findAvailableSlot($db, $termId, $alt, $preferredSlot);
+                    $slot = findAvailableSlot($db, $termId, $alt, $preferredSlot, $durationDays);
                     if ($slot !== null) {
                         $targetDate = $alt;
                         $isBumped = true;

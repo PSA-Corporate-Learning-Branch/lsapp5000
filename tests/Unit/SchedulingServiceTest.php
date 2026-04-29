@@ -154,6 +154,23 @@ class SchedulingServiceTest extends TestCase
         $this->assertSame('submitted', $term['status']);
     }
 
+    public function testSubmitFinalizedTermSetsEndDateForMultiDayCourse(): void
+    {
+        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE001'");
+        finalizeTerm($this->db, 2);
+        respondToAssignment($this->db, 3, 'confirmed', '', 'TEST001');
+
+        $result = submitTerm($this->db, 2, 'TEST002');
+        $this->assertSame('success', $result['type']);
+
+        $cls = $this->db->query(
+            "SELECT StartDate, EndDate, CourseDays FROM classes WHERE Status = 'Requested' ORDER BY ClassID DESC LIMIT 1"
+        )->fetch();
+        $this->assertSame('2026-09-07', $cls['StartDate']);
+        $this->assertSame('2026-09-08', $cls['EndDate']);
+        $this->assertSame('Mon Tue', $cls['CourseDays']);
+    }
+
     public function testCannotDeleteFinalizedTerm(): void
     {
         finalizeTerm($this->db, 2);
@@ -218,6 +235,16 @@ class SchedulingServiceTest extends TestCase
         $this->assertArrayHasKey('2026-05-04', $classes);
         $this->assertCount(1, $classes['2026-05-04'][1]); // slot 1
         $this->assertCount(1, $classes['2026-05-04'][2]); // slot 2
+    }
+
+    public function testGetClassesForWeekExpandsMultiDayClassAcrossCoveredDays(): void
+    {
+        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE001'");
+        $classes = getSchedulingClassesForWeek($this->db, 1, '2026-05-04');
+
+        $this->assertArrayHasKey('2026-05-05', $classes);
+        $this->assertCount(1, $classes['2026-05-05'][1]);
+        $this->assertSame(1, (int)$classes['2026-05-05'][1][0]['id']);
     }
 
     // ── Recurrence ──────────────────────────────────────────────────────

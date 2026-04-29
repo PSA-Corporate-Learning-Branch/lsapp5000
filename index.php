@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 $page_title = 'Dashboard';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/class_calendar.php';
 require_once __DIR__ . '/includes/vacation_service.php';
 
 requireAuth();
@@ -156,20 +157,23 @@ for ($d = 0; $d < 5; $d++) {
 }
 
 $calClasses = $db->prepare("
-    SELECT cl.ClassID, cl.CourseName, cl.StartDate, cl.StartTime, cl.EndTime,
+    SELECT cl.ClassID, cl.CourseName, cl.StartDate, cl.EndDate, cl.StartTime, cl.EndTime,
            cl.VenueName, cl.VenueCity, cl.DeliveryMethod, cl.WebinarLink, cl.Enrolled
     FROM classes cl
-    WHERE cl.StartDate BETWEEN ? AND ?
+    WHERE cl.StartDate <= ?
+      AND COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate) >= ?
       AND cl.DeliveryMethod IN ('Webinar', 'Blended', 'Classroom')
       AND cl.Status = 'Active'
     ORDER BY cl.StartDate, cl.StartTime
 ");
-$calClasses->execute([$calWeekStart, $calWeekEnd]);
+$calClasses->execute([$calWeekEnd, $calWeekStart]);
 $calClassRows = $calClasses->fetchAll();
 
 $calClassesByDay = [];
 foreach ($calClassRows as $c) {
-    $calClassesByDay[$c['StartDate']][] = $c;
+    foreach (classDatesWithinRange($c['StartDate'] ?? null, $c['EndDate'] ?? null, $calWeekStart, $calWeekEnd) as $date) {
+        $calClassesByDay[$date][] = $c;
+    }
 }
 
 $calHolidays = getHolidays($db, $calWeekStart, $calWeekEnd);

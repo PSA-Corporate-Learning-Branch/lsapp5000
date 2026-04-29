@@ -562,6 +562,18 @@ class SchedulingConfigServiceTest extends TestCase
         $this->assertNull(findAvailableSlot($this->db, 2, '2026-09-15', 1));
     }
 
+    public function testFindAvailableSlotTreatsSecondDayOfMultiDayClassAsOccupied(): void
+    {
+        $this->loadFixture('scheduling_data.sql');
+        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE001'");
+        $this->db->exec(
+            "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+             VALUES (2, 'COURSE001', '2026-09-15', '09:00', '12:00', 1, 'Teams', 'TEST002')"
+        );
+
+        $this->assertSame(2, findAvailableSlot($this->db, 2, '2026-09-16', 1, 1));
+    }
+
     // ── Tier 3: createCourseSeriesInTerm smart placement ────────────────────
 
     public function testCreateCourseSeriesBumpsSeriesDateOffHoliday(): void
@@ -624,6 +636,35 @@ class SchedulingConfigServiceTest extends TestCase
         $row = $this->db->query(
             "SELECT time_slot FROM scheduling_classes
              WHERE term_id=2 AND CourseID='COURSE003' AND start_date='2026-09-08'"
+        )->fetch();
+        $this->assertNotEmpty($row);
+        $this->assertGreaterThan(1, (int)$row['time_slot']);
+    }
+
+    public function testCreateCourseSeriesAvoidsConflictOnSecondDayOfMultiDayCourse(): void
+    {
+        $this->loadFixture('scheduling_data.sql');
+        $weeklyId = (int)$this->db->query("SELECT id FROM scheduling_frequencies WHERE slug='weekly'")->fetchColumn();
+
+        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE003'");
+        $this->db->exec(
+            "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+             VALUES (2, 'COURSE001', '2026-09-02', '09:00', '12:00', 1, 'Teams', 'TEST002')"
+        );
+
+        saveCourseSchedulingConfig($this->db, 'COURSE003', [
+            'frequency_id' => (string)$weeklyId,
+            'webinar_platform' => 'Teams',
+            'tech_support' => '',
+            'facilitator_signup' => '',
+        ]);
+
+        $result = createCourseSeriesInTerm($this->db, 'COURSE003', 2, 'TEST002');
+        $this->assertSame('success', $result['type']);
+
+        $row = $this->db->query(
+            "SELECT time_slot FROM scheduling_classes
+             WHERE term_id = 2 AND CourseID = 'COURSE003' AND start_date = '2026-09-01'"
         )->fetch();
         $this->assertNotEmpty($row);
         $this->assertGreaterThan(1, (int)$row['time_slot']);

@@ -66,6 +66,24 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('Classes', $html);
     }
 
+    public function testCoursePageShowsSchedulingTabForLiveCourseRegardlessOfPartner(): void
+    {
+        $this->db->exec("
+            INSERT INTO partners (id, name, slug, status)
+            VALUES (999, 'External Learning Partner', 'external-learning-partner', 'active')
+        ");
+        $this->db->exec("
+            UPDATE courses
+            SET LearningHubPartner = 999, delivery_method_id = 5
+            WHERE CourseID = 'COURSE001'
+        ");
+
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
+
+        $this->assertStringContainsString('tab=scheduling', $html);
+        $this->assertStringContainsString('Scheduling', $html);
+    }
+
     public function testClassPageRendersClassAndVenueDetails(): void
     {
         $html = $this->renderPage('class.php', ['id' => 'CLASS001']);
@@ -74,5 +92,55 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('Test Course 1', $html);
         $this->assertStringContainsString('Venue 1', $html);
         $this->assertStringContainsString('Service Requests', $html);
+    }
+
+    public function testClassesViewsRenderMultiDayClassAcrossAllDays(): void
+    {
+        $monday = new \DateTimeImmutable('monday this week');
+        $tuesday = $monday->modify('+1 day');
+
+        $stmt = $this->db->prepare("
+            INSERT INTO classes (
+                ClassID, CourseID, CourseName, StartDate, EndDate, StartTime, EndTime,
+                VenueID, VenueName, VenueCity, DeliveryMethod, Status, Enrolled, MaxEnroll
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([
+            'CLASSSPAN',
+            'COURSE001',
+            'Test Course 1',
+            $monday->format('Y-m-d'),
+            $tuesday->format('Y-m-d'),
+            '09:00',
+            '16:00',
+            1,
+            'Test Venue 1',
+            'Victoria',
+            'Webinar',
+            'Active',
+            12,
+            24,
+        ]);
+
+        $upcomingHtml = $this->renderPage('classes.php', [
+            'tab' => 'upcoming',
+            'date_from' => $tuesday->format('Y-m-d'),
+            'date_to' => $tuesday->format('Y-m-d'),
+        ]);
+        $this->assertStringContainsString('CLASSSPAN', $upcomingHtml);
+        $this->assertStringContainsString(
+            $monday->format('D M j') . ' - ' . $tuesday->format('D M j'),
+            $upcomingHtml
+        );
+
+        $calendarHtml = $this->renderPage('classes.php', [
+            'tab' => 'calendar',
+            'cal_year' => $monday->format('Y'),
+            'cal_month' => $monday->format('n'),
+        ]);
+        $this->assertSame(2, substr_count($calendarHtml, '/class.php?id=CLASSSPAN'));
+
+        $dashboardHtml = $this->renderPage('index.php', ['week' => '0']);
+        $this->assertSame(2, substr_count($dashboardHtml, '/class.php?id=CLASSSPAN'));
     }
 }

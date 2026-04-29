@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/class_calendar.php';
 
 // Require authentication to view upcoming classes
 requireAuth();
@@ -52,13 +53,16 @@ if ($tab === 'calendar') {
         FROM classes cl
         JOIN courses c ON cl.CourseID = c.CourseID
         LEFT JOIN venues v ON cl.VenueID = v.VenueID
-        WHERE cl.StartDate >= :start AND cl.StartDate <= :end
+        WHERE cl.StartDate <= :end
+          AND COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate) >= :start
         ORDER BY cl.StartDate, c.CourseName
     ");
     $calStmt->execute([':start' => $calStart, ':end' => $calEnd]);
     foreach ($calStmt->fetchAll() as $cls) {
-        $day = (int)date('j', strtotime($cls['StartDate']));
-        $calendarClasses[$day][] = $cls;
+        foreach (classDatesWithinRange($cls['StartDate'] ?? null, $cls['EndDate'] ?? null, $calStart, $calEnd) as $date) {
+            $day = (int)date('j', strtotime($date));
+            $calendarClasses[$day][] = $cls;
+        }
     }
 }
 
@@ -82,21 +86,23 @@ $conditions = [];
 $params = [];
 
 // Date filtering based on tab
-if ($dateFrom) {
-    $conditions[] = "cl.StartDate >= :dateFrom";
+$classEndExpr = "COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate)";
+if ($dateFrom && $dateTo) {
+    $conditions[] = "cl.StartDate <= :dateTo";
+    $conditions[] = "$classEndExpr >= :dateFrom";
     $params[':dateFrom'] = $dateFrom;
-} elseif (!$dateTo) {
-    if ($tab === 'past') {
-        $conditions[] = "cl.EndDate < date('now')";
-        $conditions[] = "cl.StartDate >= date('now', '-1 year')";
-    } else {
-        $conditions[] = "cl.StartDate >= date('now')";
-    }
-}
-
-if ($dateTo) {
+    $params[':dateTo'] = $dateTo;
+} elseif ($dateFrom) {
+    $conditions[] = "$classEndExpr >= :dateFrom";
+    $params[':dateFrom'] = $dateFrom;
+} elseif ($dateTo) {
     $conditions[] = "cl.StartDate <= :dateTo";
     $params[':dateTo'] = $dateTo;
+} elseif ($tab === 'past') {
+    $conditions[] = "$classEndExpr < date('now')";
+    $conditions[] = "cl.StartDate >= date('now', '-1 year')";
+} else {
+    $conditions[] = "$classEndExpr >= date('now')";
 }
 
 // Search filter
@@ -563,7 +569,7 @@ if ($isHtmxRequest) {
                                             <?php
                                             if ($class['StartDate']) {
                                                 echo '<a href="class.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
-                                                echo '' . date('D M j', strtotime($class['StartDate'])) . '';
+                                                echo htmlspecialchars(formatClassDateRange($class['StartDate'] ?? null, $class['EndDate'] ?? null));
                                                 echo '</a>';
                                             } else {
                                                 echo '<a href="class.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';

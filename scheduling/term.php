@@ -104,16 +104,18 @@ if ($view === 'month') {
     $rangeStart = $monthGridStart;
     $rangeEnd = $monthGridEnd;
     $stmt = $db->prepare(
-        "SELECT sc.*, c.CourseName, c.CourseShort
+        "SELECT sc.*, c.CourseName, c.CourseShort, c.ClassDays
          FROM scheduling_classes sc
          JOIN courses c ON sc.CourseID = c.CourseID
-         WHERE sc.term_id = ? AND sc.start_date BETWEEN ? AND ?
+         WHERE sc.term_id = ? AND sc.start_date <= ?
          ORDER BY sc.start_date, sc.time_slot"
     );
-    $stmt->execute([$termId, $rangeStart, $rangeEnd]);
+    $stmt->execute([$termId, $rangeEnd]);
     $weekClasses = [];
     foreach ($stmt->fetchAll() as $row) {
-        $weekClasses[$row['start_date']][$row['time_slot']][] = $row;
+        foreach (schedulingDatesWithinRange($row['start_date'], (string)($row['ClassDays'] ?? ''), $rangeStart, $rangeEnd) as $date) {
+            $weekClasses[$date][$row['time_slot']][] = $row;
+        }
     }
 } else {
     $rangeStart = $weekStart;

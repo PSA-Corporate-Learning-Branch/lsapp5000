@@ -374,11 +374,13 @@ if (!empty($course['repository_url'])) {
 
 $page_title = $course['CourseName'];
 
-// Scheduling tab is only relevant for live-session delivery methods (classroom,
-// webinar, blended) AND for courses owned by PSA Corporate Learning Branch.
-$showSchedulingTab =
-    in_array($course['delivery_method_slug'] ?? '', ['classroom', 'webinar', 'blended'], true)
-    && ($course['partner_slug'] ?? '') === 'psa-corporate-learning-branch';
+// Scheduling tab is relevant for live-session delivery methods regardless of
+// which learning partner owns the course.
+$showSchedulingTab = in_array(
+    $course['delivery_method_slug'] ?? '',
+    ['classroom', 'webinar', 'blended'],
+    true
+);
 
 // Main page tabs: info (default), survey, reviews, changes
 $validTabs = ['info', 'survey', 'reviews', 'changes'];

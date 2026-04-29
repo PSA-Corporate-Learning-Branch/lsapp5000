@@ -9,6 +9,48 @@
  */
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/class_calendar.php';
+
+function schedulingDurationDays(?string $classDays): int
+{
+    $classDays = trim((string)$classDays);
+    if ($classDays === '') {
+        return 1;
+    }
+
+    if (ctype_digit($classDays)) {
+        return max(1, (int)$classDays);
+    }
+
+    preg_match_all('/\b(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday)\b/i', $classDays, $matches);
+    if (!empty($matches[0])) {
+        return max(1, count($matches[0]));
+    }
+
+    return 1;
+}
+
+function schedulingEndDate(string $startDate, ?string $classDays): string
+{
+    $durationDays = schedulingDurationDays($classDays);
+    if ($durationDays <= 1) {
+        return $startDate;
+    }
+
+    return date('Y-m-d', strtotime($startDate . ' +' . ($durationDays - 1) . ' day'));
+}
+
+function schedulingDatesWithinRange(string $startDate, ?string $classDays, string $rangeStart, string $rangeEnd): array
+{
+    return classDatesWithinRange($startDate, schedulingEndDate($startDate, $classDays), $rangeStart, $rangeEnd);
+}
+
+function getCourseSchedulingDurationDays(PDO $db, string $courseId): int
+{
+    $stmt = $db->prepare("SELECT ClassDays FROM courses WHERE CourseID = ?");
+    $stmt->execute([$courseId]);
+    return schedulingDurationDays((string)$stmt->fetchColumn());
+}
 
 // ── Term CRUD ────────────────────────────────────────────────────────────
 
@@ -251,10 +293,12 @@ function submitTerm(PDO $db, int $termId, string $userId): array
                 $shipDate = date('Y-m-d', strtotime($sc['start_date'] . ' - 7 days'));
             }
 
+            $endDate = schedulingEndDate($sc['start_date'], (string)($sc['ClassDays'] ?? ''));
+
             $insertStmt->execute([
                 $classId, $now, $userId, $sc['dedicated'] ?? 'ELM',
                 $sc['CourseID'], $sc['CourseName'],
-                $sc['start_date'], $sc['start_date'], $times,
+                $sc['start_date'], $endDate, $times,
                 $sc['min_enroll'] ?? 1, $sc['max_enroll'] ?? 1000, $shipDate,
                 $facilitators, $sc['webinar_link'] ?? '', $sc['start_date'],
                 $sc['ClassDays'] ?: '1',
@@ -355,13 +399,24 @@ function generateRecurrenceDates(
  * wall-clock times, so two simultaneous classes simply occupy different
  * slots. Returns null if every slot on that day is taken.
  */
-function findAvailableSlot(PDO $db, int $termId, string $date, int $preferredSlot = 1): ?int
+function findAvailableSlot(PDO $db, int $termId, string $date, int $preferredSlot = 1, int $durationDays = 1): ?int
 {
+    $rangeEnd = schedulingEndDate($date, (string)$durationDays);
     $stmt = $db->prepare(
-        "SELECT time_slot FROM scheduling_classes WHERE term_id = ? AND start_date = ?"
+        "SELECT sc.start_date, sc.time_slot, c.ClassDays
+         FROM scheduling_classes sc
+         JOIN courses c ON sc.CourseID = c.CourseID
+         WHERE sc.term_id = ?
+           AND sc.start_date <= ?"
     );
-    $stmt->execute([$termId, $date]);
-    $taken = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    $stmt->execute([$termId, $rangeEnd]);
+    $taken = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $existingEndDate = schedulingEndDate((string)$row['start_date'], (string)($row['ClassDays'] ?? ''));
+        if ((string)$row['start_date'] <= $rangeEnd && $existingEndDate >= $date) {
+            $taken[] = (int)$row['time_slot'];
+        }
+    }
 
     if ($preferredSlot >= 1 && $preferredSlot <= 5 && !in_array($preferredSlot, $taken, true)) {
         return $preferredSlot;
@@ -393,9 +448,10 @@ function addRecurringSchedulingClasses(
     string $userId
 ): array {
     $preferredSlot = (int)($data['time_slot'] ?? 1);
+    $durationDays = getCourseSchedulingDurationDays($db, (string)($data['CourseID'] ?? ''));
 
     if ($recurrence === '' || $recurrence === 'none') {
-        $slot = findAvailableSlot($db, $termId, (string)($data['start_date'] ?? ''), $preferredSlot);
+        $slot = findAvailableSlot($db, $termId, (string)($data['start_date'] ?? ''), $preferredSlot, $durationDays);
         if ($slot === null) {
             return [
                 'message' => 'No available slot on ' . $data['start_date'] . ' — all 5 slots are taken.',
@@ -428,7 +484,7 @@ function addRecurringSchedulingClasses(
     $db->beginTransaction();
     try {
         foreach ($dates as $date) {
-            $slot = findAvailableSlot($db, $termId, $date, $preferredSlot);
+            $slot = findAvailableSlot($db, $termId, $date, $preferredSlot, $durationDays);
             if ($slot === null) {
                 $db->rollBack();
                 return [
@@ -750,17 +806,19 @@ function getSchedulingClassesForWeek(PDO $db, int $termId, string $weekStart): a
 {
     $weekEnd = date('Y-m-d', strtotime($weekStart . ' +4 days'));
     $stmt = $db->prepare(
-        "SELECT sc.*, c.CourseName, c.CourseShort"
+        "SELECT sc.*, c.CourseName, c.CourseShort, c.ClassDays"
         . " FROM scheduling_classes sc"
         . " JOIN courses c ON sc.CourseID = c.CourseID"
-        . " WHERE sc.term_id = ? AND sc.start_date >= ? AND sc.start_date <= ?"
+        . " WHERE sc.term_id = ? AND sc.start_date <= ?"
         . " ORDER BY sc.start_date, sc.time_slot"
     );
-    $stmt->execute([$termId, $weekStart, $weekEnd]);
+    $stmt->execute([$termId, $weekEnd]);
 
     $grouped = [];
     foreach ($stmt->fetchAll() as $row) {
-        $grouped[$row['start_date']][$row['time_slot']][] = $row;
+        foreach (schedulingDatesWithinRange($row['start_date'], (string)($row['ClassDays'] ?? ''), $weekStart, $weekEnd) as $date) {
+            $grouped[$date][$row['time_slot']][] = $row;
+        }
     }
     return $grouped;
 }
