@@ -13,6 +13,14 @@ if (!canViewPageFeedback()) {
 
 $isHtmx = !empty($_SERVER['HTTP_HX_REQUEST']);
 
+// View toggle: kanban (default) or table. URL-driven so the choice is
+// bookmarkable and shareable; falls back to kanban for any unrecognised
+// value.
+$view = (string)($_GET['view'] ?? 'kanban');
+if (!in_array($view, ['kanban', 'table'], true)) {
+    $view = 'kanban';
+}
+
 // ---------------------------------------------------------------------
 // Kanban column definitions.
 // Order here drives the on-screen column order.
@@ -233,11 +241,125 @@ function renderKanbanBoard(array $kanbanColumns, array $buckets, array $archived
     return (string)ob_get_clean();
 }
 
+function renderTableView(array $threads, array $kanbanColumns, bool $showArchived): string
+{
+    $rows = array_filter($threads, static function ($t) use ($showArchived) {
+        return $showArchived || (string)($t['status'] ?? '') !== 'archived';
+    });
+
+    ob_start();
+    ?>
+    <div id="kanbanBoard" class="card shadow-sm" data-view="table" data-can-move="<?= canModeratePageFeedback() ? '1' : '0' ?>">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-end" style="width: 4rem;">ID</th>
+                        <th>Title</th>
+                        <th>Status</th>
+                        <th>Priority</th>
+                        <th>Page</th>
+                        <th>Created by</th>
+                        <th class="text-end">Comments</th>
+                        <th>Updated</th>
+                        <?php if (canModeratePageFeedback()) : ?>
+                        <th><span class="visually-hidden">Actions</span></th>
+                        <?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($rows)) : ?>
+                    <tr>
+                        <td colspan="<?= canModeratePageFeedback() ? 9 : 8 ?>" class="text-center text-body-secondary py-4">
+                            No feedback threads match the current filters.
+                        </td>
+                    </tr>
+                    <?php else : ?>
+                        <?php foreach ($rows as $thread) :
+                            $threadId = (int)$thread['id'];
+                            $status = (string)$thread['status'];
+                            $priority = (string)$thread['priority'];
+                            $statusLabel = $kanbanColumns[$status]['label'] ?? ucwords(str_replace('_', ' ', $status));
+                            $statusBadge = $kanbanColumns[$status]['badge'] ?? 'bg-secondary-subtle text-secondary-emphasis';
+                            $syncStatus = (string)($thread['sync_status'] ?? 'pending');
+                            $movableTargets = ['open', 'in_progress', 'in_review', 'closed', 'archived'];
+                            ?>
+                        <tr>
+                            <td class="text-end text-body-secondary">#<?= $threadId ?></td>
+                            <td>
+                                <a href="thread.php?id=<?= $threadId ?>" class="text-decoration-none fw-semibold">
+                                    <?= htmlspecialchars($thread['note_title'] ?: 'Untitled feedback') ?>
+                                </a>
+                                <div class="small text-body-secondary">
+                                    <?= htmlspecialchars(mb_strimwidth((string)$thread['note_body'], 0, 90, '…')) ?>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($statusLabel) ?></span>
+                                <?php if ($syncStatus !== 'synced' && !empty($thread['github_issue_number'])) : ?>
+                                <span class="badge <?= pageFeedbackSyncBadge($syncStatus) ?> ms-1" title="GitHub sync"><?= htmlspecialchars($syncStatus) ?></span>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <span class="badge <?= pageFeedbackPriorityBadge($priority) ?>"><?= htmlspecialchars($priority) ?></span>
+                            </td>
+                            <td><code class="small"><?= htmlspecialchars((string)$thread['page_path']) ?></code></td>
+                            <td class="small"><?= htmlspecialchars((string)$thread['created_by']) ?></td>
+                            <td class="text-end"><?= (int)($thread['comment_count'] ?? 0) ?></td>
+                            <td class="small text-body-secondary">
+                                <?= htmlspecialchars((string)($thread['updated_at'] ?: $thread['created_at'])) ?>
+                            </td>
+                            <?php if (canModeratePageFeedback()) : ?>
+                            <td class="text-end">
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-link text-body-secondary p-0 lh-1"
+                                            type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                                            aria-label="Move thread <?= $threadId ?>">
+                                        <i class="bi bi-three-dots" aria-hidden="true"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><h6 class="dropdown-header">Move to</h6></li>
+                                        <?php foreach ($movableTargets as $target) :
+                                            if ($target === $status) {
+                                                continue;
+                                            }
+                                            $label = $kanbanColumns[$target]['label'] ?? ucwords(str_replace('_', ' ', $target));
+                                            ?>
+                                        <li>
+                                            <form method="post" hx-post="index.php<?= $_SERVER['QUERY_STRING'] !== '' ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '' ?>" hx-target="#kanbanBoard" hx-swap="outerHTML">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="thread_id" value="<?= $threadId ?>">
+                                                <input type="hidden" name="status" value="<?= htmlspecialchars($target) ?>">
+                                                <button type="submit" class="dropdown-item">
+                                                    <?= htmlspecialchars($label) ?>
+                                                </button>
+                                            </form>
+                                        </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            </td>
+                            <?php endif; ?>
+                        </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <?php
+    return (string)ob_get_clean();
+}
+
 // ---------------------------------------------------------------------
 // htmx fragment-only response (after a successful status move).
 // ---------------------------------------------------------------------
 if ($isHtmx && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    echo renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET);
+    if ($view === 'table') {
+        echo renderTableView($threads, $kanbanColumns, $showArchived);
+    } else {
+        echo renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET);
+    }
     exit;
 }
 
@@ -307,6 +429,7 @@ include __DIR__ . '/../includes/header.php';
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
             <h2 class="h5 mb-4">Filters</h2>
             <form method="get" action="">
+                <input type="hidden" name="view" value="<?= htmlspecialchars($view) ?>">
                 <div class="mb-3">
                     <label for="feedbackSearch" class="form-label">Search</label>
                     <input type="text" class="form-control" id="feedbackSearch"
@@ -342,7 +465,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-primary">Apply</button>
-                    <a href="index.php" class="btn btn-outline-secondary">Clear all</a>
+                    <a href="index.php<?= $view !== 'kanban' ? '?view=' . htmlspecialchars($view) : '' ?>" class="btn btn-outline-secondary">Clear all</a>
                 </div>
             </form>
         </div>
@@ -353,12 +476,37 @@ include __DIR__ . '/../includes/header.php';
                 <div>
                     <h1 class="h3 mb-1">Page Feedback</h1>
                     <p class="text-body-secondary mb-0">
+                        <?php if ($view === 'kanban') : ?>
                         Drag a card to move it, or use the card's menu. Archived threads
                         are hidden by default — toggle "Show archived" in the filters.
+                        <?php else : ?>
+                        Sortable list of every thread. Use a row's menu to move it
+                        between statuses. Archived threads are hidden by default.
+                        <?php endif; ?>
                     </p>
                 </div>
-                <div class="text-body-secondary small">
-                    <strong><?= count($threads) ?></strong> total
+                <div class="d-flex align-items-center gap-3">
+                    <div class="btn-group" role="group" aria-label="View mode">
+                        <?php
+                        $kanbanQuery = array_merge($_GET, ['view' => 'kanban']);
+                        $tableQuery  = array_merge($_GET, ['view' => 'table']);
+                        $kanbanUrl = 'index.php?' . http_build_query($kanbanQuery);
+                        $tableUrl  = 'index.php?' . http_build_query($tableQuery);
+                        ?>
+                        <a href="<?= htmlspecialchars($kanbanUrl) ?>"
+                           class="btn btn-sm <?= $view === 'kanban' ? 'btn-primary' : 'btn-outline-secondary' ?>"
+                           <?= $view === 'kanban' ? 'aria-current="page"' : '' ?>>
+                            <i class="bi bi-kanban me-1" aria-hidden="true"></i>Kanban
+                        </a>
+                        <a href="<?= htmlspecialchars($tableUrl) ?>"
+                           class="btn btn-sm <?= $view === 'table' ? 'btn-primary' : 'btn-outline-secondary' ?>"
+                           <?= $view === 'table' ? 'aria-current="page"' : '' ?>>
+                            <i class="bi bi-table me-1" aria-hidden="true"></i>Table
+                        </a>
+                    </div>
+                    <div class="text-body-secondary small">
+                        <strong><?= count($threads) ?></strong> total
+                    </div>
                 </div>
             </div>
 
@@ -366,12 +514,16 @@ include __DIR__ . '/../includes/header.php';
             <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>"><?= htmlspecialchars($flash['message']) ?></div>
             <?php endif; ?>
 
-            <?= renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET) ?>
+            <?php if ($view === 'table') : ?>
+                <?= renderTableView($threads, $kanbanColumns, $showArchived) ?>
+            <?php else : ?>
+                <?= renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET) ?>
+            <?php endif; ?>
         </div>
     </div>
 </div>
 
-<?php if (canModeratePageFeedback()) : ?>
+<?php if ($view === 'kanban' && canModeratePageFeedback()) : ?>
 <script>
 (function () {
     // Drag-and-drop kanban moves. Optimistically reorders DOM, then

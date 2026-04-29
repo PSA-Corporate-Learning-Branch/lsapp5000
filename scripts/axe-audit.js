@@ -148,6 +148,7 @@ function buildPages() {
 
     // Page Feedback
     { path: '/feedback/', name: 'Feedback Kanban' },
+    { path: '/feedback/?view=table', name: 'Feedback Table' },
 
     // Resource Review system (served at /resource-review/, not /lsapp/)
     { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
