@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/page_feedback_service.php';
+require_once __DIR__ . '/../includes/page_feedback_github_service.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -56,6 +57,17 @@ function pageFeedbackRequireCsrf(array $body): void
     }
 }
 
+function statusForPageFeedbackSyncError(string $error): int
+{
+    return match ($error) {
+        'disabled', 'not_configured' => 409,
+        'not_found' => 404,
+        'forbidden' => 403,
+        'invalid_argument' => 422,
+        default => 502,
+    };
+}
+
 $userId = pageFeedbackRequireAuth();
 $action = $_GET['action'] ?? '';
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
@@ -107,6 +119,35 @@ try {
         pageFeedbackRequireCsrf($body);
         $thread = setPageFeedbackStatus($db, (int)($body['thread_id'] ?? 0), (string)($body['status'] ?? ''), $userId);
         pageFeedbackJsonResponse(['ok' => true, 'thread' => $thread]);
+    }
+
+    if ($action === 'sync_thread' && $method === 'POST') {
+        if (!canModeratePageFeedback()) {
+            pageFeedbackJsonError('Feedback sync is not allowed.', 403);
+        }
+        pageFeedbackRequireCsrf($body);
+        $threadId = (int)($body['thread_id'] ?? 0);
+        if ($threadId <= 0) {
+            pageFeedbackJsonError('Thread id is required.', 422);
+        }
+
+        $pushResult = pushPageFeedbackThreadToGitHub($db, $threadId);
+        if (!$pushResult['ok']) {
+            pageFeedbackJsonResponse([
+                'ok' => false,
+                'error' => $pushResult['error'] ?? 'sync_failed',
+                'message' => $pushResult['message'] ?? 'GitHub sync failed.',
+            ], statusForPageFeedbackSyncError($pushResult['error'] ?? ''));
+        }
+
+        $commentsResult = pushPendingPageFeedbackComments($db, $threadId);
+        $thread = getPageFeedbackThread($db, $threadId);
+        pageFeedbackJsonResponse([
+            'ok' => true,
+            'thread' => $thread,
+            'comments_pushed' => $commentsResult['data']['pushed'] ?? 0,
+            'comments_failed' => $commentsResult['data']['failed'] ?? 0,
+        ]);
     }
 } catch (InvalidArgumentException $e) {
     pageFeedbackJsonError($e->getMessage(), 422);

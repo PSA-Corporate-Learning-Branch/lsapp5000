@@ -637,6 +637,13 @@ CREATE TABLE IF NOT EXISTS page_feedback_sync_runs (
     log_json TEXT
 );
 
+-- Page feedback app_settings keys (configured at runtime, not pre-seeded):
+--   page_feedback_enabled               '1' to enable GitHub sync, '0' or unset to disable
+--   page_feedback_github_owner          GitHub org/user that owns the issue tracker repo
+--   page_feedback_github_repo           GitHub repo name that receives feedback issues
+--   page_feedback_github_labels_default Comma-separated default labels added to every issue
+--   page_feedback_public_base_url       Optional public URL prefix used when rebuilding page links
+
 -- =====================================================
 -- EMAIL NOTIFICATION SYSTEM TABLES
 -- =====================================================
@@ -716,7 +723,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('sqlite_backup',            'SQLite Backup',                 'tools/sqlite-backup.php',                     '15 1 * * *',  'any',     11),
     ('sqlite_backup_health',     'SQLite Backup Health Monitor',  'tools/sqlite-backup-health.php',              '0 20 * * *',  'any',     12),
     ('leave_digest',             'Weekly Leave Digest',           'tools/send_leave_digest.php',                 '0 7 * * 1',   'any',     13),
-    ('daily_notification_digest','Daily Notification Digest',     'tools/process_daily_notification_digests.php','* * * * *',    'any',     14);
+    ('daily_notification_digest','Daily Notification Digest',     'tools/process_daily_notification_digests.php','* * * * *',    'any',     14),
+    ('page_feedback_push',       'Page Feedback Push',            'tools/page-feedback-push.php',                '*/5 * * * *', 'any',     15);
 
 -- Seed default email templates
 INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES

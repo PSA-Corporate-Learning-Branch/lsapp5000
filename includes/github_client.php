@@ -739,3 +739,140 @@ function githubEncodeContentPath(string $path): string
     $parts = explode('/', $path);
     return implode('/', array_map('rawurlencode', $parts));
 }
+
+/* ------------------------------------------------------------------ */
+/* Issues + comments primitives (used by page feedback sync)          */
+/*                                                                     */
+/* All five return the same envelope as the docs CMS helpers:          */
+/*   ['ok' => true,  'data' => [...]]                                  */
+/*   ['ok' => false, 'error' => string, 'http_status' => ?int,         */
+/*    'message' => string, 'github_response' => ?array]                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Fetch a single issue by number.
+ */
+function getGitHubIssue(string $owner, string $repo, int $issueNumber): array
+{
+    if ($owner === '' || $repo === '' || $issueNumber <= 0) {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, and a positive issue number are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/issues/' . $issueNumber;
+    $raw = githubApiRequestRaw('GET', $endpoint, null);
+
+    if ($raw['status'] === 200 && is_array($raw['body'])) {
+        return ['ok' => true, 'data' => $raw['body']];
+    }
+
+    return githubFailureEnvelope($raw, 'GET issue #' . $issueNumber . ' failed');
+}
+
+/**
+ * Patch an existing issue (title, body, state, labels, assignees, milestone).
+ */
+function updateGitHubIssue(string $owner, string $repo, int $issueNumber, array $fields): array
+{
+    if ($owner === '' || $repo === '' || $issueNumber <= 0 || $fields === []) {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, issue number, and at least one field are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/issues/' . $issueNumber;
+    $raw = githubApiRequestRaw('PATCH', $endpoint, $fields);
+
+    if ($raw['status'] >= 200 && $raw['status'] < 300 && is_array($raw['body'])) {
+        return ['ok' => true, 'data' => $raw['body']];
+    }
+
+    return githubFailureEnvelope($raw, 'PATCH issue #' . $issueNumber . ' failed');
+}
+
+/**
+ * Create a new comment on an issue.
+ */
+function createGitHubIssueComment(string $owner, string $repo, int $issueNumber, string $body): array
+{
+    if ($owner === '' || $repo === '' || $issueNumber <= 0 || trim($body) === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, issue number, and non-empty body are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo)
+        . '/issues/' . $issueNumber . '/comments';
+    $raw = githubApiRequestRaw('POST', $endpoint, ['body' => $body]);
+
+    if (($raw['status'] === 201 || $raw['status'] === 200) && is_array($raw['body'])) {
+        return ['ok' => true, 'data' => $raw['body']];
+    }
+
+    return githubFailureEnvelope($raw, 'POST comment on issue #' . $issueNumber . ' failed');
+}
+
+/**
+ * List comments on an issue (newest API page only — pagination is not needed
+ * for the page feedback workflow because comment volume per thread is small).
+ */
+function listGitHubIssueComments(string $owner, string $repo, int $issueNumber): array
+{
+    if ($owner === '' || $repo === '' || $issueNumber <= 0) {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, and a positive issue number are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo)
+        . '/issues/' . $issueNumber . '/comments?per_page=100';
+    $raw = githubApiRequestRaw('GET', $endpoint, null);
+
+    if ($raw['status'] === 200 && is_array($raw['body'])) {
+        return ['ok' => true, 'data' => $raw['body']];
+    }
+
+    return githubFailureEnvelope($raw, 'GET comments on issue #' . $issueNumber . ' failed');
+}
+
+/**
+ * Reopen a previously closed issue. Wrapper around `updateGitHubIssue` that
+ * returns a boolean-style envelope for callers that only care about success.
+ */
+function reopenGitHubIssue(string $owner, string $repo, int $issueNumber): array
+{
+    $result = updateGitHubIssue($owner, $repo, $issueNumber, ['state' => 'open']);
+    if (!$result['ok']) {
+        return $result;
+    }
+
+    $state = $result['data']['state'] ?? '';
+    if ($state !== 'open') {
+        return [
+            'ok' => false,
+            'error' => 'unexpected_response',
+            'http_status' => 200,
+            'message' => 'Issue did not return to open state after reopen request.',
+            'github_response' => $result['data'],
+        ];
+    }
+
+    return ['ok' => true, 'data' => $result['data']];
+}

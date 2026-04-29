@@ -118,6 +118,13 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 14,
         ],
+        'page_feedback_push' => [
+            'label' => 'Page Feedback Push',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/page-feedback-push.php'],
+            'schedule' => '*/5 * * * *',
+            'platform' => 'any',
+            'sort_order' => 15,
+        ],
     ];
 }
 

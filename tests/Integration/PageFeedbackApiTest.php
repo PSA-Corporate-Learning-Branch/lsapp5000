@@ -135,6 +135,62 @@ class PageFeedbackApiTest extends TestCase
         $this->assertSame('Feedback moderation is not allowed.', $body['error'] ?? null);
     }
 
+    public function testSyncThreadRequiresModerator(): void
+    {
+        $this->db->exec("
+            INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+        ");
+        $threadId = (int)$this->db->lastInsertId();
+
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'sync_thread'],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST001',
+                'HTTP_X_CSRF_TOKEN' => 'sync-csrf',
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            ['csrf_token' => 'sync-csrf'],
+            [],
+            'POST',
+            json_encode(['thread_id' => $threadId])
+        );
+        $body = json_decode($response['body'], true);
+
+        $this->assertSame(403, $response['status']);
+        $this->assertSame('Feedback sync is not allowed.', $body['error'] ?? null);
+    }
+
+    public function testSyncThreadReturnsConflictWhenDisabled(): void
+    {
+        $this->db->exec("
+            INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+        ");
+        $threadId = (int)$this->db->lastInsertId();
+
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'sync_thread'],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST002',
+                'HTTP_X_CSRF_TOKEN' => 'sync-csrf',
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            ['csrf_token' => 'sync-csrf'],
+            [],
+            'POST',
+            json_encode(['thread_id' => $threadId])
+        );
+        $body = json_decode($response['body'], true);
+
+        $this->assertSame(409, $response['status']);
+        $this->assertSame('disabled', $body['error'] ?? null);
+    }
+
     public function testModeratorCanUpdateStatus(): void
     {
         $this->db->exec("

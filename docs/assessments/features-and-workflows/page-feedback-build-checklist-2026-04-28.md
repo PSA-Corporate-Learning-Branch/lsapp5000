@@ -399,17 +399,25 @@ Cover:
 
 Add outbound sync from local threads/comments to GitHub Issues.
 
-**Status:** Not started. This is the correct pickup point.
+**Status:** Implemented and locally verified.
 
-Recommended order for the next developer:
+Implemented files:
 
-1. Extend [includes/github_client.php](../../../includes/github_client.php) with issue/comment helpers.
-2. Add `includes/page_feedback_github_service.php`.
-3. Add `sync_thread` support to [feedback/api.php](../../../feedback/api.php).
-4. Add GitHub link and sync state UI to [feedback/thread.php](../../../feedback/thread.php).
-5. Add `tools/page-feedback-push.php`.
-6. Register the scheduled push job.
-7. Add unit tests for issue title/body/label generation and sync persistence.
+- [includes/github_client.php](../../../includes/github_client.php) — added `getGitHubIssue`, `updateGitHubIssue`, `createGitHubIssueComment`, `listGitHubIssueComments`, `reopenGitHubIssue`
+- [includes/page_feedback_github_service.php](../../../includes/page_feedback_github_service.php) — new sync service
+- [feedback/api.php](../../../feedback/api.php) — `sync_thread` action
+- [feedback/thread.php](../../../feedback/thread.php) — GitHub link + sync badge + Push now button
+- [tools/page-feedback-push.php](../../../tools/page-feedback-push.php) — scheduled push job
+- [includes/scheduler.php](../../../includes/scheduler.php) — registered `page_feedback_push`
+- [database/schema.sql](../../../database/schema.sql) and [tests/setup.sql](../../../tests/setup.sql) — task seed + settings doc block
+- [tests/Unit/PageFeedbackGitHubSyncTest.php](../../../tests/Unit/PageFeedbackGitHubSyncTest.php) — 18 tests
+
+Decisions during implementation:
+
+- Per-path repo routing was deferred (Phase 4 originally) and is no longer planned. `resolvePageFeedbackGitHubRepo()` always reads the global `page_feedback_github_owner` / `page_feedback_github_repo` settings.
+- Sync is gated by `page_feedback_enabled = '1'`. Disabled is the default. Both the API action and the scheduled job no-op cleanly when disabled or unconfigured.
+- Manual `sync_thread` requires `canModeratePageFeedback()` (admin+).
+- The push job records each pass to `page_feedback_sync_runs` with status `success` / `partial` / `error` so the scheduler dashboard can surface failures.
 
 ### 2a. App settings
 

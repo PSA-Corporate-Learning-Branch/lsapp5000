@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/flash.php';
 require_once __DIR__ . '/../includes/page_feedback_service.php';
+require_once __DIR__ . '/../includes/page_feedback_github_service.php';
 
 requireAuth();
 if (!canViewPageFeedback()) {
@@ -29,6 +30,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (($_POST['action'] ?? '') === 'status' && canModeratePageFeedback()) {
             setPageFeedbackStatus($db, $threadId, (string)($_POST['status'] ?? ''), (string)getAuthenticatedUser());
             redirectWithFlash('thread.php?id=' . $threadId, 'Status updated.', 'success');
+        }
+
+        if (($_POST['action'] ?? '') === 'sync' && canModeratePageFeedback()) {
+            $pushResult = pushPageFeedbackThreadToGitHub($db, $threadId);
+            if (!$pushResult['ok']) {
+                redirectWithFlash(
+                    'thread.php?id=' . $threadId,
+                    'GitHub push failed: ' . ($pushResult['message'] ?? 'unknown error'),
+                    'danger'
+                );
+            }
+            $commentsResult = pushPendingPageFeedbackComments($db, $threadId);
+            $commentMsg = '';
+            if (($commentsResult['data']['pushed'] ?? 0) > 0) {
+                $commentMsg = ' ' . (int)$commentsResult['data']['pushed'] . ' comment(s) synced.';
+            }
+            redirectWithFlash(
+                'thread.php?id=' . $threadId,
+                'Pushed to GitHub.' . $commentMsg,
+                'success'
+            );
         }
     } catch (InvalidArgumentException $e) {
         setFlash($e->getMessage(), 'danger');
@@ -126,6 +148,59 @@ include __DIR__ . '/../includes/header.php';
         </div>
 
         <div class="col-lg-4">
+            <?php
+            $syncStatus = (string)($thread['sync_status'] ?? 'pending');
+            $syncBadge = match ($syncStatus) {
+                'synced' => 'text-bg-success',
+                'error' => 'text-bg-danger',
+                'orphaned' => 'text-bg-warning',
+                default => 'text-bg-secondary',
+            };
+            $syncEnabled = isPageFeedbackGitHubEnabled();
+            ?>
+            <div class="card shadow-sm mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <strong>GitHub</strong>
+                    <span class="badge <?= $syncBadge ?>"><?= htmlspecialchars($syncStatus) ?></span>
+                </div>
+                <div class="card-body">
+                    <?php if (!empty($thread['github_issue_url'])) : ?>
+                    <p class="mb-2">
+                        <a href="<?= htmlspecialchars((string)$thread['github_issue_url']) ?>" target="_blank" rel="noopener">
+                            Issue #<?= (int)$thread['github_issue_number'] ?>
+                        </a>
+                    </p>
+                    <?php else : ?>
+                    <p class="text-body-secondary small mb-2">Not yet pushed to GitHub.</p>
+                    <?php endif; ?>
+
+                    <?php if (!empty($thread['sync_error'])) : ?>
+                    <div class="alert alert-warning-subtle small py-2 mb-2">
+                        Last error: <?= htmlspecialchars((string)$thread['sync_error']) ?>
+                    </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($thread['github_last_synced_at'])) : ?>
+                    <p class="small text-body-secondary mb-2">
+                        Last synced: <?= htmlspecialchars((string)$thread['github_last_synced_at']) ?>
+                    </p>
+                    <?php endif; ?>
+
+                    <?php if (canModeratePageFeedback() && $syncEnabled) : ?>
+                    <form method="post" class="d-grid">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="sync">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Push now</button>
+                    </form>
+                    <?php elseif (canModeratePageFeedback() && !$syncEnabled) : ?>
+                    <p class="small text-body-secondary mb-0">
+                        GitHub sync is disabled. Enable it in <code>app_settings</code>
+                        (<code>page_feedback_enabled</code>).
+                    </p>
+                    <?php endif; ?>
+                </div>
+            </div>
+
             <?php if (canModeratePageFeedback()) : ?>
             <div class="card shadow-sm mb-4">
                 <div class="card-header">

@@ -1,0 +1,170 @@
+<?php
+
+require_once __DIR__ . '/../includes/runtime_guard.php';
+enforceCliOnly();
+
+/**
+ * Page Feedback Push — pushes pending/error threads and pending/error
+ * comments to GitHub Issues.
+ *
+ * Usage:
+ *   php tools/page-feedback-push.php
+ *   php tools/page-feedback-push.php --dry-run
+ *   php tools/page-feedback-push.php --batch=20
+ */
+
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/page_feedback_service.php';
+require_once __DIR__ . '/../includes/page_feedback_github_service.php';
+
+/**
+ * Run a push pass against the database.
+ *
+ * @return array{processed:int,failed:int,thread_ids:array<int,int>,errors:array<int,string>}
+ */
+function runPageFeedbackPush(PDO $db, bool $dryRun = false, int $batchSize = 50): array
+{
+    $startedAt = date('Y-m-d H:i:s');
+    $runId = null;
+    if (!$dryRun) {
+        $insert = $db->prepare("
+            INSERT INTO page_feedback_sync_runs (direction, status, started_at, items_processed, items_failed)
+            VALUES ('push', 'running', :started_at, 0, 0)
+        ");
+        $insert->execute([':started_at' => $startedAt]);
+        $runId = (int)$db->lastInsertId();
+    }
+
+    $processed = 0;
+    $failed = 0;
+    $threadIds = [];
+    $errors = [];
+
+    if (!isPageFeedbackGitHubEnabled()) {
+        $log = ['skipped' => 'feature_disabled'];
+        if ($runId) {
+            finalizePageFeedbackSyncRun($db, $runId, 'success', 0, 0, $log);
+        }
+        return ['processed' => 0, 'failed' => 0, 'thread_ids' => [], 'errors' => []];
+    }
+
+    $stmt = $db->prepare("
+        SELECT id
+        FROM page_feedback_threads
+        WHERE sync_status IN ('pending', 'error')
+          AND status NOT IN ('archived')
+        ORDER BY updated_at ASC, id ASC
+        LIMIT :batch
+    ");
+    $stmt->bindValue(':batch', $batchSize, PDO::PARAM_INT);
+    $stmt->execute();
+    $pending = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    foreach ($pending as $threadId) {
+        $threadId = (int)$threadId;
+        $threadIds[] = $threadId;
+        if ($dryRun) {
+            $processed++;
+            continue;
+        }
+
+        $pushResult = pushPageFeedbackThreadToGitHub($db, $threadId);
+        if (!$pushResult['ok']) {
+            $failed++;
+            $errors[$threadId] = (string)($pushResult['message'] ?? 'unknown error');
+            continue;
+        }
+        pushPendingPageFeedbackComments($db, $threadId);
+        $processed++;
+    }
+
+    // Push pending comments on already-linked threads, even if the thread
+    // itself didn't need a refresh.
+    $linkedStmt = $db->prepare("
+        SELECT DISTINCT t.id
+        FROM page_feedback_threads t
+        JOIN page_feedback_comments c ON c.thread_id = t.id
+        WHERE t.github_issue_number IS NOT NULL
+          AND t.github_issue_number > 0
+          AND (c.github_comment_id IS NULL OR c.github_comment_id = 0)
+          AND c.sync_status IN ('pending', 'error')
+          AND t.status NOT IN ('archived')
+        LIMIT :batch
+    ");
+    $linkedStmt->bindValue(':batch', $batchSize, PDO::PARAM_INT);
+    $linkedStmt->execute();
+    foreach ($linkedStmt->fetchAll(PDO::FETCH_COLUMN) as $threadId) {
+        $threadId = (int)$threadId;
+        if (in_array($threadId, $threadIds, true)) {
+            continue;
+        }
+        $threadIds[] = $threadId;
+        if ($dryRun) {
+            $processed++;
+            continue;
+        }
+        $commentsResult = pushPendingPageFeedbackComments($db, $threadId);
+        if (!($commentsResult['ok'] ?? false)) {
+            $failed++;
+            $errors[$threadId] = 'comment push failed';
+            continue;
+        }
+        $processed++;
+    }
+
+    if ($runId) {
+        $status = $failed === 0 ? 'success' : ($processed > 0 ? 'partial' : 'error');
+        finalizePageFeedbackSyncRun($db, $runId, $status, $processed, $failed, [
+            'thread_ids' => $threadIds,
+            'errors' => $errors,
+        ]);
+    }
+
+    return [
+        'processed' => $processed,
+        'failed' => $failed,
+        'thread_ids' => $threadIds,
+        'errors' => $errors,
+    ];
+}
+
+function finalizePageFeedbackSyncRun(PDO $db, int $runId, string $status, int $processed, int $failed, array $log): void
+{
+    $stmt = $db->prepare("
+        UPDATE page_feedback_sync_runs
+        SET status = :status,
+            finished_at = :finished_at,
+            items_processed = :processed,
+            items_failed = :failed,
+            log_json = :log_json
+        WHERE id = :id
+    ");
+    $stmt->execute([
+        ':status' => $status,
+        ':finished_at' => date('Y-m-d H:i:s'),
+        ':processed' => $processed,
+        ':failed' => $failed,
+        ':log_json' => json_encode($log),
+        ':id' => $runId,
+    ]);
+}
+
+if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    $options = getopt('', ['dry-run', 'batch::']);
+    $dryRun = isset($options['dry-run']);
+    $batchSize = isset($options['batch']) && $options['batch'] !== false ? max(1, (int)$options['batch']) : 50;
+
+    $result = runPageFeedbackPush($db, $dryRun, $batchSize);
+    echo "page-feedback-push: processed={$result['processed']} failed={$result['failed']}";
+    if ($dryRun) {
+        echo ' (dry-run)';
+    }
+    echo "\n";
+    if ($result['errors'] !== []) {
+        foreach ($result['errors'] as $threadId => $error) {
+            echo "  thread #{$threadId}: {$error}\n";
+        }
+    }
+    exit($result['failed'] > 0 ? 1 : 0);
+}
