@@ -80,7 +80,8 @@ function runPageFeedbackPush(PDO $db, bool $dryRun = false, int $batchSize = 50)
     }
 
     // Push pending comments on already-linked threads, even if the thread
-    // itself didn't need a refresh.
+    // itself didn't need a refresh. Skip orphaned threads so a deleted
+    // remote issue doesn't make every run fail.
     $linkedStmt = $db->prepare("
         SELECT DISTINCT t.id
         FROM page_feedback_threads t
@@ -90,6 +91,7 @@ function runPageFeedbackPush(PDO $db, bool $dryRun = false, int $batchSize = 50)
           AND (c.github_comment_id IS NULL OR c.github_comment_id = 0)
           AND c.sync_status IN ('pending', 'error')
           AND t.status NOT IN ('archived')
+          AND t.sync_status NOT IN ('orphaned')
         LIMIT :batch
     ");
     $linkedStmt->bindValue(':batch', $batchSize, PDO::PARAM_INT);

@@ -200,7 +200,13 @@ function pushPageFeedbackThreadToGitHub(PDO $db, int $threadId): array
     }
 
     if (!$result['ok']) {
-        markPageFeedbackThreadSyncStatus($db, $threadId, 'error', (string)($result['message'] ?? 'GitHub push failed.'));
+        $newStatus = ($result['error'] ?? '') === 'not_found' && $issueNumber > 0 ? 'orphaned' : 'error';
+        markPageFeedbackThreadSyncStatus(
+            $db,
+            $threadId,
+            $newStatus,
+            (string)($result['message'] ?? 'GitHub push failed.')
+        );
         return $result;
     }
 
@@ -269,10 +275,42 @@ function pushPendingPageFeedbackComments(PDO $db, int $threadId): array
         if ($result['ok']) {
             persistPageFeedbackCommentGitHubMetadata($db, (int)$comment['id'], $result['data']);
             $pushed++;
-        } else {
-            markPageFeedbackCommentSyncStatus($db, (int)$comment['id'], 'error', (string)($result['message'] ?? 'GitHub comment push failed.'));
-            $failed++;
+            continue;
         }
+
+        // Issue is gone — orphan the thread and stop hammering the API for
+        // every remaining comment under it.
+        if (($result['error'] ?? '') === 'not_found') {
+            markPageFeedbackThreadSyncStatus(
+                $db,
+                $threadId,
+                'orphaned',
+                (string)($result['message'] ?? 'GitHub issue not found.')
+            );
+            markPageFeedbackCommentSyncStatus(
+                $db,
+                (int)$comment['id'],
+                'error',
+                (string)($result['message'] ?? 'GitHub issue not found.')
+            );
+            $failed++;
+            return [
+                'ok' => false,
+                'error' => 'orphaned',
+                'http_status' => $result['http_status'] ?? 404,
+                'message' => (string)($result['message'] ?? 'GitHub issue not found.'),
+                'github_response' => $result['github_response'] ?? null,
+                'data' => ['pushed' => $pushed, 'failed' => $failed],
+            ];
+        }
+
+        markPageFeedbackCommentSyncStatus(
+            $db,
+            (int)$comment['id'],
+            'error',
+            (string)($result['message'] ?? 'GitHub comment push failed.')
+        );
+        $failed++;
     }
 
     return [

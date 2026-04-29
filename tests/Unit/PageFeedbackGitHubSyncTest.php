@@ -257,6 +257,40 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertNotEmpty($reloaded['sync_error']);
     }
 
+    public function testPushTo404IssueMarksThreadOrphaned(): void
+    {
+        $thread = $this->makeLinkedThread();
+
+        $this->installHook([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+        ]);
+
+        $result = pushPageFeedbackThreadToGitHub($this->db, (int)$thread['id']);
+
+        $this->assertFalse($result['ok']);
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('orphaned', $reloaded['sync_status']);
+    }
+
+    public function testPushCommentTo404IssueMarksThreadOrphaned(): void
+    {
+        $thread = $this->makeLinkedThread();
+        addPageFeedbackComment($this->db, (int)$thread['id'], 'First comment.', 'TEST002');
+        addPageFeedbackComment($this->db, (int)$thread['id'], 'Second comment.', 'TEST002');
+
+        $this->installHook([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+        ]);
+
+        $result = pushPendingPageFeedbackComments($this->db, (int)$thread['id']);
+
+        $this->assertFalse($result['ok']);
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('orphaned', $reloaded['sync_status']);
+        // We stop after the first 404 instead of hammering the API for every comment.
+        $this->assertCount(1, $this->capturedRequests);
+    }
+
     public function testPushSkipsWhenFeatureDisabled(): void
     {
         setAppSetting('page_feedback_enabled', '0');
@@ -393,6 +427,29 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $result = runPageFeedbackPush($this->db);
 
         $this->assertSame(0, $result['processed']);
+        $this->assertEmpty($this->capturedRequests);
+    }
+
+    public function testRunPageFeedbackPushSkipsOrphanedThreadsForComments(): void
+    {
+        require_once __DIR__ . '/../../tools/page-feedback-push.php';
+
+        $thread = $this->makeThread();
+        $this->db->prepare("
+            UPDATE page_feedback_threads
+            SET github_owner = 'PSA-Corporate-Learning-Branch',
+                github_repo = 'lsapp-feedback',
+                github_issue_number = 142,
+                sync_status = 'orphaned',
+                sync_error = 'GitHub issue not found.'
+            WHERE id = :id
+        ")->execute([':id' => (int)$thread['id']]);
+        addPageFeedbackComment($this->db, (int)$thread['id'], 'Lingering comment.', 'TEST002');
+
+        $result = runPageFeedbackPush($this->db);
+
+        $this->assertSame(0, $result['processed']);
+        $this->assertSame(0, $result['failed']);
         $this->assertEmpty($this->capturedRequests);
     }
 
