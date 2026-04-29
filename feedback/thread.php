@@ -396,8 +396,8 @@ include __DIR__ . '/../includes/header.php';
                     <strong>Sync history</strong>
                 </div>
                 <ul class="list-group list-group-flush small">
-                    <?php foreach ($syncRuns as $run) : ?>
-                        <?php
+                    <?php
+                    foreach ($syncRuns as $run) :
                         $runBadge = match ((string)$run['status']) {
                             'success' => 'text-bg-success',
                             'partial' => 'text-bg-warning',
@@ -406,7 +406,7 @@ include __DIR__ . '/../includes/header.php';
                             default => 'text-bg-secondary',
                         };
                         ?>
-                    <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
                         <span>
                             <span class="badge text-bg-secondary me-1"><?= htmlspecialchars((string)$run['direction']) ?></span>
                             <span class="badge <?= $runBadge ?>"><?= htmlspecialchars((string)$run['status']) ?></span>

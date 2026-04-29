@@ -158,6 +158,16 @@ class PageFeedbackAttachmentTest extends TestCase
         $this->assertNull(getPageFeedbackAttachment($this->db, 999999));
     }
 
+    public function testSafeFilenameStripsPathTraversalAndSpecialChars(): void
+    {
+        $this->assertSame('passwd', pageFeedbackAttachmentSafeFilename('../../etc/passwd'));
+        $this->assertSame('budget_2026.pdf', pageFeedbackAttachmentSafeFilename('budget 2026.pdf'));
+        // basename() removes the path, then dangerous chars get coalesced to underscores.
+        $this->assertSame('h_llo_rm_-rf', pageFeedbackAttachmentSafeFilename('héllo;rm -rf'));
+        $this->assertSame('attachment', pageFeedbackAttachmentSafeFilename(''));
+        $this->assertSame('attachment', pageFeedbackAttachmentSafeFilename('...'));
+    }
+
     public function testDeleteAttachmentRemovesRowAndFile(): void
     {
         $thread = $this->makeThread();

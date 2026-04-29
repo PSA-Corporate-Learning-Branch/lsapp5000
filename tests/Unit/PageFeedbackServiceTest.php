@@ -126,6 +126,62 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertSame('/index.php', $threads[0]['page_path']);
     }
 
+    public function testListThreadsCanFilterBySyncStatus(): void
+    {
+        $a = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/x', 'page_path' => '/a.php', 'note_body' => 'a',
+        ], 'TEST001');
+        $b = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/x', 'page_path' => '/b.php', 'note_body' => 'b',
+        ], 'TEST001');
+        $c = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/x', 'page_path' => '/c.php', 'note_body' => 'c',
+        ], 'TEST001');
+
+        $this->db->prepare("UPDATE page_feedback_threads SET sync_status='synced' WHERE id=:id")
+            ->execute([':id' => (int)$a['id']]);
+        $this->db->prepare("UPDATE page_feedback_threads SET sync_status='error' WHERE id=:id")
+            ->execute([':id' => (int)$b['id']]);
+        $this->db->prepare("UPDATE page_feedback_threads SET sync_status='orphaned' WHERE id=:id")
+            ->execute([':id' => (int)$c['id']]);
+
+        $needSync = listPageFeedbackThreads($this->db, [
+            'sync_status' => ['error', 'orphaned'],
+        ]);
+        $paths = array_column($needSync, 'page_path');
+        sort($paths);
+        $this->assertSame(['/b.php', '/c.php'], $paths);
+
+        $singleString = listPageFeedbackThreads($this->db, ['sync_status' => 'synced']);
+        $this->assertCount(1, $singleString);
+        $this->assertSame('/a.php', $singleString[0]['page_path']);
+    }
+
+    public function testListThreadsRecentCommentsOrderingExcludesUncommented(): void
+    {
+        $older = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/x', 'page_path' => '/older.php', 'note_body' => 'older',
+        ], 'TEST001');
+        $newer = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/x', 'page_path' => '/newer.php', 'note_body' => 'newer',
+        ], 'TEST001');
+        createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/x', 'page_path' => '/lonely.php', 'note_body' => 'no comments',
+        ], 'TEST001');
+
+        $this->db->prepare(
+            "INSERT INTO page_feedback_comments (thread_id, body, created_by, created_at) VALUES (?, ?, 'TEST002', '2026-04-01 10:00:00')"
+        )->execute([(int)$older['id'], 'old comment']);
+        $this->db->prepare(
+            "INSERT INTO page_feedback_comments (thread_id, body, created_by, created_at) VALUES (?, ?, 'TEST002', '2026-04-28 10:00:00')"
+        )->execute([(int)$newer['id'], 'new comment']);
+
+        $threads = listPageFeedbackThreads($this->db, ['order' => 'recent_comments']);
+        $paths = array_column($threads, 'page_path');
+
+        $this->assertSame(['/newer.php', '/older.php'], $paths);
+    }
+
     public function testAddCommentLinksToThread(): void
     {
         $thread = createPageFeedbackThread($this->db, [

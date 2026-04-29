@@ -135,6 +135,109 @@ class PageFeedbackApiTest extends TestCase
         $this->assertSame('Feedback moderation is not allowed.', $body['error'] ?? null);
     }
 
+    public function testPreviewReturnsHydratedPayload(): void
+    {
+        $this->db->exec("
+            INSERT INTO page_feedback_threads (page_url, page_path, note_title, note_body, priority, status, visibility, created_by)
+            VALUES ('https://example.test/lsapp/index.php', '/index.php',
+                    'Wrap issue', 'The card text collides on smaller screens.',
+                    'high', 'open', 'internal', 'TEST001')
+        ");
+        $threadId = (int)$this->db->lastInsertId();
+        $this->db->prepare("
+            INSERT INTO page_feedback_comments (thread_id, body, created_by) VALUES (?, ?, 'TEST002')
+        ")->execute([$threadId, 'Reproduced.']);
+
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'preview', 'id' => (string)$threadId]
+        );
+        $body = json_decode($response['body'], true);
+
+        $this->assertSame(200, $response['status']);
+        $this->assertTrue($body['ok'] ?? false);
+        $preview = $body['preview'] ?? [];
+        $this->assertSame($threadId, (int)$preview['id']);
+        $this->assertSame('Wrap issue', $preview['note_title']);
+        $this->assertStringContainsString('card text collides', $preview['note_body_excerpt']);
+        $this->assertSame('high', $preview['priority']);
+        $this->assertSame('open', $preview['status']);
+        $this->assertSame(1, (int)$preview['comment_count']);
+        $this->assertSame(0, (int)$preview['attachment_count']);
+        $this->assertNull($preview['first_image_attachment']);
+    }
+
+    public function testPreviewReturns404OnMissingThread(): void
+    {
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'preview', 'id' => '999999']
+        );
+        $body = json_decode($response['body'], true);
+
+        $this->assertSame(404, $response['status']);
+        $this->assertSame('Feedback thread not found.', $body['error'] ?? null);
+    }
+
+    public function testDeleteThreadRequiresModerator(): void
+    {
+        $this->db->exec("
+            INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+        ");
+        $threadId = (int)$this->db->lastInsertId();
+
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'delete_thread'],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST001',
+                'HTTP_X_CSRF_TOKEN' => 'delete-csrf',
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            ['csrf_token' => 'delete-csrf'],
+            [],
+            'POST',
+            json_encode(['thread_id' => $threadId])
+        );
+
+        $this->assertSame(403, $response['status']);
+        $still = (int)$this->db->query("SELECT COUNT(*) FROM page_feedback_threads WHERE id = $threadId")->fetchColumn();
+        $this->assertSame(1, $still);
+    }
+
+    public function testDeleteThreadAsModeratorRemovesRow(): void
+    {
+        $this->db->exec("
+            INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+        ");
+        $threadId = (int)$this->db->lastInsertId();
+
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'delete_thread'],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST002',
+                'HTTP_X_CSRF_TOKEN' => 'delete-csrf-admin',
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            ['csrf_token' => 'delete-csrf-admin'],
+            [],
+            'POST',
+            json_encode(['thread_id' => $threadId])
+        );
+        $body = json_decode($response['body'], true);
+
+        $this->assertSame(200, $response['status']);
+        $this->assertTrue($body['ok'] ?? false);
+        $this->assertSame($threadId, (int)$body['deleted_thread_id']);
+        $remaining = (int)$this->db->query("SELECT COUNT(*) FROM page_feedback_threads WHERE id = $threadId")->fetchColumn();
+        $this->assertSame(0, $remaining);
+    }
+
     public function testSyncThreadRequiresModerator(): void
     {
         $this->db->exec("

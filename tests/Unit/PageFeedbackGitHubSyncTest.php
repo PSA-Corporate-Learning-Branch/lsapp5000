@@ -702,6 +702,40 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertSame('orphaned', $reloaded['sync_status']);
     }
 
+    public function testGetSyncRunsForThreadFiltersByThreadIdInLogJson(): void
+    {
+        $thread = $this->makeLinkedThread();
+        $other = $this->makeThread(['page_path' => '/other.php']);
+
+        $insert = $this->db->prepare("
+            INSERT INTO page_feedback_sync_runs
+                (direction, status, started_at, finished_at, items_processed, items_failed, log_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ");
+        // Run that touched our thread alongside another thread.
+        $insert->execute([
+            'push', 'success', '2026-04-28 10:00:00', '2026-04-28 10:00:01',
+            2, 0, json_encode(['thread_ids' => [(int)$thread['id'], (int)$other['id']], 'errors' => []]),
+        ]);
+        // Run that did not touch our thread.
+        $insert->execute([
+            'pull', 'success', '2026-04-28 11:00:00', '2026-04-28 11:00:01',
+            1, 0, json_encode(['thread_ids' => [(int)$other['id']], 'errors' => []]),
+        ]);
+        // A solo-thread run.
+        $insert->execute([
+            'repair', 'partial', '2026-04-28 12:00:00', '2026-04-28 12:00:01',
+            1, 1, json_encode(['thread_ids' => [(int)$thread['id']], 'errors' => []]),
+        ]);
+
+        $runs = getPageFeedbackSyncRunsForThread($this->db, (int)$thread['id']);
+
+        $directions = array_column($runs, 'direction');
+        $this->assertContains('push', $directions);
+        $this->assertContains('repair', $directions);
+        $this->assertNotContains('pull', $directions);
+    }
+
     public function testRunPageFeedbackRepairRecoversErroredThread(): void
     {
         require_once __DIR__ . '/../../tools/page-feedback-repair.php';
