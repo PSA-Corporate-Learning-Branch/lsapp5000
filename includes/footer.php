@@ -166,9 +166,16 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
 <?php
 $pageFeedbackRequestUri = $_SERVER['REQUEST_URI'] ?? '/';
 $pageFeedbackPath = parse_url($pageFeedbackRequestUri, PHP_URL_PATH) ?: '/';
-$pageFeedbackTab = pageFeedbackQueryParamValue($pageFeedbackRequestUri, 'tab');
-if ($pageFeedbackTab !== null) {
-    $pageFeedbackPath .= '?tab=' . $pageFeedbackTab;
+if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
+    $pageFeedbackDocPath = pageFeedbackDocPathValue($pageFeedbackRequestUri);
+    if ($pageFeedbackDocPath !== null) {
+        $pageFeedbackPath .= '?path=' . $pageFeedbackDocPath;
+    }
+} else {
+    $pageFeedbackTab = pageFeedbackQueryParamValue($pageFeedbackRequestUri, 'tab');
+    if ($pageFeedbackTab !== null) {
+        $pageFeedbackPath .= '?tab=' . $pageFeedbackTab;
+    }
 }
 ?>
 <div id="pageFeedbackRoot"

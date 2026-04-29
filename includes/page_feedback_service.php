@@ -49,15 +49,39 @@ function normalizePageFeedbackPath(string $path): string
 
     $cleanPath = preg_replace('#/+#', '/', $cleanPath) ?: '/';
 
-    // Preserve a small allowlist of query params so distinct tabs of an
-    // htmx-driven page (e.g. classes.php?tab=calendar) are tracked
-    // independently. Add to this list as new tab-bearing pages need pins.
-    $tab = pageFeedbackQueryParamValue($raw, 'tab');
-    if ($tab !== null) {
-        $cleanPath .= '?tab=' . $tab;
+    // The documentation hub renders different pages from a single
+    // entrypoint via ?path=docs/foo.md, so preserve it as the scope
+    // key. Other pages get the tab allowlist (e.g. classes.php?tab=calendar).
+    if ($cleanPath === '/documentation/github-doc.php') {
+        $docPath = pageFeedbackDocPathValue($raw);
+        if ($docPath !== null) {
+            $cleanPath .= '?path=' . $docPath;
+        }
+    } else {
+        $tab = pageFeedbackQueryParamValue($raw, 'tab');
+        if ($tab !== null) {
+            $cleanPath .= '?tab=' . $tab;
+        }
     }
 
     return $cleanPath;
+}
+
+function pageFeedbackDocPathValue(string $rawPath): ?string
+{
+    $query = parse_url($rawPath, PHP_URL_QUERY);
+    if (!is_string($query) || $query === '') {
+        return null;
+    }
+    parse_str($query, $params);
+    $value = $params['path'] ?? null;
+    if (!is_string($value) || $value === '') {
+        return null;
+    }
+    if (!preg_match('#^docs/[A-Za-z0-9._/-]{1,200}\.md$#', $value)) {
+        return null;
+    }
+    return $value;
 }
 
 /**

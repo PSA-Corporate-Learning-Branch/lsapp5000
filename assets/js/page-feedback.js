@@ -14,6 +14,13 @@
         function currentPagePath() {
             const pathname = window.location.pathname || '/';
             const params = new URLSearchParams(window.location.search || '');
+            if (pathname.endsWith('/documentation/github-doc.php')) {
+                const docPath = params.get('path') || '';
+                if (/^docs\/[A-Za-z0-9._/-]{1,200}\.md$/.test(docPath)) {
+                    return pathname + '?path=' + docPath;
+                }
+                return pathname;
+            }
             const tab = params.get('tab') || '';
             if (/^[A-Za-z0-9_-]{1,40}$/.test(tab)) {
                 return pathname + '?tab=' + tab;
@@ -190,7 +197,8 @@
         // by its stored CSS selector and offsetting within its current
         // bounding rect — that survives reflows across viewport sizes. Fall
         // back to the absolute pageX/pageY captured at click time when the
-        // selector is missing, stale, or the element has zero area.
+        // selector is missing, stale, resolves to the wrong element, or has
+        // zero area.
         function computePinPosition(thread) {
             const selector = thread.selector || '';
             const offsetX = parseFloat(thread.anchor_offset_x);
@@ -203,7 +211,7 @@
                 } catch (e) {
                     element = null;
                 }
-                if (element) {
+                if (element && elementMatchesAnchor(element, thread)) {
                     const rect = element.getBoundingClientRect();
                     if (rect.width > 0 && rect.height > 0) {
                         return {
@@ -219,6 +227,24 @@
                 return { x: Number(thread.x), y: Number(thread.y) };
             }
             return null;
+        }
+
+        // Verify the element the selector resolved to is actually the one
+        // we anchored against at click time. Non-unique selectors (e.g.
+        // `body > main > div > p` on a page with many paragraphs) can
+        // collide; comparing the captured leading text against the
+        // resolved element's current text catches the mismatch and lets
+        // the caller fall back to absolute coords.
+        function elementMatchesAnchor(element, thread) {
+            const before = (thread.anchor_text_before || '').trim();
+            if (!before) {
+                return true;
+            }
+            const elText = (element.textContent || '').trim().replace(/\s+/g, ' ');
+            if (!elText) {
+                return false;
+            }
+            return elText.slice(0, before.length) === before;
         }
 
         // Reflow can move anchored elements; re-render so pins stay glued.
@@ -453,21 +479,47 @@
             });
         }
 
+        // Build a structurally-unique selector by walking up the DOM and
+        // adding :nth-of-type() at every level where the element has
+        // same-tag siblings. Stops as soon as it hits an ancestor with an
+        // id (which alone is unique). Class names are deliberately not
+        // used: dynamic frameworks rewrite them, and same-tag siblings on
+        // markdown-rendered pages share classes anyway.
         function buildSelector(element) {
             if (element.id) {
-                return '#' + element.id;
+                return '#' + cssEscape(element.id);
             }
             const parts = [];
             let current = element;
-            while (current && current.nodeType === 1 && parts.length < 4) {
+            while (current && current.nodeType === 1 && parts.length < 8) {
+                if (current.id && current !== element) {
+                    parts.unshift('#' + cssEscape(current.id));
+                    break;
+                }
                 let selector = current.tagName.toLowerCase();
-                if (current.classList.length) {
-                    selector += '.' + Array.from(current.classList).slice(0, 2).join('.');
+                const parent = current.parentElement;
+                if (parent) {
+                    const sameTagSiblings = Array.from(parent.children).filter(function (c) {
+                        return c.tagName === current.tagName;
+                    });
+                    if (sameTagSiblings.length > 1) {
+                        selector += ':nth-of-type(' + (sameTagSiblings.indexOf(current) + 1) + ')';
+                    }
                 }
                 parts.unshift(selector);
-                current = current.parentElement;
+                if (!parent || parent === document.documentElement) {
+                    break;
+                }
+                current = parent;
             }
             return parts.join(' > ');
+        }
+
+        function cssEscape(value) {
+            if (window.CSS && typeof window.CSS.escape === 'function') {
+                return window.CSS.escape(value);
+            }
+            return String(value).replace(/[^a-zA-Z0-9_-]/g, '\\$&');
         }
 
         function buildThreadUrl(threadId) {

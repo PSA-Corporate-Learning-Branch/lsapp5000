@@ -111,6 +111,48 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertSame('/classes.php', normalizePageFeedbackPath('/classes.php?tab='));
     }
 
+    public function testNormalizePagePathPreservesDocumentationPath(): void
+    {
+        $this->assertSame(
+            '/documentation/github-doc.php?path=docs/guides/leave-calendar.md',
+            normalizePageFeedbackPath('/documentation/github-doc.php?path=docs/guides/leave-calendar.md')
+        );
+        $this->assertSame(
+            '/documentation/github-doc.php?path=docs/guides/leave-calendar.md',
+            normalizePageFeedbackPath('/lsapp/documentation/github-doc.php?path=docs/guides/leave-calendar.md')
+        );
+        $this->assertSame(
+            '/documentation/github-doc.php?path=docs/architecture/data-flow.md',
+            normalizePageFeedbackPath('/documentation/github-doc.php?path=docs/architecture/data-flow.md&edit=1')
+        );
+        // Tab params on the doc hub are ignored — only `path` scopes pins there.
+        $this->assertSame(
+            '/documentation/github-doc.php?path=docs/README.md',
+            normalizePageFeedbackPath('/documentation/github-doc.php?path=docs/README.md&tab=foo')
+        );
+    }
+
+    public function testNormalizePagePathRejectsBadDocumentationPath(): void
+    {
+        // Path traversal, missing prefix, or wrong extension are dropped silently.
+        $this->assertSame(
+            '/documentation/github-doc.php',
+            normalizePageFeedbackPath('/documentation/github-doc.php?path=../etc/passwd')
+        );
+        $this->assertSame(
+            '/documentation/github-doc.php',
+            normalizePageFeedbackPath('/documentation/github-doc.php?path=docs/foo.txt')
+        );
+        $this->assertSame(
+            '/documentation/github-doc.php',
+            normalizePageFeedbackPath('/documentation/github-doc.php?path=other/foo.md')
+        );
+        $this->assertSame(
+            '/documentation/github-doc.php',
+            normalizePageFeedbackPath('/documentation/github-doc.php?path=')
+        );
+    }
+
     public function testCreateThreadStoresTabScopedPath(): void
     {
         $thread = createPageFeedbackThread($this->db, [
