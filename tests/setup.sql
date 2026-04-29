@@ -352,6 +352,17 @@ CREATE TABLE partners (
     status TEXT DEFAULT 'active'
 );
 
+-- Partner Aliases table — maps ELM keyword codes to canonical partner records
+CREATE TABLE partner_aliases (
+    alias TEXT PRIMARY KEY,
+    partner_id INTEGER NOT NULL,
+    source TEXT,
+    notes TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (partner_id) REFERENCES partners(id)
+);
+CREATE INDEX idx_partner_aliases_partner ON partner_aliases(partner_id);
+
 -- Partner Contacts table (normalized from JSON)
 CREATE TABLE partner_contacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

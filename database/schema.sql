@@ -352,6 +352,20 @@ CREATE TABLE partners (
     status TEXT DEFAULT 'active'
 );
 
+-- Partner Aliases table — maps ELM Keyword Type 1039 codes (and other
+-- external strings) to canonical partner records. Replaces the previously
+-- hardcoded mapPartnerCode() array in sync/process.php. Audit triggers are
+-- intentionally omitted for now; an admin UI can add them when introduced.
+CREATE TABLE partner_aliases (
+    alias TEXT PRIMARY KEY,
+    partner_id INTEGER NOT NULL,
+    source TEXT,
+    notes TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (partner_id) REFERENCES partners(id)
+);
+CREATE INDEX idx_partner_aliases_partner ON partner_aliases(partner_id);
+
 -- Partner Contacts table (normalized from JSON)
 CREATE TABLE partner_contacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
