@@ -56,16 +56,24 @@ function buildPageFeedbackIssueTitle(array $thread): string
 
 /**
  * Build the GitHub issue body Markdown for a thread.
+ *
+ * The PDO handle is optional so existing call sites that only have a
+ * thread row still work; when supplied, we resolve the author's GitHub
+ * handle and display name from the `people` table so the issue header
+ * carries the right attribution rather than a bare IDIR.
  */
-function buildPageFeedbackIssueBody(array $thread): string
+function buildPageFeedbackIssueBody(array $thread, ?PDO $db = null): string
 {
+    $createdBy = (string)($thread['created_by'] ?? '');
+    $author = $db !== null ? attributePageFeedbackAuthor($db, $createdBy) : $createdBy;
+
     $lines = [];
     $lines[] = '## LSApp Page Feedback';
     $lines[] = '';
     $lines[] = '**Page:** `' . ($thread['page_path'] ?? '') . '`  ';
     $lines[] = '**Full URL:** `' . ($thread['page_url'] ?? '') . '`  ';
     $lines[] = '**Page Title:** `' . ($thread['page_title'] ?? '') . '`  ';
-    $lines[] = '**Created By:** `' . ($thread['created_by'] ?? '') . '`  ';
+    $lines[] = '**Created By:** ' . $author . '  ';
     $lines[] = '**Priority:** `' . ($thread['priority'] ?? '') . '`  ';
     $lines[] = '**Status:** `' . ($thread['status'] ?? '') . '`';
     $lines[] = '';
@@ -110,6 +118,73 @@ function buildPageFeedbackIssueLabels(array $thread): array
     $labels[] = 'priority:' . (string)($thread['priority'] ?? 'normal');
 
     return array_values(array_unique($labels));
+}
+
+/**
+ * Build a markdown attribution string for a given LSApp user IDIR.
+ *
+ * Looks up the person's name and GitHub handle from `people`. Returns
+ * `@handle — Name (IDIR)` when a handle is configured, `Name (IDIR)`
+ * when only the name is known, or just the IDIR (in backticks) when
+ * the user can't be resolved.
+ */
+function attributePageFeedbackAuthor(PDO $db, string $idir): string
+{
+    $idir = trim($idir);
+    if ($idir === '') {
+        return '`unknown`';
+    }
+    if (str_starts_with($idir, 'github:')) {
+        // Already a github-sourced author from a pull. Surface the @handle.
+        $handle = substr($idir, strlen('github:'));
+        $handle = preg_replace('/[^A-Za-z0-9_-]/', '', $handle) ?? '';
+        return $handle !== '' ? '@' . $handle : '`' . $idir . '`';
+    }
+
+    try {
+        $stmt = $db->prepare("SELECT Name, github_handle FROM people WHERE IDIR = :idir LIMIT 1");
+        $stmt->execute([':idir' => $idir]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        $row = false;
+    }
+
+    $name = is_array($row) ? trim((string)($row['Name'] ?? '')) : '';
+    $handle = is_array($row) ? trim((string)($row['github_handle'] ?? '')) : '';
+    // Strip any leading '@' the user may have stored.
+    $handle = ltrim($handle, '@');
+    if ($handle !== '' && !preg_match('/^[A-Za-z0-9_-]+$/', $handle)) {
+        $handle = '';
+    }
+
+    if ($handle !== '' && $name !== '') {
+        return '@' . $handle . ' — ' . $name . ' (`' . $idir . '`)';
+    }
+    if ($handle !== '') {
+        return '@' . $handle . ' (`' . $idir . '`)';
+    }
+    if ($name !== '') {
+        return $name . ' (`' . $idir . '`)';
+    }
+    return '`' . $idir . '`';
+}
+
+/**
+ * Build a markdown comment payload for GitHub. Prepends an attribution
+ * header so readers on GitHub see who wrote it inside the LSApp UI even
+ * though the actual GitHub author will be the bot/PAT owner.
+ */
+function buildPageFeedbackGitHubCommentBody(PDO $db, array $comment, array $thread): string
+{
+    $author = attributePageFeedbackAuthor($db, (string)($comment['created_by'] ?? ''));
+    $createdAt = (string)($comment['created_at'] ?? '');
+    $heading = '> Comment from ' . $author;
+    if ($createdAt !== '') {
+        $heading .= ' · ' . $createdAt;
+    }
+    $heading .= ' on LSApp thread #' . (int)($thread['id'] ?? 0);
+
+    return $heading . "\n\n" . (string)($comment['body'] ?? '');
 }
 
 /**
@@ -175,7 +250,7 @@ function pushPageFeedbackThreadToGitHub(PDO $db, int $threadId): array
     }
 
     $title = buildPageFeedbackIssueTitle($thread);
-    $body = buildPageFeedbackIssueBody($thread);
+    $body = buildPageFeedbackIssueBody($thread, $db);
     $labels = buildPageFeedbackIssueLabels($thread);
 
     $issueNumber = (int)($thread['github_issue_number'] ?? 0);
@@ -271,7 +346,8 @@ function pushPendingPageFeedbackComments(PDO $db, int $threadId): array
     $pushed = 0;
     $failed = 0;
     foreach ($comments as $comment) {
-        $result = createGitHubIssueComment($owner, $repo, $issueNumber, (string)$comment['body']);
+        $body = buildPageFeedbackGitHubCommentBody($db, $comment, $thread);
+        $result = createGitHubIssueComment($owner, $repo, $issueNumber, $body);
         if ($result['ok']) {
             persistPageFeedbackCommentGitHubMetadata($db, (int)$comment['id'], $result['data']);
             $pushed++;

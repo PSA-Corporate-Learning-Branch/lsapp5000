@@ -137,7 +137,8 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertStringContainsString('**Page:** `/index.php`', $body);
         $this->assertStringContainsString('**Full URL:** `https://example.test/lsapp/index.php`', $body);
         $this->assertStringContainsString('**Page Title:** `Dashboard`', $body);
-        $this->assertStringContainsString('**Created By:** `TEST001`', $body);
+        $this->assertStringContainsString('**Created By:**', $body);
+        $this->assertStringContainsString('TEST001', $body);
         $this->assertStringContainsString('**Priority:** `high`', $body);
         $this->assertStringContainsString('**Status:** `open`', $body);
         $this->assertStringContainsString('**Anchor Selector:** `.week-card`', $body);
@@ -160,6 +161,67 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertContains('lsapp', $labels);
         $this->assertContains('page:courses-edit.php', $labels);
         $this->assertContains('priority:critical', $labels);
+    }
+
+    public function testIssueBodyAttributesAuthorByGitHubHandleWhenAvailable(): void
+    {
+        $this->db->prepare("UPDATE people SET github_handle = 'allanhaggett' WHERE IDIR = 'TEST001'")->execute();
+        $thread = $this->makeThread();
+        $body = buildPageFeedbackIssueBody($thread, $this->db);
+        $this->assertStringContainsString('@allanhaggett', $body);
+        $this->assertStringContainsString('TEST001', $body);
+    }
+
+    public function testIssueBodyFallsBackToNameAndIdirWhenNoHandle(): void
+    {
+        $this->db->prepare("UPDATE people SET github_handle = NULL WHERE IDIR = 'TEST001'")->execute();
+        $thread = $this->makeThread();
+        $body = buildPageFeedbackIssueBody($thread, $this->db);
+        $this->assertStringNotContainsString('@', $body);
+        $this->assertStringContainsString('TEST001', $body);
+    }
+
+    public function testCommentBodyPrependsAttributionHeading(): void
+    {
+        $this->db->prepare("UPDATE people SET github_handle = 'octocat' WHERE IDIR = 'TEST002'")->execute();
+        $thread = $this->makeLinkedThread();
+        addPageFeedbackComment($this->db, (int)$thread['id'], 'Confirmed in Firefox.', 'TEST002');
+
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'id' => 9001,
+                'html_url' => '',
+            ]],
+        ]);
+
+        pushPendingPageFeedbackComments($this->db, (int)$thread['id']);
+
+        $request = $this->capturedRequests[0] ?? null;
+        $this->assertNotNull($request);
+        $sent = json_decode((string)$request['body'], true);
+        $this->assertStringContainsString('@octocat', $sent['body']);
+        $this->assertStringContainsString('Confirmed in Firefox.', $sent['body']);
+        $this->assertStringContainsString('LSApp thread #' . (int)$thread['id'], $sent['body']);
+    }
+
+    public function testCommentBodyHandlesUnknownAuthor(): void
+    {
+        $thread = $this->makeLinkedThread();
+        // Insert comment manually with an IDIR that's not in the people table.
+        $this->db->prepare("
+            INSERT INTO page_feedback_comments (thread_id, body, created_by, created_at)
+            VALUES (?, 'Stranger comment', 'GHOST', '2026-04-28 10:00:00')
+        ")->execute([(int)$thread['id']]);
+
+        $this->installHook([
+            ['status' => 201, 'body' => ['id' => 9002, 'html_url' => '']],
+        ]);
+
+        pushPendingPageFeedbackComments($this->db, (int)$thread['id']);
+
+        $sent = json_decode((string)$this->capturedRequests[0]['body'], true);
+        $this->assertStringContainsString('GHOST', $sent['body']);
+        $this->assertStringContainsString('Stranger comment', $sent['body']);
     }
 
     public function testIssueLabelsRespectDefaultLabelsSetting(): void
