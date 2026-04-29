@@ -11,6 +11,8 @@ enforceCliOnly();
 
 // Load application configuration
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/includes/sync_warnings.php';
+require_once __DIR__ . '/includes/partner_resolver.php';
 
 // Set Pacific timezone for all date/time operations
 // Timezone set in config.php
@@ -47,27 +49,11 @@ $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $new
     return empty($diff) ? null : json_encode($diff);
 }, 2);
 
-// Partner name to ID mapping
-$partnerMapping = [
-    'EMCR' => 'Emergency Management and Climate Readiness',
-    'PSA' => 'PSA Corporate Learning Branch',
-    'WHS' => 'Workplace Health and Safety',
-    'DIGITAL' => 'Digital Academy',
-    'HOIL' => 'House of Indigenous Learning',
-    'BIG' => 'Behavioural Insights',
-    'CIRMO' => 'Corporate Information and Records Management Office',
-    'DIV' => 'Diversity and Inclusion',
-    'OCG' => 'Office of the Compt General',
-    'LR' => 'Labour Relations',
-    'SBC' => 'Service BC - Web Services Branch'
-];
-
-// Get partner IDs from database
-$partnerIds = [];
-$stmt = $db->query("SELECT id, name FROM partners");
-while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-    $partnerIds[$row['name']] = $row['id'];
-}
+// Partner alias resolution is DB-backed via partner_aliases (see
+// tools/migrate_add_partner_aliases.php). Stage 1 has already converted
+// raw ELM keyword codes to canonical partner names; resolvePartnerAlias()
+// here covers the case where Stage 1 couldn't (and warns on any unknowns).
+syncWarningsReset();
 
 // Get audience name-to-ID mapping from database
 $audienceIds = [];
@@ -122,6 +108,15 @@ try {
     fwrite($log, "=====================================\n");
     fwrite($log, "Sync ID: $syncId\n\n");
 
+    // Surface Stage 1 warnings (sidecar produced by process.php)
+    $stage1WarningsFile = SYNC_DIR . 'intermediate_warnings.json';
+    $stage1Warnings = readSyncWarningsFile($stage1WarningsFile);
+    if (!empty($stage1Warnings)) {
+        fwrite($log, "Stage 1 warnings:\n");
+        fwrite($log, formatSyncWarningsSummary($stage1Warnings));
+        fwrite($log, "\n");
+    }
+
 // Get existing ACTIVE courses from database that are from PSA Learning System
     $existingCourses = [];
     $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
@@ -146,20 +141,15 @@ try {
             continue;
         }
 
-        $processedELMIds[] = $elmCourseId;
+        $processedELMIds[$elmCourseId] = true;
 
-        // Convert partner name to ID
+        // Resolve partner via DB-backed alias map. Stage 1 has typically
+        // already canonicalized this; the resolver covers fallthrough cases
+        // and records a warning for unknowns.
         $partnerName = $course['Course Owner Org'] ?? '';
-        $partnerId = null;
-        if (!empty($partnerName)) {
-            // First check if it's a code that needs mapping
-            if (isset($partnerMapping[$partnerName])) {
-                $partnerName = $partnerMapping[$partnerName];
-            }
-            // Then get the ID from database
-            if (isset($partnerIds[$partnerName])) {
-                $partnerId = $partnerIds[$partnerName];
-            }
+        [$partnerId, $resolvedName] = resolvePartnerAlias($db, (string)$partnerName);
+        if ($resolvedName !== null) {
+            $partnerName = $resolvedName;
         }
 
         // Generate slug from course name
@@ -178,8 +168,11 @@ try {
             $existing = $existingCourse;
             $courseId = $existing['CourseID'];
 
-            // Prepare new values
-            $newCourseName = $course['Course Name'] ?? '';
+            // Prepare new values. Both name and description are passed
+            // through html_entity_decode as defense-in-depth — Stage 1 now
+            // emits plain text, but historical or partner-side inputs may
+            // still contain entities.
+            $newCourseName = html_entity_decode($course['Course Name'] ?? '', ENT_QUOTES | ENT_HTML5);
             $newCourseDescription = html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5);
             $newMethod = $deliveryMethod;
             // Preserve existing Category unless CSV has a non-empty value
@@ -333,7 +326,7 @@ try {
             $params = [
             ':courseId' => $courseId,
             ':elmCourseId' => $elmCourseId,
-            ':courseName' => $course['Course Name'] ?? '',
+            ':courseName' => html_entity_decode($course['Course Name'] ?? '', ENT_QUOTES | ENT_HTML5),
             ':courseDescription' => html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5),
             ':method' => $deliveryMethod,
             ':category' => $course['Category'] ?? '',
@@ -369,7 +362,7 @@ try {
 
 // Handle PSA Learning System courses that are no longer in the feed
     foreach ($existingCourses as $elmId => $existing) {
-        if (!in_array($elmId, $processedELMIds) && !empty($elmId)) {
+        if (!isset($processedELMIds[$elmId]) && !empty($elmId)) {
             // Check persistence flag (case insensitive)
             if (strtolower($existing['HubIncludePersist']) === 'yes') {
                 // Keep visible but mark as inactive
@@ -436,6 +429,13 @@ try {
     fwrite($log, "  • Courses unchanged: {$stats['unchanged']}\n");
     fwrite($log, "  • Courses removed from Hub (but kept active): {$stats['removed_from_hub']}\n");
     fwrite($log, "\nScope: Only PSA Learning System platform courses with ELM Course IDs\n");
+
+    $stage2Warnings = getSyncWarnings();
+    if (!empty($stage2Warnings)) {
+        fwrite($log, "\nStage 2 warnings:\n");
+        fwrite($log, formatSyncWarningsSummary($stage2Warnings));
+    }
+
     fwrite($log, "=====================================\n");
     fclose($log);
     $log = null;

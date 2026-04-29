@@ -12,6 +12,8 @@ enforceCliOnly();
 
 // Load application configuration
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/includes/sync_warnings.php';
+require_once __DIR__ . '/includes/partner_resolver.php';
 
 // Set Pacific timezone for all date/time operations
 // Timezone set in config.php
@@ -23,9 +25,10 @@ ensureDirectoryExists(SYNC_DIR);
 $keywordsFile = SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv';
 $catalogFile = SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv';
 $outputFile = SYNC_DIR . 'intermediate_courses.csv';
+$warningsFile = SYNC_DIR . 'intermediate_warnings.json';
 
 $finalCols = ['Course Code', 'Course Name', 'Course Description', 'Delivery Method', 'Category', 'Learner Group',
-              'Duration', 'Available Classes', 'Link to ELM Search', 'Course Last Modified',
+              'Available Classes', 'Link to ELM Search', 'Course Last Modified',
               'Course Owner Org', 'Course ID', 'Keywords', 'Group', 'Audience', 'Topic'];
 
 // Check source files exist
@@ -35,6 +38,16 @@ if (!file_exists($keywordsFile)) {
 if (!file_exists($catalogFile)) {
     die("Catalog file not found: $catalogFile\n");
 }
+
+// Database connection — used to resolve partner aliases and surface unknowns.
+$dbPath = DATABASE_PATH;
+if (!file_exists($dbPath)) {
+    die("Database not found at: $dbPath\n");
+}
+$db = new PDO("sqlite:$dbPath");
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+syncWarningsReset();
 
 echo "Stage 1: Processing ELM data...\n";
 echo "Reading keywords file...\n";
@@ -48,7 +61,7 @@ echo "Found " . count($keywordsByCode) . " courses with keywords\n";
 // Process catalog CSV
 echo "Reading catalog file...\n";
 $courses = processCsvFile($catalogFile);
-$newCourses = mergeCourses($courses, $keywordsByCode);
+$newCourses = mergeCourses($db, $courses, $keywordsByCode);
 
 echo "Processed " . count($newCourses) . " unique courses\n";
 
@@ -56,14 +69,18 @@ echo "Processed " . count($newCourses) . " unique courses\n";
 echo "Writing intermediate CSV...\n";
 writeCsv($outputFile, $finalCols, $newCourses);
 
+// Persist warnings sidecar — Stage 2 reads this and folds into its run log.
+writeSyncWarningsFile($warningsFile);
+
 echo "Stage 1 complete!\n";
 echo "Output written to: $outputFile\n";
 echo "Total unique courses processed: " . count($newCourses) . "\n\n";
 
-// Summary statistics
+// Summary statistics — index 9 is Course Owner Org (Learning Partner) in
+// the 15-column intermediate row.
 $partnersUsed = [];
 foreach ($newCourses as $course) {
-    $partner = $course[10]; // Course Owner Org column (Learning Partner)
+    $partner = $course[9];
     $partnersUsed[$partner] = ($partnersUsed[$partner] ?? 0) + 1;
 }
 arsort($partnersUsed);
@@ -73,6 +90,12 @@ foreach ($partnersUsed as $partner => $count) {
     if (!empty($partner)) {
         echo "  - $partner: $count courses\n";
     }
+}
+
+$warnings = getSyncWarnings();
+if (!empty($warnings)) {
+    echo "\nWarnings:\n";
+    echo formatSyncWarningsSummary($warnings);
 }
 
 // Functions
@@ -108,13 +131,14 @@ function mergeKeywords($keywords)
     return $keywordsByCode;
 }
 
-function mergeCourses($courses, $keywordsByCode)
+function mergeCourses(PDO $db, $courses, $keywordsByCode)
 {
     $coursesByCode = [];
 
-    // Group courses by Course Code
+    // Group courses by Course Code. The Learner Group whitelist mirrors
+    // the SQL filter (GBC_ATWORK_CATALOG WHERE clause); keep them in sync.
     foreach ($courses as $course) {
-        if (!in_array($course['Learner Group'], ['All Government of British Columbia Learners', 'Excluded Managers', 'Ministries - All'])) {
+        if (!in_array($course['Learner Group'], ['All Government of British Columbia Learners', 'Ministries - All'], true)) {
             continue;
         }
         $code = $course['Course Code'];
@@ -145,11 +169,22 @@ function mergeCourses($courses, $keywordsByCode)
             $partnerKey = trim($keywordsByCode[$code]['partnerKey'] ?? '');
             $kwords = implode(', ', $kwordsArray);
 
-            if (!empty($partnerKey)) {
-                $learningPartner = mapPartnerCode($partnerKey);
-            } else {
+            if ($partnerKey === '') {
                 // No Keyword Type ID 1039 found, skip this course
                 continue;
+            }
+
+            // DB-backed alias resolution (replaces hardcoded mapPartnerCode).
+            // resolvePartnerAlias records a sync warning if the alias is unknown.
+            [$partnerId, $canonicalName] = resolvePartnerAlias($db, $partnerKey);
+            if ($canonicalName !== null) {
+                $learningPartner = $canonicalName;
+            } else {
+                // Unknown alias — surface as warning, pass through raw value
+                // so Stage 2 can decide what to do (currently: leaves the
+                // course's existing LearningHubPartner untouched on update,
+                // null on insert).
+                $learningPartner = $partnerKey;
             }
         } else {
             // No keywords found, skip this course
@@ -168,9 +203,11 @@ function mergeCourses($courses, $keywordsByCode)
                 switch ($shortName) {
                     case 'Audience':
                         // Only accept known valid audience values;
-                        // the source data sometimes misclassifies topics as audiences
-                        if (in_array($category, $validAudiences)) {
+                        // the source data sometimes misclassifies topics as audiences.
+                        if (in_array($category, $validAudiences, true)) {
                             $audience = $category;
+                        } else {
+                            recordSyncWarning('audience_value_dropped', $category, "course $code");
                         }
                         break;
                     case 'Group':
@@ -199,51 +236,18 @@ function mergeCourses($courses, $keywordsByCode)
     return $newCourses;
 }
 
-function mapPartnerCode($code)
-{
-    $partners = [
-        'EMCR' => 'Emergency Management and Climate Readiness',
-        'PSA' => 'PSA Corporate Learning Branch',
-        'WHS' => 'Workplace Health and Safety',
-        'DIGITAL' => 'Digital Academy',
-        'DA' => 'Digital Academy',
-        'HOIL' => 'House of Indigenous Learning',
-        'HoIL' => 'House of Indigenous Learning',
-        'BIG' => 'Behavioural Insights',
-        'CIRMO' => 'Corporate Information and Records Management Office',
-        'DIV' => 'Diversity and Inclusion',
-        'D&I' => 'Diversity and Inclusion',
-        'OCG' => 'Office of the Compt General',
-        'LR' => 'Labour Relations',
-        'SBC' => 'Service BC - Web Services Branch',
-        'CLB' => 'PSA Corporate Learning Branch',
-        'WHSB' => 'Workplace Health and Safety',
-        'Priorities & Innovation' => 'Leadership, Engagement and Priority Initiatives',
-        'DWCS' => 'Digital Workplace and Collaboration Services Branch',
-        'Procurement Strategy Gov' => 'Procurement Strategy and Governance Branch',
-        'Service BC Web Services Branch' => 'Service BC - Web Services Branch',
-        'Benefits Design and Programs' => 'Benefits Design and Programs',
-        'Coaching Services' => 'Coaching Services',
-        'Conflict Management Office' => 'Conflict Management Office',
-        'Labour Relations' => 'Labour Relations',
-        'Corporate Ethics Program' => 'Corporate Ethics Program',
-        'Gender Equity Office' => 'Gender Equity Office',
-        'Executive Talent Programs' => 'Executive Talent Programs',
-        'Equity and Belonging' => 'Equity and Belonging'
-    ];
-    return $partners[$code] ?? $code;
-}
-
 function buildCourseArray($course, $categories, $learningPartner, $keywords, $group, $audience, $topic)
 {
+    // Course Name and Description pass through as plain text. Templates
+    // escape on output via htmlspecialchars(); storing pre-encoded values
+    // here would force callers to double-decode and corrupt search/exports.
     return [
         $course['Course Code'],
-        htmlspecialchars($course['Course Name'], ENT_QUOTES, 'UTF-8'),
-        trim_all($course['Course Description']),
+        trim_all($course['Course Name'] ?? ''),
+        trim_all($course['Course Description'] ?? ''),
         convertDeliveryMethod($course['Delivery Method']),
         $categories,
         $course['Learner Group'],
-        'Not Listed', // Duration placeholder
         $course['Available Classes'],
         $course['Link to ELM Search'],
         $course['Course Last Modified'],
