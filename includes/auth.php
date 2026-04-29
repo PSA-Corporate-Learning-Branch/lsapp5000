@@ -234,6 +234,26 @@ function isSuperUser(): bool
     return getUserRoleLevel() >= 2;
 }
 
+function canViewPageFeedback(): bool
+{
+    return isAuthenticated();
+}
+
+function canCreatePageFeedback(): bool
+{
+    return isAuthenticated();
+}
+
+function canModeratePageFeedback(): bool
+{
+    return getUserRoleLevel() >= 1;
+}
+
+function canAdminPageFeedback(): bool
+{
+    return getUserRoleLevel() >= 2;
+}
+
 /**
  * Get current user data from session
  *

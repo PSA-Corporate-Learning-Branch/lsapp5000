@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Tests\Integration;
+
+use App\Tests\TestCase;
+
+class PageFeedbackApiTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->loadFixture('basic_data.sql');
+    }
+
+    public function testCreateFeedbackThreadViaJsonApi(): void
+    {
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'create'],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST001',
+                'HTTP_X_CSRF_TOKEN' => 'feedback-csrf',
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            ['csrf_token' => 'feedback-csrf'],
+            [],
+            'POST',
+            json_encode([
+                'page_url' => 'https://example.test/lsapp/index.php',
+                'page_path' => '/lsapp/index.php',
+                'page_title' => 'Dashboard',
+                'selector' => '.week-card',
+                'selector_text' => 'Week at a Glance',
+                'x' => 100,
+                'y' => 120,
+                'viewport_width' => 1280,
+                'viewport_height' => 800,
+                'note_title' => 'Calendar collision',
+                'note_body' => 'The week card wraps badly.',
+                'priority' => 'high',
+            ])
+        );
+        $body = json_decode($response['body'], true);
+        $row = $this->db->query("SELECT note_title, page_path, priority FROM page_feedback_threads ORDER BY id DESC LIMIT 1")->fetch();
+
+        $this->assertSame(201, $response['status']);
+        $this->assertTrue($body['ok'] ?? false);
+        $this->assertSame('Calendar collision', $row['note_title'] ?? null);
+        $this->assertSame('/index.php', $row['page_path'] ?? null);
+        $this->assertSame('high', $row['priority'] ?? null);
+    }
+
+    public function testListReturnsOnlyThreadsForRequestedPage(): void
+    {
+        $this->db->exec("
+            INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
+            VALUES
+            ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001'),
+            ('https://example.test/lsapp/courses.php', '/courses.php', 'Course issue', 'normal', 'open', 'internal', 'TEST001')
+        ");
+
+        $response = $this->requestPage('feedback/api.php', [
+            'action' => 'list',
+            'page_path' => '/index.php',
+        ]);
+        $body = json_decode($response['body'], true);
+
+        $this->assertSame(200, $response['status']);
+        $this->assertCount(1, $body['threads'] ?? []);
+        $this->assertSame('/index.php', $body['threads'][0]['page_path'] ?? null);
+    }
+
+    public function testCommentEndpointPersistsComment(): void
+    {
+        $this->db->exec("
+            INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+        ");
+        $threadId = (int)$this->db->lastInsertId();
+
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'comment'],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST001',
+                'HTTP_X_CSRF_TOKEN' => 'comment-csrf',
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            ['csrf_token' => 'comment-csrf'],
+            [],
+            'POST',
+            json_encode([
+                'thread_id' => $threadId,
+                'body' => 'Confirmed in Firefox.',
+            ])
+        );
+        $body = json_decode($response['body'], true);
+        $count = $this->db->query("SELECT COUNT(*) FROM page_feedback_comments WHERE thread_id = {$threadId}")->fetchColumn();
+
+        $this->assertSame(200, $response['status']);
+        $this->assertTrue($body['ok'] ?? false);
+        $this->assertSame('1', (string)$count);
+    }
+
+    public function testStatusEndpointRequiresModerator(): void
+    {
+        $this->db->exec("
+            INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+        ");
+        $threadId = (int)$this->db->lastInsertId();
+
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'status'],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST001',
+                'HTTP_X_CSRF_TOKEN' => 'status-csrf',
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            ['csrf_token' => 'status-csrf'],
+            [],
+            'POST',
+            json_encode([
+                'thread_id' => $threadId,
+                'status' => 'resolved',
+            ])
+        );
+        $body = json_decode($response['body'], true);
+
+        $this->assertSame(403, $response['status']);
+        $this->assertSame('Feedback moderation is not allowed.', $body['error'] ?? null);
+    }
+
+    public function testModeratorCanUpdateStatus(): void
+    {
+        $this->db->exec("
+            INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+        ");
+        $threadId = (int)$this->db->lastInsertId();
+
+        $response = $this->requestPage(
+            'feedback/api.php',
+            ['action' => 'status'],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST002',
+                'HTTP_X_CSRF_TOKEN' => 'status-admin-csrf',
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            ['csrf_token' => 'status-admin-csrf'],
+            [],
+            'POST',
+            json_encode([
+                'thread_id' => $threadId,
+                'status' => 'resolved',
+            ])
+        );
+        $body = json_decode($response['body'], true);
+        $row = $this->db->query("SELECT status, resolved_by FROM page_feedback_threads WHERE id = {$threadId}")->fetch();
+
+        $this->assertSame(200, $response['status']);
+        $this->assertTrue($body['ok'] ?? false);
+        $this->assertSame('resolved', $row['status'] ?? null);
+        $this->assertSame('TEST002', $row['resolved_by'] ?? null);
+    }
+}

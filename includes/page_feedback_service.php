@@ -1,0 +1,304 @@
+<?php
+
+function validatePageFeedbackPriority(string $priority): string
+{
+    $priority = strtolower(trim($priority));
+    $allowed = ['low', 'normal', 'high', 'critical'];
+    if (!in_array($priority, $allowed, true)) {
+        throw new InvalidArgumentException('Invalid feedback priority.');
+    }
+
+    return $priority;
+}
+
+function validatePageFeedbackStatus(string $status): string
+{
+    $status = strtolower(trim($status));
+    $allowed = ['open', 'triaged', 'in_progress', 'resolved', 'closed', 'archived'];
+    if (!in_array($status, $allowed, true)) {
+        throw new InvalidArgumentException('Invalid feedback status.');
+    }
+
+    return $status;
+}
+
+function normalizePageFeedbackPath(string $path): string
+{
+    $path = trim($path);
+    if ($path === '') {
+        throw new InvalidArgumentException('Page path is required.');
+    }
+
+    $parsedPath = parse_url($path, PHP_URL_PATH);
+    if (is_string($parsedPath) && $parsedPath !== '') {
+        $path = $parsedPath;
+    }
+
+    $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
+    if ($basePath !== '' && str_starts_with($path, $basePath . '/')) {
+        $path = substr($path, strlen($basePath));
+    } elseif ($basePath !== '' && $path === $basePath) {
+        $path = '/';
+    }
+
+    if ($path === '') {
+        $path = '/';
+    }
+
+    if ($path[0] !== '/') {
+        $path = '/' . $path;
+    }
+
+    return preg_replace('#/+#', '/', $path) ?: '/';
+}
+
+function createPageFeedbackThread(PDO $db, array $data, string $userId): array
+{
+    $pageUrl = trim((string)($data['page_url'] ?? ''));
+    $pagePath = normalizePageFeedbackPath((string)($data['page_path'] ?? ''));
+    $noteBody = trim((string)($data['note_body'] ?? ''));
+
+    if ($noteBody === '') {
+        throw new InvalidArgumentException('Feedback note body is required.');
+    }
+
+    $priority = validatePageFeedbackPriority((string)($data['priority'] ?? 'normal'));
+    $now = date('Y-m-d H:i:s');
+
+    $stmt = $db->prepare("
+        INSERT INTO page_feedback_threads (
+            site_key, page_url, page_path, page_title, selector, selector_text, selector_hash,
+            anchor_text_before, anchor_text_after, x, y, viewport_width, viewport_height,
+            scroll_x, scroll_y, note_title, note_body, priority, status, visibility,
+            created_by, created_at, updated_at
+        ) VALUES (
+            :site_key, :page_url, :page_path, :page_title, :selector, :selector_text, :selector_hash,
+            :anchor_text_before, :anchor_text_after, :x, :y, :viewport_width, :viewport_height,
+            :scroll_x, :scroll_y, :note_title, :note_body, :priority, 'open', :visibility,
+            :created_by, :created_at, :updated_at
+        )
+    ");
+    $stmt->execute([
+        ':site_key' => trim((string)($data['site_key'] ?? 'lsapp')) ?: 'lsapp',
+        ':page_url' => $pageUrl,
+        ':page_path' => $pagePath,
+        ':page_title' => trim((string)($data['page_title'] ?? '')),
+        ':selector' => trim((string)($data['selector'] ?? '')),
+        ':selector_text' => trim((string)($data['selector_text'] ?? '')),
+        ':selector_hash' => trim((string)($data['selector_hash'] ?? '')),
+        ':anchor_text_before' => trim((string)($data['anchor_text_before'] ?? '')),
+        ':anchor_text_after' => trim((string)($data['anchor_text_after'] ?? '')),
+        ':x' => isset($data['x']) ? (int)$data['x'] : null,
+        ':y' => isset($data['y']) ? (int)$data['y'] : null,
+        ':viewport_width' => isset($data['viewport_width']) ? (int)$data['viewport_width'] : null,
+        ':viewport_height' => isset($data['viewport_height']) ? (int)$data['viewport_height'] : null,
+        ':scroll_x' => isset($data['scroll_x']) ? (int)$data['scroll_x'] : 0,
+        ':scroll_y' => isset($data['scroll_y']) ? (int)$data['scroll_y'] : 0,
+        ':note_title' => trim((string)($data['note_title'] ?? '')),
+        ':note_body' => $noteBody,
+        ':priority' => $priority,
+        ':visibility' => trim((string)($data['visibility'] ?? 'internal')) === 'team' ? 'team' : 'internal',
+        ':created_by' => $userId,
+        ':created_at' => $now,
+        ':updated_at' => $now,
+    ]);
+
+    return getPageFeedbackThread($db, (int)$db->lastInsertId()) ?? [];
+}
+
+function updatePageFeedbackThread(PDO $db, int $threadId, array $data, string $userId): array
+{
+    $thread = getPageFeedbackThread($db, $threadId);
+    if ($thread === null) {
+        throw new InvalidArgumentException('Feedback thread not found.');
+    }
+
+    $noteBody = array_key_exists('note_body', $data) ? trim((string)$data['note_body']) : (string)$thread['note_body'];
+    if ($noteBody === '') {
+        throw new InvalidArgumentException('Feedback note body is required.');
+    }
+
+    $priority = array_key_exists('priority', $data)
+        ? validatePageFeedbackPriority((string)$data['priority'])
+        : (string)$thread['priority'];
+
+    $stmt = $db->prepare("
+        UPDATE page_feedback_threads
+        SET page_url = :page_url,
+            page_path = :page_path,
+            page_title = :page_title,
+            selector = :selector,
+            selector_text = :selector_text,
+            selector_hash = :selector_hash,
+            anchor_text_before = :anchor_text_before,
+            anchor_text_after = :anchor_text_after,
+            x = :x,
+            y = :y,
+            viewport_width = :viewport_width,
+            viewport_height = :viewport_height,
+            scroll_x = :scroll_x,
+            scroll_y = :scroll_y,
+            note_title = :note_title,
+            note_body = :note_body,
+            priority = :priority,
+            visibility = :visibility,
+            updated_at = :updated_at
+        WHERE id = :id
+    ");
+    $stmt->execute([
+        ':id' => $threadId,
+        ':page_url' => trim((string)($data['page_url'] ?? $thread['page_url'] ?? '')),
+        ':page_path' => normalizePageFeedbackPath((string)($data['page_path'] ?? $thread['page_path'] ?? '/')),
+        ':page_title' => trim((string)($data['page_title'] ?? $thread['page_title'] ?? '')),
+        ':selector' => trim((string)($data['selector'] ?? $thread['selector'] ?? '')),
+        ':selector_text' => trim((string)($data['selector_text'] ?? $thread['selector_text'] ?? '')),
+        ':selector_hash' => trim((string)($data['selector_hash'] ?? $thread['selector_hash'] ?? '')),
+        ':anchor_text_before' => trim((string)($data['anchor_text_before'] ?? $thread['anchor_text_before'] ?? '')),
+        ':anchor_text_after' => trim((string)($data['anchor_text_after'] ?? $thread['anchor_text_after'] ?? '')),
+        ':x' => array_key_exists('x', $data) ? (int)$data['x'] : $thread['x'],
+        ':y' => array_key_exists('y', $data) ? (int)$data['y'] : $thread['y'],
+        ':viewport_width' => array_key_exists('viewport_width', $data) ? (int)$data['viewport_width'] : $thread['viewport_width'],
+        ':viewport_height' => array_key_exists('viewport_height', $data) ? (int)$data['viewport_height'] : $thread['viewport_height'],
+        ':scroll_x' => array_key_exists('scroll_x', $data) ? (int)$data['scroll_x'] : $thread['scroll_x'],
+        ':scroll_y' => array_key_exists('scroll_y', $data) ? (int)$data['scroll_y'] : $thread['scroll_y'],
+        ':note_title' => trim((string)($data['note_title'] ?? $thread['note_title'] ?? '')),
+        ':note_body' => $noteBody,
+        ':priority' => $priority,
+        ':visibility' => trim((string)($data['visibility'] ?? $thread['visibility'] ?? 'internal')) === 'team' ? 'team' : 'internal',
+        ':updated_at' => date('Y-m-d H:i:s'),
+    ]);
+
+    return getPageFeedbackThread($db, $threadId) ?? [];
+}
+
+function getPageFeedbackThread(PDO $db, int $threadId): ?array
+{
+    $stmt = $db->prepare("
+        SELECT *
+        FROM page_feedback_threads
+        WHERE id = :id
+        LIMIT 1
+    ");
+    $stmt->execute([':id' => $threadId]);
+    $thread = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$thread) {
+        return null;
+    }
+
+    $commentsStmt = $db->prepare("
+        SELECT *
+        FROM page_feedback_comments
+        WHERE thread_id = :thread_id
+        ORDER BY created_at ASC, id ASC
+    ");
+    $commentsStmt->execute([':thread_id' => $threadId]);
+    $thread['comments'] = $commentsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    return $thread;
+}
+
+function listPageFeedbackThreads(PDO $db, array $filters = []): array
+{
+    $conditions = ['1=1'];
+    $params = [];
+
+    if (!empty($filters['page_path'])) {
+        $conditions[] = 'page_path = :page_path';
+        $params[':page_path'] = normalizePageFeedbackPath((string)$filters['page_path']);
+    }
+    if (!empty($filters['status'])) {
+        $conditions[] = 'status = :status';
+        $params[':status'] = validatePageFeedbackStatus((string)$filters['status']);
+    }
+    if (!empty($filters['priority'])) {
+        $conditions[] = 'priority = :priority';
+        $params[':priority'] = validatePageFeedbackPriority((string)$filters['priority']);
+    }
+    if (!empty($filters['created_by'])) {
+        $conditions[] = 'created_by = :created_by';
+        $params[':created_by'] = trim((string)$filters['created_by']);
+    }
+    if (!empty($filters['search'])) {
+        $conditions[] = '(page_path LIKE :search OR note_title LIKE :search OR note_body LIKE :search)';
+        $params[':search'] = '%' . trim((string)$filters['search']) . '%';
+    }
+
+    $orderBy = !empty($filters['oldest_first']) ? 'created_at ASC, id ASC' : 'created_at DESC, id DESC';
+    $stmt = $db->prepare("
+        SELECT t.*,
+               COUNT(c.id) AS comment_count
+        FROM page_feedback_threads t
+        LEFT JOIN page_feedback_comments c ON c.thread_id = t.id
+        WHERE " . implode(' AND ', $conditions) . "
+        GROUP BY t.id
+        ORDER BY $orderBy
+    ");
+    $stmt->execute($params);
+
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function addPageFeedbackComment(PDO $db, int $threadId, string $body, string $userId): array
+{
+    $thread = getPageFeedbackThread($db, $threadId);
+    if ($thread === null) {
+        throw new InvalidArgumentException('Feedback thread not found.');
+    }
+
+    $body = trim($body);
+    if ($body === '') {
+        throw new InvalidArgumentException('Comment body is required.');
+    }
+
+    $now = date('Y-m-d H:i:s');
+    $stmt = $db->prepare("
+        INSERT INTO page_feedback_comments (thread_id, body, created_by, created_at, updated_at)
+        VALUES (:thread_id, :body, :created_by, :created_at, :updated_at)
+    ");
+    $stmt->execute([
+        ':thread_id' => $threadId,
+        ':body' => $body,
+        ':created_by' => $userId,
+        ':created_at' => $now,
+        ':updated_at' => $now,
+    ]);
+
+    $db->prepare("UPDATE page_feedback_threads SET updated_at = :updated_at WHERE id = :id")
+        ->execute([':updated_at' => $now, ':id' => $threadId]);
+
+    $commentId = (int)$db->lastInsertId();
+    $commentStmt = $db->prepare("SELECT * FROM page_feedback_comments WHERE id = :id LIMIT 1");
+    $commentStmt->execute([':id' => $commentId]);
+    return $commentStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+}
+
+function setPageFeedbackStatus(PDO $db, int $threadId, string $status, string $userId): array
+{
+    $thread = getPageFeedbackThread($db, $threadId);
+    if ($thread === null) {
+        throw new InvalidArgumentException('Feedback thread not found.');
+    }
+
+    $status = validatePageFeedbackStatus($status);
+    $now = date('Y-m-d H:i:s');
+    $resolvedAt = in_array($status, ['resolved', 'closed', 'archived'], true) ? $now : null;
+    $resolvedBy = in_array($status, ['resolved', 'closed', 'archived'], true) ? $userId : null;
+
+    $stmt = $db->prepare("
+        UPDATE page_feedback_threads
+        SET status = :status,
+            updated_at = :updated_at,
+            resolved_at = :resolved_at,
+            resolved_by = :resolved_by
+        WHERE id = :id
+    ");
+    $stmt->execute([
+        ':status' => $status,
+        ':updated_at' => $now,
+        ':resolved_at' => $resolvedAt,
+        ':resolved_by' => $resolvedBy,
+        ':id' => $threadId,
+    ]);
+
+    return getPageFeedbackThread($db, $threadId) ?? [];
+}

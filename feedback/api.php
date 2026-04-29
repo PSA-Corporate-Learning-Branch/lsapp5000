@@ -1,0 +1,120 @@
+<?php
+
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/page_feedback_service.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+function pageFeedbackJsonResponse(array $payload, int $status = 200): never
+{
+    http_response_code($status);
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function pageFeedbackJsonError(string $message, int $status = 400): never
+{
+    pageFeedbackJsonResponse(['ok' => false, 'error' => $message], $status);
+}
+
+function pageFeedbackJsonBody(): array
+{
+    static $body = null;
+    if ($body !== null) {
+        return $body;
+    }
+
+    $raw = file_get_contents('php://input');
+    if (($raw === '' || $raw === false) && defined('TEST_MODE') && TEST_MODE) {
+        $raw = getenv('LSAPP_TEST_RAW_BODY');
+    }
+    $body = $raw ? (json_decode($raw, true) ?? []) : [];
+
+    return is_array($body) ? $body : [];
+}
+
+function pageFeedbackRequireAuth(): string
+{
+    if (!canViewPageFeedback()) {
+        pageFeedbackJsonError('Authentication required.', 401);
+    }
+
+    $user = getAuthenticatedUser();
+    if (!$user) {
+        pageFeedbackJsonError('Authentication required.', 401);
+    }
+
+    return $user;
+}
+
+function pageFeedbackRequireCsrf(array $body): void
+{
+    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($body['csrf_token'] ?? $_POST['csrf_token'] ?? '');
+    if (!verifyCSRFToken($token)) {
+        pageFeedbackJsonError('Invalid or missing CSRF token.', 403);
+    }
+}
+
+$userId = pageFeedbackRequireAuth();
+$action = $_GET['action'] ?? '';
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+
+try {
+    if ($action === 'list' && $method === 'GET') {
+        $threads = listPageFeedbackThreads($db, [
+            'page_path' => $_GET['page_path'] ?? '',
+            'status' => $_GET['status'] ?? '',
+            'priority' => $_GET['priority'] ?? '',
+            'search' => $_GET['search'] ?? '',
+        ]);
+        pageFeedbackJsonResponse(['ok' => true, 'threads' => $threads]);
+    }
+
+    if ($action === 'thread' && $method === 'GET') {
+        $threadId = (int)($_GET['id'] ?? 0);
+        $thread = getPageFeedbackThread($db, $threadId);
+        if ($thread === null) {
+            pageFeedbackJsonError('Feedback thread not found.', 404);
+        }
+        pageFeedbackJsonResponse(['ok' => true, 'thread' => $thread]);
+    }
+
+    $body = pageFeedbackJsonBody();
+
+    if ($action === 'create' && $method === 'POST') {
+        if (!canCreatePageFeedback()) {
+            pageFeedbackJsonError('Feedback creation is not allowed.', 403);
+        }
+        pageFeedbackRequireCsrf($body);
+        $thread = createPageFeedbackThread($db, $body, $userId);
+        pageFeedbackJsonResponse(['ok' => true, 'thread' => $thread], 201);
+    }
+
+    if ($action === 'comment' && $method === 'POST') {
+        if (!canCreatePageFeedback()) {
+            pageFeedbackJsonError('Feedback comments are not allowed.', 403);
+        }
+        pageFeedbackRequireCsrf($body);
+        $comment = addPageFeedbackComment($db, (int)($body['thread_id'] ?? 0), (string)($body['body'] ?? ''), $userId);
+        pageFeedbackJsonResponse(['ok' => true, 'comment' => $comment]);
+    }
+
+    if ($action === 'status' && $method === 'POST') {
+        if (!canModeratePageFeedback()) {
+            pageFeedbackJsonError('Feedback moderation is not allowed.', 403);
+        }
+        pageFeedbackRequireCsrf($body);
+        $thread = setPageFeedbackStatus($db, (int)($body['thread_id'] ?? 0), (string)($body['status'] ?? ''), $userId);
+        pageFeedbackJsonResponse(['ok' => true, 'thread' => $thread]);
+    }
+} catch (InvalidArgumentException $e) {
+    pageFeedbackJsonError($e->getMessage(), 422);
+} catch (PDOException $e) {
+    if (str_contains(strtolower($e->getMessage()), 'no such table: page_feedback')) {
+        pageFeedbackJsonError('Page feedback is not initialized in this database yet. Run the page feedback migration first.', 503);
+    }
+    pageFeedbackJsonError('Database error while processing page feedback.', 500);
+}
+
+pageFeedbackJsonError('Unsupported action or method.', 405);

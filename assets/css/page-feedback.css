@@ -1,0 +1,46 @@
+.page-feedback-launcher {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 1040;
+}
+
+.page-feedback-pin-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1030;
+}
+
+.page-feedback-pin {
+    position: absolute;
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 2px solid var(--bs-body-bg);
+    border-radius: 999px;
+    background: var(--bs-danger);
+    box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+}
+
+.page-feedback-pin[data-priority="high"],
+.page-feedback-pin[data-priority="critical"] {
+    background: var(--bs-warning);
+    box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.25);
+}
+
+.page-feedback-mode-active {
+    cursor: crosshair;
+}
+
+.page-feedback-list-item {
+    cursor: pointer;
+}
+
+@media (max-width: 767.98px) {
+    .page-feedback-launcher {
+        right: 1rem;
+        bottom: 1rem;
+    }
+}

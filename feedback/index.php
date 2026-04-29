@@ -1,0 +1,138 @@
+<?php
+
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/page_feedback_service.php';
+
+requireAuth();
+if (!canViewPageFeedback()) {
+    showAccessDenied('Access Denied', 'You do not have permission to view page feedback.');
+    exit;
+}
+
+$filters = [
+    'page_path' => trim((string)($_GET['page_path'] ?? '')),
+    'status' => trim((string)($_GET['status'] ?? '')),
+    'priority' => trim((string)($_GET['priority'] ?? '')),
+    'created_by' => trim((string)($_GET['created_by'] ?? '')),
+    'search' => trim((string)($_GET['search'] ?? '')),
+];
+
+$threads = listPageFeedbackThreads($db, array_filter($filters, static fn ($value) => $value !== ''));
+
+function pageFeedbackStatusBadgeClass(string $status): string
+{
+    return match ($status) {
+        'resolved', 'closed' => 'text-bg-success',
+        'triaged' => 'text-bg-info',
+        'in_progress' => 'text-bg-primary',
+        'archived' => 'text-bg-secondary',
+        default => 'text-bg-warning',
+    };
+}
+
+function pageFeedbackPriorityBadgeClass(string $priority): string
+{
+    return match ($priority) {
+        'critical' => 'text-bg-danger',
+        'high' => 'text-bg-warning',
+        'low' => 'text-bg-secondary',
+        default => 'text-bg-light',
+    };
+}
+
+$page_title = 'Page Feedback';
+include __DIR__ . '/../includes/header.php';
+?>
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-1">Page Feedback</h1>
+            <p class="text-body-secondary mb-0">Review and manage pinned feedback notes captured across LSApp.</p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="feedbackSearch">Search</label>
+                    <input type="text" class="form-control" id="feedbackSearch" name="search" value="<?= htmlspecialchars($filters['search']) ?>">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="feedbackStatus">Status</label>
+                    <select class="form-select" id="feedbackStatus" name="status">
+                        <option value="">All</option>
+                        <?php foreach (['open', 'triaged', 'in_progress', 'resolved', 'closed', 'archived'] as $status) : ?>
+                        <option value="<?= $status ?>" <?= $filters['status'] === $status ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $status)) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="feedbackPriority">Priority</label>
+                    <select class="form-select" id="feedbackPriority" name="priority">
+                        <option value="">All</option>
+                        <?php foreach (['low', 'normal', 'high', 'critical'] as $priority) : ?>
+                        <option value="<?= $priority ?>" <?= $filters['priority'] === $priority ? 'selected' : '' ?>><?= ucfirst($priority) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="feedbackPagePath">Page Path</label>
+                    <input type="text" class="form-control" id="feedbackPagePath" name="page_path" value="<?= htmlspecialchars($filters['page_path']) ?>" placeholder="/courses.php">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="feedbackCreatedBy">Created By</label>
+                    <input type="text" class="form-control" id="feedbackCreatedBy" name="created_by" value="<?= htmlspecialchars($filters['created_by']) ?>">
+                </div>
+                <div class="col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Apply Filters</button>
+                    <a href="index.php" class="btn btn-outline-secondary">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Page</th>
+                        <th>Title</th>
+                        <th>Status</th>
+                        <th>Priority</th>
+                        <th>Created By</th>
+                        <th>Comments</th>
+                        <th>Updated</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($threads)) : ?>
+                    <tr>
+                        <td colspan="8" class="text-center text-body-secondary py-4">No page feedback found for the current filters.</td>
+                    </tr>
+                    <?php else : ?>
+                        <?php foreach ($threads as $thread) : ?>
+                        <tr>
+                            <td><a href="thread.php?id=<?= (int)$thread['id'] ?>" class="fw-semibold text-decoration-none"><?= (int)$thread['id'] ?></a></td>
+                            <td><code><?= htmlspecialchars($thread['page_path']) ?></code></td>
+                            <td>
+                                <div class="fw-semibold"><?= htmlspecialchars($thread['note_title'] ?: 'Untitled feedback') ?></div>
+                                <div class="small text-body-secondary"><?= htmlspecialchars(mb_strimwidth((string)$thread['note_body'], 0, 120, '…')) ?></div>
+                            </td>
+                            <td><span class="badge <?= pageFeedbackStatusBadgeClass((string)$thread['status']) ?>"><?= htmlspecialchars((string)$thread['status']) ?></span></td>
+                            <td><span class="badge <?= pageFeedbackPriorityBadgeClass((string)$thread['priority']) ?>"><?= htmlspecialchars((string)$thread['priority']) ?></span></td>
+                            <td><?= htmlspecialchars((string)$thread['created_by']) ?></td>
+                            <td><?= (int)($thread['comment_count'] ?? 0) ?></td>
+                            <td><?= htmlspecialchars((string)($thread['updated_at'] ?: $thread['created_at'])) ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<?php include __DIR__ . '/../includes/footer.php'; ?>

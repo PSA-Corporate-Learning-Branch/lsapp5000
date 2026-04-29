@@ -6,13 +6,55 @@
 
 This is the execution checklist version of the earlier assessment/spec work. It is organized by phase, and each phase is broken down by file with concrete responsibilities, functions, and test coverage.
 
+## Current handoff state
+
+Phase 1 is implemented in the working tree and verified locally.
+
+Implemented files:
+
+- [database/schema.sql](../../../database/schema.sql)
+- [tests/setup.sql](../../../tests/setup.sql)
+- [tools/migrate_page_feedback_phase1.php](../../../tools/migrate_page_feedback_phase1.php)
+- [includes/auth.php](../../../includes/auth.php)
+- [includes/footer.php](../../../includes/footer.php)
+- [includes/page_feedback_service.php](../../../includes/page_feedback_service.php)
+- [feedback/api.php](../../../feedback/api.php)
+- [feedback/index.php](../../../feedback/index.php)
+- [feedback/thread.php](../../../feedback/thread.php)
+- [assets/css/page-feedback.css](../../../assets/css/page-feedback.css)
+- [assets/js/page-feedback.js](../../../assets/js/page-feedback.js)
+- [tests/Unit/PageFeedbackServiceTest.php](../../../tests/Unit/PageFeedbackServiceTest.php)
+- [tests/Integration/PageFeedbackApiTest.php](../../../tests/Integration/PageFeedbackApiTest.php)
+- [tests/Integration/PageFeedbackRenderingTest.php](../../../tests/Integration/PageFeedbackRenderingTest.php)
+
+Verified locally:
+
+- `php tools/migrate_page_feedback_phase1.php`
+- `vendor/bin/phpunit tests/Unit/PageFeedbackServiceTest.php tests/Integration/PageFeedbackApiTest.php tests/Integration/PageFeedbackRenderingTest.php`
+- `vendor/bin/phpcs includes/auth.php includes/footer.php includes/page_feedback_service.php feedback/api.php feedback/index.php feedback/thread.php tools/migrate_page_feedback_phase1.php tests/Unit/PageFeedbackServiceTest.php tests/Integration/PageFeedbackApiTest.php tests/Integration/PageFeedbackRenderingTest.php`
+
+Important note:
+
+- the first live error after implementation was caused by an unmigrated local DB, not by the feature code
+- the migration was then run successfully against `storage/course_management.db`
+- [feedback/api.php](../../../feedback/api.php) now returns a specific initialization error if `page_feedback_*` tables are missing
+
+Recommended pickup point:
+
+- proceed with Phase 2 only
+- do not refactor Phase 1 unless a concrete bug appears
+- keep sync one-way first: local thread/comment -> GitHub issue/comment
+- defer pull sync until outbound sync is stable
+
 ## 1. Phase 1 — Local annotation MVP
 
 Ship a working local-only feedback system before adding GitHub sync.
 
+**Status:** Implemented and locally verified.
+
 ### 1a. Schema and migrations
 
-#### [schema.sql](../../../schema.sql)
+#### [database/schema.sql](../../../database/schema.sql)
 
 Add:
 
@@ -78,7 +120,7 @@ Add indexes:
 
 #### [tests/setup.sql](../../../tests/setup.sql)
 
-Mirror the schema changes from `schema.sql`.
+Mirror the schema changes from `database/schema.sql`.
 
 Add audit triggers for:
 
@@ -164,7 +206,7 @@ Tests:
 
 ### 1c. API endpoints
 
-#### `feedback/api.php`
+#### [feedback/api.php](../../../feedback/api.php)
 
 Create JSON endpoints.
 
@@ -282,7 +324,7 @@ Add:
 
 Do not hardcode the overlay on anonymous or unauthorized pages.
 
-#### `assets/js/page-feedback.js`
+#### [assets/js/page-feedback.js](../../../assets/js/page-feedback.js)
 
 Implement:
 
@@ -307,7 +349,7 @@ Functions:
 - `openPageFeedbackCreateModal(anchor)`
 - `submitPageFeedbackThread(payload)`
 
-#### `assets/css/page-feedback.css`
+#### [assets/css/page-feedback.css](../../../assets/css/page-feedback.css)
 
 Implement styles for:
 
@@ -323,7 +365,7 @@ Tests:
 
 ### 1f. Phase 1 test files
 
-#### `tests/Unit/PageFeedbackServiceTest.php`
+#### [tests/Unit/PageFeedbackServiceTest.php](../../../tests/Unit/PageFeedbackServiceTest.php)
 
 Cover:
 
@@ -357,9 +399,21 @@ Cover:
 
 Add outbound sync from local threads/comments to GitHub Issues.
 
+**Status:** Not started. This is the correct pickup point.
+
+Recommended order for the next developer:
+
+1. Extend [includes/github_client.php](../../../includes/github_client.php) with issue/comment helpers.
+2. Add `includes/page_feedback_github_service.php`.
+3. Add `sync_thread` support to [feedback/api.php](../../../feedback/api.php).
+4. Add GitHub link and sync state UI to [feedback/thread.php](../../../feedback/thread.php).
+5. Add `tools/page-feedback-push.php`.
+6. Register the scheduled push job.
+7. Add unit tests for issue title/body/label generation and sync persistence.
+
 ### 2a. App settings
 
-#### [schema.sql](../../../schema.sql)
+#### [database/schema.sql](../../../database/schema.sql)
 
 Seed or document required settings:
 
@@ -548,9 +602,11 @@ Reuse the GitHub hook style from:
 
 Add inbound sync from GitHub back to LSApp.
 
+**Status:** Do not start this until Phase 2 outbound sync is stable.
+
 ### 3a. Schema refinement
 
-#### [schema.sql](../../../schema.sql)
+#### [database/schema.sql](../../../database/schema.sql)
 
 Add to `page_feedback_comments` if not already present:
 
@@ -666,9 +722,11 @@ Tests:
 
 Finish the feature set for day-to-day use.
 
+**Status:** Deferred until Phases 2 and 3 are complete.
+
 ### 4a. Attachments
 
-#### [schema.sql](../../../schema.sql)
+#### [database/schema.sql](../../../database/schema.sql)
 
 Add:
 
@@ -716,7 +774,7 @@ Tests:
 
 ### 4b. Repo routing
 
-#### [schema.sql](../../../schema.sql)
+#### [database/schema.sql](../../../database/schema.sql)
 
 Add:
 

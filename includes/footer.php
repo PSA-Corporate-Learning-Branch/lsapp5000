@@ -160,5 +160,102 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
 </footer>
 
 <script>document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el){new bootstrap.Tooltip(el)})</script>
+<?php if (function_exists('canViewPageFeedback') && canViewPageFeedback()) : ?>
+<link rel="stylesheet" href="<?= $footerBase ?>/assets/css/page-feedback.css">
+<div id="pageFeedbackRoot"
+     data-api-url="<?= htmlspecialchars($footerBase . '/feedback/api.php') ?>"
+     data-page-path="<?= htmlspecialchars(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/') ?>"
+     data-page-url="<?= htmlspecialchars((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '/')) ?>"
+     data-page-title="<?= htmlspecialchars($page_title ?? '') ?>"
+     data-can-create="<?= canCreatePageFeedback() ? '1' : '0' ?>"
+     data-can-moderate="<?= canModeratePageFeedback() ? '1' : '0' ?>">
+    <button type="button"
+            class="btn btn-primary rounded-pill shadow page-feedback-launcher"
+            id="pageFeedbackLauncher"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#pageFeedbackPanel"
+            aria-controls="pageFeedbackPanel">
+        <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Feedback
+    </button>
+
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="pageFeedbackPanel" aria-labelledby="pageFeedbackPanelLabel">
+        <div class="offcanvas-header">
+            <h2 class="offcanvas-title h5 mb-0" id="pageFeedbackPanelLabel">Page Feedback</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column gap-3">
+            <p class="text-body-secondary small mb-0">Pinned notes for this page appear here. Use review mode to drop a new pin.</p>
+            <?php if (canCreatePageFeedback()) : ?>
+            <button type="button" class="btn btn-outline-primary" id="pageFeedbackToggleMode">
+                <i class="bi bi-pin-map me-1" aria-hidden="true"></i>Start Review Mode
+            </button>
+            <?php endif; ?>
+            <div class="small text-body-secondary" id="pageFeedbackModeHint" hidden>Click anywhere on the page to drop a pin.</div>
+            <div class="border-top pt-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <strong class="small text-uppercase">Notes On This Page</strong>
+                    <span class="badge text-bg-secondary" id="pageFeedbackCount">0</span>
+                </div>
+                <div id="pageFeedbackList" class="list-group list-group-flush small"></div>
+            </div>
+            <div class="mt-auto pt-3 border-top">
+                <a href="<?= $footerBase ?>/feedback/index.php" class="btn btn-sm btn-outline-secondary">Open Review Dashboard</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="pageFeedbackCreateModal" tabindex="-1" aria-labelledby="pageFeedbackCreateModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="pageFeedbackCreateForm">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5 mb-0" id="pageFeedbackCreateModalLabel">New Page Feedback</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="page_url">
+                        <input type="hidden" name="page_path">
+                        <input type="hidden" name="page_title">
+                        <input type="hidden" name="selector">
+                        <input type="hidden" name="selector_text">
+                        <input type="hidden" name="selector_hash">
+                        <input type="hidden" name="anchor_text_before">
+                        <input type="hidden" name="anchor_text_after">
+                        <input type="hidden" name="x">
+                        <input type="hidden" name="y">
+                        <input type="hidden" name="viewport_width">
+                        <input type="hidden" name="viewport_height">
+                        <input type="hidden" name="scroll_x">
+                        <input type="hidden" name="scroll_y">
+
+                        <div class="mb-3">
+                            <label class="form-label" for="pageFeedbackNoteTitle">Title</label>
+                            <input type="text" class="form-control" id="pageFeedbackNoteTitle" name="note_title" maxlength="180">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="pageFeedbackPriority">Priority</label>
+                            <select class="form-select" id="pageFeedbackPriority" name="priority">
+                                <option value="normal">Normal</option>
+                                <option value="low">Low</option>
+                                <option value="high">High</option>
+                                <option value="critical">Critical</option>
+                            </select>
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label" for="pageFeedbackNoteBody">Feedback</label>
+                            <textarea class="form-control" id="pageFeedbackNoteBody" name="note_body" rows="5" required></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Feedback</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="<?= $footerBase ?>/assets/js/page-feedback.js"></script>
+<?php endif; ?>
 </body>
 </html>
