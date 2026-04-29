@@ -33,6 +33,25 @@
     outline-offset: 2px;
 }
 
+.popover.page-feedback-popover {
+    max-width: 360px;
+    z-index: 1055;
+}
+
+.page-feedback-popover-image {
+    display: block;
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    border-radius: 0.25rem;
+    border: 1px solid var(--bs-border-color);
+}
+
+.page-feedback-popover-body {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
 .page-feedback-pin[data-priority="high"],
 .page-feedback-pin[data-priority="critical"] {
     background: var(--bs-warning);

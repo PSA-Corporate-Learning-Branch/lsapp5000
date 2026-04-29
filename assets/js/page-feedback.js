@@ -175,13 +175,165 @@
                 pin.href = buildThreadUrl(thread.id);
                 pin.className = 'page-feedback-pin';
                 pin.dataset.priority = thread.priority || 'normal';
+                pin.dataset.threadId = String(thread.id);
                 pin.style.left = String(thread.x) + 'px';
                 pin.style.top = String(thread.y) + 'px';
                 pin.title = thread.note_title || thread.note_body || 'Page feedback';
                 pin.setAttribute('aria-label', thread.note_title || thread.note_body || 'Open feedback thread');
+                pin.addEventListener('click', handlePinClick);
                 state.pinLayer.appendChild(pin);
             });
         }
+
+        function handlePinClick(event) {
+            // Only intercept plain left clicks; let middle-click and modifier
+            // combos open the permalink in a new tab/window as the <a> href.
+            if (event.defaultPrevented || event.button !== 0
+                || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            const pin = event.currentTarget;
+            const threadId = pin.dataset.threadId;
+            if (!threadId) {
+                return;
+            }
+            dismissAllPinPopovers(pin);
+            showPinPopover(pin, threadId);
+        }
+
+        function dismissAllPinPopovers(except) {
+            state.pinLayer.querySelectorAll('.page-feedback-pin').forEach(function (other) {
+                if (other === except) {
+                    return;
+                }
+                const inst = window.bootstrap && window.bootstrap.Popover.getInstance(other);
+                if (inst) {
+                    inst.hide();
+                }
+            });
+        }
+
+        function showPinPopover(pin, threadId) {
+            if (!window.bootstrap) {
+                window.location.href = pin.href;
+                return;
+            }
+            const existing = window.bootstrap.Popover.getInstance(pin);
+            if (existing) {
+                existing.toggle();
+                return;
+            }
+
+            // Mark the pin as "fetching" so a rapid second click won't queue a
+            // duplicate request while we're still on the way back from the
+            // server. Build the popover once, with the final content — calling
+            // setContent() after show() makes Bootstrap rebuild the DOM and
+            // can cancel the fade animation, which read as "popover blinks".
+            if (pin.dataset.fetching === '1') {
+                return;
+            }
+            pin.dataset.fetching = '1';
+
+            fetch(config.apiUrl + '?action=preview&id=' + encodeURIComponent(threadId), {
+                credentials: 'same-origin'
+            })
+                .then(function (response) { return response.json(); })
+                .then(function (data) {
+                    if (!data.ok || !data.preview) {
+                        throw new Error('Could not load preview.');
+                    }
+                    return buildPreviewMarkup(data.preview, pin.href);
+                })
+                .catch(function () {
+                    return '<div class="text-danger small">Could not load preview.</div>';
+                })
+                .then(function (html) {
+                    pin.dataset.fetching = '';
+                    const popover = new window.bootstrap.Popover(pin, {
+                        html: true,
+                        sanitize: false,
+                        trigger: 'manual',
+                        placement: 'auto',
+                        customClass: 'page-feedback-popover',
+                        content: html,
+                        title: pin.title || 'Page feedback'
+                    });
+                    popover.show();
+                });
+        }
+
+        function buildPreviewMarkup(preview, permalink) {
+            const title = preview.note_title || 'Untitled feedback';
+            const status = preview.status || 'open';
+            const priority = preview.priority || 'normal';
+            const excerpt = preview.note_body_excerpt || '';
+            const commentCount = Number(preview.comment_count || 0);
+            const attachmentCount = Number(preview.attachment_count || 0);
+            const image = preview.first_image_attachment;
+
+            let html = '';
+            html += '<div class="page-feedback-popover-meta mb-2">';
+            html += '<span class="badge text-bg-secondary me-1">' + escapeHtml(status) + '</span>';
+            html += '<span class="badge ' + priorityBadgeClass(priority) + '">' + escapeHtml(priority) + '</span>';
+            html += '</div>';
+
+            html += '<strong class="d-block mb-1">' + escapeHtml(title) + '</strong>';
+
+            if (excerpt) {
+                html += '<p class="page-feedback-popover-body small mb-2">' + escapeHtml(excerpt) + '</p>';
+            }
+
+            if (image) {
+                const imgUrl = config.apiUrl.replace('/api.php', '/attachments.php?id=' + encodeURIComponent(image.id));
+                html += '<a href="' + imgUrl + '" target="_blank" rel="noopener" class="d-block mb-2">';
+                html += '<img src="' + imgUrl + '" alt="' + escapeHtml(image.filename) + '" class="page-feedback-popover-image">';
+                html += '</a>';
+            }
+
+            const counts = [];
+            if (commentCount > 0) {
+                counts.push(commentCount + (commentCount === 1 ? ' comment' : ' comments'));
+            }
+            if (attachmentCount > 0) {
+                counts.push(attachmentCount + (attachmentCount === 1 ? ' attachment' : ' attachments'));
+            }
+            if (counts.length) {
+                html += '<div class="text-body-secondary small mb-2">' + counts.join(' · ') + '</div>';
+            }
+
+            html += '<div class="d-flex justify-content-between align-items-center small">';
+            html += '<span class="text-body-secondary">' + escapeHtml(preview.created_by || '') + '</span>';
+            html += '<a href="' + escapeHtml(permalink) + '">Open thread &rarr;</a>';
+            html += '</div>';
+
+            return html;
+        }
+
+        function priorityBadgeClass(priority) {
+            switch (priority) {
+                case 'critical': return 'text-bg-danger';
+                case 'high': return 'text-bg-warning';
+                case 'low': return 'text-bg-light';
+                default: return 'text-bg-secondary';
+            }
+        }
+
+        // Click outside any pin or popover dismisses open popovers.
+        document.addEventListener('click', function (event) {
+            if (state.createMode) {
+                return;
+            }
+            const target = event.target;
+            if (!(target instanceof Element)) {
+                return;
+            }
+            if (target.closest('.page-feedback-pin') || target.closest('.popover.page-feedback-popover')) {
+                return;
+            }
+            dismissAllPinPopovers(null);
+        });
 
         function renderList() {
             listEl.innerHTML = '';

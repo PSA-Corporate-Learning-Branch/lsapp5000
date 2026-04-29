@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/page_feedback_service.php';
 require_once __DIR__ . '/../includes/page_feedback_github_service.php';
+require_once __DIR__ . '/../includes/page_feedback_attachment_service.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -90,6 +91,49 @@ try {
             pageFeedbackJsonError('Feedback thread not found.', 404);
         }
         pageFeedbackJsonResponse(['ok' => true, 'thread' => $thread]);
+    }
+
+    if ($action === 'preview' && $method === 'GET') {
+        $threadId = (int)($_GET['id'] ?? 0);
+        $thread = getPageFeedbackThread($db, $threadId);
+        if ($thread === null) {
+            pageFeedbackJsonError('Feedback thread not found.', 404);
+        }
+
+        $attachments = listPageFeedbackAttachments($db, $threadId);
+        $firstImage = null;
+        foreach ($attachments as $att) {
+            if (str_starts_with((string)$att['mime_type'], 'image/')) {
+                $firstImage = [
+                    'id' => (int)$att['id'],
+                    'filename' => (string)$att['filename'],
+                    'mime_type' => (string)$att['mime_type'],
+                ];
+                break;
+            }
+        }
+
+        $body = (string)($thread['note_body'] ?? '');
+        $excerpt = mb_substr($body, 0, 240);
+        if (mb_strlen($body) > 240) {
+            $excerpt .= '…';
+        }
+
+        pageFeedbackJsonResponse([
+            'ok' => true,
+            'preview' => [
+                'id' => (int)$thread['id'],
+                'note_title' => (string)$thread['note_title'],
+                'note_body_excerpt' => $excerpt,
+                'priority' => (string)$thread['priority'],
+                'status' => (string)$thread['status'],
+                'created_by' => (string)$thread['created_by'],
+                'created_at' => (string)$thread['created_at'],
+                'comment_count' => count($thread['comments'] ?? []),
+                'attachment_count' => count($attachments),
+                'first_image_attachment' => $firstImage,
+            ],
+        ]);
     }
 
     $body = pageFeedbackJsonBody();
