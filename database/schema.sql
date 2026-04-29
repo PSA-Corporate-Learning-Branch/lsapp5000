@@ -939,6 +939,8 @@ CREATE TABLE IF NOT EXISTS page_feedback_threads (
     anchor_text_after TEXT,
     x INTEGER,
     y INTEGER,
+    anchor_offset_x REAL,
+    anchor_offset_y REAL,
     viewport_width INTEGER,
     viewport_height INTEGER,
     scroll_x INTEGER NOT NULL DEFAULT 0,

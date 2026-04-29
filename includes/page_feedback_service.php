@@ -65,6 +65,27 @@ function normalizePageFeedbackPath(string $path): string
  * normalized for use in a page identity. Returns null when missing or
  * when the value contains characters outside [A-Za-z0-9_-].
  */
+/**
+ * Clamp an anchor offset (a ratio of the click position within its
+ * anchored element's bounding rect) to the [0, 1] range. Returns null
+ * for missing or non-numeric input so the column can stay null when
+ * the JS overlay couldn't compute one.
+ */
+function clampPageFeedbackOffset(mixed $value): ?float
+{
+    if ($value === null || $value === '' || !is_numeric($value)) {
+        return null;
+    }
+    $float = (float)$value;
+    if ($float < 0) {
+        return 0.0;
+    }
+    if ($float > 1) {
+        return 1.0;
+    }
+    return $float;
+}
+
 function pageFeedbackQueryParamValue(string $rawPath, string $param): ?string
 {
     $query = parse_url($rawPath, PHP_URL_QUERY);
@@ -98,13 +119,15 @@ function createPageFeedbackThread(PDO $db, array $data, string $userId): array
     $stmt = $db->prepare("
         INSERT INTO page_feedback_threads (
             site_key, page_url, page_path, page_title, selector, selector_text, selector_hash,
-            anchor_text_before, anchor_text_after, x, y, viewport_width, viewport_height,
-            scroll_x, scroll_y, note_title, note_body, priority, status, visibility,
+            anchor_text_before, anchor_text_after, x, y, anchor_offset_x, anchor_offset_y,
+            viewport_width, viewport_height, scroll_x, scroll_y,
+            note_title, note_body, priority, status, visibility,
             created_by, created_at, updated_at
         ) VALUES (
             :site_key, :page_url, :page_path, :page_title, :selector, :selector_text, :selector_hash,
-            :anchor_text_before, :anchor_text_after, :x, :y, :viewport_width, :viewport_height,
-            :scroll_x, :scroll_y, :note_title, :note_body, :priority, 'open', :visibility,
+            :anchor_text_before, :anchor_text_after, :x, :y, :anchor_offset_x, :anchor_offset_y,
+            :viewport_width, :viewport_height, :scroll_x, :scroll_y,
+            :note_title, :note_body, :priority, 'open', :visibility,
             :created_by, :created_at, :updated_at
         )
     ");
@@ -120,6 +143,8 @@ function createPageFeedbackThread(PDO $db, array $data, string $userId): array
         ':anchor_text_after' => trim((string)($data['anchor_text_after'] ?? '')),
         ':x' => isset($data['x']) ? (int)$data['x'] : null,
         ':y' => isset($data['y']) ? (int)$data['y'] : null,
+        ':anchor_offset_x' => clampPageFeedbackOffset($data['anchor_offset_x'] ?? null),
+        ':anchor_offset_y' => clampPageFeedbackOffset($data['anchor_offset_y'] ?? null),
         ':viewport_width' => isset($data['viewport_width']) ? (int)$data['viewport_width'] : null,
         ':viewport_height' => isset($data['viewport_height']) ? (int)$data['viewport_height'] : null,
         ':scroll_x' => isset($data['scroll_x']) ? (int)$data['scroll_x'] : 0,

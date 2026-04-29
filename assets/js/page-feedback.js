@@ -168,7 +168,8 @@
             state.pinLayer.style.height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) + 'px';
 
             state.threads.forEach(function (thread) {
-                if (thread.x === null || thread.y === null) {
+                const position = computePinPosition(thread);
+                if (position === null) {
                     return;
                 }
                 const pin = document.createElement('a');
@@ -176,14 +177,60 @@
                 pin.className = 'page-feedback-pin';
                 pin.dataset.priority = thread.priority || 'normal';
                 pin.dataset.threadId = String(thread.id);
-                pin.style.left = String(thread.x) + 'px';
-                pin.style.top = String(thread.y) + 'px';
+                pin.style.left = String(position.x) + 'px';
+                pin.style.top = String(position.y) + 'px';
                 pin.title = thread.note_title || thread.note_body || 'Page feedback';
                 pin.setAttribute('aria-label', thread.note_title || thread.note_body || 'Open feedback thread');
                 pin.addEventListener('click', handlePinClick);
                 state.pinLayer.appendChild(pin);
             });
         }
+
+        // Resolve a pin's screen position. Prefer locating the anchor element
+        // by its stored CSS selector and offsetting within its current
+        // bounding rect — that survives reflows across viewport sizes. Fall
+        // back to the absolute pageX/pageY captured at click time when the
+        // selector is missing, stale, or the element has zero area.
+        function computePinPosition(thread) {
+            const selector = thread.selector || '';
+            const offsetX = parseFloat(thread.anchor_offset_x);
+            const offsetY = parseFloat(thread.anchor_offset_y);
+
+            if (selector && Number.isFinite(offsetX) && Number.isFinite(offsetY)) {
+                let element = null;
+                try {
+                    element = document.querySelector(selector);
+                } catch (e) {
+                    element = null;
+                }
+                if (element) {
+                    const rect = element.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        return {
+                            x: Math.round(rect.left + window.scrollX + (rect.width * offsetX)),
+                            y: Math.round(rect.top + window.scrollY + (rect.height * offsetY))
+                        };
+                    }
+                }
+            }
+
+            if (thread.x !== null && thread.y !== null
+                && Number.isFinite(Number(thread.x)) && Number.isFinite(Number(thread.y))) {
+                return { x: Number(thread.x), y: Number(thread.y) };
+            }
+            return null;
+        }
+
+        // Reflow can move anchored elements; re-render so pins stay glued.
+        let resizeTimer = null;
+        window.addEventListener('resize', function () {
+            if (resizeTimer) {
+                window.clearTimeout(resizeTimer);
+            }
+            resizeTimer = window.setTimeout(function () {
+                renderPins();
+            }, 100);
+        });
 
         function handlePinClick(event) {
             // Only intercept plain left clicks; let middle-click and modifier
@@ -370,6 +417,14 @@
             }
 
             const text = (target.textContent || '').trim().replace(/\s+/g, ' ');
+            const rect = target.getBoundingClientRect();
+            const offsetX = rect.width > 0
+                ? Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                : 0;
+            const offsetY = rect.height > 0
+                ? Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height))
+                : 0;
+
             return {
                 selector: buildSelector(target),
                 selector_text: text.slice(0, 200),
@@ -378,6 +433,8 @@
                 anchor_text_after: text.slice(-80),
                 x: Math.round(event.pageX),
                 y: Math.round(event.pageY),
+                anchor_offset_x: Number(offsetX.toFixed(4)),
+                anchor_offset_y: Number(offsetY.toFixed(4)),
                 viewport_width: window.innerWidth,
                 viewport_height: window.innerHeight,
                 scroll_x: Math.round(window.scrollX),

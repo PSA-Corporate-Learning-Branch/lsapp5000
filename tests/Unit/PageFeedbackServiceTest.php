@@ -47,6 +47,51 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertSame(420, (int)($row['scroll_y'] ?? 0));
     }
 
+    public function testCreateThreadPersistsAnchorOffsets(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Calendar tab issue',
+            'selector' => '.week-card',
+            'x' => 200, 'y' => 350,
+            'anchor_offset_x' => 0.42,
+            'anchor_offset_y' => 0.18,
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT anchor_offset_x, anchor_offset_y FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $this->assertEqualsWithDelta(0.42, (float)$row['anchor_offset_x'], 0.0001);
+        $this->assertEqualsWithDelta(0.18, (float)$row['anchor_offset_y'], 0.0001);
+    }
+
+    public function testCreateThreadClampsAnchorOffsets(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'note',
+            'anchor_offset_x' => -0.4,
+            'anchor_offset_y' => 1.7,
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT anchor_offset_x, anchor_offset_y FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $this->assertSame(0.0, (float)$row['anchor_offset_x']);
+        $this->assertSame(1.0, (float)$row['anchor_offset_y']);
+    }
+
+    public function testCreateThreadAcceptsNullAnchorOffsets(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'note',
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT anchor_offset_x, anchor_offset_y FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $this->assertNull($row['anchor_offset_x']);
+        $this->assertNull($row['anchor_offset_y']);
+    }
+
     public function testNormalizePagePathPreservesTabQueryParam(): void
     {
         $this->assertSame('/classes.php?tab=calendar', normalizePageFeedbackPath('/classes.php?tab=calendar'));

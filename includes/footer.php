@@ -238,6 +238,8 @@ if ($pageFeedbackTab !== null) {
                         <input type="hidden" name="anchor_text_after">
                         <input type="hidden" name="x">
                         <input type="hidden" name="y">
+                        <input type="hidden" name="anchor_offset_x">
+                        <input type="hidden" name="anchor_offset_y">
                         <input type="hidden" name="viewport_width">
                         <input type="hidden" name="viewport_height">
                         <input type="hidden" name="scroll_x">
