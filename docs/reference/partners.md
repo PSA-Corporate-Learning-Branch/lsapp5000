@@ -75,7 +75,7 @@ Important fields:
 
 ## Partner Approval Workflow
 
-In [partners/index.php](/Users/ahaggett/LSApp/lsapp5000/partners/index.php:1), approval:
+In [partners/index.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/partners/index.php#L1), approval:
 
 1. sets partner status to `active`
 2. loads partner contacts
@@ -97,7 +97,7 @@ Rejecting a submitted course returns it to `Draft`.
 
 ## API Surface
 
-The REST endpoint is [api/partners.php](/Users/ahaggett/LSApp/lsapp5000/api/partners.php:1).
+The REST endpoint is [api/partners.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/api/partners.php#L1).
 
 Supported methods:
 
@@ -129,7 +129,7 @@ See:
 
 A partner cannot be deleted while courses still reference it through `courses.LearningHubPartner`.
 
-Deletion logic in [partners/index.php](/Users/ahaggett/LSApp/lsapp5000/partners/index.php:1):
+Deletion logic in [partners/index.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/partners/index.php#L1):
 
 - checks linked course count
 - deletes partner contacts first

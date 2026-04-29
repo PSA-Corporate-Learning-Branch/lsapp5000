@@ -16,12 +16,12 @@ If you keep that model in your head, most of the codebase will make sense.
 
 The fastest way to understand the app is:
 
-1. Read [`includes/config.php`](/Users/ahaggett/LSApp/lsapp5000/includes/config.php:1)
-2. Read [`includes/db_connection.php`](/Users/ahaggett/LSApp/lsapp5000/includes/db_connection.php:1)
-3. Read [`includes/auth.php`](/Users/ahaggett/LSApp/lsapp5000/includes/auth.php:1)
-4. Read a simple page such as [`index.php`](/Users/ahaggett/LSApp/lsapp5000/index.php:1) or [`people.php`](/Users/ahaggett/LSApp/lsapp5000/people.php:1)
-5. Read one edit page such as [`person_edit.php`](/Users/ahaggett/LSApp/lsapp5000/person_edit.php:1) or [`course_edit.php`](/Users/ahaggett/LSApp/lsapp5000/course_edit.php:1)
-6. Read [`tests/TestCase.php`](/Users/ahaggett/LSApp/lsapp5000/tests/TestCase.php:1) and one integration test
+1. Read [`includes/config.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/config.php#L1)
+2. Read [`includes/db_connection.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/db_connection.php#L1)
+3. Read [`includes/auth.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/auth.php#L1)
+4. Read a simple page such as [`index.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/index.php#L1) or [`people.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/people.php#L1)
+5. Read one edit page such as [`person_edit.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/person_edit.php#L1) or [`course_edit.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/course_edit.php#L1)
+6. Read [`tests/TestCase.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/tests/TestCase.php#L1) and one integration test
 
 That sequence shows the real runtime path of most requests.
 
@@ -53,7 +53,7 @@ At a high level:
 - `tools/` contains one-off scripts, migrations, schedulers, maintenance tools, and import utilities.
 - `docs/` contains user docs, dev docs, references, and assessments.
 
-Useful companion reference: [`docs/reference/subsystem-inventory.md`](/Users/ahaggett/LSApp/lsapp5000/docs/reference/subsystem-inventory.md:1)
+Useful companion reference: [`docs/reference/subsystem-inventory.md`](../reference/subsystem-inventory.md)
 
 ## Request Lifecycle
 
@@ -190,11 +190,11 @@ Important distinction:
 - having an IDIR login is not enough
 - the user must also exist in `people`
 
-If a user authenticates successfully but is not in `people`, `requireAuth()` sends them to [`onboarding.php`](/Users/ahaggett/LSApp/lsapp5000/onboarding.php:1).
+If a user authenticates successfully but is not in `people`, `requireAuth()` sends them to [`onboarding.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/onboarding.php#L1).
 
 ### Session model
 
-Sessions are normally database-backed when the `sessions` table exists. That logic lives in [`includes/session_handler.php`](/Users/ahaggett/LSApp/lsapp5000/includes/session_handler.php:1).
+Sessions are normally database-backed when the `sessions` table exists. That logic lives in [`includes/session_handler.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/session_handler.php#L1).
 
 This matters because:
 
@@ -319,10 +319,10 @@ Not every page should contain all of its own logic. The app uses a pragmatic spl
 
 Examples:
 
-- [`includes/course_edit_service.php`](/Users/ahaggett/LSApp/lsapp5000/includes/course_edit_service.php:1)
-- [`includes/person_edit_helpers.php`](/Users/ahaggett/LSApp/lsapp5000/includes/person_edit_helpers.php:1)
-- [`includes/vacation_service.php`](/Users/ahaggett/LSApp/lsapp5000/includes/vacation_service.php:1)
-- [`includes/scheduling_service.php`](/Users/ahaggett/LSApp/lsapp5000/includes/scheduling_service.php:1)
+- [`includes/course_edit_service.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/course_edit_service.php#L1)
+- [`includes/person_edit_helpers.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/person_edit_helpers.php#L1)
+- [`includes/vacation_service.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/vacation_service.php#L1)
+- [`includes/scheduling_service.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/scheduling_service.php#L1)
 
 The pattern is not strict MVC. Think “extract helpers when complexity justifies it.”
 
@@ -332,7 +332,7 @@ Most of the app uses direct page files.
 
 Some subsystems also use a thin `controller.php` for POST actions. Example:
 
-- [`links/controller.php`](/Users/ahaggett/LSApp/lsapp5000/links/controller.php:1)
+- [`links/controller.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/links/controller.php#L1)
 
 This pattern is useful when:
 
@@ -342,7 +342,7 @@ This pattern is useful when:
 
 You will also see larger legacy-style controllers such as:
 
-- [`course-changes/controller.php`](/Users/ahaggett/LSApp/lsapp5000/course-changes/controller.php:1)
+- [`course-changes/controller.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/course-changes/controller.php#L1)
 
 For new code, prefer the simpler style:
 
@@ -432,7 +432,7 @@ Some features intentionally use separate databases:
 
 That separation exists to reduce lock contention and isolate specialized data.
 
-Reference: [`docs/reference/subsystem-inventory.md`](/Users/ahaggett/LSApp/lsapp5000/docs/reference/subsystem-inventory.md:1)
+Reference: [`docs/reference/subsystem-inventory.md`](../reference/subsystem-inventory.md)
 
 ## Input Handling and Output Safety
 
@@ -475,13 +475,13 @@ When handling uploads, the app generally validates:
 - MIME type
 - generated safe filename
 
-See [`course-changes/controller.php`](/Users/ahaggett/LSApp/lsapp5000/course-changes/controller.php:1) and [`includes/profile_image_service.php`](/Users/ahaggett/LSApp/lsapp5000/includes/profile_image_service.php:1).
+See [`course-changes/controller.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/course-changes/controller.php#L1) and [`includes/profile_image_service.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/profile_image_service.php#L1).
 
 ## Flash Messages and Redirects
 
 For POST success/failure flows, use the shared flash helper instead of inventing a page-specific session key.
 
-Helpers live in [`includes/flash.php`](/Users/ahaggett/LSApp/lsapp5000/includes/flash.php:1):
+Helpers live in [`includes/flash.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/flash.php#L1):
 
 - `setFlash()`
 - `getFlash()`
@@ -533,7 +533,7 @@ The API uses a similar file-per-resource style rather than a framework router.
 
 Every endpoint starts from:
 
-- [`api/bootstrap.php`](/Users/ahaggett/LSApp/lsapp5000/api/bootstrap.php:1)
+- [`api/bootstrap.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/api/bootstrap.php#L1)
 
 That file provides:
 
@@ -551,7 +551,7 @@ Typical API page shape:
 4. read parameters via `apiParam()` or `apiJsonBody()`
 5. return via `apiSuccess()`, `apiList()`, or `apiError()`
 
-Reference: [`docs/reference/api.md`](/Users/ahaggett/LSApp/lsapp5000/docs/reference/api.md:1)
+Reference: [`docs/reference/api.md`](../reference/api.md)
 
 ## Sub-Applications
 
@@ -565,7 +565,7 @@ Examples:
 
 These often have their own local header/auth wrappers, but many of them still delegate back to the main auth/config logic. Example:
 
-- [`resource-review/includes/auth.php`](/Users/ahaggett/LSApp/lsapp5000/resource-review/includes/auth.php:1)
+- [`resource-review/includes/auth.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/resource-review/includes/auth.php#L1)
 
 So when you work in a sub-app, check whether it is truly separate or just a thin wrapper around the main app patterns.
 
@@ -588,7 +588,7 @@ Examples:
 
 Integration tests often render actual page files and assert on the resulting HTML.
 
-The key test base is [`tests/TestCase.php`](/Users/ahaggett/LSApp/lsapp5000/tests/TestCase.php:1).
+The key test base is [`tests/TestCase.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/tests/TestCase.php#L1).
 
 It:
 
@@ -602,9 +602,9 @@ This is important because the tests exercise the app in a way that is very close
 
 Good first files to read:
 
-- [`tests/Integration/PageRenderingTest.php`](/Users/ahaggett/LSApp/lsapp5000/tests/Integration/PageRenderingTest.php:1)
-- [`tests/Integration/PermissionBoundaryTest.php`](/Users/ahaggett/LSApp/lsapp5000/tests/Integration/PermissionBoundaryTest.php:1)
-- [`tests/Unit/AuthTest.php`](/Users/ahaggett/LSApp/lsapp5000/tests/Unit/AuthTest.php:1)
+- [`tests/Integration/PageRenderingTest.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/tests/Integration/PageRenderingTest.php#L1)
+- [`tests/Integration/PermissionBoundaryTest.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/tests/Integration/PermissionBoundaryTest.php#L1)
+- [`tests/Unit/AuthTest.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/tests/Unit/AuthTest.php#L1)
 
 ### What to test when changing code
 
@@ -621,7 +621,7 @@ The project already has guardrails. Use them.
 
 ### PHP CodeSniffer
 
-Configured in [`phpcs.xml`](/Users/ahaggett/LSApp/lsapp5000/phpcs.xml:1)
+Configured in [`phpcs.xml`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/phpcs.xml#L1)
 
 Highlights:
 
@@ -632,7 +632,7 @@ Highlights:
 
 ### PHPStan
 
-Configured in [`phpstan.neon`](/Users/ahaggett/LSApp/lsapp5000/phpstan.neon:1)
+Configured in [`phpstan.neon`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/phpstan.neon#L1)
 
 Highlights:
 
@@ -652,7 +652,7 @@ composer phpstan
 composer lint
 ```
 
-Testing details: [`docs/development/testing.md`](/Users/ahaggett/LSApp/lsapp5000/docs/development/testing.md:1)
+Testing details: [`docs/development/testing.md`](./testing.md)
 
 ## How to Add a New Page Safely
 
@@ -726,14 +726,14 @@ The app already has a lot of documentation. Keep it current.
 
 If you are onboarding to this codebase, read in this order:
 
-1. [`README.md`](/Users/ahaggett/LSApp/lsapp5000/README.md:1)
-2. [`docs/README.md`](/Users/ahaggett/LSApp/lsapp5000/docs/README.md:1)
+1. [`README.md`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/README.md#L1)
+2. [`docs/README.md`](../README.md)
 3. This guide
-4. [`docs/reference/subsystem-inventory.md`](/Users/ahaggett/LSApp/lsapp5000/docs/reference/subsystem-inventory.md:1)
-5. [`includes/config.php`](/Users/ahaggett/LSApp/lsapp5000/includes/config.php:1)
-6. [`includes/db_connection.php`](/Users/ahaggett/LSApp/lsapp5000/includes/db_connection.php:1)
-7. [`includes/auth.php`](/Users/ahaggett/LSApp/lsapp5000/includes/auth.php:1)
-8. [`index.php`](/Users/ahaggett/LSApp/lsapp5000/index.php:1)
+4. [`docs/reference/subsystem-inventory.md`](../reference/subsystem-inventory.md)
+5. [`includes/config.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/config.php#L1)
+6. [`includes/db_connection.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/db_connection.php#L1)
+7. [`includes/auth.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/includes/auth.php#L1)
+8. [`index.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/index.php#L1)
 9. one CRUD page and one API endpoint
 10. `tests/`
 
@@ -741,11 +741,11 @@ After that, pick one subsystem and follow it end to end.
 
 ## Related Docs
 
-- [`docs/development/development.md`](/Users/ahaggett/LSApp/lsapp5000/docs/development/development.md:1) for setup and tooling
-- [`docs/development/testing.md`](/Users/ahaggett/LSApp/lsapp5000/docs/development/testing.md:1) for test workflow
-- [`docs/reference/api.md`](/Users/ahaggett/LSApp/lsapp5000/docs/reference/api.md:1) for endpoint behavior
-- [`docs/reference/schema.md`](/Users/ahaggett/LSApp/lsapp5000/docs/reference/schema.md:1) for data model details
-- [`docs/reference/subsystem-inventory.md`](/Users/ahaggett/LSApp/lsapp5000/docs/reference/subsystem-inventory.md:1) for the system map
+- [`docs/development/development.md`](./development.md) for setup and tooling
+- [`docs/development/testing.md`](./testing.md) for test workflow
+- [`docs/reference/api.md`](../reference/api.md) for endpoint behavior
+- [`docs/reference/schema.md`](../reference/schema.md) for data model details
+- [`docs/reference/subsystem-inventory.md`](../reference/subsystem-inventory.md) for the system map
 
 ## Final Advice
 

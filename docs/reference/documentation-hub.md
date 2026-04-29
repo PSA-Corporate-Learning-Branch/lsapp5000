@@ -43,7 +43,7 @@ If the sync has not run, the browser falls back to a limited empty-state experie
 
 ## Rendering Model
 
-The doc viewer in [documentation/github-doc.php](/Users/ahaggett/LSApp/lsapp5000/documentation/github-doc.php:1):
+The doc viewer in [documentation/github-doc.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/documentation/github-doc.php#L1):
 
 - normalizes requested paths
 - only allows `docs/*.md`
@@ -56,7 +56,7 @@ The doc viewer in [documentation/github-doc.php](/Users/ahaggett/LSApp/lsapp5000
 
 ## Search Model
 
-The browser index page in [documentation/index.php](/Users/ahaggett/LSApp/lsapp5000/documentation/index.php:1):
+The browser index page in [documentation/index.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/documentation/index.php#L1):
 
 - supports FTS-based search
 - supports directory browsing

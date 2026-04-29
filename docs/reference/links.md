@@ -46,7 +46,7 @@ Each link belongs to one category and stores:
 
 ## UI Model
 
-The UI in [links/index.php](/Users/ahaggett/LSApp/lsapp5000/links/index.php:1):
+The UI in [links/index.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/links/index.php#L1):
 
 - loads all categories and groups them by parent
 - shows category counts
@@ -55,7 +55,7 @@ The UI in [links/index.php](/Users/ahaggett/LSApp/lsapp5000/links/index.php:1):
 
 ## Controller Actions
 
-The POST controller in [links/controller.php](/Users/ahaggett/LSApp/lsapp5000/links/controller.php:1) handles:
+The POST controller in [links/controller.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/links/controller.php#L1) handles:
 
 - `create_category`
 - `update_category`

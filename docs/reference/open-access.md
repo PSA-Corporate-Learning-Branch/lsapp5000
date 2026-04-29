@@ -24,7 +24,7 @@ Open access consists of:
 
 ## Access Control Model
 
-The public page in [openaccess/index.php](/Users/ahaggett/LSApp/lsapp5000/openaccess/index.php:1) validates:
+The public page in [openaccess/index.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/openaccess/index.php#L1) validates:
 
 1. `accesscode` query parameter
 2. stored app setting `open_access_code`
@@ -53,7 +53,7 @@ Course/class data used by the public page:
 
 ## Admin Control Behavior
 
-The control page in [open-access-code-manager.php](/Users/ahaggett/LSApp/lsapp5000/open-access-code-manager.php:1):
+The control page in [open-access-code-manager.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/open-access-code-manager.php#L1):
 
 - rotates the current code
 - archives prior values in history JSON

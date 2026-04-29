@@ -48,7 +48,7 @@ Deletion protections in the UI are based on this linkage.
 
 ## UI Behavior
 
-The index page in [partners-development/index.php](/Users/ahaggett/LSApp/lsapp5000/partners-development/index.php:1):
+The index page in [partners-development/index.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/partners-development/index.php#L1):
 
 - supports search
 - filters by status and type
@@ -59,7 +59,7 @@ Deletion is blocked at the UI layer if a partner still has linked courses.
 
 ## API Surface
 
-The REST endpoint is [api/development-partners.php](/Users/ahaggett/LSApp/lsapp5000/api/development-partners.php:1).
+The REST endpoint is [api/development-partners.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/api/development-partners.php#L1).
 
 Supported methods:
 
