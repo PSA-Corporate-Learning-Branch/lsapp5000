@@ -41,6 +41,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $testResult = testGitHubConnection();
         $message = $testResult['message'];
         $messageType = $testResult['success'] ? 'success' : 'danger';
+    } elseif ($action === 'save_page_feedback') {
+        $enabled = isset($_POST['page_feedback_enabled']) ? '1' : '0';
+        $owner = trim($_POST['page_feedback_github_owner'] ?? '');
+        $repo = trim($_POST['page_feedback_github_repo'] ?? '');
+        $labels = trim($_POST['page_feedback_github_labels_default'] ?? '');
+        $publicBaseUrl = trim($_POST['page_feedback_public_base_url'] ?? '');
+
+        setAppSetting('page_feedback_enabled', $enabled);
+        setAppSetting('page_feedback_github_owner', $owner);
+        setAppSetting('page_feedback_github_repo', $repo);
+        setAppSetting('page_feedback_github_labels_default', $labels);
+        setAppSetting('page_feedback_public_base_url', $publicBaseUrl);
+
+        $message = 'Page feedback sync settings saved.';
+        $messageType = 'success';
     } elseif ($action === 'save_documentation_writes') {
         $mode = $_POST['documentation_write_mode'] ?? 'disabled';
         if (!in_array($mode, ['disabled', 'direct-to-main'], true)) {
@@ -83,6 +98,11 @@ $hasToken = getAppSetting('github_api_token_encrypted') !== null;
 $docWriteMode = getAppSetting('documentation_write_mode') ?: 'disabled';
 $docWriteRepo = getAppSetting('documentation_write_repo') ?: 'lsapp5000';
 $docWriteRateLimit = (int)(getAppSetting('documentation_write_rate_limit_per_hour') ?: 30);
+$pageFeedbackEnabled = getAppSetting('page_feedback_enabled') === '1';
+$pageFeedbackOwner = getAppSetting('page_feedback_github_owner') ?? $currentOrg;
+$pageFeedbackRepo = getAppSetting('page_feedback_github_repo') ?? '';
+$pageFeedbackLabels = getAppSetting('page_feedback_github_labels_default') ?? 'page-feedback,lsapp';
+$pageFeedbackPublicBaseUrl = getAppSetting('page_feedback_public_base_url') ?? '';
 
 $page_title = 'GitHub Settings';
 include __DIR__ . '/../includes/header.php';
@@ -256,6 +276,80 @@ include __DIR__ . '/../includes/header.php';
                             </div>
 
                             <button type="submit" class="btn btn-primary">Save Documentation Settings</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Page Feedback Sync -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">Page Feedback Sync</h2>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-body-secondary">
+                            Pushes page feedback threads and comments out to GitHub Issues. The
+                            <code>Page Feedback Push</code> scheduled task runs every five minutes and
+                            picks up anything still in <code>pending</code> or <code>error</code> sync state.
+                        </p>
+
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="save_page_feedback">
+
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" role="switch"
+                                       id="page_feedback_enabled" name="page_feedback_enabled" value="1"
+                                       <?= $pageFeedbackEnabled ? 'checked' : '' ?>
+                                       <?= !$hasToken ? 'disabled' : '' ?>>
+                                <label class="form-check-label" for="page_feedback_enabled">
+                                    Enable GitHub sync
+                                </label>
+                                <?php if (!$hasToken) : ?>
+                                    <div class="form-text text-warning">Save a GitHub token first to enable sync.</div>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label for="page_feedback_github_owner" class="form-label">Owner</label>
+                                    <input type="text" class="form-control" id="page_feedback_github_owner"
+                                           name="page_feedback_github_owner"
+                                           value="<?= htmlspecialchars($pageFeedbackOwner) ?>"
+                                           placeholder="<?= htmlspecialchars($currentOrg) ?>">
+                                    <div class="form-text">GitHub org or user that owns the issue tracker repo.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="page_feedback_github_repo" class="form-label">Repository</label>
+                                    <input type="text" class="form-control" id="page_feedback_github_repo"
+                                           name="page_feedback_github_repo"
+                                           value="<?= htmlspecialchars($pageFeedbackRepo) ?>"
+                                           placeholder="lsapp-feedback">
+                                    <div class="form-text">Repo that receives feedback issues.</div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="page_feedback_github_labels_default" class="form-label">Default labels</label>
+                                <input type="text" class="form-control" id="page_feedback_github_labels_default"
+                                       name="page_feedback_github_labels_default"
+                                       value="<?= htmlspecialchars($pageFeedbackLabels) ?>"
+                                       placeholder="page-feedback,lsapp">
+                                <div class="form-text">
+                                    Comma-separated. Always applied. <code>page:&lt;path&gt;</code> and
+                                    <code>priority:&lt;level&gt;</code> labels are appended automatically.
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="page_feedback_public_base_url" class="form-label">Public base URL (optional)</label>
+                                <input type="text" class="form-control" id="page_feedback_public_base_url"
+                                       name="page_feedback_public_base_url"
+                                       value="<?= htmlspecialchars($pageFeedbackPublicBaseUrl) ?>"
+                                       placeholder="https://lsapp.gov.bc.ca">
+                                <div class="form-text">Used when an issue body needs a fully-qualified link back to a page.</div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">Save Page Feedback Settings</button>
                         </form>
                     </div>
                 </div>
