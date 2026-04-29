@@ -161,10 +161,19 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
 
 <script>document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el){new bootstrap.Tooltip(el)})</script>
 <?php if (function_exists('canViewPageFeedback') && canViewPageFeedback()) : ?>
+<?php require_once __DIR__ . '/page_feedback_service.php'; ?>
 <link rel="stylesheet" href="<?= $footerBase ?>/assets/css/page-feedback.css">
+<?php
+$pageFeedbackRequestUri = $_SERVER['REQUEST_URI'] ?? '/';
+$pageFeedbackPath = parse_url($pageFeedbackRequestUri, PHP_URL_PATH) ?: '/';
+$pageFeedbackTab = pageFeedbackQueryParamValue($pageFeedbackRequestUri, 'tab');
+if ($pageFeedbackTab !== null) {
+    $pageFeedbackPath .= '?tab=' . $pageFeedbackTab;
+}
+?>
 <div id="pageFeedbackRoot"
      data-api-url="<?= htmlspecialchars($footerBase . '/feedback/api.php') ?>"
-     data-page-path="<?= htmlspecialchars(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/') ?>"
+     data-page-path="<?= htmlspecialchars($pageFeedbackPath) ?>"
      data-page-url="<?= htmlspecialchars((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '/')) ?>"
      data-page-title="<?= htmlspecialchars($page_title ?? '') ?>"
      data-can-create="<?= canCreatePageFeedback() ? '1' : '0' ?>"
@@ -177,6 +186,12 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
             aria-controls="pageFeedbackPanel">
         <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Feedback
     </button>
+
+    <div class="page-feedback-review-banner" id="pageFeedbackReviewBanner" hidden role="status" aria-live="polite">
+        <span class="me-2"><i class="bi bi-pin-map me-1" aria-hidden="true"></i>Review mode</span>
+        <span class="text-body-secondary me-3">Click anywhere on the page to drop a pin.</span>
+        <button type="button" class="btn btn-sm btn-outline-light" id="pageFeedbackReviewBannerCancel">Cancel</button>
+    </div>
 
     <div class="offcanvas offcanvas-end" tabindex="-1" id="pageFeedbackPanel" aria-labelledby="pageFeedbackPanelLabel">
         <div class="offcanvas-header">

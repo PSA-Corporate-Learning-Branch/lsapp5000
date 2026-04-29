@@ -744,11 +744,28 @@ Tests:
 - pull job processes linked threads
 - repair job catches missing issues
 
-## 4. Phase 4 — Attachments, repo routing, and workflow polish
+## 4. Phase 4 — Attachments, dashboard polish, sync history
 
 Finish the feature set for day-to-day use.
 
-**Status:** Deferred until Phases 2 and 3 are complete.
+**Status:** Implemented and locally verified, with two pieces explicitly dropped during planning:
+
+- **Per-path repo routing (`page_feedback_repo_map`)** — out of scope. Every thread routes to the global `page_feedback_github_owner` / `page_feedback_github_repo` settings.
+- **Strict status-transition state machine** — out of scope. Moderators retain free-form transitions on the status dropdown.
+- **Dedicated `feedback/settings.php`** — skipped. The Page Feedback Sync card on `settings/github.php` already covers the configurable surface.
+
+Implemented files:
+
+- [database/schema.sql](../../../database/schema.sql) and [tests/setup.sql](../../../tests/setup.sql) — added `page_feedback_attachments` table with audit triggers
+- [tools/migrate_page_feedback_phase4.php](../../../tools/migrate_page_feedback_phase4.php) — idempotent migration for the attachments table and its audit triggers
+- [includes/page_feedback_attachment_service.php](../../../includes/page_feedback_attachment_service.php) — `attachPageFeedbackFile`, `listPageFeedbackAttachments`, `getPageFeedbackAttachment`, `deletePageFeedbackAttachment` with MIME allowlist (PNG/JPEG/GIF/WebP/PDF), 10 MB cap, sha256-prefixed filenames under `STORAGE_DIR/page_feedback/<thread_id>/`
+- [feedback/attachments.php](../../../feedback/attachments.php) — secure download endpoint that re-checks thread access and serves files inline by default, attachment via `?download=1`
+- [feedback/thread.php](../../../feedback/thread.php) — attachment upload form and list, sync history block, danger-zone delete now also clears attachment files from disk
+- [feedback/index.php](../../../feedback/index.php) — All / Mine / Needs sync / Recently commented tabs with preserved filter state
+- [includes/page_feedback_service.php](../../../includes/page_feedback_service.php) — `listPageFeedbackThreads()` extended with `sync_status` filter and `order=recent_comments` mode
+- [includes/page_feedback_github_service.php](../../../includes/page_feedback_github_service.php) — `getPageFeedbackSyncRunsForThread()` for the per-thread sync history block
+
+The existing **Push now** button already PATCHes the GitHub issue with the freshly-rebuilt title, body, and labels, so a separate "Rebuild issue body" verb was redundant and not added.
 
 ### 4a. Attachments
 

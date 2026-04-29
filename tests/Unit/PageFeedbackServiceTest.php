@@ -47,6 +47,45 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertSame(420, (int)($row['scroll_y'] ?? 0));
     }
 
+    public function testNormalizePagePathPreservesTabQueryParam(): void
+    {
+        $this->assertSame('/classes.php?tab=calendar', normalizePageFeedbackPath('/classes.php?tab=calendar'));
+        $this->assertSame('/classes.php?tab=calendar', normalizePageFeedbackPath('/lsapp/classes.php?tab=calendar'));
+        $this->assertSame(
+            '/classes.php?tab=calendar',
+            normalizePageFeedbackPath('/classes.php?tab=calendar&foo=bar')
+        );
+        $this->assertSame('/classes.php', normalizePageFeedbackPath('/classes.php?foo=bar'));
+        $this->assertSame('/classes.php', normalizePageFeedbackPath('/classes.php'));
+    }
+
+    public function testNormalizePagePathRejectsBadTabValue(): void
+    {
+        // Anything outside [A-Za-z0-9_-] for the tab value is dropped silently.
+        $this->assertSame('/classes.php', normalizePageFeedbackPath('/classes.php?tab=../etc/passwd'));
+        $this->assertSame('/classes.php', normalizePageFeedbackPath('/classes.php?tab='));
+    }
+
+    public function testCreateThreadStoresTabScopedPath(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/classes.php?tab=calendar',
+            'page_path' => '/classes.php?tab=calendar',
+            'note_body' => 'Calendar tab issue',
+        ], 'TEST001');
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('/classes.php?tab=calendar', $reloaded['page_path']);
+
+        $calendar = listPageFeedbackThreads($this->db, ['page_path' => '/classes.php?tab=calendar']);
+        $past = listPageFeedbackThreads($this->db, ['page_path' => '/classes.php?tab=past']);
+        $bare = listPageFeedbackThreads($this->db, ['page_path' => '/classes.php']);
+
+        $this->assertCount(1, $calendar);
+        $this->assertCount(0, $past);
+        $this->assertCount(0, $bare);
+    }
+
     public function testCreateThreadRejectsInvalidPriority(): void
     {
         $this->expectException(\InvalidArgumentException::class);

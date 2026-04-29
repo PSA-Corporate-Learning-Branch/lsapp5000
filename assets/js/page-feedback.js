@@ -7,11 +7,23 @@
 
         const config = {
             apiUrl: root.dataset.apiUrl,
-            pagePath: root.dataset.pagePath,
-            pageUrl: root.dataset.pageUrl,
             pageTitle: root.dataset.pageTitle || document.title,
             canCreate: root.dataset.canCreate === '1'
         };
+
+        function currentPagePath() {
+            const pathname = window.location.pathname || '/';
+            const params = new URLSearchParams(window.location.search || '');
+            const tab = params.get('tab') || '';
+            if (/^[A-Za-z0-9_-]{1,40}$/.test(tab)) {
+                return pathname + '?tab=' + tab;
+            }
+            return pathname;
+        }
+
+        function currentPageUrl() {
+            return window.location.href;
+        }
 
         const state = {
             createMode: false,
@@ -25,7 +37,15 @@
         const countEl = document.getElementById('pageFeedbackCount');
         const toggleEl = document.getElementById('pageFeedbackToggleMode');
         const hintEl = document.getElementById('pageFeedbackModeHint');
+        const bannerEl = document.getElementById('pageFeedbackReviewBanner');
+        const bannerCancelEl = document.getElementById('pageFeedbackReviewBannerCancel');
+        const offcanvasEl = document.getElementById('pageFeedbackPanel');
         const formEl = document.getElementById('pageFeedbackCreateForm');
+
+        let offcanvasInstance = null;
+        if (offcanvasEl && window.bootstrap) {
+            offcanvasInstance = window.bootstrap.Offcanvas.getOrCreateInstance(offcanvasEl);
+        }
 
         state.pinLayer = document.createElement('div');
         state.pinLayer.className = 'page-feedback-pin-layer';
@@ -37,14 +57,34 @@
 
         loadThreads();
 
-        if (toggleEl) {
-            toggleEl.addEventListener('click', function () {
-                state.createMode = !state.createMode;
-                document.body.classList.toggle('page-feedback-mode-active', state.createMode);
+        function setReviewMode(active) {
+            state.createMode = !!active;
+            document.body.classList.toggle('page-feedback-mode-active', state.createMode);
+            if (hintEl) {
                 hintEl.hidden = !state.createMode;
+            }
+            if (bannerEl) {
+                bannerEl.hidden = !state.createMode;
+            }
+            if (toggleEl) {
                 toggleEl.innerHTML = state.createMode
                     ? '<i class="bi bi-x-circle me-1" aria-hidden="true"></i>Exit Review Mode'
                     : '<i class="bi bi-pin-map me-1" aria-hidden="true"></i>Start Review Mode';
+            }
+            if (state.createMode && offcanvasInstance) {
+                offcanvasInstance.hide();
+            }
+        }
+
+        if (toggleEl) {
+            toggleEl.addEventListener('click', function () {
+                setReviewMode(!state.createMode);
+            });
+        }
+
+        if (bannerCancelEl) {
+            bannerCancelEl.addEventListener('click', function () {
+                setReviewMode(false);
             });
         }
 
@@ -67,12 +107,7 @@
             state.pendingAnchor = anchor;
             populateForm(formEl, config, anchor);
             state.modal.show();
-            state.createMode = false;
-            document.body.classList.remove('page-feedback-mode-active');
-            hintEl.hidden = true;
-            if (toggleEl) {
-                toggleEl.innerHTML = '<i class="bi bi-pin-map me-1" aria-hidden="true"></i>Start Review Mode';
-            }
+            setReviewMode(false);
         }, true);
 
         formEl.addEventListener('submit', function (event) {
@@ -98,7 +133,7 @@
         });
 
         function loadThreads() {
-            const url = config.apiUrl + '?action=list&page_path=' + encodeURIComponent(config.pagePath);
+            const url = config.apiUrl + '?action=list&page_path=' + encodeURIComponent(currentPagePath());
             fetch(url, { credentials: 'same-origin' })
                 .then(function (response) { return response.json(); })
                 .then(function (data) {
@@ -113,6 +148,20 @@
                 });
         }
 
+        // Re-fetch when the URL changes for any reason: htmx history pushes,
+        // browser back/forward, or in-page pushState calls. Without this the
+        // overlay shows stale pins after a tab swap.
+        let lastSeenHref = window.location.href;
+        function refreshIfHrefChanged() {
+            if (window.location.href !== lastSeenHref) {
+                lastSeenHref = window.location.href;
+                loadThreads();
+            }
+        }
+        document.body.addEventListener('htmx:pushedIntoHistory', refreshIfHrefChanged);
+        document.body.addEventListener('htmx:afterSwap', refreshIfHrefChanged);
+        window.addEventListener('popstate', refreshIfHrefChanged);
+
         function renderPins() {
             state.pinLayer.innerHTML = '';
             state.pinLayer.style.width = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) + 'px';
@@ -122,16 +171,14 @@
                 if (thread.x === null || thread.y === null) {
                     return;
                 }
-                const pin = document.createElement('button');
-                pin.type = 'button';
+                const pin = document.createElement('a');
+                pin.href = buildThreadUrl(thread.id);
                 pin.className = 'page-feedback-pin';
                 pin.dataset.priority = thread.priority || 'normal';
                 pin.style.left = String(thread.x) + 'px';
                 pin.style.top = String(thread.y) + 'px';
                 pin.title = thread.note_title || thread.note_body || 'Page feedback';
-                pin.addEventListener('click', function () {
-                    window.location.href = buildThreadUrl(thread.id);
-                });
+                pin.setAttribute('aria-label', thread.note_title || thread.note_body || 'Open feedback thread');
                 state.pinLayer.appendChild(pin);
             });
         }
@@ -187,8 +234,8 @@
         }
 
         function populateForm(form, configData, anchor) {
-            form.elements.page_url.value = configData.pageUrl;
-            form.elements.page_path.value = configData.pagePath;
+            form.elements.page_url.value = currentPageUrl();
+            form.elements.page_path.value = currentPagePath();
             form.elements.page_title.value = configData.pageTitle;
             Object.keys(anchor).forEach(function (key) {
                 if (form.elements[key]) {

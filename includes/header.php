@@ -209,6 +209,9 @@ $base = APP_BASE_PATH;
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="<?= $base ?>/function-map.php">Functions</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/newsletters/">Emailer</a></li>
+                            <?php if (function_exists('canViewPageFeedback') && canViewPageFeedback()) : ?>
+                            <li><a class="dropdown-item" href="<?= $base ?>/feedback/">Page Feedback</a></li>
+                            <?php endif; ?>
                             <li><a class="dropdown-item" href="<?= RESOURCE_REVIEW_BASE_PATH ?>/">Resource Reviews</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/taxonomy.php">Taxonomy</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/venues.php">Venues</a></li>

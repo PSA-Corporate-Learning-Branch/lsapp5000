@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/flash.php';
 require_once __DIR__ . '/../includes/page_feedback_service.php';
 require_once __DIR__ . '/../includes/page_feedback_github_service.php';
+require_once __DIR__ . '/../includes/page_feedback_attachment_service.php';
 
 requireAuth();
 if (!canViewPageFeedback()) {
@@ -87,6 +88,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
         }
 
+        if (($_POST['action'] ?? '') === 'attach' && canCreatePageFeedback()) {
+            $upload = $_FILES['attachment'] ?? null;
+            if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                redirectWithFlash('thread.php?id=' . $threadId, 'No file selected.', 'danger');
+            }
+            try {
+                attachPageFeedbackFile($db, $threadId, $upload, (string)getAuthenticatedUser());
+                redirectWithFlash('thread.php?id=' . $threadId, 'Attachment uploaded.', 'success');
+            } catch (RuntimeException $e) {
+                redirectWithFlash('thread.php?id=' . $threadId, 'Upload failed: ' . $e->getMessage(), 'danger');
+            }
+        }
+
+        if (($_POST['action'] ?? '') === 'attachment_delete' && canModeratePageFeedback()) {
+            $attachmentId = (int)($_POST['attachment_id'] ?? 0);
+            if ($attachmentId > 0) {
+                $existing = getPageFeedbackAttachment($db, $attachmentId);
+                if ($existing && (int)$existing['thread_id'] === $threadId) {
+                    deletePageFeedbackAttachment($db, $attachmentId);
+                    redirectWithFlash('thread.php?id=' . $threadId, 'Attachment deleted.', 'success');
+                }
+            }
+            redirectWithFlash('thread.php?id=' . $threadId, 'Attachment not found.', 'danger');
+        }
+
         if (($_POST['action'] ?? '') === 'delete' && canModeratePageFeedback()) {
             if (trim((string)($_POST['confirm'] ?? '')) !== 'DELETE') {
                 redirectWithFlash(
@@ -94,6 +120,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'Type DELETE to confirm thread deletion.',
                     'danger'
                 );
+            }
+            foreach (listPageFeedbackAttachments($db, $threadId) as $att) {
+                deletePageFeedbackAttachment($db, (int)$att['id']);
             }
             deletePageFeedbackThread($db, $threadId);
             redirectWithFlash('index.php', 'Feedback thread #' . $threadId . ' deleted.', 'success');
@@ -111,6 +140,9 @@ if ($thread === null) {
     exit('Feedback thread not found.');
 }
 
+$attachments = listPageFeedbackAttachments($db, $threadId);
+$syncRuns = getPageFeedbackSyncRunsForThread($db, $threadId, 5);
+$base = APP_BASE_PATH;
 $flash = getFlash();
 $page_title = 'Feedback Thread #' . $threadId;
 include __DIR__ . '/../includes/header.php';
@@ -154,6 +186,68 @@ include __DIR__ . '/../includes/header.php';
                         <dt class="col-sm-3">Coordinates</dt>
                         <dd class="col-sm-9"><?= htmlspecialchars((string)$thread['x']) ?>, <?= htmlspecialchars((string)$thread['y']) ?></dd>
                     </dl>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <strong>Attachments</strong>
+                    <span class="badge text-bg-secondary"><?= count($attachments) ?></span>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($attachments)) : ?>
+                    <p class="text-body-secondary mb-3 small">No attachments yet.</p>
+                    <?php else : ?>
+                    <ul class="list-unstyled mb-3">
+                        <?php foreach ($attachments as $att) : ?>
+                        <li class="d-flex justify-content-between align-items-center border-bottom py-2">
+                            <span>
+                                <a href="<?= $base ?>/feedback/attachments.php?id=<?= (int)$att['id'] ?>"
+                                   target="_blank" rel="noopener">
+                                    <?= htmlspecialchars((string)$att['filename']) ?>
+                                </a>
+                                <small class="text-body-secondary ms-2">
+                                    <?= htmlspecialchars((string)$att['mime_type']) ?>
+                                    · <?= number_format((int)$att['size_bytes'] / 1024, 1) ?> KB
+                                    · <?= htmlspecialchars((string)$att['created_by']) ?>
+                                </small>
+                            </span>
+                            <span class="d-flex gap-2">
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   href="<?= $base ?>/feedback/attachments.php?id=<?= (int)$att['id'] ?>&download=1">
+                                    Download
+                                </a>
+                                <?php if (canModeratePageFeedback()) : ?>
+                                <form method="post" onsubmit="return confirm('Delete this attachment?');">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="attachment_delete">
+                                    <input type="hidden" name="attachment_id" value="<?= (int)$att['id'] ?>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                                <?php endif; ?>
+                            </span>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php endif; ?>
+
+                    <?php if (canCreatePageFeedback()) : ?>
+                    <form method="post" enctype="multipart/form-data" class="d-flex gap-2 align-items-end">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="attach">
+                        <div class="flex-grow-1">
+                            <label class="form-label small mb-1" for="feedbackAttachment">Add a screenshot or PDF</label>
+                            <input class="form-control form-control-sm" type="file" id="feedbackAttachment"
+                                   name="attachment"
+                                   accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" required>
+                            <div class="form-text">
+                                PNG, JPEG, GIF, WebP, or PDF. Max
+                                <?= number_format(pageFeedbackAttachmentMaxBytes() / (1024 * 1024), 0) ?> MB.
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Upload</button>
+                    </form>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -293,6 +387,36 @@ include __DIR__ . '/../includes/header.php';
                         <button type="submit" class="btn btn-outline-primary">Update Status</button>
                     </form>
                 </div>
+            </div>
+            <?php endif; ?>
+
+            <?php if (!empty($syncRuns)) : ?>
+            <div class="card shadow-sm mb-4">
+                <div class="card-header">
+                    <strong>Sync history</strong>
+                </div>
+                <ul class="list-group list-group-flush small">
+                    <?php foreach ($syncRuns as $run) : ?>
+                        <?php
+                        $runBadge = match ((string)$run['status']) {
+                            'success' => 'text-bg-success',
+                            'partial' => 'text-bg-warning',
+                            'error' => 'text-bg-danger',
+                            'running' => 'text-bg-info',
+                            default => 'text-bg-secondary',
+                        };
+                        ?>
+                    <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                        <span>
+                            <span class="badge text-bg-secondary me-1"><?= htmlspecialchars((string)$run['direction']) ?></span>
+                            <span class="badge <?= $runBadge ?>"><?= htmlspecialchars((string)$run['status']) ?></span>
+                        </span>
+                        <span class="text-body-secondary">
+                            <?= htmlspecialchars((string)($run['finished_at'] ?: $run['started_at'])) ?>
+                        </span>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
             </div>
             <?php endif; ?>
 

@@ -24,32 +24,62 @@ function validatePageFeedbackStatus(string $status): string
 
 function normalizePageFeedbackPath(string $path): string
 {
-    $path = trim($path);
-    if ($path === '') {
+    $raw = trim($path);
+    if ($raw === '') {
         throw new InvalidArgumentException('Page path is required.');
     }
 
-    $parsedPath = parse_url($path, PHP_URL_PATH);
-    if (is_string($parsedPath) && $parsedPath !== '') {
-        $path = $parsedPath;
-    }
+    $parsedPath = parse_url($raw, PHP_URL_PATH);
+    $cleanPath = is_string($parsedPath) && $parsedPath !== '' ? $parsedPath : $raw;
 
     $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
-    if ($basePath !== '' && str_starts_with($path, $basePath . '/')) {
-        $path = substr($path, strlen($basePath));
-    } elseif ($basePath !== '' && $path === $basePath) {
-        $path = '/';
+    if ($basePath !== '' && str_starts_with($cleanPath, $basePath . '/')) {
+        $cleanPath = substr($cleanPath, strlen($basePath));
+    } elseif ($basePath !== '' && $cleanPath === $basePath) {
+        $cleanPath = '/';
     }
 
-    if ($path === '') {
-        $path = '/';
+    if ($cleanPath === '') {
+        $cleanPath = '/';
     }
 
-    if ($path[0] !== '/') {
-        $path = '/' . $path;
+    if ($cleanPath[0] !== '/') {
+        $cleanPath = '/' . $cleanPath;
     }
 
-    return preg_replace('#/+#', '/', $path) ?: '/';
+    $cleanPath = preg_replace('#/+#', '/', $cleanPath) ?: '/';
+
+    // Preserve a small allowlist of query params so distinct tabs of an
+    // htmx-driven page (e.g. classes.php?tab=calendar) are tracked
+    // independently. Add to this list as new tab-bearing pages need pins.
+    $tab = pageFeedbackQueryParamValue($raw, 'tab');
+    if ($tab !== null) {
+        $cleanPath .= '?tab=' . $tab;
+    }
+
+    return $cleanPath;
+}
+
+/**
+ * Extract a single query param from a URL-or-path-with-query string,
+ * normalized for use in a page identity. Returns null when missing or
+ * when the value contains characters outside [A-Za-z0-9_-].
+ */
+function pageFeedbackQueryParamValue(string $rawPath, string $param): ?string
+{
+    $query = parse_url($rawPath, PHP_URL_QUERY);
+    if (!is_string($query) || $query === '') {
+        return null;
+    }
+    parse_str($query, $params);
+    $value = $params[$param] ?? null;
+    if (!is_string($value) || $value === '') {
+        return null;
+    }
+    if (!preg_match('/^[A-Za-z0-9_-]{1,40}$/', $value)) {
+        return null;
+    }
+    return $value;
 }
 
 function createPageFeedbackThread(PDO $db, array $data, string $userId): array
@@ -203,34 +233,58 @@ function listPageFeedbackThreads(PDO $db, array $filters = []): array
     $params = [];
 
     if (!empty($filters['page_path'])) {
-        $conditions[] = 'page_path = :page_path';
+        $conditions[] = 't.page_path = :page_path';
         $params[':page_path'] = normalizePageFeedbackPath((string)$filters['page_path']);
     }
     if (!empty($filters['status'])) {
-        $conditions[] = 'status = :status';
+        $conditions[] = 't.status = :status';
         $params[':status'] = validatePageFeedbackStatus((string)$filters['status']);
     }
     if (!empty($filters['priority'])) {
-        $conditions[] = 'priority = :priority';
+        $conditions[] = 't.priority = :priority';
         $params[':priority'] = validatePageFeedbackPriority((string)$filters['priority']);
     }
     if (!empty($filters['created_by'])) {
-        $conditions[] = 'created_by = :created_by';
+        $conditions[] = 't.created_by = :created_by';
         $params[':created_by'] = trim((string)$filters['created_by']);
     }
     if (!empty($filters['search'])) {
-        $conditions[] = '(page_path LIKE :search OR note_title LIKE :search OR note_body LIKE :search)';
+        $conditions[] = '(t.page_path LIKE :search OR t.note_title LIKE :search OR t.note_body LIKE :search)';
         $params[':search'] = '%' . trim((string)$filters['search']) . '%';
     }
+    if (!empty($filters['sync_status'])) {
+        $values = is_array($filters['sync_status']) ? $filters['sync_status'] : [$filters['sync_status']];
+        $allowed = ['pending', 'synced', 'error', 'orphaned'];
+        $values = array_values(array_intersect($values, $allowed));
+        if ($values !== []) {
+            $placeholders = [];
+            foreach ($values as $i => $val) {
+                $key = ':sync_status_' . $i;
+                $placeholders[] = $key;
+                $params[$key] = $val;
+            }
+            $conditions[] = 't.sync_status IN (' . implode(', ', $placeholders) . ')';
+        }
+    }
 
-    $orderBy = !empty($filters['oldest_first']) ? 'created_at ASC, id ASC' : 'created_at DESC, id DESC';
+    $order = (string)($filters['order'] ?? '');
+    $orderBy = match ($order) {
+        'recent_comments' => 'last_comment_at DESC, t.created_at DESC, t.id DESC',
+        'oldest_first' => 't.created_at ASC, t.id ASC',
+        default => 't.created_at DESC, t.id DESC',
+    };
+
+    $havingClause = $order === 'recent_comments' ? 'HAVING last_comment_at IS NOT NULL' : '';
+
     $stmt = $db->prepare("
         SELECT t.*,
-               COUNT(c.id) AS comment_count
+               COUNT(c.id) AS comment_count,
+               MAX(c.created_at) AS last_comment_at
         FROM page_feedback_threads t
         LEFT JOIN page_feedback_comments c ON c.thread_id = t.id
         WHERE " . implode(' AND ', $conditions) . "
         GROUP BY t.id
+        $havingClause
         ORDER BY $orderBy
     ");
     $stmt->execute($params);

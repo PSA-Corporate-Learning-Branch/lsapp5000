@@ -428,6 +428,42 @@ function markPageFeedbackThreadSyncStatus(PDO $db, int $threadId, string $status
 }
 
 /**
+ * Recent sync run rows that touched a specific thread.
+ *
+ * Filters `page_feedback_sync_runs.log_json` for the thread id. SQLite
+ * JSON extraction is available but the LIKE form is portable across the
+ * deployed JSON1-or-not builds, and the table volume is small.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function getPageFeedbackSyncRunsForThread(PDO $db, int $threadId, int $limit = 10): array
+{
+    $needle = '%[' . $threadId . ',%';
+    $needleEnd = '%[' . $threadId . ']%';
+    $needleSolo = '%,' . $threadId . ',%';
+    $needleTail = '%,' . $threadId . ']%';
+
+    $stmt = $db->prepare("
+        SELECT id, direction, status, started_at, finished_at, items_processed, items_failed
+        FROM page_feedback_sync_runs
+        WHERE log_json LIKE :needle1
+           OR log_json LIKE :needle2
+           OR log_json LIKE :needle3
+           OR log_json LIKE :needle4
+        ORDER BY started_at DESC, id DESC
+        LIMIT :limit
+    ");
+    $stmt->bindValue(':needle1', $needle);
+    $stmt->bindValue(':needle2', $needleEnd);
+    $stmt->bindValue(':needle3', $needleSolo);
+    $stmt->bindValue(':needle4', $needleTail);
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->execute();
+
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
  * Mark a comment's sync status (called on push failure).
  */
 function markPageFeedbackCommentSyncStatus(PDO $db, int $commentId, string $status, string $error = ''): void

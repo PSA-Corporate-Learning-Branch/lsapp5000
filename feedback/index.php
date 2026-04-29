@@ -10,6 +10,12 @@ if (!canViewPageFeedback()) {
     exit;
 }
 
+$tab = (string)($_GET['tab'] ?? 'all');
+$allowedTabs = ['all', 'mine', 'needs_sync', 'recent_comments'];
+if (!in_array($tab, $allowedTabs, true)) {
+    $tab = 'all';
+}
+
 $filters = [
     'page_path' => trim((string)($_GET['page_path'] ?? '')),
     'status' => trim((string)($_GET['status'] ?? '')),
@@ -18,7 +24,29 @@ $filters = [
     'search' => trim((string)($_GET['search'] ?? '')),
 ];
 
-$threads = listPageFeedbackThreads($db, array_filter($filters, static fn ($value) => $value !== ''));
+$queryFilters = array_filter($filters, static fn ($value) => $value !== '');
+
+$currentUserId = (string)getAuthenticatedUser();
+if ($tab === 'mine' && $currentUserId !== '') {
+    $queryFilters['created_by'] = $currentUserId;
+}
+if ($tab === 'needs_sync') {
+    $queryFilters['sync_status'] = ['pending', 'error', 'orphaned'];
+}
+if ($tab === 'recent_comments') {
+    $queryFilters['order'] = 'recent_comments';
+}
+
+$threads = listPageFeedbackThreads($db, $queryFilters);
+
+function pageFeedbackTabUrl(string $tab, array $filters): string
+{
+    $params = array_filter($filters, static fn ($value) => $value !== '');
+    if ($tab !== 'all') {
+        $params['tab'] = $tab;
+    }
+    return $params === [] ? 'index.php' : 'index.php?' . http_build_query($params);
+}
 
 function pageFeedbackStatusBadgeClass(string $status): string
 {
@@ -52,9 +80,28 @@ include __DIR__ . '/../includes/header.php';
         </div>
     </div>
 
+    <ul class="nav nav-tabs mb-3">
+        <?php foreach (
+            [
+                ['key' => 'all', 'label' => 'All'],
+                ['key' => 'mine', 'label' => 'Mine'],
+                ['key' => 'needs_sync', 'label' => 'Needs sync'],
+                ['key' => 'recent_comments', 'label' => 'Recently commented'],
+            ] as $tabDef
+        ) : ?>
+        <li class="nav-item">
+            <a class="nav-link <?= $tab === $tabDef['key'] ? 'active' : '' ?>"
+               href="<?= htmlspecialchars(pageFeedbackTabUrl($tabDef['key'], $filters)) ?>">
+                <?= htmlspecialchars($tabDef['label']) ?>
+            </a>
+        </li>
+        <?php endforeach; ?>
+    </ul>
+
     <div class="card shadow-sm mb-4">
         <div class="card-body">
             <form method="get" class="row g-3">
+                <input type="hidden" name="tab" value="<?= htmlspecialchars($tab) ?>">
                 <div class="col-md-4">
                     <label class="form-label" for="feedbackSearch">Search</label>
                     <input type="text" class="form-control" id="feedbackSearch" name="search" value="<?= htmlspecialchars($filters['search']) ?>">
