@@ -35,162 +35,409 @@ body > main#main-content {
     flex: 1;
 }
 
-/* ─── Bootstrap outline button hover/focus contrast fixes (WCAG 2.1 AA) ─── */
-/* Default Bootstrap hover states use solid bg + white text which fails
-   4.5:1 contrast for success, danger, and secondary. Darken the hover bg
-   so white text meets AA. Also fix dark-mode text colors on outline buttons. */
+/* ============================================================================
+ * Bootstrap button colour table — comprehensive WCAG 2.1 AA compliance
+ * ============================================================================
+ *
+ * Owns every `--bs-btn-*` variable for every variant in both colour modes.
+ * Each idle/hover/active state is paired with a foreground colour that
+ * clears 4.5:1 contrast against its background. Disabled states are exempt
+ * from AA per WCAG; we still set them explicitly to avoid ambiguous
+ * fallbacks. Run `php tools/check_button_contrast.php` after editing this
+ * file — it asserts every state pair >= 4.5:1.
+ *
+ * Why this exists: Bootstrap 5.3's stock `btn-primary` is #0d6efd / white
+ * which is 4.47:1 — just under AA. Several other variants and their
+ * outline siblings have the same problem. Patching variant-by-variant
+ * leaves gaps; this owns the whole surface.
+ * ============================================================================ */
 
-/* Light mode hover/focus fixes */
-.btn-outline-success:hover,
-.btn-outline-success:focus-visible,
-.btn-outline-success:active {
-    --bs-btn-hover-bg: #146c43;
-    --bs-btn-active-bg: #146c43;
-    --bs-btn-hover-border-color: #146c43;
-    --bs-btn-active-border-color: #146c43;
-    background-color: #146c43;
-    border-color: #146c43;
-    color: #fff;
-}
+/* ---- Light mode: solid buttons ------------------------------------------- */
 
-.btn-outline-danger:hover,
-.btn-outline-danger:focus-visible,
-.btn-outline-danger:active {
-    --bs-btn-hover-bg: #b02a37;
-    --bs-btn-active-bg: #b02a37;
-    --bs-btn-hover-border-color: #b02a37;
-    --bs-btn-active-border-color: #b02a37;
-    background-color: #b02a37;
-    border-color: #b02a37;
-    color: #fff;
-}
-
-.btn-outline-secondary:hover,
-.btn-outline-secondary:focus-visible,
-.btn-outline-secondary:active {
-    --bs-btn-hover-bg: #4d5459;
-    --bs-btn-active-bg: #4d5459;
-    --bs-btn-hover-border-color: #4d5459;
-    --bs-btn-active-border-color: #4d5459;
-    background-color: #4d5459;
-    border-color: #4d5459;
-    color: #fff;
-}
-
-/* Solid success button also fails in default Bootstrap */
-.btn-success {
-    --bs-btn-bg: #146c43;
-    --bs-btn-border-color: #146c43;
-    --bs-btn-hover-bg: #0f5132;
-    --bs-btn-hover-border-color: #0f5132;
-    --bs-btn-active-bg: #0f5132;
-    --bs-btn-active-border-color: #0f5132;
-}
-
-/* Solid primary: Bootstrap's #0d6efd white-on-blue is ~4.47:1 — just under AA.
-   Darken to Bootstrap's $primary-700 so white text has comfortable margin. */
 .btn-primary {
+    --bs-btn-color: #fff;
     --bs-btn-bg: #0a58ca;
     --bs-btn-border-color: #0a58ca;
+    --bs-btn-hover-color: #fff;
     --bs-btn-hover-bg: #084298;
     --bs-btn-hover-border-color: #084298;
+    --bs-btn-focus-shadow-rgb: 49, 132, 253;
+    --bs-btn-active-color: #fff;
     --bs-btn-active-bg: #084298;
     --bs-btn-active-border-color: #084298;
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: #0a58ca;
+    --bs-btn-disabled-border-color: #0a58ca;
 }
 
-/* Solid danger: #dc3545 white-on-red is ~4.5:1 borderline; darken */
-.btn-danger {
-    --bs-btn-bg: #b02a37;
-    --bs-btn-border-color: #b02a37;
-    --bs-btn-hover-bg: #842029;
-    --bs-btn-hover-border-color: #842029;
-    --bs-btn-active-bg: #842029;
-    --bs-btn-active-border-color: #842029;
-}
-
-/* Solid secondary: #6c757d white-on-grey is ~4.54:1 marginal; darken */
 .btn-secondary {
+    --bs-btn-color: #fff;
     --bs-btn-bg: #5c636a;
     --bs-btn-border-color: #5c636a;
+    --bs-btn-hover-color: #fff;
     --bs-btn-hover-bg: #4d5459;
     --bs-btn-hover-border-color: #4d5459;
+    --bs-btn-focus-shadow-rgb: 130, 138, 145;
+    --bs-btn-active-color: #fff;
     --bs-btn-active-bg: #4d5459;
     --bs-btn-active-border-color: #4d5459;
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: #5c636a;
+    --bs-btn-disabled-border-color: #5c636a;
 }
 
-/* Outline button idle-state text colors: Bootstrap defaults sit right at
-   4.5:1 on white, which fails real-world AA when stroke widths are thin.
-   Darken so each variant clears the bar by a comfortable margin. */
+.btn-success {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: #146c43;
+    --bs-btn-border-color: #146c43;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #0f5132;
+    --bs-btn-hover-border-color: #0f5132;
+    --bs-btn-focus-shadow-rgb: 60, 153, 110;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #0f5132;
+    --bs-btn-active-border-color: #0f5132;
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: #146c43;
+    --bs-btn-disabled-border-color: #146c43;
+}
+
+.btn-danger {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: #b02a37;
+    --bs-btn-border-color: #b02a37;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #842029;
+    --bs-btn-hover-border-color: #842029;
+    --bs-btn-focus-shadow-rgb: 225, 83, 97;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #842029;
+    --bs-btn-active-border-color: #842029;
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: #b02a37;
+    --bs-btn-disabled-border-color: #b02a37;
+}
+
+.btn-warning {
+    --bs-btn-color: #000;
+    --bs-btn-bg: #ffc107;
+    --bs-btn-border-color: #ffc107;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #ffca2c;
+    --bs-btn-hover-border-color: #ffc720;
+    --bs-btn-focus-shadow-rgb: 217, 164, 6;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #ffcd39;
+    --bs-btn-active-border-color: #ffc720;
+    --bs-btn-disabled-color: #000;
+    --bs-btn-disabled-bg: #ffc107;
+    --bs-btn-disabled-border-color: #ffc107;
+}
+
+.btn-info {
+    --bs-btn-color: #000;
+    --bs-btn-bg: #0dcaf0;
+    --bs-btn-border-color: #0dcaf0;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #3dd5f3;
+    --bs-btn-hover-border-color: #25cff2;
+    --bs-btn-focus-shadow-rgb: 11, 172, 204;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #6edff6;
+    --bs-btn-active-border-color: #25cff2;
+    --bs-btn-disabled-color: #000;
+    --bs-btn-disabled-bg: #0dcaf0;
+    --bs-btn-disabled-border-color: #0dcaf0;
+}
+
+/* ---- Light mode: outline buttons ----------------------------------------- */
+/* Idle: text/border use the solid variant's bg colour (already AA on white).
+ * Hover/active: full fill with white text, matching the solid variant. */
+
 .btn-outline-primary {
     --bs-btn-color: #0a58ca;
     --bs-btn-border-color: #0a58ca;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #0a58ca;
+    --bs-btn-hover-border-color: #0a58ca;
+    --bs-btn-focus-shadow-rgb: 13, 110, 253;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #0a58ca;
+    --bs-btn-active-border-color: #0a58ca;
+    --bs-btn-disabled-color: #0a58ca;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #0a58ca;
 }
+
 .btn-outline-secondary {
     --bs-btn-color: #5c636a;
     --bs-btn-border-color: #5c636a;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #5c636a;
+    --bs-btn-hover-border-color: #5c636a;
+    --bs-btn-focus-shadow-rgb: 108, 117, 125;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #5c636a;
+    --bs-btn-active-border-color: #5c636a;
+    --bs-btn-disabled-color: #5c636a;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #5c636a;
 }
+
 .btn-outline-success {
     --bs-btn-color: #146c43;
     --bs-btn-border-color: #146c43;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #146c43;
+    --bs-btn-hover-border-color: #146c43;
+    --bs-btn-focus-shadow-rgb: 25, 135, 84;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #146c43;
+    --bs-btn-active-border-color: #146c43;
+    --bs-btn-disabled-color: #146c43;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #146c43;
 }
+
 .btn-outline-danger {
     --bs-btn-color: #b02a37;
     --bs-btn-border-color: #b02a37;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #b02a37;
+    --bs-btn-hover-border-color: #b02a37;
+    --bs-btn-focus-shadow-rgb: 220, 53, 69;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #b02a37;
+    --bs-btn-active-border-color: #b02a37;
+    --bs-btn-disabled-color: #b02a37;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #b02a37;
 }
 
-/* Outline-primary hover/focus: Bootstrap's default fills with #0d6efd —
-   the same 4.47:1 problem. Match the pattern used for the other outline
-   variants and darken the fill. */
-.btn-outline-primary:hover,
-.btn-outline-primary:focus-visible,
-.btn-outline-primary:active {
-    --bs-btn-hover-bg: #0a58ca;
-    --bs-btn-active-bg: #0a58ca;
-    --bs-btn-hover-border-color: #0a58ca;
-    --bs-btn-active-border-color: #0a58ca;
-    background-color: #0a58ca;
-    border-color: #0a58ca;
-    color: #fff;
+/* outline-warning idle text & outline-info idle text: the solid bg colours
+ * (#ffc107 yellow / #0dcaf0 cyan) fail AA on white as text — too light.
+ * Use the *-text-emphasis tones for idle text/border so the badge still
+ * reads warning/info. Hover fills with the solid variant colour and
+ * black text (which IS AA on those bgs). */
+
+.btn-outline-warning {
+    --bs-btn-color: #664d03;
+    --bs-btn-border-color: #664d03;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #ffc107;
+    --bs-btn-hover-border-color: #ffc107;
+    --bs-btn-focus-shadow-rgb: 255, 193, 7;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #ffc107;
+    --bs-btn-active-border-color: #ffc107;
+    --bs-btn-disabled-color: #664d03;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #664d03;
 }
 
-/* Dark mode: outline button idle text needs sufficient contrast against dark bg */
-[data-bs-theme="dark"] .btn-outline-primary { color: #6ea8fe; border-color: #6ea8fe; }
-[data-bs-theme="dark"] .btn-outline-secondary { color: #a7acb1; border-color: #a7acb1; }
-[data-bs-theme="dark"] .btn-outline-success { color: #75b798; border-color: #75b798; }
-[data-bs-theme="dark"] .btn-outline-danger { color: #ea868f; border-color: #ea868f; }
-[data-bs-theme="dark"] .btn-outline-warning { color: #ffda6a; border-color: #ffda6a; }
-[data-bs-theme="dark"] .btn-outline-info { color: #6edff6; border-color: #6edff6; }
-
-/* Dark mode hover/focus: use darker bg with white text for AA compliance */
-[data-bs-theme="dark"] .btn-outline-success:hover,
-[data-bs-theme="dark"] .btn-outline-success:focus-visible,
-[data-bs-theme="dark"] .btn-outline-success:active {
-    background-color: #146c43;
-    border-color: #146c43;
-    color: #fff;
+.btn-outline-info {
+    --bs-btn-color: #087990;
+    --bs-btn-border-color: #087990;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #0dcaf0;
+    --bs-btn-hover-border-color: #0dcaf0;
+    --bs-btn-focus-shadow-rgb: 13, 202, 240;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #0dcaf0;
+    --bs-btn-active-border-color: #0dcaf0;
+    --bs-btn-disabled-color: #087990;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #087990;
 }
 
-[data-bs-theme="dark"] .btn-outline-danger:hover,
-[data-bs-theme="dark"] .btn-outline-danger:focus-visible,
-[data-bs-theme="dark"] .btn-outline-danger:active {
-    background-color: #b02a37;
-    border-color: #b02a37;
-    color: #fff;
+/* ---- Dark mode: solid buttons -------------------------------------------- */
+/* On dark surfaces the contrast story flips — bright tinted bgs are fine
+ * and want black text rather than white. */
+
+[data-bs-theme="dark"] .btn-primary {
+    --bs-btn-color: #000;
+    --bs-btn-bg: #6ea8fe;
+    --bs-btn-border-color: #6ea8fe;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #8bb9fe;
+    --bs-btn-hover-border-color: #82b1fe;
+    --bs-btn-focus-shadow-rgb: 13, 110, 253;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #9ec5fe;
+    --bs-btn-active-border-color: #82b1fe;
+    --bs-btn-disabled-color: #000;
+    --bs-btn-disabled-bg: #6ea8fe;
+    --bs-btn-disabled-border-color: #6ea8fe;
 }
 
-[data-bs-theme="dark"] .btn-outline-secondary:hover,
-[data-bs-theme="dark"] .btn-outline-secondary:focus-visible,
-[data-bs-theme="dark"] .btn-outline-secondary:active {
-    background-color: #4d5459;
-    border-color: #4d5459;
-    color: #fff;
+[data-bs-theme="dark"] .btn-secondary {
+    --bs-btn-color: #000;
+    --bs-btn-bg: #adb5bd;
+    --bs-btn-border-color: #adb5bd;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #bdc4cb;
+    --bs-btn-hover-border-color: #b6bdc4;
+    --bs-btn-focus-shadow-rgb: 130, 138, 145;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #c5cbd1;
+    --bs-btn-active-border-color: #b6bdc4;
+    --bs-btn-disabled-color: #000;
+    --bs-btn-disabled-bg: #adb5bd;
+    --bs-btn-disabled-border-color: #adb5bd;
 }
 
-[data-bs-theme="dark"] .btn-outline-primary:hover,
-[data-bs-theme="dark"] .btn-outline-primary:focus-visible,
-[data-bs-theme="dark"] .btn-outline-primary:active {
-    background-color: #0b5ed7;
-    border-color: #0b5ed7;
-    color: #fff;
+[data-bs-theme="dark"] .btn-success {
+    --bs-btn-color: #000;
+    --bs-btn-bg: #75b798;
+    --bs-btn-border-color: #75b798;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #8cc4a8;
+    --bs-btn-hover-border-color: #84bea2;
+    --bs-btn-focus-shadow-rgb: 25, 135, 84;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #a3cfbb;
+    --bs-btn-active-border-color: #84bea2;
+    --bs-btn-disabled-color: #000;
+    --bs-btn-disabled-bg: #75b798;
+    --bs-btn-disabled-border-color: #75b798;
 }
 
+[data-bs-theme="dark"] .btn-danger {
+    --bs-btn-color: #000;
+    --bs-btn-bg: #ea868f;
+    --bs-btn-border-color: #ea868f;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #ed9aa2;
+    --bs-btn-hover-border-color: #ec949c;
+    --bs-btn-focus-shadow-rgb: 220, 53, 69;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #f1aeb5;
+    --bs-btn-active-border-color: #ec949c;
+    --bs-btn-disabled-color: #000;
+    --bs-btn-disabled-bg: #ea868f;
+    --bs-btn-disabled-border-color: #ea868f;
+}
+
+[data-bs-theme="dark"] .btn-warning {
+    --bs-btn-color: #000;
+    --bs-btn-bg: #ffda6a;
+    --bs-btn-border-color: #ffda6a;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #ffdf80;
+    --bs-btn-hover-border-color: #ffdd79;
+    --bs-btn-focus-shadow-rgb: 255, 193, 7;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #ffe388;
+    --bs-btn-active-border-color: #ffdd79;
+    --bs-btn-disabled-color: #000;
+    --bs-btn-disabled-bg: #ffda6a;
+    --bs-btn-disabled-border-color: #ffda6a;
+}
+
+[data-bs-theme="dark"] .btn-info {
+    --bs-btn-color: #000;
+    --bs-btn-bg: #6edff6;
+    --bs-btn-border-color: #6edff6;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #85e4f8;
+    --bs-btn-hover-border-color: #7de2f7;
+    --bs-btn-focus-shadow-rgb: 13, 202, 240;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #9eeaf9;
+    --bs-btn-active-border-color: #7de2f7;
+    --bs-btn-disabled-color: #000;
+    --bs-btn-disabled-bg: #6edff6;
+    --bs-btn-disabled-border-color: #6edff6;
+}
+
+/* ---- Dark mode: outline buttons ------------------------------------------ */
+
+[data-bs-theme="dark"] .btn-outline-primary {
+    --bs-btn-color: #6ea8fe;
+    --bs-btn-border-color: #6ea8fe;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #6ea8fe;
+    --bs-btn-hover-border-color: #6ea8fe;
+    --bs-btn-focus-shadow-rgb: 13, 110, 253;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #6ea8fe;
+    --bs-btn-active-border-color: #6ea8fe;
+    --bs-btn-disabled-color: #6ea8fe;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #6ea8fe;
+}
+
+[data-bs-theme="dark"] .btn-outline-secondary {
+    --bs-btn-color: #adb5bd;
+    --bs-btn-border-color: #adb5bd;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #adb5bd;
+    --bs-btn-hover-border-color: #adb5bd;
+    --bs-btn-focus-shadow-rgb: 108, 117, 125;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #adb5bd;
+    --bs-btn-active-border-color: #adb5bd;
+    --bs-btn-disabled-color: #adb5bd;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #adb5bd;
+}
+
+[data-bs-theme="dark"] .btn-outline-success {
+    --bs-btn-color: #75b798;
+    --bs-btn-border-color: #75b798;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #75b798;
+    --bs-btn-hover-border-color: #75b798;
+    --bs-btn-focus-shadow-rgb: 25, 135, 84;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #75b798;
+    --bs-btn-active-border-color: #75b798;
+    --bs-btn-disabled-color: #75b798;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #75b798;
+}
+
+[data-bs-theme="dark"] .btn-outline-danger {
+    --bs-btn-color: #ea868f;
+    --bs-btn-border-color: #ea868f;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #ea868f;
+    --bs-btn-hover-border-color: #ea868f;
+    --bs-btn-focus-shadow-rgb: 220, 53, 69;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #ea868f;
+    --bs-btn-active-border-color: #ea868f;
+    --bs-btn-disabled-color: #ea868f;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #ea868f;
+}
+
+[data-bs-theme="dark"] .btn-outline-warning {
+    --bs-btn-color: #ffda6a;
+    --bs-btn-border-color: #ffda6a;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #ffda6a;
+    --bs-btn-hover-border-color: #ffda6a;
+    --bs-btn-focus-shadow-rgb: 255, 193, 7;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #ffda6a;
+    --bs-btn-active-border-color: #ffda6a;
+    --bs-btn-disabled-color: #ffda6a;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #ffda6a;
+}
+
+[data-bs-theme="dark"] .btn-outline-info {
+    --bs-btn-color: #6edff6;
+    --bs-btn-border-color: #6edff6;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #6edff6;
+    --bs-btn-hover-border-color: #6edff6;
+    --bs-btn-focus-shadow-rgb: 13, 202, 240;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #6edff6;
+    --bs-btn-active-border-color: #6edff6;
+    --bs-btn-disabled-color: #6edff6;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #6edff6;
+}

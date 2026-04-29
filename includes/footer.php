@@ -183,6 +183,7 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
      data-page-path="<?= htmlspecialchars($pageFeedbackPath) ?>"
      data-page-url="<?= htmlspecialchars((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '/')) ?>"
      data-page-title="<?= htmlspecialchars($page_title ?? '') ?>"
+     data-current-user="<?= htmlspecialchars((string)getAuthenticatedUser()) ?>"
      data-can-create="<?= canCreatePageFeedback() ? '1' : '0' ?>"
      data-can-moderate="<?= canModeratePageFeedback() ? '1' : '0' ?>">
     <button type="button"
@@ -214,6 +215,16 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
             <?php endif; ?>
             <div class="small text-body-secondary" id="pageFeedbackModeHint" hidden>Click anywhere on the page to drop a pin.</div>
             <div class="border-top pt-3">
+                <div class="d-flex flex-column gap-1 mb-2 small">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="pageFeedbackHidePins">
+                        <label class="form-check-label" for="pageFeedbackHidePins">Hide pins on page</label>
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="pageFeedbackMineOnly">
+                        <label class="form-check-label" for="pageFeedbackMineOnly">Show only my feedback</label>
+                    </div>
+                </div>
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <strong class="small text-uppercase">Notes On This Page</strong>
                     <span class="badge text-bg-secondary" id="pageFeedbackCount">0</span>

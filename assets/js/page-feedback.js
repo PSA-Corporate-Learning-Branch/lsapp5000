@@ -8,8 +8,37 @@
         const config = {
             apiUrl: root.dataset.apiUrl,
             pageTitle: root.dataset.pageTitle || document.title,
-            canCreate: root.dataset.canCreate === '1'
+            canCreate: root.dataset.canCreate === '1',
+            currentUser: root.dataset.currentUser || ''
         };
+
+        // Drawer filter prefs persist across pages so the user only has to
+        // set them once per session. Read with a defensive try/catch in case
+        // localStorage is unavailable (private mode, quota, etc).
+        const PREFS_KEY = 'lsapp.pageFeedback.prefs.v1';
+        function readPrefs() {
+            try {
+                const raw = window.localStorage.getItem(PREFS_KEY);
+                if (!raw) {
+                    return { hidePins: false, mineOnly: false };
+                }
+                const parsed = JSON.parse(raw);
+                return {
+                    hidePins: !!parsed.hidePins,
+                    mineOnly: !!parsed.mineOnly
+                };
+            } catch (e) {
+                return { hidePins: false, mineOnly: false };
+            }
+        }
+        function writePrefs(prefs) {
+            try {
+                window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+            } catch (e) {
+                /* ignore */
+            }
+        }
+        const prefs = readPrefs();
 
         function currentPagePath() {
             const pathname = window.location.pathname || '/';
@@ -48,6 +77,35 @@
         const bannerCancelEl = document.getElementById('pageFeedbackReviewBannerCancel');
         const offcanvasEl = document.getElementById('pageFeedbackPanel');
         const formEl = document.getElementById('pageFeedbackCreateForm');
+        const hidePinsEl = document.getElementById('pageFeedbackHidePins');
+        const mineOnlyEl = document.getElementById('pageFeedbackMineOnly');
+
+        if (hidePinsEl) {
+            hidePinsEl.checked = prefs.hidePins;
+            hidePinsEl.addEventListener('change', function () {
+                prefs.hidePins = hidePinsEl.checked;
+                writePrefs(prefs);
+                renderPins();
+            });
+        }
+        if (mineOnlyEl) {
+            mineOnlyEl.checked = prefs.mineOnly;
+            mineOnlyEl.addEventListener('change', function () {
+                prefs.mineOnly = mineOnlyEl.checked;
+                writePrefs(prefs);
+                renderPins();
+                renderList();
+            });
+        }
+
+        function visibleThreads() {
+            if (!prefs.mineOnly || !config.currentUser) {
+                return state.threads;
+            }
+            return state.threads.filter(function (t) {
+                return (t.created_by || '') === config.currentUser;
+            });
+        }
 
         let offcanvasInstance = null;
         if (offcanvasEl && window.bootstrap) {
@@ -174,7 +232,14 @@
             state.pinLayer.style.width = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) + 'px';
             state.pinLayer.style.height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) + 'px';
 
-            state.threads.forEach(function (thread) {
+            // The "Hide pins on page" drawer toggle clears the overlay so
+            // the user is forced to read the list rather than rely on
+            // visual pins. The list itself is unaffected.
+            if (prefs.hidePins) {
+                return;
+            }
+
+            visibleThreads().forEach(function (thread) {
                 const position = computePinPosition(thread);
                 if (position === null) {
                     return;
@@ -410,16 +475,19 @@
 
         function renderList() {
             listEl.innerHTML = '';
-            countEl.textContent = String(state.threads.length);
-            if (!state.threads.length) {
+            const threads = visibleThreads();
+            countEl.textContent = String(threads.length);
+            if (!threads.length) {
                 const empty = document.createElement('div');
                 empty.className = 'text-body-secondary small';
-                empty.textContent = 'No feedback pins yet for this page.';
+                empty.textContent = prefs.mineOnly && state.threads.length
+                    ? 'None of your feedback on this page.'
+                    : 'No feedback pins yet for this page.';
                 listEl.appendChild(empty);
                 return;
             }
 
-            state.threads.forEach(function (thread) {
+            threads.forEach(function (thread) {
                 const item = document.createElement('button');
                 item.type = 'button';
                 item.className = 'list-group-item list-group-item-action page-feedback-list-item';

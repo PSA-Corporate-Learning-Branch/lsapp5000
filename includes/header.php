@@ -26,7 +26,7 @@ $base = APP_BASE_PATH;
     </script>
     <link href="<?= $base ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= $base ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="<?= $base ?>/assets/css/basic.css" rel="stylesheet">
+    <link href="<?= $base ?>/assets/css/basic.css?v=<?= @filemtime(__DIR__ . '/../assets/css/basic.css') ?: '0' ?>" rel="stylesheet">
     <script src="<?= $base ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="<?= $base ?>/assets/vendor/htmx/htmx.min.js"></script>
     <?php if (!empty($extraHeadScripts)) :
@@ -80,39 +80,17 @@ $base = APP_BASE_PATH;
             top: 0;
         }
         /*
-         * WCAG AA contrast overrides for Bootstrap 5.3 color modes.
-         * Bootstrap's default colors fail contrast checks on certain
-         * background combinations. We override CSS custom properties
-         * and specific classes per mode to meet 4.5:1 ratio.
+         * Non-button WCAG AA contrast overrides. Button colours are owned
+         * by the comprehensive table in assets/css/basic.css — keep button
+         * tweaks out of this block so per-state CSS variables aren't
+         * outranked by direct `color:` declarations on hover.
          */
-
-        /* Light mode (and fallback when no theme is set, e.g. CI) */
         [data-bs-theme="light"], html:not([data-bs-theme]) {
             --bs-link-color-rgb: 10, 88, 202;
             --bs-code-color: #ab296a;
             --bs-warning-text-emphasis: #664d03;
             --bs-info-text-emphasis: #055160;
         }
-        [data-bs-theme="light"] .btn-outline-primary,
-        html:not([data-bs-theme]) .btn-outline-primary { color: #0a58ca; border-color: #0a58ca; }
-        [data-bs-theme="light"] .btn-outline-secondary,
-        html:not([data-bs-theme]) .btn-outline-secondary { color: #495057; border-color: #495057; }
-        [data-bs-theme="light"] .btn-outline-success,
-        html:not([data-bs-theme]) .btn-outline-success { color: #146c43; border-color: #146c43; }
-        [data-bs-theme="light"] .btn-outline-danger,
-        html:not([data-bs-theme]) .btn-outline-danger { color: #b02a37; border-color: #b02a37; }
-        [data-bs-theme="light"] .btn-outline-warning,
-        html:not([data-bs-theme]) .btn-outline-warning { color: #7a5d03; border-color: #7a5d03; }
-        [data-bs-theme="light"] .btn-outline-info,
-        html:not([data-bs-theme]) .btn-outline-info { color: #087990; border-color: #087990; }
-
-        /* Dark mode */
-        [data-bs-theme="dark"] .btn-outline-primary { color: #6ea8fe; border-color: #6ea8fe; }
-        [data-bs-theme="dark"] .btn-outline-secondary { color: #a7acb1; border-color: #a7acb1; }
-        [data-bs-theme="dark"] .btn-outline-success { color: #75b798; border-color: #75b798; }
-        [data-bs-theme="dark"] .btn-outline-danger { color: #ea868f; border-color: #ea868f; }
-        [data-bs-theme="dark"] .btn-outline-warning { color: #ffda6a; border-color: #ffda6a; }
-        [data-bs-theme="dark"] .btn-outline-info { color: #6edff6; border-color: #6edff6; }
 
         /* Force tooltips to use a dark background in both color modes for legibility */
         .tooltip-inner { background-color: #1a1a2e; color: #f8f9fa; }
