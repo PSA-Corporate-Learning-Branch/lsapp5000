@@ -32,6 +32,25 @@ $courses = $coursesStmt->fetchAll();
 $page_title = 'Service Requests';
 include 'includes/header.php';
 ?>
+<style>
+/* Request-type choice cards: soft lift + tint on hover/focus, while
+ * the full primary fill is reserved for the :checked state so the
+ * "this is selected" affordance stays distinct from "this is hoverable". */
+.request-choice {
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.btn-check:not(:checked) + .request-choice:hover,
+.btn-check:not(:checked) + .request-choice:focus-visible {
+    background-color: var(--bs-primary-bg-subtle);
+    border-color: var(--bs-primary);
+    color: var(--bs-primary-text-emphasis);
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+}
+.btn-check:checked + .request-choice {
+    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.18);
+}
+</style>
     <div class="container mt-5">
         <div class="row justify-content-md-center mb-3">
             <div class="col-md-8">
@@ -61,7 +80,7 @@ include 'includes/header.php';
                                 <div class="col-md-6">
                                     <input type="radio" class="btn-check" name="categoryid" id="changeCourse"
                                            value="Course Change" required autocomplete="off">
-                                    <label class="btn btn-outline-primary w-100 h-100 text-start p-3 d-flex align-items-center gap-3"
+                                    <label class="btn btn-outline-primary request-choice w-100 h-100 text-start p-3 d-flex align-items-center gap-3"
                                            for="changeCourse">
                                         <i class="bi bi-pencil-square fs-2" aria-hidden="true"></i>
                                         <span>
@@ -73,7 +92,7 @@ include 'includes/header.php';
                                 <div class="col-md-6">
                                     <input type="radio" class="btn-check" name="categoryid" id="newClass"
                                            value="New Class Date" required autocomplete="off">
-                                    <label class="btn btn-outline-primary w-100 h-100 text-start p-3 d-flex align-items-center gap-3"
+                                    <label class="btn btn-outline-primary request-choice w-100 h-100 text-start p-3 d-flex align-items-center gap-3"
                                            for="newClass">
                                         <i class="bi bi-calendar-plus fs-2" aria-hidden="true"></i>
                                         <span>
