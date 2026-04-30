@@ -14,8 +14,10 @@ $status = $_GET['status'] ?? ['Active'];
 $hubInclude = $_GET['hub_include'] ?? '';
 $partners = $_GET['partners'] ?? [];
 $platforms = $_GET['platforms'] ?? [];
-$sortColumn = $_GET['sort'] ?? 'CourseName';
-$sortDir = $_GET['dir'] ?? 'asc';
+// Default to most recently added so new courses surface first; users can
+// click the "Course" header to sort alphabetically.
+$sortColumn = $_GET['sort'] ?? 'Requested';
+$sortDir = $_GET['dir'] ?? 'desc';
 
 // Ensure arrays for multi-select filters
 if (!is_array($topics)) {
@@ -51,10 +53,10 @@ $sortableColumns = [
 ];
 
 if (!isset($sortableColumns[$sortColumn])) {
-    $sortColumn = 'CourseName';
+    $sortColumn = 'Requested';
 }
 if (!in_array($sortDir, ['asc', 'desc'])) {
-    $sortDir = 'asc';
+    $sortDir = $sortColumn === 'Requested' ? 'desc' : 'asc';
 }
 
 // Get filter options from database
@@ -298,10 +300,15 @@ function sortUrl(string $column, string $currentSort, string $currentDir): strin
 {
     $params = $_GET;
     $params['sort'] = $column;
-    if ($currentSort === $column && $currentDir === 'asc') {
-        $params['dir'] = 'desc';
+    // Date-like columns feel right defaulting to newest-first when first
+    // clicked; everything else defaults to ascending. Subsequent clicks
+    // on the active column toggle direction.
+    $defaultDir = $column === 'Requested' ? 'desc' : 'asc';
+    $oppositeDir = $defaultDir === 'asc' ? 'desc' : 'asc';
+    if ($currentSort === $column && $currentDir === $defaultDir) {
+        $params['dir'] = $oppositeDir;
     } else {
-        $params['dir'] = 'asc';
+        $params['dir'] = $defaultDir;
     }
     return '?' . http_build_query($params);
 }
@@ -596,6 +603,11 @@ include 'includes/header.php';
                                                 Partner<?= htmlspecialchars(sortIndicator('PartnerName', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
+                                        <th scope="col">
+                                            <a href="<?= htmlspecialchars(sortUrl('Requested', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                Added<?= htmlspecialchars(sortIndicator('Requested', $sortColumn, $sortDir)) ?>
+                                            </a>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -635,6 +647,15 @@ include 'includes/header.php';
                                             <?php elseif (!empty($course['PartnerName'])) : ?>
                                                 <?= htmlspecialchars($course['PartnerName']) ?>
                                             <?php endif; ?>
+                                        </td>
+                                        <td class="small text-body-secondary text-nowrap">
+                                            <?php
+                                            $requested = (string)($course['Requested'] ?? '');
+                                            if ($requested !== '') {
+                                                $ts = strtotime($requested);
+                                                echo $ts ? htmlspecialchars(date('M j, Y', $ts)) : htmlspecialchars(substr($requested, 0, 10));
+                                            }
+                                            ?>
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>
