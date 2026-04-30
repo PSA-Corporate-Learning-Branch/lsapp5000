@@ -208,6 +208,9 @@ if [ $? -eq 0 ]; then
     php tools/import_content_inventory_csv.php --source=public --csv=import-data/nik_inventory.csv --scan-root='E:\WebSites\NonSSOLearning'
     echo
 
+    echo "Restoring page feedback seed..."
+    php tools/import_page_feedback.php
+
     echo
     echo "✓ Setup completed successfully!"
     echo
