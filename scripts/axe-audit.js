@@ -82,6 +82,7 @@ function buildPages() {
 
     // Partners
     { path: '/partners/', name: 'Partners List' },
+    { path: '/partners/aliases.php', name: 'Partner Aliases' },
     { path: '/partner_view.php?id=1', name: 'Partner View' },
 
     // Development Partners

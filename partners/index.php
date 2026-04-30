@@ -491,6 +491,11 @@ include __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </a>
                 </li>
+                <?php if ($isAdmin) : ?>
+                <li class="nav-item">
+                    <a class="nav-link" href="<?= $base ?>/partners/aliases.php">Aliases</a>
+                </li>
+                <?php endif; ?>
             </ul>
             <?php endif; ?>
 
