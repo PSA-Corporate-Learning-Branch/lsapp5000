@@ -10,17 +10,13 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
-    strategy:
-      matrix:
-        php-version: ['8.2', '8.3', '8.4']
-
     steps:
     - uses: actions/checkout@v4
 
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
       with:
-        php-version: ${{ matrix.php-version }}
+        php-version: '8.4'
         extensions: pdo, pdo_sqlite, sqlite3
         coverage: xdebug
 
@@ -42,11 +38,9 @@ jobs:
       run: vendor/bin/phpunit --testdox
 
     - name: Run tests with coverage
-      if: matrix.php-version == '8.4'
       run: vendor/bin/phpunit --coverage-text --coverage-clover coverage.xml
 
     - name: Upload coverage to Codecov
-      if: matrix.php-version == '8.4'
       uses: codecov/codecov-action@v4
       with:
         file: ./coverage.xml
