@@ -32,7 +32,7 @@ $courses = $coursesStmt->fetchAll();
 $page_title = 'Service Requests';
 include 'includes/header.php';
 ?>
-    <div class="container">
+    <div class="container mt-5">
         <div class="row justify-content-md-center mb-3">
             <div class="col-md-8">
 
@@ -55,24 +55,39 @@ include 'includes/header.php';
                     <form method="post" action="<?= $base ?>/requests.php">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
 
-                        <p>First, choose the type of request.</p>
-
-                        <fieldset class="mb-3">
-                            <legend class="visually-hidden">Request type</legend>
-                            <div class="form-check ms-3 mb-2">
-                                <input class="form-check-input" type="radio" name="categoryid" id="changeCourse" value="Course Change" required>
-                                <label class="form-check-label" for="changeCourse">Change a Course</label>
-                            </div>
-                            <div class="form-check ms-3 mb-2">
-                                <input class="form-check-input" type="radio" name="categoryid" id="newClass" value="New Class Date" required>
-                                <label class="form-check-label" for="newClass">New Class Offering</label>
+                        <fieldset class="mb-4">
+                            <legend class="form-label fw-semibold">What kind of request?</legend>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <input type="radio" class="btn-check" name="categoryid" id="changeCourse"
+                                           value="Course Change" required autocomplete="off">
+                                    <label class="btn btn-outline-primary w-100 h-100 text-start p-3 d-flex align-items-center gap-3"
+                                           for="changeCourse">
+                                        <i class="bi bi-pencil-square fs-2" aria-hidden="true"></i>
+                                        <span>
+                                            <span class="d-block fw-semibold">Change a Course</span>
+                                            <span class="d-block small opacity-75">Update title, description, audience, or other course details.</span>
+                                        </span>
+                                    </label>
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="radio" class="btn-check" name="categoryid" id="newClass"
+                                           value="New Class Date" required autocomplete="off">
+                                    <label class="btn btn-outline-primary w-100 h-100 text-start p-3 d-flex align-items-center gap-3"
+                                           for="newClass">
+                                        <i class="bi bi-calendar-plus fs-2" aria-hidden="true"></i>
+                                        <span>
+                                            <span class="d-block fw-semibold">New Class Offering</span>
+                                            <span class="d-block small opacity-75">Add class dates for an existing classroom, webinar, or blended course.</span>
+                                        </span>
+                                    </label>
+                                </div>
                             </div>
                         </fieldset>
 
-                        <div id="course-selector-section">
-                            <p>Next, choose a course.</p>
-                            <label for="courseid" class="form-label visually-hidden">Course</label>
-                            <select name="courseid" id="courseid" class="form-select mb-3" required>
+                        <div id="course-selector-section" class="p-3 bg-body-secondary rounded mb-3">
+                            <label for="courseid" class="form-label fw-semibold mb-2">Which course?</label>
+                            <select name="courseid" id="courseid" class="form-select form-select-lg" required>
                                 <option value="" selected>Choose a course&hellip;</option>
                                 <?php foreach ($courses as $c) : ?>
                                 <option value="<?= htmlspecialchars($c['CourseID']) ?>"
@@ -84,7 +99,9 @@ include 'includes/header.php';
                             </select>
                         </div>
 
-                        <button type="submit" class="btn btn-primary">Create Request</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Create Request
+                        </button>
                     </form>
                 </div>
                 <!--
