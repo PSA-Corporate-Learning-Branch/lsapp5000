@@ -908,7 +908,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <span class="ms-2"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Persistent</span>
                     <?php endif; ?>
                 </div>
-                <?php if ($course['HubIncludePersistState']) : ?>
+                <?php if ($hubPersist && $course['HubIncludePersistState']) : ?>
                     <div class="small text-body-secondary mt-1">
                         Persist state: <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['HubIncludePersistState']) ?></span>
                     </div>

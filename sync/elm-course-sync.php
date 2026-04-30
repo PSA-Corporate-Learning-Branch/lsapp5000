@@ -119,7 +119,7 @@ try {
 
 // Get existing ACTIVE courses from database that are from PSA Learning System
     $existingCourses = [];
-    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
+    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludeSync, HubIncludePersist, HubIncludePersistState, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $existingCourses[$row['ELMCourseID']] = $row;
     }
@@ -364,16 +364,21 @@ try {
     foreach ($existingCourses as $elmId => $existing) {
         if (!isset($processedELMIds[$elmId]) && !empty($elmId)) {
             // Check persistence flag (case insensitive)
-            if (strtolower($existing['HubIncludePersist']) === 'yes') {
-                // Keep visible but mark as inactive
+            if (strtolower((string)$existing['HubIncludePersist']) === 'yes') {
+                // Course is flagged persistent — mark its persist state as
+                // Inactive. Skip if it's already Inactive so we don't
+                // re-log a no-op transition every sync.
+                $oldPersistState = (string)($existing['HubIncludePersistState'] ?? '');
+                if (strtolower($oldPersistState) === 'inactive') {
+                    continue;
+                }
                 fwrite($log, "PERSISTED (Inactive): {$existing['CourseID']} - {$existing['CourseName']}\n");
                 fwrite($log, "  → ELMCourseID: {$elmId}\n");
-                fwrite($log, "  → HubIncludePersistState: \"Active\" → \"Inactive\"\n");
+                fwrite($log, "  → HubIncludePersistState: \"{$oldPersistState}\" → \"Inactive\"\n");
                 fwrite($log, "  → Reason: Course no longer in feed but marked for persistence\n");
                 fwrite($log, "\n");
 
-                // Database logging for persisted inactive
-                logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'persisted_inactive', 'HubIncludePersistState', 'Active', 'Inactive', 'Course no longer in feed but marked for persistence');
+                logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'persisted_inactive', 'HubIncludePersistState', $oldPersistState, 'Inactive', 'Course no longer in feed but marked for persistence');
 
                 $updateStmt = $db->prepare("
                 UPDATE courses SET
@@ -386,18 +391,31 @@ try {
                     ':modified' => date('Y-m-d H:i:s')
                 ]);
             } else {
-                // Keep course active but remove from Hub
+                // Course not flagged persistent — strip it from the hub
+                // listing. Skip courses already in the terminal "removed
+                // from hub" state (HUBInclude='No' AND HubIncludeSync='No')
+                // so we don't re-log a no-op transition every sync.
+                $oldHubInclude = (string)($existing['HUBInclude'] ?? '');
+                $oldHubIncludeSync = (string)($existing['HubIncludeSync'] ?? '');
+                if (strtolower($oldHubInclude) === 'no' && strtolower($oldHubIncludeSync) === 'no') {
+                    continue;
+                }
+
                 fwrite($log, "REMOVED FROM HUB: {$existing['CourseID']} - {$existing['CourseName']}\n");
                 fwrite($log, "  → ELMCourseID: {$elmId}\n");
                 fwrite($log, "  → Status: \"{$existing['Status']}\" → \"Active\" (unchanged)\n");
-                fwrite($log, "  → HUBInclude: \"{$existing['HUBInclude']}\" → \"No\"\n");
-                fwrite($log, "  → HubIncludeSync: \"Yes\" → \"No\"\n");
+                fwrite($log, "  → HUBInclude: \"{$oldHubInclude}\" → \"No\"\n");
+                fwrite($log, "  → HubIncludeSync: \"{$oldHubIncludeSync}\" → \"No\"\n");
                 fwrite($log, "  → Reason: Course no longer in PSA Learning System feed but kept active\n");
                 fwrite($log, "\n");
 
-                // Database logging for removed from hub
-                logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'removed_from_hub', 'HUBInclude', $existing['HUBInclude'], 'No', 'Course no longer in PSA Learning System feed but kept active');
-                logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'removed_from_hub', 'HubIncludeSync', 'Yes', 'No', 'Course no longer in PSA Learning System feed but kept active');
+                // Only log the columns that actually changed.
+                if (strtolower($oldHubInclude) !== 'no') {
+                    logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'removed_from_hub', 'HUBInclude', $oldHubInclude, 'No', 'Course no longer in PSA Learning System feed but kept active');
+                }
+                if (strtolower($oldHubIncludeSync) !== 'no') {
+                    logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'removed_from_hub', 'HubIncludeSync', $oldHubIncludeSync, 'No', 'Course no longer in PSA Learning System feed but kept active');
+                }
 
                 $updateStmt = $db->prepare("
                 UPDATE courses SET
