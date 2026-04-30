@@ -27,11 +27,27 @@ if (!file_exists($csvPath)) {
 
 // ── Stage 1: Collapse the multi-row-per-class CSV ──────────────────────
 
-$f = fopen($csvPath, 'r');
-if (!$f) {
+// ELM exports CSVs as Windows-1252 — read whole-file, detect
+// encoding, and feed UTF-8 to fgetcsv via an in-memory stream so
+// accented characters survive (Métis, Cégep, etc).
+$rawContent = @file_get_contents($csvPath);
+if ($rawContent === false) {
     echo "Error: Could not open $csvPath\n";
     exit(1);
 }
+$detectedEncoding = mb_detect_encoding($rawContent, ['UTF-8', 'Windows-1252', 'ISO-8859-1'], true);
+if ($detectedEncoding !== false && $detectedEncoding !== 'UTF-8') {
+    $rawContent = mb_convert_encoding($rawContent, 'UTF-8', $detectedEncoding);
+}
+$rawContent = preg_replace('/^\xEF\xBB\xBF/', '', $rawContent);
+
+$f = fopen('php://memory', 'r+');
+if (!$f) {
+    echo "Error: Could not allocate memory stream for $csvPath\n";
+    exit(1);
+}
+fwrite($f, $rawContent);
+rewind($f);
 
 // Pop headers
 fgetcsv($f);

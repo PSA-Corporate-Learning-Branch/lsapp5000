@@ -101,12 +101,35 @@ if (!empty($warnings)) {
 // Functions
 function processCsvFile($filename)
 {
-    if (($handle = fopen($filename, "r")) === false) {
+    // ELM exports as Windows-1252, not UTF-8 — without conversion,
+    // characters like é (0xE9 in CP1252) read as invalid UTF-8 bytes
+    // and get stripped or replaced with � downstream. Detect first
+    // so already-UTF-8 inputs pass through untouched. Mirrors the
+    // pattern in tools/import_csv_data.php::readCSVFile().
+    $content = @file_get_contents($filename);
+    if ($content === false) {
         return [];
     }
+    $encoding = mb_detect_encoding($content, ['UTF-8', 'Windows-1252', 'ISO-8859-1'], true);
+    if ($encoding !== false && $encoding !== 'UTF-8') {
+        $content = mb_convert_encoding($content, 'UTF-8', $encoding);
+    }
+    // Strip UTF-8 BOM if the source had one.
+    $content = preg_replace('/^\xEF\xBB\xBF/', '', $content);
+
+    $handle = fopen('php://memory', 'r+');
+    if ($handle === false) {
+        return [];
+    }
+    fwrite($handle, $content);
+    rewind($handle);
 
     $csvData = [];
     $columnNames = fgetcsv($handle, 0, ',', '"', '\\');
+    if ($columnNames === false) {
+        fclose($handle);
+        return [];
+    }
     while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
         $csvData[] = array_combine($columnNames, $row);
     }
