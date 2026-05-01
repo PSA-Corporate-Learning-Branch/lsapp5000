@@ -13,8 +13,19 @@ $resultLimit = 8;
 $resultFetchCap = 500; // fetch up to this many per category so totals/"View all" reflect reality
 
 // Sanitize search for FTS5: strip operators, wrap in quotes
-$ftsSafe = preg_replace('/[+\-*(){}[\]^~<>:;!@#$%&|\\\\\/]/', ' ', $q);
-$ftsSafe = '"' . str_replace('"', '""', trim(preg_replace('/\s+/', ' ', $ftsSafe))) . '"';
+$ftsStripped = trim(preg_replace('/\s+/', ' ', preg_replace('/[+\-*(){}[\]^~<>:;!@#$%&|\\\\\/]/', ' ', $q)));
+$ftsSafe = '"' . str_replace('"', '""', $ftsStripped) . '"';
+
+// Prefix-friendly FTS query — each token becomes token* so partial matches
+// (e.g. "okri" → "OKRIs") are caught. Used by sections where missing a hit
+// is more annoying than picking up a few extra prefix matches.
+$ftsPrefixQuery = $ftsSafe;
+if ($ftsStripped !== '') {
+    $tokens = array_filter(explode(' ', $ftsStripped), fn ($t) => $t !== '');
+    if (!empty($tokens)) {
+        $ftsPrefixQuery = implode(' ', array_map(fn ($t) => '"' . str_replace('"', '""', $t) . '"' . '*', $tokens));
+    }
+}
 
 if (strlen($q) >= 2) {
     $like = '%' . $q . '%';
@@ -150,7 +161,7 @@ if (strlen($q) >= 2) {
 
     // --- Documentation (FTS5) ---
     try {
-        $ftsDocQuery = $ftsSafe;
+        $ftsDocQuery = $ftsPrefixQuery;
         $stmt = $db->prepare("
             SELECT gd.path, gd.title, gd.directory,
                    snippet(github_docs_fts, 2, '<mark>', '</mark>', '&hellip;', 30) AS snippet,
