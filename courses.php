@@ -10,7 +10,7 @@ $search = $_GET['search'] ?? '';
 $topics = $_GET['topics'] ?? [];
 $audiences = $_GET['audiences'] ?? [];
 $delivery = $_GET['delivery'] ?? [];
-$status = $_GET['status'] ?? ['Active'];
+$status = $_GET['status'] ?? [];
 $hubInclude = $_GET['hub_include'] ?? '';
 $partners = $_GET['partners'] ?? [];
 $platforms = $_GET['platforms'] ?? [];
@@ -168,7 +168,7 @@ if ($search) {
 $query = "SELECT * FROM (" . $searchQuery . ") AS results WHERE 1=1";
 $params = $baseParams;
 
-// Add status filter
+// Add status filter (empty = show all, mirrors classes.php)
 if (!empty($status)) {
     $statusPlaceholders = [];
     foreach ($status as $index => $statusValue) {
@@ -176,8 +176,6 @@ if (!empty($status)) {
         $params[":status$index"] = $statusValue;
     }
     $query .= " AND Status IN (" . implode(',', $statusPlaceholders) . ")";
-} else {
-    $query .= " AND Status = 'Active'";
 }
 
 // Add topic filters
@@ -347,7 +345,7 @@ function removeFilterUrl(string $paramName, ?string $value = null): string
  * Check whether any non-default filters are active.
  */
 $hasActiveFilters = !empty($search)
-    || $status !== ['Active']
+    || !empty($status)
     || !empty($topics)
     || !empty($audiences)
     || !empty($delivery)
@@ -382,6 +380,7 @@ include 'includes/header.php';
                     <!-- Status -->
                     <details class="mb-4" open>
                         <summary class="form-label fw-semibold mb-2">Status</summary>
+                        <div class="form-text small mb-2">Leave all unchecked to show every status.</div>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="status[]" value="Active"
                                    id="status_active" <?= in_array('Active', $status) ? 'checked' : '' ?>>
@@ -515,11 +514,9 @@ include 'includes/header.php';
                         </a>
                     <?php endif; ?>
                     <?php foreach ($status as $s) : ?>
-                        <?php if ($s !== 'Active' || count($status) > 1 || !empty($topics) || !empty($audiences) || !empty($delivery) || !empty($partners) || $hubInclude === 'yes' || !empty($search)) : ?>
                         <a href="<?= htmlspecialchars(removeFilterUrl('status', $s)) ?>" class="btn btn-sm btn-outline-secondary">
                             Status: <?= htmlspecialchars($s) ?> &times;
                         </a>
-                        <?php endif; ?>
                     <?php endforeach; ?>
                     <?php if ($hubInclude === 'yes') : ?>
                         <a href="<?= htmlspecialchars(removeFilterUrl('hub_include')) ?>" class="btn btn-sm btn-outline-secondary">
@@ -604,6 +601,11 @@ include 'includes/header.php';
                                             </a>
                                         </th>
                                         <th scope="col">
+                                            <a href="<?= htmlspecialchars(sortUrl('Status', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                Status<?= htmlspecialchars(sortIndicator('Status', $sortColumn, $sortDir)) ?>
+                                            </a>
+                                        </th>
+                                        <th scope="col">
                                             <a href="<?= htmlspecialchars(sortUrl('Requested', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
                                                 Added<?= htmlspecialchars(sortIndicator('Requested', $sortColumn, $sortDir)) ?>
                                             </a>
@@ -646,6 +648,20 @@ include 'includes/header.php';
                                                 </a>
                                             <?php elseif (!empty($course['PartnerName'])) : ?>
                                                 <?= htmlspecialchars($course['PartnerName']) ?>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php
+                                            $courseStatus = $course['Status'] ?? '';
+                                            $statusColor = match ($courseStatus) {
+                                                'Active' => 'success',
+                                                'Inactive' => 'danger',
+                                                'Requested' => 'warning',
+                                                default => 'secondary',
+                                            };
+    ?>
+                                            <?php if ($courseStatus !== '') : ?>
+                                                <span class="badge bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis"><?= htmlspecialchars($courseStatus) ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="small text-body-secondary text-nowrap">

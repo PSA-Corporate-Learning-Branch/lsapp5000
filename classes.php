@@ -548,6 +548,7 @@ if ($isHtmxRequest) {
                                             <th scope="col">Item Code</th>
                                             <th scope="col" width="185"><?= $tab === 'past' ? 'Date' : 'Start Date' ?></th>
                                             <th scope="col">Course Name</th>
+                                            <th scope="col">Status</th>
                                             <th scope="col">Location</th>
                                             <th scope="col">Facilitators</th>
                                             <th scope="col">Enrollment</th>
@@ -584,6 +585,20 @@ if ($isHtmxRequest) {
                                             </a>
                                             <?php if ($class['DeliveryMethod']) : ?>
                                                 <br><small class="text-body-secondary"><?= htmlspecialchars($class['DeliveryMethod']) ?></small>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php
+                                            $clsStatus = $class['Status'] ?? '';
+                                            $clsStatusColor = match ($clsStatus) {
+                                                'Active' => 'success',
+                                                'Inactive' => 'danger',
+                                                'Closed' => 'secondary',
+                                                default => 'warning',
+                                            };
+    ?>
+                                            <?php if ($clsStatus !== '') : ?>
+                                                <span class="badge bg-<?= $clsStatusColor ?>-subtle text-<?= $clsStatusColor ?>-emphasis"><?= htmlspecialchars($clsStatus) ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
