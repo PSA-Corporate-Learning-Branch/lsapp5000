@@ -186,6 +186,8 @@ if [ $? -eq 0 ]; then
     php tools/migrate_newsletter_subscriber_audit.php
     php tools/migrate_newsletter_type.php
     php tools/migrate_newsletter_templates.php
+    php tools/migrate_reconfirmation.php
+    php tools/migrate_scheduled_campaigns.php
 
     echo "Importing legacy newsletter data..."
     php tools/import_newsletter_legacy.php
@@ -207,6 +209,10 @@ if [ $? -eq 0 ]; then
     echo "Importing content inventory (Public / NonSSOLearning)..."
     php tools/import_content_inventory_csv.php --source=public --csv=import-data/nik_inventory.csv --scan-root='E:\WebSites\NonSSOLearning'
     echo
+
+    echo "Seeding partner aliases..."
+    php tools/migrate_add_partner_aliases.php
+    php tools/import_partner_aliases.php
 
     echo "Restoring page feedback seed..."
     php tools/import_page_feedback.php
