@@ -493,7 +493,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <a href="<?= $base ?>/class-bulk-insert.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">
                     <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Request New Class
                 </a>
-                <?php
+                    <?php
                     $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE CourseID = ? AND StartDate IS NOT NULL");
                     $hasScheduledClasses->execute([$courseId]);
                     if ((int)$hasScheduledClasses->fetchColumn() > 0) : ?>
