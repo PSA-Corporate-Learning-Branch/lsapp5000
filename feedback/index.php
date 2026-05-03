@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/flash.php';
 require_once __DIR__ . '/../includes/page_feedback_service.php';
+require_once __DIR__ . '/../includes/page_feedback_relationship_service.php';
 
 requireAuth();
 if (!canViewPageFeedback()) {
@@ -80,6 +81,17 @@ if ($mineOnly && $currentUserId !== '') {
 
 $threads = listPageFeedbackThreads($db, $queryFilters);
 
+// One-shot lookup of which threads are currently blocked by an open
+// blocker; rendering checks set membership rather than re-querying per
+// card. Cast to int keys for O(1) isset() lookups.
+$blockedIds = array_flip(listPageFeedbackBlockedThreadIds($db));
+$GLOBALS['__pageFeedbackBlockedIds'] = $blockedIds;
+
+// Sub-issue rollup keyed by parent thread id; renderKanbanCard /
+// renderTableView pull from this to draw the "N/M done" badge on
+// parent cards. One query for the whole board.
+$GLOBALS['__pageFeedbackSubIssueRollup'] = listPageFeedbackSubIssueRollup($db);
+
 $buckets = array_fill_keys(array_keys($kanbanColumns), []);
 $archivedThreads = [];
 foreach ($threads as $thread) {
@@ -131,6 +143,8 @@ function renderKanbanCard(array $thread, array $kanbanColumns): string
     $body = mb_strimwidth((string)$thread['note_body'], 0, 100, '…');
     $commentCount = (int)($thread['comment_count'] ?? 0);
     $syncStatus = (string)($thread['sync_status'] ?? 'pending');
+    $isBlocked = isset(($GLOBALS['__pageFeedbackBlockedIds'] ?? [])[$threadId]);
+    $rollup = ($GLOBALS['__pageFeedbackSubIssueRollup'] ?? [])[$threadId] ?? null;
     $movableTargets = ['open', 'in_progress', 'in_review', 'closed', 'archived'];
     $csrf = csrfField();
 
@@ -144,8 +158,20 @@ function renderKanbanCard(array $thread, array $kanbanColumns): string
             <a href="thread.php?id=<?= $threadId ?>" class="text-decoration-none fw-semibold text-body-emphasis">
                 <?= htmlspecialchars($title) ?>
             </a>
-            <span class="badge <?= pageFeedbackPriorityBadge($priority) ?> flex-shrink-0">
-                <?= htmlspecialchars($priority) ?>
+            <span class="d-flex align-items-center gap-1 flex-shrink-0">
+                <?php if ($rollup) : ?>
+                <span class="badge text-bg-secondary" title="<?= (int)$rollup['done'] ?> of <?= (int)$rollup['total'] ?> sub-issues done">
+                    <i class="bi bi-list-check me-1" aria-hidden="true"></i><?= (int)$rollup['done'] ?>/<?= (int)$rollup['total'] ?>
+                </span>
+                <?php endif; ?>
+                <?php if ($isBlocked) : ?>
+                <span class="badge text-bg-warning" title="Blocked by another open thread">
+                    <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>blocked
+                </span>
+                <?php endif; ?>
+                <span class="badge <?= pageFeedbackPriorityBadge($priority) ?>">
+                    <?= htmlspecialchars($priority) ?>
+                </span>
             </span>
         </header>
         <?php if ($body !== '') : ?>
@@ -282,6 +308,8 @@ function renderTableView(array $threads, array $kanbanColumns, bool $showArchive
                             $statusLabel = $kanbanColumns[$status]['label'] ?? ucwords(str_replace('_', ' ', $status));
                             $statusBadge = $kanbanColumns[$status]['badge'] ?? 'bg-secondary-subtle text-secondary-emphasis';
                             $syncStatus = (string)($thread['sync_status'] ?? 'pending');
+                            $isBlocked = isset(($GLOBALS['__pageFeedbackBlockedIds'] ?? [])[$threadId]);
+                            $rollup = ($GLOBALS['__pageFeedbackSubIssueRollup'] ?? [])[$threadId] ?? null;
                             $movableTargets = ['open', 'in_progress', 'in_review', 'closed', 'archived'];
                             ?>
                         <tr>
@@ -296,6 +324,12 @@ function renderTableView(array $threads, array $kanbanColumns, bool $showArchive
                             </td>
                             <td>
                                 <span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($statusLabel) ?></span>
+                                <?php if ($rollup) : ?>
+                                <span class="badge text-bg-secondary ms-1" title="<?= (int)$rollup['done'] ?> of <?= (int)$rollup['total'] ?> sub-issues done"><?= (int)$rollup['done'] ?>/<?= (int)$rollup['total'] ?></span>
+                                <?php endif; ?>
+                                <?php if ($isBlocked) : ?>
+                                <span class="badge text-bg-warning ms-1" title="Blocked by another open thread">blocked</span>
+                                <?php endif; ?>
                                 <?php if ($syncStatus !== 'synced' && !empty($thread['github_issue_number'])) : ?>
                                 <span class="badge <?= pageFeedbackSyncBadge($syncStatus) ?> ms-1" title="GitHub sync"><?= htmlspecialchars($syncStatus) ?></span>
                                 <?php endif; ?>

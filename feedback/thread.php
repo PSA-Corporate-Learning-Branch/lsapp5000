@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/flash.php';
 require_once __DIR__ . '/../includes/page_feedback_service.php';
 require_once __DIR__ . '/../includes/page_feedback_github_service.php';
 require_once __DIR__ . '/../includes/page_feedback_attachment_service.php';
+require_once __DIR__ . '/../includes/page_feedback_relationship_service.php';
 
 requireAuth();
 if (!canViewPageFeedback()) {
@@ -113,6 +114,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirectWithFlash('thread.php?id=' . $threadId, 'Attachment not found.', 'danger');
         }
 
+        if (($_POST['action'] ?? '') === 'add_relationship' && canModeratePageFeedback()) {
+            $type = (string)($_POST['type'] ?? '');
+            // Two sources for the target id: a picker submit button
+            // (name=target_id value=N) wins when present; otherwise fall
+            // back to the manual numeric input. The picker uses a
+            // distinct field name (target_id_manual) to avoid colliding
+            // with the button names — submitting both would let the
+            // empty input clobber the button value via PHP's
+            // last-wins duplicate-key rule.
+            $targetId = (int)($_POST['target_id'] ?? 0);
+            if ($targetId <= 0) {
+                $targetId = (int)($_POST['target_id_manual'] ?? 0);
+            }
+            if ($targetId <= 0) {
+                redirectWithFlash('thread.php?id=' . $threadId, 'Pick a thread to link.', 'danger');
+            }
+            try {
+                addPageFeedbackRelationship($db, $threadId, $targetId, $type, (string)getAuthenticatedUser());
+                redirectWithFlash('thread.php?id=' . $threadId, 'Relationship added.', 'success');
+            } catch (InvalidArgumentException $e) {
+                redirectWithFlash('thread.php?id=' . $threadId, $e->getMessage(), 'danger');
+            }
+        }
+
+        if (($_POST['action'] ?? '') === 'remove_relationship' && canModeratePageFeedback()) {
+            $relId = (int)($_POST['relationship_id'] ?? 0);
+            if ($relId > 0) {
+                removePageFeedbackRelationship($db, $relId);
+                redirectWithFlash('thread.php?id=' . $threadId, 'Relationship removed.', 'success');
+            }
+            redirectWithFlash('thread.php?id=' . $threadId, 'Relationship not found.', 'danger');
+        }
+
         if (($_POST['action'] ?? '') === 'delete' && canModeratePageFeedback()) {
             if (trim((string)($_POST['confirm'] ?? '')) !== 'DELETE') {
                 redirectWithFlash(
@@ -141,6 +175,7 @@ if ($thread === null) {
 }
 
 $attachments = listPageFeedbackAttachments($db, $threadId);
+$relationships = listPageFeedbackRelationships($db, $threadId);
 $syncRuns = getPageFeedbackSyncRunsForThread($db, $threadId, 5);
 $base = APP_BASE_PATH;
 $flash = getFlash();
@@ -389,6 +424,8 @@ include __DIR__ . '/../includes/header.php';
                 </nav>
             </div>
 
+            <div class="row">
+            <div class="col-md-8">
             <h1 class="h4 mb-2"><?= htmlspecialchars($thread['note_title'] ?: (!empty($thread['original_text']) ? 'Suggested edit' : 'Untitled feedback')) ?></h1>
             <p class="text-body-secondary mb-3 small">
                 <code><?= htmlspecialchars((string)$thread['page_path']) ?></code>
@@ -551,6 +588,161 @@ include __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
                 </div>
             </div>
+            </div><!-- /.col-md-8 -->
+
+            <div class="col-md-4">
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">
+                    <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Relationships
+                </h2>
+                <?php
+                $relTitle = function (array $row): string {
+                    $title = trim((string)($row['related_note_title'] ?? ''));
+                    if ($title !== '') {
+                        return $title;
+                    }
+                    if (!empty($row['related_original_text'])) {
+                        return 'Suggested edit';
+                    }
+                    return mb_strimwidth(trim((string)($row['related_note_body'] ?? '')), 0, 60, '…') ?: 'Untitled feedback';
+                };
+                $renderRelLink = function (array $row, string $idKey) use ($relTitle): string {
+                    $rid = (int)($row[$idKey] ?? 0);
+                    $href = htmlspecialchars('thread.php?id=' . $rid);
+                    return '<a href="' . $href . '" class="text-decoration-none">#' . $rid . ' '
+                        . htmlspecialchars($relTitle($row)) . '</a>';
+                };
+                $hasAnyRel = $relationships['parent']
+                    || !empty($relationships['sub_issues'])
+                    || !empty($relationships['blocks'])
+                    || !empty($relationships['blocked_by']);
+                ?>
+                <div class="card shadow-sm mb-3">
+                    <div class="card-body p-3 small">
+                        <?php if ($relationships['parent']) : ?>
+                        <div class="mb-3">
+                            <div class="text-body-secondary text-uppercase fw-semibold mb-1" style="font-size: 0.7rem;">Parent</div>
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div><?= $renderRelLink($relationships['parent'], 'related_thread_id') ?></div>
+                                <?php if (canModeratePageFeedback()) : ?>
+                                <form method="post" class="m-0">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="remove_relationship">
+                                    <input type="hidden" name="relationship_id" value="<?= (int)$relationships['parent']['id'] ?>">
+                                    <button type="submit" class="btn btn-sm btn-link text-danger p-0 lh-1" aria-label="Remove parent">
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                    </button>
+                                </form>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($relationships['sub_issues'])) : ?>
+                        <div class="mb-3">
+                            <div class="text-body-secondary text-uppercase fw-semibold mb-1" style="font-size: 0.7rem;">Sub-issues</div>
+                            <ul class="list-unstyled mb-0">
+                                <?php foreach ($relationships['sub_issues'] as $row) : ?>
+                                <li class="mb-1"><?= $renderRelLink($row, 'related_thread_id') ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($relationships['blocks'])) : ?>
+                        <div class="mb-3">
+                            <div class="text-body-secondary text-uppercase fw-semibold mb-1" style="font-size: 0.7rem;">Blocks</div>
+                            <ul class="list-unstyled mb-0">
+                                <?php foreach ($relationships['blocks'] as $row) : ?>
+                                <li class="mb-1 d-flex justify-content-between align-items-start gap-2">
+                                    <?= $renderRelLink($row, 'related_thread_id') ?>
+                                    <?php if (canModeratePageFeedback()) : ?>
+                                    <form method="post" class="m-0">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="remove_relationship">
+                                        <input type="hidden" name="relationship_id" value="<?= (int)$row['id'] ?>">
+                                        <button type="submit" class="btn btn-sm btn-link text-danger p-0 lh-1" aria-label="Remove blocking link">
+                                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                    <?php endif; ?>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($relationships['blocked_by'])) : ?>
+                        <div class="mb-3">
+                            <div class="text-body-secondary text-uppercase fw-semibold mb-1" style="font-size: 0.7rem;">Blocked by</div>
+                            <ul class="list-unstyled mb-0">
+                                <?php foreach ($relationships['blocked_by'] as $row) : ?>
+                                <li class="mb-1"><?= $renderRelLink($row, 'related_thread_id') ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                        <?php endif; ?>
+
+                        <?php if (!$hasAnyRel) : ?>
+                        <p class="text-body-secondary mb-0">No links yet.</p>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <?php if (canModeratePageFeedback()) : ?>
+                <details class="mb-3">
+                    <summary class="btn btn-sm btn-outline-secondary w-100">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add link
+                    </summary>
+                    <!-- Search input lives outside the form so Enter doesn't
+                         submit. Picker results render submit buttons that
+                         reference the form via the form="…" attribute, so a
+                         click submits with target_id from the button value. -->
+                    <div class="mt-2">
+                        <label for="relSearch" class="form-label small mb-1">Find a thread</label>
+                        <input id="relSearch" type="search" class="form-control form-control-sm"
+                               placeholder="Search by title, body, or #id…"
+                               autocomplete="off"
+                               role="combobox" aria-expanded="false" aria-controls="relPickerResults"
+                               hx-get="api.php?action=thread_picker&source_id=<?= (int)$thread['id'] ?>"
+                               hx-trigger="input changed delay:250ms, focus"
+                               hx-target="#relPickerResults"
+                               hx-include="this"
+                               name="q">
+                    </div>
+                    <form id="addRelForm" method="post" class="mt-2">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="add_relationship">
+                        <div class="mb-2">
+                            <label for="relType" class="form-label small mb-1">Link type</label>
+                            <select id="relType" name="type" class="form-select form-select-sm">
+                                <?php if (!$relationships['parent']) : ?>
+                                <option value="parent">Add as parent</option>
+                                <?php endif; ?>
+                                <option value="blocks">Mark as blocking</option>
+                            </select>
+                        </div>
+                        <div id="relPickerResults" class="border rounded mb-2" style="max-height: 18rem; overflow-y: auto;">
+                            <div class="list-group list-group-flush">
+                                <div class="list-group-item text-body-secondary small">
+                                    Type to search for a thread to link.
+                                </div>
+                            </div>
+                        </div>
+                        <details>
+                            <summary class="small text-body-secondary">Or enter a thread ID directly</summary>
+                            <div class="d-flex gap-2 align-items-end mt-2">
+                                <div class="flex-grow-1">
+                                    <input id="relTargetId" name="target_id_manual" type="number" min="1"
+                                           class="form-control form-control-sm" placeholder="e.g. 42">
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-primary">Link</button>
+                            </div>
+                        </details>
+                    </form>
+                </details>
+                <?php endif; ?>
+            </div>
+            </div><!-- /.row -->
         </div>
     </div>
 </div>

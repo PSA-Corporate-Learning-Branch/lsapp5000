@@ -674,6 +674,27 @@ CREATE INDEX IF NOT EXISTS idx_page_feedback_attachments_thread
 CREATE INDEX IF NOT EXISTS idx_page_feedback_attachments_sha
     ON page_feedback_attachments(sha256);
 
+CREATE TABLE IF NOT EXISTS page_feedback_relationships (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER NOT NULL,
+    target_id INTEGER NOT NULL,
+    type TEXT NOT NULL CHECK(type IN ('parent', 'blocks')),
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    github_synced INTEGER NOT NULL DEFAULT 0,
+    github_last_synced_at TEXT,
+    sync_error TEXT,
+    UNIQUE(source_id, target_id, type),
+    FOREIGN KEY (source_id) REFERENCES page_feedback_threads(id) ON DELETE CASCADE,
+    FOREIGN KEY (target_id) REFERENCES page_feedback_threads(id) ON DELETE CASCADE,
+    CHECK(source_id <> target_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_page_feedback_relationships_source
+    ON page_feedback_relationships(source_id, type);
+CREATE INDEX IF NOT EXISTS idx_page_feedback_relationships_target
+    ON page_feedback_relationships(target_id, type);
+
 -- Page feedback app_settings keys (configured at runtime, not pre-seeded):
 --   page_feedback_enabled               '1' to enable GitHub sync, '0' or unset to disable
 --   page_feedback_github_owner          GitHub org/user that owns the issue tracker repo
@@ -2160,6 +2181,26 @@ CREATE TRIGGER audit_page_feedback_attachments_del AFTER DELETE ON page_feedback
         json_object(
             'id', OLD.id, 'thread_id', OLD.thread_id, 'filename', OLD.filename,
             'sha256', OLD.sha256, 'created_by', OLD.created_by
+        ));
+END;
+
+-- page_feedback_relationships
+CREATE TRIGGER audit_page_feedback_relationships_ins AFTER INSERT ON page_feedback_relationships BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('page_feedback_relationships.inserted', 'page_feedback_relationships', CAST(NEW.id AS TEXT), 'insert',
+        audit_actor(), audit_ip(),
+        json_object(
+            'id', NEW.id, 'source_id', NEW.source_id, 'target_id', NEW.target_id,
+            'type', NEW.type, 'created_by', NEW.created_by
+        ));
+END;
+CREATE TRIGGER audit_page_feedback_relationships_del AFTER DELETE ON page_feedback_relationships BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('page_feedback_relationships.deleted', 'page_feedback_relationships', CAST(OLD.id AS TEXT), 'delete',
+        audit_actor(), audit_ip(),
+        json_object(
+            'id', OLD.id, 'source_id', OLD.source_id, 'target_id', OLD.target_id,
+            'type', OLD.type, 'created_by', OLD.created_by
         ));
 END;
 

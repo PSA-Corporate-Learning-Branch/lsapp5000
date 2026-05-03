@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/page_feedback_service.php';
 require_once __DIR__ . '/../includes/page_feedback_github_service.php';
 require_once __DIR__ . '/../includes/page_feedback_attachment_service.php';
+require_once __DIR__ . '/../includes/page_feedback_relationship_service.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -232,6 +233,146 @@ try {
         }
         deletePageFeedbackThread($db, $threadId);
         pageFeedbackJsonResponse(['ok' => true, 'deleted_thread_id' => $threadId]);
+    }
+
+    if ($action === 'thread_picker' && $method === 'GET') {
+        // htmx-driven typeahead for the relationships picker. Returns a
+        // small HTML fragment (not JSON) so hx-get can swap it directly
+        // into the dropdown panel. Excludes the source thread itself
+        // and any thread already related (so the user can't pick a
+        // duplicate).
+        header_remove('Content-Type');
+        header('Content-Type: text/html; charset=utf-8');
+        $sourceId = (int)($_GET['source_id'] ?? 0);
+        $query = trim((string)($_GET['q'] ?? ''));
+        $excluded = [$sourceId];
+        if ($sourceId > 0) {
+            require_once __DIR__ . '/../includes/page_feedback_relationship_service.php';
+            $rels = listPageFeedbackRelationships($db, $sourceId);
+            if ($rels['parent']) {
+                $excluded[] = (int)$rels['parent']['related_thread_id'];
+            }
+            foreach ($rels['sub_issues'] as $r) { $excluded[] = (int)$r['related_thread_id']; }
+            foreach ($rels['blocks'] as $r) { $excluded[] = (int)$r['related_thread_id']; }
+            foreach ($rels['blocked_by'] as $r) { $excluded[] = (int)$r['related_thread_id']; }
+        }
+        $excluded = array_values(array_unique($excluded));
+
+        $matches = [];
+        if (strlen($query) >= 1) {
+            $params = [':q' => '%' . $query . '%'];
+            $exclSql = '';
+            if ($excluded) {
+                $placeholders = [];
+                foreach ($excluded as $i => $eid) {
+                    $key = ':excl_' . $i;
+                    $placeholders[] = $key;
+                    $params[$key] = $eid;
+                }
+                $exclSql = ' AND id NOT IN (' . implode(',', $placeholders) . ')';
+            }
+            $stmt = $db->prepare("
+                SELECT id, note_title, note_body, original_text, status, priority, page_path
+                FROM page_feedback_threads
+                WHERE (note_title LIKE :q OR note_body LIKE :q OR CAST(id AS TEXT) = :q_id)
+                  $exclSql
+                ORDER BY updated_at DESC, id DESC
+                LIMIT 10
+            ");
+            // A bare numeric query also matches by id — handy for "I know
+            // it's #42" without forcing the user back to the old form.
+            if (ctype_digit($query)) {
+                $params[':q_id'] = $query;
+            } else {
+                $params[':q_id'] = '__no_match__';
+            }
+            $stmt->execute($params);
+            $matches = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        echo '<div class="page-feedback-picker-results list-group list-group-flush" role="listbox">';
+        if ($matches === []) {
+            echo '<div class="list-group-item text-body-secondary small">';
+            echo strlen($query) === 0
+                ? 'Type to search by title, body, or thread #'
+                : 'No matching threads.';
+            echo '</div>';
+        } else {
+            foreach ($matches as $m) {
+                $rid = (int)$m['id'];
+                $title = trim((string)$m['note_title']) !== ''
+                    ? $m['note_title']
+                    : (!empty($m['original_text']) ? 'Suggested edit' : (mb_strimwidth(trim((string)$m['note_body']), 0, 60, '…') ?: 'Untitled feedback'));
+                $statusBadge = match ((string)$m['status']) {
+                    'open' => 'bg-warning-subtle text-warning-emphasis',
+                    'in_progress' => 'bg-info-subtle text-info-emphasis',
+                    'in_review' => 'bg-primary-subtle text-primary-emphasis',
+                    'closed' => 'bg-success-subtle text-success-emphasis',
+                    default => 'bg-secondary-subtle text-secondary-emphasis',
+                };
+                // Submit button referencing the picker's form via form=…
+                // attribute. Click → form posts with target_id=N taking
+                // precedence over the manual input below the picker.
+                echo '<button type="submit" form="addRelForm" name="target_id" value="' . $rid . '" '
+                    . 'class="list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2" '
+                    . 'role="option">';
+                echo '<span class="text-truncate">';
+                echo '<span class="text-body-secondary me-1">#' . $rid . '</span>';
+                echo htmlspecialchars($title);
+                echo '<br><small class="text-body-secondary"><code>' . htmlspecialchars((string)$m['page_path']) . '</code></small>';
+                echo '</span>';
+                echo '<span class="badge ' . $statusBadge . ' flex-shrink-0">' . htmlspecialchars((string)$m['status']) . '</span>';
+                echo '</button>';
+            }
+        }
+        echo '</div>';
+        exit;
+    }
+
+    if ($action === 'relationships' && $method === 'GET') {
+        $threadId = (int)($_GET['thread_id'] ?? 0);
+        if ($threadId <= 0) {
+            pageFeedbackJsonError('thread_id is required.', 422);
+        }
+        $thread = getPageFeedbackThread($db, $threadId);
+        if ($thread === null) {
+            pageFeedbackJsonError('Feedback thread not found.', 404);
+        }
+        pageFeedbackJsonResponse([
+            'ok' => true,
+            'relationships' => listPageFeedbackRelationships($db, $threadId),
+        ]);
+    }
+
+    if ($action === 'add_relationship' && $method === 'POST') {
+        if (!canModeratePageFeedback()) {
+            pageFeedbackJsonError('Relationship management is admin-only.', 403);
+        }
+        pageFeedbackRequireCsrf($body);
+        $sourceId = (int)($body['thread_id'] ?? 0);
+        $targetId = (int)($body['target_id'] ?? 0);
+        $type = (string)($body['type'] ?? '');
+        if ($sourceId <= 0 || $targetId <= 0) {
+            pageFeedbackJsonError('thread_id and target_id are required.', 422);
+        }
+        $row = addPageFeedbackRelationship($db, $sourceId, $targetId, $type, $userId);
+        pageFeedbackJsonResponse(['ok' => true, 'relationship' => $row], 201);
+    }
+
+    if ($action === 'remove_relationship' && $method === 'POST') {
+        if (!canModeratePageFeedback()) {
+            pageFeedbackJsonError('Relationship management is admin-only.', 403);
+        }
+        pageFeedbackRequireCsrf($body);
+        $relationshipId = (int)($body['relationship_id'] ?? 0);
+        if ($relationshipId <= 0) {
+            pageFeedbackJsonError('relationship_id is required.', 422);
+        }
+        $removed = removePageFeedbackRelationship($db, $relationshipId);
+        if (!$removed) {
+            pageFeedbackJsonError('Relationship not found.', 404);
+        }
+        pageFeedbackJsonResponse(['ok' => true, 'removed_id' => $relationshipId]);
     }
 
     if ($action === 'repair_thread' && $method === 'POST') {
