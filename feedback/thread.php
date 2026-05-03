@@ -221,7 +221,9 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">GitHub</h2>
+            <?php $isLinked = (int)($thread['github_issue_number'] ?? 0) > 0; ?>
             <div class="p-2 bg-body-secondary rounded small mb-3">
+                <?php if ($isLinked) : ?>
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="text-body-secondary">Sync</span>
                     <span class="badge <?= $syncBadge ?>"><?= htmlspecialchars($syncStatus) ?></span>
@@ -244,7 +246,6 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="action" value="sync">
                         <button type="submit" class="btn btn-sm btn-outline-primary w-100">Push now</button>
                     </form>
-                    <?php if ((int)($thread['github_issue_number'] ?? 0) > 0) : ?>
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="pull">
@@ -255,13 +256,43 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="action" value="repair">
                         <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Repair link</button>
                     </form>
-                    <?php endif; ?>
                 </div>
                 <?php elseif (canModeratePageFeedback() && !$syncEnabled) : ?>
                 <p class="small text-body-secondary mb-0 mt-2">
                     GitHub sync is disabled. Enable it in <code>app_settings</code>
                     (<code>page_feedback_enabled</code>).
                 </p>
+                <?php endif; ?>
+
+                <?php else : // Not yet pushed to GitHub ?>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-body-secondary">Status</span>
+                    <span class="badge text-bg-secondary">Local only</span>
+                </div>
+                <p class="text-body-secondary mb-2">
+                    This feedback hasn't been published to GitHub. Pins stay local
+                    until an admin promotes them — only escalate when the issue
+                    needs developer attention.
+                </p>
+                <?php if (!empty($thread['sync_error'])) : ?>
+                <div class="alert alert-warning-subtle small py-2 mb-2">
+                    Last error: <?= htmlspecialchars((string)$thread['sync_error']) ?>
+                </div>
+                <?php endif; ?>
+                <?php if (canModeratePageFeedback() && $syncEnabled) : ?>
+                <form method="post" class="d-grid mt-2">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="sync">
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        <i class="bi bi-github me-1" aria-hidden="true"></i>Create GitHub issue
+                    </button>
+                </form>
+                <?php elseif (canModeratePageFeedback() && !$syncEnabled) : ?>
+                <p class="small text-body-secondary mb-0 mt-2">
+                    GitHub sync is disabled. Enable it in <code>app_settings</code>
+                    (<code>page_feedback_enabled</code>).
+                </p>
+                <?php endif; ?>
                 <?php endif; ?>
             </div>
 

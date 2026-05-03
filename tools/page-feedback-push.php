@@ -4,8 +4,13 @@ require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
 /**
- * Page Feedback Push — pushes pending/error threads and pending/error
- * comments to GitHub Issues.
+ * Page Feedback Push — refreshes already-linked threads and pushes
+ * pending/error comments to GitHub Issues.
+ *
+ * Initial issue creation is gated behind an admin clicking
+ * "Create GitHub Issue" on the thread view: the cron only operates on
+ * threads that already carry a github_issue_number. Otherwise every
+ * trivial pin would be auto-published as a GitHub issue.
  *
  * Usage:
  *   php tools/page-feedback-push.php
@@ -49,11 +54,16 @@ function runPageFeedbackPush(PDO $db, bool $dryRun = false, int $batchSize = 50)
         return ['processed' => 0, 'failed' => 0, 'thread_ids' => [], 'errors' => []];
     }
 
+    // Only refresh threads that have already been pushed to GitHub.
+    // Unlinked threads (no github_issue_number) are deliberately
+    // ignored — admins create the GitHub issue from the thread view.
     $stmt = $db->prepare("
         SELECT id
         FROM page_feedback_threads
         WHERE sync_status IN ('pending', 'error')
           AND status NOT IN ('archived')
+          AND github_issue_number IS NOT NULL
+          AND github_issue_number > 0
         ORDER BY updated_at ASC, id ASC
         LIMIT :batch
     ");

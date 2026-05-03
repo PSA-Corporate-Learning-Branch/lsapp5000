@@ -432,14 +432,46 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertEmpty($this->capturedRequests);
     }
 
-    public function testRunPageFeedbackPushRecordsSyncRun(): void
+    public function testRunPageFeedbackPushSkipsUnlinkedThreads(): void
     {
+        // The cron only refreshes already-linked threads. Brand-new pins
+        // wait for an admin to click "Create GitHub Issue" on the thread
+        // view — without that gate, every trivial pin would spam GH.
         require_once __DIR__ . '/../../tools/page-feedback-push.php';
 
         $thread = $this->makeThread();
 
+        $result = runPageFeedbackPush($this->db);
+
+        $this->assertSame(0, $result['processed']);
+        $this->assertSame(0, $result['failed']);
+        $this->assertNotContains((int)$thread['id'], $result['thread_ids']);
+        $this->assertEmpty($this->capturedRequests, 'No GitHub HTTP calls should fire for unlinked threads.');
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('pending', $reloaded['sync_status']);
+        $this->assertNull($reloaded['github_issue_number']);
+    }
+
+    public function testRunPageFeedbackPushRecordsSyncRun(): void
+    {
+        require_once __DIR__ . '/../../tools/page-feedback-push.php';
+
+        // Seed a linked thread that needs a refresh (e.g. status changed
+        // locally and the previous push failed). The cron should patch it.
+        $thread = $this->makeThread();
+        $this->db->prepare("
+            UPDATE page_feedback_threads
+            SET github_owner = 'PSA-Corporate-Learning-Branch',
+                github_repo = 'lsapp-feedback',
+                github_issue_number = 222,
+                github_issue_url = 'https://github.com/PSA-Corporate-Learning-Branch/lsapp-feedback/issues/222',
+                sync_status = 'pending'
+            WHERE id = :id
+        ")->execute([':id' => (int)$thread['id']]);
+
         $this->installHook([
-            ['status' => 201, 'body' => [
+            ['status' => 200, 'body' => [
                 'number' => 222,
                 'html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/lsapp-feedback/issues/222',
                 'state' => 'open',
@@ -463,7 +495,18 @@ class PageFeedbackGitHubSyncTest extends TestCase
     {
         require_once __DIR__ . '/../../tools/page-feedback-push.php';
 
-        $this->makeThread();
+        // Linked thread whose patch fails on GitHub (e.g. label conflict).
+        // The unlinked-thread path no longer runs in the cron.
+        $thread = $this->makeThread();
+        $this->db->prepare("
+            UPDATE page_feedback_threads
+            SET github_owner = 'PSA-Corporate-Learning-Branch',
+                github_repo = 'lsapp-feedback',
+                github_issue_number = 222,
+                github_issue_url = 'https://github.com/PSA-Corporate-Learning-Branch/lsapp-feedback/issues/222',
+                sync_status = 'error'
+            WHERE id = :id
+        ")->execute([':id' => (int)$thread['id']]);
 
         $this->installHook([
             ['status' => 422, 'body' => ['message' => 'Validation Failed']],
