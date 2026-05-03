@@ -80,13 +80,10 @@ include __DIR__ . '/../includes/header.php';
                         <a class="nav-link active" href="<?= $base ?>/settings/demographic-api.php">Demographic API</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="<?= $base ?>/settings/ches-email.php">CHES Email</a>
+                        <a class="nav-link" href="<?= $base ?>/settings/email-notifications.php">Email Notifications</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/github.php">GitHub</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="<?= $base ?>/settings/digest.php">Daily Digest</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>

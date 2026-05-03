@@ -208,7 +208,6 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/course_team_roles_admin.php">Course Team Roles</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/sync/">Synchronize</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/open-access-code-manager.php">Open Access Code Manager</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/emails/">Email Templates</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/audit/">Audit Log</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/content-inventory/">Content Inventory</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/queries/">Saved Queries</a></li>

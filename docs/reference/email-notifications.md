@@ -35,10 +35,8 @@ For each template:
 | `includes/ches_client.php` | CHES API client — OAuth2 token management, `sendEmail()`, `getCHESClient()` factory |
 | `includes/email_service.php` | Template rendering, recipient resolution, event triggering, logging |
 | `includes/digest_service.php` | Daily digest routing — `findActivePersonByEmail()`, `resolveDeliveryMode()`, `stageDigestItem()`, `processDailyDigests()` |
-| `emails/index.php` | Admin UI — template list grouped by event, with digest-eligible badges |
-| `emails/template_edit.php` | Admin UI — edit template subject, body, recipients, and the "Allow in daily digest" flag |
-| `emails/log.php` | Admin UI — filterable log of all send attempts |
-| `settings/digest.php` | Admin UI — app-wide digest send time, stats, and manual Run Now |
+| `settings/email-notifications.php` | Admin UI hub — tabbed settings panel for CHES credentials, test redirect, daily digest, templates list, and email log |
+| `settings/email-template-edit.php` | Admin UI — edit template subject, body, recipients, and the "Allow in daily digest" flag |
 | `tools/process_daily_notification_digests.php` | Scheduler-driven processor that bundles staged digest items into one email_queue row per person when the clock matches the configured send time |
 | `tools/migrate_email_tables.php` | Migration — creates tables and seeds partner templates |
 | `tools/migrate_onboarding_email_templates.php` | Migration — seeds onboarding templates |
@@ -227,23 +225,27 @@ Any other template can be added to or removed from the digest path by toggling *
 
 ## Admin UI
 
-Accessible from **Admin > Email Templates** in the navigation bar (super users only).
+Accessible from **Admin > Settings > Email Notifications** (super users only). Single page at `/settings/email-notifications.php` with five tabs:
 
-### Template List (`/emails/`)
+### CHES Email tab (`?tab=ches`)
 
-Sidebar lists all templates grouped by event trigger. Templates that are `allow_daily_digest = 1` get a `digest` badge in the sidebar. Selecting a template shows its details: slug, event, recipient type, function group, active status, digest-eligible status, send count, and last sent date. The main area includes a rendered preview of the HTML body.
+OAuth2 client credentials (Client ID, encrypted Client Secret, Token Endpoint, optional API Base URL) plus a Test Connection button. Stored in `app_settings`.
 
-### Template Editor (`/emails/template_edit.php`)
+### Test Redirect tab (`?tab=redirect`)
 
-Edit any template's name, subject, HTML body, plain text body, recipient type, function group, from address, active status, and **Allow in daily digest** flag. A reference panel on the right lists the available `{{placeholder}}` tokens for each event trigger.
+Diverts all outbound emails to a comma-separated list of addresses, useful in staging or while testing template changes. Stored in `app_settings.email_redirect`. Read by `getEmailRedirectList()` in `includes/email_service.php`.
 
-### Email Log (`/emails/log.php`)
+### Daily Digest tab (`?tab=digest`)
+
+Configures the app-wide digest send time and includes a **Run Digest Processor Now** button for testing. Shows live counts of opted-in recipients, digest-eligible templates, and pending items.
+
+### Email Templates tab (`?tab=templates`)
+
+Per-event tables of templates with name, recipient resolution, send count, last-sent timestamp, active/digest badges, and an Edit button that links to `/settings/email-template-edit.php?slug=…`. The editor lets you change name, subject, HTML body, plain text body, recipient type, function group, from address, active status, and **Allow in daily digest** flag. A reference panel lists available `{{placeholder}}` tokens for each event trigger.
+
+### Email Log tab (`?tab=log`)
 
 Filterable table of all send attempts. Filter by event trigger, status (including `deferred` for digest-staged items), and date range. Each row is expandable via `<details>` to show the CHES transaction ID, error messages, rendered body preview, and the full context JSON. Paginated at 50 per page.
-
-### Daily Digest Settings (`/settings/digest.php`, super only)
-
-Configures the app-wide digest send time and includes a **Run Digest Processor Now** button for testing. Shows live counts of opted-in recipients, digest-eligible templates, and pending items. See [Application Settings](../guides/admin/settings.md) for operational detail.
 
 ## Integration Points
 
@@ -321,7 +323,7 @@ Mixed recipient sets on a single event split correctly: the digest-opted staff g
 
 ### Processor behaviour
 
-`tools/process_daily_notification_digests.php` is wired into the scheduler registry as `daily_notification_digest` and runs every minute (`* * * * *`). It silently exits unless the current `H:i` matches `app_settings.digest_send_time` (default `16:30`). Pass `--force` to bypass the gate (this is what the **Run Digest Processor Now** button in `/settings/digest.php` does).
+`tools/process_daily_notification_digests.php` is wired into the scheduler registry as `daily_notification_digest` and runs every minute (`* * * * *`). It silently exits unless the current `H:i` matches `app_settings.digest_send_time` (default `16:30`). Pass `--force` to bypass the gate (this is what the **Run Digest Processor Now** button on the Daily Digest tab of `/settings/email-notifications.php` does).
 
 When it runs it:
 

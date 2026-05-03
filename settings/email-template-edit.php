@@ -11,8 +11,10 @@ $message = '';
 $messageType = '';
 repairDefaultEmailTemplates();
 
+$templatesUrl = $base . '/settings/email-notifications.php?tab=templates';
+
 if (!$slug) {
-    header("Location: $base/emails/");
+    header("Location: $templatesUrl");
     exit;
 }
 
@@ -70,7 +72,7 @@ $stmt->execute([$slug]);
 $template = $stmt->fetch();
 
 if (!$template) {
-    header("Location: $base/emails/");
+    header("Location: $templatesUrl");
     exit;
 }
 
@@ -84,7 +86,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="container py-4">
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= $base ?>/emails/">Email Templates</a></li>
+            <li class="breadcrumb-item"><a href="<?= $templatesUrl ?>">Email Templates</a></li>
             <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($template['name']) ?></li>
         </ol>
     </nav>
@@ -216,7 +218,7 @@ include __DIR__ . '/../includes/header.php';
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-primary">Save Changes</button>
-                    <a href="<?= $base ?>/emails/?slug=<?= htmlspecialchars(urlencode($slug)) ?>" class="btn btn-outline-secondary">Cancel</a>
+                    <a href="<?= $templatesUrl ?>" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>

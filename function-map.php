@@ -378,7 +378,7 @@ include 'includes/header.php';
                                 <div class="d-flex flex-wrap gap-2 align-items-center">
                                     <span class="text-body-secondary small">Email notifications:</span>
                                     <?php foreach ($linkedTemplates as $tpl) : ?>
-                                        <a href="<?= $base ?>/emails/?template=<?= $tpl['id'] ?>" class="badge bg-info-subtle text-info-emphasis text-decoration-none">
+                                        <a href="<?= $base ?>/settings/email-template-edit.php?slug=<?= urlencode($tpl['slug']) ?>" class="badge bg-info-subtle text-info-emphasis text-decoration-none">
                                             <?= htmlspecialchars($tpl['name']) ?>
                                         </a>
                                     <?php endforeach; ?>

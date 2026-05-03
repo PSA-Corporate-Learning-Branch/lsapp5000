@@ -193,10 +193,10 @@ People assigned to teams via `people.Role` → `teams.id`. The `teams.level3_bra
 
 Templated emails sent via CHES (Common Hosted Email Service). Key functions: `triggerEmailEvent()` for inline sends, `queueEmail()` for async delivery with retry.
 
-- **Templates**: 31 seeded in `schema.sql`, editable via `/emails/`. Events: `partner.requested`, `partner.approved`, `partner.course_submitted`, `partner.course_approved`, `partner.contact_requested`, `partner.contact_approved`, `account.*`, `course.requested.*`, `course.change.*`, `scheduling.*`, `leave.weekly_digest`, `notifications.daily_digest`
+- **Templates**: 31 seeded in `schema.sql`, editable via `/settings/email-notifications.php?tab=templates`. Events: `partner.requested`, `partner.approved`, `partner.course_submitted`, `partner.course_approved`, `partner.contact_requested`, `partner.contact_approved`, `account.*`, `course.requested.*`, `course.change.*`, `scheduling.*`, `leave.weekly_digest`, `notifications.daily_digest`
 - **Queue**: `tools/process_email_queue.php` processes pending emails, retries up to 3 times, respects CHES rate limits (30/min)
 - **Daily digest**: Opted-in recipients (`people.email_notification_mode = 'daily_digest'`) receive one bundled email per day. `triggerEmailEvent()` stages eligible items into `notification_digest_items` instead of `email_queue`; `tools/process_daily_notification_digests.php` (registered in the scheduler, runs every minute) bundles each person's pending items into one `email_queue` row when the clock matches `app_settings.digest_send_time` (default `16:30`). Template opt-in via `email_templates.allow_daily_digest`.
-- **Config**: CHES credentials encrypted in `app_settings`, configured via `settings/ches-email.php`. Digest send time and manual "Run Now" at `settings/digest.php`.
+- **Config**: One settings hub at `/settings/email-notifications.php` (super only) with tabs for CHES credentials, test redirect, daily digest, templates, and the email log.
 
 ## Unified Task Scheduler
 
