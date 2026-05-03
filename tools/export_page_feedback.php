@@ -33,7 +33,17 @@ $payload = [
 ];
 
 $outFile = __DIR__ . '/../import-data/page_feedback_seed.json';
-file_put_contents($outFile, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+$outDir = dirname($outFile);
+if (!is_dir($outDir) && !mkdir($outDir, 0775, true) && !is_dir($outDir)) {
+    fwrite(STDERR, "Failed to create output directory: $outDir\n");
+    exit(1);
+}
+
+$bytes = file_put_contents($outFile, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+if ($bytes === false) {
+    fwrite(STDERR, "Failed to write $outFile\n");
+    exit(1);
+}
 
 printf(
     "Exported %d threads, %d comments, %d attachments to %s\n",
