@@ -277,6 +277,18 @@ try {
 
     echo "Connected to database: $dbFile\n\n";
 
+    // Snapshot and drop audit triggers for the duration of the import.
+    // Otherwise every DELETE FROM <table> + bulk re-INSERT below floods
+    // audit_log with thousands of "cli"-actor entries that aren't real
+    // audit events. Triggers are recreated from the snapshot at the end.
+    $auditTriggers = $db->query(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'audit\\_%' ESCAPE '\\'"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($auditTriggers as $trigger) {
+        $db->exec("DROP TRIGGER IF EXISTS " . $trigger['name']);
+    }
+    echo "Dropped " . count($auditTriggers) . " audit triggers for import.\n\n";
+
     // Import JSON files first (partners and platforms)
     echo "=== Importing JSON files ===\n\n";
 
@@ -946,6 +958,17 @@ try {
     echo "Total courses: $totalCount\n";
     echo "Active courses: $activeCount\n";
     echo "Learning Hub courses: $hubCount\n";
+
+    // Recreate audit triggers from the snapshot taken at the start.
+    echo "\nRecreating audit triggers...\n";
+    $recreated = 0;
+    foreach ($auditTriggers as $trigger) {
+        if (!empty($trigger['sql'])) {
+            $db->exec($trigger['sql']);
+            $recreated++;
+        }
+    }
+    echo "✓ Recreated $recreated audit triggers\n";
 
     // Rebuild FTS index
     echo "\nRebuilding full-text search index...\n";
