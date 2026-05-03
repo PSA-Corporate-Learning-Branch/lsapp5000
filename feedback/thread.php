@@ -605,22 +605,34 @@ include __DIR__ . '/../includes/header.php';
                     }
                     return mb_strimwidth(trim((string)($row['related_note_body'] ?? '')), 0, 60, '…') ?: 'Untitled feedback';
                 };
-                $renderRelLink = function (array $row, string $idKey) use ($relTitle): string {
+                $thisThreadLinked = (int)($thread['github_issue_number'] ?? 0) > 0
+                    && !empty($thread['github_issue_node_id']);
+                $renderRelLink = function (array $row, string $idKey) use ($relTitle, $thisThreadLinked): string {
                     $rid = (int)($row[$idKey] ?? 0);
                     $href = htmlspecialchars('thread.php?id=' . $rid);
                     $out = '<a href="' . $href . '" class="text-decoration-none">#' . $rid . ' '
                         . htmlspecialchars($relTitle($row)) . '</a>';
-                    // Surface GraphQL sync state inline so admins can see at
-                    // a glance which links are mirrored to GitHub. Cron will
-                    // retry rows with sync_error; the badge serves both as
-                    // a status indicator and as breadcrumb that retry will
-                    // happen automatically.
+                    // Surface sync state inline so admins can see at a
+                    // glance which links are mirrored to GitHub.
+                    //   • sync_error → cron-retried; badge shows the message
+                    //   • synced     → mirrored to GitHub
+                    //   • not yet linked → "local only", with a hint about
+                    //     which side needs to be pushed first
+                    $relatedLinked = (int)($row['related_github_issue_number'] ?? 0) > 0;
                     if (!empty($row['sync_error'])) {
                         $out .= ' <span class="badge text-bg-warning ms-1" title="' . htmlspecialchars((string)$row['sync_error']) . '">'
                             . '<i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>sync failed</span>';
                     } elseif ((int)($row['github_synced'] ?? 0) === 1) {
                         $out .= ' <span class="badge text-bg-success-subtle text-success-emphasis ms-1" title="Mirrored to GitHub">'
                             . '<i class="bi bi-github" aria-hidden="true"></i></span>';
+                    } elseif (!$thisThreadLinked || !$relatedLinked) {
+                        $missing = !$thisThreadLinked && !$relatedLinked
+                            ? 'Both threads need to be pushed to GitHub first.'
+                            : (!$thisThreadLinked
+                                ? 'This thread isn\'t on GitHub yet — push it from the sidebar.'
+                                : 'Linked thread #' . $rid . ' isn\'t on GitHub yet.');
+                        $out .= ' <span class="badge text-bg-secondary ms-1" title="' . htmlspecialchars($missing) . '">'
+                            . '<i class="bi bi-cloud-slash me-1" aria-hidden="true"></i>local only</span>';
                     }
                     return $out;
                 };
