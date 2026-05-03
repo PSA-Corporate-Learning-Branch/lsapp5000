@@ -84,10 +84,13 @@ muscle memory now.
 
 ### 16:15 — final data export from legacy
 
-- [ ] On the legacy server: run the CSV/JSON export that produces the
-      contents of `legacy-data/`. Capture the timestamp.
-- [ ] Tarball `legacy-data/` and the legacy SQLite DB. Copy to a safe
-      location AND to your local machine.
+- [ ] On the legacy server, run:
+      `php export-for-lsapp5000.php /tmp/legacy-cutover --tar`
+      That writes the export directory and a `.tar.gz` next to it
+      containing all the CSV/JSON files lsapp5000 expects, plus the
+      `reviews/` and `course-change-requests/` subdirectories.
+- [ ] Capture the timestamp printed by the script.
+- [ ] Copy the tarball to a safe location AND to your local machine.
 
 ### 17:00 — local migration
 
@@ -220,10 +223,12 @@ the dress rehearsal.
 
 ## Open questions to resolve before cutover day
 
-- [ ] How are CSV/JSON dumps produced from legacy? Document the exact
-      command.
 - [ ] What's the `app_settings` migration story? Either re-enter via UI
       post-cutover, or copy that table specifically from the production
       backup.
 - [ ] Is the `LSAPP_ENCRYPTION_KEY` env var stable across the cutover?
       If it changes, all encrypted `app_settings` are unreadable.
+- [ ] Confirm which `course-change/requests/` directory path the
+      production legacy server actually uses (singular or plural) — the
+      export script tries both, but document the canonical location once
+      verified.
