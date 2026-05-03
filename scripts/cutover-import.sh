@@ -97,15 +97,14 @@ echo "=== Running CSV/JSON import ==="
 php tools/import_csv_data.php
 echo
 
-# verify-import.php — advisory only.
-#
-# verify-import has long-standing field-check noise (some tables report 0
-# rows verified due to issues in the comparator itself, not the data) so
-# gating on its exit code blocks every cutover. Run it for visibility,
-# but treat the output as informational. cutover-reconcile is the actual
-# gate. Re-enable gating once verify-import is debugged.
-echo "=== verify-import.php (advisory) ==="
-php tools/verify-import.php || echo "(verify-import returned non-zero; see notes in cutover-import.sh)"
+# verify-import.php — hard gate. Exits 0 on PASS or WARN (expected drift),
+# non-zero on any FAIL.
+echo "=== verify-import.php ==="
+if ! php tools/verify-import.php; then
+    echo
+    echo "X verify-import.php returned non-zero. Stopping." >&2
+    exit 2
+fi
 echo
 
 # Cutover-reconcile gate — this is the real gate.

@@ -21,12 +21,15 @@ function getImportMappings(): array
 {
     return [
         [
-            'source'       => 'people.csv',
-            'type'         => 'csv',
-            'table'        => 'people',
-            'pk'           => ['IDIR'],
-            'aliases'      => [],
-            'numericCols'  => [],
+            'source'         => 'people.csv',
+            'type'           => 'csv',
+            'table'          => 'people',
+            'pk'             => ['IDIR'],
+            'aliases'        => [],
+            'numericCols'    => [],
+            // people.audit overwrites these with PSA demographic API values
+            // mid-window. They differ from the legacy CSV by design.
+            'driftColumns'   => ['Name', 'Email', 'Title', 'Phone', 'Director'],
         ],
         [
             'source'       => 'venues.csv',
@@ -37,21 +40,26 @@ function getImportMappings(): array
             'numericCols'  => ['VenueID', 'Votes'],
         ],
         [
-            'source'       => 'courses.csv',
-            'type'         => 'csv',
-            'table'        => 'courses',
-            'pk'           => ['CourseID'],
-            'aliases'      => [],
-            'numericCols'  => ['MinEnroll', 'MaxEnroll', 'LearningHubPartner'],
+            'source'         => 'courses.csv',
+            'type'           => 'csv',
+            'table'          => 'courses',
+            'pk'             => ['CourseID'],
+            'aliases'        => [],
+            'numericCols'    => ['MinEnroll', 'MaxEnroll', 'LearningHubPartner'],
+            // ELM SYNCBOT and in-app edits update these post-import.
+            'driftColumns'   => ['Modified', 'modifiedby', 'ELMCourseID', 'Levels',
+                                 'HUBInclude', 'HubIncludeSync', 'Keywords'],
         ],
         [
-            'source'       => 'classes.csv',
-            'type'         => 'csv',
-            'table'        => 'classes',
-            'pk'           => ['ClassID'],
-            'aliases'      => [],
-            'numericCols'  => ['MinEnroll', 'MaxEnroll', 'Enrolled', 'ReservedSeats',
-                               'PendingApproval', 'Waitlisted', 'Dropped', 'Boxes', 'Weight'],
+            'source'         => 'classes.csv',
+            'type'           => 'csv',
+            'table'          => 'classes',
+            'pk'             => ['ClassID'],
+            'aliases'        => [],
+            'numericCols'    => ['MinEnroll', 'MaxEnroll', 'Enrolled', 'ReservedSeats',
+                                 'PendingApproval', 'Waitlisted', 'Dropped', 'Boxes', 'Weight'],
+            // In-app edits during the testing window touch these.
+            'driftColumns'   => ['Modified', 'ModifiedBy'],
         ],
         [
             'source'       => 'changes-class.csv',
@@ -187,6 +195,145 @@ function getTableColumns(PDO $db, string $tableName): array
 }
 
 /**
+ * Get column-name => type-string map for a table.
+ *
+ * @param PDO $db
+ * @param string $tableName
+ * @return array<string,string>
+ */
+function getTableColumnTypes(PDO $db, string $tableName): array
+{
+    if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $tableName)) {
+        throw new InvalidArgumentException('Invalid table name.');
+    }
+
+    $result = $db->query('PRAGMA table_info("' . $tableName . '")');
+    $types = [];
+    while ($row = $result->fetch(PDO::FETCH_ASSOC)) {
+        $types[$row['name']] = $row['type'];
+    }
+    return $types;
+}
+
+/**
+ * Datetime columns the import script reformats via normalizeDatetime().
+ * Must stay in sync with import_csv_data.php (search "datetime columns").
+ */
+function getDatetimeColumns(): array
+{
+    return [
+        'Requested', 'Modified', 'DateRequested', 'CompletedDate', 'Date',
+        'EffectiveDate', 'HubExpirationDate', 'StartDate', 'EndDate',
+        'ShipDate', 'WebinarDate', 'VenueNotified', 'AttendanceReturned',
+        'EvaluationsReturned',
+    ];
+}
+
+/**
+ * Mirror of cleanString() in tools/import_csv_data.php.
+ * Must stay in sync with that function — every text value the import
+ * inserts has been through this.
+ */
+function importerCleanString(?string $str): ?string
+{
+    if ($str === null || $str === '') {
+        return $str;
+    }
+
+    $str = str_replace("\xEF\xBB\xBF", '', $str);
+
+    $replacements = [
+        "\xe2\x80\x98" => "'",
+        "\xe2\x80\x99" => "'",
+        "\xe2\x80\x9c" => '"',
+        "\xe2\x80\x9d" => '"',
+        "\xe2\x80\x93" => '-',
+        "\xe2\x80\x94" => '--',
+        "\xe2\x80\xa6" => '...',
+        "\xe2\x80\xa2" => '*',
+        "\xc2\xa0" => ' ',
+        "\r\n" => "\n",
+        "\r" => "\n",
+    ];
+    $str = str_replace(array_keys($replacements), array_values($replacements), $str);
+
+    $str = html_entity_decode($str, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $str = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $str);
+
+    return trim($str);
+}
+
+/**
+ * Mirror of normalizeDatetime() in tools/import_csv_data.php.
+ * Must stay in sync with that function.
+ */
+function importerNormalizeDatetime(?string $dateStr): ?string
+{
+    if ($dateStr === null || $dateStr === '') {
+        return null;
+    }
+
+    $dateStr = trim($dateStr);
+
+    if (preg_match('/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$/', $dateStr)) {
+        return $dateStr;
+    }
+
+    if (preg_match('/^\d{14}$/', $dateStr)) {
+        $year = substr($dateStr, 0, 4);
+        $month = substr($dateStr, 4, 2);
+        $day = substr($dateStr, 6, 2);
+        $hour = substr($dateStr, 8, 2);
+        $minute = substr($dateStr, 10, 2);
+        $second = substr($dateStr, 12, 2);
+        if (checkdate((int)$month, (int)$day, (int)$year)) {
+            return "$year-$month-{$day}T$hour:$minute:$second";
+        }
+    }
+
+    if (preg_match('/^\d{4}-\d{2}-\d{2}-\d{2}:\d{2}$/', $dateStr)) {
+        $parts = explode('-', $dateStr);
+        if (count($parts) === 4) {
+            [$year, $month, $day, $timePart] = $parts;
+            if (checkdate((int)$month, (int)$day, (int)$year)) {
+                return "$year-$month-{$day}T$timePart:00";
+            }
+        }
+    }
+
+    if (preg_match('/^(\d{4})-?(\d{2})-?(\d{2})(\d{2}):?(\d{2}):?(\d{2})$/', $dateStr, $m)) {
+        if (checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+            return "{$m[1]}-{$m[2]}-{$m[3]}T{$m[4]}:{$m[5]}:{$m[6]}";
+        }
+    }
+
+    if (preg_match('/^\d{8}$/', $dateStr)) {
+        $year = substr($dateStr, 0, 4);
+        $month = substr($dateStr, 4, 2);
+        $day = substr($dateStr, 6, 2);
+        if (checkdate((int)$month, (int)$day, (int)$year)) {
+            return "$year-$month-$day";
+        }
+    }
+
+    $dateFormats = [
+        'Y-m-d H:i:s', 'Y/m/d H:i:s', 'Y/m/d',
+        'm/d/Y H:i:s', 'm/d/Y', 'd/m/Y H:i:s', 'd/m/Y',
+        'Y-m-d H:i', 'Y/m/d H:i', 'm/d/Y H:i', 'd/m/Y H:i',
+    ];
+    foreach ($dateFormats as $format) {
+        $date = DateTime::createFromFormat($format, $dateStr);
+        if ($date !== false) {
+            return strpos($format, 'H:i') !== false
+                ? $date->format('Y-m-d\TH:i:s')
+                : $date->format('Y-m-d');
+        }
+    }
+
+    return $dateStr;
+}
+
+/**
  * Build the CSV-header-index => DB-column-name mapping,
  * replicating the import script's alias + case-insensitive logic.
  *
@@ -227,30 +374,53 @@ function buildColumnMap(array $csvHeaders, array $tableColumns, array $aliases):
 /**
  * Apply the same value transformations the import script uses.
  *
+ * Mirrors three things the import does that the verifier previously
+ * skipped: cleanString() text normalization, normalizeDatetime() for
+ * datetime columns, and INTEGER non-numeric -> NULL coercion.
+ *
  * @param string      $dbColumn  The target DB column name
  * @param string|null $value     Raw CSV value
+ * @param string      $dbType    The DB column type (from PRAGMA table_info)
  * @return string|null  Transformed value
  */
-function transformImportValue(string $dbColumn, ?string $value): ?string
+function transformImportValue(string $dbColumn, ?string $value, string $dbType = ''): ?string
 {
-    $emptyToNull = getEmptyToNullColumns();
-
-    // Trim value (import uses trim implicitly via fgetcsv + bind)
-    if ($value !== null) {
-        $value = trim($value);
-    }
-
-    // Empty string -> NULL for numeric columns
-    if ($value === '' && in_array($dbColumn, $emptyToNull, true)) {
+    if ($value === null) {
         return null;
     }
 
-    // LearningHubPartner: non-numeric -> NULL, numeric -> intval as string
-    if ($dbColumn === 'LearningHubPartner' && $value !== null && $value !== '') {
-        if (is_numeric($value)) {
-            return (string)intval($value);
+    // Step 1: text cleanup (same as cleanString in import script)
+    $value = importerCleanString($value);
+
+    // Step 2: empty/null handling. The import treats empty string as NULL
+    // for ALL columns at insert time (line 550 in import_csv_data.php).
+    if ($value === '' || $value === null) {
+        return null;
+    }
+
+    $isInteger = stripos($dbType, 'INTEGER') !== false;
+    $isReal = stripos($dbType, 'REAL') !== false;
+
+    // Step 3: integer-typed columns
+    if ($isInteger) {
+        if ($dbColumn === 'LearningHubPartner') {
+            return is_numeric($value) ? (string)intval($value) : null;
         }
-        return null;
+        // CourseID/ClassID can hold non-numeric text (timestamp-style ids)
+        if (in_array($dbColumn, ['CourseID', 'ClassID'], true)) {
+            return $value;
+        }
+        return is_numeric($value) ? (string)intval($value) : null;
+    }
+
+    // Step 4: real-typed columns
+    if ($isReal) {
+        return is_numeric($value) ? (string)(float)$value : null;
+    }
+
+    // Step 5: datetime columns get reformatted to ISO 8601
+    if (in_array($dbColumn, getDatetimeColumns(), true)) {
+        return importerNormalizeDatetime($value);
     }
 
     return $value;
@@ -371,7 +541,8 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
         $result['sourceRows'] = count($rows);
 
         // 3. Get table columns and build column map
-        $tableColumns = getTableColumns($db, $table);
+        $columnTypes = getTableColumnTypes($db, $table);
+        $tableColumns = array_keys($columnTypes);
         $colMap = buildColumnMap($headers, $tableColumns, $mapping['aliases']);
         $columnMap = $colMap['mapped'];
         $unmapped = $colMap['unmapped'];
@@ -394,6 +565,7 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
         // 6. Field-by-field comparison
         // Build reverse lookup for column map
         $colToIndex = array_flip($columnMap);
+        $driftColumns = $mapping['driftColumns'] ?? [];
 
         // Find PK CSV indexes
         $pkIndexes = [];
@@ -408,30 +580,48 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
         $mismatchCount = 0;
 
         foreach ($uniqueRows as $row) {
-            // Build PK where clause
+            // Build PK where clause. Empty CSV values become NULL during
+            // import; lookup must use IS NULL, not '= NULL'.
+            // Track non-numeric values on INTEGER PKs so a "PK not found"
+            // result can be tagged as expected (SQLite auto-assigns rowid).
             $whereParts = [];
             $whereParams = [];
+            $pkDisplayParts = [];
+            $hasCoercedIntegerPk = false;
             foreach ($pkColumns as $pkCol) {
                 if (!isset($pkIndexes[$pkCol])) {
                     continue;
                 }
-                $csvVal = isset($row[$pkIndexes[$pkCol]]) ? trim($row[$pkIndexes[$pkCol]]) : '';
+                $rawPk = isset($row[$pkIndexes[$pkCol]]) ? trim($row[$pkIndexes[$pkCol]]) : '';
+                $pkType = $columnTypes[$pkCol] ?? '';
 
                 // Normalize role names for courses_people (migration renames these)
                 if ($table === 'courses_people' && $pkCol === 'Role') {
-                    $csvVal = match (strtolower($csvVal)) {
+                    $rawPk = match (strtolower($rawPk)) {
                         'dev' => 'Developer',
                         'steward' => 'Course Steward',
                         'sme' => 'Subject Matter Expert',
                         'facilitator' => 'Facilitator',
                         'instructor' => 'Instructor',
                         'program lead' => 'Program Lead',
-                        default => $csvVal,
+                        default => $rawPk,
                     };
                 }
 
-                $whereParts[] = "$pkCol = :pk_$pkCol";
-                $whereParams[":pk_$pkCol"] = $csvVal;
+                $isInteger = stripos($pkType, 'INTEGER') !== false;
+                if ($isInteger && $rawPk !== '' && !is_numeric($rawPk)
+                    && !in_array($pkCol, ['CourseID', 'ClassID'], true)) {
+                    $hasCoercedIntegerPk = true;
+                }
+
+                if ($rawPk === '') {
+                    $whereParts[] = "$pkCol IS NULL";
+                    $pkDisplayParts[] = "$pkCol=NULL";
+                } else {
+                    $whereParts[] = "$pkCol = :pk_$pkCol";
+                    $whereParams[":pk_$pkCol"] = $rawPk;
+                    $pkDisplayParts[] = "$pkCol=$rawPk";
+                }
             }
 
             if (empty($whereParts)) {
@@ -444,18 +634,22 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
             $dbRow = $stmt->fetch(PDO::FETCH_ASSOC);
 
             $result['fieldChecks']++;
+            $pkDisplay = implode(', ', $pkDisplayParts);
 
             if (!$dbRow) {
-                $pkDisplay = [];
-                foreach ($pkColumns as $pkCol) {
-                    $pkDisplay[] = $pkCol . '=' . ($whereParams[":pk_$pkCol"] ?? '?');
+                $note = 'PK not found in database';
+                $expected = false;
+                if ($hasCoercedIntegerPk) {
+                    $note = 'expected: non-numeric value on INTEGER PK -> SQLite auto-assigned rowid';
+                    $expected = true;
                 }
                 $result['mismatches'][] = [
-                    'pk'     => implode(', ', $pkDisplay),
-                    'column' => '(row)',
-                    'csv'    => '(exists)',
-                    'db'     => '(missing)',
-                    'note'   => 'PK not found in database',
+                    'pk'       => $pkDisplay,
+                    'column'   => '(row)',
+                    'csv'      => '(exists)',
+                    'db'       => '(missing)',
+                    'note'     => $note,
+                    'expected' => $expected,
                 ];
                 $mismatchCount++;
                 continue;
@@ -465,7 +659,8 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
             $rowOk = true;
             foreach ($columnMap as $csvIndex => $dbColumn) {
                 $csvRaw = isset($row[$csvIndex]) ? $row[$csvIndex] : null;
-                $csvTransformed = transformImportValue($dbColumn, $csvRaw);
+                $dbType = $columnTypes[$dbColumn] ?? '';
+                $csvTransformed = transformImportValue($dbColumn, $csvRaw, $dbType);
                 $dbVal = $dbRow[$dbColumn] ?? null;
 
                 // Normalize for comparison: both to string, treating NULL as empty
@@ -473,12 +668,14 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
                 $dbNorm = $dbVal === null ? null : (string)$dbVal;
 
                 // Consider NULL and empty string equivalent for text fields
-                // (SQLite stores empty strings from CSV; import doesn't convert
-                //  non-numeric empties to NULL)
                 if ($csvNorm === '' && $dbNorm === null) {
                     continue;
                 }
                 if ($csvNorm === null && $dbNorm === '') {
+                    continue;
+                }
+
+                if ($csvNorm === $dbNorm) {
                     continue;
                 }
 
@@ -506,31 +703,27 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
                     continue;
                 }
 
-                if ($csvNorm !== $dbNorm) {
-                    $rowOk = false;
+                $rowOk = false;
+                $note = '';
+                $expected = false;
 
-                    // Determine if this is an expected transformation
-                    $note = '';
-                    if ($dbColumn === 'LearningHubPartner' && !is_numeric(trim($csvRaw ?? ''))) {
-                        $note = 'expected: non-numeric -> NULL';
-                    }
-
-                    $pkDisplay = [];
-                    foreach ($pkColumns as $pkCol) {
-                        $pkDisplay[] = $pkCol . '=' . ($whereParams[":pk_$pkCol"] ?? '?');
-                    }
-
-                    $mismatchEntry = [
-                        'pk'     => implode(', ', $pkDisplay),
-                        'column' => $dbColumn,
-                        'csv'    => $csvRaw,
-                        'db'     => $dbVal,
-                        'note'   => $note,
-                    ];
-
-                    $result['mismatches'][] = $mismatchEntry;
-                    $mismatchCount++;
+                if ($dbColumn === 'LearningHubPartner' && !is_numeric(trim($csvRaw ?? ''))) {
+                    $note = 'expected: non-numeric -> NULL';
+                    $expected = true;
+                } elseif (in_array($dbColumn, $driftColumns, true)) {
+                    $note = 'expected: post-import drift';
+                    $expected = true;
                 }
+
+                $result['mismatches'][] = [
+                    'pk'       => $pkDisplay,
+                    'column'   => $dbColumn,
+                    'csv'      => $csvRaw,
+                    'db'       => $dbVal,
+                    'note'     => $note,
+                    'expected' => $expected,
+                ];
+                $mismatchCount++;
             }
 
             if ($rowOk) {
@@ -543,11 +736,11 @@ function verifyCsvImport(PDO $db, array $mapping, bool $verbose = false): array
         // 7. Foreign key spot checks
         $result['fkIssues'] = runForeignKeyChecks($db, $table);
 
-        // 8. Determine status
+        // 8. Determine status — use explicit expected flag, not "note non-empty"
         $expectedTransforms = 0;
         $unexpectedMismatches = 0;
         foreach ($result['mismatches'] as $m) {
-            if (!empty($m['note'])) {
+            if (!empty($m['expected'])) {
                 $expectedTransforms++;
             } else {
                 $unexpectedMismatches++;
@@ -667,11 +860,12 @@ function verifyJsonImport(PDO $db, array $mapping, bool $verbose = false): array
 
             if (!$dbRow) {
                 $result['mismatches'][] = [
-                    'pk'     => "$pkCol=$pkVal",
-                    'column' => '(row)',
-                    'csv'    => '(exists)',
-                    'db'     => '(missing)',
-                    'note'   => 'PK not found in database',
+                    'pk'       => "$pkCol=$pkVal",
+                    'column'   => '(row)',
+                    'csv'      => '(exists)',
+                    'db'       => '(missing)',
+                    'note'     => 'PK not found in database',
+                    'expected' => false,
                 ];
                 continue;
             }
@@ -690,6 +884,13 @@ function verifyJsonImport(PDO $db, array $mapping, bool $verbose = false): array
                     $jsonVal = 'active';
                 }
 
+                // Mirror cleanString() — the import normalizes every text
+                // value passed to it (smart quotes, em dashes, NBSP, line
+                // endings, HTML entities) before insert.
+                if (is_string($jsonVal)) {
+                    $jsonVal = importerCleanString($jsonVal);
+                }
+
                 $jsonNorm = $jsonVal === null ? null : (string)$jsonVal;
                 $dbNorm = $dbVal === null ? null : (string)$dbVal;
 
@@ -703,11 +904,12 @@ function verifyJsonImport(PDO $db, array $mapping, bool $verbose = false): array
                 if ($jsonNorm !== $dbNorm) {
                     $rowOk = false;
                     $result['mismatches'][] = [
-                        'pk'     => "$pkCol=$pkVal",
-                        'column' => $col,
-                        'csv'    => $jsonVal,
-                        'db'     => $dbVal,
-                        'note'   => '',
+                        'pk'       => "$pkCol=$pkVal",
+                        'column'   => $col,
+                        'csv'      => $jsonVal,
+                        'db'       => $dbVal,
+                        'note'     => '',
+                        'expected' => false,
                     ];
                 }
             }
@@ -741,11 +943,11 @@ function verifyJsonImport(PDO $db, array $mapping, bool $verbose = false): array
             $result['relatedMatch'] = ($expectedContacts === $dbContactCount);
         }
 
-        // Determine status
+        // Determine status — use explicit expected flag, not "note non-empty"
         $expectedTransforms = 0;
         $unexpectedMismatches = 0;
         foreach ($result['mismatches'] as $m) {
-            if (!empty($m['note'])) {
+            if (!empty($m['expected'])) {
                 $expectedTransforms++;
             } else {
                 $unexpectedMismatches++;

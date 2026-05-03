@@ -158,7 +158,7 @@ foreach ($results as $r) {
         case 'WARN':
             $expectedCount = 0;
             foreach ($r['mismatches'] as $m) {
-                if (!empty($m['note'])) {
+                if (!empty($m['expected'])) {
                     $expectedCount++;
                 }
             }
@@ -174,7 +174,7 @@ foreach ($results as $r) {
         case 'FAIL':
             $unexpectedCount = 0;
             foreach ($r['mismatches'] as $m) {
-                if (empty($m['note'])) {
+                if (empty($m['expected'])) {
                     $unexpectedCount++;
                 }
             }

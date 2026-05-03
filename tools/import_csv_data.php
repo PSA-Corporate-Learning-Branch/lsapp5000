@@ -69,6 +69,13 @@ $csvFiles = [
     'courses-devpartners.csv' => 'courses_development_partners'
 ];
 
+// CSV-header => DB-column overrides. Used when the CSV column name does
+// not match (case-insensitively) the DB column it should land in.
+// Keep in sync with the 'aliases' entries in includes/import_verifier.php.
+$csvAliases = [
+    'venues' => ['Union' => 'UnionStatus'],
+];
+
 // JSON files to import (before courses to satisfy foreign key)
 $jsonFiles = [
     'partners.json' => 'partners',
@@ -242,17 +249,18 @@ function readCSVFile($filePath)
     $tempFile = tempnam(sys_get_temp_dir(), 'csv_');
     file_put_contents($tempFile, $content);
 
-    // Open and read CSV with larger buffer for long lines
+    // Open and read CSV with unbounded line length (length=0). Passing
+    // a non-zero length here truncates rows whose content exceeds the
+    // buffer (e.g. a class with a very long HTML RequestNotes value),
+    // which leaves the row half-imported with trailing columns NULL.
     $handle = fopen($tempFile, 'r');
     $data = [];
 
-    // Read header with larger length parameter
-    $headers = fgetcsv($handle, 8192, ',', '"', '\\');
+    $headers = fgetcsv($handle, 0, ',', '"', '\\');
     if ($headers) {
         $headers = array_map('cleanString', $headers);
 
-        // Read rows with larger length parameter
-        while (($row = fgetcsv($handle, 8192, ',', '"', '\\')) !== false) {
+        while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
             // Pad row if it's shorter than headers (happens with empty trailing columns)
             if (count($row) < count($headers)) {
                 $row = array_pad($row, count($headers), '');
@@ -524,15 +532,19 @@ try {
                 $values = [];
                 $params = [];
 
+                $tableAliases = $csvAliases[$tableName] ?? [];
                 foreach ($row as $csvColumn => $value) {
+                    // Apply alias override first (CSV-header => DB-column)
+                    $effectiveCsvColumn = $tableAliases[$csvColumn] ?? $csvColumn;
+
                     // Try exact match first
                     $dbColumn = null;
-                    if (isset($tableColumns[$csvColumn])) {
-                        $dbColumn = $csvColumn;
+                    if (isset($tableColumns[$effectiveCsvColumn])) {
+                        $dbColumn = $effectiveCsvColumn;
                     } else {
                         // Try case-insensitive match
                         foreach (array_keys($tableColumns) as $col) {
-                            if (strcasecmp($csvColumn, $col) === 0) {
+                            if (strcasecmp($effectiveCsvColumn, $col) === 0) {
                                 $dbColumn = $col;
                                 break;
                             }
