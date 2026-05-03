@@ -82,6 +82,21 @@
     cursor: pointer;
 }
 
+/* Floating "Suggest edit" button rendered above an active text selection.
+   Absolute (page-coordinate) so it scrolls with the document; z-index sits
+   below the modal but above pins and popovers. */
+.page-feedback-suggest-btn {
+    position: absolute;
+    z-index: 1050;
+    white-space: nowrap;
+}
+
+.page-feedback-original {
+    background-color: var(--bs-body-tertiary-bg, transparent);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
 @media (max-width: 767.98px) {
     .page-feedback-launcher {
         right: 1rem;

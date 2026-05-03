@@ -47,6 +47,12 @@ function buildPageFeedbackIssueTitle(array $thread): string
         $heading = 'Page';
     }
 
+    // When the user didn't supply a title, fall back to "Suggested edit"
+    // for edit-suggestion pins so the issue subject isn't a bare page name.
+    if ($noteTitle === '' && trim((string)($thread['original_text'] ?? '')) !== '') {
+        $noteTitle = 'Suggested edit';
+    }
+
     if ($noteTitle === '') {
         return '[Page Feedback] ' . $heading;
     }
@@ -86,6 +92,29 @@ function buildPageFeedbackIssueBody(array $thread, ?PDO $db = null): string
     $lines[] = '## Feedback';
     $lines[] = '';
     $lines[] = (string)($thread['note_body'] ?? '');
+
+    // Render the suggested-edit block when the pin carries one.
+    // Presence of original_text is the marker — proposed_text may be
+    // empty (a "delete this text" suggestion).
+    $original = $thread['original_text'] ?? null;
+    $proposed = $thread['proposed_text'] ?? null;
+    if ($original !== null && $original !== '') {
+        $lines[] = '';
+        $lines[] = '## Suggested edit';
+        $lines[] = '';
+        $lines[] = '**Original:**';
+        $lines[] = '';
+        $lines[] = '> ' . str_replace("\n", "\n> ", (string)$original);
+        $lines[] = '';
+        if ($proposed === null || $proposed === '') {
+            $lines[] = '**Proposed:** _(remove this text)_';
+        } else {
+            $lines[] = '**Proposed:**';
+            $lines[] = '';
+            $lines[] = '> ' . str_replace("\n", "\n> ", (string)$proposed);
+        }
+    }
+
     $lines[] = '';
     $lines[] = '---';
     $lines[] = 'LSApp Thread ID: `' . (int)($thread['id'] ?? 0) . '`  ';

@@ -121,6 +121,17 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertSame('[Page Feedback] Dashboard', $title);
     }
 
+    public function testIssueTitleAppendsSuggestedEditWhenNoteTitleMissingButSuggestionPresent(): void
+    {
+        $thread = $this->makeThread([
+            'note_title' => '',
+            'original_text' => 'Click here.',
+            'proposed_text' => 'Click Start.',
+        ]);
+        $title = buildPageFeedbackIssueTitle($thread);
+        $this->assertSame('[Page Feedback] Dashboard: Suggested edit', $title);
+    }
+
     public function testIssueTitleFallsBackToPagePathWhenTitleMissing(): void
     {
         $thread = $this->makeThread(['page_title' => '', 'note_title' => '']);
@@ -150,6 +161,27 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertStringContainsString("The card text collides on smaller screens.", $body);
         $this->assertStringContainsString('LSApp Thread ID: `' . $thread['id'] . '`', $body);
         $this->assertStringContainsString('LSApp Site Key: `lsapp`', $body);
+    }
+
+    public function testIssueBodyIncludesSuggestedEditBlockWhenPresent(): void
+    {
+        $thread = $this->makeThread([
+            'original_text' => 'Click here to start.',
+            'proposed_text' => 'Click Start Review to begin.',
+        ]);
+        $body = buildPageFeedbackIssueBody($thread);
+
+        $this->assertStringContainsString('## Suggested edit', $body);
+        $this->assertStringContainsString('Click here to start.', $body);
+        $this->assertStringContainsString('Click Start Review to begin.', $body);
+    }
+
+    public function testIssueBodyOmitsSuggestedEditBlockWhenAbsent(): void
+    {
+        $thread = $this->makeThread();
+        $body = buildPageFeedbackIssueBody($thread);
+
+        $this->assertStringNotContainsString('Suggested edit', $body);
     }
 
     public function testIssueLabelsNormalizePagePathAndPriority(): void

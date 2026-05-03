@@ -961,6 +961,12 @@ CREATE TABLE IF NOT EXISTS page_feedback_threads (
     scroll_y INTEGER NOT NULL DEFAULT 0,
     note_title TEXT,
     note_body TEXT NOT NULL,
+    -- Optional "suggested edit" fields. When original_text is set, the pin
+    -- carries a text-change proposal: original_text is the verbatim
+    -- selection at submit time, proposed_text is the user's replacement
+    -- (may be empty to mean "remove this text"). Both NULL on plain pins.
+    original_text TEXT,
+    proposed_text TEXT,
     priority TEXT NOT NULL DEFAULT 'normal'
         CHECK(priority IN ('low', 'normal', 'high', 'critical')),
     status TEXT NOT NULL DEFAULT 'open'
@@ -2286,7 +2292,8 @@ CREATE TRIGGER audit_page_feedback_threads_ins AFTER INSERT ON page_feedback_thr
             'id', NEW.id, 'site_key', NEW.site_key, 'page_url', NEW.page_url, 'page_path', NEW.page_path,
             'page_title', NEW.page_title, 'selector', NEW.selector, 'selector_text', NEW.selector_text,
             'x', NEW.x, 'y', NEW.y, 'note_title', NEW.note_title, 'priority', NEW.priority,
-            'status', NEW.status, 'created_by', NEW.created_by
+            'status', NEW.status, 'created_by', NEW.created_by,
+            'original_text', NEW.original_text, 'proposed_text', NEW.proposed_text
         ));
 END;
 CREATE TRIGGER audit_page_feedback_threads_upd AFTER UPDATE ON page_feedback_threads BEGIN
@@ -2300,7 +2307,8 @@ CREATE TRIGGER audit_page_feedback_threads_upd AFTER UPDATE ON page_feedback_thr
                 'anchor_text_before', OLD.anchor_text_before, 'anchor_text_after', OLD.anchor_text_after,
                 'x', OLD.x, 'y', OLD.y, 'viewport_width', OLD.viewport_width, 'viewport_height', OLD.viewport_height,
                 'scroll_x', OLD.scroll_x, 'scroll_y', OLD.scroll_y, 'note_title', OLD.note_title,
-                'note_body', OLD.note_body, 'priority', OLD.priority, 'status', OLD.status,
+                'note_body', OLD.note_body, 'original_text', OLD.original_text, 'proposed_text', OLD.proposed_text,
+                'priority', OLD.priority, 'status', OLD.status,
                 'visibility', OLD.visibility, 'updated_at', OLD.updated_at, 'resolved_at', OLD.resolved_at,
                 'resolved_by', OLD.resolved_by, 'sync_status', OLD.sync_status, 'sync_error', OLD.sync_error
             ),
@@ -2310,7 +2318,8 @@ CREATE TRIGGER audit_page_feedback_threads_upd AFTER UPDATE ON page_feedback_thr
                 'anchor_text_before', NEW.anchor_text_before, 'anchor_text_after', NEW.anchor_text_after,
                 'x', NEW.x, 'y', NEW.y, 'viewport_width', NEW.viewport_width, 'viewport_height', NEW.viewport_height,
                 'scroll_x', NEW.scroll_x, 'scroll_y', NEW.scroll_y, 'note_title', NEW.note_title,
-                'note_body', NEW.note_body, 'priority', NEW.priority, 'status', NEW.status,
+                'note_body', NEW.note_body, 'original_text', NEW.original_text, 'proposed_text', NEW.proposed_text,
+                'priority', NEW.priority, 'status', NEW.status,
                 'visibility', NEW.visibility, 'updated_at', NEW.updated_at, 'resolved_at', NEW.resolved_at,
                 'resolved_by', NEW.resolved_by, 'sync_status', NEW.sync_status, 'sync_error', NEW.sync_error
             )));
@@ -2321,7 +2330,8 @@ CREATE TRIGGER audit_page_feedback_threads_del AFTER DELETE ON page_feedback_thr
         audit_actor(), audit_ip(),
         json_object(
             'id', OLD.id, 'page_path', OLD.page_path, 'note_title', OLD.note_title,
-            'priority', OLD.priority, 'status', OLD.status, 'created_by', OLD.created_by
+            'priority', OLD.priority, 'status', OLD.status, 'created_by', OLD.created_by,
+            'original_text', OLD.original_text, 'proposed_text', OLD.proposed_text
         ));
 END;
 

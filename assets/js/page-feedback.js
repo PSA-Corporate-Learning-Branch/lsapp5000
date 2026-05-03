@@ -147,6 +147,278 @@
             state.modal = new window.bootstrap.Modal(document.getElementById('pageFeedbackCreateModal'));
         }
 
+        // The "Suggest edit" floating button. Created lazily on first
+        // selection — keeps the DOM clean when the feature isn't used.
+        // Lives at body root so its absolute positioning isn't trapped
+        // inside scroll containers; aria-hidden because the same action
+        // is reachable from the standard pin-creation flow.
+        let suggestBtn = null;
+        function ensureSuggestButton() {
+            if (suggestBtn) {
+                return suggestBtn;
+            }
+            suggestBtn = document.createElement('button');
+            suggestBtn.type = 'button';
+            suggestBtn.className = 'page-feedback-suggest-btn btn btn-sm btn-primary shadow';
+            suggestBtn.innerHTML = '<i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Suggest edit';
+            suggestBtn.hidden = true;
+            suggestBtn.setAttribute('aria-hidden', 'true');
+            suggestBtn.setAttribute('tabindex', '-1');
+            // Mousedown (capture) instead of click: the browser collapses
+            // the selection on mousedown outside it, so by click time
+            // window.getSelection() is empty. Capture phase + preventDefault
+            // also stops the focus shift that would clear the selection.
+            suggestBtn.addEventListener('mousedown', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                openSuggestEditFromSelection();
+            }, true);
+            document.body.appendChild(suggestBtn);
+            return suggestBtn;
+        }
+
+        function hideSuggestButton() {
+            if (suggestBtn) {
+                suggestBtn.hidden = true;
+            }
+        }
+
+        function captureSelectionPayload() {
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+                return null;
+            }
+            const text = sel.toString();
+            // Collapse internal whitespace runs but preserve user newlines —
+            // markdown blockquotes in the GitHub body need them.
+            const trimmed = text.replace(/[ \t]+/g, ' ').trim();
+            if (trimmed.length === 0) {
+                return null;
+            }
+            const range = sel.getRangeAt(0);
+            // Walk up to the nearest Element — selections often start in a
+            // text node, which doesn't have getBoundingClientRect or work
+            // with our anchor-selector machinery.
+            let anchorEl = range.startContainer;
+            if (anchorEl && anchorEl.nodeType === 3) {
+                anchorEl = anchorEl.parentElement;
+            }
+            if (!(anchorEl instanceof Element)) {
+                return null;
+            }
+            // Reject selections that overlap the feedback chrome itself.
+            if (root.contains(anchorEl) || anchorEl.closest('.page-feedback-suggest-btn')
+                || anchorEl.closest('#pageFeedbackCreateModal')) {
+                return null;
+            }
+            // Use the selection's bounding rect (covers multi-line spans),
+            // falling back to the start-element rect if the range yields
+            // an empty rect (rare, e.g. fully-collapsed inline element).
+            const rangeRect = range.getBoundingClientRect();
+            const usableRect = rangeRect.width > 0 || rangeRect.height > 0
+                ? rangeRect
+                : anchorEl.getBoundingClientRect();
+
+            const elText = (anchorEl.textContent || '').trim().replace(/\s+/g, ' ');
+            const offsetX = usableRect.width > 0
+                ? Math.min(1, Math.max(0, ((usableRect.left + usableRect.right) / 2 - anchorEl.getBoundingClientRect().left) / Math.max(1, anchorEl.getBoundingClientRect().width)))
+                : 0;
+            const offsetY = usableRect.height > 0
+                ? Math.min(1, Math.max(0, ((usableRect.top + usableRect.bottom) / 2 - anchorEl.getBoundingClientRect().top) / Math.max(1, anchorEl.getBoundingClientRect().height)))
+                : 0;
+
+            return {
+                anchor: {
+                    selector: buildSelector(anchorEl),
+                    selector_text: elText.slice(0, 200),
+                    selector_hash: hashString(elText + '|' + anchorEl.tagName),
+                    anchor_text_before: elText.slice(0, 80),
+                    anchor_text_after: elText.slice(-80),
+                    x: Math.round(usableRect.left + window.scrollX + usableRect.width / 2),
+                    y: Math.round(usableRect.top + window.scrollY + usableRect.height / 2),
+                    anchor_offset_x: Number(offsetX.toFixed(4)),
+                    anchor_offset_y: Number(offsetY.toFixed(4)),
+                    viewport_width: window.innerWidth,
+                    viewport_height: window.innerHeight,
+                    scroll_x: Math.round(window.scrollX),
+                    scroll_y: Math.round(window.scrollY)
+                },
+                text: trimmed,
+                rangeRect: {
+                    top: usableRect.top + window.scrollY,
+                    left: usableRect.left + window.scrollX,
+                    bottom: usableRect.bottom + window.scrollY,
+                    right: usableRect.right + window.scrollX
+                }
+            };
+        }
+
+        function positionSuggestButton(rangeRect) {
+            const btn = ensureSuggestButton();
+            // Render once with hidden=false so getBoundingClientRect is accurate,
+            // then offset above the selection by the button's own height.
+            btn.hidden = false;
+            btn.style.left = '0px';
+            btn.style.top = '-9999px';
+            const btnRect = btn.getBoundingClientRect();
+            const left = Math.max(8, rangeRect.left);
+            const top = Math.max(window.scrollY + 8, rangeRect.top - btnRect.height - 8);
+            btn.style.left = String(left) + 'px';
+            btn.style.top = String(top) + 'px';
+        }
+
+        let lastSelectionPayload = null;
+        function handleSelectionChange() {
+            if (!config.canCreate) {
+                return;
+            }
+            // Don't compete with review-mode click anchoring or the offcanvas drawer.
+            if (state.createMode) {
+                hideSuggestButton();
+                lastSelectionPayload = null;
+                return;
+            }
+            const payload = captureSelectionPayload();
+            if (!payload) {
+                hideSuggestButton();
+                lastSelectionPayload = null;
+                return;
+            }
+            lastSelectionPayload = payload;
+            positionSuggestButton(payload.rangeRect);
+        }
+
+        // selectionchange fires on every keystroke during a drag — debounce so
+        // we only reposition the button once the user has settled.
+        let selectionTimer = null;
+        document.addEventListener('selectionchange', function () {
+            if (selectionTimer) {
+                window.clearTimeout(selectionTimer);
+            }
+            selectionTimer = window.setTimeout(handleSelectionChange, 80);
+        });
+        // Hide the button when the user clicks outside any selection — except
+        // on the button itself (mousedown handler runs first via capture).
+        document.addEventListener('mousedown', function (event) {
+            if (event.target instanceof Element && event.target.closest('.page-feedback-suggest-btn')) {
+                return;
+            }
+            // Defer: the click that *creates* a selection fires mousedown
+            // before selectionchange, and we'd hide the button before it
+            // ever shows. Wait a tick for selectionchange to repaint.
+            window.setTimeout(function () {
+                const sel = window.getSelection();
+                if (!sel || sel.isCollapsed) {
+                    hideSuggestButton();
+                }
+            }, 100);
+        });
+
+        function openSuggestEditFromSelection() {
+            if (!state.modal || !lastSelectionPayload) {
+                return;
+            }
+            state.pendingAnchor = lastSelectionPayload.anchor;
+            populateForm(formEl, config, lastSelectionPayload.anchor);
+            applySuggestEditChrome(formEl, lastSelectionPayload.text);
+            hideSuggestButton();
+            state.modal.show();
+        }
+
+        // Toggle the suggested-edit-only fields and labels on the create modal.
+        // When `selectedText` is null/empty the modal returns to plain-pin mode
+        // and the suggested-edit fields are cleared so a previous selection
+        // doesn't leak across opens.
+        function applySuggestEditChrome(form, selectedText) {
+            const wrap = form.querySelector('.page-feedback-suggest-edit');
+            const quote = form.querySelector('#pageFeedbackOriginalQuote');
+            const proposed = form.elements.proposed_text;
+            const original = form.elements.original_text;
+            const labelDefault = form.querySelector('.page-feedback-note-label-default');
+            const labelSuggest = form.querySelector('.page-feedback-note-label-suggest');
+            const noteBody = form.elements.note_body;
+            const submitBtn = form.querySelector('button[type="submit"]');
+
+            if (selectedText) {
+                if (quote) {
+                    quote.textContent = selectedText;
+                }
+                if (original) {
+                    original.value = selectedText;
+                }
+                if (proposed) {
+                    proposed.value = selectedText;
+                }
+                if (wrap) {
+                    wrap.hidden = false;
+                }
+                if (labelDefault) {
+                    labelDefault.hidden = true;
+                }
+                if (labelSuggest) {
+                    labelSuggest.hidden = false;
+                }
+                // The proposed change carries the substance — explaining
+                // why is optional in suggest-edit mode.
+                if (noteBody) {
+                    noteBody.required = false;
+                }
+                // Block submit until the user actually changes the text
+                // (or clears it for a deletion suggestion). Same rule the
+                // server enforces — surface it as a disabled button so
+                // the validation arrives before the round-trip.
+                updateSuggestSubmitState(form);
+                if (proposed) {
+                    proposed.addEventListener('input', function () {
+                        updateSuggestSubmitState(form);
+                    });
+                }
+            } else {
+                if (wrap) {
+                    wrap.hidden = true;
+                }
+                if (quote) {
+                    quote.textContent = '';
+                }
+                if (original) {
+                    original.value = '';
+                }
+                if (proposed) {
+                    proposed.value = '';
+                }
+                if (labelDefault) {
+                    labelDefault.hidden = false;
+                }
+                if (labelSuggest) {
+                    labelSuggest.hidden = true;
+                }
+                if (noteBody) {
+                    noteBody.required = true;
+                }
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                }
+            }
+        }
+
+        function updateSuggestSubmitState(form) {
+            const original = form.elements.original_text;
+            const proposed = form.elements.proposed_text;
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (!submitBtn || !original) {
+                return;
+            }
+            // Empty proposed = "delete this text" suggestion → allowed.
+            // Identical (after trim) to original = no-op → blocked.
+            const origVal = (original.value || '').trim();
+            const propVal = (proposed.value || '').trim();
+            if (!origVal) {
+                submitBtn.disabled = false;
+                return;
+            }
+            submitBtn.disabled = (propVal !== '' && propVal === origVal);
+        }
+
         loadThreads();
 
         function setReviewMode(active) {
@@ -198,6 +470,7 @@
 
             state.pendingAnchor = anchor;
             populateForm(formEl, config, anchor);
+            applySuggestEditChrome(formEl, null);
             state.modal.show();
             setReviewMode(false);
         }, true);
@@ -216,6 +489,7 @@
                         throw new Error(data.error || 'Could not save feedback.');
                     }
                     formEl.reset();
+                    applySuggestEditChrome(formEl, null);
                     state.modal.hide();
                     loadThreads();
                 })
@@ -435,7 +709,7 @@
         }
 
         function buildPreviewMarkup(preview, permalink) {
-            const title = preview.note_title || 'Untitled feedback';
+            const title = preview.note_title || (preview.has_suggested_edit ? 'Suggested edit' : 'Untitled feedback');
             const status = preview.status || 'open';
             const priority = preview.priority || 'normal';
             const excerpt = preview.note_body_excerpt || '';
@@ -535,7 +809,7 @@
                 item.className = 'list-group-item list-group-item-action page-feedback-list-item';
                 item.innerHTML =
                     '<div class="d-flex w-100 justify-content-between gap-2">' +
-                    '<strong class="mb-1">' + escapeHtml(thread.note_title || 'Untitled feedback') + '</strong>' +
+                    '<strong class="mb-1">' + escapeHtml(thread.note_title || (thread.original_text ? 'Suggested edit' : 'Untitled feedback')) + '</strong>' +
                     '<span class="badge text-bg-light">' + escapeHtml(thread.priority || 'normal') + '</span>' +
                     '</div>' +
                     '<div class="text-body-secondary">' + escapeHtml(truncate(thread.note_body || '', 100)) + '</div>';

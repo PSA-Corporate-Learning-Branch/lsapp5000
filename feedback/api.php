@@ -125,6 +125,7 @@ try {
                 'id' => (int)$thread['id'],
                 'note_title' => (string)$thread['note_title'],
                 'note_body_excerpt' => $excerpt,
+                'has_suggested_edit' => !empty($thread['original_text']),
                 'priority' => (string)$thread['priority'],
                 'status' => (string)$thread['status'],
                 'created_by' => (string)$thread['created_by'],

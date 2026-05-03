@@ -92,6 +92,85 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertNull($row['anchor_offset_y']);
     }
 
+    public function testCreateThreadPersistsSuggestedEditFields(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Wording is off — see proposed change.',
+            'original_text' => 'Click here to start the review.',
+            'proposed_text' => 'Click Start Review to begin.',
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT original_text, proposed_text FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $this->assertSame('Click here to start the review.', $row['original_text']);
+        $this->assertSame('Click Start Review to begin.', $row['proposed_text']);
+    }
+
+    public function testCreateThreadRejectsUnchangedProposedText(): void
+    {
+        // A "suggested edit" with proposed_text identical to original_text
+        // is a no-op — surface it as an InvalidArgumentException so the
+        // user can't accidentally file an empty change request.
+        $this->expectException(\InvalidArgumentException::class);
+        createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => '',
+            'original_text' => 'Click here to start.',
+            'proposed_text' => 'Click here to start.',
+        ], 'TEST001');
+    }
+
+    public function testCreateThreadAllowsEmptyProposedTextForDeletionSuggestion(): void
+    {
+        // Empty proposed_text alongside an original is a valid "delete this"
+        // suggestion — the user is asking for the text to be removed.
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'This sentence is redundant; please remove.',
+            'original_text' => 'As mentioned previously, this is important.',
+            'proposed_text' => '',
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT original_text, proposed_text FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $this->assertSame('As mentioned previously, this is important.', $row['original_text']);
+        $this->assertSame('', $row['proposed_text']);
+    }
+
+    public function testCreateThreadAllowsEmptyNoteBodyWhenSuggestedEditPresent(): void
+    {
+        // The pin's text-edit suggestion is itself the feedback —
+        // explaining "why" is nice-to-have, not required.
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => '',
+            'original_text' => 'Click here to start.',
+            'proposed_text' => 'Click Start Review to begin.',
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT note_body, original_text FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $this->assertSame('', $row['note_body']);
+        $this->assertSame('Click here to start.', $row['original_text']);
+    }
+
+    public function testCreateThreadDefaultsSuggestedEditFieldsToNullWhenOmitted(): void
+    {
+        // Existing pin flow (no text selection) leaves both columns NULL,
+        // so the thread view / GitHub body can branch cleanly on presence.
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Plain pin without a suggested edit.',
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT original_text, proposed_text FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $this->assertNull($row['original_text']);
+        $this->assertNull($row['proposed_text']);
+    }
+
     public function testNormalizePagePathPreservesTabQueryParam(): void
     {
         $this->assertSame('/classes.php?tab=calendar', normalizePageFeedbackPath('/classes.php?tab=calendar'));

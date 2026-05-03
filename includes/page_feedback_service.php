@@ -133,8 +133,31 @@ function createPageFeedbackThread(PDO $db, array $data, string $userId): array
     $pagePath = normalizePageFeedbackPath((string)($data['page_path'] ?? ''));
     $noteBody = trim((string)($data['note_body'] ?? ''));
 
-    if ($noteBody === '') {
+    // Suggested-edit fields are optional. When absent from the payload
+    // we store NULL so plain pins don't appear to carry a (blank) edit
+    // suggestion. When original_text is supplied, proposed_text is
+    // coerced to a string (empty allowed — that's a "delete this" edit).
+    $hasOriginal = array_key_exists('original_text', $data)
+        && $data['original_text'] !== null
+        && trim((string)$data['original_text']) !== '';
+    $hasProposed = array_key_exists('proposed_text', $data) && $data['proposed_text'] !== null;
+    $originalText = $hasOriginal ? (string)$data['original_text'] : null;
+    $proposedText = $hasProposed ? (string)$data['proposed_text'] : null;
+
+    // The reason-for-change body is required for plain pins (it's the
+    // entire payload), but optional for suggested-edit pins where the
+    // original/proposed pair already carries the substance.
+    if ($noteBody === '' && !$hasOriginal) {
         throw new InvalidArgumentException('Feedback note body is required.');
+    }
+
+    // A suggested edit must actually propose a change. Identical text
+    // (after trim) is a no-op and would create empty churn on the
+    // GitHub side. Empty proposed_text is the legitimate "delete this"
+    // case and falls through.
+    if ($hasOriginal && $proposedText !== null && $proposedText !== ''
+        && trim((string)$proposedText) === trim((string)$originalText)) {
+        throw new InvalidArgumentException('Proposed text matches the original — edit it or clear it to suggest deletion.');
     }
 
     $priority = validatePageFeedbackPriority((string)($data['priority'] ?? 'normal'));
@@ -145,13 +168,15 @@ function createPageFeedbackThread(PDO $db, array $data, string $userId): array
             site_key, page_url, page_path, page_title, selector, selector_text, selector_hash,
             anchor_text_before, anchor_text_after, x, y, anchor_offset_x, anchor_offset_y,
             viewport_width, viewport_height, scroll_x, scroll_y,
-            note_title, note_body, priority, status, visibility,
+            note_title, note_body, original_text, proposed_text,
+            priority, status, visibility,
             created_by, created_at, updated_at
         ) VALUES (
             :site_key, :page_url, :page_path, :page_title, :selector, :selector_text, :selector_hash,
             :anchor_text_before, :anchor_text_after, :x, :y, :anchor_offset_x, :anchor_offset_y,
             :viewport_width, :viewport_height, :scroll_x, :scroll_y,
-            :note_title, :note_body, :priority, 'open', :visibility,
+            :note_title, :note_body, :original_text, :proposed_text,
+            :priority, 'open', :visibility,
             :created_by, :created_at, :updated_at
         )
     ");
@@ -175,6 +200,8 @@ function createPageFeedbackThread(PDO $db, array $data, string $userId): array
         ':scroll_y' => isset($data['scroll_y']) ? (int)$data['scroll_y'] : 0,
         ':note_title' => trim((string)($data['note_title'] ?? '')),
         ':note_body' => $noteBody,
+        ':original_text' => $originalText,
+        ':proposed_text' => $proposedText,
         ':priority' => $priority,
         ':visibility' => trim((string)($data['visibility'] ?? 'internal')) === 'team' ? 'team' : 'internal',
         ':created_by' => $userId,
@@ -201,6 +228,16 @@ function updatePageFeedbackThread(PDO $db, int $threadId, array $data, string $u
         ? validatePageFeedbackPriority((string)$data['priority'])
         : (string)$thread['priority'];
 
+    // Suggested-edit columns: only touch them if the caller passed the
+    // key, so omitting them on a routine update doesn't accidentally
+    // wipe an existing suggestion.
+    $originalText = array_key_exists('original_text', $data)
+        ? ($data['original_text'] === null ? null : (string)$data['original_text'])
+        : ($thread['original_text'] ?? null);
+    $proposedText = array_key_exists('proposed_text', $data)
+        ? ($data['proposed_text'] === null ? null : (string)$data['proposed_text'])
+        : ($thread['proposed_text'] ?? null);
+
     $stmt = $db->prepare("
         UPDATE page_feedback_threads
         SET page_url = :page_url,
@@ -219,6 +256,8 @@ function updatePageFeedbackThread(PDO $db, int $threadId, array $data, string $u
             scroll_y = :scroll_y,
             note_title = :note_title,
             note_body = :note_body,
+            original_text = :original_text,
+            proposed_text = :proposed_text,
             priority = :priority,
             visibility = :visibility,
             updated_at = :updated_at
@@ -242,6 +281,8 @@ function updatePageFeedbackThread(PDO $db, int $threadId, array $data, string $u
         ':scroll_y' => array_key_exists('scroll_y', $data) ? (int)$data['scroll_y'] : $thread['scroll_y'],
         ':note_title' => trim((string)($data['note_title'] ?? $thread['note_title'] ?? '')),
         ':note_body' => $noteBody,
+        ':original_text' => $originalText,
+        ':proposed_text' => $proposedText,
         ':priority' => $priority,
         ':visibility' => trim((string)($data['visibility'] ?? $thread['visibility'] ?? 'internal')) === 'team' ? 'team' : 'internal',
         ':updated_at' => date('Y-m-d H:i:s'),

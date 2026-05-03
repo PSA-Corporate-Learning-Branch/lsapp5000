@@ -389,7 +389,7 @@ include __DIR__ . '/../includes/header.php';
                 </nav>
             </div>
 
-            <h1 class="h4 mb-2"><?= htmlspecialchars($thread['note_title'] ?: 'Untitled feedback') ?></h1>
+            <h1 class="h4 mb-2"><?= htmlspecialchars($thread['note_title'] ?: (!empty($thread['original_text']) ? 'Suggested edit' : 'Untitled feedback')) ?></h1>
             <p class="text-body-secondary mb-3 small">
                 <code><?= htmlspecialchars((string)$thread['page_path']) ?></code>
                 <span class="mx-2">•</span>
@@ -402,9 +402,41 @@ include __DIR__ . '/../includes/header.php';
             <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>"><?= htmlspecialchars($flash['message']) ?></div>
             <?php endif; ?>
 
+            <?php
+            $original = $thread['original_text'] ?? null;
+            $proposed = $thread['proposed_text'] ?? null;
+            $hasSuggestedEdit = $original !== null && $original !== '';
+            ?>
+            <?php if ($hasSuggestedEdit) : ?>
+            <div class="card shadow-sm mb-4 border-info-subtle">
+                <div class="card-header bg-info-subtle d-flex align-items-center gap-2">
+                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                    <strong>Suggested edit</strong>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <div class="text-uppercase small text-body-secondary fw-semibold mb-1">Original</div>
+                        <blockquote class="border-start border-3 ps-3 py-1 mb-0">
+                            <?= nl2br(htmlspecialchars((string)$original)) ?>
+                        </blockquote>
+                    </div>
+                    <div>
+                        <div class="text-uppercase small text-body-secondary fw-semibold mb-1">Proposed</div>
+                        <?php if ($proposed === null || $proposed === '') : ?>
+                        <p class="mb-0 fst-italic text-body-secondary">Remove this text entirely.</p>
+                        <?php else : ?>
+                        <blockquote class="border-start border-3 border-success ps-3 py-1 mb-0">
+                            <?= nl2br(htmlspecialchars((string)$proposed)) ?>
+                        </blockquote>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <div class="card shadow-sm mb-4">
                 <div class="card-header">
-                    <strong>Feedback</strong>
+                    <strong><?= $hasSuggestedEdit ? 'Reason for change' : 'Feedback' ?></strong>
                 </div>
                 <div class="card-body">
                     <p class="mb-0"><?= nl2br(htmlspecialchars((string)$thread['note_body'])) ?></p>

@@ -267,6 +267,25 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
                         <input type="hidden" name="scroll_x">
                         <input type="hidden" name="scroll_y">
 
+                        <!-- Suggested-edit block: hidden by default, revealed by
+                             page-feedback.js when the modal is opened from a text
+                             selection. The original_text hidden input is the
+                             canonical "this is an edit suggestion" marker; the
+                             visible blockquote and proposed_text textarea are
+                             surfaced together. -->
+                        <input type="hidden" name="original_text" value="">
+                        <div class="mb-3 page-feedback-suggest-edit" hidden>
+                            <label class="form-label">Original text</label>
+                            <blockquote class="page-feedback-original border-start border-3 ps-3 py-1 mb-3 small text-body-secondary"
+                                        id="pageFeedbackOriginalQuote"></blockquote>
+                            <label class="form-label" for="pageFeedbackProposedText">Proposed change</label>
+                            <textarea class="form-control" id="pageFeedbackProposedText" name="proposed_text" rows="3"
+                                      aria-describedby="pageFeedbackProposedHelp"></textarea>
+                            <div class="form-text" id="pageFeedbackProposedHelp">
+                                Edit the text directly. Leave blank to suggest deleting it entirely.
+                            </div>
+                        </div>
+
                         <div class="mb-3">
                             <label class="form-label" for="pageFeedbackNoteTitle">Title</label>
                             <input type="text" class="form-control" id="pageFeedbackNoteTitle" name="note_title" maxlength="180">
@@ -281,7 +300,10 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
                             </select>
                         </div>
                         <div class="mb-0">
-                            <label class="form-label" for="pageFeedbackNoteBody">Feedback</label>
+                            <label class="form-label" for="pageFeedbackNoteBody">
+                                <span class="page-feedback-note-label-default">Feedback</span>
+                                <span class="page-feedback-note-label-suggest" hidden>Reason for change</span>
+                            </label>
                             <textarea class="form-control" id="pageFeedbackNoteBody" name="note_body" rows="5" required></textarea>
                         </div>
                     </div>

@@ -127,7 +127,7 @@ function renderKanbanCard(array $thread, array $kanbanColumns): string
     $threadId = (int)$thread['id'];
     $status = (string)$thread['status'];
     $priority = (string)$thread['priority'];
-    $title = $thread['note_title'] ?: 'Untitled feedback';
+    $title = $thread['note_title'] ?: (!empty($thread['original_text']) ? 'Suggested edit' : 'Untitled feedback');
     $body = mb_strimwidth((string)$thread['note_body'], 0, 100, '…');
     $commentCount = (int)($thread['comment_count'] ?? 0);
     $syncStatus = (string)($thread['sync_status'] ?? 'pending');
@@ -288,7 +288,7 @@ function renderTableView(array $threads, array $kanbanColumns, bool $showArchive
                             <td class="text-end text-body-secondary">#<?= $threadId ?></td>
                             <td>
                                 <a href="thread.php?id=<?= $threadId ?>" class="text-decoration-none fw-semibold">
-                                    <?= htmlspecialchars($thread['note_title'] ?: 'Untitled feedback') ?>
+                                    <?= htmlspecialchars($thread['note_title'] ?: (!empty($thread['original_text']) ? 'Suggested edit' : 'Untitled feedback')) ?>
                                 </a>
                                 <div class="small text-body-secondary">
                                     <?= htmlspecialchars(mb_strimwidth((string)$thread['note_body'], 0, 90, '…')) ?>
