@@ -608,8 +608,21 @@ include __DIR__ . '/../includes/header.php';
                 $renderRelLink = function (array $row, string $idKey) use ($relTitle): string {
                     $rid = (int)($row[$idKey] ?? 0);
                     $href = htmlspecialchars('thread.php?id=' . $rid);
-                    return '<a href="' . $href . '" class="text-decoration-none">#' . $rid . ' '
+                    $out = '<a href="' . $href . '" class="text-decoration-none">#' . $rid . ' '
                         . htmlspecialchars($relTitle($row)) . '</a>';
+                    // Surface GraphQL sync state inline so admins can see at
+                    // a glance which links are mirrored to GitHub. Cron will
+                    // retry rows with sync_error; the badge serves both as
+                    // a status indicator and as breadcrumb that retry will
+                    // happen automatically.
+                    if (!empty($row['sync_error'])) {
+                        $out .= ' <span class="badge text-bg-warning ms-1" title="' . htmlspecialchars((string)$row['sync_error']) . '">'
+                            . '<i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>sync failed</span>';
+                    } elseif ((int)($row['github_synced'] ?? 0) === 1) {
+                        $out .= ' <span class="badge text-bg-success-subtle text-success-emphasis ms-1" title="Mirrored to GitHub">'
+                            . '<i class="bi bi-github" aria-hidden="true"></i></span>';
+                    }
+                    return $out;
                 };
                 $hasAnyRel = $relationships['parent']
                     || !empty($relationships['sub_issues'])

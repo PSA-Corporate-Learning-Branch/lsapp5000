@@ -144,6 +144,30 @@ function githubApiRequestRaw(string $method, string $endpoint, ?array $body = nu
 }
 
 /**
+ * POST a GraphQL query to GitHub's /graphql endpoint.
+ *
+ * Returns the same envelope shape as githubApiRequestRaw():
+ *   ['status' => int, 'body' => array|null, 'transport_error' => bool]
+ * with one addition: 'graphql_errors' => array (the body's `errors`
+ * key, or [] when absent). GitHub returns HTTP 200 even when the
+ * GraphQL query fails — callers must check `graphql_errors` to know.
+ */
+function githubGraphQLRequest(string $query, array $variables = []): array
+{
+    $body = ['query' => $query];
+    if ($variables !== []) {
+        $body['variables'] = $variables;
+    }
+    $raw = githubApiRequestRaw('POST', '/graphql', $body);
+    $errors = [];
+    if (is_array($raw['body'] ?? null) && isset($raw['body']['errors']) && is_array($raw['body']['errors'])) {
+        $errors = $raw['body']['errors'];
+    }
+    $raw['graphql_errors'] = $errors;
+    return $raw;
+}
+
+/**
  * Make an authenticated GET request to the GitHub REST API.
  *
  * @param string $endpoint e.g. '/repos/owner/repo' or '/orgs/orgname'

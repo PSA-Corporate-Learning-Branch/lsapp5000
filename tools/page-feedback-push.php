@@ -125,6 +125,42 @@ function runPageFeedbackPush(PDO $db, bool $dryRun = false, int $batchSize = 50)
         $processed++;
     }
 
+    // Push pending relationship rows. A relationship is eligible when
+    // both threads are linked (have github_issue_node_id), neither
+    // archived, and github_synced is still 0. The synchronous push
+    // hook on add already handles the immediate case — this catches
+    // rows where the thread wasn't linked yet at add time, or where
+    // the synchronous push failed transiently.
+    $relStmt = $db->prepare("
+        SELECT r.id
+        FROM page_feedback_relationships r
+        JOIN page_feedback_threads s ON s.id = r.source_id
+        JOIN page_feedback_threads t ON t.id = r.target_id
+        WHERE r.github_synced = 0
+          AND s.github_issue_node_id IS NOT NULL AND s.github_issue_node_id <> ''
+          AND t.github_issue_node_id IS NOT NULL AND t.github_issue_node_id <> ''
+          AND s.status NOT IN ('archived')
+          AND t.status NOT IN ('archived')
+        ORDER BY r.id ASC
+        LIMIT :batch
+    ");
+    $relStmt->bindValue(':batch', $batchSize, PDO::PARAM_INT);
+    $relStmt->execute();
+    foreach ($relStmt->fetchAll(PDO::FETCH_COLUMN) as $relId) {
+        $relId = (int)$relId;
+        if ($dryRun) {
+            $processed++;
+            continue;
+        }
+        $pushResult = pushPageFeedbackRelationshipToGitHub($db, $relId);
+        if ($pushResult['ok']) {
+            $processed++;
+        } else {
+            $failed++;
+            $errors['rel_' . $relId] = (string)($pushResult['message'] ?? 'relationship push failed');
+        }
+    }
+
     if ($runId) {
         $status = $failed === 0 ? 'success' : ($processed > 0 ? 'partial' : 'error');
         finalizePageFeedbackSyncRun($db, $runId, $status, $processed, $failed, [

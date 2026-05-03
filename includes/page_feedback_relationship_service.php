@@ -100,7 +100,27 @@ function addPageFeedbackRelationship(PDO $db, int $sourceId, int $targetId, stri
 
     $row = $db->prepare("SELECT * FROM page_feedback_relationships WHERE id = :id");
     $row->execute([':id' => (int)$db->lastInsertId()]);
-    return $row->fetch(PDO::FETCH_ASSOC) ?: [];
+    $inserted = $row->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    // Best-effort GraphQL mirror. The local row is already committed —
+    // failures get logged onto the row's sync_error and retried by the
+    // cron, never bubbled up. github_service is required just-in-time
+    // to avoid a circular include during test bootstrap.
+    if ($inserted) {
+        require_once __DIR__ . '/page_feedback_github_service.php';
+        if (isPageFeedbackGitHubEnabled()) {
+            try {
+                pushPageFeedbackRelationshipToGitHub($db, (int)$inserted['id']);
+            } catch (Throwable $e) {
+                error_log('page_feedback relationship push failed: ' . $e->getMessage());
+            }
+            // Re-read so the caller sees the updated sync state.
+            $row->execute([':id' => (int)$inserted['id']]);
+            $inserted = $row->fetch(PDO::FETCH_ASSOC) ?: $inserted;
+        }
+    }
+
+    return $inserted;
 }
 
 /**
@@ -138,9 +158,45 @@ function pageFeedbackRelationshipWouldCycle(PDO $db, int $sourceId, int $targetI
 
 function removePageFeedbackRelationship(PDO $db, int $relationshipId): bool
 {
+    // Capture node_ids before the DELETE — the inverse GraphQL mutation
+    // needs both, and once the row is gone the JOIN-based lookup in
+    // pushPageFeedbackRelationshipToGitHub() can't recover them.
+    $captured = null;
+    $captureStmt = $db->prepare("
+        SELECT r.type,
+               s.github_issue_node_id AS source_node,
+               t.github_issue_node_id AS target_node
+        FROM page_feedback_relationships r
+        JOIN page_feedback_threads s ON s.id = r.source_id
+        JOIN page_feedback_threads t ON t.id = r.target_id
+        WHERE r.id = :id
+    ");
+    $captureStmt->execute([':id' => $relationshipId]);
+    $row = $captureStmt->fetch(PDO::FETCH_ASSOC);
+    if ($row && !empty($row['source_node']) && !empty($row['target_node'])) {
+        $captured = [
+            'source_node' => (string)$row['source_node'],
+            'target_node' => (string)$row['target_node'],
+            'type' => (string)$row['type'],
+        ];
+    }
+
     $stmt = $db->prepare("DELETE FROM page_feedback_relationships WHERE id = :id");
     $stmt->execute([':id' => $relationshipId]);
-    return $stmt->rowCount() > 0;
+    $deleted = $stmt->rowCount() > 0;
+
+    if ($deleted && $captured !== null) {
+        require_once __DIR__ . '/page_feedback_github_service.php';
+        if (isPageFeedbackGitHubEnabled()) {
+            try {
+                removePageFeedbackRelationshipFromGitHub($captured);
+            } catch (Throwable $e) {
+                error_log('page_feedback relationship remove push failed: ' . $e->getMessage());
+            }
+        }
+    }
+
+    return $deleted;
 }
 
 /**

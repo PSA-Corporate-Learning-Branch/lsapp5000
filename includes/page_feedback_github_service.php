@@ -518,6 +518,193 @@ function persistPageFeedbackCommentGitHubMetadata(PDO $db, int $commentId, array
     ]);
 }
 
+// =====================================================================
+// Relationship sync (GraphQL)
+//
+// GitHub's relationships (parent/sub-issue + blocks/blocked-by) are
+// only exposed via GraphQL. We push from LSApp → GitHub on add and
+// remove; pull is intentionally out of scope. Both threads must carry
+// `github_issue_node_id` for any push to fire — local-only relationships
+// stay local until both sides get pushed individually.
+// =====================================================================
+
+const PAGE_FEEDBACK_GRAPHQL_ADD_SUB_ISSUE = <<<'GQL'
+mutation AddSubIssue($issueId: ID!, $subIssueId: ID!) {
+  addSubIssue(input: {issueId: $issueId, subIssueId: $subIssueId}) {
+    issue { id }
+  }
+}
+GQL;
+
+const PAGE_FEEDBACK_GRAPHQL_REMOVE_SUB_ISSUE = <<<'GQL'
+mutation RemoveSubIssue($issueId: ID!, $subIssueId: ID!) {
+  removeSubIssue(input: {issueId: $issueId, subIssueId: $subIssueId}) {
+    issue { id }
+  }
+}
+GQL;
+
+const PAGE_FEEDBACK_GRAPHQL_ADD_DEPENDENCY = <<<'GQL'
+mutation AddIssueDependency($blockingIssueId: ID!, $blockedIssueId: ID!) {
+  addIssueDependency(input: {blockingIssueId: $blockingIssueId, blockedIssueId: $blockedIssueId}) {
+    issue { id }
+  }
+}
+GQL;
+
+const PAGE_FEEDBACK_GRAPHQL_REMOVE_DEPENDENCY = <<<'GQL'
+mutation RemoveIssueDependency($blockingIssueId: ID!, $blockedIssueId: ID!) {
+  removeIssueDependency(input: {blockingIssueId: $blockingIssueId, blockedIssueId: $blockedIssueId}) {
+    issue { id }
+  }
+}
+GQL;
+
+/**
+ * Push a single relationship row to GitHub.
+ *
+ * Returns ['ok' => bool, 'error' => string|null, 'message' => string|null].
+ * On success: marks github_synced=1 + github_last_synced_at.
+ * On failure: marks sync_error.
+ */
+function pushPageFeedbackRelationshipToGitHub(PDO $db, int $relationshipId): array
+{
+    if (!isPageFeedbackGitHubEnabled()) {
+        return ['ok' => false, 'error' => 'disabled', 'message' => 'GitHub sync is disabled.'];
+    }
+
+    $stmt = $db->prepare("
+        SELECT r.*,
+               s.github_issue_node_id AS source_node,
+               t.github_issue_node_id AS target_node
+        FROM page_feedback_relationships r
+        JOIN page_feedback_threads s ON s.id = r.source_id
+        JOIN page_feedback_threads t ON t.id = r.target_id
+        WHERE r.id = :id
+    ");
+    $stmt->execute([':id' => $relationshipId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        return ['ok' => false, 'error' => 'not_found', 'message' => 'Relationship not found.'];
+    }
+
+    $sourceNode = (string)($row['source_node'] ?? '');
+    $targetNode = (string)($row['target_node'] ?? '');
+    if ($sourceNode === '' || $targetNode === '') {
+        // Cron will retry once both threads get pushed individually.
+        // Don't mark sync_error — there's nothing to retry yet.
+        return ['ok' => false, 'error' => 'not_linked', 'message' => 'Both threads must be linked to GitHub issues first.'];
+    }
+
+    $captured = [
+        'source_node' => $sourceNode,
+        'target_node' => $targetNode,
+        'type' => (string)$row['type'],
+    ];
+
+    $result = pageFeedbackInvokeRelationshipMutation('add', $captured);
+
+    if ($result['ok']) {
+        $upd = $db->prepare("
+            UPDATE page_feedback_relationships
+            SET github_synced = 1,
+                github_last_synced_at = :ts,
+                sync_error = NULL
+            WHERE id = :id
+        ");
+        $upd->execute([':id' => $relationshipId, ':ts' => date('Y-m-d H:i:s')]);
+    } else {
+        $upd = $db->prepare("UPDATE page_feedback_relationships SET sync_error = :err WHERE id = :id");
+        $upd->execute([':id' => $relationshipId, ':err' => (string)($result['message'] ?? 'GitHub push failed.')]);
+    }
+
+    return $result;
+}
+
+/**
+ * Mirror a relationship deletion to GitHub. Caller is responsible for
+ * passing the captured node_ids + type because the local row is
+ * usually gone by the time we want to fire the inverse mutation.
+ */
+function removePageFeedbackRelationshipFromGitHub(array $captured): array
+{
+    if (!isPageFeedbackGitHubEnabled()) {
+        return ['ok' => false, 'error' => 'disabled', 'message' => 'GitHub sync is disabled.'];
+    }
+    $sourceNode = (string)($captured['source_node'] ?? '');
+    $targetNode = (string)($captured['target_node'] ?? '');
+    if ($sourceNode === '' || $targetNode === '') {
+        return ['ok' => false, 'error' => 'not_linked', 'message' => 'Relationship was not linked to GitHub.'];
+    }
+    return pageFeedbackInvokeRelationshipMutation('remove', $captured);
+}
+
+/**
+ * Dispatch to the right GraphQL mutation based on (direction, type).
+ * direction = 'add' | 'remove'.
+ *
+ * Returns ['ok' => bool, 'error' => ?string, 'message' => ?string,
+ *          'graphql_response' => ?array].
+ */
+function pageFeedbackInvokeRelationshipMutation(string $direction, array $captured): array
+{
+    $sourceNode = (string)$captured['source_node'];
+    $targetNode = (string)$captured['target_node'];
+    $type = (string)$captured['type'];
+
+    if ($type === 'parent') {
+        // For parent type: source is the child, target is the parent.
+        // GitHub's mutation expects the parent issue's id + the sub-issue's id.
+        $query = $direction === 'add'
+            ? PAGE_FEEDBACK_GRAPHQL_ADD_SUB_ISSUE
+            : PAGE_FEEDBACK_GRAPHQL_REMOVE_SUB_ISSUE;
+        $variables = [
+            'issueId' => $targetNode,    // parent
+            'subIssueId' => $sourceNode, // child
+        ];
+    } elseif ($type === 'blocks') {
+        // For blocks type: source blocks target.
+        $query = $direction === 'add'
+            ? PAGE_FEEDBACK_GRAPHQL_ADD_DEPENDENCY
+            : PAGE_FEEDBACK_GRAPHQL_REMOVE_DEPENDENCY;
+        $variables = [
+            'blockingIssueId' => $sourceNode,
+            'blockedIssueId' => $targetNode,
+        ];
+    } else {
+        return ['ok' => false, 'error' => 'invalid_type', 'message' => "Unknown relationship type: {$type}"];
+    }
+
+    $raw = githubGraphQLRequest($query, $variables);
+
+    if (($raw['transport_error'] ?? false) || (int)($raw['status'] ?? 0) >= 400) {
+        return [
+            'ok' => false,
+            'error' => 'transport_error',
+            'message' => 'GitHub GraphQL request failed.',
+            'graphql_response' => $raw['body'] ?? null,
+        ];
+    }
+
+    $errors = $raw['graphql_errors'] ?? [];
+    if ($errors !== []) {
+        $messages = [];
+        foreach ($errors as $err) {
+            if (is_array($err) && isset($err['message'])) {
+                $messages[] = (string)$err['message'];
+            }
+        }
+        return [
+            'ok' => false,
+            'error' => 'graphql_error',
+            'message' => $messages !== [] ? implode('; ', $messages) : 'GraphQL mutation returned errors.',
+            'graphql_response' => $raw['body'] ?? null,
+        ];
+    }
+
+    return ['ok' => true, 'graphql_response' => $raw['body'] ?? null];
+}
+
 /**
  * Mark a thread's sync status (called on push failure).
  */
