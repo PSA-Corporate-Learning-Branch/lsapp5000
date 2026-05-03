@@ -7,6 +7,35 @@ enforceCliOnly();
 /**
  * Enhanced CSV and JSON to SQLite Import Script
  * Handles encoding issues, BOMs, and special characters from Word
+ *
+ * --- Cutover ownership contract ---
+ *
+ * This script is destructive on the tables it imports — every imported
+ * table is DELETE FROM + re-INSERT. Re-running it (e.g. nightly during
+ * the legacy testing window, or on cutover day) clobbers the listed
+ * tables but leaves everything else alone.
+ *
+ * Imported (clobbered on every run):
+ *   people, venues, courses, classes, classes_changes, classes_notes,
+ *   courses_people, development_partners, courses_development_partners,
+ *   partners, partner_contacts, platforms, courses_changes_categories,
+ *   links, link_categories, functions, functions_people, functions_teams,
+ *   resource_reviews, courses_changes (+ timeline, files, links).
+ *
+ * Preserved (never touched here — survive across re-imports):
+ *   audit_log, app_settings, page_feedback, saved_queries, api_tokens,
+ *   email_templates, email_log, email_queue, github_docs (+ FTS),
+ *   scheduled_tasks, access_requests, course_team_roles (seeded once),
+ *   leave_entries, leave_types, holiday_calendar, scheduling_*,
+ *   any user uploads in storage/uploads/, partner_contact_requests.json,
+ *   secondary databases (newsletters.db, content_inventory.db, surveys.db).
+ *
+ * If you add a new table that should survive cutover: do nothing — just
+ * don't import it here. If you add a new table that should be re-imported
+ * from legacy each time: add it to this script AND to the imported list
+ * above.
+ *
+ * See docs/development/legacy-cutover.md for the full cutover plan.
  */
 
 // Load application configuration
