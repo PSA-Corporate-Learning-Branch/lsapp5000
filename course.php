@@ -615,7 +615,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php else : ?>
             <div id="course-team-section">
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h2>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team<?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h2>
                 <?php if ($noteMessage && $htmxSwapTarget === 'team') : ?>
                 <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-1 px-2 small mb-2" role="alert"><?= htmlspecialchars($noteMessage) ?></div>
                 <?php endif; ?>

@@ -11,6 +11,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Administrator Guide](guides/administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
 | [Courses and Classes](guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
 | [People and Teams](guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
+| [Course Team Roles](guides/course-team-roles.md) | Per-course team membership, role catalog, importance levels, dashboard, lifecycle |
 | [Change Requests](guides/change-requests.md) | Course modification workflow, comments, files, timeline |
 | [Data Sync](guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
 | [Auto Email System](guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |

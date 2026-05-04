@@ -684,7 +684,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <!-- Course Team Roles -->
     <div class="card mb-5">
         <div class="card-header">
-            <h2 class="h5 mb-0"><a href="<?= $base ?>/course_roles.php" class="text-decoration-none text-reset">Course Team Roles</a><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h2>
+            <h2 class="h5 mb-0"><a href="<?= $base ?>/course_roles.php" class="text-decoration-none text-reset">Course Team Roles</a><?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h2>
         </div>
         <div class="card-body">
             <?php
@@ -1182,7 +1182,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         <div class="col-lg-6">
             <div class="card mb-3">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi <?= $rm['icon'] ?> me-1" aria-hidden="true"></i> Top <?= htmlspecialchars($roleName) ?>s<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h2>
+                    <h2 class="h6 mb-0"><i class="bi <?= $rm['icon'] ?> me-1" aria-hidden="true"></i> Top <?= htmlspecialchars($roleName) ?>s<?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h2>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
