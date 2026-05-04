@@ -490,7 +490,7 @@ if (!empty($person['Role'])) {
                             <?php if (!empty($person['Pronouns']) && $person['Pronouns'] !== 'Unspecified') : ?>
                                 <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Pronouns']) ?></p>
                             <?php endif; ?>
-                            <h2 class="h5 text-center mb-0"><?= htmlspecialchars(displayName($person)) ?></h2>
+                            <h2 class="h5 text-center mb-0"><?= htmlspecialchars(displayName($person)) ?><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h2>
                             <?php if (!empty($person['Title'])) : ?>
                                 <p class="text-center text-body-secondary mb-0"><?= htmlspecialchars($person['Title']) ?></p>
                             <?php endif; ?>

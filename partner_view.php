@@ -79,7 +79,7 @@ include 'includes/header.php';
                 <div class="text-center mb-3">
                     <i class="bi bi-building fs-1"></i>
                 </div>
-                <h1 class="h5 text-center mb-1"><?= htmlspecialchars($partner['name']) ?></h1>
+                <h1 class="h5 text-center mb-1"><?= htmlspecialchars($partner['name']) ?><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h1>
                 <p class="text-center">
                     <span class="badge bg-<?= $partner['status'] === 'active' ? 'success' : 'secondary' ?>">
                         <?= htmlspecialchars(ucfirst($partner['status'] ?? '')) ?>

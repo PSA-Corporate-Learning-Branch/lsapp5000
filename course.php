@@ -570,7 +570,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $partnerContactStmt->execute([(int)$course['LearningHubPartner']]);
                 $partnerContacts = $partnerContactStmt->fetchAll();
                 ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partner Contacts</h2>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partner Contacts<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
             <p class="text-body-secondary small mb-2">This course is managed by <?= htmlspecialchars($course['partner_name']) ?>, not directly by the Corporate Learning Branch.</p>
                 <?php if (!empty($partnerContacts)) : ?>
                     <?php foreach ($partnerContacts as $contact) :
@@ -615,7 +615,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php else : ?>
             <div id="course-team-section">
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team</h2>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h2>
                 <?php if ($noteMessage && $htmxSwapTarget === 'team') : ?>
                 <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-1 px-2 small mb-2" role="alert"><?= htmlspecialchars($noteMessage) ?></div>
                 <?php endif; ?>
@@ -1884,7 +1884,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php if ($mainTab === 'changes') : ?>
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h5 mb-0">Course Changes</h2>
+                <h2 class="h5 mb-0">Course Changes<?= docInfoIcon('docs/guides/change-requests.md', 'About Change Requests') ?></h2>
                 <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success btn-sm">New Change Request</a>
             </div>
 

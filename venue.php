@@ -73,7 +73,7 @@ include 'includes/header.php';
                     <div class="text-center mb-3">
                         <i class="bi bi-geo-alt-fill fs-1"></i>
                     </div>
-                    <h1 class="h4 card-title text-center"><?= htmlspecialchars($venue['VenueName'] ?? '') ?></h1>
+                    <h1 class="h4 card-title text-center"><?= htmlspecialchars($venue['VenueName'] ?? '') ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
 
                     <hr>
 
