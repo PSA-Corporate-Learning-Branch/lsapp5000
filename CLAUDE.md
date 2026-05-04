@@ -64,7 +64,7 @@ Individual PHP files in root directory. Key patterns:
 - **Edit pages** (`course_edit.php`, `class_edit.php`, `person_edit.php`): Admin forms
 - **Search** (`search.php`): Global FTS5 across courses, people, and classes
 - **Teams** (`teams.php`, `teams_admin.php`): Team hierarchy with directors featured, ED pulled out above teams
-- **Functions** (`function-map.php`, `function-graph.php`): Org function mapping and interactive SVG graph
+- **Functions** (`function-map.php`): Org function mapping
 - **Taxonomy** (`taxonomy.php`): Manage topics, audiences, delivery methods, platforms (admin)
 - **Other**: `course_request.php`, `requested_courses.php`, `class-bulk-insert.php`, `upcoming_classes.php`, `course_roles.php`, `partner_view.php`, `bythenumbers.php`, `onboarding.php`, `admin.php`, `requests.php`, `open-access-code-manager.php`, `classes-ical.php`, `profile-image.php`
 

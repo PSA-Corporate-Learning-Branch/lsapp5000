@@ -257,7 +257,6 @@ include 'includes/header.php';
                                 <div><strong><?= count($functions) ?></strong> functions</div>
                                 <div class="text-body-secondary small"><?= count($categories) ?> categories</div>
                             </div>
-                            <a href="<?= $base ?>/function-graph.php" class="btn btn-outline-primary btn-sm"><i class="bi bi-diagram-2 me-1" aria-hidden="true"></i>Graph</a>
                         </div>
                     </div>
                 </div>

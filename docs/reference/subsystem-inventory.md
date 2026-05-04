@@ -85,7 +85,6 @@ These are not subdirectories but matter operationally:
 - `requested_courses.php` — requested course review list
 - `class-bulk-insert.php` — multi-date class creation
 - `function-map.php` — function assignment UI
-- `function-graph.php` — function relationship visualization
 - `search.php` — global search
 - `classes-ical.php` — authenticated ICS feeds
 - `profile-image.php` — controlled profile image delivery
