@@ -172,7 +172,7 @@ include __DIR__ . '/../includes/header.php';
 
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-start mb-2">
-        <h1 class="mb-0">Documentation</h1>
+        <h1 class="mb-0">Documentation<?= docInfoIcon('docs/guides/documentation-hub.md', 'About the Documentation Hub') ?></h1>
         <?php if ($canCreateDocs) : ?>
             <a href="<?= $base ?>/documentation/new.php<?= $currentDir !== 'docs' ? '?dir=' . urlencode($currentDir) : '' ?>"
                class="btn btn-sm btn-primary">

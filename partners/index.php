@@ -440,7 +440,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h1 class="mb-2">Learning Partners</h1>
+                        <h1 class="mb-2">Learning Partners<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h1>
                         <p class="text-body-secondary mb-0">External organizations providing learning opportunities</p>
                     </div>
                     <div class="d-flex align-items-center gap-3">

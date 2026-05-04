@@ -314,7 +314,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h1 class="mb-2">Emailer</h1>
+                            <h1 class="mb-2">Emailer<?= docInfoIcon('docs/guides/newsletter-emailer.md', 'About the Emailer') ?></h1>
                             <p class="text-body-secondary mb-0">Newsletters and one-off email campaigns</p>
                         </div>
                         <div class="text-body-emphasis">

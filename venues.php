@@ -141,7 +141,7 @@ include 'includes/header.php';
                 <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h1 class="mb-2">Venues</h1>
+                            <h1 class="mb-2">Venues<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
                             <p class="text-body-secondary mb-0">Training locations across British Columbia</p>
                         </div>
                         <div class="d-flex gap-3 text-body-emphasis">

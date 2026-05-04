@@ -110,7 +110,7 @@ if (!$isHtmx) {
 <div class="container-fluid">
     <div class="row">
         <div class="col-md-3 col-lg-2 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
-            <h2 class="h5 mb-4">Leave Calendar</h2>
+            <h2 class="h5 mb-4">Leave Calendar<?= docInfoIcon('docs/guides/leave-calendar.md', 'About the Leave Calendar') ?></h2>
             <ul class="nav flex-column">
                 <li class="nav-item">
                     <a class="nav-link active text-body" href="<?= $base ?>/timeoff/">Team Calendar</a>

@@ -50,7 +50,7 @@ $base = APP_BASE_PATH;
             <!-- Main Content -->
             <div class="col-md-9 p-4">
                 <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                    <h1 class="mb-2">Application Settings</h1>
+                    <h1 class="mb-2">Application Settings<?= docInfoIcon('docs/guides/admin-and-settings.md', 'About Admin and Settings') ?></h1>
                     <p class="text-body-secondary mb-0">Configure system integrations and API connections</p>
                 </div>
 

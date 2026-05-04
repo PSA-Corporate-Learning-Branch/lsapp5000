@@ -185,7 +185,7 @@ include __DIR__ . '/../includes/header.php';
 
         <!-- Main Content -->
         <div class="col p-4">
-            <h1 class="h3 mb-3">Audit Log</h1>
+            <h1 class="h3 mb-3">Audit Log<?= docInfoIcon('docs/guides/admin-and-settings.md', 'About admin tools') ?></h1>
 
             <p class="text-body-secondary small mb-3">
                 <?= $totalRows ?> event<?= $totalRows !== 1 ? 's' : '' ?>

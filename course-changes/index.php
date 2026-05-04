@@ -279,7 +279,7 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2">Change Requests</h1>
+                            <h1 class="mb-2">Change Requests<?= docInfoIcon('docs/guides/change-requests.md', 'About Change Requests') ?></h1>
                             <p class="text-body-secondary mb-0">Track and manage course change requests</p>
                         </div>
                     </div>

@@ -938,7 +938,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 ?>
             <div class="mt-2 p-2 bg-body-secondary rounded">
                 <div class="d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold small">Open Access</span>
+                    <span class="fw-semibold small">Open Access<?= docInfoIcon('docs/guides/open-access.md', 'About Open Access') ?></span>
                     <?php if ($openAccess) : ?>
                         <span class="badge bg-primary-subtle text-primary-emphasis">Opted In</span>
                     <?php else : ?>

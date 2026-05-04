@@ -122,7 +122,7 @@ include 'includes/header.php';
 
             <!-- Main Content -->
             <div class="col p-4">
-                <h1 class="mb-1">Corporate Learning Branch Teams</h1>
+                <h1 class="mb-1">Corporate Learning Branch Teams<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
                 <h2 class="h4 text-uppercase text-body-secondary mb-4"><strong><?= count($allPeople) ?></strong> people on <strong><?= count($branchTeams) ?></strong> teams</h2>
 
                 <?php if ($executiveDirector) : ?>

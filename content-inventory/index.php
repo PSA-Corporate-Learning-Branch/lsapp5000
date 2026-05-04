@@ -36,7 +36,7 @@ if ($totalFiles === 0) {
     include __DIR__ . '/../includes/header.php';
     ?>
     <div class="container py-5 text-center">
-        <h1 class="mb-3">Content Inventory</h1>
+        <h1 class="mb-3">Content Inventory<?= docInfoIcon('docs/guides/content-inventory.md', 'About Content Inventory') ?></h1>
         <p class="text-body-secondary">No file data loaded yet. Run the migration and CSV import:</p>
         <pre class="text-start d-inline-block bg-body-tertiary p-3 rounded">php tools/migrate_learning_inventory.php
 php tools/import_learning_inventory_csv.php</pre>
@@ -214,7 +214,7 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2">Content Inventory</h1>
+                            <h1 class="mb-2">Content Inventory<?= docInfoIcon('docs/guides/content-inventory.md', 'About Content Inventory') ?></h1>
                             <p class="text-body-secondary mb-0">
                                 <?= number_format($totals['files']) ?> files &middot;
                                 <?= formatSizeHuman($totals['bytes']) ?> total

@@ -92,6 +92,24 @@ function csvSafeRow(array $row): array
     return array_map(fn($v) => is_string($v) ? csvSafe($v) : $v, $row);
 }
 
+/**
+ * Render a small info-icon link to an in-app documentation page.
+ *
+ * $docPath is a path under the docs/ tree, e.g. "docs/guides/open-access.md".
+ * The link opens the documentation viewer in a new tab so users don't lose their place.
+ */
+function docInfoIcon(string $docPath, string $label = 'View documentation'): string
+{
+    $base = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
+    $url = $base . '/documentation/github-doc.php?path=' . urlencode($docPath);
+    $labelEsc = htmlspecialchars($label, ENT_QUOTES);
+    return '<a href="' . $url . '" target="_blank" rel="noopener"'
+        . ' class="text-body-secondary text-decoration-none ms-1"'
+        . ' title="' . $labelEsc . '" aria-label="' . $labelEsc . '">'
+        . '<i class="bi bi-info-circle" aria-hidden="true"></i>'
+        . '</a>';
+}
+
 function isSafeExternalUrl(string $url): bool
 {
     $url = trim($url);

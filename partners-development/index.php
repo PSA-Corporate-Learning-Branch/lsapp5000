@@ -193,7 +193,7 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2">Development Partners</h1>
+                            <h1 class="mb-2">Development Partners<?= docInfoIcon('docs/guides/development-partners.md', 'About Development Partners') ?></h1>
                             <p class="text-body-secondary mb-0">External development and consulting partners</p>
                         </div>
                     </div>

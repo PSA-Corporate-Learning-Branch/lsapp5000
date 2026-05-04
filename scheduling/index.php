@@ -50,7 +50,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h1 class="mb-2">Class Scheduling</h1>
+                        <h1 class="mb-2">Class Scheduling<?= docInfoIcon('docs/guides/class-scheduling.md', 'About Class Scheduling') ?></h1>
                         <p class="text-body-secondary mb-0">
                             Coordinate tentative class schedules with facilitators before submitting to operations. <a href="../documentation/github-doc.php?path=docs%2Fguides%2Fclass-scheduling.md">Read the guide</a>.
                         </p>

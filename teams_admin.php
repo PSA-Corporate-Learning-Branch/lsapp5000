@@ -129,7 +129,7 @@ include 'includes/header.php';
 <div class="container-fluid">
     <div class="row">
         <div class="col-lg-8 offset-lg-2 p-4">
-            <h1 class="mb-4"><i class="bi bi-people-fill me-2"></i>Manage Teams</h1>
+            <h1 class="mb-4"><i class="bi bi-people-fill me-2"></i>Manage Teams<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
             <p class="text-body-secondary mb-4">
                 <a href="<?= $base ?>/teams.php" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Back to Teams</a>
             </p>

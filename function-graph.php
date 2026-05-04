@@ -103,7 +103,7 @@ include 'includes/header.php';
     </nav>
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1 class="h4 mb-0">Function Graph</h1>
+        <h1 class="h4 mb-0">Function Graph<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
         <a href="<?= $base ?>/function-map.php" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list me-1" aria-hidden="true"></i>List View</a>
     </div>
 

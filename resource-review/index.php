@@ -157,7 +157,7 @@ include __DIR__ . '/includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2">Resource Reviews</h1>
+                            <h1 class="mb-2">Resource Reviews<?= docInfoIcon('docs/guides/resource-reviews.md', 'About Resource Reviews') ?></h1>
                             <p class="text-body-secondary mb-0">Learning resource alignment reviews</p>
                         </div>
                     </div>

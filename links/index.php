@@ -72,7 +72,7 @@ include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container py-4">
-    <h1 class="mb-4">Link Manager</h1>
+    <h1 class="mb-4">Link Manager<?= docInfoIcon('docs/guides/link-manager.md', 'About the Link Manager') ?></h1>
 
     <?php if ($message) : ?>
         <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible" role="alert">

@@ -385,7 +385,7 @@ include 'includes/header.php';
                 <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h1 class="mb-2">People</h1>
+                            <h1 class="mb-2">People<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
                             <p class="text-body-secondary mb-0">Staff and instructors in the learning system</p>
                         </div>
                         <div class="d-flex align-items-center gap-3">

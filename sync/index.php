@@ -268,7 +268,7 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2">Synchronize</h1>
+                            <h1 class="mb-2">Synchronize<?= docInfoIcon('docs/guides/data-sync.md', 'About data sync') ?></h1>
                             <p class="text-body-secondary mb-0">
                                 <?php if ($activeTab === 'courses') : ?>
                                     Upload LearningHUB catalog exports and sync courses to the database
