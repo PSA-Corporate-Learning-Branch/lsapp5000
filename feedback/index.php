@@ -21,6 +21,7 @@ $view = (string)($_GET['view'] ?? 'kanban');
 if (!in_array($view, ['kanban', 'table'], true)) {
     $view = 'kanban';
 }
+$hideClosed = !empty($_GET['hide_closed']);
 
 // ---------------------------------------------------------------------
 // Kanban column definitions.
@@ -206,7 +207,7 @@ function renderKanbanCard(array $thread, array $kanbanColumns): string
                         $label = $kanbanColumns[$target]['label'] ?? ucwords(str_replace('_', ' ', $target));
                         ?>
                     <li>
-                        <form method="post" hx-post="index.php" hx-target="#kanbanBoard" hx-swap="outerHTML">
+                        <form method="post" action="index.php<?= $_SERVER['QUERY_STRING'] !== '' ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '' ?>" hx-post="index.php<?= $_SERVER['QUERY_STRING'] !== '' ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '' ?>" hx-target="#kanbanBoard" hx-swap="outerHTML">
                             <?= $csrf ?>
                             <input type="hidden" name="thread_id" value="<?= $threadId ?>">
                             <input type="hidden" name="status" value="<?= htmlspecialchars($target) ?>">
@@ -225,12 +226,15 @@ function renderKanbanCard(array $thread, array $kanbanColumns): string
     return (string)ob_get_clean();
 }
 
-function renderKanbanBoard(array $kanbanColumns, array $buckets, array $archivedThreads, bool $showArchived, array $queryParams): string
+function renderKanbanBoard(array $kanbanColumns, array $buckets, array $archivedThreads, bool $showArchived, array $queryParams, bool $hideClosed = false): string
 {
     ob_start();
     ?>
-    <div id="kanbanBoard" class="page-feedback-kanban" data-can-move="<?= canModeratePageFeedback() ? '1' : '0' ?>">
+    <div id="kanbanBoard" class="page-feedback-kanban<?= $hideClosed ? ' hide-closed' : '' ?>" data-can-move="<?= canModeratePageFeedback() ? '1' : '0' ?>">
         <?php foreach ($kanbanColumns as $statusKey => $col) :
+            if ($hideClosed && $statusKey === 'closed') {
+                continue;
+            }
             $count = count($buckets[$statusKey]);
             ?>
         <section class="kanban-column" data-status="<?= htmlspecialchars($statusKey) ?>">
@@ -392,7 +396,7 @@ if ($isHtmx && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($view === 'table') {
         echo renderTableView($threads, $kanbanColumns, $showArchived);
     } else {
-        echo renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET);
+        echo renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET, $hideClosed);
     }
     exit;
 }
@@ -408,11 +412,16 @@ include __DIR__ . '/../includes/header.php';
     gap: 1rem;
     align-items: start;
 }
+.page-feedback-kanban.hide-closed {
+    grid-template-columns: repeat(3, minmax(220px, 1fr));
+}
 @media (max-width: 991.98px) {
-    .page-feedback-kanban { grid-template-columns: repeat(2, minmax(220px, 1fr)); }
+    .page-feedback-kanban,
+    .page-feedback-kanban.hide-closed { grid-template-columns: repeat(2, minmax(220px, 1fr)); }
 }
 @media (max-width: 575.98px) {
-    .page-feedback-kanban { grid-template-columns: 1fr; }
+    .page-feedback-kanban,
+    .page-feedback-kanban.hide-closed { grid-template-columns: 1fr; }
 }
 .kanban-column {
     background: var(--bs-body-tertiary-bg);
@@ -460,7 +469,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="container-fluid">
     <div class="row">
         <!-- Sidebar Filters -->
-        <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+        <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
             <h2 class="h5 mb-4">Filters</h2>
             <form method="get" action="">
                 <input type="hidden" name="view" value="<?= htmlspecialchars($view) ?>">
@@ -507,7 +516,14 @@ include __DIR__ . '/../includes/header.php';
         <!-- Main Content -->
         <div class="col p-4">
             <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
-                <div>
+                <div class="d-flex align-items-start gap-2">
+                    <button class="btn btn-outline-secondary" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#filterSidebar"
+                            aria-expanded="true" aria-controls="filterSidebar"
+                            aria-label="Toggle sidebar">
+                        <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                    </button>
+                    <div>
                     <h1 class="h3 mb-1">Page Feedback</h1>
                     <p class="text-body-secondary mb-0">
                         <?php if ($view === 'kanban') : ?>
@@ -518,6 +534,7 @@ include __DIR__ . '/../includes/header.php';
                         between statuses. Archived threads are hidden by default.
                         <?php endif; ?>
                     </p>
+                    </div>
                 </div>
                 <div class="d-flex align-items-center gap-3">
                     <div class="btn-group" role="group" aria-label="View mode">
@@ -538,6 +555,22 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-table me-1" aria-hidden="true"></i>Table
                         </a>
                     </div>
+                    <?php if ($view === 'kanban') :
+                        $closedToggleQuery = $_GET;
+                        if ($hideClosed) {
+                            unset($closedToggleQuery['hide_closed']);
+                        } else {
+                            $closedToggleQuery['hide_closed'] = '1';
+                        }
+                        $closedToggleUrl = 'index.php?' . http_build_query($closedToggleQuery);
+                        ?>
+                    <a href="<?= htmlspecialchars($closedToggleUrl) ?>"
+                       class="btn btn-sm btn-outline-secondary"
+                       aria-pressed="<?= $hideClosed ? 'true' : 'false' ?>"
+                       title="<?= $hideClosed ? 'Show the Closed column' : 'Hide the Closed column' ?>">
+                        <i class="bi <?= $hideClosed ? 'bi-eye' : 'bi-eye-slash' ?> me-1" aria-hidden="true"></i><?= $hideClosed ? 'Show Closed' : 'Hide Closed' ?>
+                    </a>
+                    <?php endif; ?>
                     <div class="text-body-secondary small">
                         <strong><?= count($threads) ?></strong> total
                     </div>
@@ -551,7 +584,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if ($view === 'table') : ?>
                 <?= renderTableView($threads, $kanbanColumns, $showArchived) ?>
             <?php else : ?>
-                <?= renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET) ?>
+                <?= renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET, $hideClosed) ?>
             <?php endif; ?>
         </div>
     </div>
