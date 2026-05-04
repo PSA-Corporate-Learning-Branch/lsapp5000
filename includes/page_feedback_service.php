@@ -51,16 +51,25 @@ function normalizePageFeedbackPath(string $path): string
 
     // The documentation hub renders different pages from a single
     // entrypoint via ?path=docs/foo.md, so preserve it as the scope
-    // key. Other pages get the tab allowlist (e.g. classes.php?tab=calendar).
+    // key. Other pages get the tab + step allowlist (e.g.
+    // classes.php?tab=calendar, course-changes/create.php?step=2).
     if ($cleanPath === '/documentation/github-doc.php') {
         $docPath = pageFeedbackDocPathValue($raw);
         if ($docPath !== null) {
             $cleanPath .= '?path=' . $docPath;
         }
     } else {
+        $extras = [];
         $tab = pageFeedbackQueryParamValue($raw, 'tab');
         if ($tab !== null) {
-            $cleanPath .= '?tab=' . $tab;
+            $extras[] = 'tab=' . $tab;
+        }
+        $step = pageFeedbackQueryParamValue($raw, 'step');
+        if ($step !== null) {
+            $extras[] = 'step=' . $step;
+        }
+        if ($extras) {
+            $cleanPath .= '?' . implode('&', $extras);
         }
     }
 

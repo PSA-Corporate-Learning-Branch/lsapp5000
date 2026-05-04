@@ -57,11 +57,16 @@
                 }
                 return pathname;
             }
+            const extras = [];
             const tab = params.get('tab') || '';
             if (/^[A-Za-z0-9_-]{1,40}$/.test(tab)) {
-                return pathname + '?tab=' + tab;
+                extras.push('tab=' + tab);
             }
-            return pathname;
+            const step = params.get('step') || '';
+            if (/^[A-Za-z0-9_-]{1,40}$/.test(step)) {
+                extras.push('step=' + step);
+            }
+            return extras.length ? pathname + '?' + extras.join('&') : pathname;
         }
 
         function currentPageUrl() {

@@ -190,6 +190,32 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertSame('/classes.php', normalizePageFeedbackPath('/classes.php?tab='));
     }
 
+    public function testNormalizePagePathPreservesStepQueryParam(): void
+    {
+        // Wizards use ?step=N; each step gets its own pin scope.
+        $this->assertSame(
+            '/course-changes/create.php?step=2',
+            normalizePageFeedbackPath('/course-changes/create.php?step=2')
+        );
+        $this->assertSame(
+            '/course-changes/create.php?step=2',
+            normalizePageFeedbackPath('/course-changes/create.php?courseid=ABC&step=2')
+        );
+        // Tab and step combine, in that order.
+        $this->assertSame(
+            '/foo.php?tab=alpha&step=3',
+            normalizePageFeedbackPath('/foo.php?tab=alpha&step=3')
+        );
+        // Step is ignored on the documentation hub — path is the scope key.
+        $this->assertSame(
+            '/documentation/github-doc.php?path=docs/README.md',
+            normalizePageFeedbackPath('/documentation/github-doc.php?path=docs/README.md&step=2')
+        );
+        // Bad step values are dropped silently.
+        $this->assertSame('/foo.php', normalizePageFeedbackPath('/foo.php?step=../etc'));
+        $this->assertSame('/foo.php', normalizePageFeedbackPath('/foo.php?step='));
+    }
+
     public function testNormalizePagePathPreservesDocumentationPath(): void
     {
         $this->assertSame(
