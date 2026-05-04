@@ -340,7 +340,7 @@ const pages = [
     // =========================================================================
     {
         name: 'email-templates',
-        path: '/emails/',
+        path: '/settings/email-notifications.php?tab=templates',
         description: 'Email Templates',
         section: 'Email',
         waitFor: '.card',
@@ -348,14 +348,14 @@ const pages = [
     },
     {
         name: 'email-template-edit',
-        path: '/emails/template_edit.php?slug=partner-request-team-notify',
+        path: '/settings/email-template-edit.php?slug=partner-request-team-notify',
         description: 'Edit Email Template',
         section: 'Email',
         waitFor: 'form'
     },
     {
         name: 'email-log',
-        path: '/emails/log.php',
+        path: '/settings/email-notifications.php?tab=log',
         description: 'Email Send Log',
         section: 'Email',
         waitFor: '.container-fluid',

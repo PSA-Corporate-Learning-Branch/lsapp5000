@@ -98,10 +98,10 @@ function buildPages()
     { path: '/sync/index.php', name: 'Sync Dashboard' },
     { path: '/sync/history.php', name: 'Sync History' },
 
-    // Email Templates (admin)
-    { path: '/emails/', name: 'Email Templates' },
-    { path: '/emails/template_edit.php?slug=partner-request-team-notify', name: 'Email Template Edit' },
-    { path: '/emails/log.php', name: 'Email Log' },
+    // Email Notifications (admin) — single hub at /settings/email-notifications.php with tabs
+    { path: '/settings/email-notifications.php?tab=templates', name: 'Email Templates' },
+    { path: '/settings/email-template-edit.php?slug=partner-request-team-notify', name: 'Email Template Edit' },
+    { path: '/settings/email-notifications.php?tab=log', name: 'Email Log' },
 
     // Admin Dashboard
     { path: '/admin.php', name: 'Admin Dashboard' },
