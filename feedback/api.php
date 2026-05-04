@@ -290,7 +290,9 @@ try {
             $matches = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
-        echo '<div class="page-feedback-picker-results list-group list-group-flush" role="listbox">';
+        // Plain list of submit buttons, not a listbox — see thread.php
+        // for the rationale. The buttons retain native button semantics.
+        echo '<div class="page-feedback-picker-results list-group list-group-flush">';
         if ($matches === []) {
             echo '<div class="list-group-item text-body-secondary small">';
             echo strlen($query) === 0
@@ -314,8 +316,7 @@ try {
                 // attribute. Click → form posts with target_id=N taking
                 // precedence over the manual input below the picker.
                 echo '<button type="submit" form="addRelForm" name="target_id" value="' . $rid . '" '
-                    . 'class="list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2" '
-                    . 'role="option">';
+                    . 'class="list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2">';
                 echo '<span class="text-truncate">';
                 echo '<span class="text-body-secondary me-1">#' . $rid . '</span>';
                 echo htmlspecialchars($title);

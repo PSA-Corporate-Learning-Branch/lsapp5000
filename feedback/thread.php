@@ -724,10 +724,17 @@ include __DIR__ . '/../includes/header.php';
                          click submits with target_id from the button value. -->
                     <div class="mt-2">
                         <label for="relSearch" class="form-label small mb-1">Find a thread</label>
+                        <!-- Plain search input + list of submit buttons —
+                             not a real combobox. A proper combobox
+                             requires arrow-key navigation and
+                             aria-activedescendant, which would need
+                             scripting; the half-implemented version is
+                             worse for AT users. The aria-controls hint
+                             is enough to associate input with results. -->
                         <input id="relSearch" type="search" class="form-control form-control-sm"
                                placeholder="Search by title, body, or #id…"
                                autocomplete="off"
-                               role="combobox" aria-expanded="false" aria-controls="relPickerResults"
+                               aria-controls="relPickerResults"
                                hx-get="api.php?action=thread_picker&source_id=<?= (int)$thread['id'] ?>"
                                hx-trigger="input changed delay:250ms, focus"
                                hx-target="#relPickerResults"
@@ -746,7 +753,12 @@ include __DIR__ . '/../includes/header.php';
                                 <option value="blocks">Mark as blocking</option>
                             </select>
                         </div>
-                        <div id="relPickerResults" class="border rounded mb-2" style="max-height: 18rem; overflow-y: auto;">
+                        <!-- aria-live on the results container so AT users
+                             hear when matches arrive after typing.
+                             "polite" so it doesn't interrupt the user. -->
+                        <div id="relPickerResults" class="border rounded mb-2"
+                             style="max-height: 18rem; overflow-y: auto;"
+                             aria-live="polite" aria-busy="false">
                             <div class="list-group list-group-flush">
                                 <div class="list-group-item text-body-secondary small">
                                     Type to search for a thread to link.
