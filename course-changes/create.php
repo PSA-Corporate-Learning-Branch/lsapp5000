@@ -527,16 +527,16 @@ include __DIR__ . '/../includes/header.php';
 <link href="<?= $base ?>/assets/css/stepper.css" rel="stylesheet">
 
 <div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="index.php">Change Requests</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/course.php?id=<?= htmlspecialchars(urlencode($courseid)) ?>"><?= htmlspecialchars($courseName) ?></a></li>
-            <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($steps[$step]) ?></li>
-        </ol>
-    </nav>
-
     <div class="row justify-content-center">
         <div class="col-lg-8">
+
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="index.php">Change Requests</a></li>
+                    <li class="breadcrumb-item"><a href="<?= $base ?>/course.php?id=<?= htmlspecialchars(urlencode($courseid)) ?>"><?= htmlspecialchars($courseName) ?></a></li>
+                    <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($steps[$step]) ?></li>
+                </ol>
+            </nav>
 
             <!-- Course header -->
             <h1 class="mb-1"><?= htmlspecialchars($courseName) ?></h1>
