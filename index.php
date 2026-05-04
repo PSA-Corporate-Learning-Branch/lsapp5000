@@ -735,7 +735,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <div id="dashboard-taxonomy">
     <div class="card mb-5">
         <div class="card-header">
-            <h2 class="h5 mb-0"><a href="<?= $base ?>/courses.php" class="text-decoration-none text-reset">Course Categorization</a> <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= number_format($activeCoursesCount) ?> active courses</span><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h2>
+            <h2 class="h5 mb-0"><a href="<?= $base ?>/courses.php" class="text-decoration-none text-reset">Course Categorization</a> <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= number_format($activeCoursesCount) ?> active courses</span><?= docInfoIcon('docs/guides/admin/taxonomy.md', 'About Course Taxonomies') ?></h2>
         </div>
         <div class="row g-0">
             <div class="col-md-3 border-end">
@@ -1130,9 +1130,19 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         </div>
     </div>
 
-    <!-- Top Contributors -->
-    <?php if (!empty($topContributors)) : ?>
+    <!-- Top Contributors / Top by Course Team Role -->
+    <?php
+    $hasAnyTop = !empty($topContributors);
+    foreach ($topByRole as $rt) {
+        if (!empty($rt)) {
+            $hasAnyTop = true;
+            break;
+        }
+    }
+    ?>
+    <?php if ($hasAnyTop) : ?>
     <div class="row g-3 mb-5">
+        <?php if (!empty($topContributors)) : ?>
         <div class="col-lg-6">
             <div class="card">
                 <div class="card-header">
@@ -1171,6 +1181,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                 </div>
             </div>
         </div>
+        <?php endif; ?>
 
         <!-- Top by Course Team Role -->
         <?php foreach ($topByRole as $roleName => $roleTop) :
