@@ -54,7 +54,7 @@ if (!$courseid) {
     exit;
 }
 
-$cnStmt = $db->prepare("SELECT CourseID, CourseName FROM courses WHERE CourseID = ?");
+$cnStmt = $db->prepare("SELECT CourseID, CourseName, Status, isMoodle, delivery_method_id, Alchemer FROM courses WHERE CourseID = ?");
 $cnStmt->execute([$courseid]);
 $course = $cnStmt->fetch();
 if (!$course) {
@@ -63,6 +63,27 @@ if (!$course) {
     exit;
 }
 $courseName = $course['CourseName'];
+
+/**
+ * Returns null if the category applies to this course, or a reason string
+ * explaining why it does not. Reasons are shown in the disabled UI.
+ */
+function categoryDisabledReason(string $category, array $course): ?string
+{
+    $isActive = ($course['Status'] ?? '') === 'Active';
+    $isMoodle = !empty($course['isMoodle']);
+    $isCuratedPathway = (int)($course['delivery_method_id'] ?? 0) === 4;
+    $hasSurvey = trim((string)($course['Alchemer'] ?? '')) !== '';
+
+    return match ($category) {
+        'Open Course'             => $isActive ? 'This course is already Active.' : null,
+        'Close Course'            => !$isActive ? 'This course is not currently Active.' : null,
+        'New Moodle Cohort'       => !$isMoodle ? 'This course is not a Moodle course.' : null,
+        'Curated Pathway Update'  => !$isCuratedPathway ? 'Delivery method is not Curated Pathway.' : null,
+        'Survey Request'          => $hasSurvey ? 'A survey ID is already on file for this course.' : null,
+        default                   => null,
+    };
+}
 
 // ── Cancel handler ───────────────────────────────────────────────────
 
@@ -118,6 +139,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $catStmt->execute([$category]);
             if (!$catStmt->fetch()) {
                 $_SESSION['error'] = 'Please select a valid category.';
+                header('Location: create.php?courseid=' . urlencode($courseid) . '&step=1'); // nosemgrep: php.lang.security.injection.tainted-sql-string.tainted-sql-string
+                exit;
+            }
+            $disabledReason = categoryDisabledReason($category, $course);
+            if ($disabledReason !== null) {
+                $_SESSION['error'] = 'That category is not applicable: ' . $disabledReason;
                 header('Location: create.php?courseid=' . urlencode($courseid) . '&step=1'); // nosemgrep: php.lang.security.injection.tainted-sql-string.tainted-sql-string
                 exit;
             }
@@ -549,23 +576,33 @@ include __DIR__ . '/../includes/header.php';
                     <div class="card-body">
                         <p class="text-body-secondary">Choose the category that best describes your request. Each category has specific guidance to help you provide the right information. Expand any category to read the full guidance before deciding.</p>
 
-                        <?php foreach ($categoriesData as $cat) : ?>
+                        <?php foreach ($categoriesData as $cat) :
+                            $disabledReason = categoryDisabledReason($cat['category'], $course);
+                            $isDisabled = $disabledReason !== null;
+                            ?>
                             <form method="post" class="mb-3">
                                 <input type="hidden" name="courseid" value="<?= htmlspecialchars($courseid) ?>">
                                 <input type="hidden" name="current_step" value="1">
                                 <input type="hidden" name="category" value="<?= htmlspecialchars($cat['category']) ?>">
                                 <?= csrfField() ?>
 
-                                <div class="card <?= ($draft['category'] ?? '') === $cat['category'] ? 'border-primary' : '' ?>">
+                                <div class="card <?= ($draft['category'] ?? '') === $cat['category'] ? 'border-primary' : '' ?> <?= $isDisabled ? 'opacity-75 bg-body-tertiary' : '' ?>">
                                     <div class="card-body">
                                         <div class="d-flex justify-content-between align-items-start">
                                             <div class="flex-grow-1">
-                                                <h3 class="h6 mb-1"><?= htmlspecialchars($cat['category']) ?></h3>
-                                                <?php if ($cat['summary']) : ?>
+                                                <h3 class="h6 mb-1">
+                                                    <?= htmlspecialchars($cat['category']) ?>
+                                                    <?php if ($isDisabled) : ?>
+                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">Not applicable</span>
+                                                    <?php endif; ?>
+                                                </h3>
+                                                <?php if ($isDisabled) : ?>
+                                                    <p class="text-body-secondary mb-0 small fst-italic"><?= htmlspecialchars($disabledReason) ?></p>
+                                                <?php elseif ($cat['summary']) : ?>
                                                     <p class="text-body-secondary mb-0 small"><?= htmlspecialchars($cat['summary']) ?></p>
                                                 <?php endif; ?>
                                             </div>
-                                            <button type="submit" class="btn btn-primary btn-sm ms-3 flex-shrink-0">Select</button>
+                                            <button type="submit" class="btn btn-primary btn-sm ms-3 flex-shrink-0" <?= $isDisabled ? 'disabled' : '' ?>>Select</button>
                                         </div>
                                         <?php if ($cat['guidance']) : ?>
                                             <details class="mt-2">
