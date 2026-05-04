@@ -41,7 +41,15 @@ class PermissionBoundaryTest extends TestCase
 
     public function testEmailTemplatesRejectOrdinaryUser(): void
     {
-        $response = $this->requestPage('emails/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+        // The standalone emails/ sub-app was consolidated into the
+        // settings/email-notifications panel (commit f4d1787). The
+        // panel is super-only via requireAuth(true) at file head.
+        $response = $this->requestPage(
+            'settings/email-notifications.php',
+            ['tab' => 'templates'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
         $this->assertSame(403, $response['status']);
     }
 
