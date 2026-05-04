@@ -104,7 +104,7 @@ function docInfoIcon(string $docPath, string $label = 'View documentation'): str
     $url = $base . '/documentation/github-doc.php?path=' . urlencode($docPath);
     $labelEsc = htmlspecialchars($label, ENT_QUOTES);
     return '<a href="' . $url . '" target="_blank" rel="noopener"'
-        . ' class="text-body-secondary text-decoration-none ms-1"'
+        . ' class="doc-info-icon text-body-secondary text-decoration-none ms-1 align-middle"'
         . ' title="' . $labelEsc . '" aria-label="' . $labelEsc . '">'
         . '<i class="bi bi-info-circle" aria-hidden="true"></i>'
         . '</a>';
