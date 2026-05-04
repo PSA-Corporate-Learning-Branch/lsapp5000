@@ -127,7 +127,7 @@ require_once 'includes/header.php';
 
         <!-- Main Content -->
         <div class="col p-4">
-            <h1 class="h3 mb-4">LST Dashboard</h1>
+            <h1 class="h3 mb-4">LST Dashboard<?= docInfoIcon('docs/guides/admin/dashboard.md', 'About the admin dashboard') ?></h1>
 
             <div class="row g-4">
                 <!-- New Class Service Requests -->

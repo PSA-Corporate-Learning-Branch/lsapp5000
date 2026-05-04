@@ -302,6 +302,10 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         <div class="col-xl-4 col-md-6">
             <div class="card bg-dark-subtle">
                 <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center small text-body-secondary mb-2">
+                        <span>Global search</span>
+                        <?= docInfoIcon('docs/guides/admin/search.md', 'About global search') ?>
+                    </div>
                     <form method="get" action="<?= $base ?>/search.php" role="search">
                         <div class="input-group input-group-lg">
                             <span class="input-group-text border-end-0"><i class="bi bi-search text-body-secondary" aria-hidden="true"></i></span>
@@ -344,7 +348,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         <div class="card-header d-flex justify-content-between align-items-center position-relative">
             <div>
                 <h2 class="h5 mb-0 d-inline">
-                    <i class="bi bi-calendar-week me-1" aria-hidden="true"></i> Week at a Glance
+                    <i class="bi bi-calendar-week me-1" aria-hidden="true"></i> Week at a Glance<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?>
                 </h2>
                 <?php if ($totalClassesThisWeek > 0) : ?>
                     <span class="badge bg-secondary-subtle text-body-emphasis ms-1"><?= $totalClassesThisWeek ?> class<?= $totalClassesThisWeek !== 1 ? 'es' : '' ?></span>
@@ -645,7 +649,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <?php if (!empty($topPartners)) : ?>
     <div class="card mb-5">
         <div class="card-header">
-            <h3 class="h4 mb-2"><i class="bi bi-building me-1" aria-hidden="true"></i> Top 4 Corporate Learning Partners</h3>
+            <h3 class="h4 mb-2"><i class="bi bi-building me-1" aria-hidden="true"></i> Top 4 Corporate Learning Partners<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h3>
             <p class="text-body-secondary mb-0">In the BC Public Service, corporate learning is a shared space. Corporate learning partners are all committed to offering learning, development and growth opportunities for all our employees.</p>
         </div>
         <div class="card-body">
@@ -680,7 +684,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <!-- Course Team Roles -->
     <div class="card mb-5">
         <div class="card-header">
-            <h2 class="h5 mb-0"><a href="<?= $base ?>/course_roles.php" class="text-decoration-none text-reset">Course Team Roles</a></h2>
+            <h2 class="h5 mb-0"><a href="<?= $base ?>/course_roles.php" class="text-decoration-none text-reset">Course Team Roles</a><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h2>
         </div>
         <div class="card-body">
             <?php
@@ -731,7 +735,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <div id="dashboard-taxonomy">
     <div class="card mb-5">
         <div class="card-header">
-            <h2 class="h5 mb-0"><a href="<?= $base ?>/courses.php" class="text-decoration-none text-reset">Course Categorization</a> <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= number_format($activeCoursesCount) ?> active courses</span></h2>
+            <h2 class="h5 mb-0"><a href="<?= $base ?>/courses.php" class="text-decoration-none text-reset">Course Categorization</a> <span class="badge bg-secondary-subtle text-body-emphasis fs-5"><?= number_format($activeCoursesCount) ?> active courses</span><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h2>
         </div>
         <div class="row g-0">
             <div class="col-md-3 border-end">
@@ -1012,7 +1016,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             <?php if (!empty($top5)) : ?>
             <div class="card mb-3">
                 <div class="card-header">
-                    <h2 class="h6 mb-0">Top Facilitators <span class="text-body-secondary small fw-normal">(12 months)</span></h2>
+                    <h2 class="h6 mb-0">Top Facilitators <span class="text-body-secondary small fw-normal">(12 months)</span><?= docInfoIcon('docs/guides/analytics-and-reports.md', 'About analytics and reports') ?></h2>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
@@ -1056,7 +1060,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             <?php if ($fcTotal > 0) : ?>
             <div class="card">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-graph-up me-1" aria-hidden="true"></i> Classes Facilitated <span class="text-body-secondary small fw-normal">(<?= number_format($fcTotal) ?>)</span></h2>
+                    <h2 class="h6 mb-0"><i class="bi bi-graph-up me-1" aria-hidden="true"></i> Classes Facilitated <span class="text-body-secondary small fw-normal">(<?= number_format($fcTotal) ?>)</span><?= docInfoIcon('docs/guides/analytics-and-reports.md', 'About analytics and reports') ?></h2>
                 </div>
                 <div class="card-body">
                     <?php renderLineChart($fcMonths, $fcValues, $fcNiceMax, $fcTotal, 'classes facilitated', 'classes'); ?>
@@ -1070,7 +1074,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             <?php if (!empty($topAdmins)) : ?>
             <div class="card mb-3">
                 <div class="card-header">
-                    <h2 class="h6 mb-0">Top Administrators <span class="text-body-secondary small fw-normal">(12 months)</span></h2>
+                    <h2 class="h6 mb-0">Top Administrators <span class="text-body-secondary small fw-normal">(12 months)</span><?= docInfoIcon('docs/guides/analytics-and-reports.md', 'About analytics and reports') ?></h2>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
@@ -1116,7 +1120,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             <?php if ($srTotal > 0) : ?>
             <div class="card">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-graph-up me-1" aria-hidden="true"></i> Service Requests <span class="text-body-secondary small fw-normal">(<?= number_format($srTotal) ?>)</span></h2>
+                    <h2 class="h6 mb-0"><i class="bi bi-graph-up me-1" aria-hidden="true"></i> Service Requests <span class="text-body-secondary small fw-normal">(<?= number_format($srTotal) ?>)</span><?= docInfoIcon('docs/guides/change-requests.md', 'About Change Requests') ?></h2>
                 </div>
                 <div class="card-body">
                     <?php renderLineChart($srMonths, $srValues, $srNiceMax, $srTotal, 'service requests', 'requests'); ?>
@@ -1132,7 +1136,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         <div class="col-lg-6">
             <div class="card">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-github me-1" aria-hidden="true"></i> Top Contributors <span class="text-body-secondary small fw-normal">(all time)</span></h2>
+                    <h2 class="h6 mb-0"><i class="bi bi-github me-1" aria-hidden="true"></i> Top Contributors <span class="text-body-secondary small fw-normal">(all time)</span><?= docInfoIcon('docs/guides/documentation-hub.md', 'About the Documentation Hub') ?></h2>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
@@ -1178,7 +1182,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         <div class="col-lg-6">
             <div class="card mb-3">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi <?= $rm['icon'] ?> me-1" aria-hidden="true"></i> Top <?= htmlspecialchars($roleName) ?>s</h2>
+                    <h2 class="h6 mb-0"><i class="bi <?= $rm['icon'] ?> me-1" aria-hidden="true"></i> Top <?= htmlspecialchars($roleName) ?>s<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h2>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">

@@ -193,7 +193,7 @@ include 'includes/header.php';
             <!-- ═══════════════════════════════════════════════════════ -->
 
                 <?php $statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active'; ?>
-            <h1 class="mb-1">Courses Without a <?= htmlspecialchars(ucfirst($selectedRole)) ?></h1>
+            <h1 class="mb-1">Courses Without a <?= htmlspecialchars(ucfirst($selectedRole)) ?><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
             <p class="text-body-secondary mb-3"><?= count($unassignedCourses) ?> <?= htmlspecialchars(strtolower($statusFilter)) ?> course<?= count($unassignedCourses) !== 1 ? 's' : '' ?> with no <?= htmlspecialchars($selectedRole) ?> assigned.</p>
 
             <div class="btn-group btn-group-sm mb-4">
@@ -240,7 +240,7 @@ include 'includes/header.php';
             <!-- ═══════════════════════════════════════════════════════ -->
 
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h1><?= htmlspecialchars($personName) ?></h1>
+                <h1><?= htmlspecialchars($personName) ?><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
                 <a href="person.php?id=<?= urlencode($selectedPerson) ?>" class="btn btn-outline-primary btn-sm">View Profile</a>
             </div>
             <p class="text-body-secondary mb-4">
@@ -292,7 +292,7 @@ include 'includes/header.php';
             <!-- ROLE VIEW: People assigned to this role                -->
             <!-- ═══════════════════════════════════════════════════════ -->
 
-            <h1 class="mb-1"><?= htmlspecialchars(ucfirst($selectedRole)) ?>s</h1>
+            <h1 class="mb-1"><?= htmlspecialchars(ucfirst($selectedRole)) ?>s<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
             <p class="text-body-secondary mb-4">People currently assigned to courses in this role.</p>
 
                 <?php
