@@ -453,3 +453,38 @@ h6 .doc-info-icon {
     font-size: 0.6em;
     vertical-align: middle;
 }
+
+/* ============================================================================
+ * Collapsible sidebar (.app-sidebar)
+ * ----------------------------------------------------------------------------
+ * Toggled by .app-sidebar-toggle button. Animates width on desktop, height on
+ * mobile, since the sidebar is inline at md+ and stacks above content below.
+ * ============================================================================ */
+.app-sidebar {
+    overflow: hidden;
+    transition: width 0.25s ease, flex-basis 0.25s ease, padding 0.25s ease;
+}
+.app-sidebar-inner {
+    min-width: 0;
+}
+
+@media (min-width: 768px) {
+    .app-sidebar.app-sidebar-collapsed {
+        width: 0 !important;
+        flex: 0 0 0 !important;
+        padding: 0 !important;
+        border-right-width: 0 !important;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .app-sidebar {
+        transition: max-height 0.25s ease, padding 0.25s ease;
+        max-height: 100vh;
+    }
+    .app-sidebar.app-sidebar-collapsed {
+        max-height: 0;
+        padding: 0 !important;
+        border-bottom-width: 0 !important;
+    }
+}

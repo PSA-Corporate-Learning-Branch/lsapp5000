@@ -330,68 +330,73 @@ $page_title = 'People';
 include 'includes/header.php';
 ?>
     <div class="container-fluid">
-        <div class="row">
-            <!-- Sidebar Filters -->
-            <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
-                <h2 class="h5 mb-4">Filters</h2>
-                
-                <form method="get" action="">
-                    <!-- Search -->
-                    <div class="mb-4">
-                        <label for="search" class="form-label">Search</label>
-                        <input type="text" class="form-control" id="search" name="search" 
-                               value="<?= htmlspecialchars($search) ?>" 
-                               placeholder="Name, email, IDIR, title, team...">
-                    </div>
-                    
-                    <!-- Status Filter -->
-                    <div class="mb-4">
-                        <label class="form-label">Status</label>
-                        <?php
-                        $statusOptions = $db->query("SELECT DISTINCT Status FROM people WHERE Status IS NOT NULL ORDER BY Status")->fetchAll(PDO::FETCH_COLUMN);
-                        foreach ($statusOptions as $statusOption) :
-                            ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="status[]" 
-                                   value="<?= htmlspecialchars($statusOption) ?>" id="status_<?= htmlspecialchars($statusOption) ?>"
-                                   <?= in_array($statusOption, $status) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="status_<?= htmlspecialchars($statusOption) ?>">
-                                <?= htmlspecialchars($statusOption) ?>
-                            </label>
+        <div class="row gx-0">
+            <!-- Sidebar Filters: collapsible at any size; default expanded on desktop, collapsed on mobile -->
+            <aside class="app-sidebar col-md-3 bg-body-tertiary border-end" id="filtersSidebar">
+                <div class="app-sidebar-inner p-4">
+                    <h2 class="h5 mb-4">Filters</h2>
+                    <form method="get" action="">
+                        <!-- Search -->
+                        <div class="mb-4">
+                            <label for="search" class="form-label">Search</label>
+                            <input type="text" class="form-control" id="search" name="search"
+                                   value="<?= htmlspecialchars($search) ?>"
+                                   placeholder="Name, email, IDIR, title, team...">
                         </div>
-                        <?php endforeach; ?>
-                    </div>
-                    
-                    <!-- Sort Order -->
-                    <div class="mb-4">
-                        <label for="sort" class="form-label">Sort By</label>
-                        <select class="form-select" id="sort" name="sort">
-                            <option value="name" <?= $sortOrder === 'name' ? 'selected' : '' ?>>Name</option>
-                            <option value="role" <?= $sortOrder === 'role' ? 'selected' : '' ?>>Team</option>
-                            <option value="title" <?= $sortOrder === 'title' ? 'selected' : '' ?>>Title</option>
-                        </select>
-                    </div>
-                    
-                    <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-primary">Apply Filters</button>
-                        <a href="people.php" class="btn btn-secondary">Clear All</a>
-                    </div>
-                </form>
-            </div>
-            
-            <!-- Main Content -->
-            <div class="col-md-9 p-4">
+
+                        <!-- Status Filter -->
+                        <div class="mb-4">
+                            <label class="form-label">Status</label>
+                            <?php
+                            $statusOptions = $db->query("SELECT DISTINCT Status FROM people WHERE Status IS NOT NULL ORDER BY Status")->fetchAll(PDO::FETCH_COLUMN);
+                            foreach ($statusOptions as $statusOption) :
+                                ?>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="status[]"
+                                       value="<?= htmlspecialchars($statusOption) ?>" id="status_<?= htmlspecialchars($statusOption) ?>"
+                                       <?= in_array($statusOption, $status) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="status_<?= htmlspecialchars($statusOption) ?>">
+                                    <?= htmlspecialchars($statusOption) ?>
+                                </label>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <!-- Sort Order -->
+                        <div class="mb-4">
+                            <label for="sort" class="form-label">Sort By</label>
+                            <select class="form-select" id="sort" name="sort">
+                                <option value="name" <?= $sortOrder === 'name' ? 'selected' : '' ?>>Name</option>
+                                <option value="role" <?= $sortOrder === 'role' ? 'selected' : '' ?>>Team</option>
+                                <option value="title" <?= $sortOrder === 'title' ? 'selected' : '' ?>>Title</option>
+                            </select>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">Apply Filters</button>
+                            <a href="people.php" class="btn btn-secondary">Clear All</a>
+                        </div>
+                    </form>
+                </div>
+            </aside>
+
+            <main class="col p-3 p-md-4">
                 <!-- Header -->
-                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h1 class="mb-2">People<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
-                            <p class="text-body-secondary mb-0">Staff and instructors in the learning system</p>
+                <div class="bg-body-secondary-subtle p-3 p-md-4 mb-4 rounded">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <button class="btn btn-outline-secondary app-sidebar-toggle" type="button" data-sidebar-target="#filtersSidebar" aria-expanded="true" aria-controls="filtersSidebar" aria-label="Toggle sidebar">
+                                <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                            </button>
+                            <div>
+                                <h1 class="mb-2">People<?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
+                                <p class="text-body-secondary mb-0">Staff and instructors in the learning system</p>
+                            </div>
                         </div>
-                        <div class="d-flex align-items-center gap-3">
+                        <div class="d-flex flex-wrap align-items-center gap-2 gap-md-3">
                             <span class="text-body-emphasis"><strong><?= count($people) ?></strong> people found</span>
                             <?php if (isAdmin()) : ?>
-                                <div class="d-flex align-items-center gap-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
                                     <?php if ($lastAuditAt) : ?>
                                         <span class="text-body-secondary small" id="lastAuditTime">Last audit: <?= date('M j, Y g:i A', strtotime($lastAuditAt)) ?></span>
                                     <?php endif; ?>
@@ -628,9 +633,28 @@ include 'includes/header.php';
                         </div>
                     </div>
                 <?php endif; ?>
-            </div>
+            </main>
         </div>
     </div>
+<script>
+    // Sidebar toggle: width-collapse on desktop, height-collapse on mobile (handled via CSS).
+    // Default state: expanded on desktop, collapsed on mobile.
+    (function () {
+        if (window.matchMedia('(max-width: 767.98px)').matches) {
+            document.querySelectorAll('.app-sidebar').forEach(function (el) {
+                el.classList.add('app-sidebar-collapsed');
+            });
+        }
+        document.querySelectorAll('.app-sidebar-toggle').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var target = document.querySelector(btn.getAttribute('data-sidebar-target'));
+                if (!target) return;
+                var collapsed = target.classList.toggle('app-sidebar-collapsed');
+                btn.setAttribute('aria-expanded', String(!collapsed));
+            });
+        });
+    })();
+</script>
 <?php if (isAdmin()) : ?>
 <script>
 (function () {
