@@ -150,7 +150,7 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
             </div>
         </div>
 
-        <div class="border-top mt-3 pt-3 d-flex justify-content-end align-items-center gap-3">
+        <div class="border-top mt-3 pt-3 d-flex justify-content-center align-items-center gap-3">
             <?php if ($footerIsSuper) : ?>
                 <a href="<?= $footerBase ?>/links/" class="small text-body-secondary text-decoration-none"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Manage Links</a>
             <?php endif; ?>
