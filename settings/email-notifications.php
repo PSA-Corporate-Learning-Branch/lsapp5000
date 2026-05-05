@@ -43,9 +43,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Cannot save CHES credentials: LSAPP_ENCRYPTION_KEY environment variable is not set.';
             $messageType = 'danger';
         } else {
-            if ($chesClientId)      setAppSetting('ches_client_id', $chesClientId);
-            if ($chesSecret)        setAppSetting('ches_client_secret_encrypted', $chesSecret);
-            if ($chesTokenEndpoint) setAppSetting('ches_token_endpoint', $chesTokenEndpoint);
+            if ($chesClientId) {
+                setAppSetting('ches_client_id', $chesClientId);
+            }
+            if ($chesSecret) {
+                setAppSetting('ches_client_secret_encrypted', $chesSecret);
+            }
+            if ($chesTokenEndpoint) {
+                setAppSetting('ches_token_endpoint', $chesTokenEndpoint);
+            }
             setAppSetting('ches_api_base', $chesApiBase);
             $message = 'CHES email settings saved.';
             $messageType = 'success';
@@ -111,6 +117,26 @@ if ($flash) {
 }
 
 // ---- Load data per tab ----
+$chesClientId = '';
+$chesHasSecret = false;
+$chesTokenEndpoint = '';
+$chesApiBase = '';
+$chesConfigured = false;
+$currentRedirect = '';
+$currentTime = '16:30';
+$pendingCount = 0;
+$optedInCount = 0;
+$eligibleTemplates = 0;
+$grouped = [];
+$events = [];
+$filterEvent = '';
+$filterStatus = '';
+$filterFrom = '';
+$filterTo = '';
+$logPage = 1;
+$totalRows = 0;
+$totalPages = 1;
+
 if ($tab === 'ches') {
     $chesClientId      = getAppSetting('ches_client_id') ?? '';
     $chesHasSecret     = getAppSetting('ches_client_secret_encrypted') !== null;
@@ -148,7 +174,6 @@ if ($tab === 'templates') {
         FROM email_templates et
         ORDER BY et.event_trigger, et.name
     ")->fetchAll();
-    $grouped = [];
     foreach ($templates as $t) {
         $grouped[$t['event_trigger']][] = $t;
     }
@@ -165,10 +190,22 @@ if ($tab === 'log') {
 
     $where = [];
     $params = [];
-    if ($filterEvent)  { $where[] = 'el.event_trigger = ?'; $params[] = $filterEvent; }
-    if ($filterStatus) { $where[] = 'el.status = ?';        $params[] = $filterStatus; }
-    if ($filterFrom)   { $where[] = 'el.sent_at >= ?';      $params[] = $filterFrom . ' 00:00:00'; }
-    if ($filterTo)     { $where[] = 'el.sent_at <= ?';      $params[] = $filterTo . ' 23:59:59'; }
+    if ($filterEvent) {
+        $where[] = 'el.event_trigger = ?';
+        $params[] = $filterEvent;
+    }
+    if ($filterStatus) {
+        $where[] = 'el.status = ?';
+        $params[] = $filterStatus;
+    }
+    if ($filterFrom) {
+        $where[] = 'el.sent_at >= ?';
+        $params[] = $filterFrom . ' 00:00:00';
+    }
+    if ($filterTo) {
+        $where[] = 'el.sent_at <= ?';
+        $params[] = $filterTo . ' 23:59:59';
+    }
     $whereClause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
     $countStmt = $db->prepare("SELECT COUNT(*) FROM email_log el $whereClause");

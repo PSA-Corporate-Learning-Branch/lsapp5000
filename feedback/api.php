@@ -252,9 +252,15 @@ try {
             if ($rels['parent']) {
                 $excluded[] = (int)$rels['parent']['related_thread_id'];
             }
-            foreach ($rels['sub_issues'] as $r) { $excluded[] = (int)$r['related_thread_id']; }
-            foreach ($rels['blocks'] as $r) { $excluded[] = (int)$r['related_thread_id']; }
-            foreach ($rels['blocked_by'] as $r) { $excluded[] = (int)$r['related_thread_id']; }
+            foreach ($rels['sub_issues'] as $r) {
+                $excluded[] = (int)$r['related_thread_id'];
+            }
+            foreach ($rels['blocks'] as $r) {
+                $excluded[] = (int)$r['related_thread_id'];
+            }
+            foreach ($rels['blocked_by'] as $r) {
+                $excluded[] = (int)$r['related_thread_id'];
+            }
         }
         $excluded = array_values(array_unique($excluded));
 

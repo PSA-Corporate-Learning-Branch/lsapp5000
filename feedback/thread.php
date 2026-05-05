@@ -263,18 +263,18 @@ include __DIR__ . '/../includes/header.php';
                     <span class="text-body-secondary">Sync</span>
                     <span class="badge <?= $syncBadge ?>"><?= htmlspecialchars($syncStatus) ?></span>
                 </div>
-                <?php if (!empty($thread['sync_error'])) : ?>
+                    <?php if (!empty($thread['sync_error'])) : ?>
                 <div class="alert alert-warning-subtle small py-2 mb-2 mt-2">
                     Last error: <?= htmlspecialchars((string)$thread['sync_error']) ?>
                 </div>
-                <?php endif; ?>
-                <?php if (!empty($thread['github_last_synced_at'])) : ?>
+                    <?php endif; ?>
+                    <?php if (!empty($thread['github_last_synced_at'])) : ?>
                 <div class="d-flex justify-content-between">
                     <span class="text-body-secondary">Last synced</span>
                     <span><?= htmlspecialchars((string)$thread['github_last_synced_at']) ?></span>
                 </div>
-                <?php endif; ?>
-                <?php if (canModeratePageFeedback() && $syncEnabled) : ?>
+                    <?php endif; ?>
+                    <?php if (canModeratePageFeedback() && $syncEnabled) : ?>
                 <div class="d-grid gap-2 mt-2">
                     <form method="post">
                         <?= csrfField() ?>
@@ -292,12 +292,12 @@ include __DIR__ . '/../includes/header.php';
                         <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Repair link</button>
                     </form>
                 </div>
-                <?php elseif (canModeratePageFeedback() && !$syncEnabled) : ?>
+                    <?php elseif (canModeratePageFeedback() && !$syncEnabled) : ?>
                 <p class="small text-body-secondary mb-0 mt-2">
                     GitHub sync is disabled. Enable it in <code>app_settings</code>
                     (<code>page_feedback_enabled</code>).
                 </p>
-                <?php endif; ?>
+                    <?php endif; ?>
 
                 <?php else : // Not yet pushed to GitHub ?>
                 <div class="d-flex justify-content-between align-items-center mb-2">
@@ -309,25 +309,25 @@ include __DIR__ . '/../includes/header.php';
                     until an admin promotes them — only escalate when the issue
                     needs developer attention.
                 </p>
-                <?php if (!empty($thread['sync_error'])) : ?>
+                    <?php if (!empty($thread['sync_error'])) : ?>
                 <div class="alert alert-warning-subtle small py-2 mb-2">
                     Last error: <?= htmlspecialchars((string)$thread['sync_error']) ?>
                 </div>
-                <?php endif; ?>
-                <?php if (canModeratePageFeedback() && $syncEnabled) : ?>
+                    <?php endif; ?>
+                    <?php if (canModeratePageFeedback() && $syncEnabled) : ?>
                 <form method="post" class="d-grid mt-2">
-                    <?= csrfField() ?>
+                        <?= csrfField() ?>
                     <input type="hidden" name="action" value="sync">
                     <button type="submit" class="btn btn-sm btn-primary">
                         <i class="bi bi-github me-1" aria-hidden="true"></i>Create GitHub issue
                     </button>
                 </form>
-                <?php elseif (canModeratePageFeedback() && !$syncEnabled) : ?>
+                    <?php elseif (canModeratePageFeedback() && !$syncEnabled) : ?>
                 <p class="small text-body-secondary mb-0 mt-2">
                     GitHub sync is disabled. Enable it in <code>app_settings</code>
                     (<code>page_feedback_enabled</code>).
                 </p>
-                <?php endif; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
 

@@ -380,7 +380,7 @@ include 'includes/header.php';
                 </div>
             </aside>
 
-            <main class="col p-3 p-md-4">
+            <div class="col p-3 p-md-4">
                 <!-- Header -->
                 <div class="bg-body-secondary-subtle p-3 p-md-4 mb-4 rounded">
                     <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
@@ -633,7 +633,7 @@ include 'includes/header.php';
                         </div>
                     </div>
                 <?php endif; ?>
-            </main>
+            </div>
         </div>
     </div>
 <script>

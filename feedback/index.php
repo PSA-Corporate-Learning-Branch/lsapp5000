@@ -566,7 +566,6 @@ include __DIR__ . '/../includes/header.php';
                         ?>
                     <a href="<?= htmlspecialchars($closedToggleUrl) ?>"
                        class="btn btn-sm btn-outline-secondary"
-                       aria-pressed="<?= $hideClosed ? 'true' : 'false' ?>"
                        title="<?= $hideClosed ? 'Show the Closed column' : 'Hide the Closed column' ?>">
                         <i class="bi <?= $hideClosed ? 'bi-eye' : 'bi-eye-slash' ?> me-1" aria-hidden="true"></i><?= $hideClosed ? 'Show Closed' : 'Hide Closed' ?>
                     </a>

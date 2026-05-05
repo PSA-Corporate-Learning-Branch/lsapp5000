@@ -443,7 +443,15 @@ body > main#main-content {
 }
 
 /* Inline doc info icon: shrink when sitting next to a heading,
-   keep default size in body/text contexts. */
+   keep default size in body/text contexts. The anchor itself keeps a
+   24x24 hit target for touch accessibility, even when the glyph shrinks. */
+.doc-info-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+}
 h1 .doc-info-icon,
 h2 .doc-info-icon,
 h3 .doc-info-icon,
