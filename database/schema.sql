@@ -264,8 +264,6 @@ CREATE TABLE classes (
     StartTime TEXT,
     EndTime TEXT,
     CourseColor TEXT,
-    Attendance TEXT,
-    Survey TEXT,
     EvaluationsSent TEXT,
     EvaluationsLink TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
