@@ -242,7 +242,7 @@ include __DIR__ . '/../includes/header.php';
                                 </thead>
                                 <tbody>
                                     <?php foreach ($tasks as $task) : ?>
-                                        <tr class="<?= $task['enabled'] ? '' : 'table-secondary' ?>">
+                                        <tr class="<?= $task['enabled'] ? '' : 'opacity-50' ?>">
                                             <td>
                                                 <strong><?= htmlspecialchars($task['label']) ?></strong>
                                                 <br><code class="small text-body-secondary"><?= htmlspecialchars($task['trusted_command']) ?></code>
