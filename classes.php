@@ -167,8 +167,8 @@ $query = "
         cl.DeliveryMethod,
         cl.Facilitating,
         cl.WebinarLink,
-        cl.Attendance,
-        cl.Survey
+        cl.AttendanceReturned,
+        cl.EvaluationsReturned
     FROM classes cl
     JOIN courses c ON cl.CourseID = c.CourseID
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
@@ -655,14 +655,14 @@ if ($isHtmxRequest) {
                                         </td>
                                         <?php if ($tab === 'past') : ?>
                                         <td>
-                                            <?php if (!empty($class['Attendance'])) : ?>
+                                            <?php if (($class['AttendanceReturned'] ?? '') === 'Yes') : ?>
                                                 <span class="badge bg-success-subtle text-success-emphasis">Yes</span>
                                             <?php else : ?>
                                                 <span class="badge bg-secondary-subtle text-secondary-emphasis">No</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if (!empty($class['Survey'])) : ?>
+                                            <?php if (($class['EvaluationsReturned'] ?? '') === 'Yes') : ?>
                                                 <span class="badge bg-success-subtle text-success-emphasis">Yes</span>
                                             <?php else : ?>
                                                 <span class="badge bg-secondary-subtle text-secondary-emphasis">No</span>
