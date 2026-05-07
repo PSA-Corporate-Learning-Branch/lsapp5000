@@ -76,6 +76,7 @@ include 'includes/header.php';
         <div class="row">
             <!-- Sidebar -->
             <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+                <div data-pf-anchor="partner-identity">
                 <div class="text-center mb-3">
                     <i class="bi bi-building fs-1"></i>
                 </div>
@@ -85,11 +86,12 @@ include 'includes/header.php';
                         <?= htmlspecialchars(ucfirst($partner['status'] ?? '')) ?>
                     </span>
                 </p>
+                </div><!-- /[data-pf-anchor="partner-identity"] -->
 
                 <hr>
 
                 <!-- Stats -->
-                <ul class="list-group list-group-flush mb-3">
+                <ul class="list-group list-group-flush mb-3" data-pf-anchor="partner-stats">
                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                         Active Courses <span class="badge bg-success rounded-pill"><?= count($activeCourses) ?></span>
                     </li>
@@ -109,6 +111,7 @@ include 'includes/header.php';
                 </ul>
 
                 <?php if ($partner['employee_facing_contact']) : ?>
+                <div data-pf-anchor="partner-employee-contact">
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Employee Contact</h2>
                 <p class="small">
                     <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)) : ?>
@@ -119,10 +122,12 @@ include 'includes/header.php';
                         <?= htmlspecialchars($partner['employee_facing_contact']) ?>
                     <?php endif; ?>
                 </p>
+                </div><!-- /[data-pf-anchor="partner-employee-contact"] -->
                 <?php endif; ?>
 
                 <?php if (!empty($contacts)) : ?>
                 <hr>
+                <div data-pf-anchor="partner-contacts">
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Partner Contacts</h2>
                     <?php foreach ($contacts as $contact) :
                         $contactName = $contact['name'];
@@ -160,9 +165,11 @@ include 'includes/header.php';
                         </div>
                     </div>
                     <?php endforeach; ?>
+                </div><!-- /[data-pf-anchor="partner-contacts"] -->
                 <?php endif; ?>
 
                 <hr>
+                <div data-pf-anchor="partner-actions">
                 <a href="https://learningcentre.gww.gov.bc.ca/learninghub/corporate-learning-partners/" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 mb-2">
                     <i class="bi bi-box-arrow-up-right me-1"></i> LearningHUB Partners
                 </a>
@@ -179,6 +186,7 @@ include 'includes/header.php';
                 <a href="<?= $base ?>/partners/" class="btn btn-outline-secondary btn-sm w-100">
                     <i class="bi bi-arrow-left me-1"></i> All Partners
                 </a>
+                </div><!-- /[data-pf-anchor="partner-actions"] -->
             </div>
 
             <!-- Main Content -->

@@ -569,40 +569,48 @@
             });
         }
 
-        // Resolve a pin's screen position. Prefer locating the anchor element
-        // by its stored CSS selector and offsetting within its current
-        // bounding rect — that survives reflows across viewport sizes. Fall
-        // back to the absolute pageX/pageY captured at click time when the
-        // selector is missing, stale, resolves to the wrong element, or has
-        // zero area.
+        // Resolve a pin's screen position by locating the anchor element via
+        // its stored CSS selector and offsetting within the current bounding
+        // rect — that survives reflows across viewport sizes and lets a pin
+        // follow its widget when the surrounding sidebar reorders. Returns
+        // null (pin hidden on this page) when the selector is missing,
+        // stale, resolves to the wrong element, or has zero area. We
+        // deliberately do NOT fall back to the absolute pageX/pageY captured
+        // at click time: on a different course where the widget moved or
+        // disappeared, frozen page coords land the pin in the wrong place.
         function computePinPosition(thread) {
             const selector = thread.selector || '';
             const offsetX = parseFloat(thread.anchor_offset_x);
             const offsetY = parseFloat(thread.anchor_offset_y);
 
-            if (selector && Number.isFinite(offsetX) && Number.isFinite(offsetY)) {
-                let element = null;
-                try {
-                    element = document.querySelector(selector);
-                } catch (e) {
-                    element = null;
-                }
-                if (element && elementMatchesAnchor(element, thread)) {
-                    const rect = element.getBoundingClientRect();
-                    if (rect.width > 0 && rect.height > 0) {
-                        return {
-                            x: Math.round(rect.left + window.scrollX + (rect.width * offsetX)),
-                            y: Math.round(rect.top + window.scrollY + (rect.height * offsetY))
-                        };
-                    }
-                }
+            if (!selector || !Number.isFinite(offsetX) || !Number.isFinite(offsetY)) {
+                return null;
             }
-
-            if (thread.x !== null && thread.y !== null
-                && Number.isFinite(Number(thread.x)) && Number.isFinite(Number(thread.y))) {
-                return { x: Number(thread.x), y: Number(thread.y) };
+            let element = null;
+            try {
+                element = document.querySelector(selector);
+            } catch (e) {
+                return null;
             }
-            return null;
+            if (!element) {
+                return null;
+            }
+            // Stable anchors ([data-pf-anchor=…], #id) are uniquely identifying;
+            // structural walks (nth-of-type) can collide with a different
+            // element on a page with different data, so keep the text-match
+            // guard for those.
+            const isStructural = selector.indexOf('nth-of-type') !== -1;
+            if (isStructural && !elementMatchesAnchor(element, thread)) {
+                return null;
+            }
+            const rect = element.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) {
+                return null;
+            }
+            return {
+                x: Math.round(rect.left + window.scrollX + (rect.width * offsetX)),
+                y: Math.round(rect.top + window.scrollY + (rect.height * offsetY))
+            };
         }
 
         // Verify the element the selector resolved to is actually the one
@@ -868,22 +876,35 @@
             });
         }
 
-        // Build a structurally-unique selector by walking up the DOM and
-        // adding :nth-of-type() at every level where the element has
-        // same-tag siblings. Stops as soon as it hits an ancestor with an
-        // id (which alone is unique). Class names are deliberately not
-        // used: dynamic frameworks rewrite them, and same-tag siblings on
-        // markdown-rendered pages share classes anyway.
+        // Build a structurally-unique selector by walking up the DOM. Prefers
+        // stable hooks — first `data-pf-anchor`, then element `id` — and falls
+        // back to `:nth-of-type()` when neither is in reach. Stable hooks are
+        // why a pin made on one course's "Open Access" widget can re-resolve
+        // on another course where the same widget appears in a different
+        // sidebar slot. Class names are deliberately not used: dynamic
+        // frameworks rewrite them, and same-tag siblings on markdown-rendered
+        // pages share classes anyway.
         function buildSelector(element) {
+            const selfAnchor = anchorSelectorFor(element);
+            if (selfAnchor) {
+                return selfAnchor;
+            }
             if (element.id) {
                 return '#' + cssEscape(element.id);
             }
             const parts = [];
             let current = element;
             while (current && current.nodeType === 1 && parts.length < 8) {
-                if (current.id && current !== element) {
-                    parts.unshift('#' + cssEscape(current.id));
-                    break;
+                if (current !== element) {
+                    const ancestorAnchor = anchorSelectorFor(current);
+                    if (ancestorAnchor) {
+                        parts.unshift(ancestorAnchor);
+                        break;
+                    }
+                    if (current.id) {
+                        parts.unshift('#' + cssEscape(current.id));
+                        break;
+                    }
                 }
                 let selector = current.tagName.toLowerCase();
                 const parent = current.parentElement;
@@ -902,6 +923,20 @@
                 current = parent;
             }
             return parts.join(' > ');
+        }
+
+        // Restrict anchor names to a slug pattern so we can drop them straight
+        // into an attribute selector without escaping. Anything outside the
+        // pattern is ignored (selector falls back to the structural walk).
+        function anchorSelectorFor(element) {
+            if (!element || !element.dataset) {
+                return null;
+            }
+            const value = element.dataset.pfAnchor;
+            if (!value || !/^[A-Za-z0-9_-]+$/.test(value)) {
+                return null;
+            }
+            return '[data-pf-anchor="' + value + '"]';
         }
 
         function cssEscape(value) {

@@ -276,7 +276,7 @@ include 'includes/header.php';
             <!-- Sidebar -->
             <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
                 <?php if ($statusPanel !== null) : ?>
-                <div class="p-3 rounded border border-2 <?= $statusPanel['card'] ?> mb-3 shadow-sm">
+                <div class="p-3 rounded border border-2 <?= $statusPanel['card'] ?> mb-3 shadow-sm" data-pf-anchor="class-status">
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                         <h2 class="h6 text-uppercase mb-0">Class Status</h2>
                         <span class="badge <?= $statusPanel['badge'] ?>"><?= htmlspecialchars($classStatus) ?></span>
@@ -287,7 +287,7 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <!-- Enrollment -->
-                <div class="p-3 bg-body-secondary rounded mb-3">
+                <div class="p-3 bg-body-secondary rounded mb-3" data-pf-anchor="class-enrollment">
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <span>Enrolled</span>
@@ -309,7 +309,7 @@ include 'includes/header.php';
                 </div>
 
                 <!-- Class Details -->
-                <div class="small mb-3">
+                <div class="small mb-3" data-pf-anchor="class-details">
                     <table class="table table-sm table-borderless mb-0">
                         <tbody>
                             <?php if ($class['Status']) : ?>
@@ -350,6 +350,7 @@ include 'includes/header.php';
                 </div>
 
                 <!-- Service Requests -->
+                <div data-pf-anchor="class-service-requests">
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Service Requests
                     <?php if (count($pendingChanges) > 0) : ?>
                         <span class="badge bg-warning text-dark"><?= count($pendingChanges) ?></span>
@@ -515,6 +516,7 @@ include 'includes/header.php';
                 <?php if (count($changes) === 0 && $class['Status'] === 'Inactive') : ?>
                 <p class="text-body-secondary small mb-0">No service requests.</p>
                 <?php endif; ?>
+                </div><!-- /[data-pf-anchor="class-service-requests"] -->
             </div>
 
             <!-- Main Content -->

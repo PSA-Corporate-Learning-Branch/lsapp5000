@@ -329,7 +329,7 @@ if (!empty($person['Role'])) {
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
             <?php if (!empty($personFunctions)) : ?>
-            <div class="mb-3">
+            <div class="mb-3" data-pf-anchor="person-functions">
             <h2 class="h6 mb-2">Functions</h2>
                 <?php
                 $fnsByCategory = [];
@@ -358,6 +358,7 @@ if (!empty($person['Role'])) {
                     $roleGroups[$c['Role']][] = $c;
                 }
                 ?>
+            <div data-pf-anchor="person-course-team-roles">
             <h2 class="h6 mb-2">Course Team Roles</h2>
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <?php foreach ($roleGroups as $role => $roleCourses) :
@@ -387,8 +388,10 @@ if (!empty($person['Role'])) {
                 </a>
                 <?php endforeach; ?>
             </div>
+            </div><!-- /[data-pf-anchor="person-course-team-roles"] -->
             <?php endif; ?>
 
+            <div data-pf-anchor="person-other-information">
             <h2 class="h6 mb-2">Other Information</h2>
             <table class="table table-sm table-borderless small mb-0">
                 <tbody>
@@ -430,6 +433,7 @@ if (!empty($person['Role'])) {
                     </tr>
                 </tbody>
             </table>
+            </div><!-- /[data-pf-anchor="person-other-information"] -->
 
         </div>
 

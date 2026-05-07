@@ -68,7 +68,7 @@ include 'includes/header.php';
     <div class="row">
         <div class="col-md-4">
             <!-- Venue Details Card -->
-            <div class="card mb-4">
+            <div class="card mb-4" data-pf-anchor="venue-details">
                 <div class="card-body">
                     <div class="text-center mb-3">
                         <i class="bi bi-geo-alt-fill fs-1"></i>
@@ -122,7 +122,7 @@ include 'includes/header.php';
             </div>
 
             <!-- Stats -->
-            <div class="card">
+            <div class="card" data-pf-anchor="venue-stats">
                 <div class="card-body">
                     <h2 class="h5 card-title">Statistics</h2>
                     <ul class="list-group list-group-flush">
@@ -146,7 +146,7 @@ include 'includes/header.php';
         <div class="col-md-8">
             <!-- Upcoming Classes -->
             <?php if (!empty($upcomingClasses)) : ?>
-            <div class="card mb-4">
+            <div class="card mb-4" data-pf-anchor="venue-upcoming-classes">
                 <div class="card-header bg-success-subtle">
                     <h2 class="h5 mb-0"><i class="bi bi-calendar-plus"></i> Upcoming Classes (<?= count($upcomingClasses) ?>)</h2>
                 </div>
@@ -192,7 +192,7 @@ include 'includes/header.php';
 
             <!-- Past Classes -->
             <?php if (!empty($pastClasses)) : ?>
-            <div class="card mb-4">
+            <div class="card mb-4" data-pf-anchor="venue-past-classes">
                 <div class="card-header">
                     <h2 class="h5 mb-0"><i class="bi bi-clock-history"></i> Past Classes (<?= count($pastClasses) ?>, last 12 months)</h2>
                 </div>

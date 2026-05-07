@@ -472,7 +472,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
 
-            <div class="d-grid gap-2 mb-3">
+            <div class="d-grid gap-2 mb-3" data-pf-anchor="course-actions">
                 <?php if ($launchUrl) : ?>
                     <a href="<?= htmlspecialchars($launchUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary">
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Launch Course
@@ -507,7 +507,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- Scheduling -->
             <?php if ($course['ClassDays'] || $course['StartTime'] || $course['EndTime'] || $course['MinEnroll'] || $course['MaxEnroll']) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Scheduling</h2>
-            <div class="p-2 bg-body-secondary rounded small">
+            <div class="p-2 bg-body-secondary rounded small" data-pf-anchor="course-scheduling">
                 <?php if ($course['ClassDays']) : ?>
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Duration</span><span><?= htmlspecialchars($course['ClassDays']) ?> day(s)</span></div>
                 <?php endif; ?>
@@ -529,7 +529,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- Partners -->
             <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
                 <?php if ($course['partner_name']) : ?>
-                <div class="p-2 bg-body-secondary rounded mb-2 mt-4 d-flex align-items-center gap-2">
+                <div class="p-2 bg-body-secondary rounded mb-2 mt-4 d-flex align-items-center gap-2" data-pf-anchor="course-partner">
                     <i class="bi bi-building fs-3 text-body-secondary" aria-hidden="true"></i>
                     <div>
                         <div class="text-body-secondary small">Corporate Partner</div>
@@ -538,7 +538,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </div>
                 <?php endif; ?>
                 <?php if (!empty($devPartners)) : ?>
-                <div class="p-2 bg-body-secondary rounded mb-2">
+                <div class="p-2 bg-body-secondary rounded mb-2" data-pf-anchor="course-development-partners">
                     <div class="text-body-secondary fw-semibold mb-1">Development Partners</div>
                     <?php foreach ($devPartners as $dp) : ?>
                         <div class="small">
@@ -570,6 +570,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $partnerContactStmt->execute([(int)$course['LearningHubPartner']]);
                 $partnerContacts = $partnerContactStmt->fetchAll();
                 ?>
+            <div data-pf-anchor="course-partner-contacts">
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partner Contacts<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
             <p class="text-body-secondary small mb-2">This course is managed by <?= htmlspecialchars($course['partner_name']) ?>, not directly by the Corporate Learning Branch.</p>
                 <?php if (!empty($partnerContacts)) : ?>
@@ -612,6 +613,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php else : ?>
                 <p class="text-body-secondary small">No contacts listed for this partner.</p>
                 <?php endif; ?>
+            </div><!-- /[data-pf-anchor="course-partner-contacts"] -->
 
             <?php else : ?>
             <div id="course-team-section">
@@ -840,7 +842,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
 
             <?php if (!empty($course['repository_url'])) : ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
+            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" data-pf-anchor="course-repository">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-github me-1" aria-hidden="true"></i>Repository</div>
                 <?php if ($repoStats) : ?>
                     <div class="small">
@@ -871,7 +873,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $contentBaseUrl = $contentSourceCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
                 $contentSourceLabel = $contentSourceCfg['label'] ?? 'Learning (Intranet)';
                 ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 mt-4">
+            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" data-pf-anchor="course-content-folder">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-folder me-1" aria-hidden="true"></i>Content Folder</div>
                 <div class="small mb-1"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></div>
                 <div class="small text-body-secondary mb-2"><?= htmlspecialchars($contentSourceLabel) ?></div>
@@ -893,7 +895,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             $hubSync = strtolower($course['HubIncludeSync'] ?? '') === 'yes';
             ?>
             <?php if (isAdmin()) : ?>
-            <div class="mt-4 p-2 bg-body-secondary rounded">
+            <div class="mt-4 p-2 bg-body-secondary rounded" data-pf-anchor="course-learninghub">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <span class="fw-semibold small">LearningHUB</span>
                     <?php if ($hubInclude) : ?>
@@ -936,7 +938,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php
                 $openAccess = in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true'], true);
                 ?>
-            <div class="mt-2 p-2 bg-body-secondary rounded">
+            <div class="mt-2 p-2 bg-body-secondary rounded" data-pf-anchor="course-open-access">
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="fw-semibold small">Open Access<?= docInfoIcon('docs/guides/open-access.md', 'About Open Access') ?></span>
                     <?php if ($openAccess) : ?>
@@ -1028,6 +1030,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <!-- History -->
             <?php if ($courseRequestedByPerson || $courseModifiedByPerson || $course['Requested'] || $course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
+            <div data-pf-anchor="course-history">
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
                 <?php
                 $showRequestedCard = $courseRequestedByPerson || !empty($course['Requested']);
@@ -1097,6 +1100,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endif; ?>
             </div>
                 <?php endif; ?>
+            </div><!-- /[data-pf-anchor="course-history"] -->
             <?php endif; ?>
 
         </div>
