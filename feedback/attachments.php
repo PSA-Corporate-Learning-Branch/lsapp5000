@@ -31,8 +31,17 @@ if ($thread === null) {
     exit('Attachment not found.');
 }
 
-$absolutePath = rtrim(STORAGE_DIR, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $attachment['storage_path'];
-if (!is_file($absolutePath)) {
+$storageRoot = realpath(rtrim(STORAGE_DIR, DIRECTORY_SEPARATOR));
+$absolutePath = $storageRoot === false
+    ? false
+    : realpath($storageRoot . DIRECTORY_SEPARATOR . $attachment['storage_path']);
+// Defense-in-depth: storage_path is built from sanitized inputs at upload
+// time, but if that ever regresses, refuse anything that resolves outside
+// STORAGE_DIR rather than blindly streaming the file.
+if ($absolutePath === false
+    || $storageRoot === false
+    || strncmp($absolutePath, $storageRoot . DIRECTORY_SEPARATOR, strlen($storageRoot) + 1) !== 0
+    || !is_file($absolutePath)) {
     http_response_code(410);
     exit('Attachment file is missing on disk.');
 }

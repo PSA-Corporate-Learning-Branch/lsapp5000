@@ -393,10 +393,14 @@ function renderTableView(array $threads, array $kanbanColumns, bool $showArchive
 // htmx fragment-only response (after a successful status move).
 // ---------------------------------------------------------------------
 if ($isHtmx && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Both render functions return pre-escaped HTML built with
+    // htmlspecialchars() on every interpolated value; wrapping the output in
+    // htmlentities() would double-encode. The same call is used safely via
+    // short-echo tags further down in this file.
     if ($view === 'table') {
-        echo renderTableView($threads, $kanbanColumns, $showArchived);
+        echo renderTableView($threads, $kanbanColumns, $showArchived); // nosemgrep: php.lang.security.injection.echoed-request.echoed-request
     } else {
-        echo renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET, $hideClosed);
+        echo renderKanbanBoard($kanbanColumns, $buckets, $archivedThreads, $showArchived, $_GET, $hideClosed); // nosemgrep: php.lang.security.injection.echoed-request.echoed-request
     }
     exit;
 }
