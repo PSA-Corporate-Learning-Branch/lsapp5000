@@ -919,7 +919,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         Persist state: <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['HubIncludePersistState']) ?></span>
                     </div>
                 <?php endif; ?>
-                <?php if ($course['HubPersistMessage']) : ?>
+                <?php if ($hubPersist && $course['HubPersistMessage']) : ?>
                     <div class="small text-body-secondary mt-1 fst-italic"><?= htmlspecialchars($course['HubPersistMessage']) ?></div>
                 <?php endif; ?>
                 <?php if ($course['HubExpirationDate']) : ?>
