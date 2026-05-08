@@ -32,8 +32,15 @@ if [ ! -d "node_modules" ]; then
     npm install
 fi
 
-# Start PHP dev server on a dedicated port using the existing dev database
+# Seed dedicated audit databases so local runs match CI coverage.
+php scripts/seed-lighthouse-data.php
+
+# Start PHP dev server on a dedicated port using the seeded audit databases
 echo "Starting PHP server on port $PORT..."
+DATABASE_PATH="$PROJECT_DIR/storage/test_course_management.db" \
+NEWSLETTER_DB_PATH="$PROJECT_DIR/storage/test_newsletters.db" \
+CONTENT_INVENTORY_DB_PATH="$PROJECT_DIR/storage/test_content_inventory.db" \
+SURVEYS_DB_PATH="$PROJECT_DIR/storage/test_surveys.db" \
 php -S "localhost:$PORT" dev_router.php > /tmp/lsapp-lighthouse.log 2>&1 &
 PHP_PID=$!
 

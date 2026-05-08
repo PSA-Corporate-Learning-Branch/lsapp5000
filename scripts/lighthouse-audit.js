@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { buildAuditPages } = require('./a11y-pages');
 
 const REPORTS_DIR = path.join(__dirname, '..', 'reports');
 fs.mkdirSync(REPORTS_DIR, { recursive: true });
@@ -50,112 +51,7 @@ function getOpenAccessCode()
 function buildPages()
 {
     const openAccessCode = getOpenAccessCode();
-
-    // Pages to audit
-    // Organized by category for easier maintenance
-    const pages = [
-    // Dashboard
-    { path: '/', name: 'Dashboard' },
-
-    // Course pages
-    { path: '/courses.php', name: 'Courses List' },
-    { path: '/course.php?id=COURSE001', name: 'Course View' },
-    { path: '/course_edit.php?id=COURSE001', name: 'Course Edit' },
-    { path: '/upcoming_classes.php', name: 'Upcoming Classes' },
-    { path: '/course_request.php', name: 'Course Request Form' },
-    { path: '/requested_courses.php', name: 'Requested Courses' },
-
-    // Service requests
-    { path: '/requests.php', name: 'Service Requests' },
-    { path: '/class-bulk-insert.php?courseid=COURSE001', name: 'Request Class Dates' },
-
-    // Class detail
-    { path: '/class.php?id=CLASS001', name: 'Class Detail' },
-
-    // People pages
-    { path: '/people.php', name: 'People List' },
-    { path: '/person.php?idir=jsmith', name: 'Person View' },
-    { path: '/person_edit.php?id=jsmith', name: 'Person Edit' },
-
-    // Teams
-    { path: '/teams.php', name: 'Teams' },
-    { path: '/teams_admin.php', name: 'Teams Admin' },
-
-    // Functional map
-    { path: '/function-map.php', name: 'Function Map' },
-
-    // Partners
-    { path: '/partners/', name: 'Partners List' },
-    { path: '/partner_view.php?id=1', name: 'Partner View' },
-
-    // Development Partners
-    { path: '/partners-development/', name: 'Dev Partners List' },
-    { path: '/partners-development/create.php', name: 'Dev Partner Create' },
-    { path: '/partners-development/view.php?id=1', name: 'Dev Partner View' },
-    { path: '/partners-development/edit.php?id=1', name: 'Dev Partner Edit' },
-
-    // Sync pages
-    { path: '/sync/index.php', name: 'Sync Dashboard' },
-    { path: '/sync/history.php', name: 'Sync History' },
-
-    // Email Notifications (admin) — single hub at /settings/email-notifications.php with tabs
-    { path: '/settings/email-notifications.php?tab=templates', name: 'Email Templates' },
-    { path: '/settings/email-template-edit.php?slug=partner-request-team-notify', name: 'Email Template Edit' },
-    { path: '/settings/email-notifications.php?tab=log', name: 'Email Log' },
-
-    // Admin Dashboard
-    { path: '/admin.php', name: 'Admin Dashboard' },
-
-    // Audit Log (admin)
-    { path: '/audit/', name: 'Audit Log' },
-
-    // Course Changes system
-    { path: '/course-changes/', name: 'Change Requests List' },
-    { path: '/course-changes/guidance.php', name: 'Change Request Guidance' },
-    { path: '/course-changes/create.php?courseid=COURSE001', name: 'Create Change Request' },
-    { path: '/course-changes/view.php?id=CHG-TEST-001', name: 'View Change Request' },
-    { path: '/course-changes/edit.php?id=CHG-TEST-001', name: 'Edit Change Request' },
-
-    // Content Inventory (admin)
-    { path: '/content-inventory/', name: 'Content Inventory Dashboard' },
-    { path: '/content-inventory/files.php', name: 'Content Inventory Files' },
-    { path: '/content-inventory/files.php?filter=dead_tech', name: 'Content Inventory Dead Tech' },
-    { path: '/content-inventory/folder-detail.php?path=test-course', name: 'Content Inventory Folder Detail' },
-    { path: '/content-inventory/queue.php', name: 'Content Inventory Queue' },
-
-    // Saved Queries (admin)
-    { path: '/queries/', name: 'Saved Queries List' },
-    { path: '/queries/create.php', name: 'Saved Query Create' },
-
-    // Open Access Code Manager (admin)
-    { path: '/open-access-code-manager.php', name: 'Open Access Code Manager' },
-
-    // Open Access public page (served at /openaccess/, no auth)
-    openAccessCode
-        ? { path: `/?course=test-oa&accesscode=${encodeURIComponent(openAccessCode)}`, name: 'Open Access Course Page', basePath: '/openaccess' }
-        : { path: '/', name: 'Open Access Course Page', basePath: '/openaccess', skipReason: 'No open access code configured for audit' },
-
-    // Scheduling (admin)
-    { path: '/scheduling/', name: 'Scheduling Terms' },
-    { path: '/scheduling/create-term.php', name: 'Create Scheduling Term' },
-    { path: '/scheduling/my-schedule.php', name: 'My Schedule Assignments' },
-    { path: '/scheduling/term.php?id=4', name: 'Scheduling Term (week view)' },
-    { path: '/scheduling/term.php?id=4&view=month', name: 'Scheduling Term (month view)' },
-    { path: '/scheduling/frequencies.php', name: 'Scheduling Frequencies' },
-    { path: '/scheduling/add-class.php?term_id=4&course=FCON', name: 'Scheduling Add Class (standalone)' },
-    { path: '/course.php?id=FCON&tab=scheduling', name: 'Course Scheduling Tab' },
-
-    // Leave Calendar
-    { path: '/timeoff/', name: 'Team Calendar' },
-    { path: '/timeoff/my.php', name: 'My Time Off' },
-    { path: '/timeoff/admin.php', name: 'Leave Calendar Admin' },
-
-    // Resource Review system (served at /resource-review/, not /lsapp/)
-    { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
-    { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },
-    ];
-
-    return pages;
+    return buildAuditPages(openAccessCode);
 }
 
 async function runLighthouse(url, chrome)

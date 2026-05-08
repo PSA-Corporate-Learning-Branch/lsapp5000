@@ -98,7 +98,9 @@ jobs:
         run: |
           # Start PHP server with test database and CI router for auth
           DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
+          NEWSLETTER_DB_PATH=${{ github.workspace }}/storage/test_newsletters.db \
           CONTENT_INVENTORY_DB_PATH=${{ github.workspace }}/storage/test_content_inventory.db \
+          SURVEYS_DB_PATH=${{ github.workspace }}/storage/test_surveys.db \
           php -S localhost:8000 scripts/ci_router.php > /tmp/php-server.log 2>&1 &
           sleep 3
 

@@ -237,7 +237,8 @@ if (!defined('BACKUPS_DIR')) {
  * with the email queue processor (cron).
  */
 if (!defined('NEWSLETTER_DB_PATH')) {
-    define('NEWSLETTER_DB_PATH', normalizePath(STORAGE_DIR . 'newsletters.db'));
+    $envNewsletterDb = getenv('NEWSLETTER_DB_PATH');
+    define('NEWSLETTER_DB_PATH', $envNewsletterDb ? normalizePath($envNewsletterDb) : normalizePath(STORAGE_DIR . 'newsletters.db'));
 }
 
 /**
@@ -247,7 +248,8 @@ if (!defined('NEWSLETTER_DB_PATH')) {
  * the main database as it holds 200K+ rows of file data.
  */
 if (!defined('CONTENT_INVENTORY_DB_PATH')) {
-    define('CONTENT_INVENTORY_DB_PATH', normalizePath(STORAGE_DIR . 'content_inventory.db'));
+    $envContentInventoryDb = getenv('CONTENT_INVENTORY_DB_PATH');
+    define('CONTENT_INVENTORY_DB_PATH', $envContentInventoryDb ? normalizePath($envContentInventoryDb) : normalizePath(STORAGE_DIR . 'content_inventory.db'));
 }
 
 /**
@@ -257,7 +259,8 @@ if (!defined('CONTENT_INVENTORY_DB_PATH')) {
  * write lock contention during bulk response syncs from CHEFS.
  */
 if (!defined('SURVEYS_DB_PATH')) {
-    define('SURVEYS_DB_PATH', normalizePath(STORAGE_DIR . 'surveys.db'));
+    $envSurveysDb = getenv('SURVEYS_DB_PATH');
+    define('SURVEYS_DB_PATH', $envSurveysDb ? normalizePath($envSurveysDb) : normalizePath(STORAGE_DIR . 'surveys.db'));
 }
 
 /**

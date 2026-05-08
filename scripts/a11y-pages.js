@@ -1,0 +1,117 @@
+function buildAuditPages(openAccessCode) {
+    return [
+        { path: '/', name: 'Dashboard' },
+
+        { path: '/courses.php', name: 'Courses List' },
+        { path: '/course.php?id=FCON', name: 'Course View' },
+        { path: '/course_edit.php?id=FCON', name: 'Course Edit' },
+        { path: '/course.php?id=FCON&tab=scheduling', name: 'Course Scheduling Tab' },
+        { path: '/course_request.php', name: 'Course Request Form' },
+        { path: '/requested_courses.php', name: 'Requested Courses' },
+        { path: '/requests.php', name: 'Service Requests' },
+
+        { path: '/classes.php', name: 'Classes List' },
+        { path: '/class.php?id=CLS-001', name: 'Class Detail' },
+        { path: '/class_edit.php?id=CLS-001', name: 'Class Edit' },
+        { path: '/class-bulk-insert.php?courseid=FCON', name: 'Request Class Dates' },
+
+        { path: '/people.php', name: 'People List' },
+        { path: '/person.php?id=jmoreau', name: 'Person View' },
+        { path: '/person_edit.php?id=jmoreau', name: 'Person Edit' },
+
+        { path: '/teams.php?expand', name: 'Teams' },
+        { path: '/teams_admin.php', name: 'Teams Admin' },
+        { path: '/function-map.php', name: 'Function Map' },
+
+        { path: '/partners/', name: 'Partners List' },
+        { path: '/partners/aliases.php', name: 'Partner Aliases' },
+        { path: '/partner_view.php?id=1', name: 'Partner View' },
+        { path: '/partners-development/', name: 'Dev Partners List' },
+        { path: '/partners-development/create.php', name: 'Dev Partner Create' },
+        { path: '/partners-development/view.php?id=1', name: 'Dev Partner View' },
+        { path: '/partners-development/edit.php?id=1', name: 'Dev Partner Edit' },
+
+        { path: '/venues.php', name: 'Venues List' },
+        { path: '/venue.php?id=1', name: 'Venue View' },
+
+        { path: '/course-changes/', name: 'Change Requests List' },
+        { path: '/course-changes/guidance.php', name: 'Change Request Guidance' },
+        { path: '/course-changes/create.php?courseid=FCON', name: 'Create Change Request' },
+        { path: '/course-changes/view.php?id=CHG-TEST-001', name: 'View Change Request' },
+        { path: '/course-changes/edit.php?id=CHG-TEST-001', name: 'Edit Change Request' },
+
+        { path: '/course_roles.php', name: 'Course Team Roles' },
+        { path: '/course_team_roles_admin.php', name: 'Course Team Roles Admin' },
+
+        { path: '/settings/email-notifications.php?tab=templates', name: 'Email Templates' },
+        { path: '/settings/email-template-edit.php?slug=partner-request-team-notify', name: 'Email Template Edit' },
+        { path: '/settings/email-notifications.php?tab=log', name: 'Email Log' },
+
+        { path: '/sync/index.php', name: 'Sync Dashboard' },
+        { path: '/sync/index.php?tab=enrolment', name: 'Enrolment Sync' },
+        { path: '/sync/history.php', name: 'Sync History' },
+
+        { path: '/admin.php', name: 'Admin Dashboard' },
+        { path: '/audit/', name: 'Audit Log' },
+        { path: '/taxonomy.php', name: 'Taxonomy' },
+        { path: '/settings/', name: 'Settings Hub' },
+        { path: '/settings/github.php', name: 'GitHub Settings' },
+        { path: '/settings/demographic-api.php', name: 'Demographic API Settings' },
+        { path: '/settings/scheduler.php', name: 'Scheduler Settings' },
+        { path: '/settings/backup-status.php', name: 'Backup Status' },
+
+        { path: '/content-inventory/', name: 'Content Inventory Dashboard' },
+        { path: '/content-inventory/files.php', name: 'Content Inventory Files' },
+        { path: '/content-inventory/folder-detail.php?path=test-course', name: 'Content Inventory Folder Detail' },
+        { path: '/content-inventory/queue.php', name: 'Content Inventory Queue' },
+
+        { path: '/queries/', name: 'Saved Queries List' },
+        { path: '/queries/create.php', name: 'Saved Query Create' },
+        { path: '/queries/run.php?id=1', name: 'Saved Query Run' },
+        { path: '/queries/edit.php?id=1', name: 'Saved Query Edit' },
+
+        { path: '/documentation/', name: 'Documentation Hub' },
+        { path: '/links/', name: 'Link Manager' },
+
+        { path: '/newsletters/', name: 'Emailer Dashboard' },
+        { path: '/newsletters/templates.php', name: 'Newsletter Templates' },
+        { path: '/newsletters/newsletter_edit.php?id=1', name: 'Newsletter Edit' },
+
+        { path: '/surveys/', name: 'Surveys Dashboard' },
+
+        { path: '/open-access-code-manager.php', name: 'Open Access Code Manager' },
+        openAccessCode
+            ? { path: `/?course=test-oa&accesscode=${encodeURIComponent(openAccessCode)}`, name: 'Open Access Course Page', basePath: '/openaccess' }
+            : { path: '/', name: 'Open Access Course Page', basePath: '/openaccess', skipReason: 'No open access code configured for audit' },
+
+        { path: '/scheduling/', name: 'Scheduling Terms' },
+        { path: '/scheduling/create-term.php', name: 'Create Scheduling Term' },
+        { path: '/scheduling/my-schedule.php', name: 'My Schedule Assignments' },
+        { path: '/scheduling/term.php?id=4', name: 'Scheduling Term Week View' },
+        { path: '/scheduling/term.php?id=4&view=month', name: 'Scheduling Term Month View' },
+        { path: '/scheduling/frequencies.php', name: 'Scheduling Frequencies' },
+        { path: '/scheduling/add-class.php?term_id=4&course=FCON', name: 'Scheduling Add Class' },
+
+        { path: '/timeoff/', name: 'Team Calendar' },
+        { path: '/timeoff/my.php', name: 'My Time Off' },
+        { path: '/timeoff/admin.php', name: 'Leave Calendar Admin' },
+
+        { path: '/feedback/', name: 'Feedback Kanban' },
+        { path: '/feedback/?view=table', name: 'Feedback Table' },
+        { path: '/feedback/thread.php?id=1', name: 'Feedback Thread' },
+
+        { path: '/search.php?q=leadership', name: 'Search Results' },
+
+        { path: '/', name: 'Resource Reviews List', basePath: '/resource-review' },
+        { path: '/create.php', name: 'Resource Review Create', basePath: '/resource-review' },
+        { path: '/view.php?id=RR-001', name: 'Resource Review View', basePath: '/resource-review' },
+        { path: '/edit.php?id=RR-001', name: 'Resource Review Edit', basePath: '/resource-review' },
+
+        { path: '/', name: 'LearningHub Landing', basePath: '/learninghub' },
+        { path: '/partners/new-partner-form.php', name: 'LearningHub New Partner Form', basePath: '/learninghub' },
+    ];
+}
+
+module.exports = {
+    buildAuditPages,
+};

@@ -10,8 +10,8 @@ All automated checks run via GitHub Actions on push to `main`/`develop` and on p
 | **Static Analysis** (`static-analysis.yml`) | Push, PR | PHPStan level 5 type checking |
 | **Lint** (`lint.yml`) | Push, PR | PHP CodeSniffer PSR-12 validation |
 | **Security** (`security.yml`) | Push, PR, weekly schedule, manual | Composer audit, secret scanning, OWASP Top 10 checks |
-| **Lighthouse** (`lighthouse.yml`) | Push, PR (PHP file changes) | Lighthouse accessibility audit on 42 pages (100% threshold) |
-| **axe-core** (`axe.yml`) | Push, PR (PHP file changes) | WCAG 2.1 AA compliance in both light and dark color modes on 42 pages |
+| **Lighthouse** (`lighthouse.yml`) | Push, PR (PHP file changes) | Lighthouse accessibility audit on 84 seeded UI routes (100% threshold) |
+| **axe-core** (`axe.yml`) | Push, PR (PHP file changes) | WCAG 2.1 AA compliance in both light and dark color modes on 84 seeded UI routes |
 | **Screenshots** (`screenshots.yml`) | Manual trigger only | Captures 50 page screenshots for documentation |
 
 ## Running Locally
@@ -67,10 +67,10 @@ npm run axe                  # axe-core WCAG 2.1 AA audit (light + dark mode)
 npm run lighthouse           # Lighthouse accessibility audit
 ```
 
-Both require the dev server running at `localhost:8383`. They test 42 pages using test data seeded by `scripts/seed-lighthouse-data.php`.
+Both require the dev server running at `localhost:8383`. They test 84 seeded UI routes using test data seeded by `scripts/seed-lighthouse-data.php`.
 
 **axe-core** (`scripts/axe-audit.js`):
-- Tests every page in both light and dark color modes (84 total checks)
+- Tests every seeded page in both light and dark color modes (168 total checks)
 - Reports WCAG 2.1 AA violations with element selectors and contrast ratios
 - CI threshold: zero violations
 
@@ -94,17 +94,17 @@ Pages with long content use `maxHeight: 2000` to cap screenshot size. The script
 The accessibility and screenshot tools use seeded test data created by `scripts/seed-lighthouse-data.php`. This script creates a temporary test database with:
 - Sample courses, classes, venues, people, and teams
 - Change requests with comments and timeline entries
-- Email templates and log entries
-- Resource reviews
-- Saved queries
+- Content inventory records
+- Newsletter and survey secondary databases
+- Resource reviews, page feedback threads, and saved queries
 
-The seeded data uses predictable IDs (COURSE001, CLASS001, jsmith, CHG-TEST-001) that the audit and screenshot scripts reference.
+The seeded data uses predictable IDs (`FCON`, `CLS-001`, `jmoreau`, `CHG-TEST-001`, `RR-001`) that the audit scripts reference.
 
 ## Adding New Pages to Audits
 
 When adding a new page to the application:
 
-1. Add it to `scripts/axe-audit.js` and `scripts/lighthouse-audit.js` in the `pages` array
+1. Add it to `scripts/a11y-pages.js`
 2. Add it to `scripts/capture-screenshots.js` for documentation screenshots
 3. If the page needs test data, add fixtures to `scripts/seed-lighthouse-data.php`
 4. Choose an appropriate `waitFor` selector (`.card`, `.container-fluid`, `form`, etc.)

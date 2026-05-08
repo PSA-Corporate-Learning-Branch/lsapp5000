@@ -425,6 +425,103 @@ if ($monthlyId > 0) {
 echo "  Created scheduling term (id=4) and FCON scheduling config\n";
 
 // -------------------------------------------------------------------------
+// Saved Queries, Page Feedback, and Resource Reviews
+// -------------------------------------------------------------------------
+$db->exec("
+    INSERT INTO saved_queries (id, name, description, sql_text, parameters_json, created_by, updated_by)
+    VALUES (
+        1,
+        'Featured courses',
+        'Quick audit query for featured courses.',
+        'SELECT CourseID, CourseName, Status FROM courses WHERE Featured = ''Yes'' ORDER BY CourseName',
+        '[]',
+        'lighthouse-user',
+        'lighthouse-user'
+    )
+");
+
+$db->exec("
+    INSERT INTO page_feedback_threads (
+        id, page_url, page_path, page_title, selector, selector_text, note_title, note_body,
+        priority, status, visibility, created_by, created_at, sync_status
+    ) VALUES (
+        1,
+        '/course.php?id=FCON',
+        '/course.php',
+        'Fierce Conversations',
+        '#course-description',
+        'Course description',
+        'Clarify accessibility note',
+        'Add a clearer note about captioned video assets in the course materials section.',
+        'high',
+        'open',
+        'internal',
+        'lighthouse-user',
+        datetime('now', 'localtime'),
+        'pending'
+    )
+");
+$db->exec("
+    INSERT INTO page_feedback_comments (thread_id, body, created_by, created_at, source, sync_status)
+    VALUES (
+        1,
+        'Seeded thread for accessibility audits and UI coverage.',
+        'jmoreau',
+        datetime('now', 'localtime'),
+        'local',
+        'pending'
+    )
+");
+
+$db->exec("
+    INSERT INTO resource_reviews (
+        review_id, status, created_by, updated_at, updated_by,
+        resource_type, course_id, resource_name, resource_owner, delivery_method, duration, audience, topic,
+        learning_outcomes, notes, measurable_outcomes, organizational_baseline, learning_metric, support_changing_skills,
+        principle_learner_centre, principle_learner_centre_support,
+        principle_business_priority, principle_business_priority_support,
+        principle_available_jit, principle_available_jit_support,
+        principle_empower_growth, principle_empower_growth_support,
+        principle_promote_connectedness, principle_promote_connectedness_support,
+        principle_anchor_content, principle_anchor_content_support,
+        principle_encourage_reflection, principle_encourage_reflection_support,
+        principle_overall_percent,
+        meets_accessibility, meets_accessibility_detail,
+        missing_content, missing_content_detail,
+        reduces_risk, reduces_risk_detail,
+        significant_reach, significant_reach_detail,
+        recommended_updates, recommended_updates_detail,
+        uncompleted_update_risk,
+        resource_redirect, resource_redirect_detail
+    ) VALUES (
+        'RR-001', 'Draft', 'lighthouse-user', datetime('now', 'localtime'), 'lighthouse-user',
+        'Facilitator Guide', 'FCON', 'Fierce Conversations Facilitator Guide', 'PSA Corporate Learning Branch', 'Classroom', '1 day', 'People Leaders', 'Communication',
+        'Support facilitators delivering the updated Fierce Conversations curriculum.',
+        'Seed review used by automated accessibility audits.',
+        'Facilitators can consistently deliver current material.',
+        'Legacy guide references pre-2025 policy content.',
+        'Facilitator confidence and delivery consistency.',
+        'Supports refreshed facilitation skills and policy awareness.',
+        'Yes', 'Structure is easy for facilitators to scan.',
+        'Yes', 'Aligned to active course stewardship priorities.',
+        'Yes', 'Guide is available where facilitators need it.',
+        'Yes', 'Helps facilitators improve delivery quality.',
+        'Yes', 'Shared guide supports consistent cohort experience.',
+        'Yes', 'Builds on the existing FCON materials set.',
+        'Yes', 'Prompts facilitators to debrief and reflect.',
+        100,
+        'Yes', 'Captions, alt text, and reading order were reviewed.',
+        'No', 'Core content is complete.',
+        'Yes', 'Reduces delivery drift and outdated guidance.',
+        'Yes', 'Used across a core leadership offering.',
+        'If Time Allows', 'Tighten the examples in section 3.',
+        'Minor inconsistency in facilitator examples.',
+        'No', 'No alternate resource needed.'
+    )
+");
+echo "  Created saved query, feedback thread, and resource review fixtures\n";
+
+// -------------------------------------------------------------------------
 // Rebuild FTS index
 // -------------------------------------------------------------------------
 $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('rebuild')");
@@ -474,6 +571,7 @@ $liDb->exec("CREATE TABLE IF NOT EXISTS deletion_queue (
     source TEXT NOT NULL DEFAULT 'learning', FOREIGN KEY (file_id) REFERENCES files(id))");
 
 $sampleFiles = [
+    ['E:\\Learning\\test-course\\overview.html',         'E:\\Learning\\test-course',          'overview.html', '.html', 12000,    'test-course',           0, 0],
     ['E:\\Learning\\fierce-conversations\\index.html',   'E:\\Learning\\fierce-conversations', 'index.html',   '.html', 15000,    'fierce-conversations', 0, 0],
     ['E:\\Learning\\fierce-conversations\\slides.pptx',  'E:\\Learning\\fierce-conversations', 'slides.pptx',  '.pptx', 2500000,  'fierce-conversations', 0, 0],
     ['E:\\Learning\\fierce-conversations\\video.mp4',    'E:\\Learning\\fierce-conversations', 'video.mp4',    '.mp4',  85000000, 'fierce-conversations', 0, 0],
@@ -499,8 +597,244 @@ $liDb->exec("INSERT INTO summary_by_modified_year (modified_year, file_count, to
 $liDb->exec("INSERT INTO summary_by_accessed_year (accessed_year, file_count, total_size_bytes)
     SELECT substr(accessed_at, 1, 4), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(accessed_at, 1, 4)");
 $liDb->exec("INSERT INTO scan_runs (started_at, completed_at, scan_type, files_scanned, files_added, total_files, total_size_bytes, status)
-    VALUES ('2026-03-24 22:00:00', '2026-03-24 22:01:00', 'csv_import', 10, 10, 10, 210802500, 'completed')");
+    VALUES ('2026-03-24 22:00:00', '2026-03-24 22:01:00', 'csv_import', 11, 11, 11, 210814500, 'completed')");
 echo "  Created content inventory DB with " . count($sampleFiles) . " sample files\n";
+
+// =========================================================================
+// Newsletter Database
+// =========================================================================
+echo "\nCreating newsletter database...\n";
+$newsletterDbFile = $storageDir . '/test_newsletters.db';
+if (file_exists($newsletterDbFile)) {
+    unlink($newsletterDbFile);
+}
+$newsletterDb = new PDO("sqlite:$newsletterDbFile");
+$newsletterDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$newsletterDb->exec('PRAGMA journal_mode = WAL');
+$newsletterDb->exec('PRAGMA foreign_keys = ON');
+
+$newsletterDb->exec("
+    CREATE TABLE newsletters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        description TEXT,
+        form_id TEXT UNIQUE,
+        api_username TEXT,
+        api_password TEXT,
+        api_url TEXT DEFAULT 'https://submit.digital.gov.bc.ca/app/api/v1/forms',
+        tracking_url TEXT,
+        is_active INTEGER DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        type TEXT DEFAULT 'newsletter',
+        feature_image_url TEXT,
+        template_id INTEGER
+    )
+");
+$newsletterDb->exec("
+    CREATE TABLE subscriptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL,
+        newsletter_id INTEGER NOT NULL,
+        status TEXT DEFAULT 'active',
+        source TEXT DEFAULT 'form',
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        last_audited_at TEXT,
+        audit_flag TEXT,
+        UNIQUE(email, newsletter_id)
+    )
+");
+$newsletterDb->exec("
+    CREATE TABLE subscription_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL,
+        newsletter_id INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        timestamp TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        submission_id TEXT,
+        raw_data TEXT
+    )
+");
+$newsletterDb->exec("
+    CREATE TABLE last_sync (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        newsletter_id INTEGER NOT NULL,
+        last_sync_timestamp TEXT,
+        sync_type TEXT DEFAULT 'submissions',
+        records_processed INTEGER DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    )
+");
+$newsletterDb->exec("
+    CREATE TABLE email_campaigns (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        newsletter_id INTEGER,
+        subject TEXT NOT NULL,
+        html_body TEXT NOT NULL,
+        text_body TEXT,
+        from_email TEXT NOT NULL,
+        sent_to_count INTEGER DEFAULT 0,
+        status TEXT DEFAULT 'pending',
+        processing_status TEXT DEFAULT 'pending',
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    )
+");
+$newsletterDb->exec("
+    CREATE TABLE newsletter_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        description TEXT,
+        html_template TEXT NOT NULL,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    )
+");
+
+$newsletterDb->exec("
+    INSERT INTO newsletter_templates (id, name, description, html_template, is_default, created_at, updated_at)
+    VALUES (
+        1,
+        'Standard Branch Template',
+        'Default responsive wrapper for branch newsletters.',
+        '<html><body><h1>{{subject}}</h1><div>{{content}}</div></body></html>',
+        1,
+        datetime('now', 'localtime'),
+        datetime('now', 'localtime')
+    )
+");
+$newsletterDb->exec("
+    INSERT INTO newsletters (
+        id, name, description, form_id, api_username, api_password, api_url,
+        tracking_url, is_active, created_at, updated_at, type, feature_image_url, template_id
+    ) VALUES (
+        1,
+        'Leadership Updates',
+        'Monthly updates for learning partners and facilitators.',
+        '11111111-1111-1111-1111-111111111111',
+        'leadership-updates',
+        'encrypted-placeholder',
+        'https://submit.digital.gov.bc.ca/app/api/v1/forms',
+        'https://example.gov.bc.ca/newsletters/leadership-updates',
+        1,
+        datetime('now', 'localtime'),
+        datetime('now', 'localtime'),
+        'newsletter',
+        'https://example.gov.bc.ca/images/leadership-updates.png',
+        1
+    )
+");
+$newsletterDb->exec("
+    INSERT INTO subscriptions (email, newsletter_id, status, source, created_at, updated_at, last_audited_at, audit_flag)
+    VALUES
+        ('avery.brown@gov.bc.ca', 1, 'active', 'seed', datetime('now', 'localtime'), datetime('now', 'localtime'), datetime('now', 'localtime'), NULL),
+        ('morgan.hoskins@gov.bc.ca', 1, 'active', 'seed', datetime('now', 'localtime'), datetime('now', 'localtime'), NULL, NULL)
+");
+$newsletterDb->exec("
+    INSERT INTO last_sync (newsletter_id, last_sync_timestamp, sync_type, records_processed, created_at)
+    VALUES (1, datetime('now', 'localtime'), 'submissions', 2, datetime('now', 'localtime'))
+");
+$newsletterDb->exec("
+    INSERT INTO email_campaigns (newsletter_id, subject, html_body, text_body, from_email, sent_to_count, status, processing_status, created_at)
+    VALUES (1, 'Leadership Updates May 2026', '<p>Seed campaign</p>', 'Seed campaign', 'learning@example.gov.bc.ca', 2, 'pending', 'pending', datetime('now', 'localtime'))
+");
+echo "  Created newsletter DB with 1 newsletter, 2 subscribers, and 1 template\n";
+
+// =========================================================================
+// Surveys Database
+// =========================================================================
+echo "\nCreating surveys database...\n";
+$surveysDbFile = $storageDir . '/test_surveys.db';
+if (file_exists($surveysDbFile)) {
+    unlink($surveysDbFile);
+}
+$surveysDb = new PDO("sqlite:$surveysDbFile");
+$surveysDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$surveysDb->exec('PRAGMA journal_mode = WAL');
+$surveysDb->exec('PRAGMA foreign_keys = ON');
+
+$surveysDb->exec("
+    CREATE TABLE surveys (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        form_id TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL DEFAULT '',
+        slug TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        course_id TEXT,
+        form_secret_encrypted TEXT,
+        published_version INTEGER,
+        published_version_id TEXT,
+        questions_json TEXT,
+        last_chefs_updated_at TEXT,
+        last_responses_synced_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    )
+");
+$surveysDb->exec("
+    CREATE TABLE responses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        survey_id INTEGER NOT NULL,
+        submission_id TEXT NOT NULL,
+        confirmation_id TEXT,
+        class_code TEXT,
+        course_code TEXT,
+        submitted_at TEXT NOT NULL,
+        response_json TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        UNIQUE(survey_id, submission_id)
+    )
+");
+$surveysDb->exec("
+    CREATE TABLE sync_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        survey_id INTEGER,
+        sync_type TEXT NOT NULL DEFAULT 'manual',
+        started_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        completed_at TEXT,
+        responses_added INTEGER DEFAULT 0,
+        responses_total INTEGER DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'running',
+        error_message TEXT,
+        triggered_by TEXT
+    )
+");
+
+$surveysDb->exec("
+    INSERT INTO surveys (
+        id, form_id, name, description, slug, status, course_id,
+        published_version, published_version_id, questions_json,
+        last_chefs_updated_at, last_responses_synced_at, created_at, updated_at
+    ) VALUES (
+        1,
+        '22222222-2222-2222-2222-222222222222',
+        'Fierce Conversations Evaluation',
+        'Post-course learner feedback form.',
+        'fierce-conversations-evaluation',
+        'active',
+        'FCON',
+        3,
+        'v3',
+        '[]',
+        datetime('now', 'localtime'),
+        datetime('now', 'localtime'),
+        datetime('now', 'localtime'),
+        datetime('now', 'localtime')
+    )
+");
+$surveysDb->exec("
+    INSERT INTO responses (survey_id, submission_id, confirmation_id, class_code, course_code, submitted_at, response_json, created_at)
+    VALUES
+        (1, 'sub-001', 'conf-001', 'CLS-001', 'FCON', datetime('now', '-7 days', 'localtime'), '{\"rating\":5}', datetime('now', 'localtime')),
+        (1, 'sub-002', 'conf-002', 'CLS-001', 'FCON', datetime('now', '-2 days', 'localtime'), '{\"rating\":4}', datetime('now', 'localtime'))
+");
+$surveysDb->exec("
+    INSERT INTO sync_runs (survey_id, sync_type, started_at, completed_at, responses_added, responses_total, status, triggered_by)
+    VALUES (1, 'manual', datetime('now', '-1 day', 'localtime'), datetime('now', '-1 day', 'localtime'), 2, 2, 'success', 'lighthouse-user')
+");
+echo "  Created surveys DB with 1 survey and 2 responses\n";
 
 // =========================================================================
 // Summary
@@ -518,3 +852,5 @@ echo "  - " . count($teamAssignments) . " course team assignments (with history)
 echo "  - 3 change requests with comments and timeline\n";
 echo "  - " . count($functions) . " functions with " . count($fnAssignments) . " assignments\n";
 echo "  - Content inventory DB with " . count($sampleFiles) . " sample files\n";
+echo "  - Newsletter DB with 1 newsletter and 2 subscribers\n";
+echo "  - Surveys DB with 1 survey and 2 responses\n";
