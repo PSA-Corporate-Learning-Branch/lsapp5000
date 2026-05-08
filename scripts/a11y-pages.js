@@ -4,7 +4,14 @@ function buildAuditPages(openAccessCode) {
 
         { path: '/courses.php', name: 'Courses List' },
         { path: '/course.php?id=FCON', name: 'Course View' },
+        { path: '/course.php?id=FCON&cl_tab=past', name: 'Course View Past Classes Tab' },
+        { path: '/course.php?id=FCON&cl_tab=calendar', name: 'Course View Calendar Tab' },
+        { path: '/course.php?id=FCON&tab=survey', name: 'Course Survey Tab' },
+        { path: '/course.php?id=FCON&tab=reviews', name: 'Course Reviews Tab' },
         { path: '/course_edit.php?id=FCON', name: 'Course Edit' },
+        { path: '/course.php?id=FCON&tab=changes', name: 'Course Changes Tab' },
+        { path: '/course.php?id=FCON&tab=changes&ch_tab=completed', name: 'Course Changes Completed Tab' },
+        { path: '/course.php?id=FCON&tab=changes&ch_tab=timeline', name: 'Course Changes Timeline Tab' },
         { path: '/course.php?id=FCON&tab=scheduling', name: 'Course Scheduling Tab' },
         { path: '/course_request.php', name: 'Course Request Form' },
         { path: '/requested_courses.php', name: 'Requested Courses' },
@@ -78,6 +85,7 @@ function buildAuditPages(openAccessCode) {
         { path: '/newsletters/newsletter_edit.php?id=1', name: 'Newsletter Edit' },
 
         { path: '/surveys/', name: 'Surveys Dashboard' },
+        { path: '/surveys/report.php?id=1', name: 'Survey Report' },
 
         { path: '/open-access-code-manager.php', name: 'Open Access Code Manager' },
         openAccessCode

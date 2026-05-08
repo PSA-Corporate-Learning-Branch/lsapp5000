@@ -214,7 +214,11 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="card-body">
                         <div class="row">
                             <div class="col-md-5">
-                                <canvas id="chart-<?= htmlspecialchars($key) ?>" style="max-height: 220px;"></canvas>
+                                <canvas
+                                    id="chart-<?= htmlspecialchars($key) ?>"
+                                    style="max-height: 220px;"
+                                    aria-hidden="true"
+                                ></canvas>
                             </div>
                             <div class="col-md-7">
                                 <?php
@@ -271,7 +275,7 @@ new Chart(document.getElementById(<?= json_encode('chart-' . $key) ?>), {
             backgroundColor: <?= json_encode(array_slice($chartColors, 0, count($labels))) ?>
         }]
     },
-    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
+    options: { responsive: true, plugins: { legend: { display: false } } }
 });
     <?php endforeach; ?>
 </script>
