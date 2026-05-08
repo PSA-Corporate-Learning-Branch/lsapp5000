@@ -317,7 +317,7 @@ include 'includes/header.php';
                                 <th>Title</th>
                                 <th>Active</th>
                                 <th>Inactive</th>
-                                <th></th>
+                                <th scope="col">Details</th>
                             </tr>
                         </thead>
                         <tbody>

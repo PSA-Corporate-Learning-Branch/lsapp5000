@@ -3,6 +3,7 @@ function buildAuditPages(openAccessCode) {
         { path: '/', name: 'Dashboard' },
 
         { path: '/courses.php', name: 'Courses List' },
+        { path: '/courses.php?status[]=Active&hub_include=yes', name: 'Courses Filtered List' },
         { path: '/course.php?id=FCON', name: 'Course View' },
         { path: '/course.php?id=FCON&cl_tab=past', name: 'Course View Past Classes Tab' },
         { path: '/course.php?id=FCON&cl_tab=calendar', name: 'Course View Calendar Tab' },
@@ -53,9 +54,11 @@ function buildAuditPages(openAccessCode) {
         { path: '/course-changes/guidance.php', name: 'Change Request Guidance' },
         { path: '/course-changes/create.php?courseid=FCON', name: 'Create Change Request' },
         { path: '/course-changes/view.php?id=CHG-TEST-001', name: 'View Change Request' },
+        { path: '/course-changes/view.php?id=CHG-TEST-001&new=1', name: 'View Change Request New Modal' },
         { path: '/course-changes/edit.php?id=CHG-TEST-001', name: 'Edit Change Request' },
 
         { path: '/course_roles.php', name: 'Course Team Roles' },
+        { path: '/course_roles.php?role=Course+Steward', name: 'Course Team Roles Steward Filter' },
         { path: '/course_team_roles_admin.php', name: 'Course Team Roles Admin' },
 
         { path: '/settings/email-notifications.php?tab=templates', name: 'Email Templates' },
