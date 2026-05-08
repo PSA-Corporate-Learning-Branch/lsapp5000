@@ -45,6 +45,38 @@ function deleteDraftTempFile(string $path): void
     @unlink($pathReal);
 }
 
+function isA11yTestModeEnabled(): bool
+{
+    $value = getenv('LSAPP_A11Y_TEST_MODE');
+    if ($value === false) {
+        return false;
+    }
+
+    return in_array(strtolower(trim((string)$value)), ['1', 'true', 'yes', 'on'], true);
+}
+
+function seedA11yWizardDraft(array $draft, array $course): array
+{
+    if (!empty($draft['category']) && !empty($draft['scope']) && !empty($draft['description'])) {
+        return $draft;
+    }
+
+    $draft['courseid'] = $draft['courseid'] ?? ($course['CourseID'] ?? '');
+    $draft['category'] = $draft['category'] ?? 'Content Update';
+    $draft['scope'] = $draft['scope'] ?? 'Moderate';
+    $draft['urgent'] = $draft['urgent'] ?? 0;
+    $draft['description'] = $draft['description'] ?? 'Accessibility audit test draft for seeded change-request wizard coverage.';
+    $draft['approval_status'] = $draft['approval_status'] ?? 'Not Required';
+    $draft['crm_ticket_reference'] = $draft['crm_ticket_reference'] ?? '';
+    $draft['assign_to'] = $draft['assign_to'] ?? '';
+    $draft['hyperlinks'] = $draft['hyperlinks'] ?? [];
+    $draft['descriptions'] = $draft['descriptions'] ?? [];
+    $draft['temp_files'] = $draft['temp_files'] ?? [];
+    $draft['final_comment'] = $draft['final_comment'] ?? 'Seeded draft used by automated accessibility audits.';
+
+    return $draft;
+}
+
 // ── Course validation ────────────────────────────────────────────────
 
 $courseid = $_GET['courseid'] ?? $_POST['courseid'] ?? '';
@@ -243,6 +275,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ── GET handler — determine step, validate guard, render ─────────────
 
 $step = max(1, min(8, (int)($_GET['step'] ?? 1)));
+
+if (
+    $step > 1
+    && isA11yTestModeEnabled()
+    && (($_GET['a11y_seed'] ?? '') === '1')
+) {
+    $draft = seedA11yWizardDraft($draft, $course);
+    $_SESSION['change_request_draft'] = $draft;
+}
 
 // Step guard: ensure prerequisites are met
 $requiredForStep = [

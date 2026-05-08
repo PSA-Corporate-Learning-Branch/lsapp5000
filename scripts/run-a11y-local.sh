@@ -41,6 +41,7 @@ DATABASE_PATH="$PROJECT_DIR/storage/test_course_management.db" \
 NEWSLETTER_DB_PATH="$PROJECT_DIR/storage/test_newsletters.db" \
 CONTENT_INVENTORY_DB_PATH="$PROJECT_DIR/storage/test_content_inventory.db" \
 SURVEYS_DB_PATH="$PROJECT_DIR/storage/test_surveys.db" \
+LSAPP_A11Y_TEST_MODE=1 \
 php -S "localhost:$PORT" dev_router.php > /tmp/lsapp-lighthouse.log 2>&1 &
 PHP_PID=$!
 
