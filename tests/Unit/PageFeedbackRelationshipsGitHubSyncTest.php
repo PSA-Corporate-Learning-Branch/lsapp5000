@@ -140,23 +140,25 @@ class PageFeedbackRelationshipsGitHubSyncTest extends TestCase
         $this->assertNull($row['sync_error']);
     }
 
-    public function testPushBlocksRelationshipFiresAddIssueDependencyMutation(): void
+    public function testPushBlocksRelationshipFiresAddBlockedByMutation(): void
     {
         $blocker = $this->makeLinkedThread('blocker', 'I_blocker', 200);
         $blocked = $this->makeLinkedThread('blocked', 'I_blocked', 201);
         $relRow = $this->db->query("INSERT INTO page_feedback_relationships (source_id, target_id, type, created_by) VALUES ($blocker, $blocked, 'blocks', 'TEST001') RETURNING id")->fetchColumn();
 
         $this->installHook([
-            ['status' => 200, 'body' => ['data' => ['addIssueDependency' => ['issue' => ['id' => 'I_blocker']]]]],
+            ['status' => 200, 'body' => ['data' => ['addBlockedBy' => ['issue' => ['id' => 'I_blocked']]]]],
         ]);
 
         $result = pushPageFeedbackRelationshipToGitHub($this->db, (int)$relRow);
 
         $this->assertTrue($result['ok']);
         $sent = json_decode((string)$this->capturedRequests[0]['body'], true);
-        $this->assertStringContainsString('addIssueDependency', $sent['query']);
+        $this->assertStringContainsString('addBlockedBy', $sent['query']);
         $this->assertSame('I_blocker', $sent['variables']['blockingIssueId']);
-        $this->assertSame('I_blocked', $sent['variables']['blockedIssueId']);
+        // addBlockedBy uses `issueId` for the blocked issue, not blockedIssueId.
+        $this->assertSame('I_blocked', $sent['variables']['issueId']);
+        $this->assertArrayNotHasKey('blockedIssueId', $sent['variables']);
     }
 
     public function testPushSkipsWhenEitherSideIsUnlinked(): void
@@ -256,8 +258,8 @@ class PageFeedbackRelationshipsGitHubSyncTest extends TestCase
 
         // Add succeeds first
         $this->installHook([
-            ['status' => 200, 'body' => ['data' => ['addIssueDependency' => ['issue' => ['id' => 'I_a']]]]],
-            ['status' => 200, 'body' => ['data' => ['removeIssueDependency' => ['issue' => ['id' => 'I_a']]]]],
+            ['status' => 200, 'body' => ['data' => ['addBlockedBy' => ['issue' => ['id' => 'I_b']]]]],
+            ['status' => 200, 'body' => ['data' => ['removeBlockedBy' => ['issue' => ['id' => 'I_b']]]]],
         ]);
         $row = addPageFeedbackRelationship($this->db, $a, $b, 'blocks', 'TEST001');
 
@@ -265,15 +267,16 @@ class PageFeedbackRelationshipsGitHubSyncTest extends TestCase
         $this->capturedRequests = [];
         $GLOBALS['__github_http_hook'] = null;
         $this->installHook([
-            ['status' => 200, 'body' => ['data' => ['removeIssueDependency' => ['issue' => ['id' => 'I_a']]]]],
+            ['status' => 200, 'body' => ['data' => ['removeBlockedBy' => ['issue' => ['id' => 'I_b']]]]],
         ]);
 
         removePageFeedbackRelationship($this->db, (int)$row['id']);
 
         $this->assertNotEmpty($this->capturedRequests);
         $sent = json_decode((string)$this->capturedRequests[0]['body'], true);
-        $this->assertStringContainsString('removeIssueDependency', $sent['query']);
+        $this->assertStringContainsString('removeBlockedBy', $sent['query']);
         $this->assertSame('I_a', $sent['variables']['blockingIssueId']);
+        // removeBlockedBy keeps the blockedIssueId field name (asymmetric vs add).
         $this->assertSame('I_b', $sent['variables']['blockedIssueId']);
     }
 
@@ -287,7 +290,7 @@ class PageFeedbackRelationshipsGitHubSyncTest extends TestCase
         $relRow = $this->db->query("INSERT INTO page_feedback_relationships (source_id, target_id, type, created_by) VALUES ($a, $b, 'blocks', 'TEST001') RETURNING id")->fetchColumn();
 
         $this->installHook([
-            ['status' => 200, 'body' => ['data' => ['addIssueDependency' => ['issue' => ['id' => 'I_a']]]]],
+            ['status' => 200, 'body' => ['data' => ['addBlockedBy' => ['issue' => ['id' => 'I_b']]]]],
         ]);
 
         $result = runPageFeedbackPush($this->db);

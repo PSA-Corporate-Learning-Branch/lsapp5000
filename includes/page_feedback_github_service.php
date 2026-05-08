@@ -287,6 +287,7 @@ function pushPageFeedbackThreadToGitHub(PDO $db, int $threadId): array
     $labels = buildPageFeedbackIssueLabels($thread);
 
     $issueNumber = (int)($thread['github_issue_number'] ?? 0);
+    $wasCreate = $issueNumber === 0;
 
     if ($issueNumber > 0) {
         $payload = [
@@ -319,6 +320,22 @@ function pushPageFeedbackThreadToGitHub(PDO $db, int $threadId): array
     }
 
     persistPageFeedbackThreadGitHubMetadata($db, $threadId, $repo['owner'], $repo['repo'], $result['data']);
+
+    // Drop the new issue into the configured Projects v2 board. Only on
+    // create — updates don't need to re-add. Failure is non-fatal: the
+    // issue already exists, so we keep sync_status='synced' and surface
+    // the project error as a soft warning on the row.
+    if ($wasCreate) {
+        $projectResult = addPageFeedbackIssueToConfiguredProject($result['data']);
+        if (!$projectResult['ok'] && ($projectResult['error'] ?? '') !== 'not_configured') {
+            markPageFeedbackThreadSyncStatus(
+                $db,
+                $threadId,
+                'synced',
+                'Issue created but project add failed: ' . ($projectResult['message'] ?? 'unknown')
+            );
+        }
+    }
 
     return $result;
 }
@@ -544,21 +561,136 @@ mutation RemoveSubIssue($issueId: ID!, $subIssueId: ID!) {
 }
 GQL;
 
+// GitHub's add and remove mutations are asymmetric on input field names:
+//   addBlockedBy(input: { issueId, blockingIssueId })
+//   removeBlockedBy(input: { blockedIssueId, blockingIssueId })
+// The previous code used a non-existent `addIssueDependency` mutation,
+// which silently 200'd in tests but errored in production.
 const PAGE_FEEDBACK_GRAPHQL_ADD_DEPENDENCY = <<<'GQL'
-mutation AddIssueDependency($blockingIssueId: ID!, $blockedIssueId: ID!) {
-  addIssueDependency(input: {blockingIssueId: $blockingIssueId, blockedIssueId: $blockedIssueId}) {
+mutation AddBlockedBy($issueId: ID!, $blockingIssueId: ID!) {
+  addBlockedBy(input: {issueId: $issueId, blockingIssueId: $blockingIssueId}) {
     issue { id }
   }
 }
 GQL;
 
 const PAGE_FEEDBACK_GRAPHQL_REMOVE_DEPENDENCY = <<<'GQL'
-mutation RemoveIssueDependency($blockingIssueId: ID!, $blockedIssueId: ID!) {
-  removeIssueDependency(input: {blockingIssueId: $blockingIssueId, blockedIssueId: $blockedIssueId}) {
+mutation RemoveBlockedBy($blockedIssueId: ID!, $blockingIssueId: ID!) {
+  removeBlockedBy(input: {blockedIssueId: $blockedIssueId, blockingIssueId: $blockingIssueId}) {
     issue { id }
   }
 }
 GQL;
+
+const PAGE_FEEDBACK_GRAPHQL_RESOLVE_PROJECT = <<<'GQL'
+query ResolveProject($owner: String!, $number: Int!) {
+  organization(login: $owner) { projectV2(number: $number) { id } }
+  user(login: $owner) { projectV2(number: $number) { id } }
+}
+GQL;
+
+const PAGE_FEEDBACK_GRAPHQL_ADD_PROJECT_ITEM = <<<'GQL'
+mutation AddProjectItem($projectId: ID!, $contentId: ID!) {
+  addProjectV2ItemById(input: {projectId: $projectId, contentId: $contentId}) {
+    item { id }
+  }
+}
+GQL;
+
+/**
+ * Drop a freshly-created issue into the configured Projects v2 board.
+ *
+ * Resolves the project's node id on first use (org or user namespace) and
+ * caches it in app_settings. Returns ['ok' => bool, 'error' => ?string,
+ * 'message' => ?string].
+ *
+ * Failure here must NOT fail the parent push — the issue was already
+ * created. Callers surface a soft warning on the thread row instead.
+ */
+function addPageFeedbackIssueToConfiguredProject(array $issue): array
+{
+    $owner = trim((string)getAppSetting('page_feedback_github_project_owner'));
+    $number = (int)getAppSetting('page_feedback_github_project_number');
+    $contentId = (string)($issue['node_id'] ?? '');
+
+    if ($owner === '' || $number <= 0) {
+        return ['ok' => false, 'error' => 'not_configured', 'message' => 'No project configured.'];
+    }
+    if ($contentId === '') {
+        return ['ok' => false, 'error' => 'invalid_issue', 'message' => 'Issue node_id missing from create response.'];
+    }
+
+    $projectId = trim((string)getAppSetting('page_feedback_github_project_node_id'));
+    if ($projectId === '') {
+        $resolved = githubGraphQLRequest(PAGE_FEEDBACK_GRAPHQL_RESOLVE_PROJECT, [
+            'owner' => $owner,
+            'number' => $number,
+        ]);
+        if (($resolved['transport_error'] ?? false) || (int)($resolved['status'] ?? 0) >= 400) {
+            return ['ok' => false, 'error' => 'transport_error', 'message' => 'GraphQL resolve project failed.'];
+        }
+
+        // The query asks for both `organization` and `user` namespaces. Whichever
+        // one the owner *isn't* always errors with "Could not resolve to a
+        // User/Organization..." — that's expected noise, not a real failure.
+        // So: read the data first; only surface errors if neither branch
+        // returned a project id.
+        $projectId = (string)(
+            $resolved['body']['data']['organization']['projectV2']['id']
+            ?? $resolved['body']['data']['user']['projectV2']['id']
+            ?? ''
+        );
+
+        if ($projectId === '') {
+            $relevantErrors = [];
+            foreach ((array)($resolved['graphql_errors'] ?? []) as $err) {
+                $msg = is_array($err) ? (string)($err['message'] ?? '') : '';
+                if ($msg === '' || preg_match('/^Could not resolve to a (User|Organization) with the login/i', $msg)) {
+                    continue;
+                }
+                $relevantErrors[] = $msg;
+            }
+            if ($relevantErrors !== []) {
+                return [
+                    'ok' => false,
+                    'error' => 'graphql_error',
+                    'message' => 'Project resolve failed: ' . implode('; ', $relevantErrors),
+                ];
+            }
+            return [
+                'ok' => false,
+                'error' => 'project_not_found',
+                'message' => 'Project ' . $number . ' not found for ' . $owner . '.',
+            ];
+        }
+
+        setAppSetting('page_feedback_github_project_node_id', $projectId);
+    }
+
+    $raw = githubGraphQLRequest(PAGE_FEEDBACK_GRAPHQL_ADD_PROJECT_ITEM, [
+        'projectId' => $projectId,
+        'contentId' => $contentId,
+    ]);
+    if (($raw['transport_error'] ?? false) || (int)($raw['status'] ?? 0) >= 400) {
+        return ['ok' => false, 'error' => 'transport_error', 'message' => 'GraphQL add-to-project failed.'];
+    }
+    $errors = $raw['graphql_errors'] ?? [];
+    if ($errors !== []) {
+        $messages = [];
+        foreach ($errors as $err) {
+            if (is_array($err) && isset($err['message'])) {
+                $messages[] = (string)$err['message'];
+            }
+        }
+        return [
+            'ok' => false,
+            'error' => 'graphql_error',
+            'message' => 'Add to project failed: ' . ($messages !== [] ? implode('; ', $messages) : 'unknown'),
+        ];
+    }
+
+    return ['ok' => true];
+}
 
 /**
  * Push a single relationship row to GitHub.
@@ -663,14 +795,24 @@ function pageFeedbackInvokeRelationshipMutation(string $direction, array $captur
             'subIssueId' => $sourceNode, // child
         ];
     } elseif ($type === 'blocks') {
-        // For blocks type: source blocks target.
-        $query = $direction === 'add'
-            ? PAGE_FEEDBACK_GRAPHQL_ADD_DEPENDENCY
-            : PAGE_FEEDBACK_GRAPHQL_REMOVE_DEPENDENCY;
-        $variables = [
-            'blockingIssueId' => $sourceNode,
-            'blockedIssueId' => $targetNode,
-        ];
+        // For blocks type: source blocks target. The mutation is modeled
+        // from the *blocked* issue's perspective (addBlockedBy), so the
+        // target is the issueId and the source is the blockingIssueId.
+        // Add and remove use different input field names — see the
+        // constants for the asymmetry.
+        if ($direction === 'add') {
+            $query = PAGE_FEEDBACK_GRAPHQL_ADD_DEPENDENCY;
+            $variables = [
+                'issueId' => $targetNode,         // blocked
+                'blockingIssueId' => $sourceNode, // blocking
+            ];
+        } else {
+            $query = PAGE_FEEDBACK_GRAPHQL_REMOVE_DEPENDENCY;
+            $variables = [
+                'blockedIssueId' => $targetNode,
+                'blockingIssueId' => $sourceNode,
+            ];
+        }
     } else {
         return ['ok' => false, 'error' => 'invalid_type', 'message' => "Unknown relationship type: {$type}"];
     }

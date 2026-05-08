@@ -47,12 +47,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $repo = trim($_POST['page_feedback_github_repo'] ?? '');
         $labels = trim($_POST['page_feedback_github_labels_default'] ?? '');
         $publicBaseUrl = trim($_POST['page_feedback_public_base_url'] ?? '');
+        $projectOwner = trim($_POST['page_feedback_github_project_owner'] ?? '');
+        $projectNumberRaw = trim($_POST['page_feedback_github_project_number'] ?? '');
+        $projectNumber = $projectNumberRaw === '' ? '' : (string)max(0, (int)$projectNumberRaw);
 
         setAppSetting('page_feedback_enabled', $enabled);
         setAppSetting('page_feedback_github_owner', $owner);
         setAppSetting('page_feedback_github_repo', $repo);
         setAppSetting('page_feedback_github_labels_default', $labels);
         setAppSetting('page_feedback_public_base_url', $publicBaseUrl);
+
+        // Invalidate the cached project node id whenever the owner or
+        // number changes — otherwise we'd keep dropping issues into the
+        // old project after the admin repointed the integration.
+        $previousOwner = (string)getAppSetting('page_feedback_github_project_owner');
+        $previousNumber = (string)getAppSetting('page_feedback_github_project_number');
+        if ($projectOwner !== $previousOwner || $projectNumber !== $previousNumber) {
+            deleteAppSetting('page_feedback_github_project_node_id');
+        }
+        setAppSetting('page_feedback_github_project_owner', $projectOwner);
+        setAppSetting('page_feedback_github_project_number', $projectNumber);
 
         $message = 'Page feedback sync settings saved.';
         $messageType = 'success';
@@ -103,6 +117,8 @@ $pageFeedbackOwner = getAppSetting('page_feedback_github_owner') ?? $currentOrg;
 $pageFeedbackRepo = getAppSetting('page_feedback_github_repo') ?? '';
 $pageFeedbackLabels = getAppSetting('page_feedback_github_labels_default') ?? 'page-feedback,lsapp';
 $pageFeedbackPublicBaseUrl = getAppSetting('page_feedback_public_base_url') ?? '';
+$pageFeedbackProjectOwner = getAppSetting('page_feedback_github_project_owner') ?? '';
+$pageFeedbackProjectNumber = getAppSetting('page_feedback_github_project_number') ?? '';
 
 $page_title = 'GitHub Settings';
 include __DIR__ . '/../includes/header.php';
@@ -344,6 +360,33 @@ include __DIR__ . '/../includes/header.php';
                                        value="<?= htmlspecialchars($pageFeedbackPublicBaseUrl) ?>"
                                        placeholder="https://lsapp.gov.bc.ca">
                                 <div class="form-text">Used when an issue body needs a fully-qualified link back to a page.</div>
+                            </div>
+
+                            <hr>
+                            <h3 class="h6">Add new issues to a Project (optional)</h3>
+                            <p class="form-text">
+                                When set, newly-created feedback issues are dropped into the configured Projects v2 board's backlog.
+                                Leave blank to skip. The PAT needs <code>project</code> scope (classic) or
+                                <em>Projects: write</em> (fine-grained) — without it, GitHub returns
+                                "Resource not accessible by integration" and the warning surfaces on the thread row.
+                            </p>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label for="page_feedback_github_project_owner" class="form-label">Project owner</label>
+                                    <input type="text" class="form-control" id="page_feedback_github_project_owner"
+                                           name="page_feedback_github_project_owner"
+                                           value="<?= htmlspecialchars($pageFeedbackProjectOwner) ?>"
+                                           placeholder="<?= htmlspecialchars($pageFeedbackOwner) ?>">
+                                    <div class="form-text">Org or user that owns the project. Often the same as the repo owner, but not always.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="page_feedback_github_project_number" class="form-label">Project number</label>
+                                    <input type="number" min="1" class="form-control" id="page_feedback_github_project_number"
+                                           name="page_feedback_github_project_number"
+                                           value="<?= htmlspecialchars($pageFeedbackProjectNumber) ?>"
+                                           placeholder="7">
+                                    <div class="form-text">The integer in the project URL: <code>/orgs/&lt;owner&gt;/projects/&lt;number&gt;</code>.</div>
+                                </div>
                             </div>
 
                             <button type="submit" class="btn btn-primary">Save Page Feedback Settings</button>

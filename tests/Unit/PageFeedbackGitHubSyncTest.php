@@ -892,4 +892,277 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
         $this->assertSame('synced', $reloaded['sync_status']);
     }
+
+    // ===== Project (Projects v2) integration =====
+
+    public function testPushDoesNotCallProjectApiWhenProjectNotConfigured(): void
+    {
+        $thread = $this->makeThread();
+
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'number' => 142,
+                'html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/lsapp-feedback/issues/142',
+                'node_id' => 'I_kw142',
+                'state' => 'open',
+            ]],
+        ]);
+
+        $result = pushPageFeedbackThreadToGitHub($this->db, (int)$thread['id']);
+        $this->assertTrue($result['ok']);
+
+        // Only the issue create — no GraphQL traffic.
+        $this->assertCount(1, $this->capturedRequests);
+        foreach ($this->capturedRequests as $req) {
+            $this->assertStringNotContainsString('/graphql', $req['url']);
+        }
+    }
+
+    public function testPushResolvesAndCachesProjectNodeIdThenAddsItem(): void
+    {
+        setAppSetting('page_feedback_github_project_owner', 'PSA-Corporate-Learning-Branch');
+        setAppSetting('page_feedback_github_project_number', '7');
+
+        $thread = $this->makeThread();
+
+        $this->installHook([
+            // 1. POST /repos/.../issues
+            ['status' => 201, 'body' => [
+                'number' => 142,
+                'html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/lsapp-feedback/issues/142',
+                'node_id' => 'I_kw142',
+                'state' => 'open',
+            ]],
+            // 2. GraphQL: resolve project node id (org branch hits)
+            ['status' => 200, 'body' => [
+                'data' => [
+                    'organization' => ['projectV2' => ['id' => 'PVT_proj_xyz']],
+                    'user' => null,
+                ],
+            ]],
+            // 3. GraphQL: addProjectV2ItemById
+            ['status' => 200, 'body' => [
+                'data' => ['addProjectV2ItemById' => ['item' => ['id' => 'PVTI_abc']]],
+            ]],
+        ]);
+
+        $result = pushPageFeedbackThreadToGitHub($this->db, (int)$thread['id']);
+        $this->assertTrue($result['ok']);
+
+        $this->assertCount(3, $this->capturedRequests);
+        $this->assertStringEndsWith('/graphql', $this->capturedRequests[1]['url']);
+        $this->assertStringEndsWith('/graphql', $this->capturedRequests[2]['url']);
+
+        $resolveBody = json_decode((string)$this->capturedRequests[1]['body'], true);
+        $this->assertStringContainsString('projectV2(number: $number)', $resolveBody['query']);
+        $this->assertSame('PSA-Corporate-Learning-Branch', $resolveBody['variables']['owner']);
+        $this->assertSame(7, $resolveBody['variables']['number']);
+
+        $addBody = json_decode((string)$this->capturedRequests[2]['body'], true);
+        $this->assertStringContainsString('addProjectV2ItemById', $addBody['query']);
+        $this->assertSame('PVT_proj_xyz', $addBody['variables']['projectId']);
+        $this->assertSame('I_kw142', $addBody['variables']['contentId']);
+
+        // Cached for next push.
+        $this->assertSame('PVT_proj_xyz', getAppSetting('page_feedback_github_project_node_id'));
+
+        // Thread still marked synced cleanly.
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('synced', $reloaded['sync_status']);
+        $this->assertEmpty($reloaded['sync_error']);
+    }
+
+    public function testPushUsesCachedProjectNodeIdAndSkipsResolve(): void
+    {
+        setAppSetting('page_feedback_github_project_owner', 'PSA-Corporate-Learning-Branch');
+        setAppSetting('page_feedback_github_project_number', '7');
+        setAppSetting('page_feedback_github_project_node_id', 'PVT_cached');
+
+        $thread = $this->makeThread();
+
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'number' => 143, 'html_url' => '', 'node_id' => 'I_kw143', 'state' => 'open',
+            ]],
+            ['status' => 200, 'body' => [
+                'data' => ['addProjectV2ItemById' => ['item' => ['id' => 'PVTI_def']]],
+            ]],
+        ]);
+
+        $result = pushPageFeedbackThreadToGitHub($this->db, (int)$thread['id']);
+        $this->assertTrue($result['ok']);
+
+        // Two requests only: issue create + add-item. No resolve query.
+        $this->assertCount(2, $this->capturedRequests);
+        $addBody = json_decode((string)$this->capturedRequests[1]['body'], true);
+        $this->assertStringContainsString('addProjectV2ItemById', $addBody['query']);
+        $this->assertSame('PVT_cached', $addBody['variables']['projectId']);
+    }
+
+    public function testPushFallsBackToUserProjectWhenOrgIsNull(): void
+    {
+        setAppSetting('page_feedback_github_project_owner', 'some-user');
+        setAppSetting('page_feedback_github_project_number', '3');
+
+        $thread = $this->makeThread();
+
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'number' => 144, 'html_url' => '', 'node_id' => 'I_kw144', 'state' => 'open',
+            ]],
+            ['status' => 200, 'body' => [
+                'data' => [
+                    'organization' => null,
+                    'user' => ['projectV2' => ['id' => 'PVT_user']],
+                ],
+            ]],
+            ['status' => 200, 'body' => [
+                'data' => ['addProjectV2ItemById' => ['item' => ['id' => 'PVTI_xyz']]],
+            ]],
+        ]);
+
+        $result = pushPageFeedbackThreadToGitHub($this->db, (int)$thread['id']);
+        $this->assertTrue($result['ok']);
+        $this->assertSame('PVT_user', getAppSetting('page_feedback_github_project_node_id'));
+    }
+
+    public function testPushDoesNotCallProjectApiOnUpdate(): void
+    {
+        setAppSetting('page_feedback_github_project_owner', 'PSA-Corporate-Learning-Branch');
+        setAppSetting('page_feedback_github_project_number', '7');
+        setAppSetting('page_feedback_github_project_node_id', 'PVT_cached');
+
+        $thread = $this->makeThread();
+        $this->db->prepare("
+            UPDATE page_feedback_threads
+            SET github_owner = 'PSA-Corporate-Learning-Branch',
+                github_repo = 'lsapp-feedback',
+                github_issue_number = 99,
+                github_issue_url = 'https://github.com/x/y/issues/99',
+                github_issue_node_id = 'I_existing',
+                sync_status = 'synced'
+            WHERE id = :id
+        ")->execute([':id' => (int)$thread['id']]);
+
+        $this->installHook([
+            ['status' => 200, 'body' => [
+                'number' => 99, 'html_url' => '', 'state' => 'open', 'node_id' => 'I_existing',
+            ]],
+        ]);
+
+        $result = pushPageFeedbackThreadToGitHub($this->db, (int)$thread['id']);
+        $this->assertTrue($result['ok']);
+
+        // PATCH only — no GraphQL.
+        $this->assertCount(1, $this->capturedRequests);
+        $this->assertSame('PATCH', $this->capturedRequests[0]['method']);
+    }
+
+    public function testPushIgnoresAlternateBranchNoiseWhenOrgBranchResolved(): void
+    {
+        // Real GitHub behaviour: when the owner is an org, the user branch of
+        // the resolve query errors with "Could not resolve to a User..." — but
+        // the org branch returns data fine. We must use the data, not bail.
+        setAppSetting('page_feedback_github_project_owner', 'PSA-Corporate-Learning-Branch');
+        setAppSetting('page_feedback_github_project_number', '7');
+
+        $thread = $this->makeThread();
+
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'number' => 146, 'html_url' => '', 'node_id' => 'I_kw146', 'state' => 'open',
+            ]],
+            ['status' => 200, 'body' => [
+                'data' => [
+                    'organization' => ['projectV2' => ['id' => 'PVT_org']],
+                    'user' => null,
+                ],
+                'errors' => [[
+                    'type' => 'NOT_FOUND',
+                    'path' => ['user'],
+                    'message' => "Could not resolve to a User with the login of 'PSA-Corporate-Learning-Branch'.",
+                ]],
+            ]],
+            ['status' => 200, 'body' => [
+                'data' => ['addProjectV2ItemById' => ['item' => ['id' => 'PVTI_ok']]],
+            ]],
+        ]);
+
+        $result = pushPageFeedbackThreadToGitHub($this->db, (int)$thread['id']);
+        $this->assertTrue($result['ok']);
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame('synced', $reloaded['sync_status']);
+        $this->assertEmpty($reloaded['sync_error']);
+        $this->assertSame('PVT_org', getAppSetting('page_feedback_github_project_node_id'));
+
+        // Three calls total: issue create + resolve + add item.
+        $this->assertCount(3, $this->capturedRequests);
+    }
+
+    public function testPushReportsProjectNotFoundWhenBothBranchesNull(): void
+    {
+        // Both branches null + noise errors → real "project not found", and
+        // we should not pollute the message with alternate-branch noise.
+        setAppSetting('page_feedback_github_project_owner', 'PSA-Corporate-Learning-Branch');
+        setAppSetting('page_feedback_github_project_number', '999');
+
+        $thread = $this->makeThread();
+
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'number' => 147, 'html_url' => '', 'node_id' => 'I_kw147', 'state' => 'open',
+            ]],
+            ['status' => 200, 'body' => [
+                'data' => [
+                    'organization' => ['projectV2' => null],
+                    'user' => null,
+                ],
+                'errors' => [[
+                    'type' => 'NOT_FOUND',
+                    'message' => "Could not resolve to a User with the login of 'PSA-Corporate-Learning-Branch'.",
+                ]],
+            ]],
+        ]);
+
+        $result = pushPageFeedbackThreadToGitHub($this->db, (int)$thread['id']);
+        $this->assertTrue($result['ok']); // issue still created
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertNotEmpty($reloaded['sync_error']);
+        $this->assertStringNotContainsString('Could not resolve to a User', (string)$reloaded['sync_error']);
+        $this->assertStringContainsString('not found', strtolower((string)$reloaded['sync_error']));
+        // Cache must NOT be populated.
+        $this->assertNull(getAppSetting('page_feedback_github_project_node_id'));
+    }
+
+    public function testPushSucceedsWhenProjectAddFailsButRecordsSoftSyncError(): void
+    {
+        setAppSetting('page_feedback_github_project_owner', 'PSA-Corporate-Learning-Branch');
+        setAppSetting('page_feedback_github_project_number', '7');
+        setAppSetting('page_feedback_github_project_node_id', 'PVT_cached');
+
+        $thread = $this->makeThread();
+
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'number' => 145, 'html_url' => '', 'node_id' => 'I_kw145', 'state' => 'open',
+            ]],
+            ['status' => 200, 'body' => [
+                'errors' => [['message' => 'Resource not accessible by integration']],
+            ]],
+        ]);
+
+        $result = pushPageFeedbackThreadToGitHub($this->db, (int)$thread['id']);
+
+        // Issue create succeeded — overall result still ok.
+        $this->assertTrue($result['ok']);
+
+        $reloaded = getPageFeedbackThread($this->db, (int)$thread['id']);
+        $this->assertSame(145, (int)$reloaded['github_issue_number']);
+        $this->assertSame('synced', $reloaded['sync_status']);
+        // But the soft warning is on the row.
+        $this->assertNotEmpty($reloaded['sync_error']);
+        $this->assertStringContainsString('project', strtolower((string)$reloaded['sync_error']));
+    }
 }
