@@ -176,11 +176,16 @@ include 'includes/header.php';
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php foreach ($venues as $venue) : ?>
+                                        <?php foreach ($venues as $venue) :
+                                            $venueName = trim((string)($venue['VenueName'] ?? ''));
+                                            if ($venueName === '') {
+                                                $venueName = 'Venue #' . (int)$venue['VenueID'];
+                                            }
+                                            ?>
                                         <tr>
                                             <td>
                                                 <a href="<?= $base ?>/venue.php?id=<?= (int)$venue['VenueID'] ?>" class="text-decoration-none">
-                                                    <strong><?= htmlspecialchars($venue['VenueName'] ?? '') ?></strong>
+                                                    <strong><?= htmlspecialchars($venueName) ?></strong>
                                                 </a>
                                                 <?php if ($venue['Address']) : ?>
                                                     <br><small class="text-body-secondary"><?= htmlspecialchars($venue['Address'] ?? '') ?></small>

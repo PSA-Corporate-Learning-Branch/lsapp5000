@@ -18,6 +18,8 @@ function buildAuditPages(openAccessCode) {
         { path: '/requests.php', name: 'Service Requests' },
 
         { path: '/classes.php', name: 'Classes List' },
+        { path: '/classes.php?tab=past', name: 'Classes Past Tab' },
+        { path: '/classes.php?tab=calendar', name: 'Classes Calendar Tab' },
         { path: '/class.php?id=CLS-001', name: 'Class Detail' },
         { path: '/class_edit.php?id=CLS-001', name: 'Class Edit' },
         { path: '/class-bulk-insert.php?courseid=FCON', name: 'Request Class Dates' },
@@ -59,6 +61,9 @@ function buildAuditPages(openAccessCode) {
         { path: '/settings/email-notifications.php?tab=templates', name: 'Email Templates' },
         { path: '/settings/email-template-edit.php?slug=partner-request-team-notify', name: 'Email Template Edit' },
         { path: '/settings/email-notifications.php?tab=log', name: 'Email Log' },
+        { path: '/settings/email-notifications.php?tab=ches', name: 'Email CHES Settings' },
+        { path: '/settings/email-notifications.php?tab=redirect', name: 'Email Redirect Settings' },
+        { path: '/settings/email-notifications.php?tab=digest', name: 'Email Digest Settings' },
 
         { path: '/sync/index.php', name: 'Sync Dashboard' },
         { path: '/sync/index.php?tab=enrolment', name: 'Enrolment Sync' },
@@ -69,6 +74,9 @@ function buildAuditPages(openAccessCode) {
         { path: '/verify-import.php?tab=cross', name: 'Import Verification Cross Tab' },
         { path: '/audit/', name: 'Audit Log' },
         { path: '/taxonomy.php', name: 'Taxonomy' },
+        { path: '/taxonomy.php?tab=audiences', name: 'Taxonomy Audiences' },
+        { path: '/taxonomy.php?tab=delivery_methods', name: 'Taxonomy Delivery Methods' },
+        { path: '/taxonomy.php?tab=platforms', name: 'Taxonomy Platforms' },
         { path: '/settings/', name: 'Settings Hub' },
         { path: '/settings/github.php', name: 'GitHub Settings' },
         { path: '/settings/demographic-api.php', name: 'Demographic API Settings' },
@@ -111,6 +119,8 @@ function buildAuditPages(openAccessCode) {
         { path: '/timeoff/', name: 'Team Calendar' },
         { path: '/timeoff/my.php', name: 'My Time Off' },
         { path: '/timeoff/admin.php', name: 'Leave Calendar Admin' },
+        { path: '/timeoff/admin.php?tab=holidays', name: 'Leave Calendar Holidays' },
+        { path: '/timeoff/admin.php?tab=types', name: 'Leave Calendar Types' },
 
         { path: '/feedback/', name: 'Feedback Kanban' },
         { path: '/feedback/?view=table', name: 'Feedback Table' },
