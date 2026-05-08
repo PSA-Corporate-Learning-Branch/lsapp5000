@@ -455,11 +455,11 @@ if ($isHtmxRequest) {
                     $nextCalUrl = $base . '/classes.php?' . http_build_query($calNextParams);
                     ?>
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <a href="<?= $prevCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="<?= $prevCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <a href="<?= $prevCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month: <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>" hx-get="<?= $prevCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
                             <i class="bi bi-chevron-left" aria-hidden="true"></i> <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>
                         </a>
                         <h2 class="h4 mb-0"><?= $monthLabel ?></h2>
-                        <a href="<?= $nextCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month" hx-get="<?= $nextCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <a href="<?= $nextCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month: <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?>" hx-get="<?= $nextCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
                             <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?> <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
                     </div>
@@ -494,7 +494,7 @@ if ($isHtmxRequest) {
                                         $isToday = $day === $todayDay;
                                         $dayClasses = $calendarClasses[$day] ?? [];
                                         ?>
-                                    <td class="p-1 align-top <?= $isToday ? 'bg-primary-subtle' : '' ?>" style="min-height: 100px; height: 110px; overflow: hidden;">
+                                    <td class="p-1 align-top <?= $isToday ? 'bg-primary-subtle' : '' ?>" style="height: 144px; overflow: hidden;">
                                         <div class="d-flex justify-content-between align-items-start mb-1">
                                             <span class="small fw-semibold <?= $isToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $day ?></span>
                                             <?php if (count($dayClasses) > 0) : ?>
@@ -509,12 +509,12 @@ if ($isHtmxRequest) {
                                                 default => 'warning',
                                             };
     ?>
-                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>" class="d-block text-decoration-none mb-1 small rounded px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['CourseName']) ?><?= $cls['VenueName'] ? ' — ' . htmlspecialchars($cls['VenueName']) : '' ?>">
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>" class="d-block text-decoration-none mb-1 small rounded py-1 px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; min-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['CourseName']) ?><?= $cls['VenueName'] ? ' — ' . htmlspecialchars($cls['VenueName']) : '' ?>">
                                             <?= htmlspecialchars(mb_strimwidth($cls['CourseName'], 0, 25, '...')) ?>
                                         </a>
                                         <?php endforeach; ?>
                                         <?php if (count($dayClasses) > 3) : ?>
-                                            <a href="<?= $base ?>/classes.php?tab=upcoming&date_from=<?= sprintf('%04d-%02d-%02d', $calYear, $calMonth, $day) ?>&date_to=<?= sprintf('%04d-%02d-%02d', $calYear, $calMonth, $day) ?>" class="small text-body-secondary" style="font-size: 0.65rem;">+<?= count($dayClasses) - 3 ?> more</a>
+                                            <a href="<?= $base ?>/classes.php?tab=upcoming&date_from=<?= sprintf('%04d-%02d-%02d', $calYear, $calMonth, $day) ?>&date_to=<?= sprintf('%04d-%02d-%02d', $calYear, $calMonth, $day) ?>" class="d-inline-block small text-body-secondary py-1 px-1" style="font-size: 0.65rem; min-height: 24px;">+<?= count($dayClasses) - 3 ?> more</a>
                                         <?php endif; ?>
                                     </td>
                                         <?php $day++; ?>
