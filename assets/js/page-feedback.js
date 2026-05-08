@@ -148,8 +148,15 @@
         const pinLayerHost = document.querySelector('main') || document.body;
         pinLayerHost.appendChild(state.pinLayer);
 
-        if (window.bootstrap && document.getElementById('pageFeedbackCreateModal')) {
-            state.modal = new window.bootstrap.Modal(document.getElementById('pageFeedbackCreateModal'));
+        const modalEl = document.getElementById('pageFeedbackCreateModal');
+        if (window.bootstrap && modalEl) {
+            state.modal = new window.bootstrap.Modal(modalEl);
+            modalEl.addEventListener('show.bs.modal', function () {
+                modalEl.removeAttribute('inert');
+            });
+            modalEl.addEventListener('hidden.bs.modal', function () {
+                modalEl.setAttribute('inert', '');
+            });
         }
 
         // The "Suggest edit" floating button. Created lazily on first

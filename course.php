@@ -1314,7 +1314,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="add_note">
                                         <div class="mb-2">
-                                            <textarea name="note" class="form-control form-control-sm" rows="3" placeholder="Write a note..." data-easymde data-easymde-min-height="100px"></textarea>
+                                            <textarea name="note" class="form-control form-control-sm" rows="3" placeholder="Write a note..." aria-label="Course note" data-easymde data-easymde-min-height="100px"></textarea>
                                         </div>
                                         <button type="submit" class="btn btn-sm btn-success">Add Note</button>
                                     </form>
@@ -1365,7 +1365,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="edit_note">
                                                 <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
-                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($note['Note']) ?></textarea>
+                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit course note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($note['Note']) ?></textarea>
                                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                             </form>
                                         </div>
@@ -2292,7 +2292,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="add_scheduling_note">
                                         <div class="mb-2">
-                                            <textarea name="note" class="form-control form-control-sm" rows="3" placeholder="Historical note about scheduling..." data-easymde data-easymde-min-height="100px"></textarea>
+                                            <textarea name="note" class="form-control form-control-sm" rows="3" placeholder="Historical note about scheduling..." aria-label="Scheduling note" data-easymde data-easymde-min-height="100px"></textarea>
                                         </div>
                                         <button type="submit" class="btn btn-sm btn-success">Add Note</button>
                                     </form>
@@ -2345,7 +2345,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="edit_scheduling_note">
                                                 <input type="hidden" name="note_id" value="<?= $snote['id'] ?>">
-                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($snote['Note']) ?></textarea>
+                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit scheduling note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($snote['Note']) ?></textarea>
                                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                             </form>
                                         </div>

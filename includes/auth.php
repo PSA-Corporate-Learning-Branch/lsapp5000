@@ -461,11 +461,11 @@ function profilePlaceholder(string $name, int $size = 40): string
     if ($hue < 0) {
         $hue += 360;
     }
-    $bg = "hsl({$hue}, 45%, 30%)";
+    $bg = "hsl({$hue}, 55%, 22%)";
     $fontSize = round($size * 0.4);
 
     return '<span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-semibold" '
-        . 'style="width: ' . $size . 'px; height: ' . $size . 'px; font-size: ' . $fontSize . 'px; background: ' . $bg . ';" '
+        . 'style="width: ' . $size . 'px; height: ' . $size . 'px; font-size: ' . $fontSize . 'px; color: #fff; background: ' . $bg . ';" '
         . 'aria-hidden="true">'
         . htmlspecialchars($initials)
         . '</span>';
