@@ -175,7 +175,7 @@ function isAuthenticated()
 
     $userData = getUserData($username);
     if ($userData) {
-        if (empty($_SESSION['session_hardened'])) {
+        if (empty($_SESSION['session_hardened']) && !headers_sent()) {
             session_regenerate_id(true);
             $_SESSION['session_hardened'] = true;
         }

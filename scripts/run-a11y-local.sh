@@ -42,7 +42,8 @@ NEWSLETTER_DB_PATH="$PROJECT_DIR/storage/test_newsletters.db" \
 CONTENT_INVENTORY_DB_PATH="$PROJECT_DIR/storage/test_content_inventory.db" \
 SURVEYS_DB_PATH="$PROJECT_DIR/storage/test_surveys.db" \
 LSAPP_A11Y_TEST_MODE=1 \
-php -S "localhost:$PORT" dev_router.php > /tmp/lsapp-lighthouse.log 2>&1 &
+APP_BASE_PATH="" \
+php -S "localhost:$PORT" scripts/ci_router.php > /tmp/lsapp-lighthouse.log 2>&1 &
 PHP_PID=$!
 
 # Ensure cleanup on exit
@@ -54,7 +55,7 @@ trap cleanup EXIT
 
 # Wait for server
 sleep 2
-HTTP_CODE=$(curl -sL -o /dev/null -w "%{http_code}" "http://localhost:$PORT/lsapp/" 2>/dev/null || echo "000")
+HTTP_CODE=$(curl -sL -o /dev/null -w "%{http_code}" "http://localhost:$PORT/" 2>/dev/null || echo "000")
 if [ "$HTTP_CODE" != "200" ]; then
     echo "Server failed to start (HTTP $HTTP_CODE). Log:"
     cat /tmp/lsapp-lighthouse.log
@@ -63,8 +64,10 @@ fi
 echo "Server running (HTTP $HTTP_CODE)"
 
 export LIGHTHOUSE_BASE_URL="http://localhost:$PORT"
-export LIGHTHOUSE_BASE_PATH="/lsapp"
+export LIGHTHOUSE_BASE_PATH=""
 export LIGHTHOUSE_A11Y_THRESHOLD=100
+export AXE_BASE_URL="http://localhost:$PORT"
+export AXE_BASE_PATH=""
 
 EXIT_CODE=0
 

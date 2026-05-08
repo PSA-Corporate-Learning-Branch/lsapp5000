@@ -70,7 +70,7 @@ require_once __DIR__ . '/flash.php';
 
 // Load local configuration overrides (paths, base URL — not secrets)
 $localConfig = PROJECT_ROOT . 'config.local.php';
-if (file_exists($localConfig)) {
+if (file_exists($localConfig) && getenv('LSAPP_A11Y_TEST_MODE') !== '1') {
     require_once $localConfig;
 }
 
@@ -82,7 +82,8 @@ if (file_exists($localConfig)) {
  * Must NOT have a trailing slash.
  */
 if (!defined('APP_BASE_PATH')) {
-    define('APP_BASE_PATH', getenv('APP_BASE_PATH') ?: '/lsapp');
+    $envAppBasePath = getenv('APP_BASE_PATH');
+    define('APP_BASE_PATH', $envAppBasePath !== false ? $envAppBasePath : '/lsapp');
 }
 
 /**

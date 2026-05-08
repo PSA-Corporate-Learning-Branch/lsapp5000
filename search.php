@@ -193,6 +193,7 @@ require_once 'includes/header.php';
 <div class="container-fluid mt-4">
     <div class="row justify-content-center">
         <div class="col-lg-8">
+            <h1 class="h3 mb-3"><?= $q ? 'Search Results' : 'Search' ?></h1>
             <form method="get" action="<?= $base ?>/search.php" class="mb-4">
                 <div class="input-group input-group-lg">
                     <input type="search" name="q" class="form-control" placeholder="Search people, courses, partners, venues&hellip;"

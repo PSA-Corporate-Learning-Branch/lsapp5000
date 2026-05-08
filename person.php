@@ -494,7 +494,7 @@ if (!empty($person['Role'])) {
                             <?php if (!empty($person['Pronouns']) && $person['Pronouns'] !== 'Unspecified') : ?>
                                 <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Pronouns']) ?></p>
                             <?php endif; ?>
-                            <h2 class="h5 text-center mb-0"><?= htmlspecialchars(displayName($person)) ?><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h2>
+                            <h1 class="h5 text-center mb-0"><?= htmlspecialchars(displayName($person)) ?><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
                             <?php if (!empty($person['Title'])) : ?>
                                 <p class="text-center text-body-secondary mb-0"><?= htmlspecialchars($person['Title']) ?></p>
                             <?php endif; ?>
@@ -559,7 +559,7 @@ if (!empty($person['Role'])) {
                             <!-- Leave Widget -->
                             <div class="bg-body-tertiary rounded p-3 mt-3">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <h3 class="h6 mb-0"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Leave</h3>
+                                    <h2 class="h6 mb-0"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Leave</h2>
                                     <a href="<?= APP_BASE_PATH ?>/timeoff/" class="text-decoration-none small">Calendar</a>
                                 </div>
                                 <?php if ($isAwayToday) : ?>
@@ -607,7 +607,7 @@ if (!empty($person['Role'])) {
                             <?php if (!empty($person['github_handle'])) : ?>
                             <div class="bg-body-tertiary rounded p-3 mt-3">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <h3 class="h6 mb-0"><i class="bi bi-github me-1" aria-hidden="true"></i> GitHub</h3>
+                                    <h2 class="h6 mb-0"><i class="bi bi-github me-1" aria-hidden="true"></i> GitHub</h2>
                                     <a href="https://github.com/<?= htmlspecialchars($person['github_handle']) ?>" class="text-decoration-none small" target="_blank" rel="noopener">@<?= htmlspecialchars($person['github_handle']) ?></a>
                                 </div>
                                 <?php if ($githubStats) : ?>

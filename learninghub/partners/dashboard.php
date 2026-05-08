@@ -862,12 +862,14 @@ include __DIR__ . '/../includes/header.php';
                             <?php if ($inactiveCount > 0) : ?>
                                 <div class="mb-3 text-end">
                                     <?php if ($showInactive) : ?>
-                                        <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="form-check-label text-body-secondary small text-decoration-none">
-                                            <input type="checkbox" class="form-check-input" checked disabled> Show <?= $inactiveCount ?> inactive course<?= $inactiveCount !== 1 ? 's' : '' ?>
+                                        <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="text-body-secondary small text-decoration-none d-inline-flex align-items-center gap-2">
+                                            <input type="checkbox" class="form-check-input" checked disabled aria-label="Show inactive courses">
+                                            <span>Show <?= $inactiveCount ?> inactive course<?= $inactiveCount !== 1 ? 's' : '' ?></span>
                                         </a>
                                     <?php else : ?>
-                                        <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&show_inactive" class="form-check-label text-body-secondary small text-decoration-none">
-                                            <input type="checkbox" class="form-check-input" disabled> Show <?= $inactiveCount ?> inactive course<?= $inactiveCount !== 1 ? 's' : '' ?>
+                                        <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&show_inactive" class="text-body-secondary small text-decoration-none d-inline-flex align-items-center gap-2">
+                                            <input type="checkbox" class="form-check-input" disabled aria-label="Show inactive courses">
+                                            <span>Show <?= $inactiveCount ?> inactive course<?= $inactiveCount !== 1 ? 's' : '' ?></span>
                                         </a>
                                     <?php endif; ?>
                                 </div>

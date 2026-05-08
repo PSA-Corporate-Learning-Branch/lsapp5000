@@ -208,6 +208,7 @@ $base = APP_BASE_PATH;
                                 <?php endif; ?>
                             </div>
                             <div class="col">
+                                <label for="profile_photo" class="form-label">Upload a new profile photo</label>
                                 <input type="file" class="form-control mb-2" id="profile_photo" name="profile_photo"
                                        accept="image/jpeg,image/png,image/webp">
                                 <div class="form-text">JPEG, PNG, or WebP. Max 5 MB. Cropped to a square and resized to 420 &times; 420.</div>
@@ -254,8 +255,8 @@ $base = APP_BASE_PATH;
                     <div class="card-body">
                         <div class="row g-3">
                             <div class="col-md-4">
-                                <label class="form-label">IDIR</label>
-                                <input type="text" class="form-control" value="<?= htmlspecialchars($person['IDIR']) ?>" disabled>
+                                <label for="idir" class="form-label">IDIR</label>
+                                <input type="text" class="form-control" id="idir" value="<?= htmlspecialchars($person['IDIR']) ?>" disabled>
                             </div>
                             <div class="col-md-4">
                                 <label for="name" class="form-label">Legal Name <span class="text-danger">*</span></label>

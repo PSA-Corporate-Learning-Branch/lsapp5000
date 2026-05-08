@@ -201,7 +201,7 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
         <button type="button" class="btn btn-sm btn-outline-light" id="pageFeedbackReviewBannerCancel">Cancel</button>
     </div>
 
-    <aside class="offcanvas offcanvas-end" tabindex="-1" id="pageFeedbackPanel" aria-labelledby="pageFeedbackPanelLabel" aria-modal="false" role="complementary">
+    <aside class="offcanvas offcanvas-end" tabindex="-1" id="pageFeedbackPanel" aria-labelledby="pageFeedbackPanelLabel" role="complementary">
         <div class="offcanvas-header">
             <h2 class="offcanvas-title h5 mb-0" id="pageFeedbackPanelLabel">Page Feedback</h2>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>

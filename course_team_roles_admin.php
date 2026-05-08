@@ -126,12 +126,12 @@ include 'includes/header.php';
                 <table class="table table-hover mb-0">
                     <thead>
                         <tr>
-                            <th style="width: 50px;"></th>
-                            <th>Role</th>
-                            <th>Description</th>
-                            <th>Importance</th>
+                            <th scope="col" style="width: 50px;">Order</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Importance</th>
                             <th class="text-end">Assignments</th>
-                            <th></th>
+                            <th scope="col" class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -154,8 +154,8 @@ include 'includes/header.php';
                                         <input type="text" class="form-control form-control-sm" name="description" value="<?= htmlspecialchars($r['description'] ?? '') ?>">
                                     </div>
                                     <div class="col-md-2">
-                                        <label class="form-label small">Importance</label>
-                                        <select class="form-select form-select-sm" name="importance">
+                                        <label class="form-label small" for="edit-role-importance-<?= (int)$r['id'] ?>">Importance</label>
+                                        <select class="form-select form-select-sm" id="edit-role-importance-<?= (int)$r['id'] ?>" name="importance">
                                             <?php foreach (['required', 'recommended', 'optional'] as $imp) : ?>
                                             <option value="<?= $imp ?>" <?= $r['importance'] === $imp ? 'selected' : '' ?>><?= ucfirst($imp) ?></option>
                                             <?php endforeach; ?>
@@ -212,12 +212,12 @@ include 'includes/header.php';
                             </td>
                             <td class="text-end">
                                 <div class="d-flex gap-1 justify-content-end">
-                                    <a href="<?= $base ?>/course_team_roles_admin.php?edit=<?= $r['id'] ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                    <a href="<?= $base ?>/course_team_roles_admin.php?edit=<?= $r['id'] ?>" class="btn btn-sm btn-outline-primary" aria-label="Edit role <?= htmlspecialchars($r['name']) ?>"><i class="bi bi-pencil" aria-hidden="true"></i></a>
                                     <form method="post" class="d-inline">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="delete_role">
                                         <input type="hidden" name="id" value="<?= $r['id'] ?>">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete role <?= htmlspecialchars($r['name']) ?>"><i class="bi bi-trash" aria-hidden="true"></i></button>
                                     </form>
                                 </div>
                             </td>
@@ -234,13 +234,16 @@ include 'includes/header.php';
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="create_role">
                 <div class="col-md-3">
-                    <input type="text" class="form-control form-control-sm" name="name" placeholder="Role name" required>
+                    <label class="form-label small" for="create-role-name">Role name</label>
+                    <input type="text" class="form-control form-control-sm" id="create-role-name" name="name" placeholder="Role name" required>
                 </div>
                 <div class="col-md-4">
-                    <input type="text" class="form-control form-control-sm" name="description" placeholder="Description">
+                    <label class="form-label small" for="create-role-description">Description</label>
+                    <input type="text" class="form-control form-control-sm" id="create-role-description" name="description" placeholder="Description">
                 </div>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" name="importance">
+                    <label class="form-label small" for="create-role-importance">Importance</label>
+                    <select class="form-select form-select-sm" id="create-role-importance" name="importance">
                         <option value="optional">Optional</option>
                         <option value="recommended">Recommended</option>
                         <option value="required">Required</option>

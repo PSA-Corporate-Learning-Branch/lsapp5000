@@ -1,9 +1,9 @@
-    </div><!-- #content -->
+    </main><!-- #content -->
 <div id="bcgovfoot" class="bg-gov-blue flex-grow-1">
     <footer class="site-footer container-lg p-4">
         <div class="row">
             <div class="col-md-5">
-                <h5 class="gov-yellow">The LearningHUB</h5>
+                <h2 class="h5 gov-yellow">The LearningHUB</h2>
                 <ul>
                     <li class="mb-1"><a href="https://learningcentre.gww.gov.bc.ca/learninghub/">Home</a></li>
                     <li class="mb-1"><a href="https://learningcentre.gww.gov.bc.ca/learninghub/about/">About</a></li>
@@ -17,10 +17,10 @@
                 </ul>
             </div>
             <div class="col-md-7">
-                <h5 class="gov-yellow">Contact</h5>
+                <h2 class="h5 gov-yellow">Contact</h2>
                 <p>Have a question about corporate learning? <a href="https://sfs7.gov.bc.ca/affwebservices/public/saml2sso?SPID=urn:ca:bc:gov:customerportal:prod">Submit an AskMyHR service request</a> using the category "Learning Centre".</p>
                 <p>Want to add a course to the LearningHUB catalogue? Visit the <a href="https://learningcentre.gww.gov.bc.ca/learninghub/intake/">Intake for Corporate Learning</a> page for more information.</p>
-                <h5 class="gov-yellow">Accommodations</h5>
+                <h2 class="h5 gov-yellow">Accommodations</h2>
                 <p class="mb-0">If you have a question about the accessibility of any offering on the LearningHUB, or you would like to request an accommodation, please <a href="https://sfs7.gov.bc.ca/affwebservices/public/saml2sso?SPID=urn:ca:bc:gov:customerportal:prod">submit an AskMyHR service request</a> using the category "Learning Centre > Course Information".</p>
             </div>
 

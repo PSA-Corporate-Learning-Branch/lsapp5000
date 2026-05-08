@@ -196,4 +196,4 @@ $currentUser = hubGetCurrentUser();
             </div>
         </nav>
     </header>
-    <div id="content" class="bg-secondary-subtle">
+    <main id="content" class="bg-secondary-subtle">

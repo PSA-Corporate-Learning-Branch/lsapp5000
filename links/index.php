@@ -170,7 +170,8 @@ include __DIR__ . '/../includes/header.php';
                             <input type="text" class="form-control form-control-sm" name="name" value="<?= htmlspecialchars($editCategory['name']) ?>" required>
                         </div>
                         <div class="mb-2">
-                            <select class="form-select form-select-sm" name="parent_id">
+                            <label class="visually-hidden" for="edit-category-parent">Parent category</label>
+                            <select class="form-select form-select-sm" id="edit-category-parent" name="parent_id">
                                 <option value="">Top-level</option>
                                 <?php foreach ($topCategories as $cat) :
                                     if ($cat['id'] === $editCategory['id']) {
@@ -195,7 +196,8 @@ include __DIR__ . '/../includes/header.php';
                             <input type="text" class="form-control" name="name" placeholder="New category name" required>
                         </div>
                         <div class="mb-2">
-                            <select class="form-select form-select-sm" name="parent_id">
+                            <label class="visually-hidden" for="create-category-parent">Parent category</label>
+                            <select class="form-select form-select-sm" id="create-category-parent" name="parent_id">
                                 <option value="">Top-level</option>
                                 <?php foreach ($topCategories as $cat) : ?>
                                 <option value="<?= htmlspecialchars((string)(int)$cat['id']) ?>"><?= htmlspecialchars($cat['name']) ?></option>
@@ -234,10 +236,10 @@ include __DIR__ . '/../includes/header.php';
                             <table class="table table-hover mb-0">
                                 <thead>
                                     <tr>
-                                        <th style="width: 60px;"></th>
-                                        <th>Title</th>
-                                        <th>URL</th>
-                                        <th></th>
+                                        <th scope="col" style="width: 60px;">Order</th>
+                                        <th scope="col">Title</th>
+                                        <th scope="col">URL</th>
+                                        <th scope="col" class="text-end">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -277,13 +279,13 @@ include __DIR__ . '/../includes/header.php';
                                         <td><a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="small"><?= htmlspecialchars($link['url']) ?></a></td>
                                         <td class="text-end">
                                             <div class="d-flex gap-1 justify-content-end">
-                                                <a href="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>&amp;edit_link=<?= htmlspecialchars((string)(int)$link['id']) ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                                <a href="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>&amp;edit_link=<?= htmlspecialchars((string)(int)$link['id']) ?>" class="btn btn-sm btn-outline-primary" aria-label="Edit link <?= htmlspecialchars($link['title']) ?>"><i class="bi bi-pencil" aria-hidden="true"></i></a>
                                                 <form method="post" action="<?= $base ?>/links/controller.php" class="d-inline">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="delete_link">
                                                     <input type="hidden" name="id" value="<?= htmlspecialchars((string)(int)$link['id']) ?>">
                                                     <input type="hidden" name="return_url" value="<?= $base ?>/links/?category=<?= htmlspecialchars((string)(int)$selectedId) ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete link <?= htmlspecialchars($link['title']) ?>"><i class="bi bi-trash" aria-hidden="true"></i></button>
                                                 </form>
                                             </div>
                                         </td>
@@ -310,7 +312,8 @@ include __DIR__ . '/../includes/header.php';
                                 <input type="url" class="form-control form-control-sm" name="url" value="<?= htmlspecialchars($editLink['url']) ?>" placeholder="URL" required>
                             </div>
                             <div class="col-md-3">
-                                <select class="form-select form-select-sm" name="category_id">
+                                <label class="visually-hidden" for="edit-link-category">Category</label>
+                                <select class="form-select form-select-sm" id="edit-link-category" name="category_id">
                                     <?php foreach ($allCategories as $cat) : ?>
                                     <option value="<?= htmlspecialchars((string)(int)$cat['id']) ?>" <?= $editLink['category_id'] == $cat['id'] ? 'selected' : '' ?>><?= htmlspecialchars($cat['name']) ?></option>
                                     <?php endforeach; ?>

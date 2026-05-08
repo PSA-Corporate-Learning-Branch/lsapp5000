@@ -102,6 +102,7 @@ jobs:
           CONTENT_INVENTORY_DB_PATH=${{ github.workspace }}/storage/test_content_inventory.db \
           SURVEYS_DB_PATH=${{ github.workspace }}/storage/test_surveys.db \
           LSAPP_A11Y_TEST_MODE=1 \
+          APP_BASE_PATH='' \
           php -S localhost:8000 scripts/ci_router.php > /tmp/php-server.log 2>&1 &
           sleep 3
 

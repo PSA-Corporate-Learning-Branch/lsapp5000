@@ -161,7 +161,7 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h5 mb-3">File Status</h2>
 
             <?php if ($activeTab === 'courses') : ?>
-            <div class="table-responsive mb-4">
+            <div class="table-responsive mb-4" tabindex="0" aria-label="Course sync file status">
                 <table class="table table-sm mb-0">
                     <tbody>
                         <tr>
@@ -207,7 +207,7 @@ include __DIR__ . '/../includes/header.php';
                 </table>
             </div>
             <?php else : ?>
-            <div class="table-responsive mb-4">
+            <div class="table-responsive mb-4" tabindex="0" aria-label="Enrolment sync file status">
                 <table class="table table-sm mb-0">
                     <tbody>
                         <tr>

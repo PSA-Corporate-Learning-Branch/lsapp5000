@@ -199,7 +199,7 @@ function renderKanbanCard(array $thread, array $kanbanColumns): string
                     <i class="bi bi-three-dots" aria-hidden="true"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                    <li><h6 class="dropdown-header">Move to</h6></li>
+                    <li><span class="dropdown-header">Move to</span></li>
                     <?php foreach ($movableTargets as $target) :
                         if ($target === $status) {
                             continue;
@@ -356,7 +356,7 @@ function renderTableView(array $threads, array $kanbanColumns, bool $showArchive
                                         <i class="bi bi-three-dots" aria-hidden="true"></i>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end">
-                                        <li><h6 class="dropdown-header">Move to</h6></li>
+                                        <li><span class="dropdown-header">Move to</span></li>
                                         <?php foreach ($movableTargets as $target) :
                                             if ($target === $status) {
                                                 continue;
