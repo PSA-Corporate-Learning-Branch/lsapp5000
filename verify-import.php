@@ -48,7 +48,7 @@ $availableTables = array_map(fn($m) => $m['table'], $mappings);
 require_once __DIR__ . '/includes/header.php';
 ?>
 
-<main class="container-fluid px-4 py-3">
+<div class="container-fluid px-4 py-3">
     <div class="d-flex align-items-center justify-content-between mb-3">
         <div>
             <h1 class="h3 mb-1">Import Verification</h1>
@@ -483,6 +483,6 @@ require_once __DIR__ . '/includes/header.php';
     </div>
     <?php endif; ?>
 
-</main>
+</div>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

@@ -24,6 +24,10 @@ function buildAuditPages(openAccessCode) {
 
         { path: '/people.php', name: 'People List' },
         { path: '/person.php?id=jmoreau', name: 'Person View' },
+        { path: '/person.php?id=jmoreau&tab=facilitating', name: 'Person Facilitating Tab' },
+        { path: '/person.php?id=jmoreau&tab=facilitating&cl_tab=past', name: 'Person Facilitating Past Tab' },
+        { path: '/person.php?id=jmoreau&tab=facilitating&cl_tab=calendar', name: 'Person Facilitating Calendar Tab' },
+        { path: '/person.php?id=jmoreau&tab=requests', name: 'Person Requests Tab' },
         { path: '/person_edit.php?id=jmoreau', name: 'Person Edit' },
 
         { path: '/teams.php?expand', name: 'Teams' },
@@ -31,6 +35,8 @@ function buildAuditPages(openAccessCode) {
         { path: '/function-map.php', name: 'Function Map' },
 
         { path: '/partners/', name: 'Partners List' },
+        { path: '/partners/?tab=courses', name: 'Partner Course Submissions' },
+        { path: '/partners/?tab=requests', name: 'Partner Requests' },
         { path: '/partners/aliases.php', name: 'Partner Aliases' },
         { path: '/partner_view.php?id=1', name: 'Partner View' },
         { path: '/partners-development/', name: 'Dev Partners List' },
@@ -59,6 +65,8 @@ function buildAuditPages(openAccessCode) {
         { path: '/sync/history.php', name: 'Sync History' },
 
         { path: '/admin.php', name: 'Admin Dashboard' },
+        { path: '/verify-import.php?tab=import', name: 'Import Verification Import Tab' },
+        { path: '/verify-import.php?tab=cross', name: 'Import Verification Cross Tab' },
         { path: '/audit/', name: 'Audit Log' },
         { path: '/taxonomy.php', name: 'Taxonomy' },
         { path: '/settings/', name: 'Settings Hub' },
