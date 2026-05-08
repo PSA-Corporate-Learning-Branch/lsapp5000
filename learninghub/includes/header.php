@@ -9,6 +9,7 @@ $currentUser = hubGetCurrentUser();
     <title><?= isset($page_title) ? htmlspecialchars($page_title) . ' | LearningHUB' : 'Manage | LearningHUB' ?></title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/x-icon" href="<?= $appBase ?>/favicon.ico">
     <link href="<?= $appBase ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= $appBase ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <script>

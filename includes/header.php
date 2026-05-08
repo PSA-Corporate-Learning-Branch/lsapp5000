@@ -12,6 +12,7 @@ $base = APP_BASE_PATH;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= isset($page_title) ? htmlspecialchars($page_title) . ' - PSA Corporate Learning Branch - Kepler' : 'PSA Corporate Learning Branch - Kepler' ?></title>
+    <link rel="icon" type="image/x-icon" href="<?= $base ?>/favicon.ico">
     <script>
     /* Bootstrap 5.3 color mode: check localStorage, fall back to OS preference */
     (function() {
