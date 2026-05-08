@@ -311,4 +311,223 @@ class PageFeedbackRelationshipsGitHubSyncTest extends TestCase
         runPageFeedbackPush($this->db);
         $this->assertEmpty($this->capturedRequests);
     }
+
+    public function testRemoveRelationshipWithPushFalseDoesNotEchoToGitHub(): void
+    {
+        // Reconcile-driven deletes (when GitHub already removed the
+        // relationship) must NOT fire removeBlockedBy/removeSubIssue
+        // back to GitHub — that would round-trip a redundant remove
+        // for a relationship GitHub already doesn't have.
+        $a = $this->makeLinkedThread('a', 'I_a', 1);
+        $b = $this->makeLinkedThread('b', 'I_b', 2);
+        $relRow = $this->db->query("INSERT INTO page_feedback_relationships (source_id, target_id, type, created_by, github_synced) VALUES ($a, $b, 'blocks', 'TEST001', 1) RETURNING id")->fetchColumn();
+
+        // Install a permissive hook so any outbound call would be
+        // captured. We assert the hook never fires.
+        $this->installHook([
+            ['status' => 200, 'body' => ['data' => ['removeBlockedBy' => ['issue' => ['id' => 'I_b']]]]],
+        ]);
+
+        $deleted = removePageFeedbackRelationship($this->db, (int)$relRow, false);
+
+        $this->assertTrue($deleted);
+        $this->assertEmpty($this->capturedRequests, 'removePageFeedbackRelationship with pushToGitHub=false must not call GitHub.');
+
+        $still = $this->db->query("SELECT COUNT(*) FROM page_feedback_relationships WHERE id = $relRow")->fetchColumn();
+        $this->assertSame(0, (int)$still);
+    }
+
+    public function testRemoveRelationshipDefaultsToPushingToGitHub(): void
+    {
+        // Default behavior must remain unchanged: existing callers
+        // (UI delete button, API) still fire the inverse mutation.
+        $a = $this->makeLinkedThread('a', 'I_a', 1);
+        $b = $this->makeLinkedThread('b', 'I_b', 2);
+        $relRow = $this->db->query("INSERT INTO page_feedback_relationships (source_id, target_id, type, created_by, github_synced) VALUES ($a, $b, 'blocks', 'TEST001', 1) RETURNING id")->fetchColumn();
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['data' => ['removeBlockedBy' => ['issue' => ['id' => 'I_b']]]]],
+        ]);
+
+        removePageFeedbackRelationship($this->db, (int)$relRow);
+        $this->assertNotEmpty($this->capturedRequests);
+        $sent = json_decode((string)$this->capturedRequests[0]['body'], true);
+        $this->assertStringContainsString('removeBlockedBy', $sent['query']);
+    }
+
+    // ===== Reconciler: pull GitHub-side relationship changes back into LSApp =====
+
+    public function testReconcileInsertsParentRelationshipFromGitHub(): void
+    {
+        // GitHub has a parent/sub-issue relationship LSApp doesn't know about.
+        // Reconcile should INSERT it locally with created_by='github-sync',
+        // github_synced=1.
+        $child = $this->makeLinkedThread('child', 'I_child', 101);
+        $parent = $this->makeLinkedThread('parent', 'I_parent', 100);
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['data' => ['repository' => ['issue' => [
+                'parent' => ['id' => 'I_parent'],
+                'subIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockedByIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockingIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+            ]]]]],
+        ]);
+
+        $result = reconcilePageFeedbackThreadRelationshipsFromGitHub($this->db, $child);
+        $this->assertSame(1, $result['added']);
+        $this->assertSame(0, $result['removed']);
+
+        $row = $this->db->query("SELECT source_id, target_id, type, created_by, github_synced FROM page_feedback_relationships WHERE source_id = $child AND target_id = $parent AND type = 'parent'")->fetch();
+        $this->assertNotFalse($row);
+        $this->assertSame('github-sync', $row['created_by']);
+        $this->assertSame(1, (int)$row['github_synced']);
+    }
+
+    public function testReconcileInsertsBlockedByRelationshipFromGitHub(): void
+    {
+        $blocked = $this->makeLinkedThread('blocked', 'I_blocked', 201);
+        $blocker = $this->makeLinkedThread('blocker', 'I_blocker', 200);
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['data' => ['repository' => ['issue' => [
+                'parent' => null,
+                'subIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockedByIssues' => ['nodes' => [['id' => 'I_blocker']], 'pageInfo' => ['hasNextPage' => false]],
+                'blockingIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+            ]]]]],
+        ]);
+
+        $result = reconcilePageFeedbackThreadRelationshipsFromGitHub($this->db, $blocked);
+        $this->assertSame(1, $result['added']);
+
+        // 'blocks' relationships are stored as source=blocker, target=blocked.
+        $row = $this->db->query("SELECT * FROM page_feedback_relationships WHERE source_id = $blocker AND target_id = $blocked AND type = 'blocks'")->fetch();
+        $this->assertNotFalse($row);
+        $this->assertSame(1, (int)$row['github_synced']);
+    }
+
+    public function testReconcileRemovesSyncedLocalRowMissingOnGitHub(): void
+    {
+        $child = $this->makeLinkedThread('child', 'I_child', 101);
+        $parent = $this->makeLinkedThread('parent', 'I_parent', 100);
+        $this->db->exec("INSERT INTO page_feedback_relationships (source_id, target_id, type, created_by, github_synced) VALUES ($child, $parent, 'parent', 'TEST001', 1)");
+
+        $this->installHook([
+            // GitHub no longer reports the relationship.
+            ['status' => 200, 'body' => ['data' => ['repository' => ['issue' => [
+                'parent' => null,
+                'subIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockedByIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockingIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+            ]]]]],
+        ]);
+
+        $result = reconcilePageFeedbackThreadRelationshipsFromGitHub($this->db, $child);
+        $this->assertSame(1, $result['removed']);
+
+        $still = $this->db->query("SELECT COUNT(*) FROM page_feedback_relationships WHERE source_id = $child")->fetchColumn();
+        $this->assertSame(0, (int)$still);
+
+        // Critical: the reconcile MUST NOT echo a removeSubIssue back to GitHub.
+        // Only one captured request — the resolve query.
+        $this->assertCount(1, $this->capturedRequests);
+    }
+
+    public function testReconcileSkipsUnsyncedLocalRow(): void
+    {
+        // Local row exists with github_synced=0 (not yet pushed). Reconcile
+        // must NOT delete it just because GitHub doesn't have it yet.
+        $child = $this->makeLinkedThread('child', 'I_child', 101);
+        $parent = $this->makeLinkedThread('parent', 'I_parent', 100);
+        $this->db->exec("INSERT INTO page_feedback_relationships (source_id, target_id, type, created_by, github_synced) VALUES ($child, $parent, 'parent', 'TEST001', 0)");
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['data' => ['repository' => ['issue' => [
+                'parent' => null,
+                'subIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockedByIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockingIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+            ]]]]],
+        ]);
+
+        $result = reconcilePageFeedbackThreadRelationshipsFromGitHub($this->db, $child);
+        $this->assertSame(0, $result['removed']);
+        $this->assertSame(1, $result['skipped_unsynced_local']);
+
+        $still = $this->db->query("SELECT COUNT(*) FROM page_feedback_relationships WHERE source_id = $child")->fetchColumn();
+        $this->assertSame(1, (int)$still);
+    }
+
+    public function testReconcileSkipsForeignIssue(): void
+    {
+        // GitHub references an issue node id with no matching local thread.
+        // Reconcile should silently skip rather than error.
+        $thread = $this->makeLinkedThread('only', 'I_only', 1);
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['data' => ['repository' => ['issue' => [
+                'parent' => ['id' => 'I_some_random_issue'],
+                'subIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockedByIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockingIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+            ]]]]],
+        ]);
+
+        $result = reconcilePageFeedbackThreadRelationshipsFromGitHub($this->db, $thread);
+        $this->assertSame(0, $result['added']);
+        $this->assertSame(1, $result['skipped_foreign_issue']);
+
+        $count = $this->db->query("SELECT COUNT(*) FROM page_feedback_relationships")->fetchColumn();
+        $this->assertSame(0, (int)$count);
+    }
+
+    public function testReconcileWarnsWhenPaginationTruncated(): void
+    {
+        $thread = $this->makeLinkedThread('only', 'I_only', 1);
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['data' => ['repository' => ['issue' => [
+                'parent' => null,
+                'subIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => true]],
+                'blockedByIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockingIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+            ]]]]],
+        ]);
+
+        $result = reconcilePageFeedbackThreadRelationshipsFromGitHub($this->db, $thread);
+        $this->assertNotEmpty($result['warnings']);
+        $combined = implode(' ', $result['warnings']);
+        $this->assertStringContainsString('subIssues', $combined);
+    }
+
+    public function testReconcileFiresFromPullPageFeedbackThreadFromGitHub(): void
+    {
+        // The reconcile must run as part of pullPageFeedbackThreadFromGitHub,
+        // not as a separate scheduled task.
+        $child = $this->makeLinkedThread('child', 'I_child', 101);
+        $parent = $this->makeLinkedThread('parent', 'I_parent', 100);
+
+        $this->installHook([
+            // 1. REST GET /repos/.../issues/101
+            ['status' => 200, 'body' => [
+                'number' => 101, 'state' => 'open', 'html_url' => '', 'node_id' => 'I_child',
+            ]],
+            // 2. REST GET /repos/.../issues/101/comments
+            ['status' => 200, 'body' => []],
+            // 3. GraphQL relationship resolve
+            ['status' => 200, 'body' => ['data' => ['repository' => ['issue' => [
+                'parent' => ['id' => 'I_parent'],
+                'subIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockedByIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+                'blockingIssues' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]],
+            ]]]]],
+        ]);
+
+        $pullResult = pullPageFeedbackThreadFromGitHub($this->db, $child);
+        $this->assertTrue($pullResult['ok']);
+
+        $row = $this->db->query("SELECT * FROM page_feedback_relationships WHERE source_id = $child AND target_id = $parent AND type = 'parent'")->fetch();
+        $this->assertNotFalse($row, 'Pull should reconcile relationships and insert the new parent.');
+    }
 }

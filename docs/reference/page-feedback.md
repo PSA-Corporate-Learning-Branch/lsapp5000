@@ -120,8 +120,49 @@ Stored in `app_settings`. Configured via Settings → GitHub. None are pre-seede
 | `page_feedback_github_repo` | GitHub repo. | unset |
 | `page_feedback_github_labels_default` | Comma-separated extra labels. | unset |
 | `page_feedback_public_base_url` | Optional URL prefix used when rebuilding LSApp links inside GitHub issue bodies (e.g., for replays from prod links pointing at staging). | unset |
+| `page_feedback_github_project_owner` | Optional. Owner (org or user) of a Projects v2 board to drop newly-created issues into. | unset |
+| `page_feedback_github_project_number` | Optional. Project number from `/orgs/<owner>/projects/<n>`. | unset |
+| `page_feedback_github_project_node_id` | Auto-populated cache of the resolved project node id. Cleared automatically when owner or number changes. | unset |
 
-GitHub auth piggybacks on the project's existing PAT (see `reference/api.md`). The PAT needs `issues:write` and `pull-requests:read` is not required.
+GitHub auth piggybacks on the project's existing PAT (see `reference/api.md`). The PAT needs `issues:write` and `pull-requests:read` is not required. With the project-add settings populated, the PAT additionally needs `project` scope (classic) or *Projects: Read and Write* (fine-grained).
+
+## Relationship sync
+
+`page_feedback_relationships` is bidirectional with GitHub's issue dependency feature.
+
+**Push (LSApp → GitHub)** — `addPageFeedbackRelationship()` / `removePageFeedbackRelationship()` fire the matching GraphQL mutation:
+
+| LSApp `type` | Add mutation | Remove mutation |
+|---|---|---|
+| `parent` | `addSubIssue(input: {issueId, subIssueId})` | `removeSubIssue(input: {issueId, subIssueId})` |
+| `blocks` | `addBlockedBy(input: {issueId, blockingIssueId})` | `removeBlockedBy(input: {blockedIssueId, blockingIssueId})` |
+
+Note the asymmetric input field names on the blocked-by mutations — `addBlockedBy` uses `issueId` for the blocked side, `removeBlockedBy` uses `blockedIssueId` for the same thing. Both shapes are fixed by GitHub's schema.
+
+**Pull (GitHub → LSApp)** — `reconcilePageFeedbackThreadRelationshipsFromGitHub($db, $threadId)` runs as part of every `pullPageFeedbackThreadFromGitHub()` call. It issues one GraphQL query asking for `parent`, `subIssues`, `blockedByIssues`, `blockingIssues` (each capped at `first: 50`) and reconciles against `page_feedback_relationships`.
+
+Disambiguation rule, anchored on `github_synced`:
+
+- GitHub has a relationship that's not in local → **insert** (`created_by='github-sync'`, `github_synced=1`).
+- Local row, `github_synced=1`, missing on GitHub → **delete** (GitHub-side removal). Calls `removePageFeedbackRelationship($db, $id, false)` so the delete does NOT round-trip an inverse mutation back to GitHub.
+- Local row, `github_synced=0`, missing on GitHub → **keep** (unpushed local addition).
+- GitHub references an issue node id with no matching local thread → **skip** silently (counted as `skipped_foreign_issue`).
+
+Returns:
+
+```php
+[
+  'added' => int,
+  'removed' => int,
+  'skipped_unsynced_local' => int,
+  'skipped_foreign_issue' => int,
+  'warnings' => array<int,string>,
+]
+```
+
+Warnings populate when `pageInfo.hasNextPage` is true on any of the four connections (the v1 `first: 50` cap doesn't quietly truncate) or when the GraphQL response carried per-field errors.
+
+**Pull-driven delete safety.** `removePageFeedbackRelationship()` accepts `bool $pushToGitHub = true`. The reconciler always passes `false` so its deletes don't echo back. UI/API callers omit the parameter and keep the default behavior.
 
 ## Scope normalization
 

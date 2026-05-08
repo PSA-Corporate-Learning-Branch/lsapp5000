@@ -156,29 +156,40 @@ function pageFeedbackRelationshipWouldCycle(PDO $db, int $sourceId, int $targetI
     return false;
 }
 
-function removePageFeedbackRelationship(PDO $db, int $relationshipId): bool
+/**
+ * Delete a relationship row.
+ *
+ * `$pushToGitHub = false` is for pull-driven deletes: when the reconciler
+ * detects that GitHub has already removed the relationship, it deletes
+ * the local row to match but must NOT fire the inverse mutation back to
+ * GitHub — that would round-trip a redundant remove for a relationship
+ * GitHub already doesn't have, surfacing as a false sync error.
+ */
+function removePageFeedbackRelationship(PDO $db, int $relationshipId, bool $pushToGitHub = true): bool
 {
     // Capture node_ids before the DELETE — the inverse GraphQL mutation
     // needs both, and once the row is gone the JOIN-based lookup in
     // pushPageFeedbackRelationshipToGitHub() can't recover them.
     $captured = null;
-    $captureStmt = $db->prepare("
-        SELECT r.type,
-               s.github_issue_node_id AS source_node,
-               t.github_issue_node_id AS target_node
-        FROM page_feedback_relationships r
-        JOIN page_feedback_threads s ON s.id = r.source_id
-        JOIN page_feedback_threads t ON t.id = r.target_id
-        WHERE r.id = :id
-    ");
-    $captureStmt->execute([':id' => $relationshipId]);
-    $row = $captureStmt->fetch(PDO::FETCH_ASSOC);
-    if ($row && !empty($row['source_node']) && !empty($row['target_node'])) {
-        $captured = [
-            'source_node' => (string)$row['source_node'],
-            'target_node' => (string)$row['target_node'],
-            'type' => (string)$row['type'],
-        ];
+    if ($pushToGitHub) {
+        $captureStmt = $db->prepare("
+            SELECT r.type,
+                   s.github_issue_node_id AS source_node,
+                   t.github_issue_node_id AS target_node
+            FROM page_feedback_relationships r
+            JOIN page_feedback_threads s ON s.id = r.source_id
+            JOIN page_feedback_threads t ON t.id = r.target_id
+            WHERE r.id = :id
+        ");
+        $captureStmt->execute([':id' => $relationshipId]);
+        $row = $captureStmt->fetch(PDO::FETCH_ASSOC);
+        if ($row && !empty($row['source_node']) && !empty($row['target_node'])) {
+            $captured = [
+                'source_node' => (string)$row['source_node'],
+                'target_node' => (string)$row['target_node'],
+                'type' => (string)$row['type'],
+            ];
+        }
     }
 
     $stmt = $db->prepare("DELETE FROM page_feedback_relationships WHERE id = :id");

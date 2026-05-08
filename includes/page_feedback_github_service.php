@@ -582,6 +582,19 @@ mutation RemoveBlockedBy($blockedIssueId: ID!, $blockingIssueId: ID!) {
 }
 GQL;
 
+const PAGE_FEEDBACK_GRAPHQL_RESOLVE_RELATIONSHIPS = <<<'GQL'
+query ResolveRelationships($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) {
+      parent { id }
+      subIssues(first: 50) { nodes { id } pageInfo { hasNextPage } }
+      blockedByIssues(first: 50) { nodes { id } pageInfo { hasNextPage } }
+      blockingIssues(first: 50) { nodes { id } pageInfo { hasNextPage } }
+    }
+  }
+}
+GQL;
+
 const PAGE_FEEDBACK_GRAPHQL_RESOLVE_PROJECT = <<<'GQL'
 query ResolveProject($owner: String!, $number: Int!) {
   organization(login: $owner) { projectV2(number: $number) { id } }
@@ -1024,10 +1037,214 @@ function pullPageFeedbackThreadFromGitHub(PDO $db, int $threadId): array
 
     $imported = importPageFeedbackGitHubComments($db, $threadId, $commentsResult['data']);
 
+    $relReconcile = reconcilePageFeedbackThreadRelationshipsFromGitHub($db, $threadId);
+
     return [
         'ok' => true,
-        'data' => ['comments_imported' => $imported],
+        'data' => [
+            'comments_imported' => $imported,
+            'relationships' => $relReconcile,
+        ],
     ];
+}
+
+/**
+ * Pull GitHub-side relationship changes (parent/sub-issue + blocked-by/blocking)
+ * back into the local `page_feedback_relationships` table.
+ *
+ * Disambiguation rule, anchored on `github_synced`:
+ *  - GitHub has a relationship, no local row → INSERT (created_by='github-sync').
+ *  - Local row, github_synced=1, not on GitHub → DELETE locally (GitHub-side
+ *    deletion). Uses removePageFeedbackRelationship($db, $id, false) so the
+ *    remove does NOT echo back to GitHub.
+ *  - Local row, github_synced=0, not on GitHub → KEEP (unpushed local addition).
+ *  - GitHub references an issue node id with no matching local thread →
+ *    silently skip (foreign issue).
+ *
+ * Connections are capped at first 50 — pageInfo.hasNextPage surfaces a
+ * warning rather than silently truncating.
+ *
+ * @return array{
+ *   added: int,
+ *   removed: int,
+ *   skipped_unsynced_local: int,
+ *   skipped_foreign_issue: int,
+ *   warnings: array<int,string>
+ * }
+ */
+function reconcilePageFeedbackThreadRelationshipsFromGitHub(PDO $db, int $threadId): array
+{
+    $result = [
+        'added' => 0,
+        'removed' => 0,
+        'skipped_unsynced_local' => 0,
+        'skipped_foreign_issue' => 0,
+        'warnings' => [],
+    ];
+
+    if (!isPageFeedbackGitHubEnabled()) {
+        return $result;
+    }
+
+    $thread = getPageFeedbackThread($db, $threadId);
+    if ($thread === null) {
+        return $result;
+    }
+
+    $owner = (string)($thread['github_owner'] ?? '');
+    $repo = (string)($thread['github_repo'] ?? '');
+    $issueNumber = (int)($thread['github_issue_number'] ?? 0);
+    $myNode = (string)($thread['github_issue_node_id'] ?? '');
+    if ($owner === '' || $repo === '' || $issueNumber <= 0 || $myNode === '') {
+        return $result;
+    }
+
+    $raw = githubGraphQLRequest(PAGE_FEEDBACK_GRAPHQL_RESOLVE_RELATIONSHIPS, [
+        'owner' => $owner,
+        'repo' => $repo,
+        'number' => $issueNumber,
+    ]);
+    if (($raw['transport_error'] ?? false) || (int)($raw['status'] ?? 0) >= 400) {
+        $result['warnings'][] = 'Relationship resolve transport error.';
+        return $result;
+    }
+    foreach ((array)($raw['graphql_errors'] ?? []) as $err) {
+        $msg = is_array($err) ? (string)($err['message'] ?? '') : '';
+        if ($msg !== '') {
+            $result['warnings'][] = $msg;
+        }
+    }
+
+    $issue = $raw['body']['data']['repository']['issue'] ?? null;
+    if (!is_array($issue)) {
+        return $result;
+    }
+
+    // Build the expected relationship list from GitHub's perspective on this issue.
+    // For each, the LSApp-side encoding is consistent with how local rows
+    // are stored:
+    //   parent: source = child, target = parent
+    //   blocks: source = blocking, target = blocked
+    $expected = [];
+
+    $parentNode = (string)($issue['parent']['id'] ?? '');
+    if ($parentNode !== '') {
+        $expected[] = ['source_node' => $myNode, 'target_node' => $parentNode, 'type' => 'parent'];
+    }
+    foreach ((array)($issue['subIssues']['nodes'] ?? []) as $node) {
+        $childNode = (string)($node['id'] ?? '');
+        if ($childNode !== '') {
+            $expected[] = ['source_node' => $childNode, 'target_node' => $myNode, 'type' => 'parent'];
+        }
+    }
+    if (!empty($issue['subIssues']['pageInfo']['hasNextPage'])) {
+        $result['warnings'][] = 'subIssues truncated at 50 (hasNextPage=true).';
+    }
+    foreach ((array)($issue['blockedByIssues']['nodes'] ?? []) as $node) {
+        $blockerNode = (string)($node['id'] ?? '');
+        if ($blockerNode !== '') {
+            $expected[] = ['source_node' => $blockerNode, 'target_node' => $myNode, 'type' => 'blocks'];
+        }
+    }
+    if (!empty($issue['blockedByIssues']['pageInfo']['hasNextPage'])) {
+        $result['warnings'][] = 'blockedByIssues truncated at 50 (hasNextPage=true).';
+    }
+    foreach ((array)($issue['blockingIssues']['nodes'] ?? []) as $node) {
+        $blockedNode = (string)($node['id'] ?? '');
+        if ($blockedNode !== '') {
+            $expected[] = ['source_node' => $myNode, 'target_node' => $blockedNode, 'type' => 'blocks'];
+        }
+    }
+    if (!empty($issue['blockingIssues']['pageInfo']['hasNextPage'])) {
+        $result['warnings'][] = 'blockingIssues truncated at 50 (hasNextPage=true).';
+    }
+
+    // Translate node ids → local thread ids (single batched query).
+    $allNodes = [];
+    foreach ($expected as $e) {
+        $allNodes[$e['source_node']] = true;
+        $allNodes[$e['target_node']] = true;
+    }
+    $nodeToThread = [];
+    if ($allNodes !== []) {
+        $placeholders = implode(',', array_fill(0, count($allNodes), '?'));
+        $stmt = $db->prepare("SELECT id, github_issue_node_id FROM page_feedback_threads WHERE github_issue_node_id IN ($placeholders)");
+        $stmt->execute(array_keys($allNodes));
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $nodeToThread[(string)$r['github_issue_node_id']] = (int)$r['id'];
+        }
+    }
+
+    // Convert expected node-pairs to local thread-id pairs; track foreign skips.
+    $expectedKeys = [];
+    foreach ($expected as $e) {
+        $sourceId = $nodeToThread[$e['source_node']] ?? null;
+        $targetId = $nodeToThread[$e['target_node']] ?? null;
+        if ($sourceId === null || $targetId === null) {
+            $result['skipped_foreign_issue']++;
+            continue;
+        }
+        $expectedKeys[$sourceId . '|' . $targetId . '|' . $e['type']] = [
+            'source_id' => $sourceId,
+            'target_id' => $targetId,
+            'type' => $e['type'],
+        ];
+    }
+
+    // Local relationships involving this thread.
+    $stmt = $db->prepare("
+        SELECT id, source_id, target_id, type, github_synced
+        FROM page_feedback_relationships
+        WHERE source_id = :id OR target_id = :id
+    ");
+    $stmt->execute([':id' => $threadId]);
+    $localRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $localKeys = [];
+    foreach ($localRows as $row) {
+        $localKeys[$row['source_id'] . '|' . $row['target_id'] . '|' . $row['type']] = $row;
+    }
+
+    // Insert: in expected, not in local.
+    $now = date('Y-m-d H:i:s');
+    $insert = $db->prepare("
+        INSERT OR IGNORE INTO page_feedback_relationships
+            (source_id, target_id, type, created_by, created_at, github_synced, github_last_synced_at)
+        VALUES (:source_id, :target_id, :type, 'github-sync', :created_at, 1, :synced_at)
+    ");
+    foreach ($expectedKeys as $key => $rel) {
+        if (isset($localKeys[$key])) {
+            continue;
+        }
+        $insert->execute([
+            ':source_id' => $rel['source_id'],
+            ':target_id' => $rel['target_id'],
+            ':type' => $rel['type'],
+            ':created_at' => $now,
+            ':synced_at' => $now,
+        ]);
+        if ($insert->rowCount() > 0) {
+            $result['added']++;
+        }
+    }
+
+    // Delete (or skip) local rows missing from GitHub.
+    if ($localRows !== []) {
+        require_once __DIR__ . '/page_feedback_relationship_service.php';
+    }
+    foreach ($localRows as $row) {
+        $key = $row['source_id'] . '|' . $row['target_id'] . '|' . $row['type'];
+        if (isset($expectedKeys[$key])) {
+            continue;
+        }
+        if ((int)$row['github_synced'] === 1) {
+            removePageFeedbackRelationship($db, (int)$row['id'], false);
+            $result['removed']++;
+        } else {
+            $result['skipped_unsynced_local']++;
+        }
+    }
+
+    return $result;
 }
 
 /**

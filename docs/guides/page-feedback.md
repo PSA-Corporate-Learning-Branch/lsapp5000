@@ -129,8 +129,11 @@ Set under `app_settings` (Settings → GitHub):
 | `page_feedback_github_repo` | Repo name that receives the issues. |
 | `page_feedback_github_labels_default` | Comma-separated default labels added to every issue. The system also adds a `page:<normalized-path>` label automatically. |
 | `page_feedback_public_base_url` | Optional. URL prefix used when the GitHub issue body links back to the page. |
+| `page_feedback_github_project_owner` | Optional. Org/user that owns a Projects v2 board. When set together with `_project_number`, every newly-created issue is dropped into that project's backlog. |
+| `page_feedback_github_project_number` | Optional. The integer in the project URL (`/orgs/<owner>/projects/<number>`). |
+| `page_feedback_github_project_node_id` | Auto-populated cache of the resolved project node id. Cleared automatically when owner or number changes. Don't set by hand. |
 
-GitHub authentication uses the same PAT configured for the documentation-hub and other GitHub features (see `reference/api.md` for the auth setup).
+GitHub authentication uses the same PAT configured for the documentation-hub and other GitHub features (see `reference/api.md` for the auth setup). When the project-add settings are populated, the PAT additionally needs `project` scope (classic) or *Projects: Read and Write* (fine-grained).
 
 ### Labels on the issue
 
@@ -164,6 +167,27 @@ Each LSApp comment posts as a GitHub comment, prefixed with an attribution heade
 - `orphaned` — the linked GitHub issue can't be found (deleted on GitHub side)
 
 Comments have their own `sync_status` (`pending`/`synced`/`error`).
+
+### Relationship sync
+
+Threads can be linked as **parent/sub-issue** or **blocks/blocked-by**. These relationships are kept in sync with their GitHub counterparts (the new GA issue dependency feature) bidirectionally:
+
+- **Push** — adding or removing a relationship in LSApp fires the matching GraphQL mutation (`addSubIssue`/`removeSubIssue`, `addBlockedBy`/`removeBlockedBy`).
+- **Pull** — every `pullPageFeedbackThreadFromGitHub()` call reconciles the four relationship connections on the GitHub issue (`parent`, `subIssues`, `blockedByIssues`, `blockingIssues`) against `page_feedback_relationships`.
+
+The reconcile rule is anchored on `github_synced`:
+
+| GitHub | Local row | Action |
+|---|---|---|
+| Has it | Doesn't have it | **Insert** locally, `created_by='github-sync'`, `github_synced=1` |
+| Doesn't have it | Has it, `github_synced=1` | **Delete** locally (GitHub-side deletion). The remove does NOT echo back to GitHub. |
+| Doesn't have it | Has it, `github_synced=0` | **Keep** — unpushed local addition |
+
+**Caveat — foreign issues.** Both endpoints of a relationship must be LSApp feedback threads linked to GitHub issues. If GitHub has a parent or blocked-by pointing at a hand-written non-feedback issue in the same repo, the reconcile silently skips it (counted as `skipped_foreign_issue` in the result). LSApp can't materialize a thread out of a foreign issue because it has no page anchor, viewport, or selector metadata.
+
+**Pagination.** Each connection is queried at `first: 50`. If `pageInfo.hasNextPage` comes back true the reconcile surfaces a warning rather than silently truncating, so a thread with very large fan-in/fan-out fails loud.
+
+**Cross-repo.** Out of scope for v1 — only relationships within the configured `page_feedback_github_repo` participate.
 
 ## Disabling without uninstalling
 
