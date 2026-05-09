@@ -13,9 +13,9 @@ enforceCliOnly();
  *   - `who_schedules` (string) → NULL (names like "Jeff Price" or
  *     "Coordinator (Nicole)" don't reliably resolve to IDIRs; admins can
  *     re-set via the course.php scheduling tab)
- *   - `scheduling_notes` (string) → course_scheduling_notes row with
- *     created_by='import'. Idempotent: only inserted if no existing
- *     import-authored note exists for that course.
+ *   - `scheduling_notes` (string) → course_scheduling_notes row authored
+ *     by the first super-user (resolved at script start). Idempotent:
+ *     only inserted if no existing scheduling note exists for that course.
  *
  * Run:  php tools/import_scheduling_config.php
  */
@@ -117,10 +117,17 @@ $configStmt = $db->prepare("
         facilitator_signup = excluded.facilitator_signup,
         updated_at         = excluded.updated_at
 ");
-// Note already seeded if any note exists for the course from automated sources
-// (migration or a previous import run). Prevents duplicate seeding.
-$noteExistsStmt = $db->prepare("SELECT 1 FROM course_scheduling_notes WHERE CourseID = ? AND created_by IN ('import','migration') LIMIT 1");
-$noteInsertStmt = $db->prepare("INSERT INTO course_scheduling_notes (CourseID, Note, created_by) VALUES (?, ?, 'import')");
+// Resolve an actor person_id for imported notes. Phase 4 made created_by_id
+// NOT NULL, so we bind the first super-user at script start. If none exists,
+// bail rather than violate the FK.
+$importerId = (int)$db->query("SELECT id FROM people WHERE role_level = 2 ORDER BY id LIMIT 1")->fetchColumn();
+if (!$importerId) {
+    fwrite(STDERR, "No super-user (role_level=2) found in people; cannot attribute imported notes.\n");
+    exit(1);
+}
+// Idempotent: skip seeding if the course already has any scheduling note.
+$noteExistsStmt = $db->prepare("SELECT 1 FROM course_scheduling_notes WHERE CourseID = ? LIMIT 1");
+$noteInsertStmt = $db->prepare("INSERT INTO course_scheduling_notes (CourseID, Note, created_by_id) VALUES (?, ?, ?)");
 $courseExistsStmt = $db->prepare("SELECT 1 FROM courses WHERE CourseID = ?");
 
 $imported = 0;
@@ -161,7 +168,7 @@ foreach ($data as $row) {
     if ($noteText !== '') {
         $noteExistsStmt->execute([$courseId]);
         if (!$noteExistsStmt->fetchColumn()) {
-            $noteInsertStmt->execute([$courseId, $noteText]);
+            $noteInsertStmt->execute([$courseId, $noteText, $importerId]);
             $notesAdded++;
         }
     }

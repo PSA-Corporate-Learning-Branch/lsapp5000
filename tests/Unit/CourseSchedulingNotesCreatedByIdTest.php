@@ -16,24 +16,25 @@ class CourseSchedulingNotesCreatedByIdTest extends TestCase
         $this->loadFixture('basic_data.sql');
     }
 
-    public function testSchemaHasCreatedById(): void
+    public function testSchemaAfterPhase4(): void
     {
+        // Phase 4 of issue #78: created_by column dropped, created_by_id NOT NULL.
         $cols = $this->db->query("PRAGMA table_info(course_scheduling_notes)")->fetchAll(PDO::FETCH_ASSOC);
         $byName = [];
         foreach ($cols as $c) {
             $byName[$c['name']] = $c;
         }
+        $this->assertArrayNotHasKey('created_by', $byName, 'created_by must be dropped in Phase 4');
         $this->assertArrayHasKey('created_by_id', $byName);
-        $this->assertSame('INTEGER', strtoupper($byName['created_by_id']['type']));
+        $this->assertSame(1, (int)$byName['created_by_id']['notnull']);
     }
 
-    public function testAddCourseSchedulingNoteDualWrites(): void
+    public function testAddCourseSchedulingNoteWritesCreatedByIdOnly(): void
     {
         $result = addCourseSchedulingNote($this->db, 'COURSE001', 'Pilot scheduling note', 'TEST001');
         $this->assertSame('success', $result['type']);
 
-        $row = $this->db->query("SELECT created_by, created_by_id FROM course_scheduling_notes WHERE Note = 'Pilot scheduling note'")->fetch();
-        $this->assertSame('TEST001', $row['created_by']);
+        $row = $this->db->query("SELECT created_by_id FROM course_scheduling_notes WHERE Note = 'Pilot scheduling note'")->fetch();
         $this->assertSame(1, (int)$row['created_by_id']);
     }
 
@@ -49,49 +50,27 @@ class CourseSchedulingNotesCreatedByIdTest extends TestCase
         ")->fetch();
 
         $ctx = json_decode($row['context_json'], true);
-        $this->assertSame('TEST002', $ctx['created_by']);
+        $this->assertArrayNotHasKey('created_by', $ctx);
         $this->assertSame(2, $ctx['created_by_id']);
-    }
-
-    public function testJoinViaCreatedByIdResolves(): void
-    {
-        addCourseSchedulingNote($this->db, 'COURSE001', 'Join probe', 'TEST002');
-
-        $row = $this->db->query("
-            SELECT n.Note, p.IDIR
-            FROM course_scheduling_notes n
-            JOIN people p ON p.id = n.created_by_id
-            WHERE n.Note = 'Join probe'
-        ")->fetch();
-
-        $this->assertSame('TEST002', $row['IDIR']);
     }
 
     public function testEditOwnershipUsesCreatedById(): void
     {
-        // Phase 3: ownership check must read via created_by_id, not created_by.
-        $this->db->exec("
-            INSERT INTO course_scheduling_notes (CourseID, Note, created_by, created_by_id)
-            VALUES ('COURSE001', 'Mismatched', 'TEST001', 2)
-        ");
+        addCourseSchedulingNote($this->db, 'COURSE001', 'Owned note', 'TEST002');
         $noteId = (int)$this->db->lastInsertId();
 
-        // TEST001 (legacy IDIR string) is NOT the owner per the FK
+        // TEST001 is not the author and not admin — must be denied
         $result = editCourseSchedulingNote($this->db, $noteId, 'Hacked', 'TEST001');
         $this->assertSame('', $result['type']);
 
-        // TEST002 (FK owner) IS allowed
+        // TEST002 (canonical owner) is allowed
         $result = editCourseSchedulingNote($this->db, $noteId, 'OK', 'TEST002');
         $this->assertSame('success', $result['type']);
     }
 
-    public function testListJoinUsesCreatedById(): void
+    public function testListJoinResolvesAuthor(): void
     {
-        // Phase 3: listCourseSchedulingNotes JOIN must use created_by_id.
-        $this->db->exec("
-            INSERT INTO course_scheduling_notes (CourseID, Note, created_by, created_by_id)
-            VALUES ('COURSE001', 'Author probe', 'TEST001', 2)
-        ");
+        addCourseSchedulingNote($this->db, 'COURSE001', 'Author probe', 'TEST002');
 
         $notes = listCourseSchedulingNotes($this->db, 'COURSE001');
         $found = null;
@@ -102,6 +81,6 @@ class CourseSchedulingNotesCreatedByIdTest extends TestCase
             }
         }
         $this->assertNotNull($found);
-        $this->assertSame('Test User 2', $found['author_name'], 'Author should resolve via created_by_id (TEST002), not created_by string (TEST001)');
+        $this->assertSame('Test User 2', $found['author_name']);
     }
 }

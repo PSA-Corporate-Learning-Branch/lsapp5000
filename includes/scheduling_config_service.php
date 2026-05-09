@@ -611,10 +611,16 @@ function addCourseSchedulingNote(PDO $db, string $courseId, string $text, string
     if (!$text) {
         return ['message' => '', 'type' => ''];
     }
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+    $personIdStmt->execute([$userId]);
+    $personId = $personIdStmt->fetchColumn();
+    if ($personId === false) {
+        return ['message' => 'Author not found.', 'type' => 'danger'];
+    }
     $stmt = $db->prepare(
-        "INSERT INTO course_scheduling_notes (CourseID, Note, created_by, created_by_id) VALUES (?, ?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE))"
+        "INSERT INTO course_scheduling_notes (CourseID, Note, created_by_id) VALUES (?, ?, ?)"
     );
-    $stmt->execute([$courseId, $text, $userId, $userId]);
+    $stmt->execute([$courseId, $text, (int)$personId]);
     return ['message' => 'Scheduling note added.', 'type' => 'success'];
 }
 

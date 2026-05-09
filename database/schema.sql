@@ -3200,8 +3200,7 @@ CREATE TABLE IF NOT EXISTS course_scheduling_notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     CourseID TEXT NOT NULL,
     Note TEXT NOT NULL,
-    created_by TEXT,
-    created_by_id INTEGER REFERENCES people(id),
+    created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
@@ -3267,22 +3266,22 @@ CREATE TRIGGER audit_course_scheduling_notes_ins AFTER INSERT ON course_scheduli
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('course_scheduling_notes.inserted', 'course_scheduling_notes', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'Note', NEW.Note,
-            'created_by', NEW.created_by, 'created_by_id', NEW.created_by_id, 'created_at', NEW.created_at));
+            'created_by_id', NEW.created_by_id, 'created_at', NEW.created_at));
 END;
 CREATE TRIGGER audit_course_scheduling_notes_upd AFTER UPDATE ON course_scheduling_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('course_scheduling_notes.updated', 'course_scheduling_notes', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
             json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'Note', OLD.Note,
-                'created_by', OLD.created_by, 'created_by_id', OLD.created_by_id, 'updated_at', OLD.updated_at),
+                'created_by_id', OLD.created_by_id, 'updated_at', OLD.updated_at),
             json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'Note', NEW.Note,
-                'created_by', NEW.created_by, 'created_by_id', NEW.created_by_id, 'updated_at', NEW.updated_at)));
+                'created_by_id', NEW.created_by_id, 'updated_at', NEW.updated_at)));
 END;
 CREATE TRIGGER audit_course_scheduling_notes_del AFTER DELETE ON course_scheduling_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('course_scheduling_notes.deleted', 'course_scheduling_notes', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'Note', OLD.Note,
-            'created_by', OLD.created_by, 'created_by_id', OLD.created_by_id, 'created_at', OLD.created_at));
+            'created_by_id', OLD.created_by_id, 'created_at', OLD.created_at));
 END;
 
 -- =====================================================

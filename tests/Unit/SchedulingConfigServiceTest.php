@@ -226,7 +226,7 @@ class SchedulingConfigServiceTest extends TestCase
         $this->assertCount(1, $notes);
         $this->assertStringContainsString('Q4', $notes[0]['Note']);
         $this->assertStringNotContainsString("\xE2\x80\x93", $notes[0]['Note']);
-        $this->assertSame('TEST001', $notes[0]['created_by']);
+        $this->assertSame(1, (int)$notes[0]['created_by_id']);
     }
 
     public function testEditCourseSchedulingNoteOwnerCanEdit(): void
