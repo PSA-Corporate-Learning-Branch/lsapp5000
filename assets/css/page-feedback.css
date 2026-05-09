@@ -6,6 +6,10 @@
     box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.45), 0 0.25rem 0.75rem rgba(0, 0, 0, 0.25) !important;
 }
 
+.page-feedback-launcher-paused {
+    cursor: not-allowed;
+}
+
 .page-feedback-pin-layer {
     position: absolute;
     inset: 0;

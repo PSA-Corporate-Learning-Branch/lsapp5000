@@ -1,5 +1,102 @@
 <?php
 
+const PAGE_FEEDBACK_OPEN_KEY = 'page_feedback_accepting_new';
+const PAGE_FEEDBACK_CLOSE_AT_KEY = 'page_feedback_close_at';
+const PAGE_FEEDBACK_CLOSED_MESSAGE_KEY = 'page_feedback_closed_message';
+const PAGE_FEEDBACK_DEFAULT_CLOSED_MESSAGE = 'New feedback is paused while we triage existing items. You can still view and comment on existing threads.';
+
+function pageFeedbackLoadAppSettings(): void
+{
+    require_once __DIR__ . '/app_settings.php';
+}
+
+function pageFeedbackIsAcceptingNew(): bool
+{
+    pageFeedbackLoadAppSettings();
+    $value = getAppSetting(PAGE_FEEDBACK_OPEN_KEY);
+    if ($value === null) {
+        return true;
+    }
+    return $value !== '0';
+}
+
+function pageFeedbackCloseAt(): ?string
+{
+    pageFeedbackLoadAppSettings();
+    $value = getAppSetting(PAGE_FEEDBACK_CLOSE_AT_KEY);
+    return ($value === null || $value === '') ? null : $value;
+}
+
+function pageFeedbackClosedMessage(): string
+{
+    pageFeedbackLoadAppSettings();
+    $value = getAppSetting(PAGE_FEEDBACK_CLOSED_MESSAGE_KEY);
+    if ($value === null || trim($value) === '') {
+        return PAGE_FEEDBACK_DEFAULT_CLOSED_MESSAGE;
+    }
+    return $value;
+}
+
+function pageFeedbackSetAcceptingNew(bool $accepting): void
+{
+    pageFeedbackLoadAppSettings();
+    setAppSetting(PAGE_FEEDBACK_OPEN_KEY, $accepting ? '1' : '0');
+}
+
+function pageFeedbackSetCloseAt(?string $iso): void
+{
+    pageFeedbackLoadAppSettings();
+    if ($iso === null || trim($iso) === '') {
+        deleteAppSetting(PAGE_FEEDBACK_CLOSE_AT_KEY);
+        return;
+    }
+    setAppSetting(PAGE_FEEDBACK_CLOSE_AT_KEY, $iso);
+}
+
+function pageFeedbackSetClosedMessage(string $message): void
+{
+    pageFeedbackLoadAppSettings();
+    $message = trim($message);
+    if ($message === '') {
+        deleteAppSetting(PAGE_FEEDBACK_CLOSED_MESSAGE_KEY);
+        return;
+    }
+    setAppSetting(PAGE_FEEDBACK_CLOSED_MESSAGE_KEY, $message);
+}
+
+/**
+ * If a close-at timestamp has been reached and feedback is still open, close it.
+ *
+ * Returns ['closed' => bool, 'reason' => ?string] so callers (CLI task, settings page)
+ * can surface what happened. Idempotent — safe to call repeatedly.
+ */
+function pageFeedbackProcessAutoClose(\DateTimeImmutable $now): array
+{
+    $closeAt = pageFeedbackCloseAt();
+    if ($closeAt === null) {
+        return ['closed' => false, 'reason' => null];
+    }
+
+    try {
+        $closeTime = new \DateTimeImmutable($closeAt);
+    } catch (\Exception $e) {
+        return ['closed' => false, 'reason' => 'invalid_close_at'];
+    }
+
+    if ($now < $closeTime) {
+        return ['closed' => false, 'reason' => 'not_yet'];
+    }
+
+    if (!pageFeedbackIsAcceptingNew()) {
+        pageFeedbackSetCloseAt(null);
+        return ['closed' => false, 'reason' => 'already_closed'];
+    }
+
+    pageFeedbackSetAcceptingNew(false);
+    pageFeedbackSetCloseAt(null);
+    return ['closed' => true, 'reason' => 'scheduled'];
+}
+
 function validatePageFeedbackPriority(string $priority): string
 {
     $priority = strtolower(trim($priority));

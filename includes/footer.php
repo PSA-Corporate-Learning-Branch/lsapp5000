@@ -177,6 +177,9 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
         $pageFeedbackPath .= '?tab=' . $pageFeedbackTab;
     }
 }
+$pageFeedbackAcceptingNew = pageFeedbackIsAcceptingNew();
+$pageFeedbackClosedMessage = $pageFeedbackAcceptingNew ? '' : pageFeedbackClosedMessage();
+$pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
 ?>
 <div id="pageFeedbackRoot"
      data-api-url="<?= htmlspecialchars($footerBase . '/feedback/api.php') ?>"
@@ -184,8 +187,10 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
      data-page-url="<?= htmlspecialchars((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '/')) ?>"
      data-page-title="<?= htmlspecialchars($page_title ?? '') ?>"
      data-current-user="<?= htmlspecialchars((string)getAuthenticatedUser()) ?>"
-     data-can-create="<?= canCreatePageFeedback() ? '1' : '0' ?>"
-     data-can-moderate="<?= canModeratePageFeedback() ? '1' : '0' ?>">
+     data-can-create="<?= $pageFeedbackCanCreate ? '1' : '0' ?>"
+     data-can-moderate="<?= canModeratePageFeedback() ? '1' : '0' ?>"
+     data-accepting-new="<?= $pageFeedbackAcceptingNew ? '1' : '0' ?>">
+    <?php if ($pageFeedbackAcceptingNew) : ?>
     <button type="button"
             class="btn btn-primary rounded-pill shadow page-feedback-launcher"
             id="pageFeedbackLauncher"
@@ -194,6 +199,15 @@ if (str_ends_with($pageFeedbackPath, '/documentation/github-doc.php')) {
             aria-controls="pageFeedbackPanel">
         <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Feedback
     </button>
+    <?php else : ?>
+    <button type="button"
+            class="btn btn-secondary rounded-pill shadow page-feedback-launcher page-feedback-launcher-paused"
+            id="pageFeedbackLauncher"
+            aria-disabled="true"
+            title="<?= htmlspecialchars($pageFeedbackClosedMessage) ?>">
+        <i class="bi bi-pause-circle me-1" aria-hidden="true"></i>Feedback paused
+    </button>
+    <?php endif; ?>
 
     <div class="page-feedback-review-banner" id="pageFeedbackReviewBanner" hidden role="status" aria-live="polite" data-bs-theme="dark">
         <span class="me-2"><i class="bi bi-pin-map me-1" aria-hidden="true"></i>Review mode</span>

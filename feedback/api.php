@@ -144,6 +144,9 @@ try {
         if (!canCreatePageFeedback()) {
             pageFeedbackJsonError('Feedback creation is not allowed.', 403);
         }
+        if (!pageFeedbackIsAcceptingNew()) {
+            pageFeedbackJsonError(pageFeedbackClosedMessage(), 423);
+        }
         pageFeedbackRequireCsrf($body);
         $thread = createPageFeedbackThread($db, $body, $userId);
         pageFeedbackJsonResponse(['ok' => true, 'thread' => $thread], 201);
