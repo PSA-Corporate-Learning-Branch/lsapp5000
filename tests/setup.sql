@@ -7,6 +7,7 @@ PRAGMA foreign_keys = ON;
 -- People table
 CREATE TABLE people (
     IDIR TEXT PRIMARY KEY,
+    id INTEGER UNIQUE,
     Role TEXT,
     Name TEXT,
     Email TEXT,
@@ -41,6 +42,7 @@ CREATE TABLE people (
     flex_schedule TEXT,
     email_notification_mode TEXT NOT NULL DEFAULT 'instant'
 );
+CREATE UNIQUE INDEX idx_people_idir_nocase ON people(IDIR COLLATE NOCASE);
 
 -- Venues table
 CREATE TABLE venues (
@@ -1218,7 +1220,7 @@ END;
 CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('people.inserted', 'people', NEW.IDIR, 'insert', audit_actor(), audit_ip(),
-        json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
+        json_object('id', NEW.id, 'IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
             'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
             'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
             'iStore', NEW.iStore, 'kepler', NEW.kepler,
@@ -1232,7 +1234,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('people.updated', 'people', NEW.IDIR, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('IDIR', OLD.IDIR, 'Role', OLD.Role, 'Name', OLD.Name, 'preferred_name', OLD.preferred_name, 'Email', OLD.Email,
+            json_object('id', OLD.id, 'IDIR', OLD.IDIR, 'Role', OLD.Role, 'Name', OLD.Name, 'preferred_name', OLD.preferred_name, 'Email', OLD.Email,
                 'Status', OLD.Status, 'Phone', OLD.Phone, 'Title', OLD.Title, 'Super', OLD.Super,
                 'Director', OLD.Director, 'Pronouns', OLD.Pronouns, 'Colors', OLD.Colors,
                 'iStore', OLD.iStore, 'kepler', OLD.kepler,
@@ -1241,7 +1243,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
                 'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
                 'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode),
-            json_object('IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
+            json_object('id', NEW.id, 'IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
                 'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
                 'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
                 'iStore', NEW.iStore, 'kepler', NEW.kepler,
@@ -1254,7 +1256,7 @@ END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('people.deleted', 'people', OLD.IDIR, 'delete', audit_actor(), audit_ip(),
-        json_object('IDIR', OLD.IDIR, 'Role', OLD.Role, 'Name', OLD.Name, 'preferred_name', OLD.preferred_name, 'Email', OLD.Email,
+        json_object('id', OLD.id, 'IDIR', OLD.IDIR, 'Role', OLD.Role, 'Name', OLD.Name, 'preferred_name', OLD.preferred_name, 'Email', OLD.Email,
             'Status', OLD.Status, 'Phone', OLD.Phone, 'Title', OLD.Title, 'Super', OLD.Super,
             'Director', OLD.Director, 'Pronouns', OLD.Pronouns, 'Colors', OLD.Colors,
             'iStore', OLD.iStore, 'kepler', OLD.kepler,
