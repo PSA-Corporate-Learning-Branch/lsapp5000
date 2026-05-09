@@ -1,9 +1,9 @@
 -- Basic test data fixture
 
-INSERT INTO people (IDIR, Role, Name, Email, Status, Super, role_level, Title) VALUES
-('TEST001', 'Instructor', 'Test User 1', 'test1@example.com', 'Active', '0', 0, 'Facilitator'),
-('TEST002', 'Admin', 'Test User 2', 'test2@example.com', 'Active', '1', 2, 'Administrator'),
-('TEST003', 'Operations', 'Test User 3', 'test3@example.com', 'Active', '0', 0, 'Operations Lead');
+INSERT INTO people (id, IDIR, Role, Name, Email, Status, Super, role_level, Title) VALUES
+(1, 'TEST001', 'Instructor', 'Test User 1', 'test1@example.com', 'Active', '0', 0, 'Facilitator'),
+(2, 'TEST002', 'Admin', 'Test User 2', 'test2@example.com', 'Active', '1', 2, 'Administrator'),
+(3, 'TEST003', 'Operations', 'Test User 3', 'test3@example.com', 'Active', '0', 0, 'Operations Lead');
 
 INSERT INTO venues (VenueID, VenueName, City, Active) VALUES
 (1, 'Test Venue 1', 'Victoria', 'Active'),

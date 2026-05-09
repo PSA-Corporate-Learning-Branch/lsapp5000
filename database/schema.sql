@@ -754,6 +754,7 @@ CREATE TABLE api_tokens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     token_hash TEXT NOT NULL UNIQUE,
     idir TEXT NOT NULL REFERENCES people(IDIR),
+    person_id INTEGER REFERENCES people(id),
     name TEXT NOT NULL,
     created_at DATETIME DEFAULT (datetime('now', 'localtime')),
     last_used_at DATETIME,
@@ -762,6 +763,7 @@ CREATE TABLE api_tokens (
 );
 CREATE INDEX idx_api_tokens_hash ON api_tokens(token_hash);
 CREATE INDEX idx_api_tokens_idir ON api_tokens(idir);
+CREATE INDEX idx_api_tokens_person_id ON api_tokens(person_id);
 
 CREATE TABLE api_rate_limits (
     token_id INTEGER NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,
@@ -2515,13 +2517,13 @@ END;
 CREATE TRIGGER audit_api_tokens_ins AFTER INSERT ON api_tokens BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('api_tokens.inserted', 'api_tokens', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'idir', NEW.idir, 'name', NEW.name,
+        json_object('id', NEW.id, 'idir', NEW.idir, 'person_id', NEW.person_id, 'name', NEW.name,
             'expires_at', NEW.expires_at, 'rate_limit', NEW.rate_limit));
 END;
 CREATE TRIGGER audit_api_tokens_del AFTER DELETE ON api_tokens BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('api_tokens.deleted', 'api_tokens', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'idir', OLD.idir, 'name', OLD.name));
+        json_object('id', OLD.id, 'idir', OLD.idir, 'person_id', OLD.person_id, 'name', OLD.name));
 END;
 
 -- platforms

@@ -85,13 +85,19 @@ function createToken(): void
     $token = bin2hex(random_bytes(32));
     $hash = hash('sha256', $token);
 
+    $personId = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+    $personId->execute([':idir' => $apiAuthUser]);
+    $personIdValue = $personId->fetchColumn();
+    $personIdValue = $personIdValue !== false ? (int)$personIdValue : null;
+
     $stmt = $db->prepare("
-        INSERT INTO api_tokens (token_hash, idir, name, expires_at, rate_limit)
-        VALUES (:hash, :idir, :name, :expires_at, :rate_limit)
+        INSERT INTO api_tokens (token_hash, idir, person_id, name, expires_at, rate_limit)
+        VALUES (:hash, :idir, :person_id, :name, :expires_at, :rate_limit)
     ");
     $stmt->execute([
         ':hash' => $hash,
         ':idir' => $apiAuthUser,
+        ':person_id' => $personIdValue,
         ':name' => $name,
         ':expires_at' => $expiresAt ?: null,
         ':rate_limit' => $rateLimit,
