@@ -160,9 +160,9 @@ function addCourseTeamMember(PDO $db, int|string $courseId, string $idir, string
     $personPkValue = $personCheck->fetchColumn();
     if ($personPkValue !== false) {
         $stmt = $db->prepare(
-            "INSERT OR IGNORE INTO courses_people (CourseID, IDIR, person_id, Role, Date) VALUES (?, ?, ?, ?, date('now'))"
+            "INSERT OR IGNORE INTO courses_people (CourseID, person_id, Role, Date) VALUES (?, ?, ?, date('now'))"
         );
-        $stmt->execute([$courseId, $idir, (int)$personPkValue, $role]);
+        $stmt->execute([$courseId, (int)$personPkValue, $role]);
         return ['message' => $role . ' added.', 'type' => 'success'];
     }
     return ['message' => 'Person not found.', 'type' => 'danger'];

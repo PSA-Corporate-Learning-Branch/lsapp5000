@@ -333,13 +333,11 @@ CREATE INDEX idx_courses_notes_created_by_id ON courses_notes(created_by_id);
 CREATE TABLE courses_people (
     CourseID TEXT,
     Role TEXT,
-    IDIR TEXT,
-    person_id INTEGER REFERENCES people(id),
+    person_id INTEGER NOT NULL REFERENCES people(id),
     Date TEXT,
     ended_at TEXT,
-    PRIMARY KEY (CourseID, IDIR, Role, Date),
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
-    FOREIGN KEY (IDIR) REFERENCES people(IDIR)
+    PRIMARY KEY (CourseID, person_id, Role, Date),
+    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
 );
 CREATE INDEX idx_courses_people_active ON courses_people(CourseID, Role) WHERE ended_at IS NULL;
 CREATE INDEX idx_courses_people_person_id ON courses_people(person_id);
@@ -524,7 +522,6 @@ CREATE INDEX idx_classes_venueid ON classes(VenueID);
 CREATE INDEX idx_classes_changes_classid ON classes_changes(ClassID);
 CREATE INDEX idx_classes_notes_classid ON classes_notes(ClassID);
 CREATE INDEX idx_courses_people_courseid ON courses_people(CourseID);
-CREATE INDEX idx_courses_people_idir ON courses_people(IDIR);
 CREATE INDEX idx_partner_contacts_partner_id ON partner_contacts(partner_id);
 CREATE INDEX idx_topics_name ON topics(name);
 CREATE INDEX idx_audiences_name ON audiences(name);
@@ -1667,26 +1664,26 @@ END;
 -- courses_people (composite PK)
 CREATE TRIGGER audit_courses_people_ins AFTER INSERT ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses_people.inserted', 'courses_people', NEW.CourseID || ':' || NEW.IDIR, 'insert',
+    VALUES ('courses_people.inserted', 'courses_people', NEW.CourseID || ':' || CAST(NEW.person_id AS TEXT), 'insert',
         audit_actor(), audit_ip(),
-        json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'IDIR', NEW.IDIR, 'person_id', NEW.person_id,
+        json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'person_id', NEW.person_id,
             'Date', NEW.Date, 'ended_at', NEW.ended_at));
 END;
 CREATE TRIGGER audit_courses_people_upd AFTER UPDATE ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('courses_people.updated', 'courses_people', NEW.CourseID || ':' || NEW.IDIR, 'update',
+    VALUES ('courses_people.updated', 'courses_people', NEW.CourseID || ':' || CAST(NEW.person_id AS TEXT), 'update',
         audit_actor(), audit_ip(),
         audit_diff(
-            json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'IDIR', OLD.IDIR, 'person_id', OLD.person_id,
+            json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'person_id', OLD.person_id,
                 'Date', OLD.Date, 'ended_at', OLD.ended_at),
-            json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'IDIR', NEW.IDIR, 'person_id', NEW.person_id,
+            json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'person_id', NEW.person_id,
                 'Date', NEW.Date, 'ended_at', NEW.ended_at)));
 END;
 CREATE TRIGGER audit_courses_people_del AFTER DELETE ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses_people.deleted', 'courses_people', OLD.CourseID || ':' || OLD.IDIR, 'delete',
+    VALUES ('courses_people.deleted', 'courses_people', OLD.CourseID || ':' || CAST(OLD.person_id AS TEXT), 'delete',
         audit_actor(), audit_ip(),
-        json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'IDIR', OLD.IDIR, 'person_id', OLD.person_id,
+        json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'person_id', OLD.person_id,
             'Date', OLD.Date, 'ended_at', OLD.ended_at));
 END;
 

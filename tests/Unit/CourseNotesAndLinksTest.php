@@ -231,12 +231,35 @@ class CourseNotesAndLinksTest extends TestCase
 
     // ── Course Team (courses_people with freeform roles) ────────────────
 
+    /**
+     * Phase 4 helper: insert a courses_people row identified by IDIR.
+     * Resolves the IDIR to person_id via subquery so existing test data
+     * (which writes IDIRs) can keep flowing through the rebuilt schema.
+     *
+     * Tests insert people rows without an explicit id (the column is
+     * INTEGER UNIQUE, not auto-increment), so backfill any NULL ids
+     * from rowid before the join.
+     */
+    private function insertCoursePerson(string $courseId, string $idir, string $role, string $date): void
+    {
+        $this->db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
+        $stmt = $this->db->prepare(
+            "INSERT INTO courses_people (CourseID, person_id, Role, Date)
+             SELECT ?, id, ?, ? FROM people WHERE IDIR = ? COLLATE NOCASE"
+        );
+        $stmt->execute([$courseId, $role, $date, $idir]);
+    }
+
     public function testAddFreeformRole(): void
     {
         $this->db->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('facilitator1', 'Test Facilitator', 'Active')");
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'facilitator1', 'Facilitator', '2026-03-27')");
+        $this->insertCoursePerson('COURSE001', 'facilitator1', 'Facilitator', '2026-03-27');
 
-        $stmt = $this->db->prepare("SELECT * FROM courses_people WHERE CourseID = ? AND Role = 'Facilitator'");
+        $stmt = $this->db->prepare("
+            SELECT cp.*, p.IDIR FROM courses_people cp
+            JOIN people p ON p.id = cp.person_id
+            WHERE cp.CourseID = ? AND cp.Role = 'Facilitator'
+        ");
         $stmt->execute(['COURSE001']);
         $member = $stmt->fetch();
 
@@ -250,13 +273,12 @@ class CourseNotesAndLinksTest extends TestCase
         $this->db->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('person_b', 'Person B', 'Active')");
         $this->db->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('person_c', 'Person C', 'Active')");
 
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'person_a', 'Course Steward', '2026-01-01')");
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'person_b', 'Developer', '2026-01-01')");
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'person_c', 'Facilitator', '2026-01-01')");
+        $this->insertCoursePerson('COURSE001', 'person_a', 'Course Steward', '2026-01-01');
+        $this->insertCoursePerson('COURSE001', 'person_b', 'Developer', '2026-01-01');
+        $this->insertCoursePerson('COURSE001', 'person_c', 'Facilitator', '2026-01-01');
 
         $stmt = $this->db->prepare("SELECT COUNT(DISTINCT Role) FROM courses_people WHERE CourseID = ?");
         $stmt->execute(['COURSE001']);
-        // Existing fixture data + 3 new = at least 3 distinct roles
         $this->assertGreaterThanOrEqual(3, $stmt->fetchColumn());
     }
 
@@ -265,30 +287,38 @@ class CourseNotesAndLinksTest extends TestCase
         $this->db->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('dev_old', 'Old Dev', 'Active')");
         $this->db->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('dev_new', 'New Dev', 'Active')");
 
-        // Old developer assigned first
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'dev_old', 'Developer', '2025-01-01')");
-        // New developer replaces (old record stays for history)
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'dev_new', 'Developer', '2026-03-01')");
+        $this->insertCoursePerson('COURSE001', 'dev_old', 'Developer', '2025-01-01');
+        $this->insertCoursePerson('COURSE001', 'dev_new', 'Developer', '2026-03-01');
 
-        $stmt = $this->db->prepare("SELECT IDIR, Date FROM courses_people WHERE CourseID = ? AND Role = 'Developer' ORDER BY Date DESC");
+        $stmt = $this->db->prepare("
+            SELECT p.IDIR, cp.Date FROM courses_people cp
+            JOIN people p ON p.id = cp.person_id
+            WHERE cp.CourseID = ? AND cp.Role = 'Developer' ORDER BY cp.Date DESC
+        ");
         $stmt->execute(['COURSE001']);
         $developers = $stmt->fetchAll();
 
-        // Most recent should be first
         $this->assertEquals('dev_new', $developers[0]['IDIR']);
-        // Historical entry still present
         $this->assertGreaterThanOrEqual(2, count($developers));
     }
 
     public function testRemoveTeamMember(): void
     {
         $this->db->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('to_remove', 'Remove Me', 'Active')");
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'to_remove', 'Facilitator', '2026-03-01')");
+        $this->insertCoursePerson('COURSE001', 'to_remove', 'Facilitator', '2026-03-01');
 
-        $this->db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?")
-            ->execute(['COURSE001', 'to_remove', 'Facilitator', '2026-03-01']);
+        $this->db->prepare("
+            DELETE FROM courses_people
+            WHERE CourseID = ?
+              AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
+              AND Role = ? AND Date = ?
+        ")->execute(['COURSE001', 'to_remove', 'Facilitator', '2026-03-01']);
 
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM courses_people WHERE CourseID = ? AND IDIR = 'to_remove'");
+        $stmt = $this->db->prepare("
+            SELECT COUNT(*) FROM courses_people cp
+            JOIN people p ON p.id = cp.person_id
+            WHERE cp.CourseID = ? AND p.IDIR = 'to_remove'
+        ");
         $stmt->execute(['COURSE001']);
         $this->assertEquals(0, $stmt->fetchColumn());
     }
@@ -296,42 +326,44 @@ class CourseNotesAndLinksTest extends TestCase
     public function testTeamMemberAuditOnInsert(): void
     {
         $this->db->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('audit_member', 'Audit Member', 'Active')");
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'audit_member', 'Subject Matter Expert', '2026-03-27')");
+        $this->insertCoursePerson('COURSE001', 'audit_member', 'Subject Matter Expert', '2026-03-27');
 
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_people' AND action = 'insert' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
 
         $this->assertEquals('Subject Matter Expert', $context['Role']);
-        $this->assertEquals('audit_member', $context['IDIR']);
+        $expectedId = (int)$this->db->query("SELECT id FROM people WHERE IDIR = 'audit_member'")->fetchColumn();
+        $this->assertEquals($expectedId, $context['person_id']);
     }
 
     public function testTeamMemberAuditOnDelete(): void
     {
         $this->db->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('del_member', 'Del Member', 'Active')");
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'del_member', 'Facilitator', '2026-03-27')");
-        $this->db->exec("DELETE FROM courses_people WHERE CourseID = 'COURSE001' AND IDIR = 'del_member' AND Role = 'Facilitator'");
+        $this->insertCoursePerson('COURSE001', 'del_member', 'Facilitator', '2026-03-27');
+        $delMemberId = (int)$this->db->query("SELECT id FROM people WHERE IDIR = 'del_member'")->fetchColumn();
+        $this->db->prepare("
+            DELETE FROM courses_people
+            WHERE CourseID = 'COURSE001' AND person_id = ? AND Role = 'Facilitator'
+        ")->execute([$delMemberId]);
 
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_people' AND action = 'delete' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
 
         $this->assertEquals('Facilitator', $context['Role']);
-        $this->assertEquals('del_member', $context['IDIR']);
+        $this->assertEquals($delMemberId, $context['person_id']);
     }
 
     public function testStewardLookupWithBothRoleNames(): void
     {
-        // Old-style 'steward' role
         $this->db->exec("INSERT INTO people (IDIR, Name, Email, Status) VALUES ('old_steward', 'Old Steward', 'old@test.com', 'Active')");
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'old_steward', 'steward', '2025-01-01')");
+        $this->insertCoursePerson('COURSE001', 'old_steward', 'steward', '2025-01-01');
 
-        // New-style 'Course Steward' role on different course
         $this->db->exec("INSERT INTO people (IDIR, Name, Email, Status) VALUES ('new_steward', 'New Steward', 'new@test.com', 'Active')");
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE002', 'new_steward', 'Course Steward', '2026-01-01')");
+        $this->insertCoursePerson('COURSE002', 'new_steward', 'Course Steward', '2026-01-01');
 
-        // Query that matches both (as used in controller.php)
         $stmt = $this->db->prepare("
             SELECT p.Email FROM courses_people cp
-            JOIN people p ON p.IDIR = cp.IDIR
+            JOIN people p ON p.id = cp.person_id
             WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
               AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
         ");

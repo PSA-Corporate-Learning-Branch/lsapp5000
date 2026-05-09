@@ -16,29 +16,38 @@ class CoursesPeoplePersonIdTest extends TestCase
         $this->loadFixture('basic_data.sql');
     }
 
-    public function testSchemaHasPersonId(): void
+    public function testSchemaAfterPhase4(): void
     {
+        // Phase 4 of issue #78: IDIR column dropped, person_id NOT NULL
+        // and part of the new PRIMARY KEY (CourseID, person_id, Role, Date).
         $cols = $this->db->query("PRAGMA table_info(courses_people)")->fetchAll(PDO::FETCH_ASSOC);
         $byName = [];
+        $pkCols = [];
         foreach ($cols as $c) {
             $byName[$c['name']] = $c;
+            if ((int)$c['pk'] > 0) {
+                $pkCols[(int)$c['pk']] = $c['name'];
+            }
         }
+        ksort($pkCols);
+
+        $this->assertArrayNotHasKey('IDIR', $byName);
         $this->assertArrayHasKey('person_id', $byName);
-        $this->assertSame('INTEGER', strtoupper($byName['person_id']['type']));
+        $this->assertSame(1, (int)$byName['person_id']['notnull']);
+        $this->assertSame(['CourseID', 'person_id', 'Role', 'Date'], array_values($pkCols));
     }
 
-    public function testAddCourseTeamMemberDualWrites(): void
+    public function testAddCourseTeamMemberWritesPersonIdOnly(): void
     {
         $result = addCourseTeamMember($this->db, 'COURSE003', 'TEST003', 'Facilitator');
         $this->assertSame('success', $result['type']);
 
         $row = $this->db->query("
-            SELECT IDIR, person_id FROM courses_people
-            WHERE CourseID = 'COURSE003' AND IDIR = 'TEST003'
+            SELECT person_id FROM courses_people
+            WHERE CourseID = 'COURSE003' AND person_id = 3
         ")->fetch();
 
         $this->assertNotFalse($row);
-        $this->assertSame('TEST003', $row['IDIR']);
         $this->assertSame(3, (int)$row['person_id']);
     }
 
@@ -48,37 +57,16 @@ class CoursesPeoplePersonIdTest extends TestCase
         addCourseTeamMember($this->db, 'COURSE003', 'TEST003', 'Facilitator');
 
         $row = $this->db->query("
-            SELECT context_json FROM audit_log
+            SELECT context_json, entity_id FROM audit_log
             WHERE entity_type = 'courses_people' AND action = 'insert'
             ORDER BY id DESC LIMIT 1
         ")->fetch();
 
         $ctx = json_decode($row['context_json'], true);
-        $this->assertSame('TEST003', $ctx['IDIR']);
+        $this->assertArrayNotHasKey('IDIR', $ctx);
         $this->assertSame(3, $ctx['person_id']);
-    }
-
-    public function testRetireUsesPersonIdLookup(): void
-    {
-        // Phase 3: retire/reinstate/deleteCourseTeamHistory must locate the row
-        // via person_id, not the legacy IDIR string. Insert a row with NULL
-        // person_id and verify retire fails to find it (proving the WHERE
-        // clause keys on the FK).
-        $this->db->exec("
-            INSERT INTO courses_people (CourseID, IDIR, person_id, Role, Date)
-            VALUES ('COURSE001', 'TEST001', NULL, 'Auditor', '2026-01-15')
-        ");
-
-        $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Auditor', '2026-01-15');
-        $this->assertSame('', $result['type'],
-            'Row with NULL person_id must not be found by retireCourseTeamMember');
-
-        // Backfill person_id and confirm retire now succeeds.
-        $this->db->exec("UPDATE courses_people SET person_id = 1
-                         WHERE CourseID='COURSE001' AND IDIR='TEST001'
-                           AND Role='Auditor' AND Date='2026-01-15'");
-        $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Auditor', '2026-01-15');
-        $this->assertSame('success', $result['type']);
+        $this->assertSame('COURSE003:3', $row['entity_id'],
+            'entity_id is now CourseID:person_id (was CourseID:IDIR)');
     }
 
     public function testJoinViaPersonIdResolvesFixtureSeeds(): void

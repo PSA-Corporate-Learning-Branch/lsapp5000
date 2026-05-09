@@ -277,9 +277,10 @@ $teamAssignments = [
     ['DIGITAL-101',  'Course Steward',       'tkessler',  '2024-03-01'],
     ['DIGITAL-101',  'Developer',            'jmoreau',   '2024-03-01'],
 ];
-$insertTeam = $db->prepare("INSERT INTO courses_people (CourseID, Role, IDIR, Date) VALUES (?,?,?,?)");
+$insertTeam = $db->prepare("INSERT INTO courses_people (CourseID, Role, person_id, Date) SELECT ?, ?, id, ? FROM people WHERE IDIR = ? COLLATE NOCASE");
 foreach ($teamAssignments as $t) {
-    $insertTeam->execute($t);
+    // Reorder: (CourseID, Role, IDIR, Date) → (CourseID, Role, Date, IDIR)
+    $insertTeam->execute([$t[0], $t[1], $t[3], $t[2]]);
 }
 echo "  Created " . count($teamAssignments) . " course team assignments\n";
 
@@ -413,15 +414,15 @@ if ($monthlyId > 0) {
         'Facilitators self-select via Teams channel rotation.',
     ]);
 
-    $db->exec("
-        INSERT OR IGNORE INTO courses_people (CourseID, IDIR, Role, Date)
-        VALUES ('FCON', 'mhoskins', 'Scheduler', date('now'))
-    ");
+    $db->prepare("
+        INSERT OR IGNORE INTO courses_people (CourseID, person_id, Role, Date)
+        SELECT 'FCON', id, 'Scheduler', date('now') FROM people WHERE IDIR = 'mhoskins' COLLATE NOCASE
+    ")->execute();
 
-    $db->exec("
-        INSERT INTO course_scheduling_notes (CourseID, Note, created_by)
-        VALUES ('FCON', 'Seed data: FCON runs monthly out of PSA Corporate Learning.', 'mhoskins')
-    ");
+    $db->prepare("
+        INSERT INTO course_scheduling_notes (CourseID, Note, created_by_id)
+        SELECT 'FCON', 'Seed data: FCON runs monthly out of PSA Corporate Learning.', id FROM people WHERE IDIR = 'mhoskins' COLLATE NOCASE
+    ")->execute();
 }
 echo "  Created scheduling term (id=4) and FCON scheduling config\n";
 

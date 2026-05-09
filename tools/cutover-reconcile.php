@@ -238,7 +238,7 @@ $softChecks = [
     ],
     [
         'label' => 'Orphan courses_people (no person)',
-        'sql'   => "SELECT COUNT(*) FROM courses_people cp LEFT JOIN people p ON p.IDIR = cp.IDIR WHERE p.IDIR IS NULL",
+        'sql'   => "SELECT COUNT(*) FROM courses_people cp LEFT JOIN people p ON p.id = cp.person_id WHERE p.id IS NULL",
     ],
     [
         'label' => 'Orphan classes (no course)',

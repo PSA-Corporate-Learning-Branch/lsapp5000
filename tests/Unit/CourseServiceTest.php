@@ -126,26 +126,26 @@ class CourseServiceTest extends TestCase
         $result = deleteCourseTeamHistory($this->db, 'COURSE001', 'TEST001', 'Instructor', '2025-01-01');
         $this->assertSame('Team entry permanently deleted.', $result['message']);
 
-        $count = $this->db->prepare("SELECT COUNT(*) FROM courses_people WHERE CourseID = 'COURSE001' AND IDIR = 'TEST001' AND Role = 'Instructor'");
+        $count = $this->db->prepare("SELECT COUNT(*) FROM courses_people WHERE CourseID = 'COURSE001' AND person_id = 1 AND Role = 'Instructor'");
         $count->execute();
         $this->assertSame(0, (int)$count->fetchColumn());
     }
 
     public function testRetireCourseTeamMemberSetsEndedAt(): void
     {
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, person_id, Role, Date) VALUES ('COURSE001', 'TEST001', 1, 'Course Steward', '2025-06-01')");
+        $this->db->exec("INSERT INTO courses_people (CourseID, person_id, Role, Date) VALUES ('COURSE001', 1, 'Course Steward', '2025-06-01')");
 
         $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Course Steward', '2025-06-01');
         $this->assertSame('Team member retired.', $result['message']);
 
-        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE CourseID = 'COURSE001' AND IDIR = 'TEST001' AND Role = 'Course Steward' AND Date = '2025-06-01'");
+        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE CourseID = 'COURSE001' AND person_id = 1 AND Role = 'Course Steward' AND Date = '2025-06-01'");
         $stmt->execute();
         $this->assertNotNull($stmt->fetchColumn(), 'ended_at should be set after retiring');
     }
 
     public function testRetireCourseTeamMemberIsNoOpOnAlreadyRetiredRow(): void
     {
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, person_id, Role, Date, ended_at) VALUES ('COURSE001', 'TEST001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+        $this->db->exec("INSERT INTO courses_people (CourseID, person_id, Role, Date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
 
         $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
         $this->assertSame('', $result['message']);
@@ -153,12 +153,12 @@ class CourseServiceTest extends TestCase
 
     public function testReinstateCourseTeamMemberClearsEndedAt(): void
     {
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, person_id, Role, Date, ended_at) VALUES ('COURSE001', 'TEST001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+        $this->db->exec("INSERT INTO courses_people (CourseID, person_id, Role, Date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
 
         $result = reinstateCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
         $this->assertSame('Team member reinstated.', $result['message']);
 
-        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE CourseID = 'COURSE001' AND IDIR = 'TEST001' AND Role = 'Developer' AND Date = '2024-01-01'");
+        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE CourseID = 'COURSE001' AND person_id = 1 AND Role = 'Developer' AND Date = '2024-01-01'");
         $stmt->execute();
         $this->assertNull($stmt->fetchColumn(), 'ended_at should be NULL after reinstating');
     }

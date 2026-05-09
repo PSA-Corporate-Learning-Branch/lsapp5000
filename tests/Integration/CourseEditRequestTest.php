@@ -70,9 +70,10 @@ class CourseEditRequestTest extends TestCase
         ")->fetch();
 
         $developer = $this->db->query("
-            SELECT IDIR
-            FROM courses_people
-            WHERE CourseID = 'COURSE001' AND Role = 'Developer'
+            SELECT p.IDIR
+            FROM courses_people cp
+            JOIN people p ON p.id = cp.person_id
+            WHERE cp.CourseID = 'COURSE001' AND cp.Role = 'Developer'
         ")->fetchColumn();
 
         $this->assertSame(200, $response['status']);
