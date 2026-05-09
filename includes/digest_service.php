@@ -88,13 +88,12 @@ function stageDigestItem(
 ): int {
     $stmt = $db->prepare("
         INSERT INTO notification_digest_items
-            (person_idir, person_id, recipient_email, template_id, template_slug, event_trigger,
+            (person_id, recipient_email, template_id, template_slug, event_trigger,
              source_subject, source_body_text, source_body_html, context_json, digest_date)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
     $stmt->execute([
-        $person['IDIR'],
-        isset($person['id']) ? (int)$person['id'] : null,
+        (int)$person['id'],
         $person['Email'],
         $template['id'] ?? null,
         $template['slug'],
@@ -243,7 +242,7 @@ function processDailyDigests(PDO $db, string $digestDate, bool $dryRun = false):
                 json_encode([
                     'event_trigger' => 'notifications.daily_digest',
                     'template_slug' => 'daily-notification-digest',
-                    'person_idir'   => $idir,
+                    'person_id'     => $personId,
                     'item_ids'      => array_column($items, 'id'),
                 ])
             );

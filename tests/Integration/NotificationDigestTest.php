@@ -222,9 +222,10 @@ class NotificationDigestTest extends TestCase
         $this->assertSame($beforeQueue, $afterQueue, 'Opted-in recipient should NOT land in email_queue');
 
         $digestItems = $this->db->query("
-            SELECT person_idir, recipient_email, template_slug, event_trigger, status
-            FROM notification_digest_items
-            WHERE person_idir = 'TEST001'
+            SELECT p.IDIR AS person_idir, ndi.recipient_email, ndi.template_slug, ndi.event_trigger, ndi.status
+            FROM notification_digest_items ndi
+            JOIN people p ON p.id = ndi.person_id
+            WHERE p.IDIR = 'TEST001'
         ")->fetchAll();
 
         $this->assertCount(1, $digestItems, 'Exactly one digest item should be staged');
@@ -374,25 +375,21 @@ class NotificationDigestTest extends TestCase
         $this->assertSame(0, $stats['sent']);
     }
 
-    public function testProcessDailyDigestsSkipsRowsWithNullPersonId(): void
+    public function testProcessDailyDigestsRejectsInsertWithoutPersonId(): void
     {
-        // Phase 3 of issue #78: the iteration must drive off person_id, not person_idir.
-        // A row with valid person_idir but NULL person_id should NOT be processed.
+        // Phase 4 of issue #78: person_id is now NOT NULL. The orphan case
+        // is impossible — the schema rejects an INSERT that omits person_id.
         $today = date('Y-m-d');
         $templateId = (int)$this->db->query("SELECT id FROM email_templates WHERE slug = 'course-change-comment'")->fetchColumn();
+
+        $this->expectException(\PDOException::class);
         $this->db->prepare("
             INSERT INTO notification_digest_items
-                (person_idir, person_id, recipient_email, template_id, template_slug, event_trigger,
+                (person_id, recipient_email, template_id, template_slug, event_trigger,
                  source_subject, source_body_text, source_body_html, context_json, digest_date, status)
-            VALUES ('TEST001', NULL, 'test1@example.com', ?, 'course-change-comment', 'course.change.comment',
+            VALUES (NULL, 'test1@example.com', ?, 'course-change-comment', 'course.change.comment',
                 'Orphan', 'Orphan', '<p>Orphan</p>', ?, ?, 'pending')
         ")->execute([$templateId, json_encode(['course_name' => 'X']), $today]);
-
-        $stats = processDailyDigests($this->db, $today);
-        $this->assertSame(0, $stats['sent'], 'Rows without person_id must not be processed');
-
-        $row = $this->db->query("SELECT status FROM notification_digest_items WHERE source_subject = 'Orphan'")->fetch();
-        $this->assertSame('pending', $row['status'], 'Orphan row stays pending so a future backfill can pick it up');
     }
 
     // ── helpers ─────────────────────────────────────────────────
@@ -402,16 +399,15 @@ class NotificationDigestTest extends TestCase
         $templateId = (int)$this->db->query("SELECT id FROM email_templates WHERE slug = " . $this->db->quote($slug))->fetchColumn();
         $personIdStmt = $this->db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
         $personIdStmt->execute([':idir' => $idir]);
-        $personId = $personIdStmt->fetchColumn();
-        $personId = $personId !== false ? (int)$personId : null;
+        $personId = (int)$personIdStmt->fetchColumn();
 
         $this->db->prepare("
             INSERT INTO notification_digest_items
-                (person_idir, person_id, recipient_email, template_id, template_slug, event_trigger,
+                (person_id, recipient_email, template_id, template_slug, event_trigger,
                  source_subject, source_body_text, source_body_html, context_json, digest_date, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
         ")->execute([
-            $idir, $personId, $email, $templateId ?: null, $slug, $event,
+            $personId, $email, $templateId ?: null, $slug, $event,
             $subject, strip_tags($subject), "<p>$subject</p>",
             json_encode(['course_name' => 'Leadership 101', 'course_url' => 'https://example.com/c']),
             $date,
