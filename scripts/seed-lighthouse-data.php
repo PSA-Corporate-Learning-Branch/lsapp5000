@@ -157,6 +157,10 @@ $insertPerson = $db->prepare("
 foreach ($people as $p) {
     $insertPerson->execute($p);
 }
+// people.id is INTEGER UNIQUE (not auto-increment); backfill from rowid
+// so the FK lookups below resolve. Phase 4 of issue #78 made person_id /
+// created_by_id NOT NULL across the schema.
+$db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
 echo "  Created " . count($people) . " people\n";
 
 // -------------------------------------------------------------------------
