@@ -3190,6 +3190,7 @@ INSERT INTO leave_types (code, name, color, counts_against_vacation, display_ord
 CREATE TABLE IF NOT EXISTS leave_entries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     person_idir TEXT NOT NULL,
+    person_id INTEGER REFERENCES people(id),
     leave_type_id INTEGER NOT NULL,
     start_date TEXT NOT NULL,
     end_date TEXT NOT NULL,
@@ -3201,6 +3202,7 @@ CREATE TABLE IF NOT EXISTS leave_entries (
     source TEXT NOT NULL DEFAULT 'manual'
         CHECK(source IN ('manual', 'import')),
     created_by TEXT NOT NULL,
+    created_by_id INTEGER REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (person_idir) REFERENCES people(IDIR),
@@ -3208,6 +3210,8 @@ CREATE TABLE IF NOT EXISTS leave_entries (
     FOREIGN KEY (created_by) REFERENCES people(IDIR)
 );
 CREATE INDEX IF NOT EXISTS idx_leave_entries_person ON leave_entries(person_idir);
+CREATE INDEX IF NOT EXISTS idx_leave_entries_person_id ON leave_entries(person_id);
+CREATE INDEX IF NOT EXISTS idx_leave_entries_created_by_id ON leave_entries(created_by_id);
 CREATE INDEX IF NOT EXISTS idx_leave_entries_dates ON leave_entries(start_date, end_date);
 CREATE INDEX IF NOT EXISTS idx_leave_entries_type ON leave_entries(leave_type_id);
 
@@ -3245,20 +3249,20 @@ END;
 CREATE TRIGGER audit_leave_entries_ins AFTER INSERT ON leave_entries BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('leave_entries.inserted', 'leave_entries', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'person_idir', NEW.person_idir, 'leave_type_id', NEW.leave_type_id,
+        json_object('id', NEW.id, 'person_idir', NEW.person_idir, 'person_id', NEW.person_id, 'leave_type_id', NEW.leave_type_id,
             'start_date', NEW.start_date, 'end_date', NEW.end_date,
             'start_portion', NEW.start_portion, 'end_portion', NEW.end_portion,
-            'source', NEW.source, 'created_by', NEW.created_by));
+            'source', NEW.source, 'created_by', NEW.created_by, 'created_by_id', NEW.created_by_id));
 END;
 CREATE TRIGGER audit_leave_entries_upd AFTER UPDATE ON leave_entries BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('leave_entries.updated', 'leave_entries', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'person_idir', OLD.person_idir, 'leave_type_id', OLD.leave_type_id,
+            json_object('id', OLD.id, 'person_idir', OLD.person_idir, 'person_id', OLD.person_id, 'leave_type_id', OLD.leave_type_id,
                 'start_date', OLD.start_date, 'end_date', OLD.end_date,
                 'start_portion', OLD.start_portion, 'end_portion', OLD.end_portion,
                 'notes', OLD.notes, 'source', OLD.source),
-            json_object('id', NEW.id, 'person_idir', NEW.person_idir, 'leave_type_id', NEW.leave_type_id,
+            json_object('id', NEW.id, 'person_idir', NEW.person_idir, 'person_id', NEW.person_id, 'leave_type_id', NEW.leave_type_id,
                 'start_date', NEW.start_date, 'end_date', NEW.end_date,
                 'start_portion', NEW.start_portion, 'end_portion', NEW.end_portion,
                 'notes', NEW.notes, 'source', NEW.source)));
@@ -3266,7 +3270,7 @@ END;
 CREATE TRIGGER audit_leave_entries_del AFTER DELETE ON leave_entries BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('leave_entries.deleted', 'leave_entries', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'person_idir', OLD.person_idir, 'leave_type_id', OLD.leave_type_id,
+        json_object('id', OLD.id, 'person_idir', OLD.person_idir, 'person_id', OLD.person_id, 'leave_type_id', OLD.leave_type_id,
             'start_date', OLD.start_date, 'end_date', OLD.end_date));
 END;
 

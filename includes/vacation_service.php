@@ -58,13 +58,23 @@ function createLeaveEntry(PDO $db, array $data, string $userId): array
         return ['message' => 'This overlaps with an existing leave entry (' . $overlap . ').', 'type' => 'danger'];
     }
 
+    $idLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+    $idLookup->execute([':idir' => $personIdir]);
+    $personPkValue = $idLookup->fetchColumn();
+    $personPkValue = $personPkValue !== false ? (int)$personPkValue : null;
+
+    $idLookup->execute([':idir' => $userId]);
+    $createdByPkValue = $idLookup->fetchColumn();
+    $createdByPkValue = $createdByPkValue !== false ? (int)$createdByPkValue : null;
+
     $stmt = $db->prepare(
-        "INSERT INTO leave_entries (person_idir, leave_type_id, start_date, end_date,"
-        . " start_portion, end_portion, notes, source, created_by)"
-        . " VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', ?)"
+        "INSERT INTO leave_entries (person_idir, person_id, leave_type_id, start_date, end_date,"
+        . " start_portion, end_portion, notes, source, created_by, created_by_id)"
+        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?)"
     );
     $stmt->execute([
         $personIdir,
+        $personPkValue,
         $leaveTypeId,
         $startDate,
         $endDate,
@@ -72,6 +82,7 @@ function createLeaveEntry(PDO $db, array $data, string $userId): array
         $endPortion,
         sanitizeText($data['notes'] ?? ''),
         $userId,
+        $createdByPkValue,
     ]);
 
     return [
