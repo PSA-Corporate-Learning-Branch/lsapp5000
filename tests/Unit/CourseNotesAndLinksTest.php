@@ -24,20 +24,20 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testInsertAndRetrieveNote(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'Test note content', 'testuser')");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Test note content', 1)");
 
         $stmt = $this->db->prepare("SELECT * FROM courses_notes WHERE CourseID = ?");
         $stmt->execute(['COURSE001']);
         $note = $stmt->fetch();
 
         $this->assertEquals('Test note content', $note['Note']);
-        $this->assertEquals('testuser', $note['created_by']);
+        $this->assertEquals(1, (int)$note['created_by_id']);
         $this->assertNotEmpty($note['created_at']);
     }
 
     public function testUpdateNote(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'Original', 'testuser')");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Original', 1)");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("UPDATE courses_notes SET Note = ?, updated_at = datetime('now') WHERE id = ?")->execute(['Updated', $id]);
@@ -52,7 +52,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testDeleteNote(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'To delete', 'testuser')");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'To delete', 1)");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("DELETE FROM courses_notes WHERE id = ?")->execute([$id]);
@@ -64,7 +64,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testNoteAuditTriggerOnInsert(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'Audited note', 'testuser')");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Audited note', 1)");
 
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_notes' AND action = 'insert' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
@@ -75,7 +75,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testNoteAuditTriggerOnDelete(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'Will delete', 'testuser')");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Will delete', 1)");
         $id = $this->db->lastInsertId();
         $this->db->prepare("DELETE FROM courses_notes WHERE id = ?")->execute([$id]);
 
@@ -87,9 +87,9 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testMultipleNotesPerCourse(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'Note 1', 'user1')");
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'Note 2', 'user2')");
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE002', 'Note 3', 'user1')");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Note 1', 1)");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Note 2', 2)");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE002', 'Note 3', 1)");
 
         $stmt = $this->db->prepare("SELECT COUNT(*) FROM courses_notes WHERE CourseID = ?");
         $stmt->execute(['COURSE001']);

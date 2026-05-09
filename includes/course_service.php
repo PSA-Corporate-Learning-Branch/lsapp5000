@@ -17,8 +17,14 @@ function addCourseNote(PDO $db, int|string $courseId, string $text, string $user
     if (!$text) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("INSERT INTO courses_notes (CourseID, Note, created_by, created_by_id) VALUES (?, ?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE))");
-    $stmt->execute([$courseId, $text, $userId, $userId]);
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+    $personIdStmt->execute([$userId]);
+    $personId = $personIdStmt->fetchColumn();
+    if ($personId === false) {
+        return ['message' => 'Author not found.', 'type' => 'danger'];
+    }
+    $stmt = $db->prepare("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES (?, ?, ?)");
+    $stmt->execute([$courseId, $text, (int)$personId]);
     return ['message' => 'Note added.', 'type' => 'success'];
 }
 
