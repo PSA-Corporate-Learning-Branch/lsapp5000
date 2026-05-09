@@ -12,6 +12,11 @@ class PartnerContactsPersonIdTest extends TestCase
         parent::setUp();
         $this->loadFixture('basic_data.sql');
         $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (50, 'Pilot Partner', 'pilot', 'active')");
+
+        // hubCanManagePartner / hubGetUserPartners use the global $db.
+        $GLOBALS['db'] = $this->db;
+        global $db;
+        $db = $this->db;
     }
 
     public function testSchemaHasPersonId(): void
@@ -75,6 +80,36 @@ class PartnerContactsPersonIdTest extends TestCase
         $ctx = json_decode($row['context_json'], true);
         $this->assertSame('TEST002', $ctx['idir']);
         $this->assertSame(2, $ctx['person_id']);
+    }
+
+    public function testHubAuthLookupsUsePersonId(): void
+    {
+        // Phase 3: learninghub/includes/auth.php uses partner_contacts to decide
+        // whether a logged-in BCPS user can manage a partner. The lookup must
+        // key on person_id, not the legacy idir string.
+        if (session_status() === PHP_SESSION_NONE) {
+            @session_start();
+        }
+        require_once __DIR__ . '/../../learninghub/includes/auth.php';
+
+        // Contact 1: idir matches but person_id is NULL (orphan row).
+        $this->db->exec("
+            INSERT INTO partner_contacts (partner_id, name, email, idir, person_id, added_at)
+            VALUES (50, 'Orphan Contact', 'o@example.com', 'TEST001', NULL,
+                datetime('now', 'localtime'))
+        ");
+
+        $_SERVER['REMOTE_USER'] = 'IDIR\\TEST001';
+
+        $this->assertFalse(hubCanManagePartner(50),
+            'Orphan partner_contacts row (NULL person_id) must not authorize the user');
+        $this->assertEmpty(hubGetUserPartners(),
+            'Orphan partner_contacts row must not surface in user-partners list');
+
+        // Now backfill person_id and verify the same user IS authorized.
+        $this->db->exec("UPDATE partner_contacts SET person_id = 1 WHERE name = 'Orphan Contact'");
+        $this->assertTrue(hubCanManagePartner(50));
+        $this->assertCount(1, hubGetUserPartners());
     }
 
     public function testJoinViaPersonIdResolves(): void

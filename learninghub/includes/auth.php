@@ -112,7 +112,8 @@ function hubGetUserPartners(): array
         SELECT p.*
         FROM partners p
         INNER JOIN partner_contacts pc ON p.id = pc.partner_id
-        WHERE LOWER(pc.idir) = LOWER(:idir)
+        INNER JOIN people pe ON pe.id = pc.person_id
+        WHERE pe.IDIR = :idir COLLATE NOCASE
         ORDER BY p.name
     ");
     $stmt->execute([':idir' => $idir]);
@@ -138,8 +139,9 @@ function hubCanManagePartner(int $partnerId): bool
     }
 
     $stmt = $db->prepare("
-        SELECT COUNT(*) FROM partner_contacts
-        WHERE partner_id = :partner_id AND LOWER(idir) = LOWER(:idir)
+        SELECT COUNT(*) FROM partner_contacts pc
+        INNER JOIN people pe ON pe.id = pc.person_id
+        WHERE pc.partner_id = :partner_id AND pe.IDIR = :idir COLLATE NOCASE
     ");
     $stmt->execute([':partner_id' => $partnerId, ':idir' => $idir]);
     return (int)$stmt->fetchColumn() > 0;
