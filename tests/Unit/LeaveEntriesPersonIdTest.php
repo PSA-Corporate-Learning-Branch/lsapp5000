@@ -77,6 +77,28 @@ class LeaveEntriesPersonIdTest extends TestCase
         $this->assertSame(2, $ctx['created_by_id']);
     }
 
+    public function testReadsSkipRowsWithNullPersonId(): void
+    {
+        // Phase 3: getTeamLeaveEntries and getMyLeaveEntries must drive off
+        // person_id, not person_idir. A row with NULL person_id but valid
+        // person_idir must not appear in either reader's results.
+        $this->db->exec("
+            INSERT INTO leave_entries (person_idir, person_id, leave_type_id, start_date, end_date,
+                start_portion, end_portion, source, created_by, created_by_id)
+            VALUES ('TEST001', NULL, 1, '2027-09-01', '2027-09-03', 'full', 'full', 'manual', 'TEST001', 1)
+        ");
+
+        // Confirm the row really is in the table — the readers must be the ones filtering it out.
+        $rawCount = (int)$this->db->query("SELECT COUNT(*) FROM leave_entries WHERE start_date = '2027-09-01'")->fetchColumn();
+        $this->assertSame(1, $rawCount);
+
+        $teamStarts = array_column(getTeamLeaveEntries($this->db, '2027-09-01', '2027-09-30'), 'start_date');
+        $this->assertNotContains('2027-09-01', $teamStarts, 'Orphan row leaked into team calendar');
+
+        $myStarts = array_column(getMyLeaveEntries($this->db, 'TEST001', 2027), 'start_date');
+        $this->assertNotContains('2027-09-01', $myStarts, 'Orphan row leaked into my entries');
+    }
+
     public function testJoinViaPersonIdAndCreatedByIdResolves(): void
     {
         $result = createLeaveEntry($this->db, [

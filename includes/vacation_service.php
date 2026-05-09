@@ -175,8 +175,10 @@ function deleteLeaveEntry(PDO $db, int $id, string $userId): array
 function getLeaveEntry(PDO $db, int $id): ?array
 {
     $stmt = $db->prepare(
-        "SELECT le.*, lt.code AS leave_code, lt.name AS leave_name, lt.color AS leave_color"
+        "SELECT le.*, p.IDIR AS person_idir,"
+        . " lt.code AS leave_code, lt.name AS leave_name, lt.color AS leave_color"
         . " FROM leave_entries le"
+        . " JOIN people p ON p.id = le.person_id"
         . " JOIN leave_types lt ON lt.id = le.leave_type_id"
         . " WHERE le.id = ?"
     );
@@ -186,10 +188,12 @@ function getLeaveEntry(PDO $db, int $id): ?array
 
 function getMyLeaveEntries(PDO $db, string $idir, ?int $year = null): array
 {
-    $sql = "SELECT le.*, lt.code AS leave_code, lt.name AS leave_name, lt.color AS leave_color"
+    $sql = "SELECT le.*, p.IDIR AS person_idir,"
+        . " lt.code AS leave_code, lt.name AS leave_name, lt.color AS leave_color"
         . " FROM leave_entries le"
+        . " JOIN people p ON p.id = le.person_id"
         . " JOIN leave_types lt ON lt.id = le.leave_type_id"
-        . " WHERE le.person_idir = ?";
+        . " WHERE p.IDIR = ? COLLATE NOCASE";
     $params = [$idir];
 
     if ($year !== null) {
@@ -210,11 +214,12 @@ function getMyLeaveEntries(PDO $db, string $idir, ?int $year = null): array
 
 function getTeamLeaveEntries(PDO $db, string $startDate, string $endDate, ?string $teamId = null): array
 {
-    $sql = "SELECT le.*, lt.code AS leave_code, lt.name AS leave_name, lt.color AS leave_color,"
+    $sql = "SELECT le.*, p.IDIR AS person_idir,"
+        . " lt.code AS leave_code, lt.name AS leave_name, lt.color AS leave_color,"
         . " p.Name AS person_name, p.Role AS person_team, p.preferred_name"
         . " FROM leave_entries le"
         . " JOIN leave_types lt ON lt.id = le.leave_type_id"
-        . " JOIN people p ON p.IDIR = le.person_idir"
+        . " JOIN people p ON p.id = le.person_id"
         . " JOIN teams t ON t.id = p.Role AND t.is_branch = 1"
         . " WHERE le.start_date <= ? AND le.end_date >= ?"
         . " AND p.Status = 'Active'";
@@ -400,8 +405,9 @@ function checkLeaveOverlap(PDO $db, string $idir, string $startDate, string $end
 {
     $sql = "SELECT le.start_date, le.end_date, lt.name AS leave_name"
         . " FROM leave_entries le"
+        . " JOIN people p ON p.id = le.person_id"
         . " JOIN leave_types lt ON lt.id = le.leave_type_id"
-        . " WHERE le.person_idir = ? AND le.start_date <= ? AND le.end_date >= ?";
+        . " WHERE p.IDIR = ? COLLATE NOCASE AND le.start_date <= ? AND le.end_date >= ?";
     $params = [$idir, $endDate, $startDate];
 
     if ($excludeId !== null) {
