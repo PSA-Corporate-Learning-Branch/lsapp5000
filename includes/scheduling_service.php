@@ -870,13 +870,18 @@ function assignFacilitator(
         $techHours = null;
     }
 
+    $personPk = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+    $personPk->execute([':idir' => $idir]);
+    $personPkValue = $personPk->fetchColumn();
+    $personPkValue = $personPkValue !== false ? (int)$personPkValue : null;
+
     try {
         $stmt = $db->prepare(
             "INSERT INTO scheduling_assignments"
-            . " (scheduling_class_id, IDIR, role, tech_type, tech_hours, assigned_by)"
-            . " VALUES (?, ?, ?, ?, ?, ?)"
+            . " (scheduling_class_id, IDIR, person_id, role, tech_type, tech_hours, assigned_by)"
+            . " VALUES (?, ?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$classId, $idir, $role, $techType, $techHours, $assignedBy]);
+        $stmt->execute([$classId, $idir, $personPkValue, $role, $techType, $techHours, $assignedBy]);
         return ['message' => 'Facilitator assigned.', 'type' => 'success'];
     } catch (\PDOException $e) {
         if (str_contains($e->getMessage(), 'UNIQUE constraint')) {
