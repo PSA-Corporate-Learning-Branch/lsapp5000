@@ -354,8 +354,8 @@ try {
             $stmt = $db->prepare("INSERT INTO partners (id, name, slug, description, link, employee_facing_contact, status)
                                  VALUES (:id, :name, :slug, :description, :link, :employee_facing_contact, :status)");
 
-            $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, email, name, title, role, added_at) 
-                                        VALUES (:partner_id, :idir, :email, :name, :title, :role, :added_at)");
+            $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, person_id, email, name, title, role, added_at)
+                                        VALUES (:partner_id, :idir, (SELECT id FROM people WHERE IDIR = :idir_lookup COLLATE NOCASE), :email, :name, :title, :role, :added_at)");
 
             // Clear contacts table too
             $db->exec("DELETE FROM partner_contacts");
@@ -377,9 +377,11 @@ try {
                 // Insert current contacts
                 if (isset($partner['contacts']) && is_array($partner['contacts'])) {
                     foreach ($partner['contacts'] as $contact) {
+                        $contactIdirClean = cleanString($contact['idir'] ?? null);
                         $contactStmt->execute([
                             ':partner_id' => $partner['id'],
-                            ':idir' => cleanString($contact['idir'] ?? null),
+                            ':idir' => $contactIdirClean,
+                            ':idir_lookup' => $contactIdirClean,
                             ':email' => cleanString($contact['email'] ?? null),
                             ':name' => cleanString($contact['name'] ?? null),
                             ':title' => cleanString($contact['title'] ?? null),

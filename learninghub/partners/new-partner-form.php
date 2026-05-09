@@ -60,14 +60,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Add the primary contact
             $stmt = $db->prepare("
-                INSERT INTO partner_contacts (partner_id, name, email, idir, title, added_at)
-                VALUES (:partner_id, :name, :email, :idir, :title, :added_at)
+                INSERT INTO partner_contacts (partner_id, name, email, idir, person_id, title, added_at)
+                VALUES (:partner_id, :name, :email, :idir, (SELECT id FROM people WHERE IDIR = :idir_lookup COLLATE NOCASE), :title, :added_at)
             ");
             $stmt->execute([
                 ':partner_id' => $newPartnerId,
                 ':name' => $contactName,
                 ':email' => $contactEmail,
                 ':idir' => $contactIdir,
+                ':idir_lookup' => $contactIdir,
                 ':title' => $contactTitle,
                 ':added_at' => date('Y-m-d H:i:s'),
             ]);
