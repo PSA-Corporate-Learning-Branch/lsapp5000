@@ -593,7 +593,7 @@ function listCourseSchedulingNotes(PDO $db, string $courseId): array
         SELECT n.*, p.Name AS author_name, p.preferred_name AS author_preferred_name,
                p.last_name AS author_last_name, p.profile_image AS author_profile_image
         FROM course_scheduling_notes n
-        LEFT JOIN people p ON p.IDIR = n.created_by
+        LEFT JOIN people p ON p.id = n.created_by_id
         WHERE n.CourseID = ?
         ORDER BY n.created_at DESC, n.id DESC
     ");
@@ -626,7 +626,11 @@ function editCourseSchedulingNote(PDO $db, int $noteId, string $text, string $us
     if (!$noteId || !$text) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("SELECT created_by FROM course_scheduling_notes WHERE id = ?");
+    $stmt = $db->prepare("
+        SELECT p.IDIR FROM course_scheduling_notes n
+        LEFT JOIN people p ON p.id = n.created_by_id
+        WHERE n.id = ?
+    ");
     $stmt->execute([$noteId]);
     $owner = $stmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
@@ -647,7 +651,11 @@ function deleteCourseSchedulingNote(PDO $db, int $noteId, string $userId): array
     if (!$noteId) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("SELECT created_by FROM course_scheduling_notes WHERE id = ?");
+    $stmt = $db->prepare("
+        SELECT p.IDIR FROM course_scheduling_notes n
+        LEFT JOIN people p ON p.id = n.created_by_id
+        WHERE n.id = ?
+    ");
     $stmt->execute([$noteId]);
     $owner = $stmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {

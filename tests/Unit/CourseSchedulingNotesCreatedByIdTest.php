@@ -66,4 +66,42 @@ class CourseSchedulingNotesCreatedByIdTest extends TestCase
 
         $this->assertSame('TEST002', $row['IDIR']);
     }
+
+    public function testEditOwnershipUsesCreatedById(): void
+    {
+        // Phase 3: ownership check must read via created_by_id, not created_by.
+        $this->db->exec("
+            INSERT INTO course_scheduling_notes (CourseID, Note, created_by, created_by_id)
+            VALUES ('COURSE001', 'Mismatched', 'TEST001', 2)
+        ");
+        $noteId = (int)$this->db->lastInsertId();
+
+        // TEST001 (legacy IDIR string) is NOT the owner per the FK
+        $result = editCourseSchedulingNote($this->db, $noteId, 'Hacked', 'TEST001');
+        $this->assertSame('', $result['type']);
+
+        // TEST002 (FK owner) IS allowed
+        $result = editCourseSchedulingNote($this->db, $noteId, 'OK', 'TEST002');
+        $this->assertSame('success', $result['type']);
+    }
+
+    public function testListJoinUsesCreatedById(): void
+    {
+        // Phase 3: listCourseSchedulingNotes JOIN must use created_by_id.
+        $this->db->exec("
+            INSERT INTO course_scheduling_notes (CourseID, Note, created_by, created_by_id)
+            VALUES ('COURSE001', 'Author probe', 'TEST001', 2)
+        ");
+
+        $notes = listCourseSchedulingNotes($this->db, 'COURSE001');
+        $found = null;
+        foreach ($notes as $n) {
+            if ($n['Note'] === 'Author probe') {
+                $found = $n;
+                break;
+            }
+        }
+        $this->assertNotNull($found);
+        $this->assertSame('Test User 2', $found['author_name'], 'Author should resolve via created_by_id (TEST002), not created_by string (TEST001)');
+    }
 }
