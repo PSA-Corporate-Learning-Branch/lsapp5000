@@ -17,14 +17,21 @@ class ApiTokensPersonIdTest extends TestCase
         ");
     }
 
-    public function testApiTokensHasPersonIdColumn(): void
+    public function testApiTokensSchemaAfterPhase4(): void
     {
+        // Phase 4 of issue #78: idir column dropped, person_id is NOT NULL.
         $columns = $this->db->query("PRAGMA table_info(api_tokens)")->fetchAll(PDO::FETCH_ASSOC);
-        $names = array_column($columns, 'name');
-        $this->assertContains('person_id', $names, 'api_tokens must have a person_id column');
+        $byName = [];
+        foreach ($columns as $c) {
+            $byName[$c['name']] = $c;
+        }
+
+        $this->assertArrayNotHasKey('idir', $byName, 'api_tokens.idir must be dropped in Phase 4');
+        $this->assertArrayHasKey('person_id', $byName);
+        $this->assertSame(1, (int)$byName['person_id']['notnull'], 'person_id must be NOT NULL after Phase 4');
     }
 
-    public function testCreateTokenWritesBothIdirAndPersonId(): void
+    public function testCreateTokenWritesPersonIdOnly(): void
     {
         $response = $this->requestPage(
             'api/tokens.php',
@@ -45,8 +52,7 @@ class ApiTokensPersonIdTest extends TestCase
         $body = json_decode($response['body'], true);
         $this->assertNotEmpty($body['data']['id'] ?? null);
 
-        $row = $this->db->query("SELECT idir, person_id FROM api_tokens WHERE id = " . (int)$body['data']['id'])->fetch();
-        $this->assertSame('TESTSUPER', $row['idir']);
+        $row = $this->db->query("SELECT person_id FROM api_tokens WHERE id = " . (int)$body['data']['id'])->fetch();
         $this->assertSame(10, (int)$row['person_id']);
     }
 
@@ -77,13 +83,14 @@ class ApiTokensPersonIdTest extends TestCase
         $ctx = json_decode($row['context_json'], true);
         $this->assertArrayHasKey('person_id', $ctx);
         $this->assertSame(10, $ctx['person_id']);
-        $this->assertSame('TESTSUPER', $ctx['idir']);
+        $this->assertArrayNotHasKey('idir', $ctx, 'audit context must not record legacy idir after Phase 4');
     }
 
-    public function testPersonIdJoinResolvesToCorrectPerson(): void
+    public function testIdirRenameDoesNotBreakTokenJoin(): void
     {
-        // Confirms the FK to people(id) is wired correctly. Joining via person_id
-        // returns the same person as joining via the legacy idir column.
+        // The whole point of issue #78: a person renaming their IDIR
+        // must not break references. Create a token, rename the IDIR,
+        // confirm the join still resolves.
         $response = $this->requestPage(
             'api/tokens.php',
             [],
@@ -96,20 +103,20 @@ class ApiTokensPersonIdTest extends TestCase
             ['csrf_token' => 'tok-csrf'],
             [],
             'POST',
-            json_encode(['name' => 'Join Probe'])
+            json_encode(['name' => 'Rename Probe'])
         );
         $this->assertSame(201, $response['status']);
-        $body = json_decode($response['body'], true);
+        $tokenId = (int)json_decode($response['body'], true)['data']['id'];
+
+        $this->db->exec("UPDATE people SET IDIR = 'TESTSUPER2' WHERE id = 10");
 
         $row = $this->db->query("
-            SELECT p_idir.IDIR AS via_idir, p_id.IDIR AS via_id
+            SELECT p.IDIR AS resolved_idir
             FROM api_tokens t
-            JOIN people p_idir ON p_idir.IDIR = t.idir
-            JOIN people p_id   ON p_id.id    = t.person_id
-            WHERE t.id = " . (int)$body['data']['id']
-        )->fetch();
+            JOIN people p ON p.id = t.person_id
+            WHERE t.id = $tokenId
+        ")->fetch();
 
-        $this->assertSame('TESTSUPER', $row['via_idir']);
-        $this->assertSame('TESTSUPER', $row['via_id']);
+        $this->assertSame('TESTSUPER2', $row['resolved_idir']);
     }
 }

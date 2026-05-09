@@ -51,10 +51,11 @@ class ApiWriteEndpointsTest extends TestCase
         $body = json_decode($response['body'], true);
 
         $tokenRow = $this->db->query("
-            SELECT idir, name, expires_at, rate_limit, token_hash
-            FROM api_tokens
-            WHERE idir = 'TEST001'
-            ORDER BY id DESC
+            SELECT p.IDIR AS idir, t.name, t.expires_at, t.rate_limit, t.token_hash
+            FROM api_tokens t
+            JOIN people p ON p.id = t.person_id
+            WHERE p.IDIR = 'TEST001'
+            ORDER BY t.id DESC
             LIMIT 1
         ")->fetch();
 
@@ -70,11 +71,12 @@ class ApiWriteEndpointsTest extends TestCase
 
     public function testSessionUserCannotDeleteAnotherUsersToken(): void
     {
+        $personId = (int)$this->db->query("SELECT id FROM people WHERE IDIR = 'TEST002'")->fetchColumn();
         $stmt = $this->db->prepare("
-            INSERT INTO api_tokens (token_hash, idir, name, rate_limit)
+            INSERT INTO api_tokens (token_hash, person_id, name, rate_limit)
             VALUES (?, ?, ?, ?)
         ");
-        $stmt->execute([hash('sha256', 'other-token'), 'TEST002', 'Admin Token', 60]);
+        $stmt->execute([hash('sha256', 'other-token'), $personId, 'Admin Token', 60]);
         $tokenId = (int)$this->db->lastInsertId();
 
         $response = $this->requestPage(

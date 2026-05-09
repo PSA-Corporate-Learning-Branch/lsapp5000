@@ -36,16 +36,14 @@ class ApiTokenAuthTest extends TestCase
     {
         $personIdStmt = $this->db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
         $personIdStmt->execute([':idir' => $idir]);
-        $personId = $personIdStmt->fetchColumn();
-        $personId = $personId !== false ? (int)$personId : null;
+        $personId = (int)$personIdStmt->fetchColumn();
 
         $stmt = $this->db->prepare("
-            INSERT INTO api_tokens (token_hash, idir, person_id, name, expires_at, rate_limit)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO api_tokens (token_hash, person_id, name, expires_at, rate_limit)
+            VALUES (?, ?, ?, ?, ?)
         ");
         $stmt->execute([
             hash('sha256', $token),
-            $idir,
             $personId,
             'Test Token',
             $expiresAt,
@@ -120,16 +118,20 @@ class ApiTokenAuthTest extends TestCase
         $this->assertSame('Superadmin access required', $body['error']['message'] ?? null);
     }
 
-    public function testBearerTokenAuthFailsWhenPersonIdIsNull(): void
+    public function testBearerTokenAuthFailsWhenPersonIsInactive(): void
     {
-        // Phase 3 of issue #78: the bootstrap auth join must resolve via person_id,
-        // not idir. A token with a valid idir but a NULL person_id must not authenticate.
-        $token = 'orphan-token-123';
+        // Phase 4 (issue #78): person_id is now NOT NULL, so the orphan case
+        // is impossible. Equivalent guarantee: a token whose person row is
+        // not Active must not authenticate.
+        $token = 'inactive-token-123';
+        $personId = (int)$this->db->query("SELECT id FROM people WHERE IDIR = 'TEST001'")->fetchColumn();
+        $this->db->prepare("UPDATE people SET Status = 'Inactive' WHERE id = ?")->execute([$personId]);
+
         $stmt = $this->db->prepare("
-            INSERT INTO api_tokens (token_hash, idir, person_id, name, rate_limit)
-            VALUES (?, ?, NULL, ?, ?)
+            INSERT INTO api_tokens (token_hash, person_id, name, rate_limit)
+            VALUES (?, ?, ?, ?)
         ");
-        $stmt->execute([hash('sha256', $token), 'TEST001', 'Orphan Token', 60]);
+        $stmt->execute([hash('sha256', $token), $personId, 'Inactive Token', 60]);
 
         $response = $this->requestPage(
             'api/people.php',

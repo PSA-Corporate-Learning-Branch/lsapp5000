@@ -38,21 +38,21 @@ function listTokens(): void
     global $db, $apiAuthUser;
 
     $isSuper = isSuperUser();
-    $where = $isSuper ? '' : 'WHERE t.idir = :idir';
+    $where = $isSuper ? '' : 'WHERE p.IDIR = :idir COLLATE NOCASE';
     $params = $isSuper ? [] : [':idir' => $apiAuthUser];
 
     $pagination = apiPagination();
 
-    $countSql = "SELECT COUNT(*) FROM api_tokens t $where";
+    $countSql = "SELECT COUNT(*) FROM api_tokens t JOIN people p ON p.id = t.person_id $where";
     $countStmt = $db->prepare($countSql);
     $countStmt->execute($params);
     $total = (int) $countStmt->fetchColumn();
 
     $sql = "
-        SELECT t.id, t.idir, t.name, t.created_at, t.last_used_at, t.expires_at, t.rate_limit,
+        SELECT t.id, p.IDIR AS idir, t.name, t.created_at, t.last_used_at, t.expires_at, t.rate_limit,
                p.Name AS person_name
         FROM api_tokens t
-        LEFT JOIN people p ON p.id = t.person_id
+        JOIN people p ON p.id = t.person_id
         $where
         ORDER BY t.created_at DESC
         LIMIT :limit OFFSET :offset
@@ -88,16 +88,17 @@ function createToken(): void
     $personId = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
     $personId->execute([':idir' => $apiAuthUser]);
     $personIdValue = $personId->fetchColumn();
-    $personIdValue = $personIdValue !== false ? (int)$personIdValue : null;
+    if ($personIdValue === false) {
+        apiError('Authenticated user has no people record', 422);
+    }
 
     $stmt = $db->prepare("
-        INSERT INTO api_tokens (token_hash, idir, person_id, name, expires_at, rate_limit)
-        VALUES (:hash, :idir, :person_id, :name, :expires_at, :rate_limit)
+        INSERT INTO api_tokens (token_hash, person_id, name, expires_at, rate_limit)
+        VALUES (:hash, :person_id, :name, :expires_at, :rate_limit)
     ");
     $stmt->execute([
         ':hash' => $hash,
-        ':idir' => $apiAuthUser,
-        ':person_id' => $personIdValue,
+        ':person_id' => (int)$personIdValue,
         ':name' => $name,
         ':expires_at' => $expiresAt ?: null,
         ':rate_limit' => $rateLimit,
@@ -124,13 +125,17 @@ function deleteToken(?string $id): void
     $isSuper = isSuperUser();
 
     // Non-superadmins can only revoke their own tokens
-    $where = $isSuper ? 'id = :id' : 'id = :id AND idir = :idir';
     $params = [':id' => $id];
-    if (!$isSuper) {
+    if ($isSuper) {
+        $sql = "DELETE FROM api_tokens WHERE id = :id";
+    } else {
+        $sql = "DELETE FROM api_tokens
+                WHERE id = :id
+                  AND person_id = (SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE)";
         $params[':idir'] = $apiAuthUser;
     }
 
-    $stmt = $db->prepare("DELETE FROM api_tokens WHERE $where");
+    $stmt = $db->prepare($sql);
     $stmt->execute($params);
 
     if ($stmt->rowCount() === 0) {
