@@ -31,7 +31,11 @@ function editCourseNote(PDO $db, int $noteId, string $text, string $userId): arr
     if (!$noteId || !$text) {
         return ['message' => '', 'type' => ''];
     }
-    $ownerStmt = $db->prepare("SELECT created_by FROM courses_notes WHERE id = ?");
+    $ownerStmt = $db->prepare("
+        SELECT p.IDIR FROM courses_notes cn
+        LEFT JOIN people p ON p.id = cn.created_by_id
+        WHERE cn.id = ?
+    ");
     $ownerStmt->execute([$noteId]);
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
@@ -52,7 +56,11 @@ function deleteCourseNote(PDO $db, int $noteId, string $userId): array
     if (!$noteId) {
         return ['message' => '', 'type' => ''];
     }
-    $ownerStmt = $db->prepare("SELECT created_by FROM courses_notes WHERE id = ?");
+    $ownerStmt = $db->prepare("
+        SELECT p.IDIR FROM courses_notes cn
+        LEFT JOIN people p ON p.id = cn.created_by_id
+        WHERE cn.id = ?
+    ");
     $ownerStmt->execute([$noteId]);
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {

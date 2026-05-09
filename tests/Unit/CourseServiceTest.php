@@ -36,7 +36,7 @@ class CourseServiceTest extends TestCase
 
     public function testEditCourseNoteByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'Original', 'TEST001')");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by, created_by_id) VALUES ('COURSE001', 'Original', 'TEST001', 1)");
         $noteId = (int)$this->db->lastInsertId();
 
         $result = editCourseNote($this->db, $noteId, 'Updated text', 'TEST001');
@@ -49,7 +49,7 @@ class CourseServiceTest extends TestCase
 
     public function testEditCourseNoteByNonOwnerReturnsEmpty(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'Original', 'TEST002')");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by, created_by_id) VALUES ('COURSE001', 'Original', 'TEST002', 2)");
         $noteId = (int)$this->db->lastInsertId();
 
         // TEST001 is not admin (role_level 0) and not the owner
@@ -63,7 +63,7 @@ class CourseServiceTest extends TestCase
 
     public function testDeleteCourseNoteByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by) VALUES ('COURSE001', 'To delete', 'TEST001')");
+        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by, created_by_id) VALUES ('COURSE001', 'To delete', 'TEST001', 1)");
         $noteId = (int)$this->db->lastInsertId();
 
         $result = deleteCourseNote($this->db, $noteId, 'TEST001');

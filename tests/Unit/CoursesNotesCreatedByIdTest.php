@@ -66,4 +66,28 @@ class CoursesNotesCreatedByIdTest extends TestCase
 
         $this->assertSame('TEST002', $row['IDIR']);
     }
+
+    public function testEditOwnershipCheckUsesCreatedById(): void
+    {
+        // Phase 3: editCourseNote ownership check must read via created_by_id, not created_by.
+        // Insert a note with created_by_id = TEST002's id but created_by = TEST001 (mismatched).
+        // The owner-by-IDIR comparison should resolve TEST002 (via the FK), so TEST001 is denied.
+        $this->db->exec("
+            INSERT INTO courses_notes (CourseID, Note, created_by, created_by_id)
+            VALUES ('COURSE001', 'Mismatched note', 'TEST001', 2)
+        ");
+        $noteId = (int)$this->db->lastInsertId();
+
+        // TEST001 (the legacy IDIR string owner) must NOT be allowed to edit
+        $result = editCourseNote($this->db, $noteId, 'Edit attempt by TEST001', 'TEST001');
+        $this->assertSame('', $result['type']);
+        $note = $this->db->query("SELECT Note FROM courses_notes WHERE id = $noteId")->fetchColumn();
+        $this->assertSame('Mismatched note', $note, 'TEST001 should not be able to edit; canonical owner via created_by_id is TEST002');
+
+        // TEST002 (the canonical owner via created_by_id) IS allowed
+        $result = editCourseNote($this->db, $noteId, 'Edit by TEST002', 'TEST002');
+        $this->assertSame('success', $result['type']);
+        $note = $this->db->query("SELECT Note FROM courses_notes WHERE id = $noteId")->fetchColumn();
+        $this->assertSame('Edit by TEST002', $note);
+    }
 }

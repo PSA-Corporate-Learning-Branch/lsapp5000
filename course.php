@@ -304,7 +304,7 @@ $courseLinks = $linksStmt->fetchAll();
 $notesStmt = $db->prepare("
     SELECT cn.*, p.Name AS author_name, p.preferred_name, p.last_name
     FROM courses_notes cn
-    LEFT JOIN people p ON cn.created_by = p.IDIR
+    LEFT JOIN people p ON p.id = cn.created_by_id
     WHERE cn.CourseID = ?
     ORDER BY cn.created_at DESC
 ");
