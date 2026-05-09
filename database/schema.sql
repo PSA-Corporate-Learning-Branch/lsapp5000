@@ -417,11 +417,9 @@ CREATE TABLE functions (
 -- Functions-People junction table
 CREATE TABLE functions_people (
     function_id INTEGER NOT NULL,
-    person_idir TEXT NOT NULL,
-    person_id INTEGER REFERENCES people(id),
-    PRIMARY KEY (function_id, person_idir),
-    FOREIGN KEY (function_id) REFERENCES functions(id) ON DELETE CASCADE,
-    FOREIGN KEY (person_idir) REFERENCES people(IDIR)
+    person_id INTEGER NOT NULL REFERENCES people(id),
+    PRIMARY KEY (function_id, person_id),
+    FOREIGN KEY (function_id) REFERENCES functions(id) ON DELETE CASCADE
 );
 CREATE INDEX idx_functions_people_person_id ON functions_people(person_id);
 
@@ -484,7 +482,6 @@ CREATE INDEX idx_people_role ON people(Role);
 CREATE INDEX idx_courses_devpartners_course ON courses_development_partners(course_id);
 CREATE INDEX idx_courses_devpartners_partner ON courses_development_partners(development_partner_id);
 CREATE INDEX idx_functions_people_function ON functions_people(function_id);
-CREATE INDEX idx_functions_people_person ON functions_people(person_idir);
 CREATE INDEX idx_courses_topic_id ON courses(topic_id);
 CREATE INDEX idx_courses_audience_id ON courses(audience_id);
 CREATE INDEX idx_courses_delivery_method_id ON courses(delivery_method_id);
@@ -2080,14 +2077,14 @@ END;
 CREATE TRIGGER audit_functions_people_ins AFTER INSERT ON functions_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('functions_people.inserted', 'functions_people',
-        CAST(NEW.function_id AS TEXT) || ':' || NEW.person_idir, 'insert', audit_actor(), audit_ip(),
-        json_object('function_id', NEW.function_id, 'person_idir', NEW.person_idir, 'person_id', NEW.person_id));
+        CAST(NEW.function_id AS TEXT) || ':' || CAST(NEW.person_id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('function_id', NEW.function_id, 'person_id', NEW.person_id));
 END;
 CREATE TRIGGER audit_functions_people_del AFTER DELETE ON functions_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('functions_people.deleted', 'functions_people',
-        CAST(OLD.function_id AS TEXT) || ':' || OLD.person_idir, 'delete', audit_actor(), audit_ip(),
-        json_object('function_id', OLD.function_id, 'person_idir', OLD.person_idir, 'person_id', OLD.person_id));
+        CAST(OLD.function_id AS TEXT) || ':' || CAST(OLD.person_id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('function_id', OLD.function_id, 'person_id', OLD.person_id));
 END;
 
 -- functions_teams

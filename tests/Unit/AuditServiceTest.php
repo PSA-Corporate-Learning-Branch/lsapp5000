@@ -114,11 +114,12 @@ class AuditServiceTest extends TestCase
         $this->db->exec("INSERT INTO functions (id, category, name) VALUES (999, 'Test', 'TestFunc')");
         $this->db->exec("DELETE FROM audit_log");
 
-        $this->db->exec("INSERT INTO functions_people (function_id, person_idir, person_id) VALUES (999, 'tuser', 500)");
+        // Phase 4: entity_id is now function_id||':'||person_id (was ':'||person_idir).
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (999, 500)");
 
         $row = $this->db->query("SELECT * FROM audit_log WHERE entity_type = 'functions_people' ORDER BY id DESC LIMIT 1")->fetch();
 
-        $this->assertEquals('999:tuser', $row['entity_id']);
+        $this->assertEquals('999:500', $row['entity_id']);
     }
 
     public function testPartnerUpdateDiff(): void

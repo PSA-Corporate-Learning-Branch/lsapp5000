@@ -22,16 +22,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $personPk = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
                 $personPk->execute([':idir' => $personIdir]);
                 $personPkValue = $personPk->fetchColumn();
-                $personPkValue = $personPkValue !== false ? (int)$personPkValue : null;
-
-                $stmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_idir, person_id) VALUES (?, ?, ?)");
-                $stmt->execute([$functionId, $personIdir, $personPkValue]);
-                if ($stmt->rowCount() > 0) {
-                    $message = 'Person added to function.';
-                    $messageType = 'success';
+                if ($personPkValue === false) {
+                    $message = 'Person not found.';
+                    $messageType = 'danger';
                 } else {
-                    $message = 'Person is already assigned to this function.';
-                    $messageType = 'warning';
+                    $stmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) VALUES (?, ?)");
+                    $stmt->execute([$functionId, (int)$personPkValue]);
+                    if ($stmt->rowCount() > 0) {
+                        $message = 'Person added to function.';
+                        $messageType = 'success';
+                    } else {
+                        $message = 'Person is already assigned to this function.';
+                        $messageType = 'warning';
+                    }
                 }
             } catch (PDOException $e) {
                 $message = 'Error: ' . htmlspecialchars($e->getMessage());

@@ -13,37 +13,28 @@ class FunctionsPeoplePersonIdTest extends TestCase
         $this->loadFixture('basic_data.sql');
     }
 
-    public function testSchemaHasPersonIdirAndPersonId(): void
+    public function testSchemaAfterPhase4(): void
     {
+        // Phase 4 of issue #78: person_idir column dropped, person_id NOT NULL
+        // and part of the new PRIMARY KEY (function_id, person_id).
         $cols = $this->db->query("PRAGMA table_info(functions_people)")->fetchAll(PDO::FETCH_ASSOC);
         $byName = [];
+        $pkCols = [];
         foreach ($cols as $c) {
             $byName[$c['name']] = $c;
+            if ((int)$c['pk'] > 0) {
+                $pkCols[(int)$c['pk']] = $c['name'];
+            }
         }
-        $this->assertArrayHasKey('person_idir', $byName);
+        ksort($pkCols);
+
+        $this->assertArrayNotHasKey('person_idir', $byName);
         $this->assertArrayHasKey('person_id', $byName);
-        $this->assertSame('TEXT', strtoupper($byName['person_idir']['type']));
-        $this->assertSame('INTEGER', strtoupper($byName['person_id']['type']));
+        $this->assertSame(1, (int)$byName['person_id']['notnull']);
+        $this->assertSame(['function_id', 'person_id'], array_values($pkCols));
     }
 
-    public function testFixtureBackfillsPersonIdFromIdir(): void
-    {
-        // basic_data.sql now seeds with person_idir; the new person_id should
-        // be populated either by the seed itself or via a post-load mechanism.
-        $rows = $this->db->query("
-            SELECT fp.function_id, fp.person_idir, fp.person_id, p.id AS expected_id
-            FROM functions_people fp
-            JOIN people p ON p.IDIR = fp.person_idir
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        $this->assertNotEmpty($rows);
-        foreach ($rows as $r) {
-            $this->assertSame((int)$r['expected_id'], (int)$r['person_id'],
-                "function_id {$r['function_id']} / person_idir {$r['person_idir']}: expected person_id {$r['expected_id']}, got {$r['person_id']}");
-        }
-    }
-
-    public function testAddPersonDualWritesIdirAndPersonId(): void
+    public function testAddPersonWritesPersonIdOnly(): void
     {
         $response = $this->requestPage(
             'function-map.php',
@@ -51,31 +42,29 @@ class FunctionsPeoplePersonIdTest extends TestCase
             [
                 'action' => 'add_person',
                 'function_id' => '3',         // LMS Administration
-                'person_id' => 'TEST003',     // form field is IDIR (kept for UX continuity)
+                'person_id' => 'TEST003',     // form field is still the IDIR
                 'csrf_token' => 'fp-csrf',
             ],
             [
-                'REMOTE_USER' => 'IDIR\\TEST002',  // admin
+                'REMOTE_USER' => 'IDIR\\TEST002',
                 'HTTP_X_CSRF_TOKEN' => 'fp-csrf',
             ],
             ['csrf_token' => 'fp-csrf']
         );
 
-        $this->assertContains($response['status'], [200, 302, 303],
-            'Expected redirect/200, got ' . $response['status']);
+        $this->assertContains($response['status'], [200, 302, 303]);
 
         $row = $this->db->query("
-            SELECT fp.person_idir, fp.person_id
+            SELECT fp.person_id
             FROM functions_people fp
-            WHERE fp.function_id = 3 AND fp.person_idir = 'TEST003'
+            WHERE fp.function_id = 3 AND fp.person_id = 3
         ")->fetch();
 
         $this->assertNotFalse($row, 'New row not inserted');
-        $this->assertSame('TEST003', $row['person_idir']);
         $this->assertSame(3, (int)$row['person_id']);
     }
 
-    public function testAuditCapturesBothColumns(): void
+    public function testAuditCapturesPersonId(): void
     {
         $this->db->exec("DELETE FROM audit_log WHERE entity_type = 'functions_people'");
 
@@ -96,44 +85,16 @@ class FunctionsPeoplePersonIdTest extends TestCase
         );
 
         $row = $this->db->query("
-            SELECT context_json FROM audit_log
+            SELECT context_json, entity_id FROM audit_log
             WHERE entity_type = 'functions_people' AND action = 'insert'
             ORDER BY id DESC LIMIT 1
         ")->fetch();
 
         $this->assertNotFalse($row);
         $ctx = json_decode($row['context_json'], true);
-        $this->assertSame('TEST003', $ctx['person_idir']);
+        $this->assertArrayNotHasKey('person_idir', $ctx);
         $this->assertSame(3, $ctx['person_id']);
-    }
-
-    public function testFunctionMapListingFiltersByPersonId(): void
-    {
-        // Phase 3: function-map.php's assigned-people listing must JOIN people via
-        // person_id. Insert a row with valid person_idir but NULL person_id; that
-        // row must not appear in the listing.
-        $this->db->exec("
-            INSERT OR IGNORE INTO functions_people (function_id, person_idir, person_id)
-            VALUES (3, 'TEST001', NULL)
-        ");
-
-        $response = $this->requestPage(
-            'function-map.php',
-            ['id' => '3'],
-            [],
-            [
-                'REMOTE_USER' => 'IDIR\\TEST002',
-            ]
-        );
-
-        $this->assertSame(200, $response['status']);
-        // The assigned-people list builds person.php links from p.IDIR. With the
-        // legacy join (fp.person_idir=p.IDIR) the orphan row would resolve to
-        // TEST001 and render person.php?id=TEST001. With the new person_id join,
-        // the orphan p.IDIR is NULL so no such link appears. (TEST001 still
-        // appears in the unrelated "add person" autocomplete datalist.)
-        $this->assertStringNotContainsString('person.php?id=TEST001', $response['body'],
-            'Orphan functions_people row leaked into rendered listing');
+        $this->assertSame('3:3', $row['entity_id'], 'entity_id is now function_id:person_id');
     }
 
     public function testJoinViaPersonIdResolves(): void

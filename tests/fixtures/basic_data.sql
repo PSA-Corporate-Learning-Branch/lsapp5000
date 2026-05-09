@@ -36,7 +36,7 @@ INSERT INTO functions (id, category, name, description) VALUES
 (2, 'Facilitation', 'Course Design', 'Design course materials'),
 (3, 'Technology', 'LMS Administration', 'Manage learning management systems');
 
-INSERT INTO functions_people (function_id, person_idir, person_id) VALUES
-(1, 'TEST001', 1),
-(2, 'TEST001', 1),
-(3, 'TEST002', 2);
+INSERT INTO functions_people (function_id, person_id) VALUES
+(1, 1),
+(2, 1),
+(3, 2);

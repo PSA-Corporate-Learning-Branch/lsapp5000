@@ -700,7 +700,7 @@ try {
         $fpData = readCSVFile($functionsPeopleFile);
         $db->exec("DELETE FROM functions_people");
 
-        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_idir, person_id) VALUES (?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE))");
+        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) SELECT ?, id FROM people WHERE IDIR = ? COLLATE NOCASE");
         $fpCount = 0;
 
         foreach ($fpData as $row) {
@@ -710,8 +710,8 @@ try {
                 continue;
             }
 
-            $fpStmt->execute([$functionId, $personIdir, $personIdir]);
-            $fpCount++;
+            $fpStmt->execute([$functionId, $personIdir]);
+            $fpCount += $fpStmt->rowCount();
         }
         echo "✓ Imported $fpCount function-people mappings\n";
     } else {

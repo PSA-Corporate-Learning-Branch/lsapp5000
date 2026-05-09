@@ -172,7 +172,7 @@ class EmailServiceTest extends TestCase
     {
         // Insert a function and assign a person to it
         $this->db->exec("INSERT INTO functions (id, category, name) VALUES (99, 'Test', 'Test Function')");
-        $this->db->exec("INSERT INTO functions_people (function_id, person_idir, person_id) VALUES (99, 'TEST001', 1)");
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (99, 1)");
 
         $recipients = resolveRecipients([
             'slug' => 'test-function-template',
