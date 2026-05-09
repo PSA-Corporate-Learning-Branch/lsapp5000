@@ -65,8 +65,11 @@ class CoursesPeoplePersonIdTest extends TestCase
         $ctx = json_decode($row['context_json'], true);
         $this->assertArrayNotHasKey('IDIR', $ctx);
         $this->assertSame(3, $ctx['person_id']);
-        $this->assertSame('COURSE003:3', $row['entity_id'],
-            'entity_id is now CourseID:person_id (was CourseID:IDIR)');
+        $this->assertSame(
+            'COURSE003:3',
+            $row['entity_id'],
+            'entity_id is now CourseID:person_id (was CourseID:IDIR)'
+        );
     }
 
     public function testJoinViaPersonIdResolvesFixtureSeeds(): void

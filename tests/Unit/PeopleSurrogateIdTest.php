@@ -34,7 +34,9 @@ class PeopleSurrogateIdTest extends TestCase
         $indexes = $this->db->query("PRAGMA index_list(people)")->fetchAll(PDO::FETCH_ASSOC);
         $found = false;
         foreach ($indexes as $idx) {
-            if ((int)$idx['unique'] !== 1) continue;
+            if ((int)$idx['unique'] !== 1) {
+                continue;
+            }
             $cols = $this->db->query("PRAGMA index_info(" . $this->db->quote($idx['name']) . ")")->fetchAll(PDO::FETCH_ASSOC);
             $colNames = array_map(fn($c) => $c['name'], $cols);
             if ($colNames === ['id']) {

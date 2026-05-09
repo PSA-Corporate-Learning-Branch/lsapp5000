@@ -31,8 +31,11 @@ class LeaveEntriesPersonIdTest extends TestCase
         $this->assertArrayHasKey('person_id', $byName);
         $this->assertArrayHasKey('created_by_id', $byName);
         $this->assertSame(1, (int)$byName['person_id']['notnull']);
-        $this->assertSame(0, (int)$byName['created_by_id']['notnull'],
-            'created_by_id stays nullable so imports (no creator) can land');
+        $this->assertSame(
+            0,
+            (int)$byName['created_by_id']['notnull'],
+            'created_by_id stays nullable so imports (no creator) can land'
+        );
     }
 
     public function testCreateLeaveEntryWritesIdsOnly(): void
@@ -48,8 +51,7 @@ class LeaveEntriesPersonIdTest extends TestCase
 
         $row = $this->db->query("
             SELECT person_id, created_by_id
-            FROM leave_entries WHERE id = " . (int)$result['id']
-        )->fetch();
+            FROM leave_entries WHERE id = " . (int)$result['id'])->fetch();
 
         $this->assertSame(1, (int)$row['person_id']);
         $this->assertSame(2, (int)$row['created_by_id']);

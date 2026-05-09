@@ -79,7 +79,9 @@ $existingIndexNames = array_column($indexes, 'name');
 
 $hasUniqueId = false;
 foreach ($indexes as $idx) {
-    if ((int)$idx['unique'] !== 1) continue;
+    if ((int)$idx['unique'] !== 1) {
+        continue;
+    }
     $cols = $db->query("PRAGMA index_info(" . $db->quote($idx['name']) . ")")->fetchAll(PDO::FETCH_ASSOC);
     $colNames = array_map(fn($c) => $c['name'], $cols);
     if ($colNames === ['id']) {

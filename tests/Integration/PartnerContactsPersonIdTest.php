@@ -101,10 +101,14 @@ class PartnerContactsPersonIdTest extends TestCase
 
         $_SERVER['REMOTE_USER'] = 'IDIR\\TEST001';
 
-        $this->assertFalse(hubCanManagePartner(50),
-            'Orphan partner_contacts row (NULL person_id) must not authorize the user');
-        $this->assertEmpty(hubGetUserPartners(),
-            'Orphan partner_contacts row must not surface in user-partners list');
+        $this->assertFalse(
+            hubCanManagePartner(50),
+            'Orphan partner_contacts row (NULL person_id) must not authorize the user'
+        );
+        $this->assertEmpty(
+            hubGetUserPartners(),
+            'Orphan partner_contacts row must not surface in user-partners list'
+        );
 
         // Now backfill person_id and verify the same user IS authorized.
         $this->db->exec("UPDATE partner_contacts SET person_id = 1 WHERE name = 'Orphan Contact'");
