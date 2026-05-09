@@ -217,6 +217,28 @@ if [ $? -eq 0 ]; then
     echo "Restoring page feedback seed..."
     php tools/import_page_feedback.php
 
+    # ── people.id migration backfill (issue #78) ────────────────────────────
+    # CSV import lands rows with legacy IDIR / created_by columns only;
+    # these scripts populate the parallel person_id / created_by_id FK
+    # columns that the app now reads from. Order matters: people.id must
+    # exist before the per-table backfills run. All scripts are idempotent.
+    # Once Phase 4 lands and the legacy columns are dropped, this whole
+    # block (and the migration scripts themselves) can be removed.
+    echo "Backfilling people.id surrogate..."
+    php tools/migrate_people_id_surrogate.php
+
+    echo "Backfilling person_id / created_by_id FK columns..."
+    php tools/migrate_api_tokens_person_id.php
+    php tools/migrate_functions_people_person_id.php
+    php tools/migrate_notification_digest_items_person_id.php
+    php tools/migrate_scheduling_terms_created_by_id.php
+    php tools/migrate_scheduling_assignments_person_id.php
+    php tools/migrate_leave_entries_person_id.php
+    php tools/migrate_courses_people_person_id.php
+    php tools/migrate_partner_contacts_person_id.php
+    php tools/migrate_courses_notes_created_by_id.php
+    php tools/migrate_course_scheduling_notes_created_by_id.php
+
     echo
     echo "✓ Setup completed successfully!"
     echo
