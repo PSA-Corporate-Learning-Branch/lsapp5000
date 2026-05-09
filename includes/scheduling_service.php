@@ -883,15 +883,17 @@ function assignFacilitator(
     $personPk = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
     $personPk->execute([':idir' => $idir]);
     $personPkValue = $personPk->fetchColumn();
-    $personPkValue = $personPkValue !== false ? (int)$personPkValue : null;
+    if ($personPkValue === false) {
+        return ['message' => 'Person not found.', 'type' => 'danger'];
+    }
 
     try {
         $stmt = $db->prepare(
             "INSERT INTO scheduling_assignments"
-            . " (scheduling_class_id, IDIR, person_id, role, tech_type, tech_hours, assigned_by)"
-            . " VALUES (?, ?, ?, ?, ?, ?, ?)"
+            . " (scheduling_class_id, person_id, role, tech_type, tech_hours, assigned_by)"
+            . " VALUES (?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$classId, $idir, $personPkValue, $role, $techType, $techHours, $assignedBy]);
+        $stmt->execute([$classId, (int)$personPkValue, $role, $techType, $techHours, $assignedBy]);
         return ['message' => 'Facilitator assigned.', 'type' => 'success'];
     } catch (\PDOException $e) {
         if (str_contains($e->getMessage(), 'UNIQUE constraint')) {
@@ -1004,7 +1006,7 @@ function getMyAssignments(PDO $db, string $idir): array
 function getClassAssignments(PDO $db, int $classId): array
 {
     $stmt = $db->prepare(
-        "SELECT sa.*, p.Name AS person_name, p.preferred_name"
+        "SELECT sa.*, p.IDIR, p.Name AS person_name, p.preferred_name"
         . " FROM scheduling_assignments sa"
         . " JOIN people p ON p.id = sa.person_id"
         . " WHERE sa.scheduling_class_id = ?"

@@ -385,9 +385,10 @@ class SchedulingConfigServiceTest extends TestCase
 
         // Facilitator TEST001 assigned to every class in the series
         $assignCount = (int)$this->db->query(
-            "SELECT COUNT(*) FROM scheduling_assignments
-             WHERE scheduling_class_id IN (" . implode(',', $result['ids']) . ")
-             AND IDIR='TEST001' AND role='facilitator'"
+            "SELECT COUNT(*) FROM scheduling_assignments sa
+             JOIN people p ON p.id = sa.person_id
+             WHERE sa.scheduling_class_id IN (" . implode(',', $result['ids']) . ")
+             AND p.IDIR = 'TEST001' COLLATE NOCASE AND sa.role = 'facilitator'"
         )->fetchColumn();
         $this->assertSame(count($result['ids']), $assignCount);
     }

@@ -9,7 +9,7 @@ INSERT INTO scheduling_classes (id, term_id, CourseID, start_date, start_time, e
 (2, 1, 'COURSE002', '2026-05-04', '13:00', '16:30', 2, 'Zoom', 'TEST002'),
 (3, 2, 'COURSE001', '2026-09-07', '09:00', '12:00', 1, 'Teams', 'TEST002');
 
-INSERT INTO scheduling_assignments (id, scheduling_class_id, IDIR, person_id, role, status, assigned_by) VALUES
-(1, 1, 'TEST001', 1, 'facilitator', 'pending', 'TEST002'),
-(2, 1, 'TEST003', 3, 'facilitator', 'pending', 'TEST002'),
-(3, 3, 'TEST001', 1, 'facilitator', 'pending', 'TEST002');
+INSERT INTO scheduling_assignments (id, scheduling_class_id, person_id, role, status, assigned_by) VALUES
+(1, 1, 1, 'facilitator', 'pending', 'TEST002'),
+(2, 1, 3, 'facilitator', 'pending', 'TEST002'),
+(3, 3, 1, 'facilitator', 'pending', 'TEST002');

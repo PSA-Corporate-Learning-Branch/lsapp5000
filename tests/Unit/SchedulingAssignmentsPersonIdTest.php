@@ -17,32 +17,54 @@ class SchedulingAssignmentsPersonIdTest extends TestCase
         $this->loadFixture('scheduling_data.sql');
     }
 
-    public function testSchemaHasPersonId(): void
+    public function testSchemaAfterPhase4(): void
     {
+        // Phase 4 of issue #78: IDIR column dropped, person_id NOT NULL,
+        // UNIQUE moved from (class, IDIR, role) to (class, person_id, role).
         $cols = $this->db->query("PRAGMA table_info(scheduling_assignments)")->fetchAll(PDO::FETCH_ASSOC);
         $byName = [];
         foreach ($cols as $c) {
             $byName[$c['name']] = $c;
         }
+        $this->assertArrayNotHasKey('IDIR', $byName);
         $this->assertArrayHasKey('person_id', $byName);
-        $this->assertSame('INTEGER', strtoupper($byName['person_id']['type']));
+        $this->assertSame(1, (int)$byName['person_id']['notnull']);
+
+        $indexes = $this->db->query("PRAGMA index_list(scheduling_assignments)")->fetchAll(PDO::FETCH_ASSOC);
+        $hasUnique = false;
+        foreach ($indexes as $idx) {
+            if ((int)$idx['unique'] !== 1) {
+                continue;
+            }
+            $cols = $this->db->query("PRAGMA index_info('{$idx['name']}')")->fetchAll(PDO::FETCH_ASSOC);
+            $names = array_column($cols, 'name');
+            if (in_array('person_id', $names, true) && in_array('role', $names, true)) {
+                $hasUnique = true;
+                break;
+            }
+        }
+        $this->assertTrue($hasUnique, 'Expected UNIQUE on (scheduling_class_id, person_id, role)');
     }
 
-    public function testAssignFacilitatorDualWrites(): void
+    public function testAssignFacilitatorWritesPersonIdOnly(): void
     {
-        // class 2 is unassigned in the fixture
         $result = assignFacilitator($this->db, 2, 'TEST003', 'facilitator', 'TEST002');
         $this->assertSame('success', $result['type']);
 
         $row = $this->db->query("
-            SELECT IDIR, person_id
+            SELECT person_id
             FROM scheduling_assignments
-            WHERE scheduling_class_id = 2 AND IDIR = 'TEST003'
+            WHERE scheduling_class_id = 2 AND person_id = 3
         ")->fetch();
 
         $this->assertNotFalse($row);
-        $this->assertSame('TEST003', $row['IDIR']);
         $this->assertSame(3, (int)$row['person_id']);
+    }
+
+    public function testAssignFacilitatorRejectsUnknownIdir(): void
+    {
+        $result = assignFacilitator($this->db, 2, 'NOSUCHUSER', 'facilitator', 'TEST002');
+        $this->assertSame('danger', $result['type']);
     }
 
     public function testAuditInsertCapturesPersonId(): void
@@ -57,52 +79,19 @@ class SchedulingAssignmentsPersonIdTest extends TestCase
         ")->fetch();
 
         $ctx = json_decode($row['context_json'], true);
-        $this->assertSame('TEST003', $ctx['IDIR']);
+        $this->assertArrayNotHasKey('IDIR', $ctx);
         $this->assertSame(3, $ctx['person_id']);
     }
 
-    public function testGetMyAssignmentsSkipsRowsWithNullPersonId(): void
+    public function testNewUniqueConstraintBlocksDuplicate(): void
     {
-        // Phase 3: getMyAssignments must filter on person_id, not IDIR.
-        // Insert an extra assignment with valid IDIR but NULL person_id; it
-        // must not appear in TEST001's result set.
-        $this->db->exec("
-            INSERT INTO scheduling_assignments (scheduling_class_id, IDIR, person_id, role, status, assigned_by)
-            VALUES (1, 'TEST001', NULL, 'tech', 'pending', 'TEST002')
-        ");
+        // First assignment lands.
+        $first = assignFacilitator($this->db, 2, 'TEST003', 'facilitator', 'TEST002');
+        $this->assertSame('success', $first['type']);
 
-        $assignments = getMyAssignments($this->db, 'TEST001');
-        foreach ($assignments as $a) {
-            $this->assertNotSame('tech', $a['role'], 'Orphan tech-role row leaked into getMyAssignments');
-        }
-    }
-
-    public function testGetClassAssignmentsSkipsRowsWithNullPersonId(): void
-    {
-        // Same idea, but for getClassAssignments — its INNER JOIN to people via
-        // person_id must drop rows where person_id is NULL.
-        $this->db->exec("
-            INSERT INTO scheduling_assignments (scheduling_class_id, IDIR, person_id, role, status, assigned_by)
-            VALUES (2, 'TEST001', NULL, 'facilitator', 'pending', 'TEST002')
-        ");
-
-        $assignments = getClassAssignments($this->db, 2);
-        $this->assertEmpty($assignments,
-            'Class 2 has only an orphan row; result should be empty after person_id JOIN filter');
-    }
-
-    public function testJoinViaPersonIdResolves(): void
-    {
-        assignFacilitator($this->db, 2, 'TEST003', 'facilitator', 'TEST002');
-
-        $row = $this->db->query("
-            SELECT p.IDIR, p.Name
-            FROM scheduling_assignments sa
-            JOIN people p ON p.id = sa.person_id
-            WHERE sa.scheduling_class_id = 2
-            ORDER BY sa.id DESC LIMIT 1
-        ")->fetch();
-
-        $this->assertSame('TEST003', $row['IDIR']);
+        // Same (class, person, role) must be rejected as duplicate.
+        $second = assignFacilitator($this->db, 2, 'TEST003', 'facilitator', 'TEST002');
+        $this->assertSame('warning', $second['type']);
+        $this->assertSame('Already assigned.', $second['message']);
     }
 }
