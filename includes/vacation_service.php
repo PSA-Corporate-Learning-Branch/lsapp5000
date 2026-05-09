@@ -61,27 +61,27 @@ function createLeaveEntry(PDO $db, array $data, string $userId): array
     $idLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
     $idLookup->execute([':idir' => $personIdir]);
     $personPkValue = $idLookup->fetchColumn();
-    $personPkValue = $personPkValue !== false ? (int)$personPkValue : null;
+    if ($personPkValue === false) {
+        return ['message' => 'Person not found.', 'type' => 'danger'];
+    }
 
     $idLookup->execute([':idir' => $userId]);
     $createdByPkValue = $idLookup->fetchColumn();
     $createdByPkValue = $createdByPkValue !== false ? (int)$createdByPkValue : null;
 
     $stmt = $db->prepare(
-        "INSERT INTO leave_entries (person_idir, person_id, leave_type_id, start_date, end_date,"
-        . " start_portion, end_portion, notes, source, created_by, created_by_id)"
-        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?)"
+        "INSERT INTO leave_entries (person_id, leave_type_id, start_date, end_date,"
+        . " start_portion, end_portion, notes, source, created_by_id)"
+        . " VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', ?)"
     );
     $stmt->execute([
-        $personIdir,
-        $personPkValue,
+        (int)$personPkValue,
         $leaveTypeId,
         $startDate,
         $endDate,
         $startPortion,
         $endPortion,
         sanitizeText($data['notes'] ?? ''),
-        $userId,
         $createdByPkValue,
     ]);
 

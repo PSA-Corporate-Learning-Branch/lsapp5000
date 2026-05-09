@@ -125,7 +125,7 @@ class VacationServiceTest extends TestCase
         $this->assertSame('success', $result['type']);
         $entry = getLeaveEntry($this->db, $result['id']);
         $this->assertSame('TEST003', $entry['person_idir']);
-        $this->assertSame('TEST002', $entry['created_by']);
+        $this->assertSame(2, (int)$entry['created_by_id']);
     }
 
     // ── Update Leave Entry ──────────────────────────────────────────────

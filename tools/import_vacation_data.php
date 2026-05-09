@@ -388,17 +388,26 @@ if ($dryRun) {
         }
     }
 
+    // Phase 4: person_id is NOT NULL FK; created_by_id stays nullable for imports.
+    $personIdLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+
     $insert = $db->prepare(
-        "INSERT INTO leave_entries (person_idir, leave_type_id, start_date, end_date,"
-        . " start_portion, end_portion, notes, source, created_by)"
-        . " VALUES (?, ?, ?, ?, ?, ?, 'Imported from vacation spreadsheet', 'import', 'SYSTEM')"
+        "INSERT INTO leave_entries (person_id, leave_type_id, start_date, end_date,"
+        . " start_portion, end_portion, notes, source, created_by_id)"
+        . " VALUES (?, ?, ?, ?, ?, ?, 'Imported from vacation spreadsheet', 'import', NULL)"
     );
 
     $imported = 0;
     foreach ($allLeaveRecords as $r) {
+        $personIdLookup->execute([':idir' => $r['person_idir']]);
+        $personPk = $personIdLookup->fetchColumn();
+        if ($personPk === false) {
+            echo "  Warning: skipping {$r['person_idir']} {$r['start_date']}: no people row\n";
+            continue;
+        }
         try {
             $insert->execute([
-                $r['person_idir'],
+                (int)$personPk,
                 $r['leave_type_id'],
                 $r['start_date'],
                 $r['end_date'],
@@ -427,9 +436,12 @@ if ($writeSeedFile) {
 
     foreach ($allLeaveRecords as $r) {
         $idir = str_replace("'", "''", $r['person_idir']);
-        $lines[] = "INSERT INTO leave_entries (person_idir, leave_type_id, start_date, end_date, start_portion, end_portion, notes, source, created_by)"
-            . " VALUES ('$idir', {$r['leave_type_id']}, '{$r['start_date']}', '{$r['end_date']}', '{$r['start_portion']}', '{$r['end_portion']}',"
-            . " 'Imported from vacation spreadsheet', 'import', 'SYSTEM');";
+        // Resolve person_id at write time so the seed file is valid against the
+        // current people table. Skip rows whose IDIR doesn't resolve.
+        $lines[] = "INSERT INTO leave_entries (person_id, leave_type_id, start_date, end_date, start_portion, end_portion, notes, source, created_by_id)"
+            . " SELECT id, {$r['leave_type_id']}, '{$r['start_date']}', '{$r['end_date']}', '{$r['start_portion']}', '{$r['end_portion']}',"
+            . " 'Imported from vacation spreadsheet', 'import', NULL"
+            . " FROM people WHERE IDIR = '$idir' COLLATE NOCASE;";
     }
 
     file_put_contents($seedPath, implode("\n", $lines) . "\n");
