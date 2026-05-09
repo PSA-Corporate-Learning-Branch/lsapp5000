@@ -611,9 +611,9 @@ function addCourseSchedulingNote(PDO $db, string $courseId, string $text, string
         return ['message' => '', 'type' => ''];
     }
     $stmt = $db->prepare(
-        "INSERT INTO course_scheduling_notes (CourseID, Note, created_by) VALUES (?, ?, ?)"
+        "INSERT INTO course_scheduling_notes (CourseID, Note, created_by, created_by_id) VALUES (?, ?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE))"
     );
-    $stmt->execute([$courseId, $text, $userId]);
+    $stmt->execute([$courseId, $text, $userId, $userId]);
     return ['message' => 'Scheduling note added.', 'type' => 'success'];
 }
 
