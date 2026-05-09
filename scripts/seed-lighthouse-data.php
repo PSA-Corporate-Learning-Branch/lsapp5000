@@ -392,10 +392,11 @@ echo "  Created " . count($functions) . " functions with " . count($fnAssignment
 // tab all render with real data. FCON is Blended + PSA Corporate Learning
 // which passes the scheduling-tab gating in course.php.
 // -------------------------------------------------------------------------
-$db->exec("
-    INSERT INTO scheduling_terms (id, name, start_date, end_date, status, created_by)
-    VALUES (4, 'Seed Term 2026 May-Aug', '2026-05-01', '2026-08-31', 'draft', 'mhoskins')
-");
+$mhoskinsId = (int)$db->query("SELECT id FROM people WHERE IDIR = 'mhoskins' COLLATE NOCASE")->fetchColumn();
+$db->prepare("
+    INSERT INTO scheduling_terms (id, name, start_date, end_date, status, created_by_id)
+    VALUES (4, 'Seed Term 2026 May-Aug', '2026-05-01', '2026-08-31', 'draft', ?)
+")->execute([$mhoskinsId]);
 
 $monthlyId = (int)$db->query("SELECT id FROM scheduling_frequencies WHERE slug='monthly'")->fetchColumn();
 if ($monthlyId > 0) {

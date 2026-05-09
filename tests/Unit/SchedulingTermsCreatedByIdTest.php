@@ -16,37 +16,38 @@ class SchedulingTermsCreatedByIdTest extends TestCase
         $this->loadFixture('basic_data.sql');
     }
 
-    public function testSchemaHasCreatedById(): void
+    public function testSchemaAfterPhase4(): void
     {
+        // Phase 4 of issue #78: created_by column dropped, created_by_id NOT NULL.
         $cols = $this->db->query("PRAGMA table_info(scheduling_terms)")->fetchAll(PDO::FETCH_ASSOC);
         $byName = [];
         foreach ($cols as $c) {
             $byName[$c['name']] = $c;
         }
+        $this->assertArrayNotHasKey('created_by', $byName);
         $this->assertArrayHasKey('created_by_id', $byName);
-        $this->assertSame('INTEGER', strtoupper($byName['created_by_id']['type']));
+        $this->assertSame(1, (int)$byName['created_by_id']['notnull']);
     }
 
-    public function testCreateTermDualWritesBothColumns(): void
+    public function testCreateTermWritesCreatedByIdOnly(): void
     {
         $result = createSchedulingTerm($this->db, [
-            'name' => 'Dual Write Term',
+            'name' => 'Pilot Term',
             'start_date' => '2027-01-01',
             'end_date' => '2027-04-30',
         ], 'TEST002');
 
         $this->assertSame('success', $result['type']);
 
-        $row = $this->db->query("SELECT created_by, created_by_id FROM scheduling_terms WHERE id = " . (int)$result['id'])->fetch();
-        $this->assertSame('TEST002', $row['created_by']);
+        $row = $this->db->query("SELECT created_by_id FROM scheduling_terms WHERE id = " . (int)$result['id'])->fetch();
         $this->assertSame(2, (int)$row['created_by_id']);
     }
 
-    public function testAuditCapturesBothColumns(): void
+    public function testAuditCapturesCreatedById(): void
     {
         $this->db->exec("DELETE FROM audit_log WHERE entity_type = 'scheduling_terms'");
 
-        $result = createSchedulingTerm($this->db, [
+        createSchedulingTerm($this->db, [
             'name' => 'Audit Probe Term',
             'start_date' => '2027-01-01',
             'end_date' => '2027-04-30',
@@ -59,46 +60,19 @@ class SchedulingTermsCreatedByIdTest extends TestCase
         ")->fetch();
 
         $ctx = json_decode($row['context_json'], true);
-        $this->assertSame('TEST002', $ctx['created_by']);
+        $this->assertArrayNotHasKey('created_by', $ctx);
         $this->assertSame(2, $ctx['created_by_id']);
     }
 
-    public function testGetSchedulingTermReturnsCreatedByFromFk(): void
-    {
-        // Phase 3: getSchedulingTerm must read created_by via the FK to
-        // people.id. We can't construct a divergent state (FK on the legacy
-        // column prevents it), but we can confirm that NULL'ing the FK column
-        // makes created_by NULL — proving the field is sourced from the FK,
-        // not the legacy string column.
-        $result = createSchedulingTerm($this->db, [
-            'name' => 'FK Source Probe',
-            'start_date' => '2027-01-01',
-            'end_date' => '2027-04-30',
-        ], 'TEST002');
-        $termId = (int)$result['id'];
-
-        $this->db->exec("UPDATE scheduling_terms SET created_by_id = NULL WHERE id = $termId");
-
-        $term = getSchedulingTerm($this->db, $termId);
-        $this->assertNull($term['created_by'],
-            'created_by must come from JOIN people via created_by_id; clearing the FK clears it');
-    }
-
-    public function testJoinViaCreatedByIdResolves(): void
+    public function testCreateTermRejectsUserWithoutPeopleRow(): void
     {
         $result = createSchedulingTerm($this->db, [
-            'name' => 'Join Probe Term',
+            'name' => 'Ghost Term',
             'start_date' => '2027-01-01',
             'end_date' => '2027-04-30',
-        ], 'TEST002');
+        ], 'NOSUCHUSER');
 
-        $row = $this->db->query("
-            SELECT p.IDIR, p.Name
-            FROM scheduling_terms st
-            JOIN people p ON p.id = st.created_by_id
-            WHERE st.id = " . (int)$result['id']
-        )->fetch();
-
-        $this->assertSame('TEST002', $row['IDIR']);
+        $this->assertSame('danger', $result['type']);
+        $this->assertNull($result['id']);
     }
 }

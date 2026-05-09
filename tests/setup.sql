@@ -3028,11 +3028,9 @@ CREATE TABLE IF NOT EXISTS scheduling_terms (
     end_date TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft', 'open', 'finalized', 'submitted')),
     notes TEXT,
-    created_by TEXT NOT NULL,
-    created_by_id INTEGER REFERENCES people(id),
+    created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-    updated_at TEXT,
-    FOREIGN KEY (created_by) REFERENCES people(IDIR)
+    updated_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_scheduling_terms_created_by_id ON scheduling_terms(created_by_id);
 
@@ -3089,7 +3087,7 @@ CREATE TRIGGER audit_scheduling_terms_ins AFTER INSERT ON scheduling_terms BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('scheduling_terms.inserted', 'scheduling_terms', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'name', NEW.name, 'start_date', NEW.start_date,
-            'end_date', NEW.end_date, 'status', NEW.status, 'created_by', NEW.created_by, 'created_by_id', NEW.created_by_id));
+            'end_date', NEW.end_date, 'status', NEW.status, 'created_by_id', NEW.created_by_id));
 END;
 CREATE TRIGGER audit_scheduling_terms_upd AFTER UPDATE ON scheduling_terms BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
