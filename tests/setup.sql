@@ -859,6 +859,7 @@ CREATE INDEX IF NOT EXISTS idx_email_queue_created ON email_queue(created_at);
 CREATE TABLE IF NOT EXISTS notification_digest_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     person_idir TEXT NOT NULL,
+    person_id INTEGER REFERENCES people(id),
     recipient_email TEXT NOT NULL,
     template_id INTEGER,
     template_slug TEXT NOT NULL,
@@ -877,6 +878,7 @@ CREATE TABLE IF NOT EXISTS notification_digest_items (
     FOREIGN KEY (person_idir) REFERENCES people(IDIR),
     FOREIGN KEY (template_id) REFERENCES email_templates(id)
 );
+CREATE INDEX IF NOT EXISTS idx_notification_digest_items_person_id ON notification_digest_items(person_id);
 
 CREATE INDEX IF NOT EXISTS idx_notification_digest_items_pending
     ON notification_digest_items(status, digest_date, person_idir);

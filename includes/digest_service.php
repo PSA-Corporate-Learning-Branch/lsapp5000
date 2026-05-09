@@ -88,12 +88,13 @@ function stageDigestItem(
 ): int {
     $stmt = $db->prepare("
         INSERT INTO notification_digest_items
-            (person_idir, recipient_email, template_id, template_slug, event_trigger,
+            (person_idir, person_id, recipient_email, template_id, template_slug, event_trigger,
              source_subject, source_body_text, source_body_html, context_json, digest_date)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
     $stmt->execute([
         $person['IDIR'],
+        isset($person['id']) ? (int)$person['id'] : null,
         $person['Email'],
         $template['id'] ?? null,
         $template['slug'],
