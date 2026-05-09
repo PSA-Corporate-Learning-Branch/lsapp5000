@@ -204,7 +204,7 @@ class NotificationDigestTest extends TestCase
         // Use course.updated event, with TEST001 assigned to the Telemetry function
         $this->db->exec("INSERT OR IGNORE INTO functions (id, category, name) VALUES (36, 'Telemetry', 'Telemetry Monitoring')");
         $this->db->exec("DELETE FROM functions_people WHERE function_id = 36");
-        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (36, 'TEST001')");
+        $this->db->exec("INSERT INTO functions_people (function_id, person_idir, person_id) VALUES (36, 'TEST001', 1)");
         $this->db->exec("UPDATE email_templates SET recipient_function_id = 36 WHERE slug = 'course-updated-telemetry'");
 
         // Disable the other two course.updated templates so they don't interfere

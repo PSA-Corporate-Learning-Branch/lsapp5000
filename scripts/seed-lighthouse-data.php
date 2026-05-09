@@ -379,9 +379,9 @@ $fnAssignments = [
     [15, 'kfairley'], [15, 'jmcintyre'],
     [16, 'cdelgado'],
 ];
-$insertFnPeople = $db->prepare("INSERT INTO functions_people (function_id, person_id) VALUES (?,?)");
+$insertFnPeople = $db->prepare("INSERT INTO functions_people (function_id, person_idir, person_id) VALUES (?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE))");
 foreach ($fnAssignments as $fa) {
-    $insertFnPeople->execute($fa);
+    $insertFnPeople->execute([$fa[0], $fa[1], $fa[1]]);
 }
 echo "  Created " . count($functions) . " functions with " . count($fnAssignments) . " assignments\n";
 

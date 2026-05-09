@@ -141,7 +141,7 @@ function getPerson(string $id): void
         SELECT f.id, f.category, f.name, f.description
         FROM functions f
         JOIN functions_people fp ON fp.function_id = f.id
-        WHERE fp.person_id = :id
+        WHERE fp.person_idir = :id
         ORDER BY f.category, f.name
     ");
     $funcStmt->execute([':id' => $id]);

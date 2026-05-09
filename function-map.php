@@ -15,12 +15,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'add_person') {
         $functionId = (int)($_POST['function_id'] ?? 0);
-        $personId = trim($_POST['person_id'] ?? '');
+        $personIdir = trim($_POST['person_id'] ?? '');
 
-        if ($functionId && $personId) {
+        if ($functionId && $personIdir) {
             try {
-                $stmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) VALUES (?, ?)");
-                $stmt->execute([$functionId, $personId]);
+                $personPk = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+                $personPk->execute([':idir' => $personIdir]);
+                $personPkValue = $personPk->fetchColumn();
+                $personPkValue = $personPkValue !== false ? (int)$personPkValue : null;
+
+                $stmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_idir, person_id) VALUES (?, ?, ?)");
+                $stmt->execute([$functionId, $personIdir, $personPkValue]);
                 if ($stmt->rowCount() > 0) {
                     $message = 'Person added to function.';
                     $messageType = 'success';
@@ -38,11 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     } elseif ($action === 'remove_person') {
         $functionId = (int)($_POST['function_id'] ?? 0);
-        $personId = $_POST['person_id'] ?? '';
+        $personIdir = $_POST['person_id'] ?? '';
 
-        if ($functionId && $personId) {
-            $stmt = $db->prepare("DELETE FROM functions_people WHERE function_id = ? AND person_id = ?");
-            $stmt->execute([$functionId, $personId]);
+        if ($functionId && $personIdir) {
+            $stmt = $db->prepare("DELETE FROM functions_people WHERE function_id = ? AND person_idir = ?");
+            $stmt->execute([$functionId, $personIdir]);
         }
         header("Location: $base/function-map.php?id=$functionId");
         exit;
@@ -121,7 +126,7 @@ if (isset($_GET['msg'])) {
 
 // Load all functions grouped by category
 $functions = $db->query("
-    SELECT f.*, COUNT(fp.person_id) as people_count
+    SELECT f.*, COUNT(fp.person_idir) as people_count
     FROM functions f
     LEFT JOIN functions_people fp ON f.id = fp.function_id
     GROUP BY f.id
@@ -148,7 +153,7 @@ if ($selectedId) {
         $peopleStmt = $db->prepare("
             SELECT p.IDIR, p.Name, p.Title, p.Email, p.Status
             FROM functions_people fp
-            LEFT JOIN people p ON fp.person_id = p.IDIR
+            LEFT JOIN people p ON fp.person_idir = p.IDIR
             WHERE fp.function_id = ?
             ORDER BY p.Name
         ");

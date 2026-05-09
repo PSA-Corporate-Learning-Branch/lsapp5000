@@ -110,11 +110,11 @@ class AuditServiceTest extends TestCase
     public function testCompositeKeyEntityId(): void
     {
         // Ensure prerequisite data exists
-        $this->db->exec("INSERT OR IGNORE INTO people (IDIR, Name) VALUES ('tuser', 'Test User')");
+        $this->db->exec("INSERT OR IGNORE INTO people (id, IDIR, Name) VALUES (500, 'tuser', 'Test User')");
         $this->db->exec("INSERT INTO functions (id, category, name) VALUES (999, 'Test', 'TestFunc')");
         $this->db->exec("DELETE FROM audit_log");
 
-        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (999, 'tuser')");
+        $this->db->exec("INSERT INTO functions_people (function_id, person_idir, person_id) VALUES (999, 'tuser', 500)");
 
         $row = $this->db->query("SELECT * FROM audit_log WHERE entity_type = 'functions_people' ORDER BY id DESC LIMIT 1")->fetch();
 

@@ -82,17 +82,17 @@ class TeamsAndFunctionsTest extends TestCase
     public function testAssignPersonToFunction(): void
     {
         $stmt = $this->db->prepare("
-            INSERT INTO functions_people (function_id, person_id) VALUES (?, ?)
+            INSERT INTO functions_people (function_id, person_idir, person_id) VALUES (?, ?, ?)
         ");
-        $result = $stmt->execute([3, 'TEST003']);
+        $result = $stmt->execute([3, 'TEST003', 3]);
         $this->assertTrue($result);
 
         $stmt = $this->db->prepare("
             SELECT f.name as function_name, p.Name as person_name
             FROM functions_people fp
             JOIN functions f ON fp.function_id = f.id
-            JOIN people p ON fp.person_id = p.IDIR
-            WHERE fp.function_id = ? AND fp.person_id = ?
+            JOIN people p ON fp.person_idir = p.IDIR
+            WHERE fp.function_id = ? AND fp.person_idir = ?
         ");
         $stmt->execute([3, 'TEST003']);
         $assignment = $stmt->fetch();
@@ -108,7 +108,7 @@ class TeamsAndFunctionsTest extends TestCase
             SELECT f.*
             FROM functions f
             JOIN functions_people fp ON f.id = fp.function_id
-            WHERE fp.person_id = ?
+            WHERE fp.person_idir = ?
             ORDER BY f.id
         ");
         $stmt->execute(['TEST001']);
@@ -124,7 +124,7 @@ class TeamsAndFunctionsTest extends TestCase
         $stmt = $this->db->prepare("
             SELECT p.Name, p.IDIR
             FROM people p
-            JOIN functions_people fp ON p.IDIR = fp.person_id
+            JOIN functions_people fp ON p.IDIR = fp.person_idir
             WHERE fp.function_id = ?
         ");
         $stmt->execute([1]);
@@ -169,12 +169,12 @@ class TeamsAndFunctionsTest extends TestCase
     {
         // TEST001 is already assigned to function 1
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (1, 'TEST001')");
+        $this->db->exec("INSERT INTO functions_people (function_id, person_idir, person_id) VALUES (1, 'TEST001', 1)");
     }
 
     public function testForeignKeyFunctionToNonExistentPerson(): void
     {
         $this->expectException(\PDOException::class);
-        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (1, 'NONEXISTENT')");
+        $this->db->exec("INSERT INTO functions_people (function_id, person_idir, person_id) VALUES (1, 'NONEXISTENT', NULL)");
     }
 }

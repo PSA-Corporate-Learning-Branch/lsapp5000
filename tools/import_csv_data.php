@@ -698,17 +698,17 @@ try {
         $fpData = readCSVFile($functionsPeopleFile);
         $db->exec("DELETE FROM functions_people");
 
-        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) VALUES (?, ?)");
+        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_idir, person_id) VALUES (?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE))");
         $fpCount = 0;
 
         foreach ($fpData as $row) {
-            $personId = $row['personid'] ?? '';
+            $personIdir = $row['personid'] ?? '';
             $functionId = (int)($row['functionid'] ?? 0);
-            if (!$personId || !$functionId) {
+            if (!$personIdir || !$functionId) {
                 continue;
             }
 
-            $fpStmt->execute([$functionId, $personId]);
+            $fpStmt->execute([$functionId, $personIdir, $personIdir]);
             $fpCount++;
         }
         echo "✓ Imported $fpCount function-people mappings\n";
