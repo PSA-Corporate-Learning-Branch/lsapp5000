@@ -179,7 +179,9 @@ function retireCourseTeamMember(PDO $db, int|string $courseId, string $idir, str
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = datetime('now', 'localtime')
-        WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ? AND ended_at IS NULL
+        WHERE CourseID = ?
+          AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
+          AND Role = ? AND Date = ? AND ended_at IS NULL
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
     if ($stmt->rowCount() > 0) {
@@ -204,7 +206,9 @@ function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $idir, 
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = NULL
-        WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?
+        WHERE CourseID = ?
+          AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
+          AND Role = ? AND Date = ?
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
     if ($stmt->rowCount() > 0) {
@@ -229,7 +233,12 @@ function deleteCourseTeamHistory(PDO $db, int|string $courseId, string $idir, st
     if (!$idir || !$role) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("DELETE FROM courses_people WHERE CourseID = ? AND IDIR = ? AND Role = ? AND Date = ?");
+    $stmt = $db->prepare("
+        DELETE FROM courses_people
+        WHERE CourseID = ?
+          AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
+          AND Role = ? AND Date = ?
+    ");
     $stmt->execute([$courseId, $idir, $role, $date]);
     return ['message' => 'Team entry permanently deleted.', 'type' => 'danger'];
 }

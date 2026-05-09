@@ -133,7 +133,7 @@ class CourseServiceTest extends TestCase
 
     public function testRetireCourseTeamMemberSetsEndedAt(): void
     {
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date) VALUES ('COURSE001', 'TEST001', 'Course Steward', '2025-06-01')");
+        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, person_id, Role, Date) VALUES ('COURSE001', 'TEST001', 1, 'Course Steward', '2025-06-01')");
 
         $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Course Steward', '2025-06-01');
         $this->assertSame('Team member retired.', $result['message']);
@@ -145,7 +145,7 @@ class CourseServiceTest extends TestCase
 
     public function testRetireCourseTeamMemberIsNoOpOnAlreadyRetiredRow(): void
     {
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date, ended_at) VALUES ('COURSE001', 'TEST001', 'Developer', '2024-01-01', '2024-12-31')");
+        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, person_id, Role, Date, ended_at) VALUES ('COURSE001', 'TEST001', 1, 'Developer', '2024-01-01', '2024-12-31')");
 
         $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
         $this->assertSame('', $result['message']);
@@ -153,7 +153,7 @@ class CourseServiceTest extends TestCase
 
     public function testReinstateCourseTeamMemberClearsEndedAt(): void
     {
-        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, Role, Date, ended_at) VALUES ('COURSE001', 'TEST001', 'Developer', '2024-01-01', '2024-12-31')");
+        $this->db->exec("INSERT INTO courses_people (CourseID, IDIR, person_id, Role, Date, ended_at) VALUES ('COURSE001', 'TEST001', 1, 'Developer', '2024-01-01', '2024-12-31')");
 
         $result = reinstateCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
         $this->assertSame('Team member reinstated.', $result['message']);

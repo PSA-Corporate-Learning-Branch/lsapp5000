@@ -41,11 +41,11 @@ function getCourseSchedulingConfig(PDO $db, string $courseId): ?array
 function getCourseSchedulers(PDO $db, string $courseId): array
 {
     $stmt = $db->prepare("
-        SELECT DISTINCT cp.IDIR, cp.Date,
+        SELECT DISTINCT p.IDIR, cp.Date,
                p.Name, p.preferred_name, p.last_name,
                p.Title, p.profile_image
         FROM courses_people cp
-        JOIN people p ON p.IDIR = cp.IDIR
+        JOIN people p ON p.id = cp.person_id
         WHERE cp.CourseID = ? AND cp.Role = 'Scheduler'
           AND cp.ended_at IS NULL
         ORDER BY p.last_name, p.Name
@@ -533,9 +533,10 @@ function createCourseSeriesInTerm(
     // Auto-assign facilitators from the course team to every placed class.
     if ($placedIds) {
         $facStmt = $db->prepare(
-            "SELECT DISTINCT IDIR FROM courses_people
-             WHERE CourseID = ? AND Role = 'Facilitator'
-               AND ended_at IS NULL"
+            "SELECT DISTINCT p.IDIR FROM courses_people cp
+             JOIN people p ON p.id = cp.person_id
+             WHERE cp.CourseID = ? AND cp.Role = 'Facilitator'
+               AND cp.ended_at IS NULL"
         );
         $facStmt->execute([$courseId]);
         $facilitatorIdirs = $facStmt->fetchAll(PDO::FETCH_COLUMN);

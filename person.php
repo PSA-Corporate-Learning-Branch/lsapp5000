@@ -135,7 +135,8 @@ $coursesStmt = $db->prepare("
     SELECT c.*, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.CourseID = cp.CourseID
-    WHERE cp.IDIR = ? AND c.Status = 'Active'
+    JOIN people pp ON pp.id = cp.person_id
+    WHERE pp.IDIR = ? COLLATE NOCASE AND c.Status = 'Active'
     AND cp.ended_at IS NULL
     ORDER BY cp.Role, c.CourseName
 ");
@@ -147,7 +148,8 @@ $currentRolesStmt = $db->prepare("
     SELECT c.CourseID, c.CourseName, c.Featured, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.CourseID = cp.CourseID
-    WHERE cp.IDIR = ? AND c.Status = 'Active'
+    JOIN people pp ON pp.id = cp.person_id
+    WHERE pp.IDIR = ? COLLATE NOCASE AND c.Status = 'Active'
     AND cp.ended_at IS NULL
     ORDER BY cp.Role, c.CourseName
 ");

@@ -58,6 +58,29 @@ class CoursesPeoplePersonIdTest extends TestCase
         $this->assertSame(3, $ctx['person_id']);
     }
 
+    public function testRetireUsesPersonIdLookup(): void
+    {
+        // Phase 3: retire/reinstate/deleteCourseTeamHistory must locate the row
+        // via person_id, not the legacy IDIR string. Insert a row with NULL
+        // person_id and verify retire fails to find it (proving the WHERE
+        // clause keys on the FK).
+        $this->db->exec("
+            INSERT INTO courses_people (CourseID, IDIR, person_id, Role, Date)
+            VALUES ('COURSE001', 'TEST001', NULL, 'Auditor', '2026-01-15')
+        ");
+
+        $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Auditor', '2026-01-15');
+        $this->assertSame('', $result['type'],
+            'Row with NULL person_id must not be found by retireCourseTeamMember');
+
+        // Backfill person_id and confirm retire now succeeds.
+        $this->db->exec("UPDATE courses_people SET person_id = 1
+                         WHERE CourseID='COURSE001' AND IDIR='TEST001'
+                           AND Role='Auditor' AND Date='2026-01-15'");
+        $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Auditor', '2026-01-15');
+        $this->assertSame('success', $result['type']);
+    }
+
     public function testJoinViaPersonIdResolvesFixtureSeeds(): void
     {
         $rows = $this->db->query("

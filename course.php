@@ -625,10 +625,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             // Get ALL people for this course (active and retired).
             // ended_at IS NULL means the member is still on the team.
                 $allTeamStmt = $db->prepare("
-                SELECT cp.Role, cp.IDIR, cp.Date, cp.ended_at,
+                SELECT cp.Role, p.IDIR, cp.Date, cp.ended_at,
                        p.Name, p.Email, p.preferred_name, p.last_name, p.Title, p.profile_image
                 FROM courses_people cp
-                JOIN people p ON cp.IDIR = p.IDIR
+                JOIN people p ON p.id = cp.person_id
                 WHERE cp.CourseID = ?
                 ORDER BY cp.Role, cp.Date DESC
             ");

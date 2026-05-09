@@ -361,7 +361,7 @@ if ($step === 8) {
     // Current course team members (ended_at IS NULL means still on the team)
     $teamStmt = $db->prepare("
         SELECT DISTINCT p.Email FROM courses_people cp
-        JOIN people p ON p.IDIR = cp.IDIR
+        JOIN people p ON p.id = cp.person_id
         WHERE cp.CourseID = ?
           AND cp.ended_at IS NULL
           AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
@@ -450,7 +450,7 @@ if ($step === 8) {
         $roleStmt = $db->prepare("
             SELECT p.Email, cp.Role
             FROM courses_people cp
-            JOIN people p ON p.IDIR = cp.IDIR
+            JOIN people p ON p.id = cp.person_id
             WHERE cp.CourseID = ? AND cp.ended_at IS NULL
               AND p.Email IN ($rolePlaceholders)
         ");

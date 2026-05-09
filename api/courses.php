@@ -173,7 +173,7 @@ function getCourse(string $id): void
     $peopleStmt = $db->prepare("
         SELECT cp.Role, cp.Date, p.IDIR, p.Name, p.Email, p.Title
         FROM courses_people cp
-        JOIN people p ON p.IDIR = cp.IDIR
+        JOIN people p ON p.id = cp.person_id
         WHERE cp.CourseID = :id AND cp.ended_at IS NULL
         ORDER BY cp.Role, p.Name
     ");

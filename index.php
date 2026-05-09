@@ -35,7 +35,7 @@ $upcomingClasses30 = $db->query("
 
 // People / instructors
 $peopleCount = $db->query("SELECT COUNT(*) FROM people WHERE Status = 'Active'")->fetchColumn();
-$instructorsCount = $db->query("SELECT COUNT(DISTINCT IDIR) FROM courses_people")->fetchColumn();
+$instructorsCount = $db->query("SELECT COUNT(DISTINCT person_id) FROM courses_people")->fetchColumn();
 
 // Teams with member counts and descriptions
 $teamsList = $db->query("
@@ -134,7 +134,7 @@ try {
 // Course team roles with assignment counts and missing counts for steward/developer
 $courseTeamRoles = $db->query("
     SELECT ctr.name, ctr.description, ctr.importance, ctr.sort_order,
-           COUNT(DISTINCT cp.IDIR) as people_count
+           COUNT(DISTINCT cp.person_id) as people_count
     FROM course_team_roles ctr
     LEFT JOIN courses_people cp ON cp.Role = ctr.name
     GROUP BY ctr.id
@@ -278,14 +278,14 @@ $dashboardRoles = [
     'Developer' => ['icon' => 'bi-code-slash', 'color' => 'success'],
 ];
 $topByRoleStmt = $db->prepare("
-    SELECT cp.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image,
+    SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image,
            COUNT(*) as course_count
     FROM courses_people cp
-    JOIN people p ON cp.IDIR = p.IDIR
+    JOIN people p ON p.id = cp.person_id
     JOIN courses c ON cp.CourseID = c.CourseID
     WHERE cp.Role = ? AND p.Status = 'Active' AND c.Status = 'Active'
     AND cp.ended_at IS NULL
-    GROUP BY cp.IDIR
+    GROUP BY cp.person_id
     ORDER BY course_count DESC
     LIMIT 3
 ");

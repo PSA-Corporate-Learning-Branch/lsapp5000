@@ -130,7 +130,8 @@ function getPerson(string $id): void
         SELECT cp.Role AS course_role, cp.Date, c.CourseID, c.CourseName, c.Status
         FROM courses_people cp
         JOIN courses c ON c.CourseID = cp.CourseID
-        WHERE cp.IDIR = :id AND cp.ended_at IS NULL
+        JOIN people pp ON pp.id = cp.person_id
+        WHERE pp.IDIR = :id COLLATE NOCASE AND cp.ended_at IS NULL
         ORDER BY c.CourseName
     ");
     $coursesStmt->execute([':id' => $id]);

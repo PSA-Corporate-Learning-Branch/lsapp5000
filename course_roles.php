@@ -25,12 +25,12 @@ $sort = $_GET['sort'] ?? 'name';
 // All distinct roles
 $rolesStmt = $db->query("
     SELECT cp.Role,
-           COUNT(DISTINCT cp.IDIR) AS people_count,
+           COUNT(DISTINCT cp.person_id) AS people_count,
            COUNT(DISTINCT cp.CourseID) AS course_count,
            COUNT(DISTINCT CASE WHEN c.Status = 'Active' THEN cp.CourseID END) AS active_count,
            COUNT(DISTINCT CASE WHEN c.Status != 'Active' THEN cp.CourseID END) AS inactive_count
     FROM courses_people cp
-    JOIN people p ON p.IDIR = cp.IDIR
+    JOIN people p ON p.id = cp.person_id
     JOIN courses c ON c.CourseID = cp.CourseID
     WHERE cp.ended_at IS NULL
     GROUP BY cp.Role
@@ -82,7 +82,8 @@ if ($selectedPerson && $selectedRole) {
         SELECT cp.CourseID, c.CourseName, c.Status AS CourseStatus, cp.Date, cp.Role
         FROM courses_people cp
         JOIN courses c ON c.CourseID = cp.CourseID
-        WHERE cp.IDIR = ? AND cp.Role = ?
+        JOIN people pp ON pp.id = cp.person_id
+        WHERE pp.IDIR = ? COLLATE NOCASE AND cp.Role = ?
           AND cp.ended_at IS NULL
         ORDER BY cp.Date DESC, c.CourseName
     ");
@@ -115,11 +116,11 @@ if ($selectedRole && !$selectedPerson) {
                SUM(CASE WHEN c.Status = 'Active' THEN 1 ELSE 0 END) AS active_courses,
                SUM(CASE WHEN c.Status != 'Active' OR c.Status IS NULL THEN 1 ELSE 0 END) AS inactive_courses
         FROM courses_people cp
-        JOIN people p ON p.IDIR = cp.IDIR
+        JOIN people p ON p.id = cp.person_id
         JOIN courses c ON c.CourseID = cp.CourseID
         WHERE $whereClause
           AND cp.ended_at IS NULL
-        GROUP BY p.IDIR
+        GROUP BY p.id
         ORDER BY $orderBy
     ");
     $rpStmt->execute($params);

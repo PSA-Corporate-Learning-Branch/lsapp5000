@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $teamStmt = $db->prepare("
                         SELECT DISTINCT p.Email FROM courses_people cp
-                        JOIN people p ON cp.IDIR = p.IDIR
+                        JOIN people p ON p.id = cp.person_id
                         WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'Developer')
                           AND cp.ended_at IS NULL
                           AND p.Email IS NOT NULL AND p.Email != ''
