@@ -374,18 +374,44 @@ class NotificationDigestTest extends TestCase
         $this->assertSame(0, $stats['sent']);
     }
 
+    public function testProcessDailyDigestsSkipsRowsWithNullPersonId(): void
+    {
+        // Phase 3 of issue #78: the iteration must drive off person_id, not person_idir.
+        // A row with valid person_idir but NULL person_id should NOT be processed.
+        $today = date('Y-m-d');
+        $templateId = (int)$this->db->query("SELECT id FROM email_templates WHERE slug = 'course-change-comment'")->fetchColumn();
+        $this->db->prepare("
+            INSERT INTO notification_digest_items
+                (person_idir, person_id, recipient_email, template_id, template_slug, event_trigger,
+                 source_subject, source_body_text, source_body_html, context_json, digest_date, status)
+            VALUES ('TEST001', NULL, 'test1@example.com', ?, 'course-change-comment', 'course.change.comment',
+                'Orphan', 'Orphan', '<p>Orphan</p>', ?, ?, 'pending')
+        ")->execute([$templateId, json_encode(['course_name' => 'X']), $today]);
+
+        $stats = processDailyDigests($this->db, $today);
+        $this->assertSame(0, $stats['sent'], 'Rows without person_id must not be processed');
+
+        $row = $this->db->query("SELECT status FROM notification_digest_items WHERE source_subject = 'Orphan'")->fetch();
+        $this->assertSame('pending', $row['status'], 'Orphan row stays pending so a future backfill can pick it up');
+    }
+
     // ── helpers ─────────────────────────────────────────────────
 
     private function stageItem(string $idir, string $email, string $slug, string $event, string $subject, string $date): void
     {
         $templateId = (int)$this->db->query("SELECT id FROM email_templates WHERE slug = " . $this->db->quote($slug))->fetchColumn();
+        $personIdStmt = $this->db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+        $personIdStmt->execute([':idir' => $idir]);
+        $personId = $personIdStmt->fetchColumn();
+        $personId = $personId !== false ? (int)$personId : null;
+
         $this->db->prepare("
             INSERT INTO notification_digest_items
-                (person_idir, recipient_email, template_id, template_slug, event_trigger,
+                (person_idir, person_id, recipient_email, template_id, template_slug, event_trigger,
                  source_subject, source_body_text, source_body_html, context_json, digest_date, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
         ")->execute([
-            $idir, $email, $templateId ?: null, $slug, $event,
+            $idir, $personId, $email, $templateId ?: null, $slug, $event,
             $subject, strip_tags($subject), "<p>$subject</p>",
             json_encode(['course_name' => 'Leadership 101', 'course_url' => 'https://example.com/c']),
             $date,

@@ -183,21 +183,25 @@ function processDailyDigests(PDO $db, string $digestDate, bool $dryRun = false):
     }
 
     $personsStmt = $db->prepare("
-        SELECT DISTINCT person_idir
-        FROM notification_digest_items
-        WHERE digest_date = ? AND status = 'pending'
-        ORDER BY person_idir
+        SELECT DISTINCT ndi.person_id, p.IDIR
+        FROM notification_digest_items ndi
+        JOIN people p ON p.id = ndi.person_id
+        WHERE ndi.digest_date = ? AND ndi.status = 'pending'
+        ORDER BY p.IDIR
     ");
     $personsStmt->execute([$digestDate]);
-    $idirs = $personsStmt->fetchAll(PDO::FETCH_COLUMN);
+    $persons = $personsStmt->fetchAll();
 
-    foreach ($idirs as $idir) {
+    foreach ($persons as $person) {
+        $personId = (int)$person['person_id'];
+        $idir = $person['IDIR'];
+
         $itemsStmt = $db->prepare("
             SELECT * FROM notification_digest_items
-            WHERE person_idir = ? AND digest_date = ? AND status = 'pending'
+            WHERE person_id = ? AND digest_date = ? AND status = 'pending'
             ORDER BY event_trigger, id
         ");
-        $itemsStmt->execute([$idir, $digestDate]);
+        $itemsStmt->execute([$personId, $digestDate]);
         $items = $itemsStmt->fetchAll();
         if (!$items) {
             continue;
