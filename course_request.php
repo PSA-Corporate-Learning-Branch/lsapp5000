@@ -214,11 +214,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
 
                 // Team members
-                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, Role, IDIR, Date) VALUES (?, ?, ?, date('now'))");
+                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, Role, IDIR, person_id, Date) VALUES (?, ?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), date('now'))");
                 foreach ($draft['team_members'] ?? [] as $i => $idir) {
                     $role = $draft['team_roles'][$i] ?? '';
                     if ($idir && $role) {
-                        $teamStmt->execute([$courseId, $role, $idir]);
+                        $teamStmt->execute([$courseId, $role, $idir, $idir]);
                     }
                 }
 

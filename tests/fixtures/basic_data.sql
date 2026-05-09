@@ -19,10 +19,10 @@ INSERT INTO classes (ClassID, CourseID, StartDate, EndDate, VenueID, Status, Enr
 ('CLASS002', 'COURSE002', '2025-11-15', '2025-11-15', 2, 'Active', 20, 25),
 ('CLASS003', 'COURSE001', '2025-10-01', '2025-10-03', 1, 'Active', 10, 20);
 
-INSERT INTO courses_people (CourseID, Role, IDIR, Date) VALUES
-('COURSE001', 'Instructor', 'TEST001', '2025-01-01'),
-('COURSE001', 'Developer', 'TEST002', '2025-01-01'),
-('COURSE002', 'Instructor', 'TEST001', '2025-02-01');
+INSERT INTO courses_people (CourseID, Role, IDIR, person_id, Date) VALUES
+('COURSE001', 'Instructor', 'TEST001', 1, '2025-01-01'),
+('COURSE001', 'Developer', 'TEST002', 2, '2025-01-01'),
+('COURSE002', 'Instructor', 'TEST001', 1, '2025-02-01');
 
 INSERT INTO development_partners (id, status, type, name, description, url, contact_name, contact_email) VALUES
 (1, 'active', 'development', 'Test Dev Partner', 'A test development partner.', 'https://example.com', 'Jane Contact', 'jane@example.com'),

@@ -141,13 +141,14 @@ function addCourseTeamMember(PDO $db, int|string $courseId, string $idir, string
     if (!$idir || !$role) {
         return ['message' => '', 'type' => ''];
     }
-    $personCheck = $db->prepare("SELECT IDIR FROM people WHERE IDIR = ?");
+    $personCheck = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
     $personCheck->execute([$idir]);
-    if ($personCheck->fetchColumn()) {
+    $personPkValue = $personCheck->fetchColumn();
+    if ($personPkValue !== false) {
         $stmt = $db->prepare(
-            "INSERT OR IGNORE INTO courses_people (CourseID, IDIR, Role, Date) VALUES (?, ?, ?, date('now'))"
+            "INSERT OR IGNORE INTO courses_people (CourseID, IDIR, person_id, Role, Date) VALUES (?, ?, ?, ?, date('now'))"
         );
-        $stmt->execute([$courseId, $idir, $role]);
+        $stmt->execute([$courseId, $idir, (int)$personPkValue, $role]);
         return ['message' => $role . ' added.', 'type' => 'success'];
     }
     return ['message' => 'Person not found.', 'type' => 'danger'];
