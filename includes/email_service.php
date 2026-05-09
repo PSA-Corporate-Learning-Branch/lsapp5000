@@ -317,7 +317,7 @@ function resolveRecipients(array $template, array $context, array $dynamicRecipi
             $stmt = $db->prepare("
                 SELECT p.Email
                 FROM functions_people fp
-                JOIN people p ON p.IDIR = fp.person_idir
+                JOIN people p ON p.id = fp.person_id
                 WHERE fp.function_id = ?
                   AND p.Email IS NOT NULL
                   AND p.Email != ''

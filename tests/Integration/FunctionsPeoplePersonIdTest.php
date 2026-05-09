@@ -107,6 +107,35 @@ class FunctionsPeoplePersonIdTest extends TestCase
         $this->assertSame(3, $ctx['person_id']);
     }
 
+    public function testFunctionMapListingFiltersByPersonId(): void
+    {
+        // Phase 3: function-map.php's assigned-people listing must JOIN people via
+        // person_id. Insert a row with valid person_idir but NULL person_id; that
+        // row must not appear in the listing.
+        $this->db->exec("
+            INSERT OR IGNORE INTO functions_people (function_id, person_idir, person_id)
+            VALUES (3, 'TEST001', NULL)
+        ");
+
+        $response = $this->requestPage(
+            'function-map.php',
+            ['id' => '3'],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST002',
+            ]
+        );
+
+        $this->assertSame(200, $response['status']);
+        // The assigned-people list builds person.php links from p.IDIR. With the
+        // legacy join (fp.person_idir=p.IDIR) the orphan row would resolve to
+        // TEST001 and render person.php?id=TEST001. With the new person_id join,
+        // the orphan p.IDIR is NULL so no such link appears. (TEST001 still
+        // appears in the unrelated "add person" autocomplete datalist.)
+        $this->assertStringNotContainsString('person.php?id=TEST001', $response['body'],
+            'Orphan functions_people row leaked into rendered listing');
+    }
+
     public function testJoinViaPersonIdResolves(): void
     {
         $rows = $this->db->query("

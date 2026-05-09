@@ -250,7 +250,8 @@ $functionsStmt = $db->prepare("
     SELECT f.id, f.name, f.category
     FROM functions_people fp
     JOIN functions f ON fp.function_id = f.id
-    WHERE fp.person_idir = ?
+    JOIN people p ON p.id = fp.person_id
+    WHERE p.IDIR = ? COLLATE NOCASE
     ORDER BY f.category, f.name
 ");
 $functionsStmt->execute([$idir]);

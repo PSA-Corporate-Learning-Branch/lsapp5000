@@ -141,7 +141,8 @@ function getPerson(string $id): void
         SELECT f.id, f.category, f.name, f.description
         FROM functions f
         JOIN functions_people fp ON fp.function_id = f.id
-        WHERE fp.person_idir = :id
+        JOIN people p ON p.id = fp.person_id
+        WHERE p.IDIR = :id COLLATE NOCASE
         ORDER BY f.category, f.name
     ");
     $funcStmt->execute([':id' => $id]);

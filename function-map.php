@@ -46,7 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $personIdir = $_POST['person_id'] ?? '';
 
         if ($functionId && $personIdir) {
-            $stmt = $db->prepare("DELETE FROM functions_people WHERE function_id = ? AND person_idir = ?");
+            $stmt = $db->prepare("
+                DELETE FROM functions_people
+                WHERE function_id = ?
+                  AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
+            ");
             $stmt->execute([$functionId, $personIdir]);
         }
         header("Location: $base/function-map.php?id=$functionId");
@@ -126,7 +130,7 @@ if (isset($_GET['msg'])) {
 
 // Load all functions grouped by category
 $functions = $db->query("
-    SELECT f.*, COUNT(fp.person_idir) as people_count
+    SELECT f.*, COUNT(fp.person_id) as people_count
     FROM functions f
     LEFT JOIN functions_people fp ON f.id = fp.function_id
     GROUP BY f.id
@@ -153,7 +157,7 @@ if ($selectedId) {
         $peopleStmt = $db->prepare("
             SELECT p.IDIR, p.Name, p.Title, p.Email, p.Status
             FROM functions_people fp
-            LEFT JOIN people p ON fp.person_idir = p.IDIR
+            LEFT JOIN people p ON p.id = fp.person_id
             WHERE fp.function_id = ?
             ORDER BY p.Name
         ");
