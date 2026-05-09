@@ -111,16 +111,16 @@ $first = $classes[0] ?? null;
 $seriesFacilitators = [];
 if ($seriesId) {
     $facStmt = $db->prepare(
-        "SELECT sa.IDIR, sa.role, p.Name AS person_name, p.preferred_name,"
+        "SELECT p.IDIR, sa.role, p.Name AS person_name, p.preferred_name,"
         . " COUNT(*) AS class_count,"
         . " SUM(CASE WHEN sa.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_count,"
         . " SUM(CASE WHEN sa.status = 'pending' THEN 1 ELSE 0 END) AS pending_count,"
         . " SUM(CASE WHEN sa.status = 'declined' THEN 1 ELSE 0 END) AS declined_count"
         . " FROM scheduling_assignments sa"
-        . " JOIN people p ON sa.IDIR = p.IDIR"
+        . " JOIN people p ON p.id = sa.person_id"
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
         . " WHERE sc.series_id = ?"
-        . " GROUP BY sa.IDIR, sa.role"
+        . " GROUP BY sa.person_id, sa.role"
         . " ORDER BY sa.role, p.Name"
     );
     $facStmt->execute([$seriesId]);

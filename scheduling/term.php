@@ -149,7 +149,7 @@ if ($classIds) {
     $astmt = $db->prepare(
         "SELECT sa.*, p.Name AS person_name, p.preferred_name"
         . " FROM scheduling_assignments sa"
-        . " JOIN people p ON sa.IDIR = p.IDIR"
+        . " JOIN people p ON p.id = sa.person_id"
         . " WHERE sa.scheduling_class_id IN ($placeholders)" // nosemgrep
         . " ORDER BY sa.role, p.Name"
     );

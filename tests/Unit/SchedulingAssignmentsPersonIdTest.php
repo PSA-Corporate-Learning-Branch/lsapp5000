@@ -61,6 +61,36 @@ class SchedulingAssignmentsPersonIdTest extends TestCase
         $this->assertSame(3, $ctx['person_id']);
     }
 
+    public function testGetMyAssignmentsSkipsRowsWithNullPersonId(): void
+    {
+        // Phase 3: getMyAssignments must filter on person_id, not IDIR.
+        // Insert an extra assignment with valid IDIR but NULL person_id; it
+        // must not appear in TEST001's result set.
+        $this->db->exec("
+            INSERT INTO scheduling_assignments (scheduling_class_id, IDIR, person_id, role, status, assigned_by)
+            VALUES (1, 'TEST001', NULL, 'tech', 'pending', 'TEST002')
+        ");
+
+        $assignments = getMyAssignments($this->db, 'TEST001');
+        foreach ($assignments as $a) {
+            $this->assertNotSame('tech', $a['role'], 'Orphan tech-role row leaked into getMyAssignments');
+        }
+    }
+
+    public function testGetClassAssignmentsSkipsRowsWithNullPersonId(): void
+    {
+        // Same idea, but for getClassAssignments — its INNER JOIN to people via
+        // person_id must drop rows where person_id is NULL.
+        $this->db->exec("
+            INSERT INTO scheduling_assignments (scheduling_class_id, IDIR, person_id, role, status, assigned_by)
+            VALUES (2, 'TEST001', NULL, 'facilitator', 'pending', 'TEST002')
+        ");
+
+        $assignments = getClassAssignments($this->db, 2);
+        $this->assertEmpty($assignments,
+            'Class 2 has only an orphan row; result should be empty after person_id JOIN filter');
+    }
+
     public function testJoinViaPersonIdResolves(): void
     {
         assignFacilitator($this->db, 2, 'TEST003', 'facilitator', 'TEST002');

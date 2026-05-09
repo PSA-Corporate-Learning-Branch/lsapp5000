@@ -63,6 +63,27 @@ class SchedulingTermsCreatedByIdTest extends TestCase
         $this->assertSame(2, $ctx['created_by_id']);
     }
 
+    public function testGetSchedulingTermReturnsCreatedByFromFk(): void
+    {
+        // Phase 3: getSchedulingTerm must read created_by via the FK to
+        // people.id. We can't construct a divergent state (FK on the legacy
+        // column prevents it), but we can confirm that NULL'ing the FK column
+        // makes created_by NULL — proving the field is sourced from the FK,
+        // not the legacy string column.
+        $result = createSchedulingTerm($this->db, [
+            'name' => 'FK Source Probe',
+            'start_date' => '2027-01-01',
+            'end_date' => '2027-04-30',
+        ], 'TEST002');
+        $termId = (int)$result['id'];
+
+        $this->db->exec("UPDATE scheduling_terms SET created_by_id = NULL WHERE id = $termId");
+
+        $term = getSchedulingTerm($this->db, $termId);
+        $this->assertNull($term['created_by'],
+            'created_by must come from JOIN people via created_by_id; clearing the FK clears it');
+    }
+
     public function testJoinViaCreatedByIdResolves(): void
     {
         $result = createSchedulingTerm($this->db, [
