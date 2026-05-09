@@ -34,13 +34,19 @@ class ApiTokenAuthTest extends TestCase
 
     private function insertToken(string $idir, string $token, ?string $expiresAt = null, int $rateLimit = 60): int
     {
+        $personIdStmt = $this->db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+        $personIdStmt->execute([':idir' => $idir]);
+        $personId = $personIdStmt->fetchColumn();
+        $personId = $personId !== false ? (int)$personId : null;
+
         $stmt = $this->db->prepare("
-            INSERT INTO api_tokens (token_hash, idir, name, expires_at, rate_limit)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO api_tokens (token_hash, idir, person_id, name, expires_at, rate_limit)
+            VALUES (?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([
             hash('sha256', $token),
             $idir,
+            $personId,
             'Test Token',
             $expiresAt,
             $rateLimit,
@@ -112,6 +118,32 @@ class ApiTokenAuthTest extends TestCase
 
         $this->assertSame(403, $response['status']);
         $this->assertSame('Superadmin access required', $body['error']['message'] ?? null);
+    }
+
+    public function testBearerTokenAuthFailsWhenPersonIdIsNull(): void
+    {
+        // Phase 3 of issue #78: the bootstrap auth join must resolve via person_id,
+        // not idir. A token with a valid idir but a NULL person_id must not authenticate.
+        $token = 'orphan-token-123';
+        $stmt = $this->db->prepare("
+            INSERT INTO api_tokens (token_hash, idir, person_id, name, rate_limit)
+            VALUES (?, ?, NULL, ?, ?)
+        ");
+        $stmt->execute([hash('sha256', $token), 'TEST001', 'Orphan Token', 60]);
+
+        $response = $this->requestPage(
+            'api/people.php',
+            [],
+            [],
+            [
+                'REMOTE_USER' => '',
+                'HTTP_AUTHORIZATION' => 'Bearer ' . $token,
+            ]
+        );
+        $body = json_decode($response['body'], true);
+
+        $this->assertSame(401, $response['status']);
+        $this->assertSame('Invalid or expired API token', $body['error']['message'] ?? null);
     }
 
     public function testBearerTokenRateLimitIsEnforced(): void

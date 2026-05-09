@@ -52,7 +52,7 @@ function listTokens(): void
         SELECT t.id, t.idir, t.name, t.created_at, t.last_used_at, t.expires_at, t.rate_limit,
                p.Name AS person_name
         FROM api_tokens t
-        LEFT JOIN people p ON p.IDIR = t.idir
+        LEFT JOIN people p ON p.id = t.person_id
         $where
         ORDER BY t.created_at DESC
         LIMIT :limit OFFSET :offset

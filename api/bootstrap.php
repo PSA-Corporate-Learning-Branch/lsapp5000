@@ -102,9 +102,9 @@ function apiRequireAuth(bool|int $requiredLevel = false): void
         $hash = hash('sha256', $token);
 
         $stmt = $db->prepare("
-            SELECT t.id, t.idir, t.expires_at, t.rate_limit, p.Super, p.role_level
+            SELECT t.id, p.IDIR AS idir, t.expires_at, t.rate_limit, p.Super, p.role_level
             FROM api_tokens t
-            JOIN people p ON p.IDIR = t.idir
+            JOIN people p ON p.id = t.person_id
             WHERE t.token_hash = ? AND p.Status = 'Active'
         ");
         $stmt->execute([$hash]);
