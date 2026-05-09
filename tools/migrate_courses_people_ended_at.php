@@ -43,12 +43,17 @@ $db->exec("DROP TRIGGER IF EXISTS audit_courses_people_ins");
 $db->exec("DROP TRIGGER IF EXISTS audit_courses_people_upd");
 $db->exec("DROP TRIGGER IF EXISTS audit_courses_people_del");
 
+// Phase 4 (issue #78): triggers reference person_id, not the legacy IDIR
+// column. After the Phase 4 rebuild the IDIR column is gone, so triggers
+// that read NEW.IDIR / OLD.IDIR raise a runtime error on every audited
+// write. Keep this migration's trigger DDL in sync with the post-Phase-4
+// schema in database/schema.sql.
 $db->exec(<<<'SQL'
 CREATE TRIGGER audit_courses_people_ins AFTER INSERT ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses_people.inserted', 'courses_people', NEW.CourseID || ':' || NEW.IDIR, 'insert',
+    VALUES ('courses_people.inserted', 'courses_people', NEW.CourseID || ':' || CAST(NEW.person_id AS TEXT), 'insert',
         audit_actor(), audit_ip(),
-        json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'IDIR', NEW.IDIR,
+        json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'person_id', NEW.person_id,
             'Date', NEW.Date, 'ended_at', NEW.ended_at));
 END
 SQL);
@@ -56,12 +61,12 @@ SQL);
 $db->exec(<<<'SQL'
 CREATE TRIGGER audit_courses_people_upd AFTER UPDATE ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('courses_people.updated', 'courses_people', NEW.CourseID || ':' || NEW.IDIR, 'update',
+    VALUES ('courses_people.updated', 'courses_people', NEW.CourseID || ':' || CAST(NEW.person_id AS TEXT), 'update',
         audit_actor(), audit_ip(),
         audit_diff(
-            json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'IDIR', OLD.IDIR,
+            json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'person_id', OLD.person_id,
                 'Date', OLD.Date, 'ended_at', OLD.ended_at),
-            json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'IDIR', NEW.IDIR,
+            json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'person_id', NEW.person_id,
                 'Date', NEW.Date, 'ended_at', NEW.ended_at)));
 END
 SQL);
@@ -69,9 +74,9 @@ SQL);
 $db->exec(<<<'SQL'
 CREATE TRIGGER audit_courses_people_del AFTER DELETE ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses_people.deleted', 'courses_people', OLD.CourseID || ':' || OLD.IDIR, 'delete',
+    VALUES ('courses_people.deleted', 'courses_people', OLD.CourseID || ':' || CAST(OLD.person_id AS TEXT), 'delete',
         audit_actor(), audit_ip(),
-        json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'IDIR', OLD.IDIR,
+        json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'person_id', OLD.person_id,
             'Date', OLD.Date, 'ended_at', OLD.ended_at));
 END
 SQL);

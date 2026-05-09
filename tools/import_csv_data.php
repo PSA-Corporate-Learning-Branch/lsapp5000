@@ -512,6 +512,37 @@ try {
             continue;
         }
 
+        // courses_people (Phase 4): the CSV ships an IDIR column but the
+        // table doesn't have one anymore. Backfill people.id from rowid
+        // first (the people table was just imported above), then translate
+        // each row's IDIR into person_id before the generic loop runs.
+        if ($tableName === 'courses_people') {
+            $db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
+            $idLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+            $translated = [];
+            $missing = 0;
+            foreach ($csvData as $row) {
+                $rowIdir = $row['IDIR'] ?? $row['idir'] ?? null;
+                if ($rowIdir === null || $rowIdir === '') {
+                    $missing++;
+                    continue;
+                }
+                $idLookup->execute([':idir' => $rowIdir]);
+                $personPk = $idLookup->fetchColumn();
+                if ($personPk === false) {
+                    $missing++;
+                    continue;
+                }
+                unset($row['IDIR'], $row['idir']);
+                $row['person_id'] = (int)$personPk;
+                $translated[] = $row;
+            }
+            $csvData = $translated;
+            if ($missing > 0) {
+                echo "  Skipped $missing rows whose IDIR has no matching people row.\n";
+            }
+        }
+
         // Get table columns from database
         $result = $db->query("PRAGMA table_info($tableName)");
         $tableColumns = [];
