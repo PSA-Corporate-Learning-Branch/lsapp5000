@@ -65,9 +65,14 @@ function createSchedulingTerm(PDO $db, array $data, string $userId): array
         return ['message' => implode(' ', $errors), 'type' => 'danger', 'id' => null];
     }
 
+    $personPk = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+    $personPk->execute([':idir' => $userId]);
+    $personPkValue = $personPk->fetchColumn();
+    $personPkValue = $personPkValue !== false ? (int)$personPkValue : null;
+
     $stmt = $db->prepare(
-        "INSERT INTO scheduling_terms (name, start_date, end_date, notes, created_by)"
-        . " VALUES (?, ?, ?, ?, ?)"
+        "INSERT INTO scheduling_terms (name, start_date, end_date, notes, created_by, created_by_id)"
+        . " VALUES (?, ?, ?, ?, ?, ?)"
     );
     $stmt->execute([
         sanitizeText($data['name']),
@@ -75,6 +80,7 @@ function createSchedulingTerm(PDO $db, array $data, string $userId): array
         $data['end_date'],
         sanitizeText($data['notes'] ?? ''),
         $userId,
+        $personPkValue,
     ]);
     return [
         'message' => 'Term created.',
