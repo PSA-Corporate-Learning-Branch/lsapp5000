@@ -139,6 +139,13 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 17,
         ],
+        'page_feedback_auto_close' => [
+            'label' => 'Page Feedback Auto-Close',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/page-feedback-auto-close.php'],
+            'schedule' => '* * * * *',
+            'platform' => 'any',
+            'sort_order' => 18,
+        ],
     ];
 }
 
