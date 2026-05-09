@@ -6,10 +6,15 @@ require_once __DIR__ . '/../includes/app_settings.php';
 // Super-admin only
 requireAuth(true);
 
+require_once __DIR__ . '/../includes/page_feedback_service.php';
+
 // Check configuration status for each integration
 $demographicUrl = getAppSetting('demographic_api_url') ?? '';
 $demographicHasToken = getAppSetting('demographic_api_token_encrypted') !== null;
 $demographicConfigured = $demographicUrl && $demographicHasToken;
+
+$feedbackAccepting = pageFeedbackIsAcceptingNew();
+$feedbackCloseAt = pageFeedbackCloseAt();
 
 $chesClientId = getAppSetting('ches_client_id') ?? '';
 $chesHasSecret = getAppSetting('ches_client_secret_encrypted') !== null;
@@ -37,6 +42,9 @@ $base = APP_BASE_PATH;
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/github.php">GitHub</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/page-feedback.php">Page Feedback</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>
@@ -136,6 +144,34 @@ $base = APP_BASE_PATH;
                             </div>
                             <div class="card-footer">
                                 <a href="<?= $base ?>/settings/github.php" class="btn btn-sm btn-outline-primary">
+                                    Configure
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Page Feedback Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-chat-square-text"></i> Page Feedback</h2>
+                                <p class="card-text text-body-secondary">
+                                    Pause new feedback during triage windows. Existing threads stay open.
+                                </p>
+                                <div class="mb-3">
+                                    <?php if ($feedbackAccepting) : ?>
+                                        <span class="badge bg-success">Accepting</span>
+                                    <?php else : ?>
+                                        <span class="badge bg-secondary">Paused</span>
+                                    <?php endif; ?>
+                                    <?php if ($feedbackCloseAt !== null && $feedbackAccepting) : ?>
+                                        <span class="badge bg-info-subtle text-info-emphasis">
+                                            Auto-close <?= htmlspecialchars($feedbackCloseAt) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/page-feedback.php" class="btn btn-sm btn-outline-primary">
                                     Configure
                                 </a>
                             </div>
