@@ -53,6 +53,31 @@ $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $new
 echo "Loading vacation seed data...\n";
 
 $sql = file_get_contents($seedFile);
+
+// Issue #78 phase 4 dropped leave_entries.person_idir and leave_entries.created_by.
+// Older seed files (generated before the rename) use those column names — translate
+// each legacy INSERT to the current INSERT...SELECT form that resolves person_id
+// from people.IDIR and stores created_by_id = NULL for the SYSTEM source.
+if (strpos($sql, 'person_idir') !== false) {
+    $sql = preg_replace_callback(
+        '/INSERT INTO leave_entries \(person_idir, leave_type_id, start_date, end_date, start_portion, end_portion, notes, source, created_by\) VALUES \(\'([^\']+)\', (\d+), \'([^\']+)\', \'([^\']+)\', \'([^\']+)\', \'([^\']+)\', \'((?:[^\']|\'\')*)\', \'([^\']+)\', \'[^\']+\'\);/',
+        function (array $m): string {
+            return sprintf(
+                "INSERT INTO leave_entries (person_id, leave_type_id, start_date, end_date, start_portion, end_portion, notes, source, created_by_id) SELECT id, %d, '%s', '%s', '%s', '%s', '%s', '%s', NULL FROM people WHERE IDIR = '%s' COLLATE NOCASE;",
+                (int)$m[2],
+                $m[3],
+                $m[4],
+                $m[5],
+                $m[6],
+                $m[7],
+                $m[8],
+                $m[1]
+            );
+        },
+        $sql
+    );
+}
+
 $db->exec($sql);
 
 $count = $db->query("SELECT COUNT(*) FROM leave_entries WHERE source = 'import'")->fetchColumn();

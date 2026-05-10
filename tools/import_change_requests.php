@@ -5,11 +5,13 @@ enforceCliOnly();
 
 
 /**
- * Import Course Change Requests from JSON files
- * Processes JSON files from data/course-change-requests/ directory
+ * Import Course Change Requests from JSON files.
+ *
+ * Function-only file — included by tools/import_csv_data.php, which passes its
+ * own PDO into importChangeRequests($db). Do NOT require db_connection.php
+ * here: that opens a second SQLite connection which collides with the parent's
+ * locks (SQLITE_BUSY on PRAGMA journal_mode = WAL).
  */
-
-require_once __DIR__ . '/../includes/db_connection.php';
 
 function importChangeRequests($db)
 {
