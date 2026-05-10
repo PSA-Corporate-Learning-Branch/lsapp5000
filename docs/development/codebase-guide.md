@@ -372,6 +372,7 @@ There are several categories of shared code in `includes/`.
 
 - `course_service.php`
 - `class_service.php`
+- `person_service.php`
 - `audit_service.php`
 - `email_service.php`
 - `vacation_service.php`

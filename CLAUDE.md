@@ -101,6 +101,7 @@ Standalone directories with own auth/header/footer:
 - `github_client.php`: GitHub API client for repo stats, docs sync, org info
 - `newsletter_db.php`: Separate PDO connection to newsletter SQLite database
 - `Parsedown.php`: Markdown parsing library
+- `person_service.php`: Admin people operations — `renamePersonIdir()` (super-only IDIR rename, cascades to denormalized references in `courses`, `classes`, `partner_contacts`).
 - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
 - `content_inventory_db.php`: Content inventory database connection
 - `runtime_guard.php`: CLI-only enforcement for backend scripts
@@ -241,6 +242,7 @@ Existing service files and their scope:
 | `includes/class_service.php` | Service requests, class notes, facilitator/assigned lists |
 | `includes/course_edit_service.php` | Course form validation (`validateCourseForm`) and persistence (`saveCourse`) |
 | `includes/profile_image_service.php` | Photo upload, EXIF rotation, crop, resize, deletion |
+| `includes/person_service.php` | Admin people operations — IDIR rename with cascade |
 | `includes/email_service.php` | Email templating, recipient resolution, queue management |
 
 **Pattern for new service functions:**

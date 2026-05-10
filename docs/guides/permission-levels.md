@@ -45,6 +45,7 @@ Changing a permission level takes effect on the user's next page load (the sessi
 - Data Sync (course & enrolment sync)
 - Content Inventory
 - Permission Level editing on profiles
+- IDIR rename on profiles
 - Database tools
 
 ## Related

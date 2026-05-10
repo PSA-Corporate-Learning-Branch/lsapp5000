@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/person_edit_helpers.php';
+require_once __DIR__ . '/includes/person_service.php';
 require_once __DIR__ . '/includes/profile_image_service.php';
 
 requireAuth();
@@ -26,6 +27,42 @@ $messageType = '';
 $teams = $db->query("SELECT id, name FROM teams ORDER BY sort_order")->fetchAll(PDO::FETCH_ASSOC);
 
 $profileImageDir = UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR;
+
+// Handle IDIR rename (super-only, separate form)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'rename_idir') {
+    requireCSRFToken();
+    if (!isSuperUser()) {
+        showAccessDenied('Insufficient Privileges', 'Only superadmins can rename an IDIR.');
+        exit;
+    }
+
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ?");
+    $personIdStmt->execute([$idir]);
+    $personId = $personIdStmt->fetchColumn();
+    if ($personId === false) {
+        header('Location: people.php');
+        exit;
+    }
+
+    $newIdirInput = trim((string)($_POST['new_idir'] ?? ''));
+    $confirmed = !empty($_POST['rename_confirm']);
+
+    if (!$confirmed) {
+        redirectWithFlash(
+            APP_BASE_PATH . '/person_edit.php?id=' . urlencode($idir),
+            'You must check the confirmation box to rename an IDIR.',
+            'danger'
+        );
+    }
+
+    $result = renamePersonIdir($db, (int)$personId, $newIdirInput, $currentUser);
+    $targetIdir = ($result['type'] === 'success') ? $result['new_idir'] : $idir;
+    redirectWithFlash(
+        APP_BASE_PATH . '/person_edit.php?id=' . urlencode($targetIdir),
+        $result['message'],
+        $result['type']
+    );
+}
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -143,6 +180,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirectWithFlash(APP_BASE_PATH . '/person.php?id=' . urlencode($idir), 'Profile updated.', 'success');
         }
     }
+}
+
+// Pick up flash from rename redirect
+$flash = getFlash();
+if ($flash && !$message) {
+    $message = $flash['message'];
+    $messageType = $flash['type'];
 }
 
 // Load person
@@ -424,6 +468,47 @@ $base = APP_BASE_PATH;
                     <a href="<?= $base ?>/person.php?id=<?= htmlspecialchars(urlencode($idir)) ?>" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
+
+            <?php if (isSuperUser()) : ?>
+                <div class="card mb-4 border-danger-subtle">
+                    <div class="card-header bg-danger-subtle">
+                        <h2 class="h6 mb-0">Rename IDIR</h2>
+                    </div>
+                    <div class="card-body">
+                        <p class="small text-body-secondary mb-3">
+                            Use this when the directory has changed this person's IDIR. Updates <code>people.IDIR</code>
+                            and cascades to denormalized references in <code>courses</code>, <code>classes</code>,
+                            and <code>partner_contacts</code>. Audit history is preserved with the original IDIR.
+                        </p>
+                        <form method="post" class="row g-3 align-items-end">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="rename_idir">
+                            <div class="col-md-4">
+                                <label for="current_idir" class="form-label">Current IDIR</label>
+                                <input type="text" class="form-control" id="current_idir"
+                                       value="<?= htmlspecialchars($person['IDIR']) ?>" disabled>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="new_idir" class="form-label">New IDIR <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="new_idir" name="new_idir"
+                                       pattern="[A-Za-z0-9._\-]+" required>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-danger">Rename</button>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="rename_confirm" name="rename_confirm" value="1" required>
+                                    <label class="form-check-label" for="rename_confirm">
+                                        I understand this rewrites the IDIR for <strong><?= htmlspecialchars($person['Name']) ?></strong>
+                                        across the application.
+                                    </label>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>

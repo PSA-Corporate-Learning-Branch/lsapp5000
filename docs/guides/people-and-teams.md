@@ -99,6 +99,17 @@ Editable fields include:
 - **Profile photo** -- upload, crop, or remove (see below)
 - **Email notifications** -- choose between receiving internal notifications as they happen (default) or receiving one end-of-day digest. Only internal FYI templates that admins have flagged as digest-eligible are ever deferred; confirmations and action-required emails always send immediately. The configured send time is app-wide and lives in **Settings > Daily Digest**. See [Auto Email System](auto-email-system.md) for routing details.
 
+### Renaming an IDIR
+
+Superadmins only. When the directory changes a person's IDIR (rare but it happens), the **Rename IDIR** panel at the bottom of the edit page applies the rename across the application in one transaction:
+
+- `people.IDIR` is updated by surrogate `id`
+- Denormalized references in `courses` (`CourseOwner`, `RequestedBy`), `classes` (`RequestedBy`, `Shipper`), and `partner_contacts.idir` (only rows linked by `person_id`) are updated to the new IDIR
+- An audit row (`action = rename_idir`) is written with the old and new values
+- Audit history (`audit_log.actor` and similar historical attribution columns) is intentionally **not** rewritten — past actions remain attributed to the IDIR that performed them
+
+You must check the confirmation box and the new IDIR must be unique (case-insensitive) and use only letters, digits, dot, underscore, or hyphen. The page redirects to the new IDIR's edit URL on success.
+
 ### Profile Photos
 
 People can upload a profile photo from the edit page. The upload process:
