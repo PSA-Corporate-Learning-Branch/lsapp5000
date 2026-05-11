@@ -280,7 +280,7 @@ $base = APP_BASE_PATH;
                 localStorage.setItem('theme', mode);
             }
             icon.className = 'bi ' + (icons[mode] || icons.auto);
-            toggle.querySelectorAll('.dropdown-item').forEach(function(item) {
+            toggle.parentNode.querySelectorAll('.dropdown-item').forEach(function(item) {
                 item.classList.toggle('active', item.getAttribute('data-theme-value') === mode);
             });
         }
