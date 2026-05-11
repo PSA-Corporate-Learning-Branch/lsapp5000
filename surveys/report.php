@@ -181,7 +181,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </div>
             <?php else : ?>
-                <?php 
+                <?php
                 $svSkipKeys = ['courseCode', 'classCode'];
                 foreach ($questions as $key => $q) :
                     if (!isset($compiled[$key]) || in_array($key, $svSkipKeys)) {
@@ -233,19 +233,19 @@ require_once __DIR__ . '/../includes/header.php';
                                     $count = $data['values'][$optKey] ?? 0;
                                     $pct = $data['total'] > 0 ? round(($count / $data['total']) * 100) : 0;
                                     ?>
-                                <div class="mb-2">
-                                    <div class="d-flex justify-content-between small">
-                                        <span><?= htmlspecialchars($optLabel) ?></span>
-                                        <span class="text-body-secondary"><?= $count ?> (<?= $pct ?>%)</span>
+                                    <div class="mb-2">
+                                        <div class="d-flex justify-content-between small">
+                                            <span><?= htmlspecialchars($optLabel) ?></span>
+                                            <span class="text-body-secondary"><?= $count ?> (<?= $pct ?>%)</span>
+                                        </div>
+                                        <div class="progress" style="height: 6px;">
+                                            <div class="progress-bar" style="width: <?= $pct ?>%; --bs-progress-bar-bg:<?= $chartColors[$chartColorIndex] ?>"></div>
+                                        </div>
                                     </div>
-                                    <div class="progress" style="height: 6px;">
-                                        <div class="progress-bar" style="width: <?= $pct ?>%; --bs-progress-bar-bg:<?= $chartColors[$chartColorIndex] ?>"></div>
-                                    </div>
-                                </div>
-                                <?php 
-                                    // Increment color index, and loop back to the start once we reach the end
-                                    $chartColorIndex + 1 < count($chartColors) ? $chartColorIndex++ : $chartColorIndex = 0; 
-                                ?>
+                                    <?php
+                                        // Increment color index, and loop back to the start once we reach the end
+                                        $chartColorIndex + 1 < count($chartColors) ? $chartColorIndex++ : $chartColorIndex = 0;
+                                    ?>
                                 <?php endforeach; ?>
                             </div>
                         </div>

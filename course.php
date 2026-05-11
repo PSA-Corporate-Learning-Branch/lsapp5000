@@ -1635,7 +1635,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         }
                     }
 
-
                     $svChartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
                     ?>
                 <div class="row">
@@ -1712,9 +1711,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                                         </div>
                                                     </div>
                                                 
-                                                    <?php 
+                                                    <?php
                                                         // Increment color index, and loop back to the start once we reach the end
-                                                        $svChartColorIndex + 1 < count($svChartColors) ? $svChartColorIndex++ : $svChartColorIndex = 0; 
+                                                        $svChartColorIndex + 1 < count($svChartColors) ? $svChartColorIndex++ : $svChartColorIndex = 0;
                                                     ?>
                                                 <?php endforeach; ?>
                                             </div>
