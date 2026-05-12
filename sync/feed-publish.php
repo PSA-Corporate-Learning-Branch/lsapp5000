@@ -105,7 +105,7 @@ foreach ($courses as $course) {
         'author' => $course['PartnerName'] ?? '',
         'date_published' => formatFeedDate($course['Requested'] ?? ''),
         'date_modified' => formatFeedDate($course['Modified'] ?? ''),
-        'tags' => rtrim(trim($course['Category'] ?? ''), ','),
+        'tags' => '',
         'url' => $registrationUrl,
     ];
 

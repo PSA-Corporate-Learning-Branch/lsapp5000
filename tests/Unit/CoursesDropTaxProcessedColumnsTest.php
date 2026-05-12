@@ -17,6 +17,7 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
         $this->assertNotContains('CourseOwner', $columns, 'CourseOwner column should be dropped (superseded by courses_people Role = Course Steward)');
         $this->assertNotContains('PathTeams', $columns, 'PathTeams column should be dropped (never populated)');
         $this->assertNotContains('folder_path', $columns, 'folder_path column should be dropped (never populated; legacy_content_folder is the active one)');
+        $this->assertNotContains('Category', $columns, 'Category column should be dropped (ancient text taxonomy; Topics/Audience replaced it)');
     }
 
     public function testCoursesAuditTriggersDoNotReferenceDroppedColumns(): void
@@ -40,6 +41,8 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
             $this->assertStringNotContainsString('OLD.PathTeams', $sql, "Trigger {$trigger['name']} should not reference OLD.PathTeams");
             $this->assertStringNotContainsString('NEW.folder_path', $sql, "Trigger {$trigger['name']} should not reference NEW.folder_path");
             $this->assertStringNotContainsString('OLD.folder_path', $sql, "Trigger {$trigger['name']} should not reference OLD.folder_path");
+            $this->assertStringNotContainsString('NEW.Category', $sql, "Trigger {$trigger['name']} should not reference NEW.Category");
+            $this->assertStringNotContainsString('OLD.Category', $sql, "Trigger {$trigger['name']} should not reference OLD.Category");
         }
     }
 }

@@ -119,7 +119,7 @@ try {
 
 // Get existing ACTIVE courses from database that are from PSA Learning System
     $existingCourses = [];
-    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludeSync, HubIncludePersist, HubIncludePersistState, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
+    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, Method, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludeSync, HubIncludePersist, HubIncludePersistState, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $existingCourses[$row['ELMCourseID']] = $row;
     }
@@ -159,7 +159,7 @@ try {
         $deliveryMethod = normalizeDeliveryMethod($course['Delivery Method'] ?? '');
 
         // Check if course exists (active or inactive) to determine if it's new or update
-        $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, Method, Category, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
+        $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, Method, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
         $existingCourseStmt->execute([$elmCourseId]);
         $existingCourse = $existingCourseStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -175,9 +175,6 @@ try {
             $newCourseName = html_entity_decode($course['Course Name'] ?? '', ENT_QUOTES | ENT_HTML5);
             $newCourseDescription = html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5);
             $newMethod = $deliveryMethod;
-            // Preserve existing Category unless CSV has a non-empty value
-            $csvCategory = trim($course['Category'] ?? '');
-            $newCategory = !empty($csvCategory) ? $csvCategory : $existing['Category'];
             $newKeywords = $course['Keywords'] ?? '';
             $newTopics = $course['Topic'] ?? '';
             $newAudience = $course['Audience'] ?? '';
@@ -198,7 +195,6 @@ try {
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['CourseName'], $newCourseName);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['CourseDescription'], $newCourseDescription);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Method'], $newMethod);
-            $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Category'], $newCategory);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Keywords'], $newKeywords);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Topics'], $newTopics);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Audience'], $newAudience);
@@ -227,7 +223,6 @@ try {
                 logSyncFieldChange($log, $courseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
-                logSyncFieldChange($log, $courseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
@@ -240,7 +235,6 @@ try {
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'CourseName', $existing['CourseName'], $newCourseName);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'CourseDescription', $existing['CourseDescription'], $newCourseDescription);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Method', $existing['Method'], $newMethod);
-                    logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Category', $existing['Category'], $newCategory);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
@@ -260,7 +254,6 @@ try {
                 CourseName = :courseName,
                 CourseDescription = :courseDescription,
                 Method = :method,
-                Category = :category,
                 Keywords = :keywords,
                 Topics = :topics,
                 Audience = :audience,
@@ -280,7 +273,6 @@ try {
                 ':courseName' => $newCourseName,
                 ':courseDescription' => $newCourseDescription,
                 ':method' => $newMethod,
-                ':category' => $newCategory,
                 ':keywords' => $newKeywords,
                 ':topics' => $newTopics,
                 ':audience' => $newAudience,
@@ -312,12 +304,12 @@ try {
             $insertStmt = $db->prepare("
             INSERT INTO courses (
                 CourseID, ELMCourseID, Status, CourseName, CourseDescription,
-                Method, Category, Keywords, Topics,
+                Method, Keywords, Topics,
                 Audience, audience_id, topic_id, LearningHubPartner, Modified, HUBInclude,
                 CourseNameSlug, HubIncludeSync, RegistrationLink, Platform
             ) VALUES (
                 :courseId, :elmCourseId, 'Active', :courseName, :courseDescription,
-                :method, :category, :keywords, :topics,
+                :method, :keywords, :topics,
                 :audience, :audienceId, :topicId, :partner, :modified, 'Yes',
                 :slug, 'Yes', :registrationLink, 'PSA Learning System'
             )
@@ -329,7 +321,6 @@ try {
             ':courseName' => html_entity_decode($course['Course Name'] ?? '', ENT_QUOTES | ENT_HTML5),
             ':courseDescription' => html_entity_decode($course['Course Description'] ?? '', ENT_QUOTES | ENT_HTML5),
             ':method' => $deliveryMethod,
-            ':category' => $course['Category'] ?? '',
             ':keywords' => $course['Keywords'] ?? '',
             ':topics' => $newTopics,
             ':audience' => $newAudience,
@@ -351,7 +342,6 @@ try {
             fwrite($log, "  → ELMCourseID: {$elmCourseId}\n");
             fwrite($log, "  → CourseName: \"{$params[':courseName']}\"\n");
             fwrite($log, "  → Method: \"{$params[':method']}\"\n");
-            fwrite($log, "  → Category: \"{$params[':category']}\"\n");
             fwrite($log, "  → Topics: \"{$params[':topics']}\"\n");
             fwrite($log, "  → Audience: \"{$params[':audience']}\"\n");
             fwrite($log, "  → Partner: " . ($partnerId ? $partnerId : 'null') . "\n");

@@ -42,7 +42,6 @@ class FeedPublishTest extends TestCase
             'Keywords' => 'test,feed',
             'Audience' => 'All Employees',
             'Topics' => 'Leadership',
-            'Category' => 'Testing',
             'CourseNameSlug' => 'feed-test-course',
             'ItemCode' => 'ITEM-TEST-1',
         ];
@@ -51,13 +50,13 @@ class FeedPublishTest extends TestCase
         $this->db->prepare("
             INSERT INTO courses (CourseID, CourseName, Status, HUBInclude, HubIncludeSync,
                 LearningHubPartner, CourseDescription, Method, Platform, ELMCourseID,
-                Keywords, Audience, Topics, Category, CourseNameSlug, ItemCode)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                Keywords, Audience, Topics, CourseNameSlug, ItemCode)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ")->execute([
             $courseId, $data['CourseName'], $data['Status'], $data['HUBInclude'],
             $data['HubIncludeSync'], $data['LearningHubPartner'], $data['CourseDescription'],
             $data['Method'], $data['Platform'], $data['ELMCourseID'], $data['Keywords'],
-            $data['Audience'], $data['Topics'], $data['Category'], $data['CourseNameSlug'],
+            $data['Audience'], $data['Topics'], $data['CourseNameSlug'],
             $data['ItemCode'],
         ]);
     }

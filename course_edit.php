@@ -135,7 +135,6 @@ if ($courseId) {
         'audience_id' => '',
         'delivery_method_id' => '',
         'Keywords' => '',
-        'Category' => '',
         'Platform' => '',
         'MinEnroll' => '',
         'MaxEnroll' => '',

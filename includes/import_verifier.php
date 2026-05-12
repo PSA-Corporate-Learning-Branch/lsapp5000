@@ -1199,7 +1199,7 @@ function runCrossSystemComparison(PDO $db, string $legacyDir): array
         $dbCourses[$r['CourseID']] = $r;
     }
 
-    $courseFields = ['CourseName', 'Status', 'CourseDescription', 'CourseAbstract', 'Method', 'Topics', 'Audience', 'Keywords', 'Category', 'ItemCode', 'HUBInclude', 'Platform', 'LearningHubPartner', 'ELMCourseID', 'MinEnroll', 'MaxEnroll'];
+    $courseFields = ['CourseName', 'Status', 'CourseDescription', 'CourseAbstract', 'Method', 'Topics', 'Audience', 'Keywords', 'ItemCode', 'HUBInclude', 'Platform', 'LearningHubPartner', 'ELMCourseID', 'MinEnroll', 'MaxEnroll'];
     $crMatch = 0;
     $crMismatch = 0;
     $crLOnly = 0;

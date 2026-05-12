@@ -134,7 +134,6 @@ function getClass(string $id): void
 
     $stmt = $db->prepare("
         SELECT cl.*,
-               c.Category AS CourseCategory_full,
                v.VenueName AS venue_name_full, v.City AS venue_city_full
         FROM classes cl
         LEFT JOIN courses c ON c.CourseID = cl.CourseID
