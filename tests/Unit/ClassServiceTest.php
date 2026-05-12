@@ -103,13 +103,22 @@ class ClassServiceTest extends TestCase
 
     // ── Facilitator / Assigned List ──────────────────────────────────────
 
+    private function classFacilitatorIdirs(string $classId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT p.IDIR FROM classes_people cp JOIN people p ON p.id = cp.person_id"
+            . " WHERE cp.ClassID = ? AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL"
+        );
+        $stmt->execute([$classId]);
+        return $stmt->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
     public function testAddFacilitator(): void
     {
         $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'TEST001', 'add');
         $this->assertSame('Facilitator added.', $result['message']);
 
-        $val = $this->db->query("SELECT Facilitating FROM classes WHERE ClassID = 'CLASS001'")->fetchColumn();
-        $this->assertStringContainsString('TEST001', $val);
+        $this->assertContains('TEST001', $this->classFacilitatorIdirs('CLASS001'));
     }
 
     public function testAddFacilitatorNoDuplicate(): void
@@ -117,8 +126,8 @@ class ClassServiceTest extends TestCase
         updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'TEST001', 'add');
         updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'TEST001', 'add');
 
-        $val = $this->db->query("SELECT Facilitating FROM classes WHERE ClassID = 'CLASS001'")->fetchColumn();
-        $this->assertSame(1, substr_count($val, 'TEST001'));
+        $idirs = $this->classFacilitatorIdirs('CLASS001');
+        $this->assertSame(1, count(array_filter($idirs, fn($i) => $i === 'TEST001')));
     }
 
     public function testRemoveFacilitator(): void
@@ -129,9 +138,9 @@ class ClassServiceTest extends TestCase
         $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'TEST001', 'remove');
         $this->assertSame('Facilitator removed.', $result['message']);
 
-        $val = $this->db->query("SELECT Facilitating FROM classes WHERE ClassID = 'CLASS001'")->fetchColumn();
-        $this->assertStringNotContainsString('TEST001', $val);
-        $this->assertStringContainsString('TEST002', $val);
+        $idirs = $this->classFacilitatorIdirs('CLASS001');
+        $this->assertNotContains('TEST001', $idirs);
+        $this->assertContains('TEST002', $idirs);
     }
 
     public function testAddAssigned(): void

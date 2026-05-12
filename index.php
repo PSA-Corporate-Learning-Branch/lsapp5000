@@ -204,13 +204,14 @@ if ($calShowTimeOff) {
 
 // Facilitated classes volume — last 12 months
 $fcRaw = $db->query("
-    SELECT strftime('%Y-%m', StartDate) as month, COUNT(*) as class_count
-    FROM classes
-    WHERE Facilitating IS NOT NULL AND Facilitating != ''
-    AND Status IN ('Active', 'Closed')
-    AND StartDate >= date('now', '-11 months', 'start of month')
-    AND StartDate < date('now', '+1 month', 'start of month')
-    GROUP BY strftime('%Y-%m', StartDate)
+    SELECT strftime('%Y-%m', c.StartDate) as month, COUNT(DISTINCT c.ClassID) as class_count
+    FROM classes c
+    JOIN classes_people cp ON cp.ClassID = c.ClassID
+    WHERE cp.Role = 'Facilitator' AND cp.ended_at IS NULL
+      AND c.Status IN ('Active', 'Closed')
+      AND c.StartDate >= date('now', '-11 months', 'start of month')
+      AND c.StartDate < date('now', '+1 month', 'start of month')
+    GROUP BY strftime('%Y-%m', c.StartDate)
     ORDER BY month
 ")->fetchAll();
 
@@ -883,26 +884,23 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <!-- Top Facilitators -->
     <?php
     $topFacilitators = $db->query("
-        SELECT Facilitating, COUNT(*) as class_count
-        FROM classes
-        WHERE Facilitating IS NOT NULL AND Facilitating != ''
-        AND Status IN ('Active', 'Closed')
-        AND StartDate >= date('now', '-12 months')
-        GROUP BY Facilitating
+        SELECT p.IDIR, COUNT(*) AS class_count
+        FROM classes_people cp
+        JOIN people p ON p.id = cp.person_id
+        JOIN classes c ON c.ClassID = cp.ClassID
+        WHERE cp.Role = 'Facilitator'
+          AND cp.ended_at IS NULL
+          AND c.Status IN ('Active', 'Closed')
+          AND c.StartDate >= date('now', '-12 months')
+        GROUP BY p.IDIR
+        ORDER BY class_count DESC
+        LIMIT 3
     ")->fetchAll(PDO::FETCH_ASSOC);
 
-    // Expand space-separated IDIRs and aggregate
-    $facilCounts = [];
+    $top5 = [];
     foreach ($topFacilitators as $row) {
-        $idirs = preg_split('/[\s,]+/', trim($row['Facilitating']));
-        foreach ($idirs as $idir) {
-            if ($idir) {
-                $facilCounts[$idir] = ($facilCounts[$idir] ?? 0) + (int)$row['class_count'];
-            }
-        }
+        $top5[$row['IDIR']] = (int)$row['class_count'];
     }
-    arsort($facilCounts);
-    $top5 = array_slice($facilCounts, 0, 3, true);
 
     // Load people data for top 5
     $topFacilPeople = [];

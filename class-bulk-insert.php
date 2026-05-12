@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/class_service.php';
 
 requireAuth();
 
@@ -94,14 +95,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                 INSERT INTO classes
                     (ClassID, Status, Requested, RequestedBy, Dedicated, CourseID, CourseName,
                      ItemCode, StartDate, EndDate, Times, MinEnroll, MaxEnroll, ShipDate,
-                     Facilitating, WebinarLink, WebinarDate, CourseDays, Enrolled, ReservedSeats,
+                     WebinarLink, WebinarDate, CourseDays, Enrolled, ReservedSeats,
                      PendingApproval, Waitlisted, Dropped, VenueID, VenueName, VenueCity,
                      VenueAddress, VenuePostalCode, VenueContactName, VenuePhone, VenueEmail,
                      VenueAttention, RequestNotes, Modified, ModifiedBy, DeliveryMethod,
                      CourseCategory, ShippingStatus, StartTime, EndTime)
                 VALUES (?, 'Requested', ?, ?, ?, ?, ?,
                         '', ?, ?, ?, ?, ?, ?,
-                        ?, ?, ?, ?, 0, 0,
+                        ?, ?, ?, 0, 0,
                         0, 0, 0, NULL, '', ?,
                         '', '', '', '', '',
                         '', ?, ?, ?, ?,
@@ -110,11 +111,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             $stmt->execute([
                 $classIdNew, $now, $userIdir, $dedicated, $courseId, $course['CourseName'],
                 $startDate, $startDate, $combinedTimes, $minEnroll, $maxEnroll, $shipDate,
-                $facilitatorsClean, $webinarLink, $startDate, $course['ClassDays'] ?: '1',
+                $webinarLink, $startDate, $course['ClassDays'] ?: '1',
                 $venueCity,
                 $requestNotes, $now, $userIdir, $deliveryMethod,
                 '', $shippingStatus, $startTime, $endTime,
             ]);
+            setClassFacilitators($db, $classIdNew, $facilitatorsClean);
             $insertedCount++;
         }
     }

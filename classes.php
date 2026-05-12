@@ -11,10 +11,14 @@ $base = APP_BASE_PATH;
 // Handle claim facilitator
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'claim_facilitator') {
     requireCSRFToken();
+    require_once __DIR__ . '/includes/class_service.php';
     $claimClassId = $_POST['class_id'] ?? '';
     if ($claimClassId) {
-        $db->prepare("UPDATE classes SET Facilitating = ? WHERE ClassID = ? AND (Facilitating IS NULL OR Facilitating = '')")
-           ->execute([getAuthenticatedUser(), $claimClassId]);
+        $existing = $db->prepare("SELECT 1 FROM classes_people WHERE ClassID = ? AND Role = 'Facilitator' AND ended_at IS NULL LIMIT 1");
+        $existing->execute([$claimClassId]);
+        if (!$existing->fetchColumn()) {
+            setClassFacilitators($db, $claimClassId, getAuthenticatedUser());
+        }
     }
     // Preserve the tab and any active filters so Claim doesn't reset the view.
     $redirectParams = $_POST;
@@ -165,7 +169,9 @@ $query = "
         cl.MaxEnroll,
         cl.Status,
         cl.DeliveryMethod,
-        cl.Facilitating,
+        (SELECT GROUP_CONCAT(p.IDIR, ',')
+           FROM classes_people cp JOIN people p ON p.id = cp.person_id
+           WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating,
         cl.WebinarLink,
         cl.AttendanceReturned,
         cl.EvaluationsReturned

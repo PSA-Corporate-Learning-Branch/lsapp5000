@@ -105,7 +105,10 @@ $classStmt = $db->prepare("
         v.City,
         v.StateProvince,
         v.ZIPPostal,
-        v.email as VenueEmail
+        v.email as VenueEmail,
+        (SELECT GROUP_CONCAT(p.IDIR, ',')
+           FROM classes_people cp JOIN people p ON p.id = cp.person_id
+           WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
     FROM classes cl
     JOIN courses c ON cl.CourseID = c.CourseID
     LEFT JOIN venues v ON cl.VenueID = v.VenueID

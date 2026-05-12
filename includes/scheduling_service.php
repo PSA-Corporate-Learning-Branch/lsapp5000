@@ -266,19 +266,21 @@ function submitTerm(PDO $db, int $termId, string $userId): array
         return ['message' => 'No classes to submit.', 'type' => 'warning'];
     }
 
+    require_once __DIR__ . '/class_service.php';
+
     $now = date('YmdHis');
     $insertStmt = $db->prepare(
         "INSERT INTO classes"
         . " (ClassID, Status, Requested, RequestedBy, Dedicated, CourseID, CourseName,"
         . "  ItemCode, StartDate, EndDate, Times, MinEnroll, MaxEnroll, ShipDate,"
-        . "  Facilitating, WebinarLink, WebinarDate, CourseDays, Enrolled, ReservedSeats,"
+        . "  WebinarLink, WebinarDate, CourseDays, Enrolled, ReservedSeats,"
         . "  PendingApproval, Waitlisted, Dropped, VenueID, VenueName, VenueCity,"
         . "  VenueAddress, VenuePostalCode, VenueContactName, VenuePhone, VenueEmail,"
         . "  VenueAttention, RequestNotes, Modified, ModifiedBy, DeliveryMethod,"
         . "  CourseCategory, ShippingStatus, StartTime, EndTime)"
         . " VALUES (?, 'Requested', ?, ?, ?, ?, ?,"
         . "         '', ?, ?, ?, ?, ?, ?,"
-        . "         ?, ?, ?, ?, 0, 0,"
+        . "         ?, ?, ?, 0, 0,"
         . "         0, 0, 0, NULL, '', ?,"
         . "         '', '', '', '', '',"
         . "         '', ?, ?, ?, ?,"
@@ -317,12 +319,13 @@ function submitTerm(PDO $db, int $termId, string $userId): array
                 $sc['CourseID'], $sc['CourseName'],
                 $sc['start_date'], $endDate, $times,
                 $sc['min_enroll'] ?? 1, $sc['max_enroll'] ?? 1000, $shipDate,
-                $facilitators, $sc['webinar_link'] ?? '', $sc['start_date'],
+                $sc['webinar_link'] ?? '', $sc['start_date'],
                 $sc['ClassDays'] ?: '1',
                 $sc['venue_city'] ?? '',
                 $sc['notes'] ?? '', $now, $userId, $deliveryMethod,
                 '', $shippingStatus, $sc['start_time'] ?? '09:00', $sc['end_time'] ?? '12:00',
             ]);
+            setClassFacilitators($db, $classId, $facilitators);
             $count++;
         }
 

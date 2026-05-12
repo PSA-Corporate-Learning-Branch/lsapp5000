@@ -28,7 +28,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             StartTime = :start_time,
             EndTime = :end_time,
             DeliveryMethod = :delivery_method,
-            Facilitating = :facilitating,
             Assigned = :assigned,
             MinEnroll = :min_enroll,
             MaxEnroll = :max_enroll,
@@ -80,7 +79,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':start_time' => $_POST['StartTime'] ?? '',
         ':end_time' => $_POST['EndTime'] ?? '',
         ':delivery_method' => $_POST['DeliveryMethod'] ?? '',
-        ':facilitating' => sanitizeText($_POST['Facilitating'] ?? ''),
         ':assigned' => $_POST['Assigned'] ?? '',
         ':min_enroll' => (int)($_POST['MinEnroll'] ?? 0),
         ':max_enroll' => (int)($_POST['MaxEnroll'] ?? 0),
@@ -121,12 +119,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':modified_by' => $currentUser,
     ]);
 
+    require_once __DIR__ . '/includes/class_service.php';
+    setClassFacilitators($db, $classId, sanitizeText($_POST['Facilitating'] ?? ''));
+
     redirectWithFlash($base . '/class.php?id=' . urlencode($classId), 'Class updated.', 'success');
 }
 
 // Load class
 $classStmt = $db->prepare("
-    SELECT cl.*, c.CourseName, c.CourseShort
+    SELECT cl.*, c.CourseName, c.CourseShort,
+           (SELECT GROUP_CONCAT(p.IDIR, ',')
+              FROM classes_people cp JOIN people p ON p.id = cp.person_id
+              WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
     FROM classes cl
     JOIN courses c ON cl.CourseID = c.CourseID
     WHERE cl.ClassID = :id

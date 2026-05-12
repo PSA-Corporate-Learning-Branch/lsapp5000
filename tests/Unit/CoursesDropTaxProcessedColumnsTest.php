@@ -63,6 +63,7 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
         $columns = $this->db->query('PRAGMA table_info(classes)')->fetchAll(PDO::FETCH_COLUMN, 1);
 
         $this->assertNotContains('avAssigned', $columns, 'avAssigned column should be dropped (defunct, never read)');
+        $this->assertNotContains('Facilitating', $columns, 'Facilitating column should be dropped (migrated to classes_people Role = Facilitator)');
     }
 
     public function testClassesAuditTriggersDoNotReferenceDroppedColumns(): void
@@ -79,6 +80,8 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
             $sql = (string)$trigger['sql'];
             $this->assertStringNotContainsString('NEW.avAssigned', $sql, "Trigger {$trigger['name']} should not reference NEW.avAssigned");
             $this->assertStringNotContainsString('OLD.avAssigned', $sql, "Trigger {$trigger['name']} should not reference OLD.avAssigned");
+            $this->assertStringNotContainsString('NEW.Facilitating', $sql, "Trigger {$trigger['name']} should not reference NEW.Facilitating");
+            $this->assertStringNotContainsString('OLD.Facilitating', $sql, "Trigger {$trigger['name']} should not reference OLD.Facilitating");
         }
     }
 }

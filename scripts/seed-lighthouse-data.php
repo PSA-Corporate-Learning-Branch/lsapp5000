@@ -314,9 +314,14 @@ $classes = [
     ['CLS-009', 'Active',    'RESPECTFUL-WP','Building Respectful Workplaces',          $futureDate3, $futureDate3, null, null, null, 15, 35, 22, 'mhoskins'],
     ['CLS-010', 'Closed',    'DEI-ESS',     'Diversity and Inclusion Essentials',       $pastDate2,   $pastDate2,   null, null, null, 0, 0, 150, ''],
 ];
-$insertClass = $db->prepare("INSERT INTO classes (ClassID, Status, CourseID, CourseName, StartDate, EndDate, VenueID, VenueName, VenueCity, MinEnroll, MaxEnroll, Enrolled, Facilitating) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
+$insertClass = $db->prepare("INSERT INTO classes (ClassID, Status, CourseID, CourseName, StartDate, EndDate, VenueID, VenueName, VenueCity, MinEnroll, MaxEnroll, Enrolled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+require_once __DIR__ . '/../includes/class_service.php';
 foreach ($classes as $c) {
+    $facilitator = array_pop($c);
     $insertClass->execute($c);
+    if ($facilitator) {
+        setClassFacilitators($db, $c[0], $facilitator);
+    }
 }
 echo "  Created " . count($classes) . " classes\n";
 

@@ -156,16 +156,20 @@ $currentRolesStmt = $db->prepare("
 $currentRolesStmt->execute([$idir]);
 $currentRoles = $currentRolesStmt->fetchAll();
 
-// Get classes this person is teaching/facilitating (Facilitating field stores space-separated IDIRs)
+// Get classes this person is teaching/facilitating (via classes_people junction)
 $classesStmt = $db->prepare("
     SELECT cl.*, c.CourseName, v.VenueName, v.City as VenueCity
     FROM classes cl
+    JOIN classes_people cp ON cp.ClassID = cl.ClassID
+    JOIN people p ON p.id = cp.person_id
     LEFT JOIN courses c ON cl.CourseID = c.CourseID
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
-    WHERE cl.Facilitating = ? OR cl.Facilitating LIKE ? OR cl.Facilitating LIKE ? OR cl.Facilitating LIKE ?
+    WHERE p.IDIR = ? COLLATE NOCASE
+      AND cp.Role = 'Facilitator'
+      AND cp.ended_at IS NULL
     ORDER BY cl.StartDate DESC
 ");
-$classesStmt->execute([$idir, $idir . ' %', '% ' . $idir . ' %', '% ' . $idir]);
+$classesStmt->execute([$idir]);
 $allFacilClasses = $classesStmt->fetchAll();
 
 // Split into upcoming and past

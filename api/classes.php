@@ -111,7 +111,10 @@ function listClasses(): void
         SELECT cl.ClassID, cl.CourseID, cl.CourseName, cl.Status, cl.StartDate, cl.EndDate,
                cl.Times, cl.Enrolled, cl.MaxEnroll, cl.MinEnroll, cl.Waitlisted, cl.Dropped,
                cl.VenueID, cl.VenueName, cl.VenueCity, cl.DeliveryMethod, cl.Region,
-               cl.Modified, cl.ModifiedBy, cl.Assigned
+               cl.Modified, cl.ModifiedBy, cl.Assigned,
+               (SELECT GROUP_CONCAT(p.IDIR, ',')
+                  FROM classes_people cp JOIN people p ON p.id = cp.person_id
+                  WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
         FROM classes cl
         $whereSql
         $orderBy
@@ -134,7 +137,10 @@ function getClass(string $id): void
 
     $stmt = $db->prepare("
         SELECT cl.*,
-               v.VenueName AS venue_name_full, v.City AS venue_city_full
+               v.VenueName AS venue_name_full, v.City AS venue_city_full,
+               (SELECT GROUP_CONCAT(p.IDIR, ',')
+                  FROM classes_people cp JOIN people p ON p.id = cp.person_id
+                  WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
         FROM classes cl
         LEFT JOIN courses c ON c.CourseID = cl.CourseID
         LEFT JOIN venues v ON v.VenueID = cl.VenueID
@@ -176,10 +182,10 @@ function createClass(): void
         'Times', 'MinEnroll', 'MaxEnroll', 'VenueID', 'VenueName', 'VenueCity',
         'VenueAddress', 'VenuePostalCode', 'DeliveryMethod', 'Region', 'Dedicated',
         'Requested', 'RequestedBy', 'RequestNotes', 'WebinarLink', 'WebinarDate',
-        'CourseDays', 'Facilitating', 'StartTime', 'EndTime',
+        'CourseDays', 'StartTime', 'EndTime',
     ];
 
-    $textFields = ['RequestNotes', 'Facilitating'];
+    $textFields = ['RequestNotes'];
 
     $insertFields = ['ClassID'];
     $placeholders = [':ClassID'];
@@ -218,6 +224,11 @@ function createClass(): void
     $sql = "INSERT INTO classes (" . implode(', ', $insertFields) . ") VALUES (" . implode(', ', $placeholders) . ")";
     $db->prepare($sql)->execute($values);
 
+    if (array_key_exists('Facilitating', $body)) {
+        require_once __DIR__ . '/../includes/class_service.php';
+        setClassFacilitators($db, $classId, (string)($body['Facilitating'] ?? ''));
+    }
+
     getClass($classId);
 }
 
@@ -238,7 +249,7 @@ function updateClass(?string $id): void
     $body = apiJsonBody();
     $allowedFields = [
         'Status', 'Requested', 'RequestedBy', 'Dedicated', 'CourseID', 'CourseName', 'ItemCode',
-        'StartDate', 'EndDate', 'Times', 'MinEnroll', 'MaxEnroll', 'ShipDate', 'Facilitating',
+        'StartDate', 'EndDate', 'Times', 'MinEnroll', 'MaxEnroll', 'ShipDate',
         'WebinarLink', 'WebinarDate', 'CourseDays', 'Enrolled', 'ReservedSeats', 'PendingApproval',
         'Waitlisted', 'Dropped', 'VenueID', 'VenueName', 'VenueCity', 'VenueAddress',
         'VenuePostalCode', 'VenueContactName', 'VenuePhone', 'VenueEmail', 'VenueAttention',
@@ -247,7 +258,7 @@ function updateClass(?string $id): void
         'DeliveryMethod', 'CourseCategory', 'Region', 'CheckedBy', 'ShippingStatus', 'PickupIn',
         'venueCost', 'venueBEO', 'StartTime', 'EndTime', 'CourseColor',
     ];
-    $textFields = ['RequestNotes', 'Facilitating'];
+    $textFields = ['RequestNotes'];
 
     $sets = [];
     $values = [':id' => $id];
@@ -263,17 +274,26 @@ function updateClass(?string $id): void
         $values[":$field"] = $val;
     }
 
-    if (empty($sets)) {
+    $hasFacilitating = array_key_exists('Facilitating', $body);
+
+    if (empty($sets) && !$hasFacilitating) {
         apiError('No fields to update', 422);
     }
 
-    $sets[] = "Modified = :_modified";
-    $values[':_modified'] = date('Y-m-d H:i:s');
-    $sets[] = "ModifiedBy = :_modifiedBy";
-    $values[':_modifiedBy'] = $apiAuthUser;
+    if (!empty($sets)) {
+        $sets[] = "Modified = :_modified";
+        $values[':_modified'] = date('Y-m-d H:i:s');
+        $sets[] = "ModifiedBy = :_modifiedBy";
+        $values[':_modifiedBy'] = $apiAuthUser;
 
-    $sql = "UPDATE classes SET " . implode(', ', $sets) . " WHERE ClassID = :id";
-    $db->prepare($sql)->execute($values);
+        $sql = "UPDATE classes SET " . implode(', ', $sets) . " WHERE ClassID = :id";
+        $db->prepare($sql)->execute($values);
+    }
+
+    if ($hasFacilitating) {
+        require_once __DIR__ . '/../includes/class_service.php';
+        setClassFacilitators($db, $id, (string)($body['Facilitating'] ?? ''));
+    }
 
     getClass($id);
 }

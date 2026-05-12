@@ -212,7 +212,6 @@ CREATE TABLE classes (
     MinEnroll INTEGER,
     MaxEnroll INTEGER,
     ShipDate TEXT,
-    Facilitating TEXT,
     WebinarLink TEXT,
     WebinarDate TEXT,
     CourseDays TEXT,
@@ -329,6 +328,20 @@ CREATE TABLE courses_people (
 );
 CREATE INDEX idx_courses_people_active ON courses_people(CourseID, Role) WHERE ended_at IS NULL;
 CREATE INDEX idx_courses_people_person_id ON courses_people(person_id);
+
+-- Classes People junction (mirrors courses_people; Role values: 'Facilitator', etc.)
+CREATE TABLE classes_people (
+    ClassID TEXT,
+    Role TEXT,
+    person_id INTEGER NOT NULL REFERENCES people(id),
+    Date TEXT,
+    ended_at TEXT,
+    PRIMARY KEY (ClassID, person_id, Role, Date),
+    FOREIGN KEY (ClassID) REFERENCES classes(ClassID)
+);
+CREATE INDEX idx_classes_people_active ON classes_people(ClassID, Role) WHERE ended_at IS NULL;
+CREATE INDEX idx_classes_people_person_id ON classes_people(person_id);
+CREATE INDEX idx_classes_people_classid ON classes_people(ClassID);
 
 -- Partners table (from JSON)
 CREATE TABLE partners (
@@ -1373,7 +1386,7 @@ CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
                 'RequestedBy', NEW.RequestedBy, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
                 'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
                 'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
-                'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate, 'Facilitating', NEW.Facilitating,
+                'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate,
                 'WebinarLink', NEW.WebinarLink, 'WebinarDate', NEW.WebinarDate, 'CourseDays', NEW.CourseDays,
                 'Enrolled', NEW.Enrolled),
             json_object('ReservedSeats', NEW.ReservedSeats,
@@ -1404,7 +1417,7 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
                     'RequestedBy', OLD.RequestedBy, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
                     'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
                     'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
-                    'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate, 'Facilitating', OLD.Facilitating,
+                    'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate,
                     'WebinarLink', OLD.WebinarLink, 'WebinarDate', OLD.WebinarDate, 'CourseDays', OLD.CourseDays,
                     'Enrolled', OLD.Enrolled),
                 json_object('ReservedSeats', OLD.ReservedSeats,
@@ -1430,7 +1443,7 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
                     'RequestedBy', NEW.RequestedBy, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
                     'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
                     'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
-                    'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate, 'Facilitating', NEW.Facilitating,
+                    'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate,
                     'WebinarLink', NEW.WebinarLink, 'WebinarDate', NEW.WebinarDate, 'CourseDays', NEW.CourseDays,
                     'Enrolled', NEW.Enrolled),
                 json_object('ReservedSeats', NEW.ReservedSeats,
@@ -1460,7 +1473,7 @@ CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
                 'RequestedBy', OLD.RequestedBy, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
                 'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
                 'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
-                'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate, 'Facilitating', OLD.Facilitating,
+                'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate,
                 'WebinarLink', OLD.WebinarLink, 'WebinarDate', OLD.WebinarDate, 'CourseDays', OLD.CourseDays,
                 'Enrolled', OLD.Enrolled),
             json_object('ReservedSeats', OLD.ReservedSeats,
@@ -1610,6 +1623,32 @@ CREATE TRIGGER audit_courses_people_del AFTER DELETE ON courses_people BEGIN
     VALUES ('courses_people.deleted', 'courses_people', OLD.CourseID || ':' || CAST(OLD.person_id AS TEXT), 'delete',
         audit_actor(), audit_ip(),
         json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'person_id', OLD.person_id,
+            'Date', OLD.Date, 'ended_at', OLD.ended_at));
+END;
+
+-- classes_people (composite PK)
+CREATE TRIGGER audit_classes_people_ins AFTER INSERT ON classes_people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('classes_people.inserted', 'classes_people', NEW.ClassID || ':' || CAST(NEW.person_id AS TEXT), 'insert',
+        audit_actor(), audit_ip(),
+        json_object('ClassID', NEW.ClassID, 'Role', NEW.Role, 'person_id', NEW.person_id,
+            'Date', NEW.Date, 'ended_at', NEW.ended_at));
+END;
+CREATE TRIGGER audit_classes_people_upd AFTER UPDATE ON classes_people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('classes_people.updated', 'classes_people', NEW.ClassID || ':' || CAST(NEW.person_id AS TEXT), 'update',
+        audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('ClassID', OLD.ClassID, 'Role', OLD.Role, 'person_id', OLD.person_id,
+                'Date', OLD.Date, 'ended_at', OLD.ended_at),
+            json_object('ClassID', NEW.ClassID, 'Role', NEW.Role, 'person_id', NEW.person_id,
+                'Date', NEW.Date, 'ended_at', NEW.ended_at)));
+END;
+CREATE TRIGGER audit_classes_people_del AFTER DELETE ON classes_people BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('classes_people.deleted', 'classes_people', OLD.ClassID || ':' || CAST(OLD.person_id AS TEXT), 'delete',
+        audit_actor(), audit_ip(),
+        json_object('ClassID', OLD.ClassID, 'Role', OLD.Role, 'person_id', OLD.person_id,
             'Date', OLD.Date, 'ended_at', OLD.ended_at));
 END;
 

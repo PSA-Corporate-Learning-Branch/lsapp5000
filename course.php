@@ -193,7 +193,10 @@ $devPartners = $devPartnersStmt->fetchAll();
 
 // Get all classes for this course
 $classesStmt = $db->prepare("
-    SELECT c.*, v.VenueName, v.City, v.Address
+    SELECT c.*, v.VenueName, v.City, v.Address,
+           (SELECT GROUP_CONCAT(p.IDIR, ',')
+              FROM classes_people cp JOIN people p ON p.id = cp.person_id
+              WHERE cp.ClassID = c.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
     FROM classes c
     LEFT JOIN venues v ON c.VenueID = v.VenueID
     WHERE c.CourseID = :courseId

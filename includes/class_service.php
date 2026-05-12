@@ -9,6 +9,42 @@
  */
 
 /**
+ * Replace the set of facilitators on a class.
+ *
+ * Accepts whitespace/comma-separated IDIRs (matching the legacy text-column
+ * format). Looks each up case-insensitively against people.IDIR, hard-deletes
+ * the existing 'Facilitator' rows for the class, and inserts new ones. Unknown
+ * IDIRs are silently skipped — the prior text column accepted free-text so we
+ * preserve that tolerance.
+ */
+function setClassFacilitators(PDO $db, string $classId, string $facilitatorsText): void
+{
+    $idirs = array_values(array_filter(array_map(
+        'trim',
+        preg_split('/[\s,]+/', trim($facilitatorsText)) ?: []
+    ), fn($s) => $s !== ''));
+
+    $db->prepare("DELETE FROM classes_people WHERE ClassID = ? AND Role = 'Facilitator'")
+       ->execute([$classId]);
+
+    if (empty($idirs)) {
+        return;
+    }
+
+    $lookup = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+    $insert = $db->prepare(
+        "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
+    );
+    foreach ($idirs as $idir) {
+        $lookup->execute([$idir]);
+        $personId = $lookup->fetchColumn();
+        if ($personId !== false) {
+            $insert->execute([$classId, (int)$personId]);
+        }
+    }
+}
+
+/**
  * @return array{message: string, type: string}
  */
 function createServiceRequest(
@@ -125,6 +161,9 @@ function deleteClassNote(PDO $db, string $classId, string $noteId): array
 /**
  * Add or remove an IDIR from a space-delimited field on the classes table.
  *
+ * 'Facilitating' is routed through the classes_people junction (Role='Facilitator').
+ * 'Assigned' still uses the legacy text column on classes.
+ *
  * @return array{message: string, type: string}
  */
 function updateClassIdirList(PDO $db, string $classId, string $field, string $idir, string $mode): array
@@ -134,6 +173,26 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $id
         return ['message' => '', 'type' => ''];
     }
 
+    if ($field === 'Facilitating') {
+        $personStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+        $personStmt->execute([$idir]);
+        $personId = $personStmt->fetchColumn();
+        if ($personId === false) {
+            return ['message' => 'Person not found.', 'type' => 'danger'];
+        }
+        if ($mode === 'add') {
+            $db->prepare(
+                "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
+            )->execute([$classId, (int)$personId]);
+            return ['message' => 'Facilitator added.', 'type' => 'success'];
+        }
+        $db->prepare(
+            "DELETE FROM classes_people WHERE ClassID = ? AND person_id = ? AND Role = 'Facilitator'"
+        )->execute([$classId, (int)$personId]);
+        return ['message' => 'Facilitator removed.', 'type' => 'warning'];
+    }
+
+    // Assigned — legacy text column path
     $cur = $db->prepare("SELECT $field FROM classes WHERE ClassID = ?");
     $cur->execute([$classId]);
     $existing = trim($cur->fetchColumn() ?: '');
@@ -144,13 +203,11 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $id
             $idirs[] = $idir;
             $db->prepare("UPDATE classes SET $field = ? WHERE ClassID = ?")->execute([implode(' ', $idirs), $classId]);
         }
-        $label = $field === 'Facilitating' ? 'Facilitator added.' : 'Admin assigned.';
-        return ['message' => $label, 'type' => 'success'];
+        return ['message' => 'Admin assigned.', 'type' => 'success'];
     }
 
     // remove
     $idirs = array_filter(preg_split('/[\s,]+/', $existing), fn($i) => $i !== $idir);
     $db->prepare("UPDATE classes SET $field = ? WHERE ClassID = ?")->execute([implode(' ', $idirs) ?: null, $classId]);
-    $label = $field === 'Facilitating' ? 'Facilitator removed.' : 'Admin removed.';
-    return ['message' => $label, 'type' => 'warning'];
+    return ['message' => 'Admin removed.', 'type' => 'warning'];
 }
