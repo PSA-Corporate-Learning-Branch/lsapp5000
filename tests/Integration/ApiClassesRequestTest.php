@@ -100,7 +100,7 @@ class ApiClassesRequestTest extends TestCase
             [],
             'PATCH',
             json_encode([
-                'Status' => 'Completed',
+                'Status' => 'Concluded',
                 'VenueCity' => 'Kelowna',
                 'Assigned' => 'TEST002',
             ])
@@ -112,7 +112,7 @@ class ApiClassesRequestTest extends TestCase
         ")->fetch();
 
         $this->assertSame(200, $response['status']);
-        $this->assertSame('Completed', $body['data']['Status'] ?? null);
+        $this->assertSame('Concluded', $body['data']['Status'] ?? null);
         $this->assertSame('Kelowna', $row['VenueCity'] ?? null);
         $this->assertSame('TEST002', $row['Assigned'] ?? null);
         $this->assertSame('TEST002', $row['ModifiedBy'] ?? null);

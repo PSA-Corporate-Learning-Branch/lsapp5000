@@ -199,7 +199,7 @@ CREATE TABLE courses (
 -- Classes table
 CREATE TABLE classes (
     ClassID TEXT PRIMARY KEY,
-    Status TEXT,
+    Status TEXT CHECK(Status IN ('Active', 'Inactive', 'Closed', 'Cancelled', 'Deleted', 'Pending', 'Requested', 'Concluded')),
     Requested TEXT,
     RequestedBy TEXT,
     Dedicated TEXT,
