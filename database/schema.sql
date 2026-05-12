@@ -129,7 +129,7 @@ INSERT INTO delivery_methods (id, name, description, slug, display_order) VALUES
 -- Courses table
 CREATE TABLE courses (
     CourseID TEXT PRIMARY KEY,
-    Status TEXT,
+    Status TEXT CHECK(Status IN ('Active', 'Inactive', 'Draft', 'Requested')),
     CourseName TEXT,
     CourseShort TEXT,
     ItemCode TEXT,
