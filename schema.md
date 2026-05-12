@@ -121,7 +121,6 @@ erDiagram
         TEXT EndTime
         TEXT Color
         TEXT Featured
-        TEXT Developer
         TEXT EvaluationsLink
         INTEGER LearningHubPartner
         TEXT Alchemer
@@ -138,8 +137,6 @@ erDiagram
         TEXT PathNIK
         TEXT PathTeams
         TEXT isMoodle
-        TEXT TaxProcessed
-        TEXT TaxProcessedBy
         TEXT ELMCourseID
         TEXT Modified
         TEXT Platform

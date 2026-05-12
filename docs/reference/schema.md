@@ -111,7 +111,6 @@ Course definitions with LearningHUB publishing fields.
 | Requested | TEXT | Request date |
 | RequestedBy | TEXT | Person who requested |
 | EvaluationsLink | TEXT | Link to evaluations |
-| Developer | TEXT | Course developer |
 | elearning | TEXT | eLearning path info |
 | ClassTimes | TEXT | Default class times |
 | ClassDays | TEXT | Default class days |
@@ -138,8 +137,6 @@ Course definitions with LearningHUB publishing fields.
 | PathNIK | TEXT | |
 | PathTeams | TEXT | |
 | isMoodle | TEXT | |
-| TaxProcessed | TEXT | |
-| TaxProcessedBy | TEXT | |
 | HubExpirationDate | TEXT | |
 | OpenAccessOptin | TEXT | |
 
