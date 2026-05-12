@@ -43,9 +43,11 @@ if ($currentUser) {
 }
 
 $platforms = $db->query("SELECT id, name FROM platforms ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
-$deliveryMethods = $db->query("SELECT DISTINCT Method FROM courses WHERE Method IS NOT NULL AND Method != '' ORDER BY Method")->fetchAll(PDO::FETCH_COLUMN);
+$deliveryMethods = $db->query("SELECT name FROM delivery_methods ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);
 $topics = $db->query("SELECT DISTINCT Topics FROM courses WHERE Topics IS NOT NULL AND Topics != '' ORDER BY Topics")->fetchAll(PDO::FETCH_COLUMN);
 $audiences = $db->query("SELECT DISTINCT Audience FROM courses WHERE Audience IS NOT NULL AND Audience != '' ORDER BY Audience")->fetchAll(PDO::FETCH_COLUMN);
+$deliveryMethodIds = $db->query("SELECT id, name FROM delivery_methods")->fetchAll(PDO::FETCH_KEY_PAIR);
+$deliveryMethodIds = array_flip($deliveryMethodIds);
 
 // Helper: generate a URL slug from a course name
 function hubGenerateSlug(string $text): string
@@ -75,11 +77,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
 
             $insertStmt = $db->prepare("
                 INSERT INTO courses (
-                    CourseID, Status, CourseName, CourseDescription, Method, Platform,
+                    CourseID, Status, CourseName, CourseDescription, delivery_method_id, Platform,
                     RegistrationLink, Audience, Topics, Keywords, HubExpirationDate,
                     CourseNameSlug, LearningHubPartner, HUBInclude, Requested, RequestedBy, Modified
                 ) VALUES (
-                    :CourseID, :Status, :CourseName, :CourseDescription, :Method, :Platform,
+                    :CourseID, :Status, :CourseName, :CourseDescription, :DeliveryMethodId, :Platform,
                     :RegistrationLink, :Audience, :Topics, :Keywords, :HubExpirationDate,
                     :CourseNameSlug, :PartnerId, 'Yes', :Requested, :RequestedBy, :Modified
                 )
@@ -91,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 ':Status' => $newStatus,
                 ':CourseName' => $courseName,
                 ':CourseDescription' => sanitizeText($_POST['CourseDescription'] ?? ''),
-                ':Method' => $_POST['Method'] ?? '',
+                ':DeliveryMethodId' => $deliveryMethodIds[$_POST['Method'] ?? ''] ?? null,
                 ':Platform' => $_POST['Platform'] ?? '',
                 ':RegistrationLink' => trim($_POST['RegistrationLink'] ?? ''),
                 ':Audience' => $_POST['Audience'] ?? '',
@@ -155,7 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                     UPDATE courses SET
                         CourseName = :CourseName,
                         CourseDescription = :CourseDescription,
-                        Method = :Method,
+                        delivery_method_id = :DeliveryMethodId,
                         Platform = :Platform,
                         RegistrationLink = :RegistrationLink,
                         Audience = :Audience,
@@ -171,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 $updateStmt->execute([
                     ':CourseName' => $newName,
                     ':CourseDescription' => sanitizeText($_POST['CourseDescription'] ?? ''),
-                    ':Method' => $_POST['Method'] ?? '',
+                    ':DeliveryMethodId' => $deliveryMethodIds[$_POST['Method'] ?? ''] ?? null,
                     ':Platform' => $_POST['Platform'] ?? '',
                     ':RegistrationLink' => trim($_POST['RegistrationLink'] ?? ''),
                     ':Audience' => $_POST['Audience'] ?? '',

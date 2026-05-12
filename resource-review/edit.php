@@ -27,8 +27,10 @@ if (!reviewCanEdit($review['created_by'])) {
 
 // Load form options
 $courses = $db->query("
-    SELECT c.CourseID, c.CourseName, c.Topics, c.Audience, c.Method, p.name AS PartnerName
-    FROM courses c LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    SELECT c.CourseID, c.CourseName, c.Topics, c.Audience, dm.name AS Method, p.name AS PartnerName
+    FROM courses c
+    LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE c.Status = 'Active' ORDER BY c.CourseName
 ")->fetchAll(PDO::FETCH_ASSOC);
 $topics = $db->query("SELECT name FROM topics ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);

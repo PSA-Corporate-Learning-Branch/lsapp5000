@@ -36,10 +36,11 @@ if ($courseSlug === '') {
 
 // Match by CourseShort slug (lowercased, spaces replaced with dashes) — same as the old system
 $stmt = $db->prepare("
-    SELECT CourseID, CourseName, CourseShort, CourseDescription, PreWork, Method
-    FROM courses
-    WHERE LOWER(REPLACE(CourseShort, ' ', '-')) = :slug
-      AND LOWER(OpenAccessOptin) IN ('yes', 'on', '1', 'true')
+    SELECT c.CourseID, c.CourseName, c.CourseShort, c.CourseDescription, c.PreWork, dm.name AS Method
+    FROM courses c
+    LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
+    WHERE LOWER(REPLACE(c.CourseShort, ' ', '-')) = :slug
+      AND LOWER(c.OpenAccessOptin) IN ('yes', 'on', '1', 'true')
 ");
 $stmt->execute([':slug' => strtolower($courseSlug)]);
 $course = $stmt->fetch(PDO::FETCH_ASSOC);

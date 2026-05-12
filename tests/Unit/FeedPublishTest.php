@@ -36,7 +36,6 @@ class FeedPublishTest extends TestCase
             'LearningHubPartner' => $partner,
             'CourseName' => $name,
             'CourseDescription' => 'Test description',
-            'Method' => 'Webinar',
             'Platform' => 'PSA Learning System',
             'ELMCourseID' => '12345',
             'Keywords' => 'test,feed',
@@ -49,13 +48,13 @@ class FeedPublishTest extends TestCase
 
         $this->db->prepare("
             INSERT INTO courses (CourseID, CourseName, Status, HUBInclude, HubIncludeSync,
-                LearningHubPartner, CourseDescription, Method, Platform, ELMCourseID,
+                LearningHubPartner, CourseDescription, Platform, ELMCourseID,
                 Keywords, Audience, Topics, CourseNameSlug, ItemCode)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ")->execute([
             $courseId, $data['CourseName'], $data['Status'], $data['HUBInclude'],
             $data['HubIncludeSync'], $data['LearningHubPartner'], $data['CourseDescription'],
-            $data['Method'], $data['Platform'], $data['ELMCourseID'], $data['Keywords'],
+            $data['Platform'], $data['ELMCourseID'], $data['Keywords'],
             $data['Audience'], $data['Topics'], $data['CourseNameSlug'],
             $data['ItemCode'],
         ]);

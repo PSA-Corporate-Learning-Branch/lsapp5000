@@ -13,10 +13,11 @@ if (!$courseId) {
 }
 
 $courseStmt = $db->prepare("
-    SELECT CourseID, CourseName, Method, MinEnroll, MaxEnroll,
-           StartTime, EndTime, WeShip, ClassDays
-    FROM courses
-    WHERE CourseID = ?
+    SELECT c.CourseID, c.CourseName, dm.name AS Method, c.MinEnroll, c.MaxEnroll,
+           c.StartTime, c.EndTime, c.WeShip, c.ClassDays
+    FROM courses c
+    LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
+    WHERE c.CourseID = ?
 ");
 $courseStmt->execute([$courseId]);
 $course = $courseStmt->fetch();

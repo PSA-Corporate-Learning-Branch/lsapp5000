@@ -40,11 +40,12 @@ $contacts = $contactStmt->fetchAll();
 
 // Get associated courses
 $courseStmt = $db->prepare("
-    SELECT CourseID, CourseName, CourseShort, CourseNameSlug, Status, Method, Platform,
-           RegistrationLink, Featured, HUBInclude, ELMCourseID
-    FROM courses
-    WHERE LearningHubPartner = ?
-    ORDER BY CourseName
+    SELECT c.CourseID, c.CourseName, c.CourseShort, c.CourseNameSlug, c.Status, dm.name AS Method, c.Platform,
+           c.RegistrationLink, c.Featured, c.HUBInclude, c.ELMCourseID
+    FROM courses c
+    LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
+    WHERE c.LearningHubPartner = ?
+    ORDER BY c.CourseName
 ");
 $courseStmt->execute([$partner_id]);
 $allCourses = $courseStmt->fetchAll();

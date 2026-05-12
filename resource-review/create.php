@@ -6,8 +6,10 @@ $reviewBase = RESOURCE_REVIEW_BASE_PATH;
 
 // Load form options from database
 $courses = $db->query("
-    SELECT c.CourseID, c.CourseName, c.Topics, c.Audience, c.Method, p.name AS PartnerName
-    FROM courses c LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    SELECT c.CourseID, c.CourseName, c.Topics, c.Audience, dm.name AS Method, p.name AS PartnerName
+    FROM courses c
+    LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE c.Status = 'Active' ORDER BY c.CourseName
 ")->fetchAll(PDO::FETCH_ASSOC);
 $topics = $db->query("SELECT name FROM topics ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);
@@ -20,8 +22,10 @@ $formAction = 'create';
 // Pre-fill from course if provided via query string
 if (!empty($_GET['courseid'])) {
     $stmt = $db->prepare("
-        SELECT c.CourseID, c.CourseName, c.Topics, c.Audience, c.Method, p.name as PartnerName
-        FROM courses c LEFT JOIN partners p ON c.LearningHubPartner = p.id
+        SELECT c.CourseID, c.CourseName, c.Topics, c.Audience, dm.name AS Method, p.name as PartnerName
+        FROM courses c
+        LEFT JOIN partners p ON c.LearningHubPartner = p.id
+        LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
         WHERE c.CourseID = ?
     ");
     $stmt->execute([$_GET['courseid']]);

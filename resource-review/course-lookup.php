@@ -21,9 +21,10 @@ if (!$courseId) {
 }
 
 $stmt = $db->prepare("
-    SELECT c.CourseName, c.Topics, c.Audience, c.Method, p.name AS partner
+    SELECT c.CourseName, c.Topics, c.Audience, dm.name AS Method, p.name AS partner
     FROM courses c
     LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE c.CourseID = ?
 ");
 $stmt->execute([$courseId]);

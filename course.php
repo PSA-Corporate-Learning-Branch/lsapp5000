@@ -492,7 +492,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 
                 <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
                 <?php
-                $courseMethod = strtolower($course['Method'] ?? '');
+                $courseMethod = strtolower($course['delivery_method_name'] ?? '');
                 $hasCalendarDelivery = str_contains($courseMethod, 'webinar') || str_contains($courseMethod, 'blended') || str_contains($courseMethod, 'classroom');
                 if ($hasCalendarDelivery) : ?>
                 <a href="<?= $base ?>/class-bulk-insert.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">
@@ -1203,7 +1203,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if ($mainTab === 'info') : ?>
                 <?php
                 $taxWidgets = [
-                ['value' => $course['Method'],  'label' => 'Delivery', 'icon' => 'bi-easel',       'param' => 'delivery[]'],
+                ['value' => $course['delivery_method_name'],  'label' => 'Delivery', 'icon' => 'bi-easel',       'param' => 'delivery[]'],
                 ['value' => $course['Topics'],  'label' => 'Topic',    'icon' => 'bi-bookmark',     'param' => 'topics[]'],
                 ['value' => $course['Audience'],'label' => 'Audience', 'icon' => 'bi-people',       'param' => 'audiences[]'],
                 ['value' => $platformDisplay,   'label' => 'Platform', 'icon' => 'bi-hdd-network',  'param' => 'platforms[]'],

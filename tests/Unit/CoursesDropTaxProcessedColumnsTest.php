@@ -19,6 +19,7 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
         $this->assertNotContains('folder_path', $columns, 'folder_path column should be dropped (never populated; legacy_content_folder is the active one)');
         $this->assertNotContains('Category', $columns, 'Category column should be dropped (ancient text taxonomy; Topics/Audience replaced it)');
         $this->assertNotContains('elearning', $columns, 'elearning column should be dropped (migrated to courses_links with title "eLearning / Webinar Link")');
+        $this->assertNotContains('Method', $columns, 'Method column should be dropped (FK delivery_method_id is canonical)');
     }
 
     public function testCoursesAuditTriggersDoNotReferenceDroppedColumns(): void
@@ -46,6 +47,8 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
             $this->assertStringNotContainsString('OLD.Category', $sql, "Trigger {$trigger['name']} should not reference OLD.Category");
             $this->assertStringNotContainsString('NEW.elearning', $sql, "Trigger {$trigger['name']} should not reference NEW.elearning");
             $this->assertStringNotContainsString('OLD.elearning', $sql, "Trigger {$trigger['name']} should not reference OLD.elearning");
+            $this->assertStringNotContainsString('NEW.Method', $sql, "Trigger {$trigger['name']} should not reference NEW.Method");
+            $this->assertStringNotContainsString('OLD.Method', $sql, "Trigger {$trigger['name']} should not reference OLD.Method");
         }
     }
 }

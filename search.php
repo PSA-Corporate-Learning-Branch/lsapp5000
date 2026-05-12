@@ -46,17 +46,19 @@ if (strlen($q) >= 2) {
     // --- Courses (FTS5 + fallback) ---
     try {
         $stmt = $db->prepare("
-            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, c.Method,
+            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, dm.name AS Method,
                    p.name AS PartnerName, bm25(courses_fts) AS rank
             FROM courses_fts fts
             JOIN courses c ON c.CourseID = fts.CourseID
             LEFT JOIN partners p ON c.LearningHubPartner = p.id
+            LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             WHERE courses_fts MATCH :search
             UNION
-            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, c.Method,
+            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, dm.name AS Method,
                    p.name AS PartnerName, -100 AS rank
             FROM courses c
             LEFT JOIN partners p ON c.LearningHubPartner = p.id
+            LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like OR c.ItemCode LIKE :exact)
             AND c.CourseID NOT IN (
                 SELECT c2.CourseID FROM courses_fts fts2
@@ -75,10 +77,11 @@ if (strlen($q) >= 2) {
     } catch (PDOException $e) {
         // FTS query failed — fall back to LIKE only
         $stmt = $db->prepare("
-            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, c.Method,
+            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, dm.name AS Method,
                    p.name AS PartnerName, 0 AS rank
             FROM courses c
             LEFT JOIN partners p ON c.LearningHubPartner = p.id
+            LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like OR c.ItemCode LIKE :exact)
             ORDER BY c.CourseName
             LIMIT :lim

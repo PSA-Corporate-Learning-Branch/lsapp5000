@@ -252,9 +252,10 @@ function submitTerm(PDO $db, int $termId, string $userId): array
     }
 
     $classes = $db->prepare(
-        "SELECT sc.*, c.CourseName, c.ClassDays, c.WeShip, c.Method"
+        "SELECT sc.*, c.CourseName, c.ClassDays, c.WeShip, dm.name AS Method"
         . " FROM scheduling_classes sc"
         . " JOIN courses c ON sc.CourseID = c.CourseID"
+        . " LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id"
         . " WHERE sc.term_id = ?"
         . " ORDER BY sc.start_date, sc.time_slot"
     );

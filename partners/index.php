@@ -331,10 +331,11 @@ if ($isAdmin) {
 $pendingCourses = [];
 if ($isAdmin) {
     $courseStmt = $db->query("
-        SELECT c.CourseID, c.CourseName, c.Status, c.Platform, c.Method, c.Requested, c.RequestedBy,
+        SELECT c.CourseID, c.CourseName, c.Status, c.Platform, dm.name AS Method, c.Requested, c.RequestedBy,
                p.name as partner_name, p.id as partner_id
         FROM courses c
         JOIN partners p ON c.LearningHubPartner = p.id
+        LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
         WHERE c.Status IN ('Request', 'Requested')
           AND c.Platform != 'PSA Learning System'
           AND p.name != 'PSA Corporate Learning Branch'

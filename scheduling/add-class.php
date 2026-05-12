@@ -46,7 +46,7 @@ if ($prefillDate) {
 
 // Load active courses (webinar/classroom/blended only)
 $courses = $db->query(
-    "SELECT c.CourseID, c.CourseName, c.CourseShort, c.Method, c.Platform,"
+    "SELECT c.CourseID, c.CourseName, c.CourseShort, c.Platform,"
     . " c.StartTime, c.EndTime, c.MinEnroll, c.MaxEnroll, c.ClassDays,"
     . " c.delivery_method_id, c.WeShip,"
     . " dm.name AS delivery_method_name, p.name AS platform_name"
@@ -150,7 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
 $courseDefaults = [
     'start_time' => $selectedCourse['StartTime'] ?? '09:00',
     'end_time' => $selectedCourse['EndTime'] ?? '12:00',
-    'delivery_method' => $selectedCourse['delivery_method_name'] ?? $selectedCourse['Method'] ?? '',
+    'delivery_method' => $selectedCourse['delivery_method_name'] ?? '',
     'platform' => $selectedCourse['platform_name'] ?? '',
     'min_enroll' => $selectedCourse['MinEnroll'] ?? '',
     'max_enroll' => $selectedCourse['MaxEnroll'] ?? '',
