@@ -57,4 +57,28 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
             $this->assertStringNotContainsString('OLD.Topics', $sql, "Trigger {$trigger['name']} should not reference OLD.Topics");
         }
     }
+
+    public function testClassesTableDoesNotHaveDroppedColumns(): void
+    {
+        $columns = $this->db->query('PRAGMA table_info(classes)')->fetchAll(PDO::FETCH_COLUMN, 1);
+
+        $this->assertNotContains('avAssigned', $columns, 'avAssigned column should be dropped (defunct, never read)');
+    }
+
+    public function testClassesAuditTriggersDoNotReferenceDroppedColumns(): void
+    {
+        $stmt = $this->db->query(
+            "SELECT name, sql FROM sqlite_master "
+            . "WHERE type = 'trigger' AND tbl_name = 'classes' AND name LIKE 'audit_classes_%'"
+        );
+        $triggers = $stmt->fetchAll();
+
+        $this->assertNotEmpty($triggers, 'Expected audit_classes_* triggers to exist');
+
+        foreach ($triggers as $trigger) {
+            $sql = (string)$trigger['sql'];
+            $this->assertStringNotContainsString('NEW.avAssigned', $sql, "Trigger {$trigger['name']} should not reference NEW.avAssigned");
+            $this->assertStringNotContainsString('OLD.avAssigned', $sql, "Trigger {$trigger['name']} should not reference OLD.avAssigned");
+        }
+    }
 }

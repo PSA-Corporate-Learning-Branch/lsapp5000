@@ -245,7 +245,7 @@ function updateClass(?string $id): void
         'RequestNotes', 'Shipper', 'Boxes', 'Weight', 'Courier', 'TrackingOut', 'TrackingIn',
         'AttendanceReturned', 'EvaluationsReturned', 'VenueNotified', 'Assigned',
         'DeliveryMethod', 'CourseCategory', 'Region', 'CheckedBy', 'ShippingStatus', 'PickupIn',
-        'avAssigned', 'venueCost', 'venueBEO', 'StartTime', 'EndTime', 'CourseColor',
+        'venueCost', 'venueBEO', 'StartTime', 'EndTime', 'CourseColor',
     ];
     $textFields = ['RequestNotes', 'Facilitating'];
 

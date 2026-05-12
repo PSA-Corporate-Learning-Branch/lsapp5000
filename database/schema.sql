@@ -249,7 +249,6 @@ CREATE TABLE classes (
     CheckedBy TEXT,
     ShippingStatus TEXT,
     PickupIn TEXT,
-    avAssigned TEXT,
     venueCost TEXT,
     venueBEO TEXT,
     StartTime TEXT,
@@ -1653,7 +1652,7 @@ CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
                 'Assigned', NEW.Assigned, 'DeliveryMethod', NEW.DeliveryMethod,
                 'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
                 'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
-                'avAssigned', NEW.avAssigned, 'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
+                'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
                 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
                 'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink)));
 END;
@@ -1684,7 +1683,7 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
                     'Assigned', OLD.Assigned, 'DeliveryMethod', OLD.DeliveryMethod,
                     'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
                     'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
-                    'avAssigned', OLD.avAssigned, 'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
+                    'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
                     'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
                     'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)),
             json_patch(json_patch(
@@ -1710,7 +1709,7 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
                     'Assigned', NEW.Assigned, 'DeliveryMethod', NEW.DeliveryMethod,
                     'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
                     'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
-                    'avAssigned', NEW.avAssigned, 'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
+                    'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
                     'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
                     'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink))));
 END;
@@ -1740,7 +1739,7 @@ CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
                 'Assigned', OLD.Assigned, 'DeliveryMethod', OLD.DeliveryMethod,
                 'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
                 'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
-                'avAssigned', OLD.avAssigned, 'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
+                'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
                 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
                 'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)));
 END;
