@@ -22,6 +22,7 @@ $peopleStmt = $db->query("
     FROM people p
     INNER JOIN teams t ON p.Role = t.id
     WHERE p.Status = 'Active'
+    AND t.is_branch = 1
     ORDER BY p.Role, p.Director DESC, p.Name ASC
 ");
 $allPeople = $peopleStmt->fetchAll(PDO::FETCH_ASSOC);
