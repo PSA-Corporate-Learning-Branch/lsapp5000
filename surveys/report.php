@@ -82,6 +82,9 @@ foreach ($responses as $row) {
     }
 }
 
+// Set array of colors for charts and progress bars
+$chartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
+
 // Get course name
 $courseName = '';
 if ($survey['course_id']) {
@@ -178,8 +181,10 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </div>
             <?php else : ?>
-                <?php foreach ($questions as $key => $q) :
-                    if (!isset($compiled[$key])) {
+                <?php
+                $svSkipKeys = ['courseCode', 'classCode'];
+                foreach ($questions as $key => $q) :
+                    if (!isset($compiled[$key]) || in_array($key, $svSkipKeys)) {
                         continue;
                     }
                     $data = $compiled[$key];
@@ -222,20 +227,25 @@ require_once __DIR__ . '/../includes/header.php';
                             </div>
                             <div class="col-md-7">
                                 <?php
+                                $chartColorIndex = 0;
                                 $options = $q['values'] ?? [];
                                 foreach ($options as $optKey => $optLabel) :
                                     $count = $data['values'][$optKey] ?? 0;
                                     $pct = $data['total'] > 0 ? round(($count / $data['total']) * 100) : 0;
                                     ?>
-                                <div class="mb-2">
-                                    <div class="d-flex justify-content-between small">
-                                        <span><?= htmlspecialchars($optLabel) ?></span>
-                                        <span class="text-body-secondary"><?= $count ?> (<?= $pct ?>%)</span>
+                                    <div class="mb-2">
+                                        <div class="d-flex justify-content-between small">
+                                            <span><?= htmlspecialchars($optLabel) ?></span>
+                                            <span class="text-body-secondary"><?= $count ?> (<?= $pct ?>%)</span>
+                                        </div>
+                                        <div class="progress" style="height: 6px;">
+                                            <div class="progress-bar" style="width: <?= $pct ?>%; --bs-progress-bar-bg:<?= $chartColors[$chartColorIndex] ?>"></div>
+                                        </div>
                                     </div>
-                                    <div class="progress" style="height: 6px;">
-                                        <div class="progress-bar" style="width: <?= $pct ?>%;"></div>
-                                    </div>
-                                </div>
+                                    <?php
+                                        // Increment color index, and loop back to the start once we reach the end
+                                        $chartColorIndex + 1 < count($chartColors) ? $chartColorIndex++ : $chartColorIndex = 0;
+                                    ?>
                                 <?php endforeach; ?>
                             </div>
                         </div>
@@ -253,7 +263,6 @@ require_once __DIR__ . '/../includes/header.php';
 <script src="<?= $base ?>/assets/vendor/chartjs/chart.umd.min.js"></script>
 <script>
     <?php
-    $chartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
     foreach ($questions as $key => $q) :
         if ($q['inputType'] === 'text' || !isset($compiled[$key])) {
             continue;
