@@ -332,10 +332,15 @@ if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
     $launchUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['ELMCourseID'];
 } elseif ($course['RegistrationLink']) {
     $launchUrl = $course['RegistrationLink'];
-} elseif ($course['elearning']) {
-    $launchUrl = $course['elearning'];
-} elseif ($course['PathLive']) {
-    $launchUrl = $course['PathLive'];
+} else {
+    $eLearningLinkStmt = $db->prepare("SELECT url FROM courses_links WHERE CourseID = :id AND title = 'eLearning / Webinar Link' ORDER BY sort_order, id LIMIT 1");
+    $eLearningLinkStmt->execute([':id' => $courseId]);
+    $eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
+    if ($eLearningLinkUrl) {
+        $launchUrl = $eLearningLinkUrl;
+    } elseif ($course['PathLive']) {
+        $launchUrl = $course['PathLive'];
+    }
 }
 
 // Look up survey if course has a CHEFS form ID

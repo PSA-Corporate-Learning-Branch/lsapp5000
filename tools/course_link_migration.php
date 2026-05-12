@@ -9,7 +9,6 @@ function getLegacyCourseLinkFieldMap(): array
         'RegistrationLink' => 'Registration Link',
         'EvaluationsLink' => 'Evaluations Link',
         'ELM' => 'ELM Direct Link',
-        'elearning' => 'eLearning / Webinar Link',
         'PathLAN' => 'LAN Path',
         'PathStaging' => 'Staging Path',
         'PathLive' => 'Production Path',

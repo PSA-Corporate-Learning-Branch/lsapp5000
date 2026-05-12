@@ -114,7 +114,7 @@ if ($search) {
     if ($useFts) {
         $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
                                c.Platform, c.LearningHubPartner, c.Status, c.Featured,
-                               c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
+                               c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                                c.HUBInclude, p.name as PartnerName, bm25(courses_fts) as rank
                         FROM courses_fts fts
                         JOIN courses c ON c.CourseID = fts.CourseID
@@ -123,7 +123,7 @@ if ($search) {
                         UNION
                         SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
                                c.Platform, c.LearningHubPartner, c.Status, c.Featured,
-                               c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
+                               c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                                c.HUBInclude, p.name as PartnerName, -100 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
@@ -142,7 +142,7 @@ if ($search) {
         // FTS unavailable or query invalid — fall back to LIKE
         $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
                                c.Platform, c.LearningHubPartner, c.Status, c.Featured,
-                               c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
+                               c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                                c.HUBInclude, p.name as PartnerName, 0 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
@@ -157,7 +157,7 @@ if ($search) {
     // Regular query when no search term
     $searchQuery = "SELECT c.CourseID, c.CourseName, c.Method, c.Topics, c.Audience,
                            c.Platform, c.LearningHubPartner, c.Status, c.Featured,
-                           c.CourseDescription, c.RegistrationLink, c.eLearning, c.PathLive, c.ELMCourseID, c.Requested,
+                           c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                            c.HUBInclude, p.name as PartnerName, 0 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.LearningHubPartner = p.id
