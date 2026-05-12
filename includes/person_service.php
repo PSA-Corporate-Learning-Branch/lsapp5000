@@ -50,7 +50,6 @@ function renamePersonIdir(PDO $db, int $personId, string $newIdir, string $actor
         $update->execute([$newIdir, $personId]);
 
         $cascadeByIdir = [
-            ['courses', 'CourseOwner'],
             ['courses', 'RequestedBy'],
             ['classes', 'RequestedBy'],
             ['classes', 'Shipper'],

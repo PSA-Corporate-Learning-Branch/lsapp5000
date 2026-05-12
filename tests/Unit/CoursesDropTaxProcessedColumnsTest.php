@@ -14,6 +14,7 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
         $this->assertNotContains('TaxProcessed', $columns, 'TaxProcessed column should be dropped');
         $this->assertNotContains('TaxProcessedBy', $columns, 'TaxProcessedBy column should be dropped');
         $this->assertNotContains('Developer', $columns, 'Developer column should be dropped (superseded by courses_people Role)');
+        $this->assertNotContains('CourseOwner', $columns, 'CourseOwner column should be dropped (superseded by courses_people Role = Course Steward)');
     }
 
     public function testCoursesAuditTriggersDoNotReferenceDroppedColumns(): void
@@ -31,6 +32,8 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
             $this->assertStringNotContainsString('TaxProcessed', $sql, "Trigger {$trigger['name']} should not reference TaxProcessed columns");
             $this->assertStringNotContainsString('NEW.Developer', $sql, "Trigger {$trigger['name']} should not reference NEW.Developer");
             $this->assertStringNotContainsString('OLD.Developer', $sql, "Trigger {$trigger['name']} should not reference OLD.Developer");
+            $this->assertStringNotContainsString('NEW.CourseOwner', $sql, "Trigger {$trigger['name']} should not reference NEW.CourseOwner");
+            $this->assertStringNotContainsString('OLD.CourseOwner', $sql, "Trigger {$trigger['name']} should not reference OLD.CourseOwner");
         }
     }
 }

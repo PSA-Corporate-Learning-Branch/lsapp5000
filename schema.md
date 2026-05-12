@@ -97,7 +97,6 @@ erDiagram
         TEXT ELM
         TEXT PreWork
         TEXT PostWork
-        TEXT CourseOwner
         TEXT MinMax
         TEXT CourseNotes
         TEXT Requested

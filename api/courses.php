@@ -126,7 +126,7 @@ function listCourses(): void
     // Data
     $sql = "
         SELECT DISTINCT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.ItemCode,
-               c.Platform, c.HUBInclude, c.Modified, c.CourseOwner, c.ELMCourseID,
+               c.Platform, c.HUBInclude, c.Modified, c.ELMCourseID,
                t.name AS topic_name, a.name AS audience_name,
                dm.name AS delivery_method_name, p.name AS partner_name
         FROM courses c
@@ -215,7 +215,7 @@ function createCourse(): void
 
     $fields = [
         'CourseID', 'Status', 'CourseName', 'CourseShort', 'ItemCode', 'ClassTimes', 'ClassDays',
-        'ELM', 'PreWork', 'PostWork', 'CourseOwner', 'MinMax', 'CourseNotes', 'Requested',
+        'ELM', 'PreWork', 'PostWork', 'MinMax', 'CourseNotes', 'Requested',
         'RequestedBy', 'EffectiveDate', 'CourseDescription', 'CourseAbstract', 'Prerequisites',
         'Keywords', 'Category', 'Method', 'elearning', 'WeShip', 'ProjectNumber', 'Responsibility',
         'ServiceLine', 'STOB', 'MinEnroll', 'MaxEnroll', 'StartTime', 'EndTime', 'Color',
@@ -289,7 +289,7 @@ function updateCourse(?string $id): void
     $body = apiJsonBody();
     $allowedFields = [
         'Status', 'CourseName', 'CourseShort', 'ItemCode', 'ClassTimes', 'ClassDays',
-        'ELM', 'PreWork', 'PostWork', 'CourseOwner', 'MinMax', 'CourseNotes', 'Requested',
+        'ELM', 'PreWork', 'PostWork', 'MinMax', 'CourseNotes', 'Requested',
         'RequestedBy', 'EffectiveDate', 'CourseDescription', 'CourseAbstract', 'Prerequisites',
         'Keywords', 'Category', 'Method', 'elearning', 'WeShip', 'ProjectNumber', 'Responsibility',
         'ServiceLine', 'STOB', 'MinEnroll', 'MaxEnroll', 'StartTime', 'EndTime', 'Color',

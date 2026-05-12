@@ -119,7 +119,6 @@ Course definitions with LearningHUB publishing fields.
 | ELM | TEXT | ELM reference |
 | PreWork | TEXT | Pre-work materials |
 | PostWork | TEXT | Post-work materials |
-| CourseOwner | TEXT | |
 | MinMax | TEXT | |
 | CourseNotes | TEXT | Internal notes |
 | EffectiveDate | TEXT | |

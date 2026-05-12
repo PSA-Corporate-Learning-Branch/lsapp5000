@@ -137,8 +137,6 @@ if ($courseId) {
         'Keywords' => '',
         'Category' => '',
         'Platform' => '',
-        'CourseOwner' => '',
-        'Developer' => '',
         'MinEnroll' => '',
         'MaxEnroll' => '',
         'ClassDays' => '',
