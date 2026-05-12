@@ -162,7 +162,6 @@ CREATE TABLE courses (
     LearningHubPartner INTEGER,
     Alchemer TEXT,
     Topics TEXT,
-    Audience TEXT,
     topic_id INTEGER,
     audience_id INTEGER,
     delivery_method_id INTEGER,
@@ -483,7 +482,6 @@ CREATE VIRTUAL TABLE courses_fts USING fts5(
     CourseDescription,
     CourseAbstract,
     Topics,
-    Audience,
     Keywords,
     Prerequisites,
     content='courses',
@@ -492,72 +490,20 @@ CREATE VIRTUAL TABLE courses_fts USING fts5(
 
 -- FTS Triggers to keep the FTS table in sync
 CREATE TRIGGER courses_fts_insert AFTER INSERT ON courses BEGIN
-    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
-    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Topics, new.Audience, new.Keywords, new.Prerequisites);
+    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Keywords, Prerequisites)
+    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Topics, new.Keywords, new.Prerequisites);
 END;
 
 CREATE TRIGGER courses_fts_update AFTER UPDATE ON courses BEGIN
-    INSERT INTO courses_fts(
-        courses_fts,
-        rowid,
-        CourseID,
-        CourseName,
-        CourseShort,
-        ItemCode,
-        CourseDescription,
-        CourseAbstract,
-        Topics,
-        Audience,
-        Keywords,
-        Prerequisites
-    )
-    VALUES (
-        'delete',
-        old.rowid,
-        old.CourseID,
-        old.CourseName,
-        old.CourseShort,
-        old.ItemCode,
-        old.CourseDescription,
-        old.CourseAbstract,
-        old.Topics,
-        old.Audience,
-        old.Keywords,
-        old.Prerequisites
-    );
-    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Audience, Keywords, Prerequisites)
-    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Topics, new.Audience, new.Keywords, new.Prerequisites);
+    INSERT INTO courses_fts(courses_fts, rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Keywords, Prerequisites)
+    VALUES ('delete', old.rowid, old.CourseID, old.CourseName, old.CourseShort, old.ItemCode, old.CourseDescription, old.CourseAbstract, old.Topics, old.Keywords, old.Prerequisites);
+    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Keywords, Prerequisites)
+    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Topics, new.Keywords, new.Prerequisites);
 END;
 
 CREATE TRIGGER courses_fts_delete AFTER DELETE ON courses BEGIN
-    INSERT INTO courses_fts(
-        courses_fts,
-        rowid,
-        CourseID,
-        CourseName,
-        CourseShort,
-        ItemCode,
-        CourseDescription,
-        CourseAbstract,
-        Topics,
-        Audience,
-        Keywords,
-        Prerequisites
-    )
-    VALUES (
-        'delete',
-        old.rowid,
-        old.CourseID,
-        old.CourseName,
-        old.CourseShort,
-        old.ItemCode,
-        old.CourseDescription,
-        old.CourseAbstract,
-        old.Topics,
-        old.Audience,
-        old.Keywords,
-        old.Prerequisites
-    );
+    INSERT INTO courses_fts(courses_fts, rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Keywords, Prerequisites)
+    VALUES ('delete', old.rowid, old.CourseID, old.CourseName, old.CourseShort, old.ItemCode, old.CourseDescription, old.CourseAbstract, old.Topics, old.Keywords, old.Prerequisites);
 END;
 
 -- =====================================================
@@ -1573,7 +1519,7 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'MaxEnroll', NEW.MaxEnroll, 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime,
                 'Color', NEW.Color, 'Featured', NEW.Featured,
                 'EvaluationsLink', NEW.EvaluationsLink, 'LearningHubPartner', NEW.LearningHubPartner,
-                'Alchemer', NEW.Alchemer, 'Topics', NEW.Topics, 'Audience', NEW.Audience,
+                'Alchemer', NEW.Alchemer, 'Topics', NEW.Topics,
                 'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
                 'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
             json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
@@ -1606,7 +1552,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'MaxEnroll', OLD.MaxEnroll, 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime,
                     'Color', OLD.Color, 'Featured', OLD.Featured,
                     'EvaluationsLink', OLD.EvaluationsLink, 'LearningHubPartner', OLD.LearningHubPartner,
-                    'Alchemer', OLD.Alchemer, 'Topics', OLD.Topics, 'Audience', OLD.Audience,
+                    'Alchemer', OLD.Alchemer, 'Topics', OLD.Topics,
                     'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
                     'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
                 json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,
@@ -1634,7 +1580,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'MaxEnroll', NEW.MaxEnroll, 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime,
                     'Color', NEW.Color, 'Featured', NEW.Featured,
                     'EvaluationsLink', NEW.EvaluationsLink, 'LearningHubPartner', NEW.LearningHubPartner,
-                    'Alchemer', NEW.Alchemer, 'Topics', NEW.Topics, 'Audience', NEW.Audience,
+                    'Alchemer', NEW.Alchemer, 'Topics', NEW.Topics,
                     'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
                     'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
                 json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
@@ -1666,7 +1612,7 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'MaxEnroll', OLD.MaxEnroll, 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime,
                 'Color', OLD.Color, 'Featured', OLD.Featured,
                 'EvaluationsLink', OLD.EvaluationsLink, 'LearningHubPartner', OLD.LearningHubPartner,
-                'Alchemer', OLD.Alchemer, 'Topics', OLD.Topics, 'Audience', OLD.Audience,
+                'Alchemer', OLD.Alchemer, 'Topics', OLD.Topics,
                 'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
                 'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
             json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,

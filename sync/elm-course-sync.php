@@ -126,7 +126,7 @@ try {
 
 // Get existing ACTIVE courses from database that are from PSA Learning System
     $existingCourses = [];
-    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludeSync, HubIncludePersist, HubIncludePersistState, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
+    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, Topics, audience_id, LearningHubPartner, HUBInclude, HubIncludeSync, HubIncludePersist, HubIncludePersistState, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $existingCourses[$row['ELMCourseID']] = $row;
     }
@@ -166,7 +166,7 @@ try {
         $deliveryMethod = normalizeDeliveryMethod($course['Delivery Method'] ?? '');
 
         // Check if course exists (active or inactive) to determine if it's new or update
-        $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, Topics, Audience, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
+        $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, Topics, audience_id, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
         $existingCourseStmt->execute([$elmCourseId]);
         $existingCourse = $existingCourseStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -205,7 +205,7 @@ try {
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['delivery_method_id'], $newDeliveryMethodId);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Keywords'], $newKeywords);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Topics'], $newTopics);
-            $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Audience'], $newAudience);
+            $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['audience_id'], $newAudienceId);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['LearningHubPartner'], $newPartner);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Status'], $newStatus);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['HUBInclude'], $newHubInclude);
@@ -233,7 +233,7 @@ try {
                 logSyncFieldChange($log, $courseId, $newCourseName, 'delivery_method_id', $existing['delivery_method_id'], $newDeliveryMethodId);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
-                logSyncFieldChange($log, $courseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'audience_id', $existing['audience_id'], $newAudienceId);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
@@ -245,7 +245,7 @@ try {
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'delivery_method_id', $existing['delivery_method_id'], $newDeliveryMethodId);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Keywords', $existing['Keywords'], $newKeywords);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Topics', $existing['Topics'], $newTopics);
-                    logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Audience', $existing['Audience'], $newAudience);
+                    logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'audience_id', $existing['audience_id'], $newAudienceId);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
@@ -264,7 +264,6 @@ try {
                 delivery_method_id = :deliveryMethodId,
                 Keywords = :keywords,
                 Topics = :topics,
-                Audience = :audience,
                 audience_id = :audienceId,
                 topic_id = :topicId,
                 LearningHubPartner = :partner,
@@ -283,7 +282,6 @@ try {
                 ':deliveryMethodId' => $newDeliveryMethodId,
                 ':keywords' => $newKeywords,
                 ':topics' => $newTopics,
-                ':audience' => $newAudience,
                 ':audienceId' => $newAudienceId,
                 ':topicId' => $newTopicId,
                 ':partner' => $newPartner,
@@ -313,12 +311,12 @@ try {
             INSERT INTO courses (
                 CourseID, ELMCourseID, Status, CourseName, CourseDescription,
                 delivery_method_id, Keywords, Topics,
-                Audience, audience_id, topic_id, LearningHubPartner, Modified, HUBInclude,
+                audience_id, topic_id, LearningHubPartner, Modified, HUBInclude,
                 CourseNameSlug, HubIncludeSync, RegistrationLink, Platform
             ) VALUES (
                 :courseId, :elmCourseId, 'Active', :courseName, :courseDescription,
                 :deliveryMethodId, :keywords, :topics,
-                :audience, :audienceId, :topicId, :partner, :modified, 'Yes',
+                :audienceId, :topicId, :partner, :modified, 'Yes',
                 :slug, 'Yes', :registrationLink, 'PSA Learning System'
             )
         ");
@@ -331,7 +329,6 @@ try {
             ':deliveryMethodId' => $deliveryMethodIds[$deliveryMethod] ?? null,
             ':keywords' => $course['Keywords'] ?? '',
             ':topics' => $newTopics,
-            ':audience' => $newAudience,
             ':audienceId' => $newAudienceId,
             ':topicId' => $newTopicId,
             ':partner' => $partnerId,
@@ -351,7 +348,7 @@ try {
             fwrite($log, "  → CourseName: \"{$params[':courseName']}\"\n");
             fwrite($log, "  → Method: \"{$deliveryMethod}\"\n");
             fwrite($log, "  → Topics: \"{$params[':topics']}\"\n");
-            fwrite($log, "  → Audience: \"{$params[':audience']}\"\n");
+            fwrite($log, "  → Audience: \"{$newAudience}\"\n");
             fwrite($log, "  → Partner: " . ($partnerId ? $partnerId : 'null') . "\n");
             fwrite($log, "  → Platform: PSA Learning System\n");
             fwrite($log, "\n");

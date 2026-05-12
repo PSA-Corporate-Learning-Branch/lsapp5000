@@ -110,7 +110,7 @@ if ($search) {
     }
 
     if ($useFts) {
-        $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, c.Topics, c.Audience,
+        $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, c.Topics, a.name AS Audience,
                                c.Platform, c.LearningHubPartner, c.Status, c.Featured,
                                c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                                c.HUBInclude, p.name as PartnerName, bm25(courses_fts) as rank
@@ -118,15 +118,17 @@ if ($search) {
                         JOIN courses c ON c.CourseID = fts.CourseID
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
+                        LEFT JOIN audiences a ON a.id = c.audience_id
                         WHERE courses_fts MATCH :search
                         UNION
-                        SELECT c.CourseID, c.CourseName, dm.name AS Method, c.Topics, c.Audience,
+                        SELECT c.CourseID, c.CourseName, dm.name AS Method, c.Topics, a.name AS Audience,
                                c.Platform, c.LearningHubPartner, c.Status, c.Featured,
                                c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                                c.HUBInclude, p.name as PartnerName, -100 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
+                        LEFT JOIN audiences a ON a.id = c.audience_id
                         WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start OR c.ItemCode LIKE :search_exact)
                         AND c.CourseID NOT IN (
                             SELECT c2.CourseID FROM courses_fts fts2
@@ -140,13 +142,14 @@ if ($search) {
         ];
     } else {
         // FTS unavailable or query invalid — fall back to LIKE
-        $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, c.Topics, c.Audience,
+        $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, c.Topics, a.name AS Audience,
                                c.Platform, c.LearningHubPartner, c.Status, c.Featured,
                                c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                                c.HUBInclude, p.name as PartnerName, 0 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
+                        LEFT JOIN audiences a ON a.id = c.audience_id
                         WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start
                                OR c.CourseDescription LIKE :search_exact OR c.ItemCode LIKE :search_exact)";
         $baseParams = [
@@ -156,13 +159,14 @@ if ($search) {
     }
 } else {
     // Regular query when no search term
-    $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, c.Topics, c.Audience,
+    $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, c.Topics, a.name AS Audience,
                            c.Platform, c.LearningHubPartner, c.Status, c.Featured,
                            c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                            c.HUBInclude, p.name as PartnerName, 0 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.LearningHubPartner = p.id
                     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
+                    LEFT JOIN audiences a ON a.id = c.audience_id
                     WHERE 1=1";
 }
 
