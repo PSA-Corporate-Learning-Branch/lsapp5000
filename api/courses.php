@@ -221,7 +221,7 @@ function createCourse(): void
         'ServiceLine', 'STOB', 'MinEnroll', 'MaxEnroll', 'StartTime', 'EndTime', 'Color',
         'Featured', 'EvaluationsLink', 'LearningHubPartner', 'Alchemer', 'Topics',
         'Audience', 'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
-        'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'PathTeams', 'isMoodle', 'ELMCourseID',
+        'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'isMoodle', 'ELMCourseID',
         'Platform', 'HUBInclude', 'RegistrationLink', 'CourseNameSlug',
         'HubExpirationDate', 'OpenAccessOptin',
     ];
@@ -295,7 +295,7 @@ function updateCourse(?string $id): void
         'ServiceLine', 'STOB', 'MinEnroll', 'MaxEnroll', 'StartTime', 'EndTime', 'Color',
         'Featured', 'EvaluationsLink', 'LearningHubPartner', 'Alchemer', 'Topics',
         'Audience', 'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
-        'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'PathTeams', 'isMoodle',
+        'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'isMoodle',
         'ELMCourseID', 'Platform', 'HUBInclude', 'RegistrationLink',
         'CourseNameSlug', 'HubExpirationDate', 'OpenAccessOptin', 'HubIncludeSync',
         'HubIncludePersist', 'HubPersistMessage', 'HubIncludePersistState',

@@ -175,7 +175,6 @@ CREATE TABLE courses (
     PathStaging TEXT,
     PathLive TEXT,
     PathNIK TEXT,
-    PathTeams TEXT,
     isMoodle TEXT,
     ELMCourseID TEXT,
     Modified TEXT,
@@ -193,7 +192,6 @@ CREATE TABLE courses (
     legacy_content_folder TEXT,
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
     course_model TEXT DEFAULT 'catalog' CHECK(course_model IN ('catalog', 'simple', 'advanced', 'cohort')),
-    folder_path TEXT,
     revoke_access_on_completion INTEGER DEFAULT 0,
     CHEFSFormID TEXT,
     modifiedby TEXT,
@@ -1322,7 +1320,7 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
                 'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
             json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
-                'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK, 'PathTeams', NEW.PathTeams,
+                'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK,
                 'isMoodle', NEW.isMoodle, 'ELMCourseID', NEW.ELMCourseID,
                 'Modified', NEW.Modified, 'Platform', NEW.Platform, 'HUBInclude', NEW.HUBInclude,
                 'RegistrationLink', NEW.RegistrationLink, 'CourseNameSlug', NEW.CourseNameSlug,
@@ -1331,7 +1329,7 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'HubPersistMessage', NEW.HubPersistMessage,
                 'HubIncludePersistState', NEW.HubIncludePersistState,
                 'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
-                'course_model', NEW.course_model, 'folder_path', NEW.folder_path, 'revoke_access_on_completion', NEW.revoke_access_on_completion)));
+                'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion)));
 END;
 CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1356,7 +1354,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
                     'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
                 json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,
-                    'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK, 'PathTeams', OLD.PathTeams,
+                    'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK,
                     'isMoodle', OLD.isMoodle, 'ELMCourseID', OLD.ELMCourseID,
                     'Modified', OLD.Modified, 'Platform', OLD.Platform, 'HUBInclude', OLD.HUBInclude,
                     'RegistrationLink', OLD.RegistrationLink, 'CourseNameSlug', OLD.CourseNameSlug,
@@ -1365,7 +1363,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'HubPersistMessage', OLD.HubPersistMessage,
                     'HubIncludePersistState', OLD.HubIncludePersistState,
                     'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
-                    'course_model', OLD.course_model, 'folder_path', OLD.folder_path, 'revoke_access_on_completion', OLD.revoke_access_on_completion)),
+                    'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)),
             json_patch(json_patch(
                 json_object('CourseID', NEW.CourseID, 'Status', NEW.Status, 'CourseName', NEW.CourseName,
                     'CourseShort', NEW.CourseShort, 'ItemCode', NEW.ItemCode, 'ClassTimes', NEW.ClassTimes,
@@ -1385,7 +1383,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
                     'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
                 json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
-                    'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK, 'PathTeams', NEW.PathTeams,
+                    'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK,
                     'isMoodle', NEW.isMoodle, 'ELMCourseID', NEW.ELMCourseID,
                     'Modified', NEW.Modified, 'Platform', NEW.Platform, 'HUBInclude', NEW.HUBInclude,
                     'RegistrationLink', NEW.RegistrationLink, 'CourseNameSlug', NEW.CourseNameSlug,
@@ -1394,7 +1392,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'HubPersistMessage', NEW.HubPersistMessage,
                     'HubIncludePersistState', NEW.HubIncludePersistState,
                     'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
-                    'course_model', NEW.course_model, 'folder_path', NEW.folder_path, 'revoke_access_on_completion', NEW.revoke_access_on_completion))));
+                    'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion))));
 END;
 CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1418,7 +1416,7 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
                 'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
             json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,
-                'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK, 'PathTeams', OLD.PathTeams,
+                'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK,
                 'isMoodle', OLD.isMoodle, 'ELMCourseID', OLD.ELMCourseID,
                 'Modified', OLD.Modified, 'Platform', OLD.Platform, 'HUBInclude', OLD.HUBInclude,
                 'RegistrationLink', OLD.RegistrationLink, 'CourseNameSlug', OLD.CourseNameSlug,
@@ -1427,7 +1425,7 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'HubPersistMessage', OLD.HubPersistMessage,
                 'HubIncludePersistState', OLD.HubIncludePersistState,
                 'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
-                'course_model', OLD.course_model, 'folder_path', OLD.folder_path, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
+                'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
 END;
 
 -- classes (split json_object into batches via json_patch to stay under 100-arg limit)
