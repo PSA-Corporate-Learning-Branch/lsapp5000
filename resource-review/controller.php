@@ -17,11 +17,12 @@ if ($action === 'create') {
     $courseFallback = null;
     if ($courseId) {
         $stmt = $db->prepare("
-            SELECT c.CourseName, c.Topics, a.name AS Audience, dm.name AS Method, p.name as PartnerName
+            SELECT c.CourseName, t.name AS Topics, a.name AS Audience, dm.name AS Method, p.name as PartnerName
             FROM courses c
             LEFT JOIN partners p ON c.LearningHubPartner = p.id
             LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             LEFT JOIN audiences a ON a.id = c.audience_id
+            LEFT JOIN topics t ON t.id = c.topic_id
             WHERE c.CourseID = ?
         ");
         $stmt->execute([$courseId]);

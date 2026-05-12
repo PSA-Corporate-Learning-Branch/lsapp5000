@@ -44,12 +44,14 @@ if ($currentUser) {
 
 $platforms = $db->query("SELECT id, name FROM platforms ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $deliveryMethods = $db->query("SELECT name FROM delivery_methods ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);
-$topics = $db->query("SELECT DISTINCT Topics FROM courses WHERE Topics IS NOT NULL AND Topics != '' ORDER BY Topics")->fetchAll(PDO::FETCH_COLUMN);
+$topics = $db->query("SELECT name FROM topics ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);
 $audiences = $db->query("SELECT name FROM audiences ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);
 $deliveryMethodIds = $db->query("SELECT id, name FROM delivery_methods")->fetchAll(PDO::FETCH_KEY_PAIR);
 $deliveryMethodIds = array_flip($deliveryMethodIds);
 $audienceIds = $db->query("SELECT id, name FROM audiences")->fetchAll(PDO::FETCH_KEY_PAIR);
 $audienceIds = array_flip($audienceIds);
+$topicIds = $db->query("SELECT id, name FROM topics")->fetchAll(PDO::FETCH_KEY_PAIR);
+$topicIds = array_flip($topicIds);
 
 // Helper: generate a URL slug from a course name
 function hubGenerateSlug(string $text): string
@@ -80,11 +82,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
             $insertStmt = $db->prepare("
                 INSERT INTO courses (
                     CourseID, Status, CourseName, CourseDescription, delivery_method_id, Platform,
-                    RegistrationLink, audience_id, Topics, Keywords, HubExpirationDate,
+                    RegistrationLink, audience_id, topic_id, Keywords, HubExpirationDate,
                     CourseNameSlug, LearningHubPartner, HUBInclude, Requested, RequestedBy, Modified
                 ) VALUES (
                     :CourseID, :Status, :CourseName, :CourseDescription, :DeliveryMethodId, :Platform,
-                    :RegistrationLink, :AudienceId, :Topics, :Keywords, :HubExpirationDate,
+                    :RegistrationLink, :AudienceId, :TopicId, :Keywords, :HubExpirationDate,
                     :CourseNameSlug, :PartnerId, 'Yes', :Requested, :RequestedBy, :Modified
                 )
             ");
@@ -99,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 ':Platform' => $_POST['Platform'] ?? '',
                 ':RegistrationLink' => trim($_POST['RegistrationLink'] ?? ''),
                 ':AudienceId' => $audienceIds[$_POST['Audience'] ?? ''] ?? null,
-                ':Topics' => $_POST['Topics'] ?? '',
+                ':TopicId' => $topicIds[$_POST['Topics'] ?? ''] ?? null,
                 ':Keywords' => sanitizeText($_POST['Keywords'] ?? ''),
                 ':HubExpirationDate' => $_POST['HubExpirationDate'] ?? '',
                 ':CourseNameSlug' => $slug,
@@ -163,7 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                         Platform = :Platform,
                         RegistrationLink = :RegistrationLink,
                         audience_id = :AudienceId,
-                        Topics = :Topics,
+                        topic_id = :TopicId,
                         Keywords = :Keywords,
                         HubExpirationDate = :HubExpirationDate,
                         CourseNameSlug = :CourseNameSlug,
@@ -179,7 +181,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                     ':Platform' => $_POST['Platform'] ?? '',
                     ':RegistrationLink' => trim($_POST['RegistrationLink'] ?? ''),
                     ':AudienceId' => $audienceIds[$_POST['Audience'] ?? ''] ?? null,
-                    ':Topics' => $_POST['Topics'] ?? '',
+                    ':TopicId' => $topicIds[$_POST['Topics'] ?? ''] ?? null,
                     ':Keywords' => sanitizeText($_POST['Keywords'] ?? ''),
                     ':HubExpirationDate' => $_POST['HubExpirationDate'] ?? '',
                     ':CourseNameSlug' => $slug,

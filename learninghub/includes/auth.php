@@ -187,11 +187,12 @@ function hubGetPartnerCourses(int $partnerId): array
     $stmt = $db->prepare("
         SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Platform, c.ELMCourseID,
                c.HUBInclude, c.CourseNameSlug, dm.name AS Method, c.CourseDescription,
-               c.RegistrationLink, a.name AS Audience, c.Topics, c.Keywords,
+               c.RegistrationLink, a.name AS Audience, t.name AS Topics, c.Keywords,
                c.HubExpirationDate, c.HubIncludePersist, c.HubPersistMessage
         FROM courses c
         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
         LEFT JOIN audiences a ON a.id = c.audience_id
+        LEFT JOIN topics t ON t.id = c.topic_id
         WHERE c.LearningHubPartner = :partner_id
         ORDER BY c.Status, c.CourseName
     ");

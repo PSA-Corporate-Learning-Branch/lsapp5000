@@ -37,13 +37,6 @@ function validateCourseForm(array $data): array
  */
 function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy): string
 {
-    // Resolve text names from FK IDs to keep legacy columns in sync
-    $topicName = '';
-    if (!empty($data['topic_id'])) {
-        $stmt = $db->prepare("SELECT name FROM topics WHERE id = ?");
-        $stmt->execute([$data['topic_id']]);
-        $topicName = $stmt->fetchColumn() ?: '';
-    }
     $params = [
         ':course_name' => $data['course_name'],
         ':course_short' => $data['course_short'],
@@ -54,7 +47,6 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         ':topic_id' => $data['topic_id'] ?: null,
         ':audience_id' => $data['audience_id'] ?: null,
         ':delivery_method_id' => $data['delivery_method_id'] ?: null,
-        ':topics' => $topicName ?: null,
         ':keywords' => $data['keywords'] ?: null,
         ':platform' => $data['platform'] ?: null,
         ':min_enroll' => ((int)($data['min_enroll'] ?? 0)) ?: null,
@@ -96,7 +88,6 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 topic_id = :topic_id,
                 audience_id = :audience_id,
                 delivery_method_id = :delivery_method_id,
-                Topics = :topics,
                 Keywords = :keywords,
                 Platform = :platform,
                 MinEnroll = :min_enroll,
@@ -131,7 +122,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         $stmt = $db->prepare("
             INSERT INTO courses (
                 CourseID, Status, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract,
-                topic_id, audience_id, delivery_method_id, Topics,
+                topic_id, audience_id, delivery_method_id,
                 Keywords, Platform, MinEnroll, MaxEnroll, ClassDays,
                 StartTime, EndTime, HUBInclude, RegistrationLink,
                 repository_url, legacy_content_folder, legacy_content_source,
@@ -140,7 +131,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 course_model, isMoodle, Requested, Modified
             ) VALUES (
                 :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
-                :topic_id, :audience_id, :delivery_method_id, :topics,
+                :topic_id, :audience_id, :delivery_method_id,
                 :keywords, :platform, :min_enroll, :max_enroll, :class_days,
                 :start_time, :end_time, :hub_include, :registration_link,
                 :repository_url, :legacy_content_folder, :legacy_content_source,

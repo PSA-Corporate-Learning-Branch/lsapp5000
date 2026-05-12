@@ -56,11 +56,12 @@ $counts = [];
 // ═══════════════════════════════════════════════════════════════════════
 
 $courses = $db->query("
-    SELECT c.*, p.name AS PartnerName, dm.name AS Method, a.name AS Audience
+    SELECT c.*, p.name AS PartnerName, dm.name AS Method, a.name AS Audience, t.name AS Topics
     FROM courses c
     LEFT JOIN partners p ON c.LearningHubPartner = p.id
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     LEFT JOIN audiences a ON a.id = c.audience_id
+    LEFT JOIN topics t ON t.id = c.topic_id
     WHERE c.Status = 'Active'
       AND LOWER(c.HUBInclude) = 'yes'
       AND c.LearningHubPartner IS NOT NULL

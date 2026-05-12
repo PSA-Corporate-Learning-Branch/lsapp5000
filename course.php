@@ -149,12 +149,13 @@ $courseStmt = $db->prepare("
     SELECT c.*, p.name AS partner_name, p.slug AS partner_slug,
            plat.name AS platform_name,
            dm.slug AS delivery_method_slug, dm.name AS delivery_method_name,
-           a.name AS Audience
+           a.name AS Audience, t.name AS Topics
     FROM courses c
     LEFT JOIN partners p ON c.LearningHubPartner = p.id
     LEFT JOIN platforms plat ON c.Platform = plat.id
     LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
     LEFT JOIN audiences a ON c.audience_id = a.id
+    LEFT JOIN topics t ON c.topic_id = t.id
     WHERE c.CourseID = :id
 ");
 $courseStmt->execute([':id' => $courseId]);

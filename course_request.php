@@ -155,14 +155,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $courseId = date('YmdHis') . rand(100, 999);
 
                 // Resolve text names from FK IDs to keep legacy columns in sync
-                $topicName = lookupName($topics, $draft['topic_id'] ?? '');
                 $platformName = lookupName($platforms, $draft['platform_id'] ?? '');
 
                 $stmt = $db->prepare("
                     INSERT INTO courses (
                         CourseID, Status, CourseName, CourseShort, CourseDescription, CourseAbstract,
                         topic_id, audience_id, delivery_method_id,
-                        Topics,
                         Prerequisites, Keywords,
                         RequestedBy, MinEnroll, MaxEnroll, ClassDays,
                         StartTime, EndTime, Requested, CourseNotes, Platform, LearningHubPartner,
@@ -171,7 +169,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ) VALUES (
                         :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id,
-                        :topics,
                         :prerequisites, :keywords,
                         :requested_by, :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :partner_id,
@@ -188,7 +185,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':topic_id' => $draft['topic_id'] ?? null,
                     ':audience_id' => $draft['audience_id'] ?? null,
                     ':delivery_method_id' => $draft['delivery_method_id'] ?? null,
-                    ':topics' => $topicName ?: null,
                     ':prerequisites' => null,
                     ':keywords' => $draft['keywords'] ?? null,
                     ':requested_by' => $currentUserIdir,

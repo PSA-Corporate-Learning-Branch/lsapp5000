@@ -31,7 +31,6 @@ try {
             ItemCode,
             CourseDescription,
             CourseAbstract,
-            Topics,
             Keywords,
             Prerequisites,
             content='courses',
@@ -46,8 +45,8 @@ try {
     // Insert trigger
     $insertTrigger = "
         CREATE TRIGGER courses_fts_insert AFTER INSERT ON courses BEGIN
-            INSERT INTO courses_fts(CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Keywords, Prerequisites)
-            VALUES (new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Topics, new.Keywords, new.Prerequisites);
+            INSERT INTO courses_fts(CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
+            VALUES (new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Keywords, new.Prerequisites);
         END";
 
     $db->exec($insertTrigger);
@@ -63,7 +62,6 @@ try {
                 ItemCode = new.ItemCode,
                 CourseDescription = new.CourseDescription,
                 CourseAbstract = new.CourseAbstract,
-                Topics = new.Topics,
                 Keywords = new.Keywords,
                 Prerequisites = new.Prerequisites
             WHERE CourseID = old.CourseID;
@@ -83,8 +81,8 @@ try {
 
     // Populate FTS table with existing data (all courses, not just active)
     $populateQuery = "
-        INSERT INTO courses_fts(CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Keywords, Prerequisites)
-        SELECT CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Topics, Keywords, Prerequisites
+        INSERT INTO courses_fts(CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
+        SELECT CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites
         FROM courses";
 
     $stmt = $db->prepare($populateQuery);
