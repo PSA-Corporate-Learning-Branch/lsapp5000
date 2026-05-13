@@ -108,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['start_time'] = trim($_POST['start_time'] ?? '');
             $draft['end_time'] = trim($_POST['end_time'] ?? '');
             $draft['effective_date'] = trim($_POST['effective_date'] ?? '');
-            $draft['is_moodle'] = !empty($_POST['is_moodle']) ? '1' : '';
+            $draft['is_moodle'] = !empty($_POST['is_moodle']) ? 1 : 0;
             $draft['repository_url'] = trim($_POST['repository_url'] ?? '');
             $draft['content_folder'] = trim($_POST['content_folder'] ?? '');
             $draft['content_source'] = trim($_POST['content_source'] ?? 'learning');
@@ -197,7 +197,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':platform' => $platformName ?: null,
                     ':partner_id' => $draft['partner_id'] ?? null,
                     ':effective_date' => $draft['effective_date'] ?: null,
-                    ':is_moodle' => $draft['is_moodle'] ?: null,
+                    ':is_moodle' => !empty($draft['is_moodle']) ? 1 : 0,
                     ':repository_url' => $draft['repository_url'] ?: null,
                     ':content_folder' => $draft['content_folder'] ?: null,
                     ':content_source' => $draft['content_source'] ?: 'learning',

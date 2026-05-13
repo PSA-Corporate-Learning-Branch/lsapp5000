@@ -46,6 +46,30 @@ switch ($method) {
         break;
 }
 
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * Coerce an isMoodle value (JSON body) to 0/1. Accepts the legacy strings
+ * (Yes/No/on/off/empty) as well as 1/0/true/false so older clients keep
+ * working after the TEXT → INTEGER migration.
+ */
+function coerceCoursesIsMoodle($val): int
+{
+    if (is_bool($val)) {
+        return $val ? 1 : 0;
+    }
+    if (is_int($val)) {
+        return $val === 1 ? 1 : 0;
+    }
+    if (is_string($val)) {
+        $lower = strtolower(trim($val));
+        if (in_array($lower, ['1', 'yes', 'on', 'true'], true)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // ── Handlers ────────────────────────────────────────────────────────────────
 
 function listCourses(): void
@@ -243,6 +267,9 @@ function createCourse(): void
             if (is_string($val)) {
                 $val = in_array($field, $textFields, true) ? sanitizeText($val) : trim($val);
             }
+            if ($field === 'isMoodle') {
+                $val = coerceCoursesIsMoodle($val);
+            }
             $values[":$field"] = $val;
         }
     }
@@ -315,6 +342,9 @@ function updateCourse(?string $id): void
         $sets[] = "$field = :$field";
         if (is_string($val)) {
             $val = in_array($field, $textFields, true) ? sanitizeText($val) : trim($val);
+        }
+        if ($field === 'isMoodle') {
+            $val = coerceCoursesIsMoodle($val);
         }
         $values[":$field"] = $val;
     }

@@ -169,7 +169,7 @@ CREATE TABLE courses (
     PathStaging TEXT,
     PathLive TEXT,
     PathNIK TEXT,
-    isMoodle TEXT,
+    isMoodle INTEGER NOT NULL DEFAULT 0 CHECK(isMoodle IN (0, 1)),
     ELMCourseID TEXT,
     Modified TEXT,
     Platform TEXT,

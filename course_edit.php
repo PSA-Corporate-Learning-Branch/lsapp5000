@@ -266,7 +266,7 @@ include 'includes/header.php';
                 <input type="hidden" name="course_model" value="<?= htmlspecialchars($course['course_model'] ?? 'catalog') ?>" form="course-form">
                 <div class="form-check mb-3">
                     <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" form="course-form"
-                           <?= in_array($course['isMoodle'] ?? '', ['1', 'Yes']) ? 'checked' : '' ?>>
+                           <?= (int)($course['isMoodle'] ?? 0) === 1 ? 'checked' : '' ?>>
                     <label for="is_moodle" class="form-check-label small">Moodle Integration</label>
                 </div>
                 </div>

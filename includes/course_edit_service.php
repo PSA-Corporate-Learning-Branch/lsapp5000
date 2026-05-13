@@ -68,7 +68,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         ':hub_include_persist' => $data['hub_include_persist'] ?: null,
         ':hub_persist_message' => $data['hub_persist_message'] ?: null,
         ':course_model' => $data['course_model'] ?? 'catalog',
-        ':is_moodle' => $data['is_moodle'] ?: null,
+        ':is_moodle' => !empty($data['is_moodle']) ? 1 : 0,
     ];
 
     $db->beginTransaction();
