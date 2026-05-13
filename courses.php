@@ -111,7 +111,7 @@ if ($search) {
 
     if ($useFts) {
         $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
-                               c.Platform, c.LearningHubPartner, c.Status, c.Featured,
+                               c.Platform, c.LearningHubPartner, c.Status,
                                c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                                c.HUBInclude, p.name as PartnerName, bm25(courses_fts) as rank
                         FROM courses_fts fts
@@ -123,7 +123,7 @@ if ($search) {
                         WHERE courses_fts MATCH :search
                         UNION
                         SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
-                               c.Platform, c.LearningHubPartner, c.Status, c.Featured,
+                               c.Platform, c.LearningHubPartner, c.Status,
                                c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                                c.HUBInclude, p.name as PartnerName, -100 as rank
                         FROM courses c
@@ -145,7 +145,7 @@ if ($search) {
     } else {
         // FTS unavailable or query invalid — fall back to LIKE
         $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
-                               c.Platform, c.LearningHubPartner, c.Status, c.Featured,
+                               c.Platform, c.LearningHubPartner, c.Status,
                                c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                                c.HUBInclude, p.name as PartnerName, 0 as rank
                         FROM courses c
@@ -163,7 +163,7 @@ if ($search) {
 } else {
     // Regular query when no search term
     $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
-                           c.Platform, c.LearningHubPartner, c.Status, c.Featured,
+                           c.Platform, c.LearningHubPartner, c.Status,
                            c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
                            c.HUBInclude, p.name as PartnerName, 0 as rank
                     FROM courses c

@@ -141,7 +141,6 @@ if ($courseId) {
         'ClassDays' => '',
         'StartTime' => '',
         'EndTime' => '',
-        'Featured' => '',
         'HUBInclude' => '',
         'RegistrationLink' => '',
         'CourseNotes' => '',

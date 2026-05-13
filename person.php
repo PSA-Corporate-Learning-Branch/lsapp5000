@@ -145,7 +145,7 @@ $courses = $coursesStmt->fetchAll();
 
 // Get only CURRENT role assignments (ended_at IS NULL means still on the team)
 $currentRolesStmt = $db->prepare("
-    SELECT c.CourseID, c.CourseName, c.Featured, cp.Role, cp.Date
+    SELECT c.CourseID, c.CourseName, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.CourseID = cp.CourseID
     JOIN people pp ON pp.id = cp.person_id
@@ -737,9 +737,6 @@ if (!empty($person['Role'])) {
                                                 <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
                                                     <?= htmlspecialchars($course['CourseName']) ?>
                                                 </a>
-                                                <?php if ($course['Featured'] === 'Yes' || $course['Featured'] === '1') : ?>
-                                                    <i class="bi bi-star-fill text-warning ms-1" aria-hidden="true"></i>
-                                                <?php endif; ?>
                                             </td>
                                         </tr>
                                         <?php endforeach; ?>

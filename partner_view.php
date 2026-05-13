@@ -41,7 +41,7 @@ $contacts = $contactStmt->fetchAll();
 // Get associated courses
 $courseStmt = $db->prepare("
     SELECT c.CourseID, c.CourseName, c.CourseShort, c.CourseNameSlug, c.Status, dm.name AS Method, c.Platform,
-           c.RegistrationLink, c.Featured, c.HUBInclude, c.ELMCourseID
+           c.RegistrationLink, c.HUBInclude, c.ELMCourseID
     FROM courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE c.LearningHubPartner = ?
@@ -293,9 +293,6 @@ include 'includes/header.php';
                                             </a>
                                             <?php if ($hubUrl) : ?>
                                                 <span class="badge bg-success-subtle text-success-emphasis ms-1">HUB</span>
-                                            <?php endif; ?>
-                                            <?php if ($course['Featured']) : ?>
-                                                <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Featured</span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-body-secondary"><?= htmlspecialchars($course['Method'] ?: '—') ?></td>

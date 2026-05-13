@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Tests\Unit;
+
+use App\Tests\TestCase;
+use PDO;
+use PDOException;
+
+class CoursesFeaturedNormalizedTest extends TestCase
+{
+    public function testFeaturedColumnIsIntegerWithCheckAndDefaultZero(): void
+    {
+        $columns = $this->db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_ASSOC);
+        $featured = null;
+        foreach ($columns as $col) {
+            if ($col['name'] === 'Featured') {
+                $featured = $col;
+                break;
+            }
+        }
+
+        $this->assertNotNull($featured, 'courses.Featured column should exist');
+        $this->assertSame('INTEGER', strtoupper($featured['type']));
+        $this->assertSame('0', (string)$featured['dflt_value']);
+        $this->assertSame(1, (int)$featured['notnull']);
+
+        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='courses'")->fetchColumn();
+        $this->assertMatchesRegularExpression(
+            '/Featured\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s+CHECK\s*\(\s*Featured\s+IN\s*\(\s*0\s*,\s*1\s*\)\s*\)/i',
+            $sql,
+            'Featured CHECK constraint should match (0, 1)'
+        );
+    }
+
+    public function testDefaultValueIsZero(): void
+    {
+        $courseId = 'TEST-FEAT-' . bin2hex(random_bytes(4));
+        $this->db->exec("INSERT INTO courses (CourseID, CourseName) VALUES (" . $this->db->quote($courseId) . ", 'default test')");
+
+        $val = $this->db->query("SELECT Featured FROM courses WHERE CourseID = " . $this->db->quote($courseId))->fetchColumn();
+        $this->assertSame(0, (int)$val);
+
+        $this->db->exec("DELETE FROM courses WHERE CourseID = " . $this->db->quote($courseId));
+    }
+
+    public function testCanSetToOne(): void
+    {
+        $courseId = 'TEST-FEAT-' . bin2hex(random_bytes(4));
+        $this->db->prepare("INSERT INTO courses (CourseID, CourseName, Featured) VALUES (?, ?, ?)")
+            ->execute([$courseId, 'set-to-1 test', 1]);
+
+        $val = $this->db->query("SELECT Featured FROM courses WHERE CourseID = " . $this->db->quote($courseId))->fetchColumn();
+        $this->assertSame(1, (int)$val);
+
+        $this->db->exec("DELETE FROM courses WHERE CourseID = " . $this->db->quote($courseId));
+    }
+
+    public function testInvalidValueIsRejected(): void
+    {
+        $stmt = $this->db->prepare("INSERT INTO courses (CourseID, CourseName, Featured) VALUES (?, ?, ?)");
+
+        $this->expectException(PDOException::class);
+        $this->expectExceptionMessageMatches('/CHECK constraint failed/i');
+
+        $stmt->execute(['TEST-FEAT-BAD', 'should fail', 'Yes']);
+    }
+}

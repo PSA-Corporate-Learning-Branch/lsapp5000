@@ -156,7 +156,7 @@ CREATE TABLE courses (
     StartTime TEXT,
     EndTime TEXT,
     Color TEXT,
-    Featured TEXT,
+    Featured INTEGER NOT NULL DEFAULT 0 CHECK(Featured IN (0, 1)),
     EvaluationsLink TEXT,
     LearningHubPartner INTEGER,
     Alchemer TEXT,
