@@ -1199,7 +1199,11 @@ function runCrossSystemComparison(PDO $db, string $legacyDir): array
         $dbCourses[$r['CourseID']] = $r;
     }
 
-    $courseFields = ['CourseName', 'Status', 'CourseDescription', 'CourseAbstract', 'Method', 'Topics', 'Audience', 'Keywords', 'ItemCode', 'HUBInclude', 'Platform', 'LearningHubPartner', 'ELMCourseID', 'MinEnroll', 'MaxEnroll'];
+    // Method, Topics, and Audience text columns were dropped in favour of
+    // delivery_method_id/topic_id/audience_id FKs; HUBInclude was renamed to
+    // hub_published INTEGER. Skip drift-checking those — drift is expected
+    // and structural, not data corruption.
+    $courseFields = ['CourseName', 'Status', 'CourseDescription', 'CourseAbstract', 'Keywords', 'ItemCode', 'Platform', 'LearningHubPartner', 'ELMCourseID', 'MinEnroll', 'MaxEnroll'];
     $crMatch = 0;
     $crMismatch = 0;
     $crLOnly = 0;
