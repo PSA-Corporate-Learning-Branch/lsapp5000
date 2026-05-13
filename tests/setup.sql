@@ -164,7 +164,7 @@ CREATE TABLE courses (
     topic_id INTEGER,
     audience_id INTEGER,
     delivery_method_id INTEGER,
-    Levels TEXT,
+    Levels TEXT CHECK(Levels IN ('All Employees', 'Complementary', 'Core', 'Executive', 'Mandatory')),
     Reporting TEXT,
     PathLAN TEXT,
     PathStaging TEXT,
