@@ -48,7 +48,7 @@ if ($prefillDate) {
 $courses = $db->query(
     "SELECT c.CourseID, c.CourseName, c.CourseShort, c.Platform,"
     . " c.StartTime, c.EndTime, c.MinEnroll, c.MaxEnroll, c.ClassDays,"
-    . " c.delivery_method_id, c.WeShip,"
+    . " c.delivery_method_id,"
     . " dm.name AS delivery_method_name, p.name AS platform_name"
     . " FROM courses c"
     . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"

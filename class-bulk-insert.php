@@ -15,7 +15,7 @@ if (!$courseId) {
 
 $courseStmt = $db->prepare("
     SELECT c.CourseID, c.CourseName, dm.name AS Method, c.MinEnroll, c.MaxEnroll,
-           c.StartTime, c.EndTime, c.WeShip, c.ClassDays
+           c.StartTime, c.EndTime, c.ClassDays
     FROM courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE c.CourseID = ?
@@ -86,10 +86,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 
             $shipDate = '';
             $shippingStatus = 'No Ship';
-            if ($course['WeShip'] === 'Yes') {
-                $shippingStatus = 'To Ship';
-                $shipDate = date('Y-m-d', strtotime($startDate . ' - 7 days'));
-            }
 
             $stmt = $db->prepare("
                 INSERT INTO classes

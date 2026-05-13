@@ -252,7 +252,7 @@ function submitTerm(PDO $db, int $termId, string $userId): array
     }
 
     $classes = $db->prepare(
-        "SELECT sc.*, c.CourseName, c.ClassDays, c.WeShip, dm.name AS Method"
+        "SELECT sc.*, c.CourseName, c.ClassDays, dm.name AS Method"
         . " FROM scheduling_classes sc"
         . " JOIN courses c ON sc.CourseID = c.CourseID"
         . " LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id"
@@ -307,10 +307,6 @@ function submitTerm(PDO $db, int $termId, string $userId): array
             $deliveryMethod = $sc['delivery_method'] ?: ($sc['Method'] ?? '');
             $shipDate = '';
             $shippingStatus = 'No Ship';
-            if (($sc['WeShip'] ?? '') === 'Yes') {
-                $shippingStatus = 'To Ship';
-                $shipDate = date('Y-m-d', strtotime($sc['start_date'] . ' - 7 days'));
-            }
 
             $endDate = schedulingEndDate($sc['start_date'], (string)($sc['ClassDays'] ?? ''));
 
