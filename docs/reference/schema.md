@@ -96,11 +96,11 @@ Course definitions with LearningHUB publishing fields.
 | LearningHubPartner | INTEGER | FK to partners.id |
 | Platform | TEXT | Learning platform name |
 | ELMCourseID | TEXT | PeopleSoft/ELM course identifier |
-| HUBInclude | TEXT | Yes/No — include in LearningHUB feed |
-| HubIncludeSync | TEXT | Yes/No — managed by sync process |
-| HubIncludePersist | TEXT | Yes — keep in HUB even when removed from feed |
-| HubPersistMessage | TEXT | Message shown when course is persisted |
-| HubIncludePersistState | TEXT | Inactive — persistence state when feed-removed |
+| HUBInclude | TEXT | The publish gate. `'Yes'`/`'No'`. Stage 3 publishes only rows where this is `'Yes'`. Everything else in this set is layered on top of this. |
+| HubIncludeSync | TEXT | Overrides ELM URL construction. `'No'` makes Stage 3 fall back to `RegistrationLink` instead of building the ELM deep-link for PSA Learning System courses. Used for HUB courses where the public ELM URL must be suppressed. |
+| HubIncludePersist | TEXT | Admin escape hatch. `'Yes'` tells the sync to keep this course on the HUB even after it drops out of the ELM feed (instead of stripping it). |
+| HubIncludePersistState | TEXT | Live state for persistent courses. Sync sets `'Inactive'` when a persistent course drops out of ELM. Only meaningful when `HubIncludePersist = 'Yes'`. |
+| HubPersistMessage | TEXT | Message shown in place of a registration link for a persisted course. Only emitted when `HubIncludePersist = 'Yes'`. |
 | RegistrationLink | TEXT | Custom registration URL |
 | CourseNameSlug | TEXT | URL-safe slug |
 | Featured | TEXT | Yes/1 = featured course |
@@ -136,7 +136,7 @@ Course definitions with LearningHUB publishing fields.
 | PathNIK | TEXT | |
 | PathTeams | TEXT | |
 | isMoodle | TEXT | |
-| HubExpirationDate | TEXT | |
+| HubExpirationDate | TEXT | Date after which the persisted "no longer available" treatment should end. Stage 3 stops emitting `_persist_state` and `_persist_message` once this date has passed. Only meaningful when `HubIncludePersist = 'Yes'`. |
 | OpenAccessOptin | TEXT | |
 
 **Foreign keys:** LearningHubPartner -> partners(id), topic_id -> topics(id), audience_id -> audiences(id), delivery_method_id -> delivery_methods(id)

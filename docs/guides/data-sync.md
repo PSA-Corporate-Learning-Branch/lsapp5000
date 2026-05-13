@@ -79,6 +79,39 @@ The system runs three stages automatically:
 
 All changes are logged to a sync log file and recorded in the audit trail. The log shows every field that changed, what it changed from and to, and whether each course was new, updated, reactivated, or unchanged.
 
+## How feed publishing decides what to include
+
+A course's relationship to the LearningHUB feed is controlled by a small set of flags on the `courses` table. Reading them together can be confusing because they evolved in pieces — this section explains what each one does.
+
+### The main gate: `HUBInclude`
+
+`HUBInclude` is the **only** flag that determines whether a course is published to the feed. Stage 3 (`sync/feed-publish.php`) reads `WHERE Status = 'Active' AND LOWER(HUBInclude) = 'yes' AND LearningHubPartner IS NOT NULL`. If the course doesn't pass that filter, nothing else matters — it's not on the feed.
+
+`HUBInclude` is set by Stage 2 in two cases:
+- **`'Yes'`** when a course is present in the current ELM feed
+- **`'No'`** when a course was previously synced but is no longer in the ELM feed *and* is not flagged persistent (see below)
+
+Admins can also edit `HUBInclude` directly via the course edit form, and partners creating courses through the partner portal get `'Yes'` automatically.
+
+### Registration URL behaviour: `HubIncludeSync`
+
+`HubIncludeSync` controls how the **registration URL** is built for a feed item. It does **not** control whether the course appears.
+
+For PSA Learning System courses, the publisher constructs an ELM deep-link from `ELMCourseID`. For other platforms, it uses `RegistrationLink`. The `HubIncludeSync` flag overrides the PSA Learning System default: when set to `'No'`, the publisher falls back to `RegistrationLink` even though the platform is PSA Learning System.
+
+The legitimate use case is a course that should appear on the HUB but where the ELM URL must be suppressed — for example, a supervisor-restricted course where exposing the public ELM URL is undesirable. Today the database has one such row: "Fierce Conversations (Restricted to Supervisors)". For everyday courses managed by Stage 2, `HubIncludeSync` is set to `'Yes'`/`'No'` in lockstep with `HUBInclude` and has no independent effect.
+
+### Persistence (the "keep this on the HUB after ELM drops it" escape hatch)
+
+A small set of courses need to stay on the HUB even after they disappear from the ELM feed — typically because they're managed manually outside ELM, or because the registration has been moved elsewhere but partners still want learners to find the course listing. This is handled by four columns:
+
+- **`HubIncludePersist`** — admin-set flag. `'Yes'` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `HUBInclude` untouched and flips `HubIncludePersistState` to `'Inactive'`. If not persistent, it flips `HUBInclude` and `HubIncludeSync` to `'No'`.
+- **`HubIncludePersistState`** — the live state of a persistent course. Set to `'Inactive'` by Stage 2 when a persistent course drops out of ELM. Stage 3 emits this as `_persist_state` in the feed JSON, but **only when `HubIncludePersist = 'Yes'`** — so the column has meaningful values only on persistent courses.
+- **`HubPersistMessage`** — admin-set text shown alongside a persisted course in place of a registration link. Stage 3 emits this as `_persist_message`, **only when `HubIncludePersist = 'Yes'`**.
+- **`HubExpirationDate`** — admin-set date after which the persisted "no longer available" treatment should stop. Stage 3 honours this: once the date has passed, the publisher stops emitting `_persist_state` and `_persist_message` so the feed item returns to a normal course listing.
+
+In practice this sub-feature is used by a tiny number of courses (currently two). The other rows in the database have values populated in these columns from imports or historical edits, but those values are inert because `HubIncludePersist` is not `'Yes'` on them.
+
 ## Enrolment Sync
 
 The enrolment sync updates class-level numbers from a separate ELM query.
@@ -155,7 +188,7 @@ Logs are stored in `storage/sync/logs/` and are also viewable through the sync h
 - **Check the log after each sync** -- review the summary counts and scan for unexpected changes.
 - **Use manual processing for corrections** -- if you fix a course directly in the database, re-publish the JSON feeds so the LearningHUB picks up the change.
 - **CSV encoding** -- use UTF-8 encoding when downloading from ELM. If you see garbled characters after a sync, the CSV may have encoding issues.
-- **Persistent courses** -- courses flagged as "persistent" in the database will not be removed from the HUB listing even if they disappear from the ELM feed. This is used for courses that are managed manually outside of ELM.
+- **Persistent courses** -- courses flagged as "persistent" in the database will not be removed from the HUB listing even if they disappear from the ELM feed. This is used for courses that are managed manually outside of ELM. See [How feed publishing decides what to include](#how-feed-publishing-decides-what-to-include) for the full column-by-column breakdown.
 
 ## Cross-References
 

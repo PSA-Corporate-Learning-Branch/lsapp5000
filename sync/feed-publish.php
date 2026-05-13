@@ -55,6 +55,10 @@ $counts = [];
 // 1. Course Feed (JSON Feed 1.0)
 // ═══════════════════════════════════════════════════════════════════════
 
+// HUBInclude is the single gate for what gets published. See
+// docs/guides/data-sync.md § "How feed publishing decides what to include"
+// for the full model — HubIncludeSync, HubIncludePersist*, and friends are
+// layered on top of this and handled later in the loop.
 $courses = $db->query("
     SELECT c.*, p.name AS PartnerName, dm.name AS Method, a.name AS Audience, t.name AS Topics
     FROM courses c

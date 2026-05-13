@@ -4,6 +4,17 @@
  * Shared helpers for LearningHUB feed generation.
  */
 
+/**
+ * Build the registration URL for a feed item.
+ *
+ * For PSA Learning System courses we normally generate an ELM deep-link from
+ * ELMCourseID. `HubIncludeSync = 'No'` overrides that and forces fallback to
+ * RegistrationLink — used for courses that should appear on the HUB but where
+ * the public ELM URL must be suppressed (e.g. supervisor-restricted courses).
+ *
+ * See docs/guides/data-sync.md § "How feed publishing decides what to include"
+ * for the full model.
+ */
 function buildFeedRegistrationUrl(array $course): string
 {
     if (($course['Platform'] ?? '') === 'PSA Learning System' && strtolower((string)($course['HubIncludeSync'] ?? '')) !== 'no') {

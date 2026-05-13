@@ -352,7 +352,12 @@ try {
         }
     }
 
-// Handle PSA Learning System courses that are no longer in the feed
+// Handle PSA Learning System courses that are no longer in the feed.
+// Two branches depending on HubIncludePersist: persistent courses get their
+// HubIncludePersistState flipped to 'Inactive' (kept on the HUB with a
+// "no longer available" message); non-persistent courses get stripped from
+// the HUB by setting HUBInclude='No' and HubIncludeSync='No'.
+// See docs/guides/data-sync.md § "How feed publishing decides what to include".
     foreach ($existingCourses as $elmId => $existing) {
         if (!isset($processedELMIds[$elmId]) && !empty($elmId)) {
             // Check persistence flag (case insensitive)
