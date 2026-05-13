@@ -167,10 +167,10 @@ echo "  Created " . count($people) . " people\n";
 // Venues
 // -------------------------------------------------------------------------
 $venues = [
-    [1, 'Victoria Conference Centre',   'Maria Chen',     '250-555-0100', '720 Douglas St',   'Victoria',  'BC', 'V8W 3M7', 'bookings@vcc.example.com',   'Yes', 'Vancouver Island'],
-    [2, 'Vancouver Learning Centre',    'David Park',     '604-555-0200', '999 Canada Pl',    'Vancouver', 'BC', 'V6C 3T4', 'venue@vlc.example.com',      'Yes', 'Lower Mainland'],
-    [3, 'Kamloops Training Room',       'Sarah Mitchell', '250-555-0300', '300 Columbia St',  'Kamloops',  'BC', 'V2C 6L1', 'training@kt.example.com',    'Yes', 'Interior'],
-    [4, 'Nanaimo Provincial Building',  'Tom Larose',     '250-555-0400', '6475 Metral Dr',   'Nanaimo',   'BC', 'V9T 2L9', 'rooms@npb.example.com',      'Yes', 'Vancouver Island'],
+    [1, 'Victoria Conference Centre',   'Maria Chen',     '250-555-0100', '720 Douglas St',   'Victoria',  'BC', 'V8W 3M7', 'bookings@vcc.example.com',   'TRUE', 'Vancouver Island'],
+    [2, 'Vancouver Learning Centre',    'David Park',     '604-555-0200', '999 Canada Pl',    'Vancouver', 'BC', 'V6C 3T4', 'venue@vlc.example.com',      'TRUE', 'Lower Mainland'],
+    [3, 'Kamloops Training Room',       'Sarah Mitchell', '250-555-0300', '300 Columbia St',  'Kamloops',  'BC', 'V2C 6L1', 'training@kt.example.com',    'TRUE', 'Interior'],
+    [4, 'Nanaimo Provincial Building',  'Tom Larose',     '250-555-0400', '6475 Metral Dr',   'Nanaimo',   'BC', 'V9T 2L9', 'rooms@npb.example.com',      'TRUE', 'Vancouver Island'],
 ];
 $insertVenue = $db->prepare("INSERT INTO venues (VenueID, VenueName, ContactName, BusinessPhone, Address, City, StateProvince, ZIPPostal, email, Active, Region) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
 foreach ($venues as $v) {
@@ -215,31 +215,33 @@ $courses = [
     //           14=Policy, 15=Procurement, 16=Project Mgmt, 17=Respectful Workplaces
     // audience_id: 1=All Employees, 2=Executive, 4=People Leaders, 6=Senior Leaders
     // delivery_method_id: 1=Blended, 3=Classroom, 4=Curated Pathway, 5=Webinar, 6=eLearning
-    ['FCON',          'Active',    'Fierce Conversations',                                             'FCON',           'Classroom',  2,  4, 3, 'PSA Learning System',  1, 'A culture of higher performing teams of trusted feedback.', 10, 25, 'Yes'],
-    ['ISW',           'Active',    'Instructional Skills Workshop',                                    'ISW',            'Classroom',  2,  1, 3, 'PSA Learning System',  1, 'Intensive facilitation skills development program.',         8,  16, 'Yes'],
-    ['DEI-FOUND',     'Active',    'Diversity and Inclusion: Foundations for Executive and Senior Leaders', 'DEI Foundations', 'Webinar', 3, 6, 5, 'PSA Learning System', 1, 'Building inclusive leadership at the executive level.',     12, 35, 'Yes'],
-    ['DEI-ESS',       'Active',    'Diversity and Inclusion Essentials',                               'DEI Essentials', 'eLearning',  3,  1, 6, 'PSA Learning System',  1, 'Foundation course on diversity and inclusion for all staff.', 0, 0, 'Yes'],
-    ['AR-PATHWAY',    'Active',    'Anti-Racism in BCPS Pathway',                                     'ARPathway',      'Curated Pathway', 3, 1, 4, 'PSA Learning Curator', 1, 'Self-paced anti-racism learning pathway.', 0, 0, 'No'],
-    ['LEAN-TEAM',     'Active',    'Lean Daily Management - My Team',                                 'Lean Team',      'Classroom',  12, 4, 3, 'PSA Learning System',  5, 'Applying lean principles at the team level.',               10, 20, 'No'],
-    ['LEAN-ORG',      'Active',    'Lean Daily Management - My Organization',                         'Lean Org',       'Blended',    12, 6, 1, 'PSA Learning System',  5, 'Strategic lean management for senior leaders.',              8, 15, 'No'],
-    ['HOIL-COHORT',   'Active',    'House of Indigenous Learning - Cohort Information Sessions',       'HoIL Cohort',    'Webinar',   10,  1, 5, 'PSA Learning System',  2, 'Orientation sessions for Indigenous learning cohorts.',     15, 40, 'Yes'],
-    ['PM-200',        'Active',    'PM 200: Applied Project Management',                              'PM 200',         'Classroom', 16,  1, 3, 'PSA Learning System',  1, 'Applied project management skills for practitioners.',       12, 24, 'No'],
-    ['EI-HEALTH',     'Active',    'Health and Well-Being: Emotional Intelligence',                   'EI Health',      'Webinar',    6,  1, 5, 'PSA Learning System',  7, 'Building emotional intelligence for workplace wellness.',   15, 30, 'No'],
-    ['RETIRE-TRANS',  'Active',    'Successful Transition to Retirement',                             'Retire',         'Classroom',  6,  1, 3, 'PSA Learning System',  1, 'Planning for a successful transition to retirement.',       10, 25, 'No'],
-    ['PECSF-101',     'Active',    'PECSF 101 - Did You Know? Canvasser Training',                   'PECSF 101',      'Webinar',    1,  1, 5, 'PSA Learning System',  1, 'Volunteer canvasser training for PECSF campaigns.',         10, 50, 'No'],
-    ['IM-117',        'Active',    'IM 117 Information Management',                                   'IM 117',         'eLearning', 11,  1, 6, 'PSA Learning System',  1, 'Managing government information, privacy, access.',          0,  0, 'No'],
-    ['COACH-INTRO',   'Active',    'Introduction to Coaching in the Public Service',                  'Coaching Intro', 'Blended',   13,  4, 1, 'PSA Learning System',  1, 'Foundational coaching skills for people leaders.',          10, 20, 'No'],
-    ['DIGITAL-101',   'Active',    'Digital Foundations for Government',                              'Digital 101',    'eLearning',  9,  1, 6, 'PSA Learning System',  3, 'Core digital literacy for public service employees.',        0,  0, 'No'],
-    ['RESPECTFUL-WP', 'Active',    'Building Respectful Workplaces',                                  'Respectful WP',  'Webinar',   17,  1, 5, 'PSA Learning System',  1, 'Creating and maintaining respectful workplace environments.', 15, 35, 'Yes'],
-    ['ETHICS-101',    'Active',    'Ethics and Standards of Conduct',                                 'Ethics 101',     'eLearning',  4,  1, 6, 'PSA Learning System',  1, 'Understanding the Standards of Conduct for the BCPS.',       0,  0, 'No'],
-    ['WELCOME-BCPS',  'Active',    'Welcome to the BC Public Service Webinar',                        'Welcome BCPS',   'Webinar',    1,  1, 5, 'PSA Learning System',  1, 'Orientation for new BC Public Service employees.',          20, 100, 'Yes'],
-    ['OA-TEST',       'Active',    'Open Access Test Course',                                         'Test OA',        'eLearning',  1,  1, 6, 'PSA Learning System',  1, 'Open access course for testing.', 5, 30, 'No'],
-    ['REQ-COURSE',    'Requested', 'Procurement Best Practices',                                     'Proc Best',      'Classroom', 15,  1, 3, 'PSA Learning System',  1, 'Best practices in procurement and contracting.', 10, 25, 'No'],
+    // Featured is uniformly 0 — legacy code had been flipping it on every edit so the historic
+    // distribution was meaningless; column is kept for a possible future "promote this course" UI.
+    ['FCON',          'Active',    'Fierce Conversations',                                             'FCON',           2,  4, 3, 'PSA Learning System',  1, 'A culture of higher performing teams of trusted feedback.', 10, 25, 0],
+    ['ISW',           'Active',    'Instructional Skills Workshop',                                    'ISW',            2,  1, 3, 'PSA Learning System',  1, 'Intensive facilitation skills development program.',         8,  16, 0],
+    ['DEI-FOUND',     'Active',    'Diversity and Inclusion: Foundations for Executive and Senior Leaders', 'DEI Foundations', 3, 6, 5, 'PSA Learning System', 1, 'Building inclusive leadership at the executive level.',     12, 35, 0],
+    ['DEI-ESS',       'Active',    'Diversity and Inclusion Essentials',                               'DEI Essentials', 3,  1, 6, 'PSA Learning System',  1, 'Foundation course on diversity and inclusion for all staff.', 0, 0, 0],
+    ['AR-PATHWAY',    'Active',    'Anti-Racism in BCPS Pathway',                                     'ARPathway',      3, 1, 4, 'PSA Learning Curator', 1, 'Self-paced anti-racism learning pathway.', 0, 0, 0],
+    ['LEAN-TEAM',     'Active',    'Lean Daily Management - My Team',                                 'Lean Team',      12, 4, 3, 'PSA Learning System',  5, 'Applying lean principles at the team level.',               10, 20, 0],
+    ['LEAN-ORG',      'Active',    'Lean Daily Management - My Organization',                         'Lean Org',       12, 6, 1, 'PSA Learning System',  5, 'Strategic lean management for senior leaders.',              8, 15, 0],
+    ['HOIL-COHORT',   'Active',    'House of Indigenous Learning - Cohort Information Sessions',       'HoIL Cohort',    10,  1, 5, 'PSA Learning System',  2, 'Orientation sessions for Indigenous learning cohorts.',     15, 40, 0],
+    ['PM-200',        'Active',    'PM 200: Applied Project Management',                              'PM 200',         16,  1, 3, 'PSA Learning System',  1, 'Applied project management skills for practitioners.',       12, 24, 0],
+    ['EI-HEALTH',     'Active',    'Health and Well-Being: Emotional Intelligence',                   'EI Health',      6,  1, 5, 'PSA Learning System',  7, 'Building emotional intelligence for workplace wellness.',   15, 30, 0],
+    ['RETIRE-TRANS',  'Active',    'Successful Transition to Retirement',                             'Retire',         6,  1, 3, 'PSA Learning System',  1, 'Planning for a successful transition to retirement.',       10, 25, 0],
+    ['PECSF-101',     'Active',    'PECSF 101 - Did You Know? Canvasser Training',                   'PECSF 101',      1,  1, 5, 'PSA Learning System',  1, 'Volunteer canvasser training for PECSF campaigns.',         10, 50, 0],
+    ['IM-117',        'Active',    'IM 117 Information Management',                                   'IM 117',         11,  1, 6, 'PSA Learning System',  1, 'Managing government information, privacy, access.',          0,  0, 0],
+    ['COACH-INTRO',   'Active',    'Introduction to Coaching in the Public Service',                  'Coaching Intro', 13,  4, 1, 'PSA Learning System',  1, 'Foundational coaching skills for people leaders.',          10, 20, 0],
+    ['DIGITAL-101',   'Active',    'Digital Foundations for Government',                              'Digital 101',    9,  1, 6, 'PSA Learning System',  3, 'Core digital literacy for public service employees.',        0,  0, 0],
+    ['RESPECTFUL-WP', 'Active',    'Building Respectful Workplaces',                                  'Respectful WP',  17,  1, 5, 'PSA Learning System',  1, 'Creating and maintaining respectful workplace environments.', 15, 35, 0],
+    ['ETHICS-101',    'Active',    'Ethics and Standards of Conduct',                                 'Ethics 101',     4,  1, 6, 'PSA Learning System',  1, 'Understanding the Standards of Conduct for the BCPS.',       0,  0, 0],
+    ['WELCOME-BCPS',  'Active',    'Welcome to the BC Public Service Webinar',                        'Welcome BCPS',   1,  1, 5, 'PSA Learning System',  1, 'Orientation for new BC Public Service employees.',          20, 100, 0],
+    ['OA-TEST',       'Active',    'Open Access Test Course',                                         'Test OA',        1,  1, 6, 'PSA Learning System',  1, 'Open access course for testing.', 5, 30, 0],
+    ['REQ-COURSE',    'Requested', 'Procurement Best Practices',                                     'Proc Best',      15,  1, 3, 'PSA Learning System',  1, 'Best practices in procurement and contracting.', 10, 25, 0],
 ];
 
 $insertCourse = $db->prepare("
-    INSERT INTO courses (CourseID, Status, CourseName, CourseShort, Method, topic_id, audience_id, delivery_method_id, Platform, LearningHubPartner, CourseDescription, MinEnroll, MaxEnroll, Featured)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO courses (CourseID, Status, CourseName, CourseShort, topic_id, audience_id, delivery_method_id, Platform, LearningHubPartner, CourseDescription, MinEnroll, MaxEnroll, Featured)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ");
 foreach ($courses as $c) {
     $insertCourse->execute($c);
@@ -444,7 +446,7 @@ $db->exec("
         1,
         'Featured courses',
         'Quick audit query for featured courses.',
-        'SELECT CourseID, CourseName, Status FROM courses WHERE Featured = ''Yes'' ORDER BY CourseName',
+        'SELECT CourseID, CourseName, Status FROM courses WHERE Featured = 1 ORDER BY CourseName',
         '[]',
         'lighthouse-user',
         'lighthouse-user'
