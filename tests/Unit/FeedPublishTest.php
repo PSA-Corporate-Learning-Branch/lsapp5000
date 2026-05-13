@@ -116,6 +116,41 @@ class FeedPublishTest extends TestCase
         $this->assertEquals(0, $count);
     }
 
+    public function testExpiredCourseExcluded(): void
+    {
+        $past = date('Y-m-d', strtotime('-1 day'));
+        $this->insertFeedCourse('EXPIRED1', 'Expired Course', '1');
+        $this->db->prepare("UPDATE courses SET hub_expires_at = ? WHERE CourseID = 'EXPIRED1'")
+            ->execute([$past]);
+
+        // The feed-publish WHERE clause is what gates inclusion.
+        $count = $this->db->query("
+            SELECT COUNT(*) FROM courses
+            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
+              AND (hub_expires_at IS NULL OR hub_expires_at = '' OR DATE(hub_expires_at) > DATE('now'))
+              AND CourseID = 'EXPIRED1'
+        ")->fetchColumn();
+
+        $this->assertEquals(0, $count, 'Expired course should be excluded from the feed query');
+    }
+
+    public function testFutureExpirationKeepsCourseOnFeed(): void
+    {
+        $future = date('Y-m-d', strtotime('+30 days'));
+        $this->insertFeedCourse('FUTUREEXP', 'Future Expiration', '1');
+        $this->db->prepare("UPDATE courses SET hub_expires_at = ? WHERE CourseID = 'FUTUREEXP'")
+            ->execute([$future]);
+
+        $count = $this->db->query("
+            SELECT COUNT(*) FROM courses
+            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
+              AND (hub_expires_at IS NULL OR hub_expires_at = '' OR DATE(hub_expires_at) > DATE('now'))
+              AND CourseID = 'FUTUREEXP'
+        ")->fetchColumn();
+
+        $this->assertEquals(1, $count, 'Course with future expiration should stay on the feed');
+    }
+
     // --- Registration URL logic ---
 
     public function testElmCourseGetsElmRegistrationUrl(): void

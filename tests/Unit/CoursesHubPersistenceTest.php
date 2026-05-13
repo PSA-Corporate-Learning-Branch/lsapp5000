@@ -23,7 +23,7 @@ class CoursesHubPersistenceTest extends TestCase
 
         $this->assertArrayHasKey('hub_persist_state', $byName);
         $this->assertArrayHasKey('hub_persist_message', $byName);
-        $this->assertArrayHasKey('hub_persist_expires_at', $byName);
+        $this->assertArrayHasKey('hub_expires_at', $byName);
     }
 
     public function testOldColumnsAreGone(): void
@@ -45,23 +45,4 @@ class CoursesHubPersistenceTest extends TestCase
         $stmt->execute(['TEST-PERSIST-BAD', 'should fail', 1, 'moallen']);
     }
 
-    public function testFeedSuppressesPersistTreatmentAfterExpiration(): void
-    {
-        require_once __DIR__ . '/../../sync/includes/feed_publish_helpers.php';
-
-        $past = date('Y-m-d', strtotime('-1 day'));
-        $future = date('Y-m-d', strtotime('+30 days'));
-
-        // The expiration check lives in sync/feed-publish.php as inline logic
-        // (not a helper function) — replicate the same predicate here to test
-        // the rule we wired in.
-        $isExpired = function (string $expiresAt): bool {
-            $ts = $expiresAt !== '' ? strtotime($expiresAt) : false;
-            return $ts !== false && $ts < time();
-        };
-
-        $this->assertTrue($isExpired($past), 'Past dates should expire persistence');
-        $this->assertFalse($isExpired($future), 'Future dates should keep persistence active');
-        $this->assertFalse($isExpired(''), 'Empty date means no expiration');
-    }
 }

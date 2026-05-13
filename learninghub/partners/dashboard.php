@@ -82,11 +82,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
             $insertStmt = $db->prepare("
                 INSERT INTO courses (
                     CourseID, Status, CourseName, CourseDescription, delivery_method_id, Platform,
-                    RegistrationLink, audience_id, topic_id, Keywords, hub_persist_expires_at,
+                    RegistrationLink, audience_id, topic_id, Keywords, hub_expires_at,
                     CourseNameSlug, LearningHubPartner, hub_published, Requested, RequestedBy, Modified
                 ) VALUES (
                     :CourseID, :Status, :CourseName, :CourseDescription, :DeliveryMethodId, :Platform,
-                    :RegistrationLink, :AudienceId, :TopicId, :Keywords, :hub_persist_expires_at,
+                    :RegistrationLink, :AudienceId, :TopicId, :Keywords, :hub_expires_at,
                     :CourseNameSlug, :PartnerId, 1, :Requested, :RequestedBy, :Modified
                 )
             ");
@@ -103,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 ':AudienceId' => $audienceIds[$_POST['Audience'] ?? ''] ?? null,
                 ':TopicId' => $topicIds[$_POST['Topics'] ?? ''] ?? null,
                 ':Keywords' => sanitizeText($_POST['Keywords'] ?? ''),
-                ':hub_persist_expires_at' => $_POST['HubExpirationDate'] ?? '',
+                ':hub_expires_at' => $_POST['HubExpirationDate'] ?? '',
                 ':CourseNameSlug' => $slug,
                 ':PartnerId' => $partnerId,
                 ':Requested' => $now,
@@ -167,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                         audience_id = :AudienceId,
                         topic_id = :TopicId,
                         Keywords = :Keywords,
-                        hub_persist_expires_at = :hub_persist_expires_at,
+                        hub_expires_at = :hub_expires_at,
                         CourseNameSlug = :CourseNameSlug,
                         Status = :Status,
                         Modified = :Modified
@@ -183,7 +183,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                     ':AudienceId' => $audienceIds[$_POST['Audience'] ?? ''] ?? null,
                     ':TopicId' => $topicIds[$_POST['Topics'] ?? ''] ?? null,
                     ':Keywords' => sanitizeText($_POST['Keywords'] ?? ''),
-                    ':hub_persist_expires_at' => $_POST['HubExpirationDate'] ?? '',
+                    ':hub_expires_at' => $_POST['HubExpirationDate'] ?? '',
                     ':CourseNameSlug' => $slug,
                     ':Status' => $newStatus,
                     ':Modified' => date('Y-m-d H:i:s'),
@@ -793,7 +793,7 @@ include __DIR__ . '/../includes/header.php';
                                             <label for="HubExpirationDate" class="form-label fw-semibold">Expiration Date</label>
                                             <p class="text-body-secondary small mb-2">After this date, the course will be removed from search results and its page will no longer show a "Launch" button.</p>
                                             <input type="date" class="form-control" id="HubExpirationDate" name="HubExpirationDate"
-                                                   value="<?= htmlspecialchars($editCourse['hub_persist_expires_at'] ?? '') ?>">
+                                                   value="<?= htmlspecialchars($editCourse['hub_expires_at'] ?? '') ?>">
                                         </div>
 
                                         <div class="d-flex gap-2">

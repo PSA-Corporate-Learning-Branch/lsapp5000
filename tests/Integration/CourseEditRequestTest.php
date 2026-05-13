@@ -62,7 +62,7 @@ class CourseEditRequestTest extends TestCase
                    topic_id, audience_id, delivery_method_id, Keywords,
                    Platform, MinEnroll, MaxEnroll, ClassDays, StartTime, EndTime, hub_published,
                    RegistrationLink, repository_url, legacy_content_folder, legacy_content_source,
-                   hub_persist_expires_at, OpenAccessOptin, CourseNameSlug, CHEFSFormID,
+                   hub_expires_at, OpenAccessOptin, CourseNameSlug, CHEFSFormID,
                    LearningHubPartner, ELMCourseID, hub_persistent, hub_persist_message,
                    course_model, isMoodle
             FROM courses
@@ -98,7 +98,7 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('https://github.com/bcgov/lsapp5000', $course['repository_url']);
         $this->assertSame('BRIW/Module1', $course['legacy_content_folder']);
         $this->assertSame('learning', $course['legacy_content_source']);
-        $this->assertSame('2026-12-31', $course['hub_persist_expires_at']);
+        $this->assertSame('2026-12-31', $course['hub_expires_at']);
         $this->assertSame('Yes', $course['OpenAccessOptin']);
         $this->assertSame('updated-test-course-1', $course['CourseNameSlug']);
         $this->assertSame('CHEFS-22', $course['CHEFSFormID']);

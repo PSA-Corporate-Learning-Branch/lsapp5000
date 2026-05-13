@@ -608,7 +608,7 @@ try {
                             $params[$placeholder] = is_numeric($value) ? floatval($value) : null;
                         } else {
                             // Special handling for datetime columns
-                            if (in_array($dbColumn, ['Requested', 'Modified', 'DateRequested', 'CompletedDate', 'Date', 'EffectiveDate', 'hub_persist_expires_at', 'StartDate', 'EndDate', 'ShipDate', 'WebinarDate', 'VenueNotified', 'AttendanceReturned', 'EvaluationsReturned'])) {
+                            if (in_array($dbColumn, ['Requested', 'Modified', 'DateRequested', 'CompletedDate', 'Date', 'EffectiveDate', 'hub_expires_at', 'StartDate', 'EndDate', 'ShipDate', 'WebinarDate', 'VenueNotified', 'AttendanceReturned', 'EvaluationsReturned'])) {
                                 $params[$placeholder] = normalizeDatetime($value);
                             } else {
                                 $params[$placeholder] = $value;

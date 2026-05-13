@@ -933,8 +933,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php if ($hubPersist && !empty($course['hub_persist_message'])) : ?>
                     <div class="small text-body-secondary mt-1 fst-italic"><?= htmlspecialchars($course['hub_persist_message']) ?></div>
                 <?php endif; ?>
-                <?php if (!empty($course['hub_persist_expires_at'])) : ?>
-                    <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['hub_persist_expires_at']) ?></div>
+                <?php if (!empty($course['hub_expires_at'])) : ?>
+                    <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['hub_expires_at']) ?></div>
                 <?php endif; ?>
                 <?php if ($hubInclude && $course['CourseNameSlug']) : ?>
                     <div class="small mt-1">

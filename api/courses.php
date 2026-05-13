@@ -82,7 +82,7 @@ function remapLegacyHubKeys(array $body): array
         'HubIncludePersist' => 'hub_persistent',
         'HubIncludePersistState' => 'hub_persist_state',
         'HubPersistMessage' => 'hub_persist_message',
-        'HubExpirationDate' => 'hub_persist_expires_at',
+        'HubExpirationDate' => 'hub_expires_at',
     ];
     foreach ($rename as $old => $new) {
         if (array_key_exists($old, $body) && !array_key_exists($new, $body)) {
@@ -325,7 +325,7 @@ function createCourse(): void
         'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
         'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'isMoodle', 'ELMCourseID',
         'Platform', 'hub_published', 'RegistrationLink', 'CourseNameSlug',
-        'hub_persist_expires_at', 'OpenAccessOptin',
+        'hub_expires_at', 'OpenAccessOptin',
     ];
 
     $textFields = [
@@ -412,7 +412,7 @@ function updateCourse(?string $id): void
         'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
         'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'isMoodle',
         'ELMCourseID', 'Platform', 'hub_published', 'RegistrationLink',
-        'CourseNameSlug', 'hub_persist_expires_at', 'OpenAccessOptin', 'HubIncludeSync',
+        'CourseNameSlug', 'hub_expires_at', 'OpenAccessOptin', 'HubIncludeSync',
         'hub_persistent', 'hub_persist_message', 'hub_persist_state',
     ];
     $textFields = [

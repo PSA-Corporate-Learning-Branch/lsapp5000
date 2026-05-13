@@ -298,7 +298,7 @@ include 'includes/header.php';
                 <div class="mb-3">
                     <label for="hub_expiration_date" class="form-label small">Expiration Date</label>
                     <input type="date" class="form-control form-control-sm" id="hub_expiration_date" name="hub_expiration_date" form="course-form"
-                           value="<?= htmlspecialchars($course['hub_persist_expires_at'] ?? '') ?>">
+                           value="<?= htmlspecialchars($course['hub_expires_at'] ?? '') ?>">
                 </div>
                 </div>
 

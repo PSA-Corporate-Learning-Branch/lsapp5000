@@ -223,7 +223,7 @@ function getDatetimeColumns(): array
 {
     return [
         'Requested', 'Modified', 'DateRequested', 'CompletedDate', 'Date',
-        'EffectiveDate', 'hub_persist_expires_at', 'StartDate', 'EndDate',
+        'EffectiveDate', 'hub_expires_at', 'StartDate', 'EndDate',
         'ShipDate', 'WebinarDate', 'VenueNotified', 'AttendanceReturned',
         'EvaluationsReturned',
     ];

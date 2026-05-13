@@ -55,11 +55,11 @@ $counts = [];
 // 1. Course Feed (JSON Feed 1.0)
 // ═══════════════════════════════════════════════════════════════════════
 
-// hub_published is the single gate for what gets published. See
-// docs/guides/data-sync.md § "How feed publishing decides what to include"
-// for the full model — HubIncludeSync, hub_persistent, hub_persist_state,
-// hub_persist_message, and hub_persist_expires_at are layered on top of
-// this and handled later in the loop.
+// hub_published is the gate for what gets published. hub_expires_at is the
+// auto-drop date: once it has passed, the course falls off the feed regardless
+// of persistence state. HubIncludeSync, hub_persistent, hub_persist_state, and
+// hub_persist_message are layered on top of this and handled later in the loop.
+// See docs/guides/data-sync.md § "How feed publishing decides what to include".
 $courses = $db->query("
     SELECT c.*, p.name AS PartnerName, dm.name AS Method, a.name AS Audience, t.name AS Topics
     FROM courses c
@@ -70,6 +70,7 @@ $courses = $db->query("
     WHERE c.Status = 'Active'
       AND c.hub_published = 1
       AND c.LearningHubPartner IS NOT NULL
+      AND (c.hub_expires_at IS NULL OR c.hub_expires_at = '' OR DATE(c.hub_expires_at) > DATE('now'))
     ORDER BY c.CourseName
 ")->fetchAll();
 
@@ -93,13 +94,7 @@ foreach ($courses as $course) {
 
     $registrationUrl = buildFeedRegistrationUrl($course);
 
-    // Persistence flags. Once hub_persist_expires_at has passed, suppress the
-    // persistence treatment so the feed item returns to a normal course listing.
     $persistent = (int)($course['hub_persistent'] ?? 0) === 1;
-    $expiresAt = (string)($course['hub_persist_expires_at'] ?? '');
-    $expiresTs = ($expiresAt !== '') ? strtotime($expiresAt) : false;
-    $expired = $expiresTs !== false && $expiresTs < time();
-    $persistentEffective = $persistent && !$expired;
 
     $item = [
         'id' => !empty($course['ItemCode']) ? $course['ItemCode'] : $course['CourseID'],
@@ -114,7 +109,7 @@ foreach ($courses as $course) {
         '_slug' => $course['CourseNameSlug'] ?? '',
         '_learning_partner' => $course['PartnerName'] ?? '',
         '_platform' => $course['Platform'] ?? '',
-        '_persistent' => $persistentEffective ? 'yes' : 'no',
+        '_persistent' => $persistent ? 'yes' : 'no',
         'author' => $course['PartnerName'] ?? '',
         'date_published' => formatFeedDate($course['Requested'] ?? ''),
         'date_modified' => formatFeedDate($course['Modified'] ?? ''),
@@ -122,10 +117,10 @@ foreach ($courses as $course) {
         'url' => $registrationUrl,
     ];
 
-    if ($persistentEffective && !empty($course['hub_persist_message'])) {
+    if ($persistent && !empty($course['hub_persist_message'])) {
         $item['_persist_message'] = $course['hub_persist_message'];
     }
-    if ($persistentEffective && !empty($course['hub_persist_state'])) {
+    if ($persistent && !empty($course['hub_persist_state'])) {
         $item['_persist_state'] = $course['hub_persist_state'];
     }
 

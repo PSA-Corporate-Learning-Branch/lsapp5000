@@ -83,15 +83,19 @@ All changes are logged to a sync log file and recorded in the audit trail. The l
 
 A course's relationship to the LearningHUB feed is controlled by a small set of flags on the `courses` table. Reading them together can be confusing because they evolved in pieces — this section explains what each one does.
 
-### The main gate: `HUBInclude`
+### The main gate: `hub_published`
 
-`HUBInclude` is the **only** flag that determines whether a course is published to the feed. Stage 3 (`sync/feed-publish.php`) reads `WHERE Status = 'Active' AND LOWER(HUBInclude) = 'yes' AND LearningHubPartner IS NOT NULL`. If the course doesn't pass that filter, nothing else matters — it's not on the feed.
+`hub_published` is the **only** flag that determines whether a course is published to the feed. Stage 3 (`sync/feed-publish.php`) reads `WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL AND (hub_expires_at IS NULL OR DATE(hub_expires_at) > DATE('now'))`. If the course doesn't pass that filter, nothing else matters — it's not on the feed.
 
-`HUBInclude` is set by Stage 2 in two cases:
-- **`'Yes'`** when a course is present in the current ELM feed
-- **`'No'`** when a course was previously synced but is no longer in the ELM feed *and* is not flagged persistent (see below)
+`hub_published` is set by Stage 2 in two cases:
+- **`1`** when a course is present in the current ELM feed
+- **`0`** when a course was previously synced but is no longer in the ELM feed *and* is not flagged persistent (see below)
 
-Admins can also edit `HUBInclude` directly via the course edit form, and partners creating courses through the partner portal get `'Yes'` automatically.
+Admins can also edit `hub_published` directly via the course edit form, and partners creating courses through the partner portal get `1` automatically.
+
+### Auto-drop date: `hub_expires_at`
+
+`hub_expires_at` is an optional date that controls when a course automatically drops off the HUB feed. It applies to **all** courses regardless of platform or persistence state — particularly useful for courses added by corporate partners through systems other than the PSA Learning System (ELM), which don't go through the ELM sync machinery. When the date has passed, the publisher's WHERE clause excludes the course; no special "no longer available" treatment is shown.
 
 ### Registration URL behaviour: `HubIncludeSync`
 
@@ -99,18 +103,19 @@ Admins can also edit `HUBInclude` directly via the course edit form, and partner
 
 For PSA Learning System courses, the publisher constructs an ELM deep-link from `ELMCourseID`. For other platforms, it uses `RegistrationLink`. The `HubIncludeSync` flag overrides the PSA Learning System default: when set to `'No'`, the publisher falls back to `RegistrationLink` even though the platform is PSA Learning System.
 
-The legitimate use case is a course that should appear on the HUB but where the ELM URL must be suppressed — for example, a supervisor-restricted course where exposing the public ELM URL is undesirable. Today the database has one such row: "Fierce Conversations (Restricted to Supervisors)". For everyday courses managed by Stage 2, `HubIncludeSync` is set to `'Yes'`/`'No'` in lockstep with `HUBInclude` and has no independent effect.
+The legitimate use case is a course that should appear on the HUB but where the ELM URL must be suppressed — for example, a supervisor-restricted course where exposing the public ELM URL is undesirable. Today the database has one such row: "Fierce Conversations (Restricted to Supervisors)". For everyday courses managed by Stage 2, `HubIncludeSync` is set to `'Yes'`/`'No'` in lockstep with `hub_published` and has no independent effect.
 
 ### Persistence (the "keep this on the HUB after ELM drops it" escape hatch)
 
-A small set of courses need to stay on the HUB even after they disappear from the ELM feed — typically because they're managed manually outside ELM, or because the registration has been moved elsewhere but partners still want learners to find the course listing. This is handled by four columns:
+A small set of courses need to stay on the HUB even after they disappear from the ELM feed — typically because they're managed manually outside ELM, or because the registration has been moved elsewhere but partners still want learners to find the course listing. This is handled by three columns:
 
-- **`HubIncludePersist`** — admin-set flag. `'Yes'` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `HUBInclude` untouched and flips `HubIncludePersistState` to `'Inactive'`. If not persistent, it flips `HUBInclude` and `HubIncludeSync` to `'No'`.
-- **`HubIncludePersistState`** — the live state of a persistent course. Set to `'Inactive'` by Stage 2 when a persistent course drops out of ELM. Stage 3 emits this as `_persist_state` in the feed JSON, but **only when `HubIncludePersist = 'Yes'`** — so the column has meaningful values only on persistent courses.
-- **`HubPersistMessage`** — admin-set text shown alongside a persisted course in place of a registration link. Stage 3 emits this as `_persist_message`, **only when `HubIncludePersist = 'Yes'`**.
-- **`HubExpirationDate`** — admin-set date after which the persisted "no longer available" treatment should stop. Stage 3 honours this: once the date has passed, the publisher stops emitting `_persist_state` and `_persist_message` so the feed item returns to a normal course listing.
+- **`hub_persistent`** — admin-set flag. `1` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `hub_published` untouched and flips `hub_persist_state` to `'inactive'`. If not persistent, it flips `hub_published` to `0` and `HubIncludeSync` to `'No'`.
+- **`hub_persist_state`** — the live state of a persistent course. Set to `'inactive'` by Stage 2 when a persistent course drops out of ELM. Stage 3 emits this as `_persist_state` in the feed JSON, but **only when `hub_persistent = 1`** — so the column has meaningful values only on persistent courses.
+- **`hub_persist_message`** — admin-set text shown alongside a persisted course in place of a registration link. Stage 3 emits this as `_persist_message`, **only when `hub_persistent = 1`**.
 
-In practice this sub-feature is used by a tiny number of courses (currently two). The other rows in the database have values populated in these columns from imports or historical edits, but those values are inert because `HubIncludePersist` is not `'Yes'` on them.
+Note that `hub_expires_at` is **not** persist-specific — see "Auto-drop date" above. It applies to all courses regardless of persistence.
+
+In practice the persist sub-feature is used by a tiny number of courses (currently two).
 
 ## Enrolment Sync
 
