@@ -244,7 +244,7 @@ CREATE TABLE classes (
     Assigned TEXT,
     DeliveryMethod TEXT,
     CourseCategory TEXT,
-    Region TEXT,
+    Region TEXT CHECK(Region IN ('LM', 'NBC', 'SBC', 'VI')),
     CheckedBy TEXT,
     ShippingStatus TEXT,
     PickupIn TEXT,

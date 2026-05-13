@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Tests\Unit;
+
+use App\Tests\TestCase;
+use PDOException;
+
+class ClassesRegionCheckConstraintTest extends TestCase
+{
+    public function testClassesTableHasCheckConstraintOnRegion(): void
+    {
+        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='classes'")->fetchColumn();
+
+        $this->assertIsString($sql);
+        $this->assertMatchesRegularExpression(
+            '/Region\s+TEXT\s+CHECK\s*\(\s*Region\s+IN\s*\(\s*\'LM\'\s*,\s*\'NBC\'\s*,\s*\'SBC\'\s*,\s*\'VI\'\s*\)\s*\)/i',
+            $sql,
+            'classes.Region should have a CHECK constraint limiting it to LM/NBC/SBC/VI'
+        );
+    }
+
+    /**
+     * @dataProvider validRegionProvider
+     */
+    public function testValidRegionValuesAreAccepted(?string $region): void
+    {
+        $classId = 'TEST-REGION-' . bin2hex(random_bytes(4));
+        $stmt = $this->db->prepare("INSERT INTO classes (ClassID, Region) VALUES (?, ?)");
+        $stmt->execute([$classId, $region]);
+
+        $stored = $this->db->query("SELECT Region FROM classes WHERE ClassID = " . $this->db->quote($classId))->fetchColumn();
+        $this->assertSame($region, $stored);
+
+        $this->db->exec("DELETE FROM classes WHERE ClassID = " . $this->db->quote($classId));
+    }
+
+    public static function validRegionProvider(): array
+    {
+        return [
+            'LM' => ['LM'],
+            'NBC' => ['NBC'],
+            'SBC' => ['SBC'],
+            'VI' => ['VI'],
+            'NULL is allowed' => [null],
+        ];
+    }
+
+    public function testInvalidRegionIsRejected(): void
+    {
+        $stmt = $this->db->prepare("INSERT INTO classes (ClassID, Region) VALUES (?, ?)");
+
+        $this->expectException(PDOException::class);
+        $this->expectExceptionMessageMatches('/CHECK constraint failed/i');
+
+        $stmt->execute(['TEST-REGION-BAD', 'CBC']);
+    }
+}
