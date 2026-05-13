@@ -167,10 +167,10 @@ echo "  Created " . count($people) . " people\n";
 // Venues
 // -------------------------------------------------------------------------
 $venues = [
-    [1, 'Victoria Conference Centre',   'Maria Chen',     '250-555-0100', '720 Douglas St',   'Victoria',  'BC', 'V8W 3M7', 'bookings@vcc.example.com',   'TRUE', 'Vancouver Island'],
-    [2, 'Vancouver Learning Centre',    'David Park',     '604-555-0200', '999 Canada Pl',    'Vancouver', 'BC', 'V6C 3T4', 'venue@vlc.example.com',      'TRUE', 'Lower Mainland'],
-    [3, 'Kamloops Training Room',       'Sarah Mitchell', '250-555-0300', '300 Columbia St',  'Kamloops',  'BC', 'V2C 6L1', 'training@kt.example.com',    'TRUE', 'Interior'],
-    [4, 'Nanaimo Provincial Building',  'Tom Larose',     '250-555-0400', '6475 Metral Dr',   'Nanaimo',   'BC', 'V9T 2L9', 'rooms@npb.example.com',      'TRUE', 'Vancouver Island'],
+    [1, 'Victoria Conference Centre',   'Maria Chen',     '250-555-0100', '720 Douglas St',   'Victoria',  'BC', 'V8W 3M7', 'bookings@vcc.example.com',   1, 'Vancouver Island'],
+    [2, 'Vancouver Learning Centre',    'David Park',     '604-555-0200', '999 Canada Pl',    'Vancouver', 'BC', 'V6C 3T4', 'venue@vlc.example.com',      1, 'Lower Mainland'],
+    [3, 'Kamloops Training Room',       'Sarah Mitchell', '250-555-0300', '300 Columbia St',  'Kamloops',  'BC', 'V2C 6L1', 'training@kt.example.com',    1, 'Interior'],
+    [4, 'Nanaimo Provincial Building',  'Tom Larose',     '250-555-0400', '6475 Metral Dr',   'Nanaimo',   'BC', 'V9T 2L9', 'rooms@npb.example.com',      1, 'Vancouver Island'],
 ];
 $insertVenue = $db->prepare("INSERT INTO venues (VenueID, VenueName, ContactName, BusinessPhone, Address, City, StateProvince, ZIPPostal, email, Active, Region) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
 foreach ($venues as $v) {

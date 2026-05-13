@@ -44,5 +44,4 @@ class CoursesHubPersistenceTest extends TestCase
 
         $stmt->execute(['TEST-PERSIST-BAD', 'should fail', 1, 'moallen']);
     }
-
 }

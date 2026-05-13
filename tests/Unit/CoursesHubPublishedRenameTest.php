@@ -46,5 +46,4 @@ class CoursesHubPublishedRenameTest extends TestCase
 
         $stmt->execute(['TEST-HP-BAD', 'should fail', 'Yes']);
     }
-
 }
