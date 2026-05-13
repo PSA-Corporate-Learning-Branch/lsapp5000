@@ -85,7 +85,7 @@ class ApiAdminSpecializedRequestTest extends TestCase
                 'VenueName' => 'North Campus',
                 'City' => 'Prince George',
                 'Address' => '123 Testing Ave',
-                'Active' => 'Active',
+                'Active' => 1,
             ])
         );
         $createBody = json_decode($create['body'], true);

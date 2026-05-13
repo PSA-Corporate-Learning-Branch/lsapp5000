@@ -30,9 +30,9 @@ if ($city) {
     $params[':city'] = $city;
 }
 if ($status === 'active') {
-    $conditions[] = "v.Active = 'TRUE'";
+    $conditions[] = "v.Active = 1";
 } elseif ($status === 'inactive') {
-    $conditions[] = "v.Active = 'FALSE'";
+    $conditions[] = "v.Active = 0";
 }
 
 $whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
@@ -65,7 +65,7 @@ $cityOptions = $db->query("SELECT DISTINCT City FROM venues WHERE City IS NOT NU
 
 // Stats
 $totalVenues = count($venues);
-$activeVenues = $db->query("SELECT COUNT(*) FROM venues WHERE Active = 'TRUE'")->fetchColumn();
+$activeVenues = $db->query("SELECT COUNT(*) FROM venues WHERE Active = 1")->fetchColumn();
 $venuesWithUpcoming = $db->query("SELECT COUNT(DISTINCT VenueID) FROM classes WHERE StartDate >= date('now') AND VenueID IS NOT NULL")->fetchColumn();
 $uniqueCities = $db->query("SELECT COUNT(DISTINCT City) FROM venues WHERE City IS NOT NULL AND City != ''")->fetchColumn();
 

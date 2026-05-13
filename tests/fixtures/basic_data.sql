@@ -6,8 +6,8 @@ INSERT INTO people (id, IDIR, Role, Name, Email, Status, Super, role_level, Titl
 (3, 'TEST003', 'Operations', 'Test User 3', 'test3@example.com', 'Active', '0', 0, 'Operations Lead');
 
 INSERT INTO venues (VenueID, VenueName, City, Active) VALUES
-(1, 'Test Venue 1', 'Victoria', 'Active'),
-(2, 'Test Venue 2', 'Vancouver', 'Active');
+(1, 'Test Venue 1', 'Victoria', 1),
+(2, 'Test Venue 2', 'Vancouver', 1);
 
 INSERT INTO courses (CourseID, CourseName, Status, CourseDescription, Keywords, topic_id, audience_id) VALUES
 ('COURSE001', 'Test Course 1', 'Active', 'Test course 1 description about leadership', 'leadership,management', 13, 1),

@@ -157,6 +157,8 @@ Full CRUD with full-text search (FTS5).
 
 **Filters:** `city`, `active`, `search`
 
+`active` accepts `1`/`0` (preferred), or legacy strings `TRUE`/`FALSE`/`yes`/`no`/`active`/`inactive` (case-insensitive). Stored as INTEGER 0/1. The same shape applies to the `Active` field in POST/PATCH bodies.
+
 **Sort:** `name` (default), `city`
 
 ### Teams

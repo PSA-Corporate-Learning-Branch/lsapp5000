@@ -144,7 +144,7 @@ if (!$class) {
 }
 
 // Load venues for dropdown
-$venues = $db->query("SELECT VenueID, VenueName, City FROM venues WHERE Active = 'TRUE' ORDER BY VenueName")->fetchAll(PDO::FETCH_ASSOC);
+$venues = $db->query("SELECT VenueID, VenueName, City FROM venues WHERE Active = 1 ORDER BY VenueName")->fetchAll(PDO::FETCH_ASSOC);
 
 // Load people for assignment dropdowns
 $people = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);

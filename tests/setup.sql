@@ -56,7 +56,7 @@ CREATE TABLE venues (
     ZIPPostal TEXT,
     email TEXT,
     CancellationPolicy TEXT,
-    Active TEXT,
+    Active INTEGER NOT NULL DEFAULT 0 CHECK(Active IN (0, 1)),
     UnionStatus TEXT,
     Region TEXT,
     Votes INTEGER

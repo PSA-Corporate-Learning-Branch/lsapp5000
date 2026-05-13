@@ -45,8 +45,8 @@ class CsvImportTest extends TestCase
         file_put_contents(
             $this->testDataDir . 'venues.csv',
             "VenueID,VenueName,City,Active\n" .
-            "101,CSV Venue 1,Victoria,Active\n" .
-            "102,CSV Venue 2,Vancouver,Inactive\n"
+            "101,CSV Venue 1,Victoria,1\n" .
+            "102,CSV Venue 2,Vancouver,0\n"
         );
 
         file_put_contents(

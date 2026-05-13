@@ -41,6 +41,34 @@ switch ($method) {
         break;
 }
 
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * Coerce a venues.Active value (filter param or JSON body) to 0/1.
+ * Accepts: ints/booleans, plus legacy strings (TRUE/FALSE/yes/no/active/inactive)
+ * to keep older API clients working. Anything unrecognized passes through and
+ * lets the CHECK constraint reject it at write time.
+ */
+function coerceVenuesActive($val)
+{
+    if (is_bool($val)) {
+        return $val ? 1 : 0;
+    }
+    if (is_int($val)) {
+        return $val;
+    }
+    if (is_string($val)) {
+        $lower = strtolower(trim($val));
+        if (in_array($lower, ['1', 'true', 'yes', 'active'], true)) {
+            return 1;
+        }
+        if (in_array($lower, ['0', 'false', 'no', 'inactive'], true)) {
+            return 0;
+        }
+    }
+    return $val;
+}
+
 // ── Handlers ────────────────────────────────────────────────────────────────
 
 function listVenues(): void
@@ -68,7 +96,7 @@ function listVenues(): void
     $active = $_GET['active'] ?? '';
     if ($active !== '') {
         $conditions[] = "v.Active = :active";
-        $params[':active'] = $active;
+        $params[':active'] = coerceVenuesActive($active);
     }
 
     $search = trim($_GET['search'] ?? '');
@@ -157,6 +185,9 @@ function createVenue(): void
             if (is_string($val)) {
                 $val = in_array($field, $textFields, true) ? sanitizeText($val) : trim($val);
             }
+            if ($field === 'Active') {
+                $val = coerceVenuesActive($val);
+            }
             $values[":$field"] = $val;
         }
     }
@@ -204,6 +235,9 @@ function updateVenue(?string $id): void
         $sets[] = "$field = :$field";
         if (is_string($val)) {
             $val = in_array($field, $textFields, true) ? sanitizeText($val) : trim($val);
+        }
+        if ($field === 'Active') {
+            $val = coerceVenuesActive($val);
         }
         $values[":$field"] = $val;
     }
