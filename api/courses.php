@@ -71,6 +71,29 @@ function coerceCoursesIsMoodle($val): int
 }
 
 /**
+ * Translate legacy HUB JSON keys (HUBInclude, HubIncludePersist, etc.) to the
+ * canonical column names (hub_published, hub_persistent, ...). Lets older
+ * API clients keep working after the HUB consolidation rename.
+ */
+function remapLegacyHubKeys(array $body): array
+{
+    $rename = [
+        'HUBInclude' => 'hub_published',
+        'HubIncludePersist' => 'hub_persistent',
+        'HubIncludePersistState' => 'hub_persist_state',
+        'HubPersistMessage' => 'hub_persist_message',
+        'HubExpirationDate' => 'hub_persist_expires_at',
+    ];
+    foreach ($rename as $old => $new) {
+        if (array_key_exists($old, $body) && !array_key_exists($new, $body)) {
+            $body[$new] = $body[$old];
+            unset($body[$old]);
+        }
+    }
+    return $body;
+}
+
+/**
  * Coerce a hub_published value (filter param or JSON body) to 0/1. Accepts
  * the legacy strings ('Yes'/'No') and integers/booleans so older clients
  * keep working after the TEXT → INTEGER rename of HUBInclude → hub_published.
@@ -90,6 +113,37 @@ function coerceCoursesHubPublished($val): int
         }
     }
     return 0;
+}
+
+/**
+ * Same shape as coerceCoursesHubPublished — applies to hub_persistent which
+ * uses the same INTEGER 0/1 CHECK contract.
+ */
+function coerceCoursesHubPersistent($val): int
+{
+    return coerceCoursesHubPublished($val);
+}
+
+/**
+ * Normalize hub_persist_state to the lowercase enum ('active'|'inactive') or null.
+ * Accepts legacy mixed-case values ('Active', 'Inactive') from older clients.
+ */
+function coerceCoursesHubPersistState($val): ?string
+{
+    if ($val === null) {
+        return null;
+    }
+    if (!is_string($val)) {
+        return null;
+    }
+    $lower = strtolower(trim($val));
+    if ($lower === '') {
+        return null;
+    }
+    if (in_array($lower, ['active', 'inactive'], true)) {
+        return $lower;
+    }
+    return null;
 }
 
 // ── Handlers ────────────────────────────────────────────────────────────────
@@ -246,12 +300,7 @@ function createCourse(): void
     global $db, $apiAuthUser;
 
     $body = apiJsonBody();
-    // Back-compat: accept legacy 'HUBInclude' JSON key from older clients;
-    // canonical key is now 'hub_published'.
-    if (array_key_exists('HUBInclude', $body) && !array_key_exists('hub_published', $body)) {
-        $body['hub_published'] = $body['HUBInclude'];
-        unset($body['HUBInclude']);
-    }
+    $body = remapLegacyHubKeys($body);
     $courseId = trim($body['CourseID'] ?? '');
     $courseName = sanitizeText($body['CourseName'] ?? '');
 
@@ -276,7 +325,7 @@ function createCourse(): void
         'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
         'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'isMoodle', 'ELMCourseID',
         'Platform', 'hub_published', 'RegistrationLink', 'CourseNameSlug',
-        'HubExpirationDate', 'OpenAccessOptin',
+        'hub_persist_expires_at', 'OpenAccessOptin',
     ];
 
     $textFields = [
@@ -301,6 +350,12 @@ function createCourse(): void
             }
             if ($field === 'hub_published') {
                 $val = coerceCoursesHubPublished($val);
+            }
+            if ($field === 'hub_persistent') {
+                $val = coerceCoursesHubPersistent($val);
+            }
+            if ($field === 'hub_persist_state') {
+                $val = coerceCoursesHubPersistState($val);
             }
             $values[":$field"] = $val;
         }
@@ -346,12 +401,7 @@ function updateCourse(?string $id): void
     }
 
     $body = apiJsonBody();
-    // Back-compat: accept legacy 'HUBInclude' JSON key from older clients;
-    // canonical key is now 'hub_published'.
-    if (array_key_exists('HUBInclude', $body) && !array_key_exists('hub_published', $body)) {
-        $body['hub_published'] = $body['HUBInclude'];
-        unset($body['HUBInclude']);
-    }
+    $body = remapLegacyHubKeys($body);
     $allowedFields = [
         'Status', 'CourseName', 'CourseShort', 'ItemCode', 'ClassTimes', 'ClassDays',
         'ELM', 'PreWork', 'PostWork', 'MinMax', 'CourseNotes', 'Requested',
@@ -362,8 +412,8 @@ function updateCourse(?string $id): void
         'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
         'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'isMoodle',
         'ELMCourseID', 'Platform', 'hub_published', 'RegistrationLink',
-        'CourseNameSlug', 'HubExpirationDate', 'OpenAccessOptin', 'HubIncludeSync',
-        'HubIncludePersist', 'HubPersistMessage', 'HubIncludePersistState',
+        'CourseNameSlug', 'hub_persist_expires_at', 'OpenAccessOptin', 'HubIncludeSync',
+        'hub_persistent', 'hub_persist_message', 'hub_persist_state',
     ];
     $textFields = [
         'CourseName', 'CourseShort', 'CourseNotes', 'CourseDescription', 'CourseAbstract',
@@ -386,6 +436,12 @@ function updateCourse(?string $id): void
         }
         if ($field === 'hub_published') {
             $val = coerceCoursesHubPublished($val);
+        }
+        if ($field === 'hub_persistent') {
+            $val = coerceCoursesHubPersistent($val);
+        }
+        if ($field === 'hub_persist_state') {
+            $val = coerceCoursesHubPersistState($val);
         }
         $values[":$field"] = $val;
     }

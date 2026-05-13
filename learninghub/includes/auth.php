@@ -188,7 +188,7 @@ function hubGetPartnerCourses(int $partnerId): array
         SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Platform, c.ELMCourseID,
                c.hub_published, c.CourseNameSlug, dm.name AS Method, c.CourseDescription,
                c.RegistrationLink, a.name AS Audience, t.name AS Topics, c.Keywords,
-               c.HubExpirationDate, c.HubIncludePersist, c.HubPersistMessage
+               c.hub_persist_expires_at, c.hub_persistent, c.hub_persist_message
         FROM courses c
         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
         LEFT JOIN audiences a ON a.id = c.audience_id

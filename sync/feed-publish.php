@@ -57,8 +57,9 @@ $counts = [];
 
 // hub_published is the single gate for what gets published. See
 // docs/guides/data-sync.md § "How feed publishing decides what to include"
-// for the full model — HubIncludeSync, HubIncludePersist*, and friends are
-// layered on top of this and handled later in the loop.
+// for the full model — HubIncludeSync, hub_persistent, hub_persist_state,
+// hub_persist_message, and hub_persist_expires_at are layered on top of
+// this and handled later in the loop.
 $courses = $db->query("
     SELECT c.*, p.name AS PartnerName, dm.name AS Method, a.name AS Audience, t.name AS Topics
     FROM courses c
@@ -92,8 +93,13 @@ foreach ($courses as $course) {
 
     $registrationUrl = buildFeedRegistrationUrl($course);
 
-    // Persistence flags
-    $persistent = (strtolower($course['HubIncludePersist'] ?? '') === 'yes') ? 'yes' : 'no';
+    // Persistence flags. Once hub_persist_expires_at has passed, suppress the
+    // persistence treatment so the feed item returns to a normal course listing.
+    $persistent = (int)($course['hub_persistent'] ?? 0) === 1;
+    $expiresAt = (string)($course['hub_persist_expires_at'] ?? '');
+    $expiresTs = ($expiresAt !== '') ? strtotime($expiresAt) : false;
+    $expired = $expiresTs !== false && $expiresTs < time();
+    $persistentEffective = $persistent && !$expired;
 
     $item = [
         'id' => !empty($course['ItemCode']) ? $course['ItemCode'] : $course['CourseID'],
@@ -108,7 +114,7 @@ foreach ($courses as $course) {
         '_slug' => $course['CourseNameSlug'] ?? '',
         '_learning_partner' => $course['PartnerName'] ?? '',
         '_platform' => $course['Platform'] ?? '',
-        '_persistent' => $persistent,
+        '_persistent' => $persistentEffective ? 'yes' : 'no',
         'author' => $course['PartnerName'] ?? '',
         'date_published' => formatFeedDate($course['Requested'] ?? ''),
         'date_modified' => formatFeedDate($course['Modified'] ?? ''),
@@ -116,11 +122,11 @@ foreach ($courses as $course) {
         'url' => $registrationUrl,
     ];
 
-    if ($persistent === 'yes' && !empty($course['HubPersistMessage'])) {
-        $item['_persist_message'] = $course['HubPersistMessage'];
+    if ($persistentEffective && !empty($course['hub_persist_message'])) {
+        $item['_persist_message'] = $course['hub_persist_message'];
     }
-    if ($persistent === 'yes' && isset($course['HubIncludePersistState'])) {
-        $item['_persist_state'] = $course['HubIncludePersistState'];
+    if ($persistentEffective && !empty($course['hub_persist_state'])) {
+        $item['_persist_state'] = $course['hub_persist_state'];
     }
 
     // Development partners for this course

@@ -126,7 +126,7 @@ try {
 
 // Get existing ACTIVE courses from database that are from PSA Learning System
     $existingCourses = [];
-    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, topic_id, audience_id, LearningHubPartner, hub_published, HubIncludeSync, HubIncludePersist, HubIncludePersistState, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
+    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, topic_id, audience_id, LearningHubPartner, hub_published, HubIncludeSync, hub_persistent, hub_persist_state, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $existingCourses[$row['ELMCourseID']] = $row;
     }
@@ -166,7 +166,7 @@ try {
         $deliveryMethod = normalizeDeliveryMethod($course['Delivery Method'] ?? '');
 
         // Check if course exists (active or inactive) to determine if it's new or update
-        $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, topic_id, audience_id, LearningHubPartner, hub_published, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
+        $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, topic_id, audience_id, LearningHubPartner, hub_published, hub_persistent, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
         $existingCourseStmt->execute([$elmCourseId]);
         $existingCourse = $existingCourseStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -353,33 +353,32 @@ try {
     }
 
 // Handle PSA Learning System courses that are no longer in the feed.
-// Two branches depending on HubIncludePersist: persistent courses get their
-// HubIncludePersistState flipped to 'Inactive' (kept on the HUB with a
+// Two branches depending on hub_persistent: persistent courses get their
+// hub_persist_state flipped to 'inactive' (kept on the HUB with a
 // "no longer available" message); non-persistent courses get stripped from
 // the HUB by setting hub_published=0 and HubIncludeSync='No'.
 // See docs/guides/data-sync.md § "How feed publishing decides what to include".
     foreach ($existingCourses as $elmId => $existing) {
         if (!isset($processedELMIds[$elmId]) && !empty($elmId)) {
-            // Check persistence flag (case insensitive)
-            if (strtolower((string)$existing['HubIncludePersist']) === 'yes') {
+            if ((int)($existing['hub_persistent'] ?? 0) === 1) {
                 // Course is flagged persistent — mark its persist state as
-                // Inactive. Skip if it's already Inactive so we don't
+                // 'inactive'. Skip if it's already inactive so we don't
                 // re-log a no-op transition every sync.
-                $oldPersistState = (string)($existing['HubIncludePersistState'] ?? '');
-                if (strtolower($oldPersistState) === 'inactive') {
+                $oldPersistState = (string)($existing['hub_persist_state'] ?? '');
+                if ($oldPersistState === 'inactive') {
                     continue;
                 }
-                fwrite($log, "PERSISTED (Inactive): {$existing['CourseID']} - {$existing['CourseName']}\n");
+                fwrite($log, "PERSISTED (inactive): {$existing['CourseID']} - {$existing['CourseName']}\n");
                 fwrite($log, "  → ELMCourseID: {$elmId}\n");
-                fwrite($log, "  → HubIncludePersistState: \"{$oldPersistState}\" → \"Inactive\"\n");
+                fwrite($log, "  → hub_persist_state: \"{$oldPersistState}\" → \"inactive\"\n");
                 fwrite($log, "  → Reason: Course no longer in feed but marked for persistence\n");
                 fwrite($log, "\n");
 
-                logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'persisted_inactive', 'HubIncludePersistState', $oldPersistState, 'Inactive', 'Course no longer in feed but marked for persistence');
+                logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'persisted_inactive', 'hub_persist_state', $oldPersistState, 'inactive', 'Course no longer in feed but marked for persistence');
 
                 $updateStmt = $db->prepare("
                 UPDATE courses SET
-                    HubIncludePersistState = 'Inactive',
+                    hub_persist_state = 'inactive',
                     Modified = :modified
                 WHERE CourseID = :courseId
             ");

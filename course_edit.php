@@ -286,19 +286,19 @@ include 'includes/header.php';
                 <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['CourseNameSlug'] ?? '') ?>" form="course-form">
                 <style>.form-check:has(#hub_include_persist:not(:checked)) ~ .persist-message { display: none; }</style>
                 <div class="form-check mb-3">
-                    <input type="checkbox" class="form-check-input" id="hub_include_persist" name="hub_include_persist" value="Yes" form="course-form"
-                           <?= ($course['HubIncludePersist'] ?? '') === 'Yes' ? 'checked' : '' ?>>
+                    <input type="checkbox" class="form-check-input" id="hub_include_persist" name="hub_include_persist" value="1" form="course-form"
+                           <?= (int)($course['hub_persistent'] ?? 0) === 1 ? 'checked' : '' ?>>
                     <label for="hub_include_persist" class="form-check-label small">Persist on HUB</label>
                 </div>
                 <div class="mb-3 persist-message">
                     <label for="hub_persist_message" class="form-label small">Persist Message</label>
                     <input type="text" class="form-control form-control-sm" id="hub_persist_message" name="hub_persist_message" form="course-form"
-                           value="<?= htmlspecialchars($course['HubPersistMessage'] ?? '') ?>">
+                           value="<?= htmlspecialchars($course['hub_persist_message'] ?? '') ?>">
                 </div>
                 <div class="mb-3">
                     <label for="hub_expiration_date" class="form-label small">Expiration Date</label>
                     <input type="date" class="form-control form-control-sm" id="hub_expiration_date" name="hub_expiration_date" form="course-form"
-                           value="<?= htmlspecialchars($course['HubExpirationDate'] ?? '') ?>">
+                           value="<?= htmlspecialchars($course['hub_persist_expires_at'] ?? '') ?>">
                 </div>
                 </div>
 

@@ -902,7 +902,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- LearningHUB Status -->
             <?php
             $hubInclude = (int)($course['hub_published'] ?? 0) === 1;
-            $hubPersist = strtolower($course['HubIncludePersist'] ?? '') === 'yes';
+            $hubPersist = (int)($course['hub_persistent'] ?? 0) === 1;
             $hubSync = strtolower($course['HubIncludeSync'] ?? '') === 'yes';
             ?>
             <?php if (isAdmin()) : ?>
@@ -925,16 +925,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <span class="ms-2"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Persistent</span>
                     <?php endif; ?>
                 </div>
-                <?php if ($hubPersist && $course['HubIncludePersistState']) : ?>
+                <?php if ($hubPersist && !empty($course['hub_persist_state'])) : ?>
                     <div class="small text-body-secondary mt-1">
-                        Persist state: <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['HubIncludePersistState']) ?></span>
+                        Persist state: <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['hub_persist_state']) ?></span>
                     </div>
                 <?php endif; ?>
-                <?php if ($hubPersist && $course['HubPersistMessage']) : ?>
-                    <div class="small text-body-secondary mt-1 fst-italic"><?= htmlspecialchars($course['HubPersistMessage']) ?></div>
+                <?php if ($hubPersist && !empty($course['hub_persist_message'])) : ?>
+                    <div class="small text-body-secondary mt-1 fst-italic"><?= htmlspecialchars($course['hub_persist_message']) ?></div>
                 <?php endif; ?>
-                <?php if ($course['HubExpirationDate']) : ?>
-                    <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['HubExpirationDate']) ?></div>
+                <?php if (!empty($course['hub_persist_expires_at'])) : ?>
+                    <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['hub_persist_expires_at']) ?></div>
                 <?php endif; ?>
                 <?php if ($hubInclude && $course['CourseNameSlug']) : ?>
                     <div class="small mt-1">

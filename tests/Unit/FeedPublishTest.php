@@ -146,25 +146,21 @@ class FeedPublishTest extends TestCase
 
     public function testPersistentCourseFlags(): void
     {
-        $this->insertFeedCourse('PERSIST1', 'Persistent Course', '1', [
-            'HubIncludePersist' => 'yes',
-            'HubIncludePersistState' => 'Inactive',
-            'HubPersistMessage' => 'This course is paused.',
-        ]);
+        $this->insertFeedCourse('PERSIST1', 'Persistent Course', '1');
 
-        // Need separate update for columns not in the insert
+        // Need separate update for columns not in the insert helper
         $this->db->exec("
-            UPDATE courses SET HubIncludePersist = 'yes',
-                HubIncludePersistState = 'Inactive',
-                HubPersistMessage = 'This course is paused.'
+            UPDATE courses SET hub_persistent = 1,
+                hub_persist_state = 'inactive',
+                hub_persist_message = 'This course is paused.'
             WHERE CourseID = 'PERSIST1'
         ");
 
         $course = $this->db->query("SELECT * FROM courses WHERE CourseID = 'PERSIST1'")->fetch();
 
-        $this->assertEquals('yes', $course['HubIncludePersist']);
-        $this->assertEquals('Inactive', $course['HubIncludePersistState']);
-        $this->assertEquals('This course is paused.', $course['HubPersistMessage']);
+        $this->assertEquals(1, (int)$course['hub_persistent']);
+        $this->assertEquals('inactive', $course['hub_persist_state']);
+        $this->assertEquals('This course is paused.', $course['hub_persist_message']);
     }
 
     // --- Development partner relationships ---
