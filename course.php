@@ -901,7 +901,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <!-- LearningHUB Status -->
             <?php
-            $hubInclude = strtolower($course['HUBInclude'] ?? 'no') === 'yes';
+            $hubInclude = (int)($course['hub_published'] ?? 0) === 1;
             $hubPersist = strtolower($course['HubIncludePersist'] ?? '') === 'yes';
             $hubSync = strtolower($course['HubIncludeSync'] ?? '') === 'yes';
             ?>

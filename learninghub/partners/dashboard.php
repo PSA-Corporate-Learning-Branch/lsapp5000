@@ -83,11 +83,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 INSERT INTO courses (
                     CourseID, Status, CourseName, CourseDescription, delivery_method_id, Platform,
                     RegistrationLink, audience_id, topic_id, Keywords, HubExpirationDate,
-                    CourseNameSlug, LearningHubPartner, HUBInclude, Requested, RequestedBy, Modified
+                    CourseNameSlug, LearningHubPartner, hub_published, Requested, RequestedBy, Modified
                 ) VALUES (
                     :CourseID, :Status, :CourseName, :CourseDescription, :DeliveryMethodId, :Platform,
                     :RegistrationLink, :AudienceId, :TopicId, :Keywords, :HubExpirationDate,
-                    :CourseNameSlug, :PartnerId, 'Yes', :Requested, :RequestedBy, :Modified
+                    :CourseNameSlug, :PartnerId, 1, :Requested, :RequestedBy, :Modified
                 )
             ");
 
@@ -946,7 +946,7 @@ include __DIR__ . '/../includes/header.php';
                                                                     <?php else : ?>
                                                                         <?= htmlspecialchars($course['CourseName']) ?>
                                                                     <?php endif; ?>
-                                                                    <?php if ($course['HUBInclude'] === 'Yes' || $course['HUBInclude'] === '1') : ?>
+                                                                    <?php if ((int)($course['hub_published'] ?? 0) === 1) : ?>
                                                                         <span class="badge bg-success-subtle text-success-emphasis ms-1">HUB</span>
                                                                     <?php endif; ?>
                                                                 </td>

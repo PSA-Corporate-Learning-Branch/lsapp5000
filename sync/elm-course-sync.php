@@ -126,7 +126,7 @@ try {
 
 // Get existing ACTIVE courses from database that are from PSA Learning System
     $existingCourses = [];
-    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, topic_id, audience_id, LearningHubPartner, HUBInclude, HubIncludeSync, HubIncludePersist, HubIncludePersistState, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
+    $stmt = $db->query("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, topic_id, audience_id, LearningHubPartner, hub_published, HubIncludeSync, HubIncludePersist, HubIncludePersistState, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID IS NOT NULL AND ELMCourseID <> '' AND Status = 'Active'");
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $existingCourses[$row['ELMCourseID']] = $row;
     }
@@ -166,7 +166,7 @@ try {
         $deliveryMethod = normalizeDeliveryMethod($course['Delivery Method'] ?? '');
 
         // Check if course exists (active or inactive) to determine if it's new or update
-        $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, topic_id, audience_id, LearningHubPartner, HUBInclude, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
+        $existingCourseStmt = $db->prepare("SELECT CourseID, ELMCourseID, CourseName, CourseDescription, delivery_method_id, Keywords, topic_id, audience_id, LearningHubPartner, hub_published, HubIncludePersist, Status FROM courses WHERE Platform = 'PSA Learning System' AND ELMCourseID = ? LIMIT 1");
         $existingCourseStmt->execute([$elmCourseId]);
         $existingCourse = $existingCourseStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -191,7 +191,7 @@ try {
             // Only update partner if we found a valid mapping, otherwise preserve existing
             $newPartner = $partnerId !== null ? $partnerId : $existing['LearningHubPartner'];
             $newStatus = 'Active';
-            $newHubInclude = 'Yes';
+            $newHubPublished = 1;
             $newHubIncludeSync = 'Yes';
 
             // Check for changes and log them
@@ -208,7 +208,7 @@ try {
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['audience_id'], $newAudienceId);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['LearningHubPartner'], $newPartner);
             $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['Status'], $newStatus);
-            $hasFieldChanges = $hasFieldChanges || hasFieldChanged($existing['HUBInclude'], $newHubInclude);
+            $hasFieldChanges = $hasFieldChanges || hasFieldChanged((int)($existing['hub_published'] ?? 0), $newHubPublished);
 
             if ($wasInactive) {
                 fwrite($log, "REACTIVATED: $courseId - {$course['Course Name']}\n");
@@ -236,7 +236,7 @@ try {
                 logSyncFieldChange($log, $courseId, $newCourseName, 'audience_id', $existing['audience_id'], $newAudienceId);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
                 logSyncFieldChange($log, $courseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
-                logSyncFieldChange($log, $courseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
+                logSyncFieldChange($log, $courseId, $newCourseName, 'hub_published', $existing['hub_published'], $newHubPublished);
 
                 // Database logging for field changes (only if not reactivation)
                 if (!$wasInactive) {
@@ -248,7 +248,7 @@ try {
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'audience_id', $existing['audience_id'], $newAudienceId);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'LearningHubPartner', $existing['LearningHubPartner'], $newPartner);
                     logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'Status', $existing['Status'], $newStatus);
-                    logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'HUBInclude', $existing['HUBInclude'], $newHubInclude);
+                    logFieldChange($db, $syncId, $courseId, $elmCourseId, $newCourseName, 'hub_published', $existing['hub_published'], $newHubPublished);
                 }
 
                 if ($wasInactive && !$hasFieldChanges) {
@@ -267,7 +267,7 @@ try {
                 topic_id = :topicId,
                 LearningHubPartner = :partner,
                 Modified = :modified,
-                HUBInclude = :hubInclude,
+                hub_published = :hubPublished,
                 CourseNameSlug = :slug,
                 Status = 'Active',
                 HubIncludeSync = 'Yes'
@@ -284,7 +284,7 @@ try {
                 ':topicId' => $newTopicId,
                 ':partner' => $newPartner,
                 ':modified' => date('Y-m-d H:i:s'),
-                ':hubInclude' => $newHubInclude,
+                ':hubPublished' => $newHubPublished,
                 ':slug' => $slug
             ];
 
@@ -309,12 +309,12 @@ try {
             INSERT INTO courses (
                 CourseID, ELMCourseID, Status, CourseName, CourseDescription,
                 delivery_method_id, Keywords,
-                audience_id, topic_id, LearningHubPartner, Modified, HUBInclude,
+                audience_id, topic_id, LearningHubPartner, Modified, hub_published,
                 CourseNameSlug, HubIncludeSync, RegistrationLink, Platform
             ) VALUES (
                 :courseId, :elmCourseId, 'Active', :courseName, :courseDescription,
                 :deliveryMethodId, :keywords,
-                :audienceId, :topicId, :partner, :modified, 'Yes',
+                :audienceId, :topicId, :partner, :modified, 1,
                 :slug, 'Yes', :registrationLink, 'PSA Learning System'
             )
         ");
@@ -356,7 +356,7 @@ try {
 // Two branches depending on HubIncludePersist: persistent courses get their
 // HubIncludePersistState flipped to 'Inactive' (kept on the HUB with a
 // "no longer available" message); non-persistent courses get stripped from
-// the HUB by setting HUBInclude='No' and HubIncludeSync='No'.
+// the HUB by setting hub_published=0 and HubIncludeSync='No'.
 // See docs/guides/data-sync.md § "How feed publishing decides what to include".
     foreach ($existingCourses as $elmId => $existing) {
         if (!isset($processedELMIds[$elmId]) && !empty($elmId)) {
@@ -390,25 +390,25 @@ try {
             } else {
                 // Course not flagged persistent — strip it from the hub
                 // listing. Skip courses already in the terminal "removed
-                // from hub" state (HUBInclude='No' AND HubIncludeSync='No')
+                // from hub" state (hub_published=0 AND HubIncludeSync='No')
                 // so we don't re-log a no-op transition every sync.
-                $oldHubInclude = (string)($existing['HUBInclude'] ?? '');
+                $oldHubPublished = (int)($existing['hub_published'] ?? 0);
                 $oldHubIncludeSync = (string)($existing['HubIncludeSync'] ?? '');
-                if (strtolower($oldHubInclude) === 'no' && strtolower($oldHubIncludeSync) === 'no') {
+                if ($oldHubPublished === 0 && strtolower($oldHubIncludeSync) === 'no') {
                     continue;
                 }
 
                 fwrite($log, "REMOVED FROM HUB: {$existing['CourseID']} - {$existing['CourseName']}\n");
                 fwrite($log, "  → ELMCourseID: {$elmId}\n");
                 fwrite($log, "  → Status: \"{$existing['Status']}\" → \"Active\" (unchanged)\n");
-                fwrite($log, "  → HUBInclude: \"{$oldHubInclude}\" → \"No\"\n");
+                fwrite($log, "  → hub_published: {$oldHubPublished} → 0\n");
                 fwrite($log, "  → HubIncludeSync: \"{$oldHubIncludeSync}\" → \"No\"\n");
                 fwrite($log, "  → Reason: Course no longer in PSA Learning System feed but kept active\n");
                 fwrite($log, "\n");
 
                 // Only log the columns that actually changed.
-                if (strtolower($oldHubInclude) !== 'no') {
-                    logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'removed_from_hub', 'HUBInclude', $oldHubInclude, 'No', 'Course no longer in PSA Learning System feed but kept active');
+                if ($oldHubPublished !== 0) {
+                    logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'removed_from_hub', 'hub_published', (string)$oldHubPublished, '0', 'Course no longer in PSA Learning System feed but kept active');
                 }
                 if (strtolower($oldHubIncludeSync) !== 'no') {
                     logCourseChange($db, $syncId, $existing['CourseID'], $elmId, $existing['CourseName'], 'removed_from_hub', 'HubIncludeSync', $oldHubIncludeSync, 'No', 'Course no longer in PSA Learning System feed but kept active');
@@ -416,7 +416,7 @@ try {
 
                 $updateStmt = $db->prepare("
                 UPDATE courses SET
-                    HUBInclude = 'No',
+                    hub_published = 0,
                     HubIncludeSync = 'No',
                     Modified = :modified
                 WHERE CourseID = :courseId

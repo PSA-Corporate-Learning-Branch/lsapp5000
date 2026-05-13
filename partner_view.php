@@ -41,7 +41,7 @@ $contacts = $contactStmt->fetchAll();
 // Get associated courses
 $courseStmt = $db->prepare("
     SELECT c.CourseID, c.CourseName, c.CourseShort, c.CourseNameSlug, c.Status, dm.name AS Method, c.Platform,
-           c.RegistrationLink, c.HUBInclude, c.ELMCourseID
+           c.RegistrationLink, c.hub_published, c.ELMCourseID
     FROM courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE c.LearningHubPartner = ?
@@ -282,7 +282,7 @@ include 'includes/header.php';
                                 </thead>
                                 <tbody>
                                     <?php foreach ($courses as $course) :
-                                        $hubUrl = (!empty($course['CourseNameSlug']) && ($course['HUBInclude'] === 'Yes' || $course['HUBInclude'] === '1'))
+                                        $hubUrl = (!empty($course['CourseNameSlug']) && (int)($course['hub_published'] ?? 0) === 1)
                                             ? 'https://corporatelearning.gww.gov.bc.ca/learninghub/course/' . htmlspecialchars($course['CourseNameSlug']) . '/'
                                             : '';
                                         ?>

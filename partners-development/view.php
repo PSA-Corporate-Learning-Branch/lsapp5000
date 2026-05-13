@@ -23,7 +23,7 @@ if (!$partner) {
 
 // Get linked courses
 $coursesStmt = $db->prepare("
-    SELECT c.CourseID, c.CourseName, c.Status, dm.name AS Method, c.HUBInclude
+    SELECT c.CourseID, c.CourseName, c.Status, dm.name AS Method, c.hub_published
     FROM courses c
     INNER JOIN courses_development_partners cdp ON c.CourseID = cdp.course_id
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -130,7 +130,7 @@ include __DIR__ . '/../includes/header.php';
                                             <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
                                                 <?= htmlspecialchars($course['CourseName']) ?>
                                             </a>
-                                            <?php if ($course['HUBInclude'] === 'Yes') : ?>
+                                            <?php if ((int)($course['hub_published'] ?? 0) === 1) : ?>
                                                 <span class="badge text-bg-info ms-1">HUB</span>
                                             <?php endif; ?>
                                         </td>

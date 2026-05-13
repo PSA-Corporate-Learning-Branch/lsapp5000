@@ -68,7 +68,7 @@ class ApiCoursesRequestTest extends TestCase
         );
         $body = json_decode($response['body'], true);
         $course = $this->db->query("
-            SELECT CourseName, Status, CourseDescription, Platform, HUBInclude
+            SELECT CourseName, Status, CourseDescription, Platform, hub_published
             FROM courses
             WHERE CourseID = 'COURSE900'
         ")->fetch();
@@ -79,7 +79,7 @@ class ApiCoursesRequestTest extends TestCase
         $this->assertSame('Active', $course['Status'] ?? null);
         $this->assertSame('Integration-heavy test course', $course['CourseDescription'] ?? null);
         $this->assertSame('Moodle', $course['Platform'] ?? null);
-        $this->assertSame('Yes', $course['HUBInclude'] ?? null);
+        $this->assertSame(1, (int)$course['hub_published']);
     }
 
     public function testAdminCanPatchCourseFields(): void
@@ -105,7 +105,7 @@ class ApiCoursesRequestTest extends TestCase
         );
         $body = json_decode($response['body'], true);
         $course = $this->db->query("
-            SELECT CourseName, CourseDescription, Platform, HUBInclude
+            SELECT CourseName, CourseDescription, Platform, hub_published
             FROM courses WHERE CourseID = 'COURSE001'
         ")->fetch();
 
@@ -114,7 +114,36 @@ class ApiCoursesRequestTest extends TestCase
         $this->assertSame('Updated Course 1', $course['CourseName'] ?? null);
         $this->assertSame('Updated description', $course['CourseDescription'] ?? null);
         $this->assertSame('Teams', $course['Platform'] ?? null);
-        $this->assertSame('No', $course['HUBInclude'] ?? null);
+        $this->assertSame(0, (int)$course['hub_published']);
+    }
+
+    public function testCreateAcceptsLegacyHubIncludeKeyAsBackCompat(): void
+    {
+        // External clients may still send the pre-rename JSON key 'HUBInclude'
+        // (the column is now hub_published). The shim in createCourse should
+        // translate the legacy key transparently.
+        $response = $this->requestPage(
+            'api/courses.php',
+            [],
+            [],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST002',
+                'HTTP_X_CSRF_TOKEN' => 'hub-create-csrf',
+                'CONTENT_TYPE' => 'application/json',
+            ],
+            ['csrf_token' => 'hub-create-csrf'],
+            [],
+            'POST',
+            json_encode([
+                'CourseID' => 'BACKCOMPAT1',
+                'CourseName' => 'Back-compat test',
+                'HUBInclude' => 'Yes',
+            ])
+        );
+
+        $this->assertSame(200, $response['status']);
+        $val = $this->db->query("SELECT hub_published FROM courses WHERE CourseID = 'BACKCOMPAT1'")->fetchColumn();
+        $this->assertSame(1, (int)$val);
     }
 
     public function testDeleteCourseSoftDeletesBySettingInactiveStatus(): void

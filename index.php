@@ -20,7 +20,7 @@ $base = APP_BASE_PATH;
 // Active / inactive course counts
 $activeCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active'")->fetchColumn();
 $inactiveCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status != 'Active'")->fetchColumn();
-$hubCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active' AND HUBInclude = 'Yes'")->fetchColumn();
+$hubCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active' AND hub_published = 1")->fetchColumn();
 
 // Upcoming classes (StartDate >= today)
 $upcomingClassesTotal = $db->query("
@@ -115,7 +115,7 @@ $platformsList = $db->query("
 // Card counts for platform and feature sections (single query)
 $cardCounts = $db->query("
     SELECT
-        SUM(CASE WHEN HUBInclude = 'Yes' AND Status = 'Active' THEN 1 ELSE 0 END) as hub_courses,
+        SUM(CASE WHEN hub_published = 1 AND Status = 'Active' THEN 1 ELSE 0 END) as hub_courses,
         SUM(CASE WHEN Platform = 'PSA Learning System' AND Status = 'Active' THEN 1 ELSE 0 END) as psals_courses,
         SUM(CASE WHEN isMoodle = 1 AND Status = 'Active' THEN 1 ELSE 0 END) as moodle_courses
     FROM courses
@@ -640,7 +640,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     $topPartners = $db->query("
         SELECT p.id, p.name, p.description, COUNT(c.CourseID) as course_count
         FROM partners p
-        JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active' AND c.HUBInclude = 'Yes'
+        JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active' AND c.hub_published = 1
         WHERE p.status = 'active' AND p.name != 'Unknown' AND p.name != 'PSA Corporate Learning Branch'
         GROUP BY p.id
         ORDER BY course_count DESC

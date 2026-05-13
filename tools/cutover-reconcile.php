@@ -139,7 +139,7 @@ $checks = [
     ],
     [
         'label' => 'Learning Hub courses',
-        'sql'   => "SELECT COUNT(*) FROM courses WHERE HUBInclude = 'Yes'",
+        'sql'   => "SELECT COUNT(*) FROM courses WHERE hub_published = 1",
         'min'   => 100,
     ],
     [

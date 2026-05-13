@@ -21,7 +21,7 @@ class FeedPublishTest extends TestCase
 
     /**
      * Helper: insert a course that qualifies for the feed
-     * (Active, HUBInclude=Yes, has LearningHubPartner)
+     * (Active, hub_published=1, has LearningHubPartner)
      */
     private function insertFeedCourse(
         string $courseId = 'FEED001',
@@ -31,7 +31,7 @@ class FeedPublishTest extends TestCase
     ): void {
         $defaults = [
             'Status' => 'Active',
-            'HUBInclude' => 'Yes',
+            'hub_published' => 1,
             'HubIncludeSync' => 'Yes',
             'LearningHubPartner' => $partner,
             'CourseName' => $name,
@@ -45,12 +45,12 @@ class FeedPublishTest extends TestCase
         $data = array_merge($defaults, $overrides);
 
         $this->db->prepare("
-            INSERT INTO courses (CourseID, CourseName, Status, HUBInclude, HubIncludeSync,
+            INSERT INTO courses (CourseID, CourseName, Status, hub_published, HubIncludeSync,
                 LearningHubPartner, CourseDescription, Platform, ELMCourseID,
                 Keywords, CourseNameSlug, ItemCode)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ")->execute([
-            $courseId, $data['CourseName'], $data['Status'], $data['HUBInclude'],
+            $courseId, $data['CourseName'], $data['Status'], $data['hub_published'],
             $data['HubIncludeSync'], $data['LearningHubPartner'], $data['CourseDescription'],
             $data['Platform'], $data['ELMCourseID'], $data['Keywords'],
             $data['CourseNameSlug'],
@@ -69,7 +69,7 @@ class FeedPublishTest extends TestCase
             FROM courses c
             LEFT JOIN partners p ON c.LearningHubPartner = p.id
             WHERE c.Status = 'Active'
-              AND LOWER(c.HUBInclude) = 'yes'
+              AND c.hub_published = 1
               AND c.LearningHubPartner IS NOT NULL
         ")->fetchAll();
 
@@ -83,7 +83,7 @@ class FeedPublishTest extends TestCase
 
         $count = $this->db->query("
             SELECT COUNT(*) FROM courses
-            WHERE Status = 'Active' AND LOWER(HUBInclude) = 'yes' AND LearningHubPartner IS NOT NULL
+            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
         ")->fetchColumn();
 
         $this->assertEquals(0, $count);
@@ -91,11 +91,11 @@ class FeedPublishTest extends TestCase
 
     public function testHubIncludeNoExcluded(): void
     {
-        $this->insertFeedCourse('NOHUB1', 'No Hub', '1', ['HUBInclude' => 'No']);
+        $this->insertFeedCourse('NOHUB1', 'No Hub', '1', ['hub_published' => 0]);
 
         $count = $this->db->query("
             SELECT COUNT(*) FROM courses
-            WHERE Status = 'Active' AND LOWER(HUBInclude) = 'yes' AND LearningHubPartner IS NOT NULL
+            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
         ")->fetchColumn();
 
         $this->assertEquals(0, $count);
@@ -110,7 +110,7 @@ class FeedPublishTest extends TestCase
 
         $count = $this->db->query("
             SELECT COUNT(*) FROM courses
-            WHERE Status = 'Active' AND LOWER(HUBInclude) = 'yes' AND LearningHubPartner IS NOT NULL
+            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
         ")->fetchColumn();
 
         $this->assertEquals(0, $count);

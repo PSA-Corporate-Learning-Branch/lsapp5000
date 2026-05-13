@@ -60,7 +60,7 @@ class CourseEditRequestTest extends TestCase
         $course = $this->db->query("
             SELECT CourseName, CourseShort, ItemCode, Status, CourseDescription, CourseAbstract,
                    topic_id, audience_id, delivery_method_id, Keywords,
-                   Platform, MinEnroll, MaxEnroll, ClassDays, StartTime, EndTime, HUBInclude,
+                   Platform, MinEnroll, MaxEnroll, ClassDays, StartTime, EndTime, hub_published,
                    RegistrationLink, repository_url, legacy_content_folder, legacy_content_source,
                    HubExpirationDate, OpenAccessOptin, CourseNameSlug, CHEFSFormID,
                    LearningHubPartner, ELMCourseID, HubIncludePersist, HubPersistMessage,
@@ -93,7 +93,7 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('Mon Tue', $course['ClassDays']);
         $this->assertSame('09:00', $course['StartTime']);
         $this->assertSame('16:00', $course['EndTime']);
-        $this->assertSame('Yes', $course['HUBInclude']);
+        $this->assertSame(1, (int) $course['hub_published']);
         $this->assertSame('https://example.com/register', $course['RegistrationLink']);
         $this->assertSame('https://github.com/bcgov/lsapp5000', $course['repository_url']);
         $this->assertSame('BRIW/Module1', $course['legacy_content_folder']);

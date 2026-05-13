@@ -141,7 +141,7 @@ if ($courseId) {
         'ClassDays' => '',
         'StartTime' => '',
         'EndTime' => '',
-        'HUBInclude' => '',
+        'hub_published' => 0,
         'RegistrationLink' => '',
         'CourseNotes' => '',
         'EvaluationsLink' => '',
@@ -276,10 +276,10 @@ include 'includes/header.php';
 
                 <div class="form-check mb-3">
                     <?php if ($isElmCourse) : ?>
-                        <input type="hidden" name="hub_include" value="<?= htmlspecialchars($course['HUBInclude'] ?? '') ?>" form="course-form">
+                        <input type="hidden" name="hub_include" value="<?= (int)($course['hub_published'] ?? 0) === 1 ? '1' : '0' ?>" form="course-form">
                     <?php endif; ?>
-                    <input type="checkbox" class="form-check-input" id="hub_include" name="<?= $isElmCourse ? '' : 'hub_include' ?>" value="Yes" form="course-form"
-                           <?= ($course['HUBInclude'] ?? '') === 'Yes' ? 'checked' : '' ?><?= $elmLock ?>>
+                    <input type="checkbox" class="form-check-input" id="hub_include" name="<?= $isElmCourse ? '' : 'hub_include' ?>" value="1" form="course-form"
+                           <?= (int)($course['hub_published'] ?? 0) === 1 ? 'checked' : '' ?><?= $elmLock ?>>
                     <label for="hub_include" class="form-check-label small">Include in HUB</label>
                 </div>
                 <!-- URL Slug: auto-generated, not user-editable -->

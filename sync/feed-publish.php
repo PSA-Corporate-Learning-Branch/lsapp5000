@@ -55,7 +55,7 @@ $counts = [];
 // 1. Course Feed (JSON Feed 1.0)
 // ═══════════════════════════════════════════════════════════════════════
 
-// HUBInclude is the single gate for what gets published. See
+// hub_published is the single gate for what gets published. See
 // docs/guides/data-sync.md § "How feed publishing decides what to include"
 // for the full model — HubIncludeSync, HubIncludePersist*, and friends are
 // layered on top of this and handled later in the loop.
@@ -67,7 +67,7 @@ $courses = $db->query("
     LEFT JOIN audiences a ON a.id = c.audience_id
     LEFT JOIN topics t ON t.id = c.topic_id
     WHERE c.Status = 'Active'
-      AND LOWER(c.HUBInclude) = 'yes'
+      AND c.hub_published = 1
       AND c.LearningHubPartner IS NOT NULL
     ORDER BY c.CourseName
 ")->fetchAll();

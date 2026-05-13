@@ -1027,7 +1027,7 @@ try {
     // Special report for courses
     echo "\n=== Course Statistics ===\n";
     $activeCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active'")->fetchColumn();
-    $hubCount = $db->query("SELECT COUNT(*) FROM courses WHERE HUBInclude = 'Yes'")->fetchColumn();
+    $hubCount = $db->query("SELECT COUNT(*) FROM courses WHERE hub_published = 1")->fetchColumn();
     $totalCount = $db->query("SELECT COUNT(*) FROM courses")->fetchColumn();
     echo "Total courses: $totalCount\n";
     echo "Active courses: $activeCount\n";

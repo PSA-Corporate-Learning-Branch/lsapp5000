@@ -47,7 +47,7 @@ $sortableColumns = [
     'Audience' => 'Audience',
     'Status' => 'Status',
     'PartnerName' => 'PartnerName',
-    'HUBInclude' => 'HUBInclude',
+    'HUBInclude' => 'hub_published',
     'Requested' => 'Requested',
     'rank' => 'rank',
 ];
@@ -113,7 +113,7 @@ if ($search) {
         $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
                                c.Platform, c.LearningHubPartner, c.Status,
                                c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
-                               c.HUBInclude, p.name as PartnerName, bm25(courses_fts) as rank
+                               c.hub_published, p.name as PartnerName, bm25(courses_fts) as rank
                         FROM courses_fts fts
                         JOIN courses c ON c.CourseID = fts.CourseID
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
@@ -125,7 +125,7 @@ if ($search) {
                         SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
                                c.Platform, c.LearningHubPartner, c.Status,
                                c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
-                               c.HUBInclude, p.name as PartnerName, -100 as rank
+                               c.hub_published, p.name as PartnerName, -100 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -147,7 +147,7 @@ if ($search) {
         $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
                                c.Platform, c.LearningHubPartner, c.Status,
                                c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
-                               c.HUBInclude, p.name as PartnerName, 0 as rank
+                               c.hub_published, p.name as PartnerName, 0 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.LearningHubPartner = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -165,7 +165,7 @@ if ($search) {
     $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
                            c.Platform, c.LearningHubPartner, c.Status,
                            c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
-                           c.HUBInclude, p.name as PartnerName, 0 as rank
+                           c.hub_published, p.name as PartnerName, 0 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.LearningHubPartner = p.id
                     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -240,7 +240,7 @@ if (!empty($platforms)) {
 
 // Add HubInclude filter
 if ($hubInclude === 'yes') {
-    $query .= " AND HUBInclude = 'Yes'";
+    $query .= " AND hub_published = 1";
 }
 
 // Add sort order

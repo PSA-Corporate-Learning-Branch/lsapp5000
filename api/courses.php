@@ -70,6 +70,28 @@ function coerceCoursesIsMoodle($val): int
     return 0;
 }
 
+/**
+ * Coerce a hub_published value (filter param or JSON body) to 0/1. Accepts
+ * the legacy strings ('Yes'/'No') and integers/booleans so older clients
+ * keep working after the TEXT → INTEGER rename of HUBInclude → hub_published.
+ */
+function coerceCoursesHubPublished($val): int
+{
+    if (is_bool($val)) {
+        return $val ? 1 : 0;
+    }
+    if (is_int($val)) {
+        return $val === 1 ? 1 : 0;
+    }
+    if (is_string($val)) {
+        $lower = strtolower(trim($val));
+        if (in_array($lower, ['1', 'yes', 'true'], true)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // ── Handlers ────────────────────────────────────────────────────────────────
 
 function listCourses(): void
@@ -125,11 +147,12 @@ function listCourses(): void
         $conditions[] = "$column IN (" . implode(', ', $placeholders) . ")";
     }
 
-    // Boolean filter: hub_include
+    // Boolean filter: hub_include (kept as the public query-param name for
+    // backwards compat; column is now hub_published INTEGER 0/1).
     $hubInclude = $_GET['hub_include'] ?? null;
     if ($hubInclude !== null && $hubInclude !== '') {
-        $conditions[] = "c.HUBInclude = :hub_include";
-        $params[':hub_include'] = $hubInclude;
+        $conditions[] = "c.hub_published = :hub_published";
+        $params[':hub_published'] = coerceCoursesHubPublished($hubInclude);
     }
 
     $whereSql = 'WHERE ' . implode(' AND ', $conditions);
@@ -150,7 +173,7 @@ function listCourses(): void
     // Data
     $sql = "
         SELECT DISTINCT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.ItemCode,
-               c.Platform, c.HUBInclude, c.Modified, c.ELMCourseID,
+               c.Platform, c.hub_published, c.Modified, c.ELMCourseID,
                t.name AS topic_name, a.name AS audience_name,
                dm.name AS delivery_method_name, p.name AS partner_name
         FROM courses c
@@ -223,6 +246,12 @@ function createCourse(): void
     global $db, $apiAuthUser;
 
     $body = apiJsonBody();
+    // Back-compat: accept legacy 'HUBInclude' JSON key from older clients;
+    // canonical key is now 'hub_published'.
+    if (array_key_exists('HUBInclude', $body) && !array_key_exists('hub_published', $body)) {
+        $body['hub_published'] = $body['HUBInclude'];
+        unset($body['HUBInclude']);
+    }
     $courseId = trim($body['CourseID'] ?? '');
     $courseName = sanitizeText($body['CourseName'] ?? '');
 
@@ -246,7 +275,7 @@ function createCourse(): void
         'EvaluationsLink', 'LearningHubPartner', 'Alchemer',
         'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
         'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'isMoodle', 'ELMCourseID',
-        'Platform', 'HUBInclude', 'RegistrationLink', 'CourseNameSlug',
+        'Platform', 'hub_published', 'RegistrationLink', 'CourseNameSlug',
         'HubExpirationDate', 'OpenAccessOptin',
     ];
 
@@ -269,6 +298,9 @@ function createCourse(): void
             }
             if ($field === 'isMoodle') {
                 $val = coerceCoursesIsMoodle($val);
+            }
+            if ($field === 'hub_published') {
+                $val = coerceCoursesHubPublished($val);
             }
             $values[":$field"] = $val;
         }
@@ -314,6 +346,12 @@ function updateCourse(?string $id): void
     }
 
     $body = apiJsonBody();
+    // Back-compat: accept legacy 'HUBInclude' JSON key from older clients;
+    // canonical key is now 'hub_published'.
+    if (array_key_exists('HUBInclude', $body) && !array_key_exists('hub_published', $body)) {
+        $body['hub_published'] = $body['HUBInclude'];
+        unset($body['HUBInclude']);
+    }
     $allowedFields = [
         'Status', 'CourseName', 'CourseShort', 'ItemCode', 'ClassTimes', 'ClassDays',
         'ELM', 'PreWork', 'PostWork', 'MinMax', 'CourseNotes', 'Requested',
@@ -323,7 +361,7 @@ function updateCourse(?string $id): void
         'EvaluationsLink', 'LearningHubPartner', 'Alchemer',
         'topic_id', 'audience_id', 'delivery_method_id', 'Levels', 'Reporting',
         'PathLAN', 'PathStaging', 'PathLive', 'PathNIK', 'isMoodle',
-        'ELMCourseID', 'Platform', 'HUBInclude', 'RegistrationLink',
+        'ELMCourseID', 'Platform', 'hub_published', 'RegistrationLink',
         'CourseNameSlug', 'HubExpirationDate', 'OpenAccessOptin', 'HubIncludeSync',
         'HubIncludePersist', 'HubPersistMessage', 'HubIncludePersistState',
     ];
@@ -345,6 +383,9 @@ function updateCourse(?string $id): void
         }
         if ($field === 'isMoodle') {
             $val = coerceCoursesIsMoodle($val);
+        }
+        if ($field === 'hub_published') {
+            $val = coerceCoursesHubPublished($val);
         }
         $values[":$field"] = $val;
     }
