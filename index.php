@@ -884,7 +884,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <!-- Top Facilitators -->
     <?php
     $topFacilitators = $db->query("
-        SELECT p.IDIR, COUNT(*) AS class_count
+        SELECT p.IDIR, COUNT(DISTINCT cp.ClassID) AS class_count
         FROM classes_people cp
         JOIN people p ON p.id = cp.person_id
         JOIN classes c ON c.ClassID = cp.ClassID
@@ -897,15 +897,14 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         LIMIT 3
     ")->fetchAll(PDO::FETCH_ASSOC);
 
-    $top5 = [];
+    $topFacil = [];
     foreach ($topFacilitators as $row) {
-        $top5[$row['IDIR']] = (int)$row['class_count'];
+        $topFacil[$row['IDIR']] = (int)$row['class_count'];
     }
 
-    // Load people data for top 5
     $topFacilPeople = [];
-    if (!empty($top5)) {
-        $idirList = array_keys($top5);
+    if (!empty($topFacil)) {
+        $idirList = array_keys($topFacil);
         $ph = implode(',', array_fill(0, count($idirList), '?'));
         $pfStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR IN ($ph)");
         $pfStmt->execute($idirList);
@@ -1011,14 +1010,14 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <div class="row g-3 mb-5">
         <!-- Facilitators column -->
         <div class="col-lg-6">
-            <?php if (!empty($top5)) : ?>
+            <?php if (!empty($topFacil)) : ?>
             <div class="card mb-3">
                 <div class="card-header">
                     <h2 class="h6 mb-0">Top Facilitators <span class="text-body-secondary small fw-normal">(12 months)</span><?= docInfoIcon('docs/guides/analytics-and-reports.md', 'About analytics and reports') ?></h2>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
-                    <?php $rank = 0; foreach ($top5 as $fIdir => $fCount) :
+                    <?php $rank = 0; foreach ($topFacil as $fIdir => $fCount) :
                         $rank++;
                         $fp = $topFacilPeople[$fIdir] ?? null;
                         if (!$fp) {

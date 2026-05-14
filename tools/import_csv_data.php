@@ -1138,6 +1138,17 @@ try {
     $ftsCount = $db->query("SELECT COUNT(*) FROM courses_fts")->fetchColumn();
     echo "✓ FTS index rebuilt ($ftsCount courses indexed)\n";
 
+    // Recover classes_people facilitator rows from the pre-migration backup.
+    // The legacy classes.Facilitating column was dropped in the move to the
+    // classes_people junction; CSV import doesn't carry that history forward,
+    // so we replay it from the snapshot DB if one is present. No-op otherwise.
+    // Release this script's PDO first — the subprocess needs an exclusive
+    // write lock and SQLite's default (rollback-journal) mode won't grant one
+    // while a sibling connection is still open against the same file.
+    echo "\nRecovering classes_people facilitator history...\n";
+    $db = null;
+    passthru('php ' . escapeshellarg(__DIR__ . '/recover_classes_facilitators.php') . ' --if-source-exists');
+
     echo "\n✓ Import completed successfully!\n";
 } catch (Exception $e) {
     echo "Error: " . $e->getMessage() . "\n";
