@@ -174,7 +174,7 @@ $base = APP_BASE_PATH;
                                 <?php endif; ?>
                             </a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/teams.php">CLB Teams</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/partners/">Coporate Partners</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/partners/">Corporate Partners</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners-development/">Development Partners</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/timeoff/">Leave Calendar</a></li>
