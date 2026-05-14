@@ -494,6 +494,21 @@ try {
     // Import CSV files
     echo "=== Importing CSV files ===\n\n";
 
+    // Build taxonomy lookup maps (lowercased name => id) so courses.csv rows
+    // with Topics/Audience/Method text values can be resolved to topic_id,
+    // audience_id, and delivery_method_id FKs at insert time. The text
+    // columns were dropped in normalization, so a post-import UPDATE is no
+    // longer possible.
+    $taxonomyLookups = [];
+    foreach (['topics', 'audiences', 'delivery_methods'] as $taxTable) {
+        $taxonomyLookups[$taxTable] = [];
+        $rows = $db->query("SELECT id, name FROM $taxTable")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $r) {
+            $taxonomyLookups[$taxTable][strtolower(trim((string)$r['name']))] = (int)$r['id'];
+        }
+    }
+    $unresolvedTaxonomy = ['Topics' => [], 'Audience' => [], 'Method' => []];
+
     foreach ($csvFiles as $csvFile => $tableName) {
         $filePath = $dataDir . $csvFile;
         echo "Importing $csvFile into $tableName table...\n";
@@ -510,6 +525,37 @@ try {
         if ($csvData === []) {
             echo "Warning: No data found in $csvFile, skipping...\n\n";
             continue;
+        }
+
+        // courses: CSV ships Topics/Audience/Method text but the table only
+        // has FK columns (topic_id/audience_id/delivery_method_id). Resolve
+        // each row's text values via the prebuilt lookup maps before the
+        // generic loop runs. Unresolved names are tracked for a summary.
+        if ($tableName === 'courses') {
+            $taxMap = [
+                'Topics' => ['lookup' => 'topics', 'fk' => 'topic_id'],
+                'Audience' => ['lookup' => 'audiences', 'fk' => 'audience_id'],
+                'Method' => ['lookup' => 'delivery_methods', 'fk' => 'delivery_method_id'],
+            ];
+            foreach ($csvData as &$row) {
+                foreach ($taxMap as $csvCol => $info) {
+                    if (!array_key_exists($csvCol, $row)) {
+                        continue;
+                    }
+                    $text = trim((string)$row[$csvCol]);
+                    unset($row[$csvCol]);
+                    if ($text === '') {
+                        continue;
+                    }
+                    $key = strtolower($text);
+                    if (isset($taxonomyLookups[$info['lookup']][$key])) {
+                        $row[$info['fk']] = $taxonomyLookups[$info['lookup']][$key];
+                    } else {
+                        $unresolvedTaxonomy[$csvCol][$text] = ($unresolvedTaxonomy[$csvCol][$text] ?? 0) + 1;
+                    }
+                }
+            }
+            unset($row);
         }
 
         // courses_people (Phase 4): the CSV ships an IDIR column but the
@@ -543,11 +589,21 @@ try {
             }
         }
 
-        // Get table columns from database
+        // Get table columns from database (type + NOT NULL + has-DEFAULT).
+        // We need notnull/dflt_value because legacy CSVs ship empty strings
+        // for boolean-ish columns (Featured, isMoodle, Active, …) declared
+        // as `INTEGER NOT NULL DEFAULT 0`. Inserting an explicit NULL would
+        // violate the constraint — when the CSV value is empty we instead
+        // omit the column from the row's INSERT so the table DEFAULT applies.
         $result = $db->query("PRAGMA table_info($tableName)");
         $tableColumns = [];
+        $columnMeta = [];
         while ($row = $result->fetch()) {
             $tableColumns[$row['name']] = $row['type'];
+            $columnMeta[$row['name']] = [
+                'notnull' => (int)$row['notnull'],
+                'has_default' => $row['dflt_value'] !== null,
+            ];
         }
 
         // Clear existing data in table
@@ -585,34 +641,57 @@ try {
                     }
 
                     if ($dbColumn) {
-                        $columns[] = $dbColumn;
-                        $placeholder = ":$dbColumn";
-                        $values[] = $placeholder;
-
-                        // Handle data types
                         $dbType = $tableColumns[$dbColumn];
+                        $meta = $columnMeta[$dbColumn] ?? ['notnull' => 0, 'has_default' => false];
+                        $useDefault = false;
+                        $paramValue = null;
 
                         if ($value === '' || $value === null) {
-                            $params[$placeholder] = null;
+                            // Explicit NULL would violate NOT NULL — fall back
+                            // to the table DEFAULT by omitting the column.
+                            if ($meta['notnull'] === 1 && $meta['has_default']) {
+                                $useDefault = true;
+                            }
                         } elseif (stripos($dbType, 'INTEGER') !== false) {
-                            // Special handling for specific columns
                             if ($dbColumn === 'LearningHubPartner') {
-                                $params[$placeholder] = is_numeric($value) ? intval($value) : null;
+                                $paramValue = is_numeric($value) ? intval($value) : null;
                             } elseif (in_array($dbColumn, ['CourseID', 'ClassID'])) {
                                 // CourseID and ClassID can contain non-numeric characters (timestamps with hyphens)
-                                $params[$placeholder] = $value;
+                                $paramValue = $value;
+                            } elseif (is_numeric($value)) {
+                                $paramValue = intval($value);
                             } else {
-                                $params[$placeholder] = is_numeric($value) ? intval($value) : null;
+                                // Legacy CSVs ship boolean-shaped INTEGER
+                                // columns (Featured, isMoodle, Active, …) as
+                                // Yes/No/TRUE/FALSE/on. Coerce when target
+                                // is `INTEGER NOT NULL DEFAULT n`; anything
+                                // unrecognized falls back to the DEFAULT.
+                                $boolMap = ['yes' => 1, 'no' => 0, 'true' => 1, 'false' => 0, 'on' => 1, 'off' => 0, 'y' => 1, 'n' => 0];
+                                $lc = strtolower(trim((string)$value));
+                                if (isset($boolMap[$lc])) {
+                                    $paramValue = $boolMap[$lc];
+                                } elseif ($meta['notnull'] === 1 && $meta['has_default']) {
+                                    $useDefault = true;
+                                } else {
+                                    $paramValue = null;
+                                }
                             }
                         } elseif (stripos($dbType, 'REAL') !== false) {
-                            $params[$placeholder] = is_numeric($value) ? floatval($value) : null;
+                            $paramValue = is_numeric($value) ? floatval($value) : null;
                         } else {
                             // Special handling for datetime columns
                             if (in_array($dbColumn, ['Requested', 'Modified', 'DateRequested', 'CompletedDate', 'Date', 'EffectiveDate', 'hub_expires_at', 'StartDate', 'EndDate', 'ShipDate', 'WebinarDate', 'VenueNotified', 'AttendanceReturned', 'EvaluationsReturned'])) {
-                                $params[$placeholder] = normalizeDatetime($value);
+                                $paramValue = normalizeDatetime($value);
                             } else {
-                                $params[$placeholder] = $value;
+                                $paramValue = $value;
                             }
+                        }
+
+                        if (!$useDefault) {
+                            $columns[] = $dbColumn;
+                            $placeholder = ":$dbColumn";
+                            $values[] = $placeholder;
+                            $params[$placeholder] = $paramValue;
                         }
                     }
                 }
@@ -651,11 +730,20 @@ try {
         echo "\n\n";
     }
 
-    // Backfill taxonomy FK columns from text values (CSV stores text, not IDs)
-    $db->exec("UPDATE courses SET topic_id = (SELECT id FROM topics WHERE name = courses.Topics) WHERE Topics IS NOT NULL AND Topics != '' AND (topic_id IS NULL OR topic_id = '')");
-    $db->exec("UPDATE courses SET audience_id = (SELECT id FROM audiences WHERE name = courses.Audience) WHERE Audience IS NOT NULL AND Audience != '' AND (audience_id IS NULL OR audience_id = '')");
-    $db->exec("UPDATE courses SET delivery_method_id = (SELECT id FROM delivery_methods WHERE name = courses.Method) WHERE Method IS NOT NULL AND Method != '' AND (delivery_method_id IS NULL OR delivery_method_id = '')");
-    echo "✓ Backfilled taxonomy FK columns (topic_id, audience_id, delivery_method_id)\n";
+    // Taxonomy FKs (topic_id, audience_id, delivery_method_id) were resolved
+    // at row-insert time from the CSV's Topics/Audience/Method text columns.
+    // Report any text values that didn't match a seeded lookup row.
+    $totalUnresolved = array_sum(array_map('count', $unresolvedTaxonomy));
+    if ($totalUnresolved > 0) {
+        echo "  Unresolved taxonomy values (will be NULL FKs):\n";
+        foreach ($unresolvedTaxonomy as $csvCol => $values) {
+            foreach ($values as $val => $n) {
+                echo "    {$csvCol}: \"{$val}\" ({$n} row" . ($n === 1 ? '' : 's') . ")\n";
+            }
+        }
+    } else {
+        echo "✓ Resolved all Topics/Audience/Method text to taxonomy FKs\n";
+    }
 
     // Backfill role_level from legacy Super column (CSV has Super but not role_level)
     // Legacy supers become admin (1); only ahaggett gets superadmin (2)
