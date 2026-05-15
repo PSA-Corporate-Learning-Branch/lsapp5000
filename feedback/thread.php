@@ -597,7 +597,7 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="action" value="comment">
                         <div class="mb-3">
                             <label class="form-label" for="feedbackCommentBody">Add Comment</label>
-                            <textarea class="form-control" id="feedbackCommentBody" name="body" rows="4" required
+                            <textarea class="form-control" id="feedbackCommentBody" name="body" rows="4"
                                       data-easymde data-easymde-min-height="120px"></textarea>
                         </div>
                         <button type="submit" class="btn btn-primary">Post Comment</button>

@@ -970,6 +970,20 @@ CREATE TABLE IF NOT EXISTS page_feedback_comments (
 CREATE INDEX IF NOT EXISTS idx_page_feedback_comments_thread
     ON page_feedback_comments(thread_id);
 
+CREATE TABLE IF NOT EXISTS page_feedback_comment_mentions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    comment_id INTEGER NOT NULL,
+    mentioned_idir TEXT NOT NULL,
+    notified_at TEXT,
+    skip_reason TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (comment_id, mentioned_idir),
+    FOREIGN KEY (comment_id) REFERENCES page_feedback_comments(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_page_feedback_comment_mentions_idir
+    ON page_feedback_comment_mentions(mentioned_idir);
+
 CREATE TABLE IF NOT EXISTS page_feedback_sync_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     direction TEXT NOT NULL CHECK(direction IN ('push', 'pull', 'repair')),
@@ -1341,7 +1355,14 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Your feedback was closed: {{feedback_title}}',
  '<h2>Your feedback was closed</h2><p>Hi {{submitter_name}},</p><p>Your feedback on <strong>{{page_title}}</strong> has been closed by {{closed_by}}.</p><blockquote>{{feedback_title}}</blockquote><p><a href="{{view_url}}">View the feedback thread</a></p>',
  'Your feedback was closed\n\nHi {{submitter_name}},\n\nYour feedback on "{{page_title}}" has been closed by {{closed_by}}.\n\n"{{feedback_title}}"\n\nView: {{view_url}}',
- 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('page-feedback-mention', 'page_feedback.mentioned', 'Page Feedback — Mention Notification',
+ 'Notifies a person when they are @mentioned in a page feedback comment.',
+ '{{commenter_name}} mentioned you in feedback: {{feedback_title}}',
+ '<h2>You were mentioned in feedback</h2><p>Hi {{mentioned_name}},</p><p><strong>{{commenter_name}}</strong> mentioned you in a feedback thread on <em>{{feedback_title}}</em>.</p><p>Their comment:</p><blockquote>{{comment_preview}}</blockquote><p><a href="{{view_url}}">View the feedback thread</a></p>',
+ 'You were mentioned in feedback\n\nHi {{mentioned_name}},\n\n{{commenter_name}} mentioned you in a feedback thread on "{{feedback_title}}".\n\nTheir comment:\n\n"{{comment_preview}}"\n\nView: {{view_url}}',
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
@@ -1350,7 +1371,8 @@ UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-closed',
     'course-updated-team-notify',
     'course-requested-team-notify',
-    'page-feedback-closed-submitter'
+    'page-feedback-closed-submitter',
+    'page-feedback-mention'
 );
 
 -- =====================================================
@@ -2367,6 +2389,39 @@ CREATE TRIGGER audit_page_feedback_comments_del AFTER DELETE ON page_feedback_co
         json_object(
             'id', OLD.id, 'thread_id', OLD.thread_id, 'body', OLD.body, 'created_by', OLD.created_by,
             'source', OLD.source
+        ));
+END;
+
+-- page_feedback_comment_mentions
+CREATE TRIGGER audit_page_feedback_comment_mentions_ins AFTER INSERT ON page_feedback_comment_mentions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('page_feedback_comment_mentions.inserted', 'page_feedback_comment_mentions', CAST(NEW.id AS TEXT), 'insert',
+        audit_actor(), audit_ip(),
+        json_object(
+            'id', NEW.id, 'comment_id', NEW.comment_id, 'mentioned_idir', NEW.mentioned_idir,
+            'notified_at', NEW.notified_at, 'skip_reason', NEW.skip_reason
+        ));
+END;
+CREATE TRIGGER audit_page_feedback_comment_mentions_upd AFTER UPDATE ON page_feedback_comment_mentions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('page_feedback_comment_mentions.updated', 'page_feedback_comment_mentions', CAST(NEW.id AS TEXT), 'update',
+        audit_actor(), audit_ip(),
+        audit_diff(
+            json_object(
+                'comment_id', OLD.comment_id, 'mentioned_idir', OLD.mentioned_idir,
+                'notified_at', OLD.notified_at, 'skip_reason', OLD.skip_reason
+            ),
+            json_object(
+                'comment_id', NEW.comment_id, 'mentioned_idir', NEW.mentioned_idir,
+                'notified_at', NEW.notified_at, 'skip_reason', NEW.skip_reason
+            )));
+END;
+CREATE TRIGGER audit_page_feedback_comment_mentions_del AFTER DELETE ON page_feedback_comment_mentions BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('page_feedback_comment_mentions.deleted', 'page_feedback_comment_mentions', CAST(OLD.id AS TEXT), 'delete',
+        audit_actor(), audit_ip(),
+        json_object(
+            'id', OLD.id, 'comment_id', OLD.comment_id, 'mentioned_idir', OLD.mentioned_idir
         ));
 END;
 

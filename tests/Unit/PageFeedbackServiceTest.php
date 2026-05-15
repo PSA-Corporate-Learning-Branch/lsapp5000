@@ -529,4 +529,191 @@ class PageFeedbackServiceTest extends TestCase
 
         $this->assertSame(0, $count);
     }
+
+    private function createMentionsThread(): int
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'page_title' => 'Dashboard',
+            'note_title' => 'Pin title',
+            'note_body' => 'Pin body',
+        ], 'TEST001');
+        return (int)$thread['id'];
+    }
+
+    public function testCommentWithMentionCreatesMentionRowAndQueuesEmail(): void
+    {
+        $threadId = $this->createMentionsThread();
+
+        addPageFeedbackComment($this->db, $threadId, 'Heads up @TEST003 — please review.', 'TEST002');
+
+        $rows = $this->db->query(
+            "SELECT mentioned_idir, notified_at, skip_reason FROM page_feedback_comment_mentions"
+        )->fetchAll();
+
+        $this->assertCount(1, $rows);
+        $this->assertSame('TEST003', $rows[0]['mentioned_idir']);
+        $this->assertNotEmpty($rows[0]['notified_at']);
+        $this->assertNull($rows[0]['skip_reason']);
+
+        $queued = $this->db->query(
+            "SELECT recipient_email, subject FROM email_queue
+             WHERE context_json LIKE '%page_feedback.mentioned%'"
+        )->fetchAll();
+        $this->assertCount(1, $queued);
+        $this->assertSame('test3@example.com', $queued[0]['recipient_email']);
+    }
+
+    public function testSelfMentionIsSkippedWithReason(): void
+    {
+        $threadId = $this->createMentionsThread();
+
+        addPageFeedbackComment($this->db, $threadId, 'Reminder to @TEST002 (me)', 'TEST002');
+
+        $row = $this->db->query(
+            "SELECT mentioned_idir, notified_at, skip_reason FROM page_feedback_comment_mentions"
+        )->fetch();
+
+        $this->assertSame('TEST002', $row['mentioned_idir']);
+        $this->assertNull($row['notified_at']);
+        $this->assertSame('self_mention', $row['skip_reason']);
+
+        $count = (int)$this->db->query(
+            "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%page_feedback.mentioned%'"
+        )->fetchColumn();
+        $this->assertSame(0, $count);
+    }
+
+    public function testUnresolvedMentionsAreNotPersisted(): void
+    {
+        $threadId = $this->createMentionsThread();
+
+        addPageFeedbackComment($this->db, $threadId, 'cc @nobody and @ghost', 'TEST002');
+
+        $count = (int)$this->db->query(
+            "SELECT COUNT(*) FROM page_feedback_comment_mentions"
+        )->fetchColumn();
+        $this->assertSame(0, $count);
+
+        $emails = (int)$this->db->query(
+            "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%page_feedback.mentioned%'"
+        )->fetchColumn();
+        $this->assertSame(0, $emails);
+    }
+
+    public function testMentionsWithoutEmailAreSkipped(): void
+    {
+        $this->db->exec("UPDATE people SET Email = '' WHERE IDIR = 'TEST003'");
+        $threadId = $this->createMentionsThread();
+
+        addPageFeedbackComment($this->db, $threadId, 'Ping @TEST003', 'TEST002');
+
+        $rows = $this->db->query(
+            "SELECT mentioned_idir, notified_at, skip_reason FROM page_feedback_comment_mentions"
+        )->fetchAll();
+
+        $this->assertCount(1, $rows);
+        $this->assertSame('TEST003', $rows[0]['mentioned_idir']);
+        $this->assertNull($rows[0]['notified_at']);
+        $this->assertSame('no_email', $rows[0]['skip_reason']);
+
+        $emails = (int)$this->db->query(
+            "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%page_feedback.mentioned%'"
+        )->fetchColumn();
+        $this->assertSame(0, $emails);
+    }
+
+    public function testDuplicateMentionsAreDeduplicated(): void
+    {
+        $threadId = $this->createMentionsThread();
+
+        addPageFeedbackComment(
+            $this->db,
+            $threadId,
+            '@TEST003 first ping. And again @TEST003. And once more @test003.',
+            'TEST002'
+        );
+
+        $count = (int)$this->db->query(
+            "SELECT COUNT(*) FROM page_feedback_comment_mentions"
+        )->fetchColumn();
+        $this->assertSame(1, $count);
+
+        $emails = (int)$this->db->query(
+            "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%page_feedback.mentioned%'"
+        )->fetchColumn();
+        $this->assertSame(1, $emails);
+    }
+
+    public function testCapAtTenMentionsRecordsOverflowAsSkipped(): void
+    {
+        // Seed 12 mentionable people; first 10 should be notified, last 2 overflow.
+        for ($i = 1; $i <= 12; $i++) {
+            $idir = sprintf('M%03d', $i);
+            $this->db->prepare(
+                "INSERT INTO people (IDIR, Role, Name, Email, Status, Super, role_level, Title)
+                 VALUES (?, ?, ?, ?, 'Active', '0', 0, 'Tester')"
+            )->execute([$idir, 'Instructor', "User $i", "u$i@example.com"]);
+        }
+
+        $threadId = $this->createMentionsThread();
+        $body = '';
+        for ($i = 1; $i <= 12; $i++) {
+            $body .= sprintf('@M%03d ', $i);
+        }
+        addPageFeedbackComment($this->db, $threadId, $body, 'TEST002');
+
+        $notified = (int)$this->db->query(
+            "SELECT COUNT(*) FROM page_feedback_comment_mentions WHERE notified_at IS NOT NULL"
+        )->fetchColumn();
+        $skipped = (int)$this->db->query(
+            "SELECT COUNT(*) FROM page_feedback_comment_mentions
+             WHERE notified_at IS NULL AND skip_reason = 'cap_exceeded'"
+        )->fetchColumn();
+
+        $this->assertSame(10, $notified);
+        $this->assertSame(2, $skipped);
+
+        $emails = (int)$this->db->query(
+            "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%page_feedback.mentioned%'"
+        )->fetchColumn();
+        $this->assertSame(10, $emails);
+    }
+
+    public function testMentionEmailContextIncludesViewUrlAndPreview(): void
+    {
+        $threadId = $this->createMentionsThread();
+        addPageFeedbackComment(
+            $this->db,
+            $threadId,
+            "Heads up @TEST003 — there's a layout bug here that needs a second look.",
+            'TEST002'
+        );
+
+        $row = $this->db->query(
+            "SELECT subject, body_text, context_json FROM email_queue
+             WHERE context_json LIKE '%page_feedback.mentioned%'"
+        )->fetch();
+        $this->assertIsArray($row);
+
+        $ctx = json_decode((string)$row['context_json'], true);
+        $this->assertIsArray($ctx);
+        $this->assertSame('TEST002', $ctx['commenter_idir']);
+        $this->assertSame($threadId, (int)$ctx['thread_id']);
+        $this->assertStringContainsString('/feedback/thread.php?id=' . $threadId, (string)$ctx['view_url']);
+        $this->assertStringContainsString('layout bug', (string)$ctx['comment_preview']);
+    }
+
+    public function testMentionTemplateIsSeededWithDigestOptIn(): void
+    {
+        $row = $this->db->query(
+            "SELECT recipient_type, allow_daily_digest FROM email_templates
+             WHERE slug = 'page-feedback-mention'"
+        )->fetch();
+
+        $this->assertIsArray($row);
+        $this->assertSame('dynamic', $row['recipient_type']);
+        $this->assertSame(1, (int)$row['allow_daily_digest']);
+    }
 }

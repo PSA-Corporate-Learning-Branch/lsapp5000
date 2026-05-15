@@ -527,7 +527,218 @@ function addPageFeedbackComment(PDO $db, int $threadId, string $body, string $us
     $commentId = (int)$db->lastInsertId();
     $commentStmt = $db->prepare("SELECT * FROM page_feedback_comments WHERE id = :id LIMIT 1");
     $commentStmt->execute([':id' => $commentId]);
-    return $commentStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    $comment = $commentStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    try {
+        notifyPageFeedbackMentions($db, $thread, $comment);
+    } catch (\Throwable $e) {
+        if (function_exists('app_log')) {
+            app_log('warning', 'Page feedback mention notify failed', [
+                'comment_id' => $commentId, 'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    return $comment;
+}
+
+const PAGE_FEEDBACK_MENTION_CAP = 10;
+
+/**
+ * Extract @IDIR mentions from a comment body.
+ *
+ * Returns lowercased, de-duplicated tokens in order of first appearance.
+ * Strips fenced code blocks, indented code blocks, and inline code spans
+ * before scanning — best-effort, not Parsedown-accurate. Backslash-escaped
+ * `\@idir` is ignored.
+ */
+function extractPageFeedbackMentions(string $body): array
+{
+    if ($body === '') {
+        return [];
+    }
+
+    // Strip fenced code blocks (``` ... ``` or ~~~ ... ~~~).
+    $stripped = preg_replace('/^(```|~~~)[\s\S]*?\1/m', '', $body) ?? $body;
+
+    // Strip indented (4-space or tab) code blocks line by line.
+    $lines = preg_split('/\R/', $stripped) ?: [];
+    $kept = [];
+    foreach ($lines as $line) {
+        if (preg_match('/^(    |\t)/', $line)) {
+            continue;
+        }
+        $kept[] = $line;
+    }
+    $stripped = implode("\n", $kept);
+
+    // Strip inline code spans.
+    $stripped = preg_replace('/`[^`\n]*`/', '', $stripped) ?? $stripped;
+
+    // Mention token: leading letter, then letter/digit/dot/dash/underscore.
+    // Left lookbehind blocks alphanumeric/dot/underscore/backslash so emails,
+    // path joins, and \@escapes don't match.
+    if (!preg_match_all(
+        '/(?<![A-Za-z0-9._\\\\])@([A-Za-z][A-Za-z0-9.\-_]{1,63})\b/',
+        $stripped,
+        $matches
+    )) {
+        return [];
+    }
+
+    $seen = [];
+    foreach ($matches[1] as $tok) {
+        $lower = strtolower($tok);
+        $seen[$lower] = true;
+    }
+    return array_keys($seen);
+}
+
+/**
+ * Persist and email mentions extracted from a freshly inserted comment.
+ *
+ * - Resolves tokens against `people` (case-insensitive IDIR).
+ * - Unknown IDIRs are dropped silently.
+ * - Self-mention → row with skip_reason='self_mention', no email.
+ * - Mentioned-but-no-email → row with skip_reason='no_email', no email.
+ * - First PAGE_FEEDBACK_MENTION_CAP get notified; overflow rows recorded
+ *   with skip_reason='cap_exceeded'.
+ * - UNIQUE(comment_id, mentioned_idir) prevents double-inserts on retry.
+ */
+function notifyPageFeedbackMentions(PDO $db, array $thread, array $comment): void
+{
+    $commentId = (int)($comment['id'] ?? 0);
+    $body = (string)($comment['body'] ?? '');
+    $commenterIdir = (string)($comment['created_by'] ?? '');
+    if ($commentId <= 0 || $body === '') {
+        return;
+    }
+
+    $tokens = extractPageFeedbackMentions($body);
+    if (empty($tokens)) {
+        return;
+    }
+
+    // Tokens are already lowercased; lowercase IDIR for a case-insensitive
+    // match because `IN (...) COLLATE NOCASE` is ignored with bound params.
+    $placeholders = implode(',', array_fill(0, count($tokens), '?'));
+    $stmt = $db->prepare(
+        "SELECT IDIR, Name, Email FROM people WHERE lower(IDIR) IN ($placeholders)"
+    );
+    $stmt->execute($tokens);
+    $byLower = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $byLower[strtolower((string)$row['IDIR'])] = $row;
+    }
+
+    $insert = $db->prepare(
+        "INSERT OR IGNORE INTO page_feedback_comment_mentions
+            (comment_id, mentioned_idir, notified_at, skip_reason)
+         VALUES (:comment_id, :idir, :notified_at, :skip_reason)"
+    );
+
+    $notifyContextBase = pageFeedbackMentionContextBase($db, $thread, $comment);
+    $commenterLower = strtolower($commenterIdir);
+
+    $notifyCount = 0;
+    foreach ($tokens as $token) {
+        $person = $byLower[$token] ?? null;
+        if ($person === null) {
+            continue;
+        }
+        $resolvedIdir = (string)$person['IDIR'];
+        $email = trim((string)($person['Email'] ?? ''));
+        $name = (string)($person['Name'] ?? $resolvedIdir);
+
+        if (strtolower($resolvedIdir) === $commenterLower) {
+            $insert->execute([
+                ':comment_id' => $commentId,
+                ':idir' => $resolvedIdir,
+                ':notified_at' => null,
+                ':skip_reason' => 'self_mention',
+            ]);
+            continue;
+        }
+
+        if ($email === '') {
+            $insert->execute([
+                ':comment_id' => $commentId,
+                ':idir' => $resolvedIdir,
+                ':notified_at' => null,
+                ':skip_reason' => 'no_email',
+            ]);
+            continue;
+        }
+
+        if ($notifyCount >= PAGE_FEEDBACK_MENTION_CAP) {
+            $insert->execute([
+                ':comment_id' => $commentId,
+                ':idir' => $resolvedIdir,
+                ':notified_at' => null,
+                ':skip_reason' => 'cap_exceeded',
+            ]);
+            continue;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $insert->execute([
+            ':comment_id' => $commentId,
+            ':idir' => $resolvedIdir,
+            ':notified_at' => $now,
+            ':skip_reason' => null,
+        ]);
+
+        $context = array_merge($notifyContextBase, [
+            'mentioned_idir' => $resolvedIdir,
+            'mentioned_name' => $name,
+        ]);
+
+        require_once __DIR__ . '/email_service.php';
+        triggerEmailEvent('page_feedback.mentioned', $context, [$email], $db);
+
+        $notifyCount++;
+    }
+}
+
+/**
+ * Shared placeholder context for the page-feedback-mention email template.
+ */
+function pageFeedbackMentionContextBase(PDO $db, array $thread, array $comment): array
+{
+    $threadId = (int)($thread['id'] ?? 0);
+    $commentId = (int)($comment['id'] ?? 0);
+
+    $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
+    $viewUrl = $basePath . '/feedback/thread.php?id=' . $threadId
+        . ($commentId > 0 ? '#comment-' . $commentId : '');
+
+    $noteTitle = trim((string)($thread['note_title'] ?? ''));
+    $noteBody = (string)($thread['note_body'] ?? '');
+    $notePreview = mb_substr(trim(preg_replace('/\s+/', ' ', $noteBody) ?? ''), 0, 280);
+    $title = $noteTitle !== '' ? $noteTitle : ($notePreview !== '' ? $notePreview : ('Feedback #' . $threadId));
+
+    $commenterIdir = (string)($comment['created_by'] ?? '');
+    $commenterName = $commenterIdir;
+    if ($commenterIdir !== '') {
+        $lookup = $db->prepare("SELECT Name FROM people WHERE IDIR = ? COLLATE NOCASE LIMIT 1");
+        $lookup->execute([$commenterIdir]);
+        $commenterName = (string)($lookup->fetchColumn() ?: $commenterIdir);
+    }
+
+    $commentBody = (string)($comment['body'] ?? '');
+    $commentPreview = mb_substr(trim(preg_replace('/\s+/', ' ', $commentBody) ?? ''), 0, 280);
+
+    return [
+        'thread_id'       => $threadId,
+        'comment_id'      => $commentId,
+        'commenter_idir'  => $commenterIdir,
+        'commenter_name'  => $commenterName,
+        'feedback_title'  => $title,
+        'page_title'      => (string)($thread['page_title'] ?? ''),
+        'page_url'        => (string)($thread['page_url'] ?? ''),
+        'comment_preview' => $commentPreview,
+        'view_url'        => $viewUrl,
+    ];
 }
 
 function deletePageFeedbackThread(PDO $db, int $threadId): bool
