@@ -146,6 +146,14 @@ function normalizePageFeedbackPath(string $path): string
 
     $cleanPath = preg_replace('#/+#', '/', $cleanPath) ?: '/';
 
+    // Directory and explicit-index forms point at the same page (the dev
+    // router and Apache's DirectoryIndex both resolve "foo/" to "foo/index.php").
+    // Converge so pin lookups don't split between /foo/ and /foo/index.php
+    // when the user reaches the same page via different links.
+    if (str_ends_with($cleanPath, '/')) {
+        $cleanPath .= 'index.php';
+    }
+
     // The documentation hub renders different pages from a single
     // entrypoint via ?path=docs/foo.md, so preserve it as the scope
     // key. Other pages get the tab + step allowlist (e.g.

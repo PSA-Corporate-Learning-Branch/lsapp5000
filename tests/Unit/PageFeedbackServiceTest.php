@@ -171,6 +171,27 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertNull($row['proposed_text']);
     }
 
+    public function testNormalizePagePathTreatsDirectoryAndIndexAsSamePage(): void
+    {
+        // Browsers see /lsapp/ and /lsapp/index.php as distinct pathnames,
+        // but the dev router (and Apache's DirectoryIndex in prod) resolves
+        // both to the same index.php. Pin lookups must converge so a pin
+        // created via "Dashboard" (.../index.php) still resolves when the
+        // user arrives via the brand link (.../).
+        $this->assertSame('/index.php', normalizePageFeedbackPath('/lsapp/'));
+        $this->assertSame('/index.php', normalizePageFeedbackPath('/lsapp/index.php'));
+        $this->assertSame('/index.php', normalizePageFeedbackPath('/'));
+        $this->assertSame('/course-changes/index.php', normalizePageFeedbackPath('/course-changes/'));
+        $this->assertSame(
+            '/course-changes/index.php',
+            normalizePageFeedbackPath('/lsapp/course-changes/')
+        );
+        $this->assertSame(
+            '/course-changes/index.php',
+            normalizePageFeedbackPath('/course-changes/index.php')
+        );
+    }
+
     public function testNormalizePagePathPreservesTabQueryParam(): void
     {
         $this->assertSame('/classes.php?tab=calendar', normalizePageFeedbackPath('/classes.php?tab=calendar'));
