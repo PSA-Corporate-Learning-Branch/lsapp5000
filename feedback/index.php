@@ -135,6 +135,29 @@ function pageFeedbackSyncBadge(string $sync): string
     };
 }
 
+// Render a "#123" badge linking to the thread's GitHub issue, or empty
+// string when the thread has no linked issue. Built once and reused in
+// both the kanban card header and the table view's title cell so a
+// quick scan reveals which threads have already crossed over to GitHub.
+function pageFeedbackGithubBadge(array $thread): string
+{
+    $issueNumber = (int)($thread['github_issue_number'] ?? 0);
+    if ($issueNumber <= 0) {
+        return '';
+    }
+    $url = (string)($thread['github_issue_url'] ?? '');
+    $label = '#' . $issueNumber;
+    $title = 'GitHub issue ' . $label;
+    $inner = '<i class="bi bi-github me-1" aria-hidden="true"></i>' . htmlspecialchars($label);
+    if ($url === '') {
+        return '<span class="badge text-bg-dark" title="' . htmlspecialchars($title) . '">' . $inner . '</span>';
+    }
+    return '<a href="' . htmlspecialchars($url) . '" target="_blank" rel="noopener"'
+        . ' class="badge text-bg-dark text-decoration-none"'
+        . ' title="' . htmlspecialchars($title) . ' — opens on GitHub">'
+        . $inner . '</a>';
+}
+
 function renderKanbanCard(array $thread, array $kanbanColumns): string
 {
     $threadId = (int)$thread['id'];
@@ -160,6 +183,7 @@ function renderKanbanCard(array $thread, array $kanbanColumns): string
                 <?= htmlspecialchars($title) ?>
             </a>
             <span class="d-flex align-items-center gap-1 flex-shrink-0">
+                <?= pageFeedbackGithubBadge($thread) ?>
                 <?php if ($rollup) : ?>
                 <span class="badge text-bg-secondary" title="<?= (int)$rollup['done'] ?> of <?= (int)$rollup['total'] ?> sub-issues done">
                     <i class="bi bi-list-check me-1" aria-hidden="true"></i><?= (int)$rollup['done'] ?>/<?= (int)$rollup['total'] ?>
@@ -322,6 +346,10 @@ function renderTableView(array $threads, array $kanbanColumns, bool $showArchive
                                 <a href="thread.php?id=<?= $threadId ?>" class="text-decoration-none fw-semibold">
                                     <?= htmlspecialchars($thread['note_title'] ?: (!empty($thread['original_text']) ? 'Suggested edit' : 'Untitled feedback')) ?>
                                 </a>
+                                <?php $ghBadge = pageFeedbackGithubBadge($thread); ?>
+                                <?php if ($ghBadge !== '') : ?>
+                                <span class="ms-1"><?= $ghBadge ?></span>
+                                <?php endif; ?>
                                 <div class="small text-body-secondary">
                                     <?= htmlspecialchars(mb_strimwidth((string)$thread['note_body'], 0, 90, '…')) ?>
                                 </div>
