@@ -411,6 +411,114 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertSame('Confirmed in Firefox.', $reloaded['comments'][0]['body']);
     }
 
+    public function testAuthorCanDeleteOwnComment(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Dashboard issue',
+        ], 'TEST001');
+        $threadId = (int)$thread['id'];
+        $comment = addPageFeedbackComment($this->db, $threadId, 'Mine.', 'TEST002');
+
+        deletePageFeedbackComment($this->db, (int)$comment['id'], 'TEST002');
+
+        $reloaded = getPageFeedbackThread($this->db, $threadId);
+        $this->assertCount(0, $reloaded['comments']);
+    }
+
+    public function testAuthorCheckIsCaseInsensitive(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Dashboard issue',
+        ], 'TEST001');
+        $comment = addPageFeedbackComment($this->db, (int)$thread['id'], 'Mine.', 'TEST002');
+
+        deletePageFeedbackComment($this->db, (int)$comment['id'], 'test002');
+
+        $remaining = (int)$this->db->query(
+            "SELECT COUNT(*) FROM page_feedback_comments WHERE id = " . (int)$comment['id']
+        )->fetchColumn();
+        $this->assertSame(0, $remaining);
+    }
+
+    public function testNonAuthorCannotDeleteComment(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Dashboard issue',
+        ], 'TEST001');
+        $comment = addPageFeedbackComment($this->db, (int)$thread['id'], 'Theirs.', 'TEST002');
+
+        try {
+            deletePageFeedbackComment($this->db, (int)$comment['id'], 'TEST003');
+            $this->fail('Expected InvalidArgumentException');
+        } catch (\InvalidArgumentException $e) {
+            // expected
+        }
+
+        $remaining = (int)$this->db->query(
+            "SELECT COUNT(*) FROM page_feedback_comments WHERE id = " . (int)$comment['id']
+        )->fetchColumn();
+        $this->assertSame(1, $remaining);
+    }
+
+    public function testDeleteCommentRejectsMissingComment(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        deletePageFeedbackComment($this->db, 999999, 'TEST002');
+    }
+
+    public function testGithubSourceCommentCannotBeDeleted(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Dashboard issue',
+        ], 'TEST001');
+        $threadId = (int)$thread['id'];
+
+        $this->db->prepare(
+            "INSERT INTO page_feedback_comments
+                (thread_id, body, created_by, created_at, source)
+             VALUES (?, ?, ?, datetime('now', 'localtime'), 'github')"
+        )->execute([$threadId, 'From GH', 'TEST002']);
+        $commentId = (int)$this->db->lastInsertId();
+
+        $this->expectException(\InvalidArgumentException::class);
+        deletePageFeedbackComment($this->db, $commentId, 'TEST002');
+    }
+
+    public function testDeleteCommentCascadesMentions(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Dashboard issue',
+        ], 'TEST001');
+        $comment = addPageFeedbackComment(
+            $this->db,
+            (int)$thread['id'],
+            'Hey @TEST003 — take a look.',
+            'TEST002'
+        );
+
+        $before = (int)$this->db->query(
+            "SELECT COUNT(*) FROM page_feedback_comment_mentions WHERE comment_id = " . (int)$comment['id']
+        )->fetchColumn();
+        $this->assertSame(1, $before);
+
+        deletePageFeedbackComment($this->db, (int)$comment['id'], 'TEST002');
+
+        $after = (int)$this->db->query(
+            "SELECT COUNT(*) FROM page_feedback_comment_mentions WHERE comment_id = " . (int)$comment['id']
+        )->fetchColumn();
+        $this->assertSame(0, $after);
+    }
+
     public function testDeleteThreadRemovesThreadAndComments(): void
     {
         $thread = createPageFeedbackThread($this->db, [

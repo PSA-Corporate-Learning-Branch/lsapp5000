@@ -741,6 +741,29 @@ function pageFeedbackMentionContextBase(PDO $db, array $thread, array $comment):
     ];
 }
 
+/**
+ * Delete a local comment authored by $userId. Mentions cascade automatically
+ * via the FK. GitHub-source comments are not deletable from this side —
+ * delete them on GitHub instead.
+ */
+function deletePageFeedbackComment(PDO $db, int $commentId, string $userId): void
+{
+    $stmt = $db->prepare("SELECT created_by, source FROM page_feedback_comments WHERE id = ? LIMIT 1");
+    $stmt->execute([$commentId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        throw new InvalidArgumentException('Comment not found.');
+    }
+    if (($row['source'] ?? 'local') !== 'local') {
+        throw new InvalidArgumentException('GitHub-source comments must be deleted on GitHub.');
+    }
+    if (strcasecmp((string)$row['created_by'], $userId) !== 0) {
+        throw new InvalidArgumentException('You can only delete your own comments.');
+    }
+
+    $db->prepare("DELETE FROM page_feedback_comments WHERE id = ?")->execute([$commentId]);
+}
+
 function deletePageFeedbackThread(PDO $db, int $threadId): bool
 {
     $thread = getPageFeedbackThread($db, $threadId);

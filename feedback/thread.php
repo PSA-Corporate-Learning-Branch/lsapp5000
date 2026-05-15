@@ -30,6 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirectWithFlash('thread.php?id=' . $threadId, 'Comment added.', 'success');
         }
 
+        if (($_POST['action'] ?? '') === 'delete_comment') {
+            $commentId = (int)($_POST['comment_id'] ?? 0);
+            deletePageFeedbackComment($db, $commentId, (string)getAuthenticatedUser());
+            redirectWithFlash('thread.php?id=' . $threadId, 'Comment deleted.', 'success');
+        }
+
         if (($_POST['action'] ?? '') === 'status' && canModeratePageFeedback()) {
             setPageFeedbackStatus($db, $threadId, (string)($_POST['status'] ?? ''), (string)getAuthenticatedUser());
             redirectWithFlash('thread.php?id=' . $threadId, 'Status updated.', 'success');
@@ -567,8 +573,12 @@ include __DIR__ . '/../includes/header.php';
                     <p class="text-body-secondary mb-4">No comments yet.</p>
                     <?php else : ?>
                         <div class="d-flex flex-column gap-3 mb-4">
-                            <?php foreach ($thread['comments'] as $comment) : ?>
-                                <?php $isGithub = ($comment['source'] ?? 'local') === 'github'; ?>
+                            <?php
+                            $currentUser = (string)getAuthenticatedUser();
+                            foreach ($thread['comments'] as $comment) :
+                                $isGithub = ($comment['source'] ?? 'local') === 'github';
+                                $canDelete = !$isGithub && strcasecmp((string)$comment['created_by'], $currentUser) === 0;
+                            ?>
                             <div class="border rounded p-3 <?= $isGithub ? 'bg-info-subtle' : '' ?>">
                                 <div class="d-flex justify-content-between small text-body-secondary mb-2">
                                     <span>
@@ -582,6 +592,19 @@ include __DIR__ . '/../includes/header.php';
                                         <?php if ($isGithub && !empty($comment['github_comment_url'])) : ?>
                                         <a class="ms-2" href="<?= htmlspecialchars((string)$comment['github_comment_url']) ?>"
                                            target="_blank" rel="noopener">view</a>
+                                        <?php endif; ?>
+                                        <?php if ($canDelete) : ?>
+                                        <form method="post" class="d-inline ms-2"
+                                              onsubmit="return confirm('Delete this comment? This cannot be undone.');">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="delete_comment">
+                                            <input type="hidden" name="comment_id" value="<?= (int)$comment['id'] ?>">
+                                            <button type="submit" class="btn btn-link btn-sm p-0 text-danger align-baseline"
+                                                    title="Delete this comment">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                                <span class="visually-hidden">Delete comment</span>
+                                            </button>
+                                        </form>
                                         <?php endif; ?>
                                     </span>
                                 </div>
