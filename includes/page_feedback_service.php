@@ -596,5 +596,68 @@ function setPageFeedbackStatus(PDO $db, int $threadId, string $status, string $u
         }
     }
 
+    if ($statusChanged && $status === 'closed') {
+        try {
+            notifyPageFeedbackClosed($db, $updated, $userId);
+        } catch (Throwable $e) {
+            error_log('page_feedback close notify failed: ' . $e->getMessage());
+        }
+    }
+
     return $updated;
+}
+
+/**
+ * Queue the "your feedback was closed" email to the thread's original submitter.
+ *
+ * Loaded just-in-time to avoid pulling email_service into pages that never
+ * change status (tests/fixtures that omit email_templates would otherwise warn).
+ */
+function notifyPageFeedbackClosed(PDO $db, array $thread, string $closedBy): void
+{
+    $submitterIdir = trim((string)($thread['created_by'] ?? ''));
+    if ($submitterIdir === '') {
+        return;
+    }
+
+    $stmt = $db->prepare("SELECT IDIR, Name, Email FROM people WHERE IDIR = ? COLLATE NOCASE LIMIT 1");
+    $stmt->execute([$submitterIdir]);
+    $submitter = $stmt->fetch();
+    $submitterEmail = is_array($submitter) ? trim((string)($submitter['Email'] ?? '')) : '';
+    if ($submitterEmail === '') {
+        return;
+    }
+
+    $closerName = $closedBy;
+    if ($closedBy !== '' && $closedBy !== 'github-sync') {
+        $closerStmt = $db->prepare("SELECT Name FROM people WHERE IDIR = ? COLLATE NOCASE LIMIT 1");
+        $closerStmt->execute([$closedBy]);
+        $closerName = (string)($closerStmt->fetchColumn() ?: $closedBy);
+    } elseif ($closedBy === 'github-sync') {
+        $closerName = 'GitHub';
+    }
+
+    $threadId = (int)($thread['id'] ?? 0);
+    $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
+    $viewUrl = $basePath . '/feedback/thread.php?id=' . $threadId;
+    $pageUrl = (string)($thread['page_url'] ?? '');
+    $noteTitle = trim((string)($thread['note_title'] ?? ''));
+    $noteBody = (string)($thread['note_body'] ?? '');
+    $notePreview = mb_substr(trim(preg_replace('/\s+/', ' ', $noteBody) ?? ''), 0, 280);
+    $title = $noteTitle !== '' ? $noteTitle : ($notePreview !== '' ? $notePreview : ('Feedback #' . $threadId));
+
+    require_once __DIR__ . '/email_service.php';
+    triggerEmailEvent('page_feedback.closed', [
+        'submitter_email' => $submitterEmail,
+        'submitter_name'  => (string)($submitter['Name'] ?? $submitterIdir),
+        'thread_id'       => $threadId,
+        'note_title'      => $noteTitle,
+        'note_preview'    => $notePreview,
+        'feedback_title'  => $title,
+        'page_title'      => (string)($thread['page_title'] ?? ''),
+        'page_url'        => $pageUrl,
+        'closed_by'       => $closerName,
+        'view_url'        => $viewUrl,
+        'github_issue_url'=> (string)($thread['github_issue_url'] ?? ''),
+    ], [], $db);
 }

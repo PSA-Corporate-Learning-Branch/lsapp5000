@@ -1334,7 +1334,14 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Your LSApp daily digest — {{item_count}} update{{plural_s}}',
  '<h2>Your LSApp daily digest for {{digest_date_display}}</h2><p>Here are the internal LSApp notifications from today, grouped by type. You''re receiving this as a digest because your profile is set to <strong>Daily digest</strong>.</p>{{digest_body}}<hr><p style="font-size:smaller;color:#666;">To return to immediate delivery, update your profile at <a href="{{profile_url}}">{{profile_url}}</a>.</p>',
  'Your LSApp daily digest for {{digest_date_display}}\n\n{{digest_body}}\n\nTo return to immediate delivery, update your profile at {{profile_url}}.',
- 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('page-feedback-closed-submitter', 'page_feedback.closed', 'Page Feedback Closed — Submitter Notification',
+ 'Notifies the person who submitted a piece of page feedback that it has been closed.',
+ 'Your feedback was closed: {{feedback_title}}',
+ '<h2>Your feedback was closed</h2><p>Hi {{submitter_name}},</p><p>Your feedback on <strong>{{page_title}}</strong> has been closed by {{closed_by}}.</p><blockquote>{{feedback_title}}</blockquote><p><a href="{{view_url}}">View the feedback thread</a></p>',
+ 'Your feedback was closed\n\nHi {{submitter_name}},\n\nYour feedback on "{{page_title}}" has been closed by {{closed_by}}.\n\n"{{feedback_title}}"\n\nView: {{view_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
@@ -1342,7 +1349,8 @@ UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-progress',
     'course-change-closed',
     'course-updated-team-notify',
-    'course-requested-team-notify'
+    'course-requested-team-notify',
+    'page-feedback-closed-submitter'
 );
 
 -- =====================================================

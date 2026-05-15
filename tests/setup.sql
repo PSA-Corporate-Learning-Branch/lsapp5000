@@ -821,7 +821,8 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 ('course-updated-confirmation', 'course.updated', 'Course Updated — Editor Confirmation', 'Confirms edit to the editor.', 'Course Updated: {{course_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-updated-telemetry', 'course.updated', 'Course Updated — Telemetry Monitoring', 'Notifies Telemetry Monitoring function.', 'Course Updated: {{course_name}}', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('scheduling-term-opened', 'scheduling.term_opened', 'Scheduling — Confirm Your Assignments', 'Sent to facilitators when a scheduling term is opened.', 'Confirm Your Class Schedule — {{term_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
-('daily-notification-digest', 'notifications.daily_digest', 'Daily Notification Digest', 'Rolls up opted-in internal notifications.', 'Your LSApp daily digest — {{item_count}} update{{plural_s}}', '<h2>Your LSApp daily digest for {{digest_date_display}}</h2>{{digest_body}}', 'Your LSApp daily digest for {{digest_date_display}}\n\n{{digest_body}}', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+('daily-notification-digest', 'notifications.daily_digest', 'Daily Notification Digest', 'Rolls up opted-in internal notifications.', 'Your LSApp daily digest — {{item_count}} update{{plural_s}}', '<h2>Your LSApp daily digest for {{digest_date_display}}</h2>{{digest_body}}', 'Your LSApp daily digest for {{digest_date_display}}\n\n{{digest_body}}', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('page-feedback-closed-submitter', 'page_feedback.closed', 'Page Feedback Closed — Submitter Notification', 'Notifies the submitter when their page feedback is closed.', 'Your feedback was closed: {{feedback_title}}', '<h2>Your feedback was closed</h2><p>Hi {{submitter_name}},</p><p>Your feedback on <strong>{{page_title}}</strong> has been closed by {{closed_by}}.</p><p><a href="{{view_url}}">View thread</a></p>', 'Your feedback was closed\n\nHi {{submitter_name}},\n\nYour feedback on "{{page_title}}" has been closed by {{closed_by}}.\n\nView: {{view_url}}', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Initial daily-digest allowlist
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
@@ -829,7 +830,8 @@ UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-progress',
     'course-change-closed',
     'course-updated-team-notify',
-    'course-requested-team-notify'
+    'course-requested-team-notify',
+    'page-feedback-closed-submitter'
 );
 
 -- Email queue — outbound emails pending delivery via CHES

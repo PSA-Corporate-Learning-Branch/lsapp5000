@@ -21,6 +21,7 @@ function digestEventGroupLabel(string $eventTrigger): string
         'course.change.closed'  => 'Course changes closed',
         'course.updated'         => 'Course updates',
         'course.requested.team'  => 'Course requests',
+        'page_feedback.closed'   => 'Page feedback closed',
     ];
 
     return $labels[$eventTrigger] ?? ucfirst(str_replace('.', ' ', $eventTrigger));

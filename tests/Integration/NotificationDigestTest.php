@@ -88,6 +88,7 @@ class NotificationDigestTest extends TestCase
             'course-change-progress',
             'course-requested-team-notify',
             'course-updated-team-notify',
+            'page-feedback-closed-submitter',
         ], $allowed);
     }
 

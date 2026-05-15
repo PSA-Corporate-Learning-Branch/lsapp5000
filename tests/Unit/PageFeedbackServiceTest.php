@@ -452,4 +452,81 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertSame('TEST002', $updated['resolved_by']);
         $this->assertNotEmpty($updated['resolved_at']);
     }
+
+    public function testClosingFeedbackQueuesEmailToSubmitter(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'page_title' => 'Dashboard',
+            'note_title' => 'Wrap issue',
+            'note_body' => 'The card text collides on smaller screens.',
+        ], 'TEST001');
+
+        setPageFeedbackStatus($this->db, (int)$thread['id'], 'closed', 'TEST002');
+
+        $queued = $this->db->query(
+            "SELECT recipient_email, subject FROM email_queue
+             WHERE context_json LIKE '%page_feedback.closed%'"
+        )->fetchAll();
+
+        $this->assertCount(1, $queued);
+        $this->assertSame('test1@example.com', $queued[0]['recipient_email']);
+        $this->assertStringContainsString('Wrap issue', (string)$queued[0]['subject']);
+    }
+
+    public function testClosingAlreadyClosedFeedbackDoesNotResend(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'A dashboard issue.',
+        ], 'TEST001');
+
+        setPageFeedbackStatus($this->db, (int)$thread['id'], 'closed', 'TEST002');
+        setPageFeedbackStatus($this->db, (int)$thread['id'], 'closed', 'TEST002');
+
+        $count = (int)$this->db->query(
+            "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%page_feedback.closed%'"
+        )->fetchColumn();
+
+        $this->assertSame(1, $count);
+    }
+
+    public function testNonClosedTransitionsDoNotFireFeedbackClosedEmail(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Another issue.',
+        ], 'TEST001');
+
+        setPageFeedbackStatus($this->db, (int)$thread['id'], 'in_progress', 'TEST002');
+        setPageFeedbackStatus($this->db, (int)$thread['id'], 'in_review', 'TEST002');
+
+        $count = (int)$this->db->query(
+            "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%page_feedback.closed%'"
+        )->fetchColumn();
+
+        $this->assertSame(0, $count);
+    }
+
+    public function testClosingFeedbackSkipsWhenSubmitterHasNoEmail(): void
+    {
+        $this->db->exec("UPDATE people SET Email = '' WHERE IDIR = 'TEST001'");
+
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'No email user.',
+        ], 'TEST001');
+
+        setPageFeedbackStatus($this->db, (int)$thread['id'], 'closed', 'TEST002');
+
+        $count = (int)$this->db->query(
+            "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%page_feedback.closed%'"
+        )->fetchColumn();
+
+        $this->assertSame(0, $count);
+    }
 }
