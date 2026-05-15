@@ -7,6 +7,7 @@ require_once __DIR__ . '/../includes/page_feedback_service.php';
 require_once __DIR__ . '/../includes/page_feedback_github_service.php';
 require_once __DIR__ . '/../includes/page_feedback_attachment_service.php';
 require_once __DIR__ . '/../includes/page_feedback_relationship_service.php';
+require_once __DIR__ . '/../includes/Parsedown.php';
 
 requireAuth();
 if (!canViewPageFeedback()) {
@@ -181,6 +182,14 @@ $base = APP_BASE_PATH;
 $flash = getFlash();
 $page_title = 'Feedback Thread #' . $threadId;
 
+// Render comment bodies as GitHub-flavored markdown. Safe mode escapes
+// raw HTML in the source (comments come from local users and from
+// GitHub pulls); breaks enabled keeps single-newline line breaks so
+// short messages look the same as they did under nl2br().
+$commentParsedown = new Parsedown();
+$commentParsedown->setSafeMode(true);
+$commentParsedown->setBreaksEnabled(true);
+
 $syncStatus = (string)($thread['sync_status'] ?? 'pending');
 $syncBadge = match ($syncStatus) {
     'synced' => 'text-bg-success',
@@ -224,6 +233,13 @@ include __DIR__ . '/../includes/header.php';
     #filterSidebar { position: fixed; top: 0; left: 0; height: 100vh; z-index: 1050; width: 300px !important; }
     #mainContent { margin-left: 0 !important; width: 100% !important; }
 }
+/* Parsedown wraps every block in <p>; collapse the trailing margin on the
+   last block so single-paragraph comments don't tack on whitespace. */
+.page-feedback-comment-body > :last-child { margin-bottom: 0; }
+.page-feedback-comment-body pre { background: var(--bs-tertiary-bg); padding: 0.5rem 0.75rem; border-radius: 0.25rem; overflow-x: auto; }
+.page-feedback-comment-body code { background: var(--bs-tertiary-bg); padding: 0.1em 0.3em; border-radius: 0.2rem; }
+.page-feedback-comment-body pre code { background: transparent; padding: 0; }
+.page-feedback-comment-body blockquote { border-left: 3px solid var(--bs-border-color); padding-left: 0.75rem; color: var(--bs-secondary-color); margin-left: 0; }
 </style>
 
 <div class="container-fluid">
@@ -569,7 +585,7 @@ include __DIR__ . '/../includes/header.php';
                                         <?php endif; ?>
                                     </span>
                                 </div>
-                                <div><?= nl2br(htmlspecialchars((string)$comment['body'])) ?></div>
+                                <div class="page-feedback-comment-body"><?= $commentParsedown->text((string)$comment['body']) ?></div>
                             </div>
                             <?php endforeach; ?>
                         </div>
@@ -581,7 +597,8 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="action" value="comment">
                         <div class="mb-3">
                             <label class="form-label" for="feedbackCommentBody">Add Comment</label>
-                            <textarea class="form-control" id="feedbackCommentBody" name="body" rows="4" required></textarea>
+                            <textarea class="form-control" id="feedbackCommentBody" name="body" rows="4" required
+                                      data-easymde data-easymde-min-height="120px"></textarea>
                         </div>
                         <button type="submit" class="btn btn-primary">Post Comment</button>
                     </form>
@@ -783,4 +800,5 @@ include __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </div>
+<?php include __DIR__ . '/../includes/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

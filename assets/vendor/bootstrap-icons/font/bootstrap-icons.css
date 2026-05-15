@@ -7,8 +7,8 @@
 @font-face {
   font-display: block;
   font-family: "bootstrap-icons";
-  src: url("./fonts/bootstrap-icons.woff2?e431a99a883a65a6b68309607a467816") format("woff2"),
-url("./fonts/bootstrap-icons.woff?e431a99a883a65a6b68309607a467816") format("woff");
+  src: url("./fonts/bootstrap-icons.woff2?7cd6f78001695dd3ca9271906e0fd2c5") format("woff2"),
+url("./fonts/bootstrap-icons.woff?7cd6f78001695dd3ca9271906e0fd2c5") format("woff");
 }
 
 .bi::before,
@@ -116,6 +116,8 @@ url("./fonts/bootstrap-icons.woff?e431a99a883a65a6b68309607a467816") format("wof
 .bi-link-45deg::before { content: "\f470"; }
 .bi-list::before { content: "\f479"; }
 .bi-list-check::before { content: "\f473"; }
+.bi-list-ol::before { content: "\f475"; }
+.bi-list-ul::before { content: "\f478"; }
 .bi-magic::before { content: "\f675"; }
 .bi-moon-stars::before { content: "\f496"; }
 .bi-moon-stars-fill::before { content: "\f495"; }
@@ -158,6 +160,9 @@ url("./fonts/bootstrap-icons.woff?e431a99a883a65a6b68309607a467816") format("wof
 .bi-three-dots::before { content: "\f5d4"; }
 .bi-trash::before { content: "\f5de"; }
 .bi-trash3::before { content: "\f78b"; }
+.bi-type-bold::before { content: "\f5f0"; }
+.bi-type-h2::before { content: "\f5f2"; }
+.bi-type-italic::before { content: "\f5f4"; }
 .bi-upload::before { content: "\f603"; }
 .bi-x::before { content: "\f62a"; }
 .bi-x-circle::before { content: "\f623"; }
