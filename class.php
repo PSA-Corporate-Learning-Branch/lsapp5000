@@ -317,35 +317,35 @@ include 'includes/header.php';
                         <tbody>
                             <?php if ($class['Status']) : ?>
                             <tr>
-                                <td class="text-body-secondary ps-0">Status</td>
-                                <td class="text-end pe-0"><span class="badge bg-<?= $statusColour ?>"><?= htmlspecialchars($class['Status']) ?></span></td>
+                                <td class="text-body-secondary ps-2">Status</td>
+                                <td class="text-end pe-2"><span class="badge bg-<?= $statusColour ?>"><?= htmlspecialchars($class['Status']) ?></span></td>
                             </tr>
                             <?php endif; ?>
                             <?php if ($class['ItemCode']) : ?>
                             <tr>
-                                <td class="text-body-secondary ps-0">Item Code</td>
-                                <td class="text-end pe-0">
+                                <td class="text-body-secondary ps-2">Item Code</td>
+                                <td class="text-end pe-2">
                                     <code><?= htmlspecialchars($class['ItemCode']) ?></code>
                                     <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($class['ItemCode']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
                                 </td>
                             </tr>
                             <?php endif; ?>
                             <tr>
-                                <td class="text-body-secondary ps-0">Delivery</td>
-                                <td class="text-end pe-0"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'N/A') ?></td>
+                                <td class="text-body-secondary ps-2">Delivery</td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'N/A') ?></td>
                             </tr>
                             <tr>
-                                <td class="text-body-secondary ps-0">Duration</td>
-                                <td class="text-end pe-0"><?= htmlspecialchars($class['CourseDays'] ?? $class['ClassDays'] ?? 'N/A') ?> day(s)</td>
+                                <td class="text-body-secondary ps-2">Duration</td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['CourseDays'] ?? $class['ClassDays'] ?? 'N/A') ?> day(s)</td>
                             </tr>
                             <tr>
-                                <td class="text-body-secondary ps-0">Time</td>
-                                <td class="text-end pe-0"><?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?></td>
+                                <td class="text-body-secondary ps-2">Time</td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?></td>
                             </tr>
                             <?php if ($class['Dedicated'] === 'Dedicated') : ?>
                             <tr>
-                                <td class="text-body-secondary ps-0">Type</td>
-                                <td class="text-end pe-0"><span class="badge bg-warning text-dark">Dedicated</span></td>
+                                <td class="text-body-secondary ps-2">Type</td>
+                                <td class="text-end pe-2"><span class="badge bg-warning text-dark">Dedicated</span></td>
                             </tr>
                             <?php endif; ?>
                         </tbody>
