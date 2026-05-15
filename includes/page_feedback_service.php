@@ -953,6 +953,6 @@ function notifyPageFeedbackClosed(PDO $db, array $thread, string $closedBy): voi
         'page_url'        => $pageUrl,
         'closed_by'       => $closerName,
         'view_url'        => $viewUrl,
-        'github_issue_url'=> (string)($thread['github_issue_url'] ?? ''),
+        'github_issue_url' => (string)($thread['github_issue_url'] ?? ''),
     ], [], $db);
 }

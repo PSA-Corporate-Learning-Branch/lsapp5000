@@ -578,7 +578,7 @@ include __DIR__ . '/../includes/header.php';
                             foreach ($thread['comments'] as $comment) :
                                 $isGithub = ($comment['source'] ?? 'local') === 'github';
                                 $canDelete = !$isGithub && strcasecmp((string)$comment['created_by'], $currentUser) === 0;
-                            ?>
+                                ?>
                             <div class="border rounded p-3 <?= $isGithub ? 'bg-info-subtle' : '' ?>">
                                 <div class="d-flex justify-content-between small text-body-secondary mb-2">
                                     <span>
