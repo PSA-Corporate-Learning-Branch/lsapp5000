@@ -367,32 +367,6 @@ include __DIR__ . '/../includes/header.php';
             </form>
             <?php endif; ?>
 
-            <?php if (!empty($syncRuns)) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Sync history</h2>
-            <ul class="list-group list-group-flush small mb-3">
-                <?php
-                foreach ($syncRuns as $run) :
-                    $runBadge = match ((string)$run['status']) {
-                        'success' => 'text-bg-success',
-                        'partial' => 'text-bg-warning',
-                        'error' => 'text-bg-danger',
-                        'running' => 'text-bg-info',
-                        default => 'text-bg-secondary',
-                    };
-                    ?>
-                    <li class="list-group-item bg-transparent px-0 py-2 d-flex justify-content-between align-items-center gap-2">
-                    <span>
-                        <span class="badge text-bg-secondary me-1"><?= htmlspecialchars((string)$run['direction']) ?></span>
-                        <span class="badge <?= $runBadge ?>"><?= htmlspecialchars((string)$run['status']) ?></span>
-                    </span>
-                    <span class="text-body-secondary">
-                        <?= htmlspecialchars((string)($run['finished_at'] ?: $run['started_at'])) ?>
-                    </span>
-                </li>
-                <?php endforeach; ?>
-            </ul>
-            <?php endif; ?>
-
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Metadata</h2>
             <div class="p-2 bg-body-secondary rounded small mb-3">
                 <div class="d-flex justify-content-between"><span class="text-body-secondary">Thread</span><span>#<?= (int)$thread['id'] ?></span></div>
