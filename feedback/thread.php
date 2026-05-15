@@ -608,7 +608,7 @@ include __DIR__ . '/../includes/header.php';
                                         <?php endif; ?>
                                     </span>
                                 </div>
-                                <div class="page-feedback-comment-body"><?= $commentParsedown->text((string)$comment['body']) ?></div>
+                                <div class="page-feedback-comment-body"><?= linkifyPageFeedbackMentions($db, $commentParsedown->text((string)$comment['body'])) ?></div>
                             </div>
                             <?php endforeach; ?>
                         </div>
@@ -621,7 +621,13 @@ include __DIR__ . '/../includes/header.php';
                         <div class="mb-3">
                             <label class="form-label" for="feedbackCommentBody">Add Comment</label>
                             <textarea class="form-control" id="feedbackCommentBody" name="body" rows="4"
-                                      data-easymde data-easymde-min-height="120px"></textarea>
+                                      data-easymde data-easymde-min-height="120px"
+                                      aria-describedby="feedbackCommentBodyHelp"></textarea>
+                            <div id="feedbackCommentBodyHelp" class="form-text mt-2">
+                                <i class="bi bi-at me-1" aria-hidden="true"></i>
+                                Mention a coworker by typing <code>@</code> followed by their IDIR
+                                (e.g. <code>@ahaggett</code>) — they'll get an email pointing them at this thread.
+                            </div>
                         </div>
                         <button type="submit" class="btn btn-primary">Post Comment</button>
                     </form>

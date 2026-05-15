@@ -595,6 +595,67 @@ function extractPageFeedbackMentions(string $body): array
 }
 
 /**
+ * Replace @idir tokens in already-rendered HTML with anchor tags pointing
+ * at the person's profile. Skips matches inside <code>, <pre>, and <a>
+ * blocks (those would either be literal examples or already-linked).
+ * Tokens that don't resolve to a known person are left as plain text.
+ */
+function linkifyPageFeedbackMentions(PDO $db, string $html): string
+{
+    if ($html === '') {
+        return $html;
+    }
+
+    // First pass: find candidate tokens *outside* skip regions so we can
+    // batch-resolve them in one query.
+    $skipPattern = '/(<code\b[^>]*>.*?<\/code>|<pre\b[^>]*>.*?<\/pre>|<a\b[^>]*>.*?<\/a>)/is';
+    $mentionPattern = '/(?<![A-Za-z0-9._\\\\])@([A-Za-z][A-Za-z0-9.\-_]{1,63})\b/';
+
+    $scanned = preg_replace($skipPattern, '', $html) ?? $html;
+    if (!preg_match_all($mentionPattern, $scanned, $m)) {
+        return $html;
+    }
+
+    $tokens = array_unique(array_map('strtolower', $m[1]));
+    $placeholders = implode(',', array_fill(0, count($tokens), '?'));
+    $stmt = $db->prepare(
+        "SELECT IDIR, Name FROM people WHERE lower(IDIR) IN ($placeholders)"
+    );
+    $stmt->execute($tokens);
+    $resolved = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $resolved[strtolower((string)$row['IDIR'])] = $row;
+    }
+    if (empty($resolved)) {
+        return $html;
+    }
+
+    $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
+
+    return preg_replace_callback(
+        '/(<code\b[^>]*>.*?<\/code>|<pre\b[^>]*>.*?<\/pre>|<a\b[^>]*>.*?<\/a>)|(?<![A-Za-z0-9._\\\\])@([A-Za-z][A-Za-z0-9.\-_]{1,63})\b/is',
+        function (array $match) use ($resolved, $basePath): string {
+            if (!empty($match[1])) {
+                return $match[1];
+            }
+            $token = $match[2];
+            $person = $resolved[strtolower($token)] ?? null;
+            if ($person === null) {
+                return $match[0];
+            }
+            return sprintf(
+                '<a class="page-feedback-mention" href="%s/person.php?id=%s" title="%s">@%s</a>',
+                htmlspecialchars($basePath, ENT_QUOTES),
+                rawurlencode((string)$person['IDIR']),
+                htmlspecialchars((string)$person['Name'], ENT_QUOTES),
+                htmlspecialchars($token, ENT_QUOTES)
+            );
+        },
+        $html
+    ) ?? $html;
+}
+
+/**
  * Persist and email mentions extracted from a freshly inserted comment.
  *
  * - Resolves tokens against `people` (case-insensitive IDIR).

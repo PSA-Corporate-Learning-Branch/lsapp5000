@@ -103,4 +103,98 @@ class PageFeedbackMentionsParserTest extends TestCase
         $this->assertSame([], extractPageFeedbackMentions(''));
         $this->assertSame([], extractPageFeedbackMentions('No mentions here.'));
     }
+
+    private function seedPerson(string $idir, string $name): void
+    {
+        $this->db->prepare(
+            "INSERT INTO people (IDIR, Role, Name, Email, Status, Super, role_level, Title)
+             VALUES (?, 'Instructor', ?, ?, 'Active', '0', 0, 'Tester')"
+        )->execute([$idir, $name, strtolower($idir) . '@example.com']);
+    }
+
+    public function testLinkifyReplacesResolvedMentionWithAnchor(): void
+    {
+        $this->seedPerson('TEST003', 'Test Three');
+
+        $out = linkifyPageFeedbackMentions(
+            $this->db,
+            '<p>Heya @TEST003 — please check.</p>'
+        );
+
+        $this->assertStringContainsString(
+            'href="/lsapp/person.php?id=TEST003"',
+            $out
+        );
+        $this->assertStringContainsString('>@TEST003</a>', $out);
+        $this->assertStringContainsString('title="Test Three"', $out);
+    }
+
+    public function testLinkifyLeavesUnresolvedMentionsAsPlainText(): void
+    {
+        $out = linkifyPageFeedbackMentions(
+            $this->db,
+            '<p>Hello @nobody.</p>'
+        );
+
+        $this->assertStringNotContainsString('<a ', $out);
+        $this->assertStringContainsString('@nobody', $out);
+    }
+
+    public function testLinkifySkipsMentionsInsideCodeTags(): void
+    {
+        $this->seedPerson('TEST003', 'Test Three');
+
+        $html = '<p>Example: <code>git blame @TEST003 file.php</code></p>';
+        $out = linkifyPageFeedbackMentions($this->db, $html);
+
+        $this->assertSame($html, $out);
+    }
+
+    public function testLinkifySkipsMentionsInsidePreBlocks(): void
+    {
+        $this->seedPerson('TEST003', 'Test Three');
+
+        $html = "<pre><code>line 1\n@TEST003 in code\n</code></pre>";
+        $out = linkifyPageFeedbackMentions($this->db, $html);
+
+        $this->assertSame($html, $out);
+    }
+
+    public function testLinkifySkipsMentionsAlreadyInsideAnchors(): void
+    {
+        $this->seedPerson('TEST003', 'Test Three');
+
+        $html = '<p>See <a href="/elsewhere">@TEST003 elsewhere</a>.</p>';
+        $out = linkifyPageFeedbackMentions($this->db, $html);
+
+        $this->assertSame($html, $out);
+    }
+
+    public function testLinkifyHandlesMultipleMentions(): void
+    {
+        $this->seedPerson('TEST002', 'Test Two');
+        $this->seedPerson('TEST003', 'Test Three');
+
+        $out = linkifyPageFeedbackMentions(
+            $this->db,
+            '<p>Ping @TEST002 and @TEST003.</p>'
+        );
+
+        $this->assertStringContainsString('href="/lsapp/person.php?id=TEST002"', $out);
+        $this->assertStringContainsString('href="/lsapp/person.php?id=TEST003"', $out);
+    }
+
+    public function testLinkifyIsCaseInsensitiveOnIdir(): void
+    {
+        $this->seedPerson('TEST003', 'Test Three');
+
+        $out = linkifyPageFeedbackMentions(
+            $this->db,
+            '<p>cc @test003</p>'
+        );
+
+        // Preserve the user's casing in the visible text, link to canonical IDIR.
+        $this->assertStringContainsString('href="/lsapp/person.php?id=TEST003"', $out);
+        $this->assertStringContainsString('>@test003</a>', $out);
+    }
 }
