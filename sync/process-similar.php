@@ -12,13 +12,13 @@ $finalCols = ['Course Code', 'Course Name', 'Course Description', 'Delivery Meth
 
 // Process keywords CSV
 $keywordsFile = "data/GBC_ATWORK_CATALOG_KEYWORDS.csv";
-$keywords = processCsvFile($keywordsFile);
-$keywordsByCode = mergeKeywords($keywords);
+$keywords = processSimilarCsvFile($keywordsFile);
+$keywordsByCode = mergeSimilarKeywords($keywords);
 
 // Process catalog CSV
 $catalogFile = "data/GBC_LEARNINGHUB_SYNC2.csv";
-$courses = processCsvFile($catalogFile);
-$newCourses = mergeCourses($courses, $keywordsByCode);
+$courses = processSimilarCsvFile($catalogFile);
+$newCourses = mergeSimilarCourses($courses, $keywordsByCode);
 
 // Write final course data to CSV
 writeCsv('data/courses.csv', $finalCols, $newCourses);
@@ -28,7 +28,7 @@ writeCsv('data/courses.csv', $finalCols, $newCourses);
 header('Location: elm-course-sync.php');
 
 // Functions
-function processCsvFile($filename)
+function processSimilarCsvFile($filename)
 {
     if (($handle = fopen($filename, "r")) === false) {
         return [];
@@ -43,7 +43,7 @@ function processCsvFile($filename)
     return $csvData;
 }
 
-function mergeKeywords($keywords)
+function mergeSimilarKeywords($keywords)
 {
     $keywordsByCode = [];
     foreach ($keywords as $keyword) {
@@ -60,7 +60,7 @@ function mergeKeywords($keywords)
     return $keywordsByCode;
 }
 
-function mergeCourses($courses, $keywordsByCode)
+function mergeSimilarCourses($courses, $keywordsByCode)
 {
     $coursesByCode = [];
 

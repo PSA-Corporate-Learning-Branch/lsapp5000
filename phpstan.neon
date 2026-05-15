@@ -80,6 +80,3 @@ parameters:
         -
             message: '#Function logFieldChanges invoked with 4 parameters, 6 required#'
             path: course-changes/controller.php
-        -
-            message: '#Function mergeCourses invoked with 2 parameters, 3 required#'
-            path: sync/process-similar.php
