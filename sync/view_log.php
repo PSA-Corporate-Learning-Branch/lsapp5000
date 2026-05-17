@@ -13,8 +13,8 @@ requireAuth(true);
 
 $filename = $_GET['file'] ?? '';
 
-// Validate filename - only allow sync_log_*.txt pattern
-if (!preg_match('/^sync_log_\d{4}-\d{2}-\d{2}_\d{6}\.txt$/', $filename)) {
+// Validate filename - allow sync_log_*.txt or enrolment_sync_*.txt
+if (!preg_match('/^(sync_log|enrolment_sync)_\d{4}-\d{2}-\d{2}_\d{6}\.txt$/', $filename)) {
     http_response_code(400);
     die('Invalid log file name');
 }

@@ -35,8 +35,8 @@ function processSimilarCsvFile($filename)
     }
 
     $csvData = [];
-    $columnNames = fgetcsv($handle);
-    while (($row = fgetcsv($handle)) !== false) {
+    $columnNames = fgetcsv($handle, 0, ',', '"', '');
+    while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
         $csvData[] = array_combine($columnNames, $row);
     }
     fclose($handle);

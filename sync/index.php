@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $uploadResult = handleEnrolmentFileUpload();
         if (strpos($uploadResult, 'Error') === false) {
             $syncResult = runEnrolmentSync();
-            $result = strpos($syncResult, '✗') === false ? 'success' : 'danger';
+            $result = strpos($syncResult, 'Error') === false ? 'success' : 'danger';
             header("Location: ?tab=enrolment&processed=1&result=" . urlencode($result));
             exit;
         } else {

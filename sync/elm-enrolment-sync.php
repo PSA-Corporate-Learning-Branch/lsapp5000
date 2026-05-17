@@ -50,13 +50,13 @@ fwrite($f, $rawContent);
 rewind($f);
 
 // Pop headers
-fgetcsv($f);
+fgetcsv($f, 0, ',', '"', '');
 
 $classes = [];
 $currentCode = null;
 $current = null;
 
-while ($row = fgetcsv($f)) {
+while ($row = fgetcsv($f, 0, ',', '"', '')) {
     $code = $row[1] ?? '';
     if (!$code) {
         continue;
