@@ -92,6 +92,72 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertNull($row['anchor_offset_y']);
     }
 
+    public function testCreateThreadPersistsAnchorStrategiesAsJson(): void
+    {
+        $strategies = [
+            'label' => ['text' => 'Open Access', 'offset' => [0.5, 0.7]],
+            'fragment' => ['text' => 'Click here to copy the access code'],
+        ];
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/course.php?id=1',
+            'page_path' => '/course.php',
+            'note_body' => 'Move this widget up please.',
+            'anchor_strategies' => $strategies,
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT anchor_strategies FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $decoded = json_decode((string)$row['anchor_strategies'], true);
+        $this->assertSame('Open Access', $decoded['label']['text']);
+        $this->assertEqualsWithDelta(0.5, $decoded['label']['offset'][0], 0.0001);
+        $this->assertEqualsWithDelta(0.7, $decoded['label']['offset'][1], 0.0001);
+        $this->assertSame('Click here to copy the access code', $decoded['fragment']['text']);
+    }
+
+    public function testCreateThreadAcceptsAnchorStrategiesAsJsonString(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'note',
+            'anchor_strategies' => '{"label":{"text":"Week at a Glance","offset":[0.1,0.2]}}',
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT anchor_strategies FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $decoded = json_decode((string)$row['anchor_strategies'], true);
+        $this->assertSame('Week at a Glance', $decoded['label']['text']);
+        $this->assertArrayNotHasKey('fragment', $decoded);
+    }
+
+    public function testCreateThreadDropsUnknownAnchorStrategyKeys(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'note',
+            'anchor_strategies' => [
+                'label' => ['text' => 'Header'],
+                'mystery' => ['text' => 'discard me'],
+            ],
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT anchor_strategies FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $decoded = json_decode((string)$row['anchor_strategies'], true);
+        $this->assertSame(['label'], array_keys($decoded));
+    }
+
+    public function testCreateThreadStoresNullWhenAnchorStrategiesEmpty(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'note',
+            'anchor_strategies' => ['label' => ['text' => '   ']],
+        ], 'TEST001');
+
+        $row = $this->db->query("SELECT anchor_strategies FROM page_feedback_threads WHERE id = " . (int)$thread['id'])->fetch();
+        $this->assertNull($row['anchor_strategies']);
+    }
+
     public function testCreateThreadPersistsSuggestedEditFields(): void
     {
         $thread = createPageFeedbackThread($this->db, [

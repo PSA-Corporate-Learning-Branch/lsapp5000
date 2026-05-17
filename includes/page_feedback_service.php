@@ -224,6 +224,63 @@ function clampPageFeedbackOffset(mixed $value): ?float
     return $float;
 }
 
+/**
+ * Normalize the layered-anchor payload before persisting. Accepts either
+ * an associative array (decoded form) or a JSON string from the client.
+ * Returns a compact JSON string with only the known strategy keys
+ * (`label`, `fragment`) and clamped offsets, or null when the payload
+ * is empty or unrecognisable. Keeps the column queryable while letting
+ * unknown future strategies be discarded rather than blindly stored.
+ */
+function normalizePageFeedbackStrategies(mixed $value): ?string
+{
+    if ($value === null || $value === '') {
+        return null;
+    }
+    if (is_string($value)) {
+        $decoded = json_decode($value, true);
+        if (!is_array($decoded)) {
+            return null;
+        }
+        $value = $decoded;
+    }
+    if (!is_array($value)) {
+        return null;
+    }
+
+    $out = [];
+
+    if (isset($value['label']) && is_array($value['label'])) {
+        $text = isset($value['label']['text']) ? trim((string)$value['label']['text']) : '';
+        if ($text !== '') {
+            $entry = ['text' => mb_substr($text, 0, 200)];
+            $offset = $value['label']['offset'] ?? null;
+            if (is_array($offset) && count($offset) === 2) {
+                $ox = clampPageFeedbackOffset($offset[0]);
+                $oy = clampPageFeedbackOffset($offset[1]);
+                if ($ox !== null && $oy !== null) {
+                    $entry['offset'] = [$ox, $oy];
+                }
+            }
+            $out['label'] = $entry;
+        }
+    }
+
+    if (isset($value['fragment']) && is_array($value['fragment'])) {
+        $text = isset($value['fragment']['text']) ? trim((string)$value['fragment']['text']) : '';
+        if ($text !== '') {
+            $out['fragment'] = ['text' => mb_substr($text, 0, 200)];
+        }
+    }
+
+    if (!$out) {
+        return null;
+    }
+
+    $encoded = json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    return $encoded === false ? null : $encoded;
+}
+
 function pageFeedbackQueryParamValue(string $rawPath, string $param): ?string
 {
     $query = parse_url($rawPath, PHP_URL_QUERY);
@@ -281,6 +338,7 @@ function createPageFeedbackThread(PDO $db, array $data, string $userId): array
         INSERT INTO page_feedback_threads (
             site_key, page_url, page_path, page_title, selector, selector_text, selector_hash,
             anchor_text_before, anchor_text_after, x, y, anchor_offset_x, anchor_offset_y,
+            anchor_strategies,
             viewport_width, viewport_height, scroll_x, scroll_y,
             note_title, note_body, original_text, proposed_text,
             priority, status, visibility,
@@ -288,6 +346,7 @@ function createPageFeedbackThread(PDO $db, array $data, string $userId): array
         ) VALUES (
             :site_key, :page_url, :page_path, :page_title, :selector, :selector_text, :selector_hash,
             :anchor_text_before, :anchor_text_after, :x, :y, :anchor_offset_x, :anchor_offset_y,
+            :anchor_strategies,
             :viewport_width, :viewport_height, :scroll_x, :scroll_y,
             :note_title, :note_body, :original_text, :proposed_text,
             :priority, 'open', :visibility,
@@ -308,6 +367,7 @@ function createPageFeedbackThread(PDO $db, array $data, string $userId): array
         ':y' => isset($data['y']) ? (int)$data['y'] : null,
         ':anchor_offset_x' => clampPageFeedbackOffset($data['anchor_offset_x'] ?? null),
         ':anchor_offset_y' => clampPageFeedbackOffset($data['anchor_offset_y'] ?? null),
+        ':anchor_strategies' => normalizePageFeedbackStrategies($data['anchor_strategies'] ?? null),
         ':viewport_width' => isset($data['viewport_width']) ? (int)$data['viewport_width'] : null,
         ':viewport_height' => isset($data['viewport_height']) ? (int)$data['viewport_height'] : null,
         ':scroll_x' => isset($data['scroll_x']) ? (int)$data['scroll_x'] : 0,
@@ -352,6 +412,10 @@ function updatePageFeedbackThread(PDO $db, int $threadId, array $data, string $u
         ? ($data['proposed_text'] === null ? null : (string)$data['proposed_text'])
         : ($thread['proposed_text'] ?? null);
 
+    $strategies = array_key_exists('anchor_strategies', $data)
+        ? normalizePageFeedbackStrategies($data['anchor_strategies'])
+        : ($thread['anchor_strategies'] ?? null);
+
     $stmt = $db->prepare("
         UPDATE page_feedback_threads
         SET page_url = :page_url,
@@ -362,6 +426,7 @@ function updatePageFeedbackThread(PDO $db, int $threadId, array $data, string $u
             selector_hash = :selector_hash,
             anchor_text_before = :anchor_text_before,
             anchor_text_after = :anchor_text_after,
+            anchor_strategies = :anchor_strategies,
             x = :x,
             y = :y,
             viewport_width = :viewport_width,
@@ -387,6 +452,7 @@ function updatePageFeedbackThread(PDO $db, int $threadId, array $data, string $u
         ':selector_hash' => trim((string)($data['selector_hash'] ?? $thread['selector_hash'] ?? '')),
         ':anchor_text_before' => trim((string)($data['anchor_text_before'] ?? $thread['anchor_text_before'] ?? '')),
         ':anchor_text_after' => trim((string)($data['anchor_text_after'] ?? $thread['anchor_text_after'] ?? '')),
+        ':anchor_strategies' => $strategies,
         ':x' => array_key_exists('x', $data) ? (int)$data['x'] : $thread['x'],
         ':y' => array_key_exists('y', $data) ? (int)$data['y'] : $thread['y'],
         ':viewport_width' => array_key_exists('viewport_width', $data) ? (int)$data['viewport_width'] : $thread['viewport_width'],

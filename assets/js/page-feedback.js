@@ -239,6 +239,8 @@
                 ? Math.min(1, Math.max(0, ((usableRect.top + usableRect.bottom) / 2 - anchorEl.getBoundingClientRect().top) / Math.max(1, anchorEl.getBoundingClientRect().height)))
                 : 0;
 
+            const clickX = usableRect.left + usableRect.width / 2;
+            const clickY = usableRect.top + usableRect.height / 2;
             return {
                 anchor: {
                     selector: buildSelector(anchorEl),
@@ -246,6 +248,7 @@
                     selector_hash: hashString(elText + '|' + anchorEl.tagName),
                     anchor_text_before: elText.slice(0, 80),
                     anchor_text_after: elText.slice(-80),
+                    anchor_strategies: serializeStrategies(buildStrategies(anchorEl, clickX, clickY)),
                     x: Math.round(usableRect.left + window.scrollX + usableRect.width / 2),
                     y: Math.round(usableRect.top + window.scrollY + usableRect.height / 2),
                     anchor_offset_x: Number(offsetX.toFixed(4)),
@@ -576,21 +579,61 @@
             });
         }
 
-        // Resolve a pin's screen position by locating the anchor element via
-        // its stored CSS selector and offsetting within the current bounding
-        // rect — that survives reflows across viewport sizes and lets a pin
-        // follow its widget when the surrounding sidebar reorders. Returns
-        // null (pin hidden on this page) when the selector is missing,
-        // stale, resolves to the wrong element, or has zero area. We
-        // deliberately do NOT fall back to the absolute pageX/pageY captured
-        // at click time: on a different course where the widget moved or
-        // disappeared, frozen page coords land the pin in the wrong place.
+        // Resolve a pin's screen position via a layered set of anchors,
+        // tried in order:
+        //   1. Stable selector ([data-pf-anchor=…], #id) — fast path on
+        //      pages we control.
+        //   2. Label-relative — find the nearest matching heading and
+        //      position within its containing block at the stored offset.
+        //      Works on arbitrary HTML where we can't add markup.
+        //   3. Text-fragment — locate a unique snippet near the click via
+        //      TreeWalker and pin to its bounding rect.
+        //   4. Structural selector with text-match guard — legacy fallback
+        //      that handled pre-data-pf-anchor pins.
+        // Returns null (pin hidden on this page) when nothing resolves.
+        // We deliberately do NOT fall back to absolute pageX/pageY: on a
+        // different render where the widget moved or disappeared, frozen
+        // page coords land the pin somewhere meaningless.
         function computePinPosition(thread) {
-            const selector = thread.selector || '';
-            const offsetX = parseFloat(thread.anchor_offset_x);
-            const offsetY = parseFloat(thread.anchor_offset_y);
+            const stable = resolveStableSelector(thread);
+            if (stable) {
+                return stable;
+            }
+            const strategies = parseStrategies(thread.anchor_strategies);
+            const label = resolveLabelStrategy(strategies);
+            if (label) {
+                return label;
+            }
+            const fragment = resolveFragmentStrategy(strategies);
+            if (fragment) {
+                return fragment;
+            }
+            return resolveStructuralFallback(thread);
+        }
 
-            if (!selector || !Number.isFinite(offsetX) || !Number.isFinite(offsetY)) {
+        function parseStrategies(raw) {
+            if (!raw) {
+                return null;
+            }
+            if (typeof raw === 'object') {
+                return raw;
+            }
+            try {
+                const parsed = JSON.parse(String(raw));
+                return parsed && typeof parsed === 'object' ? parsed : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function resolveStableSelector(thread) {
+            const selector = thread.selector || '';
+            if (!selector) {
+                return null;
+            }
+            const stable = selector.indexOf('[data-pf-anchor=') === 0
+                || selector.charAt(0) === '#';
+            if (!stable) {
                 return null;
             }
             let element = null;
@@ -602,22 +645,159 @@
             if (!element) {
                 return null;
             }
-            // Stable anchors ([data-pf-anchor=…], #id) are uniquely identifying;
-            // structural walks (nth-of-type) can collide with a different
-            // element on a page with different data, so keep the text-match
-            // guard for those.
-            const isStructural = selector.indexOf('nth-of-type') !== -1;
-            if (isStructural && !elementMatchesAnchor(element, thread)) {
+            return positionWithinRect(element, thread.anchor_offset_x, thread.anchor_offset_y);
+        }
+
+        function resolveLabelStrategy(strategies) {
+            if (!strategies || !strategies.label || !strategies.label.text) {
                 return null;
             }
+            const wanted = String(strategies.label.text).trim();
+            if (!wanted) {
+                return null;
+            }
+            const heading = findHeadingByText(wanted);
+            if (!heading) {
+                return null;
+            }
+            const block = nearestBlockAncestor(heading) || heading;
+            const offset = Array.isArray(strategies.label.offset) ? strategies.label.offset : [0.5, 0.5];
+            return positionWithinRect(block, offset[0], offset[1]);
+        }
+
+        function resolveFragmentStrategy(strategies) {
+            if (!strategies || !strategies.fragment || !strategies.fragment.text) {
+                return null;
+            }
+            const needle = String(strategies.fragment.text);
+            const range = findTextRange(needle);
+            if (!range) {
+                return null;
+            }
+            const rect = range.getBoundingClientRect();
+            if (rect.width <= 0 && rect.height <= 0) {
+                return null;
+            }
+            return {
+                x: Math.round(rect.left + window.scrollX + rect.width / 2),
+                y: Math.round(rect.top + window.scrollY + rect.height / 2)
+            };
+        }
+
+        function resolveStructuralFallback(thread) {
+            const selector = thread.selector || '';
+            if (!selector || selector.indexOf('nth-of-type') === -1) {
+                return null;
+            }
+            let element = null;
+            try {
+                element = document.querySelector(selector);
+            } catch (e) {
+                return null;
+            }
+            if (!element || !elementMatchesAnchor(element, thread)) {
+                return null;
+            }
+            return positionWithinRect(element, thread.anchor_offset_x, thread.anchor_offset_y);
+        }
+
+        function positionWithinRect(element, rawOffsetX, rawOffsetY) {
+            const offsetX = parseFloat(rawOffsetX);
+            const offsetY = parseFloat(rawOffsetY);
+            const ox = Number.isFinite(offsetX) ? Math.min(1, Math.max(0, offsetX)) : 0.5;
+            const oy = Number.isFinite(offsetY) ? Math.min(1, Math.max(0, offsetY)) : 0.5;
             const rect = element.getBoundingClientRect();
             if (rect.width <= 0 || rect.height <= 0) {
                 return null;
             }
             return {
-                x: Math.round(rect.left + window.scrollX + (rect.width * offsetX)),
-                y: Math.round(rect.top + window.scrollY + (rect.height * offsetY))
+                x: Math.round(rect.left + window.scrollX + rect.width * ox),
+                y: Math.round(rect.top + window.scrollY + rect.height * oy)
             };
+        }
+
+        // Find a heading-like element whose trimmed text matches the
+        // captured label. First exact match in document order wins —
+        // non-unique labels still resolve, just to whichever section
+        // appears first. That's good enough as a layered fallback; the
+        // primary selector handles the disambiguated case.
+        function findHeadingByText(wanted) {
+            const headings = document.querySelectorAll(
+                'h1, h2, h3, h4, h5, h6, dt, legend, summary, [role="heading"]'
+            );
+            for (let i = 0; i < headings.length; i += 1) {
+                const text = (headings[i].textContent || '').trim().replace(/\s+/g, ' ');
+                if (text === wanted) {
+                    return headings[i];
+                }
+            }
+            return null;
+        }
+
+        function nearestBlockAncestor(element) {
+            let cursor = element.parentElement;
+            while (cursor && cursor !== document.body && cursor !== document.documentElement) {
+                const tag = cursor.tagName;
+                if (tag === 'SECTION' || tag === 'ARTICLE' || tag === 'ASIDE'
+                    || tag === 'MAIN' || tag === 'DIV' || tag === 'LI'
+                    || tag === 'FIELDSET' || tag === 'FORM' || tag === 'DETAILS'
+                    || tag === 'TD' || tag === 'TH' || tag === 'BLOCKQUOTE'
+                    || tag === 'NAV' || tag === 'HEADER' || tag === 'FOOTER') {
+                    return cursor;
+                }
+                cursor = cursor.parentElement;
+            }
+            return null;
+        }
+
+        // Locate the first text node containing the snippet and return
+        // a Range spanning the matched run, so callers can take its
+        // bounding rect for positioning. We deliberately match against
+        // a normalized text body — collapsing whitespace runs the same
+        // way the capture did — to survive minor reflow / wrap diffs.
+        function findTextRange(needle) {
+            if (!needle || needle.length < 8 || !document.body) {
+                return null;
+            }
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+                acceptNode: function (node) {
+                    if (!node.parentElement) {
+                        return NodeFilter.FILTER_REJECT;
+                    }
+                    if (root.contains(node) || node.parentElement.closest('.page-feedback-pin-layer')) {
+                        return NodeFilter.FILTER_REJECT;
+                    }
+                    return NodeFilter.FILTER_ACCEPT;
+                }
+            });
+            // Walk text nodes and look for the needle either inside one
+            // node or spanning sibling text nodes within the same parent.
+            let node = walker.nextNode();
+            const head = needle.slice(0, 20);
+            while (node) {
+                const text = node.nodeValue || '';
+                const idx = text.replace(/\s+/g, ' ').indexOf(head);
+                if (idx !== -1) {
+                    // Re-compute the index against the raw text to keep
+                    // the Range offset accurate when normalization shifted
+                    // characters around.
+                    const rawIdx = text.indexOf(head);
+                    if (rawIdx !== -1) {
+                        const end = Math.min(text.length, rawIdx + needle.length);
+                        try {
+                            const range = document.createRange();
+                            range.setStart(node, rawIdx);
+                            range.setEnd(node, end);
+                            return range;
+                        } catch (e) {
+                            // Bad offset (text mutated underneath us) —
+                            // fall through and keep searching.
+                        }
+                    }
+                }
+                node = walker.nextNode();
+            }
+            return null;
         }
 
         // Verify the element the selector resolved to is actually the one
@@ -861,6 +1041,7 @@
                 selector_hash: hashString(text + '|' + target.tagName),
                 anchor_text_before: text.slice(0, 80),
                 anchor_text_after: text.slice(-80),
+                anchor_strategies: serializeStrategies(buildStrategies(target, event.clientX, event.clientY)),
                 x: Math.round(event.pageX),
                 y: Math.round(event.pageY),
                 anchor_offset_x: Number(offsetX.toFixed(4)),
@@ -870,6 +1051,139 @@
                 scroll_x: Math.round(window.scrollX),
                 scroll_y: Math.round(window.scrollY)
             };
+        }
+
+        // Markup-free fallback anchors captured alongside the primary
+        // selector. Strategies are tried in order at render time when
+        // the selector can't be trusted: a label/heading near the click
+        // (positioned within its containing block), and a uniqueish
+        // text-fragment snippet. Pages we control still get the fast
+        // path via [data-pf-anchor]/#id selectors — this layer is for
+        // arbitrary HTML (course content) where we can't add markup.
+        function buildStrategies(target, clientX, clientY) {
+            const strategies = {};
+
+            const label = findLabelAnchor(target);
+            if (label) {
+                const blockRect = label.block.getBoundingClientRect();
+                let ox = 0.5;
+                let oy = 0.5;
+                if (blockRect.width > 0 && blockRect.height > 0
+                    && typeof clientX === 'number' && typeof clientY === 'number') {
+                    ox = Math.min(1, Math.max(0, (clientX - blockRect.left) / blockRect.width));
+                    oy = Math.min(1, Math.max(0, (clientY - blockRect.top) / blockRect.height));
+                }
+                strategies.label = {
+                    text: label.text.slice(0, 200),
+                    offset: [Number(ox.toFixed(4)), Number(oy.toFixed(4))]
+                };
+            }
+
+            const fragment = findFragmentAnchor(target);
+            if (fragment) {
+                strategies.fragment = { text: fragment.slice(0, 200) };
+            }
+
+            return strategies;
+        }
+
+        function serializeStrategies(strategies) {
+            if (!strategies || Object.keys(strategies).length === 0) {
+                return '';
+            }
+            try {
+                return JSON.stringify(strategies);
+            } catch (e) {
+                return '';
+            }
+        }
+
+        // Walk up from the click to find the nearest heading-like
+        // element (h1–h6, dt, legend, summary, or role="heading"). Pair
+        // it with the heading's containing block — typically the parent
+        // section/article/div — so the pin can land within that block
+        // at the click's relative offset rather than dot-on-the-heading.
+        function findLabelAnchor(target) {
+            const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6, dt, legend, summary, [role="heading"]';
+            let cursor = target;
+            let block = null;
+            while (cursor && cursor.nodeType === 1) {
+                if (cursor === document.body || cursor === document.documentElement) {
+                    break;
+                }
+                if (!block && isBlockLike(cursor)) {
+                    block = cursor;
+                }
+                const heading = cursor.matches(HEADING_SELECTOR)
+                    ? cursor
+                    : cursor.querySelector(':scope > ' + HEADING_SELECTOR);
+                if (heading) {
+                    const text = (heading.textContent || '').trim().replace(/\s+/g, ' ');
+                    if (text && text.length >= 2 && text.length <= 120) {
+                        return { text: text, block: block || cursor };
+                    }
+                }
+                cursor = cursor.parentElement;
+            }
+            return null;
+        }
+
+        // Picks a 30-100 character snippet of text near the click that
+        // is unique enough to relocate the pin via TreeWalker on render.
+        // Falls back to expanding the window when shorter slices match
+        // many places; returns null when nothing unique is in reach.
+        function findFragmentAnchor(target) {
+            const raw = (target.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!raw) {
+                return null;
+            }
+            const lengths = [60, 100, 140];
+            for (let i = 0; i < lengths.length; i += 1) {
+                const slice = raw.slice(0, lengths[i]).trim();
+                if (slice.length < 20) {
+                    continue;
+                }
+                if (countTextOccurrences(slice) === 1) {
+                    return slice;
+                }
+            }
+            return null;
+        }
+
+        function countTextOccurrences(needle) {
+            if (!needle) {
+                return 0;
+            }
+            const haystack = (document.body.innerText || document.body.textContent || '')
+                .replace(/\s+/g, ' ');
+            let count = 0;
+            let from = 0;
+            while (count < 3) {
+                const idx = haystack.indexOf(needle, from);
+                if (idx === -1) {
+                    break;
+                }
+                count += 1;
+                from = idx + needle.length;
+            }
+            return count;
+        }
+
+        function isBlockLike(element) {
+            if (!(element instanceof Element)) {
+                return false;
+            }
+            const tag = element.tagName;
+            // Common containing-block elements. Bootstrap cards/widgets
+            // are usually <div class="card">, sections in course content
+            // are <section>/<article>. We don't trust computed style
+            // here because at click-time it forces layout and the cost
+            // isn't worth it — tag-based is good enough.
+            return tag === 'SECTION' || tag === 'ARTICLE' || tag === 'ASIDE'
+                || tag === 'MAIN' || tag === 'DIV' || tag === 'LI'
+                || tag === 'FIELDSET' || tag === 'FORM' || tag === 'DETAILS'
+                || tag === 'TD' || tag === 'TH' || tag === 'BLOCKQUOTE'
+                || tag === 'NAV' || tag === 'HEADER' || tag === 'FOOTER';
         }
 
         function populateForm(form, configData, anchor) {
