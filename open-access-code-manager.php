@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/app_settings.php';
+require_once __DIR__ . '/includes/open_access_publish_service.php';
 
 requireAuth(1); // admin only
 requireCSRFToken();
@@ -9,6 +10,28 @@ requireCSRFToken();
 $base = APP_BASE_PATH;
 $authUser = getCurrentUser();
 $authIdir = $authUser['IDIR'] ?? 'unknown';
+
+/**
+ * Re-publish the static .php files and translate the result into a flash.
+ */
+function flashRepublish(PDO $db, string $action): void
+{
+    try {
+        $result = publishOpenAccessPages($db);
+        $msg = "Republished " . count($result['published']) . " open access page(s)";
+        if (!empty($result['removed'])) {
+            $msg .= ', removed ' . count($result['removed']);
+        }
+        if ($action !== '') {
+            $msg = ucfirst($action) . ' complete. ' . $msg . '.';
+        } else {
+            $msg .= '.';
+        }
+        setFlash($msg, 'success');
+    } catch (Throwable $e) {
+        setFlash('Publish failed: ' . $e->getMessage(), 'danger');
+    }
+}
 
 // --- POST actions ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -40,7 +63,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         setAppSetting('open_access_code_created', date('Y-m-d H:i:s'));
         setAppSetting('open_access_code_created_by', $authIdir);
 
-        setFlash('Access code rotated. New code: ' . $newCode, 'success');
+        flashRepublish($db, 'rotate');
+    } elseif ($action === 'republish') {
+        flashRepublish($db, '');
     } elseif ($action === 'restore') {
         $index = (int) ($_POST['index'] ?? -1);
         $history = json_decode(getAppSetting('open_access_code_history') ?? '[]', true);
@@ -68,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setAppSetting('open_access_code_created_by', $restored['createdby']);
             setAppSetting('open_access_code_history', json_encode($history));
 
-            setFlash('Restored code: ' . $restored['code'], 'success');
+            flashRepublish($db, 'restore');
         } else {
             setFlash('Could not restore: invalid history entry.', 'danger');
         }
@@ -158,7 +183,7 @@ include 'includes/header.php';
 
                     <details class="mb-3">
                         <summary class="text-body-secondary">Example link</summary>
-                        <code class="d-block mt-2 text-break"><?= htmlspecialchars($openAccessUrl) ?>/?course=example&amp;accesscode=<?= htmlspecialchars($currentCode ?? 'XXXXX') ?></code>
+                        <code class="d-block mt-2 text-break"><?= htmlspecialchars($openAccessUrl) ?>/example.php?accesscode=<?= htmlspecialchars($currentCode ?? 'XXXXX') ?></code>
                     </details>
 
                     <div class="alert alert-danger-subtle border-danger-subtle">
@@ -166,14 +191,27 @@ include 'includes/header.php';
                         <strong>all</strong> Open Access courses until partners receive the updated links.
                     </div>
 
-                    <form method="post" onsubmit="return confirm('Are you sure? This will invalidate ALL existing Open Access links immediately.')">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="action" value="rotate">
-                        <button type="submit" class="btn btn-danger">
-                            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-                            Invalidate and Generate New Code
-                        </button>
-                    </form>
+                    <div class="d-flex flex-wrap gap-2">
+                        <form method="post" onsubmit="return confirm('Are you sure? This will invalidate ALL existing Open Access links immediately.')">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="rotate">
+                            <button type="submit" class="btn btn-danger">
+                                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                                Invalidate and Generate New Code
+                            </button>
+                        </form>
+                        <form method="post">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="republish">
+                            <button type="submit" class="btn btn-outline-primary">
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                Republish Now
+                            </button>
+                        </form>
+                    </div>
+                    <p class="form-text mt-2">
+                        Files are also republished automatically on a schedule and whenever you rotate or restore a code.
+                    </p>
                 </div>
             </div>
 
@@ -221,8 +259,10 @@ include 'includes/header.php';
                 <?php else : ?>
                     <ul class="list-group list-group-flush">
                         <?php foreach ($courses as $course) :
-                            $slug = strtolower(str_replace(' ', '-', $course['CourseShort'] ?? ''));
-                            $previewUrl = $openAccessUrl . '/?course=' . urlencode($slug) . '&accesscode=' . urlencode($currentCode ?? '');
+                            $slug = openAccessSlug($course['CourseShort'] ?? '');
+                            $previewUrl = $slug === ''
+                                ? ''
+                                : $openAccessUrl . '/' . rawurlencode($slug) . '.php?accesscode=' . rawurlencode($currentCode ?? '');
                             ?>
                             <li class="list-group-item">
                                 <div class="fw-bold"><?= htmlspecialchars($course['CourseName']) ?></div>
@@ -233,7 +273,7 @@ include 'includes/header.php';
                                     <?php if ($currentCode && $slug) : ?>
                                         <span class="text-body-secondary mx-1">|</span>
                                         <a href="<?= htmlspecialchars($previewUrl) ?>" target="_blank" rel="noopener">
-                                            Open Access Preview
+                                            Open Access Page
                                             <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
                                         </a>
                                     <?php endif; ?>
@@ -252,10 +292,11 @@ include 'includes/header.php';
                     <ol class="mb-0">
                         <li>A course is opted into Open Access via its course record
                             (<code>OpenAccessOptin</code> field).</li>
-                        <li>A link is generated with the global access code embedded as a
-                            query parameter.</li>
-                        <li>Partners distribute these links to their learners, who can view
-                            course details and upcoming class schedules without IDIR authentication.</li>
+                        <li>The publisher writes one static <code>&lt;slug&gt;.php</code> file per opted-in
+                            course into <code><?= htmlspecialchars(OPEN_ACCESS_PUBLISH_DIR) ?></code>.
+                            Each file embeds the current access code.</li>
+                        <li>Partners distribute the resulting URLs to their learners, who view course
+                            details and upcoming class schedules without IDIR authentication.</li>
                         <li>Rotating the code immediately invalidates all existing links.
                             New links must be shared with partners.</li>
                     </ol>

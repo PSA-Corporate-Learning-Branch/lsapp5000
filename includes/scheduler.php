@@ -146,6 +146,13 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 18,
         ],
+        'open_access_publish' => [
+            'label' => 'Open Access Publisher',
+            'command' => [PHP_BINARY, $projectRoot . 'tools/publish_open_access.php'],
+            'schedule' => '*/30 * * * *',
+            'platform' => 'any',
+            'sort_order' => 19,
+        ],
     ];
 }
 

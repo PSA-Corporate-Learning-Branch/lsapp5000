@@ -801,7 +801,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('page_feedback_push',       'Page Feedback Push',            'tools/page-feedback-push.php',                '*/5 * * * *', 'any',     15),
     ('page_feedback_pull',       'Page Feedback Pull',            'tools/page-feedback-pull.php',                '*/15 * * * *','any',     16),
     ('page_feedback_repair',     'Page Feedback Repair',          'tools/page-feedback-repair.php',              '0 */2 * * *', 'any',     17),
-    ('page_feedback_auto_close', 'Page Feedback Auto-Close',      'tools/page-feedback-auto-close.php',          '* * * * *',   'any',     18);
+    ('page_feedback_auto_close', 'Page Feedback Auto-Close',      'tools/page-feedback-auto-close.php',          '* * * * *',   'any',     18),
+    ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19);
 
 -- Seed default email templates
 INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES

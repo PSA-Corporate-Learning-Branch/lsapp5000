@@ -132,6 +132,22 @@ if (!defined('OPEN_ACCESS_PUBLIC_URL')) {
 }
 
 /**
+ * OPEN_ACCESS_PUBLISH_DIR: Filesystem directory where the per-course static
+ * .php files are written by the open access publisher.
+ *
+ * Defaults to PROJECT_ROOT/openaccess/ so the dev_router can serve them. In
+ * production, override in config.local.php to point at the directory served by
+ * the public web host, matching the legacy layout:
+ *
+ *   define('OPEN_ACCESS_PUBLISH_DIR', 'E:/WebSites/lsapp-data/openaccess/');
+ *
+ * Must end with a trailing directory separator.
+ */
+if (!defined('OPEN_ACCESS_PUBLISH_DIR')) {
+    define('OPEN_ACCESS_PUBLISH_DIR', PROJECT_ROOT . 'openaccess' . DIRECTORY_SEPARATOR);
+}
+
+/**
  * STORAGE_DIR: Base directory for all application data
  *
  * This directory contains:
