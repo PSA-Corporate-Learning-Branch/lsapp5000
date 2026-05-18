@@ -338,7 +338,133 @@ function cronRunsPerDay(string $schedule): int
 }
 
 /**
+ * Compute the next N times a cron schedule will fire after the given time.
+ *
+ * @return list<\DateTimeImmutable>
+ */
+function nextRunTimes(string $schedule, \DateTimeImmutable $after, int $count = 5): array
+{
+    $times = [];
+    $cursor = $after;
+    for ($i = 0; $i < $count; $i++) {
+        $next = nextRunTime($schedule, $cursor);
+        // Guard against the +1 day fallback returning a non-matching time
+        // by stopping if we don't make forward progress.
+        if (!empty($times) && $next <= end($times)) {
+            break;
+        }
+        $times[] = $next;
+        $cursor = $next;
+    }
+    return $times;
+}
+
+/**
+ * Render a cron expression as a human-readable description.
+ *
+ * Covers common shapes (every N minutes/hours, hourly at :MM, daily at HH:MM,
+ * weekday at HH:MM, weekdays-only at HH:MM, day-of-month at HH:MM). Falls
+ * back to the raw expression for patterns it doesn't recognize.
+ */
+function describeCronSchedule(string $schedule): string
+{
+    $fields = preg_split('/\s+/', trim($schedule));
+    if (count($fields) !== 5) {
+        return $schedule;
+    }
+    [$min, $hour, $dom, $month, $dow] = $fields;
+
+    $weekdayNames = [
+        0 => 'Sundays', 1 => 'Mondays', 2 => 'Tuesdays', 3 => 'Wednesdays',
+        4 => 'Thursdays', 5 => 'Fridays', 6 => 'Saturdays',
+    ];
+
+    $isStar = fn(string $f): bool => $f === '*';
+    $isNum  = fn(string $f): bool => ctype_digit($f);
+    $stepOf = function (string $f): ?int {
+        return preg_match('/^\*\/(\d+)$/', $f, $m) ? (int)$m[1] : null;
+    };
+
+    // Everything-but-time wildcards: monthly/weekly fields all '*'
+    $unrestricted = $isStar($dom) && $isStar($month) && $isStar($dow);
+
+    if ($unrestricted) {
+        if ($isStar($min) && $isStar($hour)) {
+            return 'Every minute';
+        }
+        if (($step = $stepOf($min)) !== null && $isStar($hour)) {
+            return $step === 1 ? 'Every minute' : "Every {$step} minutes";
+        }
+        if ($min === '0' && $isStar($hour)) {
+            return 'Hourly, on the hour';
+        }
+        if ($isNum($min) && $isStar($hour)) {
+            return 'Hourly at :' . str_pad($min, 2, '0', STR_PAD_LEFT);
+        }
+        if ($min === '0' && ($step = $stepOf($hour)) !== null) {
+            return $step === 1 ? 'Hourly, on the hour' : "Every {$step} hours";
+        }
+        if ($isNum($min) && $isNum($hour)) {
+            return sprintf('Daily at %02d:%02d', (int)$hour, (int)$min);
+        }
+    }
+
+    // Restricted by day-of-week only
+    if ($isStar($dom) && $isStar($month) && !$isStar($dow)) {
+        if ($isNum($min) && $isNum($hour)) {
+            $time = sprintf('%02d:%02d', (int)$hour, (int)$min);
+            if ($dow === '1-5') {
+                return "Weekdays at {$time}";
+            }
+            if ($dow === '0,6' || $dow === '6,0') {
+                return "Weekends at {$time}";
+            }
+            if ($isNum($dow) && isset($weekdayNames[(int)$dow])) {
+                return $weekdayNames[(int)$dow] . " at {$time}";
+            }
+        }
+    }
+
+    // Restricted by day-of-month
+    if (!$isStar($dom) && $isStar($month) && $isStar($dow)) {
+        if ($isNum($min) && $isNum($hour) && $isNum($dom)) {
+            return sprintf('Day %d of each month at %02d:%02d', (int)$dom, (int)$hour, (int)$min);
+        }
+    }
+
+    return $schedule;
+}
+
+/**
+ * Common cron-expression presets surfaced in the scheduler editor.
+ *
+ * Order matters — presets render in the listed order, grouped by frequency.
+ *
+ * @return array<string, string> Map of cron expression → human label.
+ */
+function cronPresets(): array
+{
+    return [
+        '* * * * *'     => 'Every minute',
+        '*/5 * * * *'   => 'Every 5 minutes',
+        '*/15 * * * *'  => 'Every 15 minutes',
+        '*/30 * * * *'  => 'Every 30 minutes',
+        '0 * * * *'     => 'Hourly',
+        '0 */2 * * *'   => 'Every 2 hours',
+        '0 */6 * * *'   => 'Every 6 hours',
+        '0 2 * * *'     => 'Daily at 02:00',
+        '0 6 * * *'     => 'Daily at 06:00',
+        '0 9 * * 1'     => 'Mondays at 09:00',
+        '0 17 * * 5'    => 'Fridays at 17:00',
+        '0 4 * * 0'     => 'Sundays at 04:00',
+    ];
+}
+
+/**
  * Validate a cron schedule expression. Returns an error message or null if valid.
+ *
+ * Hard errors only — high-frequency schedules (e.g. every minute) are valid
+ * and supported, but get a non-blocking warning via warnCronSchedule().
  */
 function validateCronSchedule(string $schedule): ?string
 {
@@ -351,13 +477,18 @@ function validateCronSchedule(string $schedule): ?string
         return 'Cron expression contains invalid characters.';
     }
 
-    $runsPerDay = cronRunsPerDay($schedule);
-    if ($runsPerDay === 0) {
-        return null; // weekly/monthly — fires less than daily, that's fine
-    }
-    if ($runsPerDay > 300) {
-        return "This schedule fires ~{$runsPerDay}x/day (every minute). Verify this is intentional.";
-    }
+    return null;
+}
 
+/**
+ * Non-blocking warning for a cron expression — e.g. "fires very frequently".
+ * Returns null when there's nothing to flag.
+ */
+function warnCronSchedule(string $schedule): ?string
+{
+    $runsPerDay = cronRunsPerDay($schedule);
+    if ($runsPerDay > 300) {
+        return "Fires roughly every minute ({$runsPerDay}x/day). Make sure this is intentional.";
+    }
     return null;
 }

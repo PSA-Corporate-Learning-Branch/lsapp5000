@@ -86,51 +86,13 @@ if (isset($_GET['edit'])) {
     $candidate = $editStmt->fetch();
     if ($candidate && scheduledTaskDefinition($candidate['key']) !== null) {
         $candidate['trusted_command'] = scheduledTaskCommandDisplay(scheduledTaskDefinition($candidate['key']));
+        // Preset chips and back-navigation use ?schedule=... to seed the
+        // field; treat it as a preview value without persisting.
+        if (isset($_GET['schedule'])) {
+            $candidate['schedule'] = trim((string)$_GET['schedule']);
+        }
         $editTask = $candidate;
     }
-}
-
-// Human-readable schedule descriptions
-function describeSchedule(string $schedule): string
-{
-    return match ($schedule) {
-        '* * * * *' => 'Every minute',
-        '0 * * * *' => 'Hourly',
-        default => (function () use ($schedule) {
-            $f = preg_split('/\s+/', $schedule);
-            if (count($f) !== 5) {
-                return $schedule;
-            }
-            $parts = [];
-            // Step patterns
-            if (str_starts_with($f[0], '*/')) {
-                return 'Every ' . substr($f[0], 2) . ' minutes';
-            }
-            if ($f[0] !== '*' && str_starts_with($f[1], '*/')) {
-                return 'Every ' . substr($f[1], 2) . ' hours';
-            }
-            // Minute wildcard with fixed minute = hourly at :NN
-            if ($f[1] === '*' && $f[0] !== '*' && !str_contains($f[0], '/')) {
-                return 'Hourly at :' . str_pad($f[0], 2, '0', STR_PAD_LEFT);
-            }
-            // Day of week
-            $days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-            if ($f[4] !== '*') {
-                $parts[] = $days[(int)$f[4]] ?? $f[4];
-            }
-            // Time
-            if ($f[1] !== '*' && $f[0] !== '*') {
-                $parts[] = sprintf('%d:%02d', (int)$f[1], (int)$f[0]);
-            } elseif ($f[1] !== '*') {
-                $parts[] = sprintf('%d:00', (int)$f[1]);
-            }
-            // Daily/monthly
-            if ($f[4] === '*' && $f[2] === '*') {
-                $parts[] = 'daily';
-            }
-            return implode(' ', $parts) ?: $schedule;
-        })(),
-    };
 }
 
 $page_title = 'Scheduled Tasks';
@@ -217,8 +179,50 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                             <div class="mb-3">
                                 <label for="edit_schedule" class="form-label">Schedule <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="edit_schedule" name="schedule" required value="<?= htmlspecialchars($editTask['schedule']) ?>">
-                                <div class="form-text">5-field cron expression: <code>minute hour day-of-month month day-of-week</code></div>
+
+                                <?php $presets = cronPresets(); $editKey = urlencode($editTask['key']); ?>
+                                <div class="d-flex flex-wrap gap-1 mb-2" role="group" aria-label="Common schedule presets">
+                                    <?php foreach ($presets as $cronValue => $cronLabel) :
+                                        $isActive = trim($editTask['schedule']) === $cronValue;
+                                        $href = $base . '/settings/scheduler.php?edit=' . $editKey . '&schedule=' . urlencode($cronValue);
+                                    ?>
+                                        <a class="btn btn-sm <?= $isActive ? 'btn-primary' : 'btn-outline-secondary' ?>"
+                                           href="<?= htmlspecialchars($href) ?>"
+                                           title="<?= htmlspecialchars($cronValue) ?>">
+                                            <?= htmlspecialchars($cronLabel) ?>
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
+
+                                <input type="text" class="form-control font-monospace" id="edit_schedule" name="schedule" required
+                                       value="<?= htmlspecialchars($editTask['schedule']) ?>"
+                                       autocomplete="off"
+                                       spellcheck="false"
+                                       list="cron-presets"
+                                       aria-describedby="schedule-help schedule-preview"
+                                       hx-get="<?= $base ?>/settings/scheduler-preview.php"
+                                       hx-trigger="load, input changed delay:250ms"
+                                       hx-target="#schedule-preview"
+                                       hx-swap="outerHTML"
+                                       hx-include="this">
+
+                                <datalist id="cron-presets">
+                                    <?php foreach ($presets as $cronValue => $cronLabel) : ?>
+                                        <option value="<?= htmlspecialchars($cronValue) ?>"><?= htmlspecialchars($cronLabel) ?></option>
+                                    <?php endforeach; ?>
+                                </datalist>
+
+                                <div id="schedule-help" class="form-text mt-2">
+                                    Five fields: <code>minute hour day-of-month month day-of-week</code>.
+                                    Use <code>*</code> for any value, <code>*/N</code> for every N,
+                                    or a specific number. Day-of-week is <code>0</code>=Sun &hellip; <code>6</code>=Sat.
+                                </div>
+
+                                <div id="schedule-preview" class="border rounded p-3 bg-body-tertiary mt-3">
+                                    <div class="text-body-secondary small mb-0">
+                                        <?= htmlspecialchars(describeCronSchedule($editTask['schedule'])) ?> &mdash; preview loads when JavaScript is enabled.
+                                    </div>
+                                </div>
                             </div>
                             <div class="d-flex gap-2">
                                 <button type="submit" class="btn btn-primary">Save Changes</button>
@@ -252,7 +256,7 @@ include __DIR__ . '/../includes/header.php';
                                             </td>
                                             <td>
                                                 <?php $rpd = cronRunsPerDay($task['schedule']); ?>
-                                                <span class="small"><?= htmlspecialchars(describeSchedule($task['schedule'])) ?></span>
+                                                <span class="small"><?= htmlspecialchars(describeCronSchedule($task['schedule'])) ?></span>
                                                 <?php if ($rpd > 24) : ?>
                                                     <span class="badge bg-warning-subtle text-warning-emphasis"><?= $rpd ?>x/day</span>
                                                 <?php endif; ?>
