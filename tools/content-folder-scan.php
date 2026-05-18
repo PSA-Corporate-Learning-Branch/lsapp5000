@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
 set_time_limit(0);
+ini_set('memory_limit', '-1');
 
 /**
  * Content Folder Scanner
