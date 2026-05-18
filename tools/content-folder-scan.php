@@ -3,6 +3,8 @@
 require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
+set_time_limit(0);
+
 /**
  * Content Folder Scanner
  *
