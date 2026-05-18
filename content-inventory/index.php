@@ -10,7 +10,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
 
-requireAuth(true);
+requireAuth(false);
 
 $base = APP_BASE_PATH;
 $liDb = getContentInventoryDb();
