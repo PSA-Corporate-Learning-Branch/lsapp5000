@@ -186,6 +186,7 @@ $base = APP_BASE_PATH;
                             More
                         </a>
                         <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="<?= $base ?>/documentation/">Documentation</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/content-inventory/">Content Inventory</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/function-map.php">Functions</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/newsletters/">Emailer</a></li>
@@ -196,9 +197,6 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/taxonomy.php">Taxonomy</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/venues.php">Venues</a></li>
                         </ul>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="<?= $base ?>/documentation/">Docs</a>
                     </li>
                     <?php if (isAdmin()) : ?>
                     <li class="nav-item dropdown">
