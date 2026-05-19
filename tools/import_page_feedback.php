@@ -82,6 +82,23 @@ $insertRow = function (PDO $db, string $table, array $row): void {
     $stmt->execute();
 };
 
+// Legacy seed files predate the New/Backlog kanban reshape and may
+// still carry 'open' or 'in_review' status values. Remap to 'backlog'
+// on the way in so the CHECK constraint doesn't reject the import.
+$legacyStatusRemap = ['open' => 'backlog', 'in_review' => 'backlog'];
+$remapped = 0;
+foreach ($threads as &$t) {
+    $current = (string)($t['status'] ?? '');
+    if (isset($legacyStatusRemap[$current])) {
+        $t['status'] = $legacyStatusRemap[$current];
+        $remapped++;
+    }
+}
+unset($t);
+if ($remapped > 0) {
+    echo "Remapped $remapped legacy status value(s) to 'backlog' on import.\n";
+}
+
 $db->beginTransaction();
 try {
     foreach ($threads as $t) {
