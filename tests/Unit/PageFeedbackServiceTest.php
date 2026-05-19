@@ -620,11 +620,26 @@ class PageFeedbackServiceTest extends TestCase
             'note_body' => 'Dashboard issue',
         ], 'TEST001');
 
-        $updated = setPageFeedbackStatus($this->db, (int)$thread['id'], 'in_review', 'TEST002');
+        $updated = setPageFeedbackStatus($this->db, (int)$thread['id'], 'archived', 'TEST002');
 
-        $this->assertSame('in_review', $updated['status']);
+        $this->assertSame('archived', $updated['status']);
         $this->assertSame('TEST002', $updated['resolved_by']);
         $this->assertNotEmpty($updated['resolved_at']);
+    }
+
+    public function testBacklogTransitionDoesNotSetResolvedMetadata(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'note_body' => 'Dashboard issue',
+        ], 'TEST001');
+
+        $updated = setPageFeedbackStatus($this->db, (int)$thread['id'], 'backlog', 'TEST002');
+
+        $this->assertSame('backlog', $updated['status']);
+        $this->assertNull($updated['resolved_at']);
+        $this->assertNull($updated['resolved_by']);
     }
 
     public function testClosingFeedbackQueuesEmailToSubmitter(): void
@@ -675,8 +690,8 @@ class PageFeedbackServiceTest extends TestCase
             'note_body' => 'Another issue.',
         ], 'TEST001');
 
+        setPageFeedbackStatus($this->db, (int)$thread['id'], 'backlog', 'TEST002');
         setPageFeedbackStatus($this->db, (int)$thread['id'], 'in_progress', 'TEST002');
-        setPageFeedbackStatus($this->db, (int)$thread['id'], 'in_review', 'TEST002');
 
         $count = (int)$this->db->query(
             "SELECT COUNT(*) FROM email_queue WHERE context_json LIKE '%page_feedback.closed%'"

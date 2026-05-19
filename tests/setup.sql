@@ -591,8 +591,8 @@ CREATE TABLE IF NOT EXISTS page_feedback_threads (
     proposed_text TEXT,
     priority TEXT NOT NULL DEFAULT 'normal'
         CHECK(priority IN ('low', 'normal', 'high', 'critical')),
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK(status IN ('open', 'in_progress', 'in_review', 'closed', 'archived')),
+    status TEXT NOT NULL DEFAULT 'new'
+        CHECK(status IN ('new', 'backlog', 'in_progress', 'closed', 'archived')),
     visibility TEXT NOT NULL DEFAULT 'internal'
         CHECK(visibility IN ('internal', 'team')),
     created_by TEXT NOT NULL,

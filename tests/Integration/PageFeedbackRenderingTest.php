@@ -24,7 +24,7 @@ class PageFeedbackRenderingTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, page_title, note_title, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard', 'Calendar overlap', 'The week card wraps badly.', 'high', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard', 'Calendar overlap', 'The week card wraps badly.', 'high', 'backlog', 'internal', 'TEST001')
         ");
 
         $html = $this->renderPage('feedback/index.php');
@@ -38,7 +38,7 @@ class PageFeedbackRenderingTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, page_title, note_title, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard', 'Calendar overlap', 'The week card wraps badly.', 'high', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard', 'Calendar overlap', 'The week card wraps badly.', 'high', 'backlog', 'internal', 'TEST001')
         ");
         $threadId = (int)$this->db->lastInsertId();
         $this->db->exec("

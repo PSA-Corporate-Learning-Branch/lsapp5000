@@ -315,9 +315,9 @@ try {
                     ? $m['note_title']
                     : (!empty($m['original_text']) ? 'Suggested edit' : (mb_strimwidth(trim((string)$m['note_body']), 0, 60, '…') ?: 'Untitled feedback'));
                 $statusBadge = match ((string)$m['status']) {
-                    'open' => 'bg-warning-subtle text-warning-emphasis',
+                    'new' => 'bg-warning-subtle text-warning-emphasis',
+                    'backlog' => 'bg-primary-subtle text-primary-emphasis',
                     'in_progress' => 'bg-info-subtle text-info-emphasis',
-                    'in_review' => 'bg-primary-subtle text-primary-emphasis',
                     'closed' => 'bg-success-subtle text-success-emphasis',
                     default => 'bg-secondary-subtle text-secondary-emphasis',
                 };

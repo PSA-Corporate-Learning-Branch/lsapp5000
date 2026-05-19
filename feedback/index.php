@@ -28,9 +28,9 @@ $hideClosed = !empty($_GET['hide_closed']);
 // Order here drives the on-screen column order.
 // ---------------------------------------------------------------------
 $kanbanColumns = [
-    'open'        => ['label' => 'To Do',       'badge' => 'bg-warning-subtle text-warning-emphasis'],
+    'new'         => ['label' => 'New',         'badge' => 'bg-warning-subtle text-warning-emphasis'],
+    'backlog'     => ['label' => 'Backlog',     'badge' => 'bg-primary-subtle text-primary-emphasis'],
     'in_progress' => ['label' => 'In Progress', 'badge' => 'bg-info-subtle text-info-emphasis'],
-    'in_review'   => ['label' => 'In Review',   'badge' => 'bg-primary-subtle text-primary-emphasis'],
     'closed'      => ['label' => 'Closed',      'badge' => 'bg-success-subtle text-success-emphasis'],
 ];
 $archivedLabel = 'Archived';
@@ -169,7 +169,7 @@ function renderKanbanCard(array $thread, array $kanbanColumns): string
     $syncStatus = (string)($thread['sync_status'] ?? 'pending');
     $isBlocked = isset(($GLOBALS['__pageFeedbackBlockedIds'] ?? [])[$threadId]);
     $rollup = ($GLOBALS['__pageFeedbackSubIssueRollup'] ?? [])[$threadId] ?? null;
-    $movableTargets = ['open', 'in_progress', 'in_review', 'closed', 'archived'];
+    $movableTargets = ['new', 'backlog', 'in_progress', 'closed', 'archived'];
     $csrf = csrfField();
 
     ob_start();
@@ -338,7 +338,7 @@ function renderTableView(array $threads, array $kanbanColumns, bool $showArchive
                             $syncStatus = (string)($thread['sync_status'] ?? 'pending');
                             $isBlocked = isset(($GLOBALS['__pageFeedbackBlockedIds'] ?? [])[$threadId]);
                             $rollup = ($GLOBALS['__pageFeedbackSubIssueRollup'] ?? [])[$threadId] ?? null;
-                            $movableTargets = ['open', 'in_progress', 'in_review', 'closed', 'archived'];
+                            $movableTargets = ['new', 'backlog', 'in_progress', 'closed', 'archived'];
                             ?>
                         <tr>
                             <td class="text-end text-body-secondary">#<?= $threadId ?></td>
