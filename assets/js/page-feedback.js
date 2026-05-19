@@ -18,7 +18,7 @@
         // Threads in these statuses are considered "active" — they're the
         // default visible set. Resolved/closed/archived are hidden unless
         // the drawer's "Include resolved/closed" toggle is on.
-        const ACTIVE_STATUSES = ['open', 'in_progress', 'in_review'];
+        const ACTIVE_STATUSES = ['new', 'backlog', 'in_progress'];
 
         const PREFS_KEY = 'lsapp.pageFeedback.prefs.v1';
         function readPrefs() {
@@ -122,7 +122,7 @@
 
         function visibleThreads() {
             return state.threads.filter(function (t) {
-                if (!prefs.showResolved && ACTIVE_STATUSES.indexOf(t.status || 'open') === -1) {
+                if (!prefs.showResolved && ACTIVE_STATUSES.indexOf(t.status || 'new') === -1) {
                     return false;
                 }
                 if (prefs.mineOnly && config.currentUser && (t.created_by || '') !== config.currentUser) {
@@ -910,7 +910,7 @@
 
         function buildPreviewMarkup(preview, permalink) {
             const title = preview.note_title || (preview.has_suggested_edit ? 'Suggested edit' : 'Untitled feedback');
-            const status = preview.status || 'open';
+            const status = preview.status || 'new';
             const priority = preview.priority || 'normal';
             const excerpt = preview.note_body_excerpt || '';
             const commentCount = Number(preview.comment_count || 0);
