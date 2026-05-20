@@ -10,25 +10,25 @@ class CoursesFeaturedNormalizedTest extends TestCase
 {
     public function testFeaturedColumnIsIntegerWithCheckAndDefaultZero(): void
     {
-        $columns = $this->db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_ASSOC);
+        $columns = $this->db->query("PRAGMA table_info(_courses)")->fetchAll(PDO::FETCH_ASSOC);
         $featured = null;
         foreach ($columns as $col) {
-            if ($col['name'] === 'Featured') {
+            if ($col['name'] === 'featured') {
                 $featured = $col;
                 break;
             }
         }
 
-        $this->assertNotNull($featured, 'courses.Featured column should exist');
+        $this->assertNotNull($featured, '_courses.featured column should exist');
         $this->assertSame('INTEGER', strtoupper($featured['type']));
         $this->assertSame('0', (string)$featured['dflt_value']);
         $this->assertSame(1, (int)$featured['notnull']);
 
-        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='courses'")->fetchColumn();
+        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='_courses'")->fetchColumn();
         $this->assertMatchesRegularExpression(
-            '/Featured\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s+CHECK\s*\(\s*Featured\s+IN\s*\(\s*0\s*,\s*1\s*\)\s*\)/i',
+            '/featured\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s+CHECK\s*\(\s*featured\s+IN\s*\(\s*0\s*,\s*1\s*\)\s*\)/i',
             $sql,
-            'Featured CHECK constraint should match (0, 1)'
+            'featured CHECK constraint should match (0, 1)'
         );
     }
 

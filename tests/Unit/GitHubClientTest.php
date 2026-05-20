@@ -127,7 +127,7 @@ class GitHubClientTest extends TestCase
 
     public function testRepositoryUrlColumnExistsOnCourses(): void
     {
-        $columns = $this->db->query("PRAGMA table_info(courses)")->fetchAll();
+        $columns = $this->db->query("PRAGMA table_info(_courses)")->fetchAll();
         $names = array_column($columns, 'name');
         $this->assertContains('repository_url', $names);
     }

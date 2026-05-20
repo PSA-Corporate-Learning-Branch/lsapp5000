@@ -126,59 +126,63 @@ INSERT INTO delivery_methods (id, name, description, slug, display_order) VALUES
 (5, 'Webinar', 'A live presentation that includes interaction with learners via Q & As, polls, or other engagement techniques.', 'webinar', 30),
 (6, 'eLearning', 'Broadly refers to all formal online learning. This includes live sessions and self-paced courses.', 'elearning', 40);
 
--- Courses table
-CREATE TABLE courses (
-    CourseID TEXT PRIMARY KEY,
-    Status TEXT CHECK(Status IN ('Active', 'Inactive', 'Draft', 'Requested')),
-    CourseName TEXT,
-    CourseShort TEXT,
-    ItemCode TEXT,
-    ClassTimes TEXT,
-    ClassDays TEXT,
-    ELM TEXT,
-    PreWork TEXT,
-    PostWork TEXT,
-    MinMax TEXT,
-    CourseNotes TEXT,
-    Requested TEXT,
+-- Courses storage table.
+--
+-- The table itself is `_courses` (Phase E.1 rename — see schema.sql for
+-- background). A compatibility VIEW `courses` further below re-exposes the
+-- legacy PascalCase column names so unmigrated code keeps working.
+CREATE TABLE _courses (
+    course_id TEXT PRIMARY KEY,
+    status TEXT CHECK(status IN ('Active', 'Inactive', 'Draft', 'Requested')),
+    course_name TEXT,
+    course_short TEXT,
+    item_code TEXT,
+    class_times TEXT,
+    class_days TEXT,
+    elm TEXT,
+    pre_work TEXT,
+    post_work TEXT,
+    min_max TEXT,
+    course_notes TEXT,
+    requested TEXT,
     requested_by_person_id INTEGER REFERENCES people(id),
-    EffectiveDate TEXT,
-    CourseDescription TEXT,
-    CourseAbstract TEXT,
-    Prerequisites TEXT,
-    Keywords TEXT,
-    ProjectNumber TEXT,
-    Responsibility TEXT,
-    ServiceLine TEXT,
-    STOB TEXT,
-    MinEnroll INTEGER,
-    MaxEnroll INTEGER,
-    StartTime TEXT,
-    EndTime TEXT,
-    Color TEXT,
-    Featured INTEGER NOT NULL DEFAULT 0 CHECK(Featured IN (0, 1)),
-    EvaluationsLink TEXT,
-    LearningHubPartner INTEGER,
-    Alchemer TEXT,
+    effective_date TEXT,
+    course_description TEXT,
+    course_abstract TEXT,
+    prerequisites TEXT,
+    keywords TEXT,
+    project_number TEXT,
+    responsibility TEXT,
+    service_line TEXT,
+    stob TEXT,
+    min_enroll INTEGER,
+    max_enroll INTEGER,
+    start_time TEXT,
+    end_time TEXT,
+    color TEXT,
+    featured INTEGER NOT NULL DEFAULT 0 CHECK(featured IN (0, 1)),
+    evaluations_link TEXT,
+    learninghub_partner_id INTEGER,
+    alchemer TEXT,
     topic_id INTEGER,
     audience_id INTEGER,
     delivery_method_id INTEGER,
-    Levels TEXT CHECK(Levels IN ('All Employees', 'Complementary', 'Core', 'Executive', 'Mandatory')),
-    Reporting TEXT,
-    PathLAN TEXT,
-    PathStaging TEXT,
-    PathLive TEXT,
-    PathNIK TEXT,
-    isMoodle INTEGER NOT NULL DEFAULT 0 CHECK(isMoodle IN (0, 1)),
-    ELMCourseID TEXT,
-    Modified TEXT,
+    levels TEXT CHECK(levels IN ('All Employees', 'Complementary', 'Core', 'Executive', 'Mandatory')),
+    reporting TEXT,
+    path_lan TEXT,
+    path_staging TEXT,
+    path_live TEXT,
+    path_nik TEXT,
+    is_moodle INTEGER NOT NULL DEFAULT 0 CHECK(is_moodle IN (0, 1)),
+    elm_course_id TEXT,
+    modified_at TEXT,
     modified_by_person_id INTEGER REFERENCES people(id),
-    Platform TEXT,
+    platform TEXT,
     hub_published INTEGER NOT NULL DEFAULT 0 CHECK(hub_published IN (0, 1)),
-    RegistrationLink TEXT,
-    CourseNameSlug TEXT,
-    OpenAccessOptin TEXT,
-    HubIncludeSync TEXT,
+    registration_link TEXT,
+    course_name_slug TEXT,
+    open_access_optin TEXT,
+    hub_include_sync TEXT,
     hub_persistent INTEGER NOT NULL DEFAULT 0 CHECK(hub_persistent IN (0, 1)),
     hub_persist_state TEXT CHECK(hub_persist_state IN ('active', 'inactive')),
     hub_persist_message TEXT,
@@ -188,8 +192,8 @@ CREATE TABLE courses (
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
     course_model TEXT DEFAULT 'catalog' CHECK(course_model IN ('catalog', 'simple', 'advanced', 'cohort')),
     revoke_access_on_completion INTEGER DEFAULT 0,
-    CHEFSFormID TEXT,
-    FOREIGN KEY (LearningHubPartner) REFERENCES partners(id),
+    chefs_form_id TEXT,
+    FOREIGN KEY (learninghub_partner_id) REFERENCES partners(id),
     FOREIGN KEY (topic_id) REFERENCES topics(id),
     FOREIGN KEY (audience_id) REFERENCES audiences(id),
     FOREIGN KEY (delivery_method_id) REFERENCES delivery_methods(id)
@@ -252,7 +256,7 @@ CREATE TABLE classes (
     CourseColor TEXT,
     EvaluationsSent TEXT,
     EvaluationsLink TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
+    FOREIGN KEY (CourseID) REFERENCES _courses(course_id),
     FOREIGN KEY (VenueID) REFERENCES venues(VenueID)
 );
 
@@ -296,7 +300,7 @@ CREATE TABLE courses_links (
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     sort_order INTEGER DEFAULT 0,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
 );
 CREATE INDEX idx_courses_links_courseid ON courses_links(CourseID);
 
@@ -308,7 +312,7 @@ CREATE TABLE courses_notes (
     created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
 );
 CREATE INDEX idx_courses_notes_courseid ON courses_notes(CourseID);
 CREATE INDEX idx_courses_notes_created_by_id ON courses_notes(created_by_id);
@@ -321,7 +325,7 @@ CREATE TABLE courses_people (
     Date TEXT,
     ended_at TEXT,
     PRIMARY KEY (CourseID, person_id, Role, Date),
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
 );
 CREATE INDEX idx_courses_people_active ON courses_people(CourseID, Role) WHERE ended_at IS NULL;
 CREATE INDEX idx_courses_people_person_id ON courses_people(person_id);
@@ -394,7 +398,7 @@ CREATE TABLE courses_development_partners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     course_id TEXT NOT NULL,
     development_partner_id INTEGER NOT NULL,
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID),
+    FOREIGN KEY (course_id) REFERENCES _courses(course_id),
     FOREIGN KEY (development_partner_id) REFERENCES development_partners(id) ON DELETE CASCADE,
     UNIQUE(course_id, development_partner_id)
 );
@@ -511,7 +515,7 @@ CREATE TABLE IF NOT EXISTS course_changes (
     change_reason TEXT,
     created_at DATETIME DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (sync_id) REFERENCES sync_runs(sync_id),
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES _courses(course_id)
 );
 
 -- Create indexes for better performance
@@ -528,9 +532,9 @@ CREATE INDEX idx_people_role ON people(Role);
 CREATE INDEX idx_courses_devpartners_course ON courses_development_partners(course_id);
 CREATE INDEX idx_courses_devpartners_partner ON courses_development_partners(development_partner_id);
 CREATE INDEX idx_functions_people_function ON functions_people(function_id);
-CREATE INDEX idx_courses_topic_id ON courses(topic_id);
-CREATE INDEX idx_courses_audience_id ON courses(audience_id);
-CREATE INDEX idx_courses_delivery_method_id ON courses(delivery_method_id);
+CREATE INDEX idx_courses_topic_id ON _courses(topic_id);
+CREATE INDEX idx_courses_audience_id ON _courses(audience_id);
+CREATE INDEX idx_courses_delivery_method_id ON _courses(delivery_method_id);
 CREATE INDEX IF NOT EXISTS idx_course_changes_course_id ON course_changes(course_id);
 CREATE INDEX IF NOT EXISTS idx_course_changes_sync_id ON course_changes(sync_id);
 CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at ON sync_runs(started_at);
@@ -932,22 +936,23 @@ CREATE VIRTUAL TABLE courses_fts USING fts5(
     content_rowid='rowid'
 );
 
--- FTS Triggers to keep the FTS table in sync
-CREATE TRIGGER courses_fts_insert AFTER INSERT ON courses BEGIN
+-- FTS Triggers to keep the FTS table in sync.
+-- See schema.sql for rationale (Phase E.1 rename + compatibility view).
+CREATE TRIGGER courses_fts_insert AFTER INSERT ON _courses BEGIN
     INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
-    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Keywords, new.Prerequisites);
+    VALUES (new.rowid, new.course_id, new.course_name, new.course_short, new.item_code, new.course_description, new.course_abstract, new.keywords, new.prerequisites);
 END;
 
-CREATE TRIGGER courses_fts_update AFTER UPDATE ON courses BEGIN
+CREATE TRIGGER courses_fts_update AFTER UPDATE ON _courses BEGIN
     INSERT INTO courses_fts(courses_fts, rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
-    VALUES ('delete', old.rowid, old.CourseID, old.CourseName, old.CourseShort, old.ItemCode, old.CourseDescription, old.CourseAbstract, old.Keywords, old.Prerequisites);
+    VALUES ('delete', old.rowid, old.course_id, old.course_name, old.course_short, old.item_code, old.course_description, old.course_abstract, old.keywords, old.prerequisites);
     INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
-    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Keywords, new.Prerequisites);
+    VALUES (new.rowid, new.course_id, new.course_name, new.course_short, new.item_code, new.course_description, new.course_abstract, new.keywords, new.prerequisites);
 END;
 
-CREATE TRIGGER courses_fts_delete AFTER DELETE ON courses BEGIN
+CREATE TRIGGER courses_fts_delete AFTER DELETE ON _courses BEGIN
     INSERT INTO courses_fts(courses_fts, rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
-    VALUES ('delete', old.rowid, old.CourseID, old.CourseName, old.CourseShort, old.ItemCode, old.CourseDescription, old.CourseAbstract, old.Keywords, old.Prerequisites);
+    VALUES ('delete', old.rowid, old.course_id, old.course_name, old.course_short, old.item_code, old.course_description, old.course_abstract, old.keywords, old.prerequisites);
 END;
 
 -- =====================================================
@@ -970,7 +975,7 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     date_modified INTEGER DEFAULT (strftime('%s', 'now')),
     created_by TEXT,
     modified_by TEXT,
-    FOREIGN KEY (courseid) REFERENCES courses(CourseID)
+    FOREIGN KEY (courseid) REFERENCES _courses(course_id)
 );
 
 -- Categories for change requests
@@ -1100,7 +1105,7 @@ CREATE TABLE IF NOT EXISTS resource_reviews (
     uncompleted_update_risk TEXT,
     resource_redirect TEXT CHECK(resource_redirect IN ('Yes', 'No')),
     resource_redirect_detail TEXT,
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES _courses(course_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_reviews_status ON resource_reviews(status);
@@ -1267,127 +1272,304 @@ CREATE TRIGGER audit_venues_del AFTER DELETE ON venues BEGIN
             'UnionStatus', OLD.UnionStatus, 'Region', OLD.Region, 'Votes', OLD.Votes));
 END;
 
--- courses (split json_object into batches via json_patch to stay under 100-arg limit)
-CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
+-- courses audit triggers (see schema.sql for Phase E.1 rename details)
+CREATE TRIGGER audit_courses_ins AFTER INSERT ON _courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses.inserted', 'courses', NEW.CourseID, 'insert', audit_actor(), audit_ip(),
+    VALUES ('courses.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
         json_patch(json_patch(
-            json_object('CourseID', NEW.CourseID, 'Status', NEW.Status, 'CourseName', NEW.CourseName,
-                'CourseShort', NEW.CourseShort, 'ItemCode', NEW.ItemCode, 'ClassTimes', NEW.ClassTimes,
-                'ClassDays', NEW.ClassDays, 'ELM', NEW.ELM, 'PreWork', NEW.PreWork, 'PostWork', NEW.PostWork,
-                'MinMax', NEW.MinMax, 'CourseNotes', NEW.CourseNotes,
-                'Requested', NEW.Requested, 'requested_by_person_id', NEW.requested_by_person_id, 'EffectiveDate', NEW.EffectiveDate,
-                'CourseDescription', NEW.CourseDescription, 'CourseAbstract', NEW.CourseAbstract,
-                'Prerequisites', NEW.Prerequisites, 'Keywords', NEW.Keywords),
-            json_object('ProjectNumber', NEW.ProjectNumber, 'Responsibility', NEW.Responsibility,
-                'ServiceLine', NEW.ServiceLine, 'STOB', NEW.STOB, 'MinEnroll', NEW.MinEnroll,
-                'MaxEnroll', NEW.MaxEnroll, 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime,
-                'Color', NEW.Color, 'Featured', NEW.Featured,
-                'EvaluationsLink', NEW.EvaluationsLink, 'LearningHubPartner', NEW.LearningHubPartner,
-                'Alchemer', NEW.Alchemer,
+            json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
+                'course_short', NEW.course_short, 'item_code', NEW.item_code, 'class_times', NEW.class_times,
+                'class_days', NEW.class_days, 'elm', NEW.elm, 'pre_work', NEW.pre_work, 'post_work', NEW.post_work,
+                'min_max', NEW.min_max, 'course_notes', NEW.course_notes,
+                'requested', NEW.requested, 'requested_by_person_id', NEW.requested_by_person_id, 'effective_date', NEW.effective_date,
+                'course_description', NEW.course_description, 'course_abstract', NEW.course_abstract,
+                'prerequisites', NEW.prerequisites, 'keywords', NEW.keywords),
+            json_object('project_number', NEW.project_number, 'responsibility', NEW.responsibility,
+                'service_line', NEW.service_line, 'stob', NEW.stob, 'min_enroll', NEW.min_enroll,
+                'max_enroll', NEW.max_enroll, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
+                'color', NEW.color, 'featured', NEW.featured,
+                'evaluations_link', NEW.evaluations_link, 'learninghub_partner_id', NEW.learninghub_partner_id,
+                'alchemer', NEW.alchemer,
                 'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
-                'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
-            json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
-                'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK,
-                'isMoodle', NEW.isMoodle, 'ELMCourseID', NEW.ELMCourseID,
-                'Modified', NEW.Modified, 'modified_by_person_id', NEW.modified_by_person_id, 'Platform', NEW.Platform, 'hub_published', NEW.hub_published,
-                'RegistrationLink', NEW.RegistrationLink, 'CourseNameSlug', NEW.CourseNameSlug,
-                'hub_expires_at', NEW.hub_expires_at, 'OpenAccessOptin', NEW.OpenAccessOptin,
-                'HubIncludeSync', NEW.HubIncludeSync, 'hub_persistent', NEW.hub_persistent,
+                'delivery_method_id', NEW.delivery_method_id, 'levels', NEW.levels)),
+            json_object('reporting', NEW.reporting, 'path_lan', NEW.path_lan, 'path_staging', NEW.path_staging,
+                'path_live', NEW.path_live, 'path_nik', NEW.path_nik,
+                'is_moodle', NEW.is_moodle, 'elm_course_id', NEW.elm_course_id,
+                'modified_at', NEW.modified_at, 'modified_by_person_id', NEW.modified_by_person_id,
+                'platform', NEW.platform, 'hub_published', NEW.hub_published,
+                'registration_link', NEW.registration_link, 'course_name_slug', NEW.course_name_slug,
+                'hub_expires_at', NEW.hub_expires_at, 'open_access_optin', NEW.open_access_optin,
+                'hub_include_sync', NEW.hub_include_sync, 'hub_persistent', NEW.hub_persistent,
                 'hub_persist_message', NEW.hub_persist_message,
                 'hub_persist_state', NEW.hub_persist_state,
                 'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
+                'chefs_form_id', NEW.chefs_form_id,
                 'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion)));
 END;
-CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
+CREATE TRIGGER audit_courses_upd AFTER UPDATE ON _courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('courses.updated', 'courses', NEW.CourseID, 'update', audit_actor(), audit_ip(),
+    VALUES ('courses.updated', 'courses', NEW.course_id, 'update', audit_actor(), audit_ip(),
         audit_diff(
             json_patch(json_patch(
-                json_object('CourseID', OLD.CourseID, 'Status', OLD.Status, 'CourseName', OLD.CourseName,
-                    'CourseShort', OLD.CourseShort, 'ItemCode', OLD.ItemCode, 'ClassTimes', OLD.ClassTimes,
-                    'ClassDays', OLD.ClassDays, 'ELM', OLD.ELM, 'PreWork', OLD.PreWork, 'PostWork', OLD.PostWork,
-                    'MinMax', OLD.MinMax, 'CourseNotes', OLD.CourseNotes,
-                    'Requested', OLD.Requested, 'requested_by_person_id', OLD.requested_by_person_id, 'EffectiveDate', OLD.EffectiveDate,
-                    'CourseDescription', OLD.CourseDescription, 'CourseAbstract', OLD.CourseAbstract,
-                    'Prerequisites', OLD.Prerequisites, 'Keywords', OLD.Keywords),
-                json_object('ProjectNumber', OLD.ProjectNumber, 'Responsibility', OLD.Responsibility,
-                    'ServiceLine', OLD.ServiceLine, 'STOB', OLD.STOB, 'MinEnroll', OLD.MinEnroll,
-                    'MaxEnroll', OLD.MaxEnroll, 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime,
-                    'Color', OLD.Color, 'Featured', OLD.Featured,
-                    'EvaluationsLink', OLD.EvaluationsLink, 'LearningHubPartner', OLD.LearningHubPartner,
-                    'Alchemer', OLD.Alchemer,
+                json_object('course_id', OLD.course_id, 'status', OLD.status, 'course_name', OLD.course_name,
+                    'course_short', OLD.course_short, 'item_code', OLD.item_code, 'class_times', OLD.class_times,
+                    'class_days', OLD.class_days, 'elm', OLD.elm, 'pre_work', OLD.pre_work, 'post_work', OLD.post_work,
+                    'min_max', OLD.min_max, 'course_notes', OLD.course_notes,
+                    'requested', OLD.requested, 'requested_by_person_id', OLD.requested_by_person_id, 'effective_date', OLD.effective_date,
+                    'course_description', OLD.course_description, 'course_abstract', OLD.course_abstract,
+                    'prerequisites', OLD.prerequisites, 'keywords', OLD.keywords),
+                json_object('project_number', OLD.project_number, 'responsibility', OLD.responsibility,
+                    'service_line', OLD.service_line, 'stob', OLD.stob, 'min_enroll', OLD.min_enroll,
+                    'max_enroll', OLD.max_enroll, 'start_time', OLD.start_time, 'end_time', OLD.end_time,
+                    'color', OLD.color, 'featured', OLD.featured,
+                    'evaluations_link', OLD.evaluations_link, 'learninghub_partner_id', OLD.learninghub_partner_id,
+                    'alchemer', OLD.alchemer,
                     'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
-                    'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
-                json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,
-                    'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK,
-                    'isMoodle', OLD.isMoodle, 'ELMCourseID', OLD.ELMCourseID,
-                    'Modified', OLD.Modified, 'modified_by_person_id', OLD.modified_by_person_id, 'Platform', OLD.Platform, 'hub_published', OLD.hub_published,
-                    'RegistrationLink', OLD.RegistrationLink, 'CourseNameSlug', OLD.CourseNameSlug,
-                    'hub_expires_at', OLD.hub_expires_at, 'OpenAccessOptin', OLD.OpenAccessOptin,
-                    'HubIncludeSync', OLD.HubIncludeSync, 'hub_persistent', OLD.hub_persistent,
+                    'delivery_method_id', OLD.delivery_method_id, 'levels', OLD.levels)),
+                json_object('reporting', OLD.reporting, 'path_lan', OLD.path_lan, 'path_staging', OLD.path_staging,
+                    'path_live', OLD.path_live, 'path_nik', OLD.path_nik,
+                    'is_moodle', OLD.is_moodle, 'elm_course_id', OLD.elm_course_id,
+                    'modified_at', OLD.modified_at, 'modified_by_person_id', OLD.modified_by_person_id,
+                    'platform', OLD.platform, 'hub_published', OLD.hub_published,
+                    'registration_link', OLD.registration_link, 'course_name_slug', OLD.course_name_slug,
+                    'hub_expires_at', OLD.hub_expires_at, 'open_access_optin', OLD.open_access_optin,
+                    'hub_include_sync', OLD.hub_include_sync, 'hub_persistent', OLD.hub_persistent,
                     'hub_persist_message', OLD.hub_persist_message,
                     'hub_persist_state', OLD.hub_persist_state,
                     'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
+                    'chefs_form_id', OLD.chefs_form_id,
                     'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)),
             json_patch(json_patch(
-                json_object('CourseID', NEW.CourseID, 'Status', NEW.Status, 'CourseName', NEW.CourseName,
-                    'CourseShort', NEW.CourseShort, 'ItemCode', NEW.ItemCode, 'ClassTimes', NEW.ClassTimes,
-                    'ClassDays', NEW.ClassDays, 'ELM', NEW.ELM, 'PreWork', NEW.PreWork, 'PostWork', NEW.PostWork,
-                    'MinMax', NEW.MinMax, 'CourseNotes', NEW.CourseNotes,
-                    'Requested', NEW.Requested, 'requested_by_person_id', NEW.requested_by_person_id, 'EffectiveDate', NEW.EffectiveDate,
-                    'CourseDescription', NEW.CourseDescription, 'CourseAbstract', NEW.CourseAbstract,
-                    'Prerequisites', NEW.Prerequisites, 'Keywords', NEW.Keywords),
-                json_object('ProjectNumber', NEW.ProjectNumber, 'Responsibility', NEW.Responsibility,
-                    'ServiceLine', NEW.ServiceLine, 'STOB', NEW.STOB, 'MinEnroll', NEW.MinEnroll,
-                    'MaxEnroll', NEW.MaxEnroll, 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime,
-                    'Color', NEW.Color, 'Featured', NEW.Featured,
-                    'EvaluationsLink', NEW.EvaluationsLink, 'LearningHubPartner', NEW.LearningHubPartner,
-                    'Alchemer', NEW.Alchemer,
+                json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
+                    'course_short', NEW.course_short, 'item_code', NEW.item_code, 'class_times', NEW.class_times,
+                    'class_days', NEW.class_days, 'elm', NEW.elm, 'pre_work', NEW.pre_work, 'post_work', NEW.post_work,
+                    'min_max', NEW.min_max, 'course_notes', NEW.course_notes,
+                    'requested', NEW.requested, 'requested_by_person_id', NEW.requested_by_person_id, 'effective_date', NEW.effective_date,
+                    'course_description', NEW.course_description, 'course_abstract', NEW.course_abstract,
+                    'prerequisites', NEW.prerequisites, 'keywords', NEW.keywords),
+                json_object('project_number', NEW.project_number, 'responsibility', NEW.responsibility,
+                    'service_line', NEW.service_line, 'stob', NEW.stob, 'min_enroll', NEW.min_enroll,
+                    'max_enroll', NEW.max_enroll, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
+                    'color', NEW.color, 'featured', NEW.featured,
+                    'evaluations_link', NEW.evaluations_link, 'learninghub_partner_id', NEW.learninghub_partner_id,
+                    'alchemer', NEW.alchemer,
                     'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
-                    'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
-                json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
-                    'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK,
-                    'isMoodle', NEW.isMoodle, 'ELMCourseID', NEW.ELMCourseID,
-                    'Modified', NEW.Modified, 'modified_by_person_id', NEW.modified_by_person_id, 'Platform', NEW.Platform, 'hub_published', NEW.hub_published,
-                    'RegistrationLink', NEW.RegistrationLink, 'CourseNameSlug', NEW.CourseNameSlug,
-                    'hub_expires_at', NEW.hub_expires_at, 'OpenAccessOptin', NEW.OpenAccessOptin,
-                    'HubIncludeSync', NEW.HubIncludeSync, 'hub_persistent', NEW.hub_persistent,
+                    'delivery_method_id', NEW.delivery_method_id, 'levels', NEW.levels)),
+                json_object('reporting', NEW.reporting, 'path_lan', NEW.path_lan, 'path_staging', NEW.path_staging,
+                    'path_live', NEW.path_live, 'path_nik', NEW.path_nik,
+                    'is_moodle', NEW.is_moodle, 'elm_course_id', NEW.elm_course_id,
+                    'modified_at', NEW.modified_at, 'modified_by_person_id', NEW.modified_by_person_id,
+                    'platform', NEW.platform, 'hub_published', NEW.hub_published,
+                    'registration_link', NEW.registration_link, 'course_name_slug', NEW.course_name_slug,
+                    'hub_expires_at', NEW.hub_expires_at, 'open_access_optin', NEW.open_access_optin,
+                    'hub_include_sync', NEW.hub_include_sync, 'hub_persistent', NEW.hub_persistent,
                     'hub_persist_message', NEW.hub_persist_message,
                     'hub_persist_state', NEW.hub_persist_state,
                     'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
+                    'chefs_form_id', NEW.chefs_form_id,
                     'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion))));
 END;
-CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
+CREATE TRIGGER audit_courses_del AFTER DELETE ON _courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses.deleted', 'courses', OLD.CourseID, 'delete', audit_actor(), audit_ip(),
+    VALUES ('courses.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
         json_patch(json_patch(
-            json_object('CourseID', OLD.CourseID, 'Status', OLD.Status, 'CourseName', OLD.CourseName,
-                'CourseShort', OLD.CourseShort, 'ItemCode', OLD.ItemCode, 'ClassTimes', OLD.ClassTimes,
-                'ClassDays', OLD.ClassDays, 'ELM', OLD.ELM, 'PreWork', OLD.PreWork, 'PostWork', OLD.PostWork,
-                'MinMax', OLD.MinMax, 'CourseNotes', OLD.CourseNotes,
-                'Requested', OLD.Requested, 'requested_by_person_id', OLD.requested_by_person_id, 'EffectiveDate', OLD.EffectiveDate,
-                'CourseDescription', OLD.CourseDescription, 'CourseAbstract', OLD.CourseAbstract,
-                'Prerequisites', OLD.Prerequisites, 'Keywords', OLD.Keywords),
-            json_object('ProjectNumber', OLD.ProjectNumber, 'Responsibility', OLD.Responsibility,
-                'ServiceLine', OLD.ServiceLine, 'STOB', OLD.STOB, 'MinEnroll', OLD.MinEnroll,
-                'MaxEnroll', OLD.MaxEnroll, 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime,
-                'Color', OLD.Color, 'Featured', OLD.Featured,
-                'EvaluationsLink', OLD.EvaluationsLink, 'LearningHubPartner', OLD.LearningHubPartner,
-                'Alchemer', OLD.Alchemer,
+            json_object('course_id', OLD.course_id, 'status', OLD.status, 'course_name', OLD.course_name,
+                'course_short', OLD.course_short, 'item_code', OLD.item_code, 'class_times', OLD.class_times,
+                'class_days', OLD.class_days, 'elm', OLD.elm, 'pre_work', OLD.pre_work, 'post_work', OLD.post_work,
+                'min_max', OLD.min_max, 'course_notes', OLD.course_notes,
+                'requested', OLD.requested, 'requested_by_person_id', OLD.requested_by_person_id, 'effective_date', OLD.effective_date,
+                'course_description', OLD.course_description, 'course_abstract', OLD.course_abstract,
+                'prerequisites', OLD.prerequisites, 'keywords', OLD.keywords),
+            json_object('project_number', OLD.project_number, 'responsibility', OLD.responsibility,
+                'service_line', OLD.service_line, 'stob', OLD.stob, 'min_enroll', OLD.min_enroll,
+                'max_enroll', OLD.max_enroll, 'start_time', OLD.start_time, 'end_time', OLD.end_time,
+                'color', OLD.color, 'featured', OLD.featured,
+                'evaluations_link', OLD.evaluations_link, 'learninghub_partner_id', OLD.learninghub_partner_id,
+                'alchemer', OLD.alchemer,
                 'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
-                'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
-            json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,
-                'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK,
-                'isMoodle', OLD.isMoodle, 'ELMCourseID', OLD.ELMCourseID,
-                'Modified', OLD.Modified, 'modified_by_person_id', OLD.modified_by_person_id, 'Platform', OLD.Platform, 'hub_published', OLD.hub_published,
-                'RegistrationLink', OLD.RegistrationLink, 'CourseNameSlug', OLD.CourseNameSlug,
-                'hub_expires_at', OLD.hub_expires_at, 'OpenAccessOptin', OLD.OpenAccessOptin,
-                'HubIncludeSync', OLD.HubIncludeSync, 'hub_persistent', OLD.hub_persistent,
+                'delivery_method_id', OLD.delivery_method_id, 'levels', OLD.levels)),
+            json_object('reporting', OLD.reporting, 'path_lan', OLD.path_lan, 'path_staging', OLD.path_staging,
+                'path_live', OLD.path_live, 'path_nik', OLD.path_nik,
+                'is_moodle', OLD.is_moodle, 'elm_course_id', OLD.elm_course_id,
+                'modified_at', OLD.modified_at, 'modified_by_person_id', OLD.modified_by_person_id,
+                'platform', OLD.platform, 'hub_published', OLD.hub_published,
+                'registration_link', OLD.registration_link, 'course_name_slug', OLD.course_name_slug,
+                'hub_expires_at', OLD.hub_expires_at, 'open_access_optin', OLD.open_access_optin,
+                'hub_include_sync', OLD.hub_include_sync, 'hub_persistent', OLD.hub_persistent,
                 'hub_persist_message', OLD.hub_persist_message,
                 'hub_persist_state', OLD.hub_persist_state,
                 'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
+                'chefs_form_id', OLD.chefs_form_id,
                 'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
+END;
+
+-- Compatibility view + INSTEAD OF triggers (Phase E.1 — see schema.sql)
+CREATE VIEW courses AS
+SELECT
+    _courses.rowid         AS rowid,
+    course_id              AS CourseID,
+    status                 AS Status,
+    course_name            AS CourseName,
+    course_short           AS CourseShort,
+    item_code              AS ItemCode,
+    class_times            AS ClassTimes,
+    class_days             AS ClassDays,
+    elm                    AS ELM,
+    pre_work               AS PreWork,
+    post_work              AS PostWork,
+    min_max                AS MinMax,
+    course_notes           AS CourseNotes,
+    requested              AS Requested,
+    requested_by_person_id,
+    effective_date         AS EffectiveDate,
+    course_description     AS CourseDescription,
+    course_abstract        AS CourseAbstract,
+    prerequisites          AS Prerequisites,
+    keywords               AS Keywords,
+    project_number         AS ProjectNumber,
+    responsibility         AS Responsibility,
+    service_line           AS ServiceLine,
+    stob                   AS STOB,
+    min_enroll             AS MinEnroll,
+    max_enroll             AS MaxEnroll,
+    start_time             AS StartTime,
+    end_time               AS EndTime,
+    color                  AS Color,
+    featured               AS Featured,
+    evaluations_link       AS EvaluationsLink,
+    learninghub_partner_id AS LearningHubPartner,
+    alchemer               AS Alchemer,
+    topic_id,
+    audience_id,
+    delivery_method_id,
+    levels                 AS Levels,
+    reporting              AS Reporting,
+    path_lan               AS PathLAN,
+    path_staging           AS PathStaging,
+    path_live              AS PathLive,
+    path_nik               AS PathNIK,
+    is_moodle              AS isMoodle,
+    elm_course_id          AS ELMCourseID,
+    modified_at            AS Modified,
+    modified_by_person_id,
+    platform               AS Platform,
+    hub_published,
+    registration_link      AS RegistrationLink,
+    course_name_slug       AS CourseNameSlug,
+    open_access_optin      AS OpenAccessOptin,
+    hub_include_sync       AS HubIncludeSync,
+    hub_persistent,
+    hub_persist_state,
+    hub_persist_message,
+    hub_expires_at,
+    repository_url,
+    legacy_content_folder,
+    chefs_form_id          AS CHEFSFormID,
+    legacy_content_source,
+    course_model,
+    revoke_access_on_completion
+FROM _courses;
+
+CREATE TRIGGER courses_view_insert INSTEAD OF INSERT ON courses
+BEGIN
+    INSERT INTO _courses (
+        course_id, status, course_name, course_short, item_code, class_times, class_days,
+        elm, pre_work, post_work, min_max, course_notes, requested, requested_by_person_id,
+        effective_date, course_description, course_abstract, prerequisites, keywords,
+        project_number, responsibility, service_line, stob, min_enroll, max_enroll,
+        start_time, end_time, color, featured, evaluations_link, learninghub_partner_id,
+        alchemer, topic_id, audience_id, delivery_method_id, levels, reporting,
+        path_lan, path_staging, path_live, path_nik, is_moodle, elm_course_id, modified_at,
+        modified_by_person_id, platform, hub_published, registration_link, course_name_slug,
+        open_access_optin, hub_include_sync, hub_persistent, hub_persist_state,
+        hub_persist_message, hub_expires_at, repository_url, legacy_content_folder,
+        chefs_form_id, legacy_content_source, course_model, revoke_access_on_completion
+    ) VALUES (
+        NEW.CourseID, NEW.Status, NEW.CourseName, NEW.CourseShort, NEW.ItemCode, NEW.ClassTimes, NEW.ClassDays,
+        NEW.ELM, NEW.PreWork, NEW.PostWork, NEW.MinMax, NEW.CourseNotes, NEW.Requested, NEW.requested_by_person_id,
+        NEW.EffectiveDate, NEW.CourseDescription, NEW.CourseAbstract, NEW.Prerequisites, NEW.Keywords,
+        NEW.ProjectNumber, NEW.Responsibility, NEW.ServiceLine, NEW.STOB, NEW.MinEnroll, NEW.MaxEnroll,
+        NEW.StartTime, NEW.EndTime, NEW.Color, COALESCE(NEW.Featured, 0), NEW.EvaluationsLink, NEW.LearningHubPartner,
+        NEW.Alchemer, NEW.topic_id, NEW.audience_id, NEW.delivery_method_id, NEW.Levels, NEW.Reporting,
+        NEW.PathLAN, NEW.PathStaging, NEW.PathLive, NEW.PathNIK, COALESCE(NEW.isMoodle, 0), NEW.ELMCourseID, NEW.Modified,
+        NEW.modified_by_person_id, NEW.Platform, COALESCE(NEW.hub_published, 0), NEW.RegistrationLink, NEW.CourseNameSlug,
+        NEW.OpenAccessOptin, NEW.HubIncludeSync, COALESCE(NEW.hub_persistent, 0), NEW.hub_persist_state,
+        NEW.hub_persist_message, NEW.hub_expires_at, NEW.repository_url, NEW.legacy_content_folder,
+        NEW.CHEFSFormID, COALESCE(NEW.legacy_content_source, 'learning'),
+        COALESCE(NEW.course_model, 'catalog'), COALESCE(NEW.revoke_access_on_completion, 0)
+    );
+END;
+
+CREATE TRIGGER courses_view_update INSTEAD OF UPDATE ON courses
+BEGIN
+    UPDATE _courses SET
+        course_id              = NEW.CourseID,
+        status                 = NEW.Status,
+        course_name            = NEW.CourseName,
+        course_short           = NEW.CourseShort,
+        item_code              = NEW.ItemCode,
+        class_times            = NEW.ClassTimes,
+        class_days             = NEW.ClassDays,
+        elm                    = NEW.ELM,
+        pre_work               = NEW.PreWork,
+        post_work              = NEW.PostWork,
+        min_max                = NEW.MinMax,
+        course_notes           = NEW.CourseNotes,
+        requested              = NEW.Requested,
+        requested_by_person_id = NEW.requested_by_person_id,
+        effective_date         = NEW.EffectiveDate,
+        course_description     = NEW.CourseDescription,
+        course_abstract        = NEW.CourseAbstract,
+        prerequisites          = NEW.Prerequisites,
+        keywords               = NEW.Keywords,
+        project_number         = NEW.ProjectNumber,
+        responsibility         = NEW.Responsibility,
+        service_line           = NEW.ServiceLine,
+        stob                   = NEW.STOB,
+        min_enroll             = NEW.MinEnroll,
+        max_enroll             = NEW.MaxEnroll,
+        start_time             = NEW.StartTime,
+        end_time               = NEW.EndTime,
+        color                  = NEW.Color,
+        featured               = NEW.Featured,
+        evaluations_link       = NEW.EvaluationsLink,
+        learninghub_partner_id = NEW.LearningHubPartner,
+        alchemer               = NEW.Alchemer,
+        topic_id               = NEW.topic_id,
+        audience_id            = NEW.audience_id,
+        delivery_method_id     = NEW.delivery_method_id,
+        levels                 = NEW.Levels,
+        reporting              = NEW.Reporting,
+        path_lan               = NEW.PathLAN,
+        path_staging           = NEW.PathStaging,
+        path_live              = NEW.PathLive,
+        path_nik               = NEW.PathNIK,
+        is_moodle              = NEW.isMoodle,
+        elm_course_id          = NEW.ELMCourseID,
+        modified_at            = NEW.Modified,
+        modified_by_person_id  = NEW.modified_by_person_id,
+        platform               = NEW.Platform,
+        hub_published          = NEW.hub_published,
+        registration_link      = NEW.RegistrationLink,
+        course_name_slug       = NEW.CourseNameSlug,
+        open_access_optin      = NEW.OpenAccessOptin,
+        hub_include_sync       = NEW.HubIncludeSync,
+        hub_persistent         = NEW.hub_persistent,
+        hub_persist_state      = NEW.hub_persist_state,
+        hub_persist_message    = NEW.hub_persist_message,
+        hub_expires_at         = NEW.hub_expires_at,
+        repository_url         = NEW.repository_url,
+        legacy_content_folder  = NEW.legacy_content_folder,
+        chefs_form_id          = NEW.CHEFSFormID,
+        legacy_content_source  = NEW.legacy_content_source,
+        course_model           = NEW.course_model,
+        revoke_access_on_completion = NEW.revoke_access_on_completion
+    WHERE course_id = OLD.CourseID;
+END;
+
+CREATE TRIGGER courses_view_delete INSTEAD OF DELETE ON courses
+BEGIN
+    DELETE FROM _courses WHERE course_id = OLD.CourseID;
 END;
 
 -- classes (split json_object into batches via json_patch to stay under 100-arg limit)
@@ -2485,7 +2667,7 @@ CREATE TABLE IF NOT EXISTS enrollments (
     enrolled_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (learner_guid) REFERENCES learners(guid),
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID),
+    FOREIGN KEY (course_id) REFERENCES _courses(course_id),
     UNIQUE(learner_guid, course_id)
 );
 
@@ -2523,7 +2705,7 @@ CREATE TABLE IF NOT EXISTS cohorts (
     active INTEGER DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES _courses(course_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_cohorts_course ON cohorts(course_id);
@@ -2930,7 +3112,7 @@ CREATE TABLE IF NOT EXISTS course_scheduling_config (
     tech_support TEXT,
     facilitator_signup TEXT,
     updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
+    FOREIGN KEY (CourseID) REFERENCES _courses(course_id),
     FOREIGN KEY (frequency_id) REFERENCES scheduling_frequencies(id)
 );
 
@@ -2942,7 +3124,7 @@ CREATE TABLE IF NOT EXISTS course_scheduling_notes (
     created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
 );
 CREATE INDEX IF NOT EXISTS idx_course_scheduling_notes_courseid ON course_scheduling_notes(CourseID);
 CREATE INDEX IF NOT EXISTS idx_course_scheduling_notes_created_by_id ON course_scheduling_notes(created_by_id);
@@ -3058,7 +3240,7 @@ CREATE TABLE IF NOT EXISTS scheduling_classes (
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (term_id) REFERENCES scheduling_terms(id) ON DELETE CASCADE,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
 );
 CREATE INDEX IF NOT EXISTS idx_scheduling_classes_term ON scheduling_classes(term_id);
 CREATE INDEX IF NOT EXISTS idx_scheduling_classes_date ON scheduling_classes(start_date);
