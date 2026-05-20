@@ -109,16 +109,28 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
             $hasOld = in_array($trigger['name'], ['audit_courses_upd', 'audit_courses_del'], true);
 
             if ($hasNew) {
-                $this->assertStringContainsString("'requested_by_person_id', NEW.requested_by_person_id", $sql,
-                    "Trigger {$trigger['name']} must capture NEW.requested_by_person_id");
-                $this->assertStringContainsString("'modified_by_person_id', NEW.modified_by_person_id", $sql,
-                    "Trigger {$trigger['name']} must capture NEW.modified_by_person_id");
+                $this->assertStringContainsString(
+                    "'requested_by_person_id', NEW.requested_by_person_id",
+                    $sql,
+                    "Trigger {$trigger['name']} must capture NEW.requested_by_person_id"
+                );
+                $this->assertStringContainsString(
+                    "'modified_by_person_id', NEW.modified_by_person_id",
+                    $sql,
+                    "Trigger {$trigger['name']} must capture NEW.modified_by_person_id"
+                );
             }
             if ($hasOld) {
-                $this->assertStringContainsString("'requested_by_person_id', OLD.requested_by_person_id", $sql,
-                    "Trigger {$trigger['name']} must capture OLD.requested_by_person_id");
-                $this->assertStringContainsString("'modified_by_person_id', OLD.modified_by_person_id", $sql,
-                    "Trigger {$trigger['name']} must capture OLD.modified_by_person_id");
+                $this->assertStringContainsString(
+                    "'requested_by_person_id', OLD.requested_by_person_id",
+                    $sql,
+                    "Trigger {$trigger['name']} must capture OLD.requested_by_person_id"
+                );
+                $this->assertStringContainsString(
+                    "'modified_by_person_id', OLD.modified_by_person_id",
+                    $sql,
+                    "Trigger {$trigger['name']} must capture OLD.modified_by_person_id"
+                );
             }
         }
     }
