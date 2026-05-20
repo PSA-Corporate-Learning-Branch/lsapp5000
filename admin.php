@@ -15,7 +15,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     if ($action === 'claim' && $userIdir) {
         $classId = $_POST['ClassID'] ?? '';
         if ($classId) {
-            $stmt = $db->prepare("UPDATE classes SET Assigned = ? WHERE ClassID = ?");
+            $stmt = $db->prepare("
+                UPDATE classes
+                   SET assigned_person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
+                 WHERE ClassID = ?
+            ");
             $stmt->execute([$userIdir, $classId]);
         }
     }
@@ -26,8 +30,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 
 // New Class Service Requests — classes with Status = 'Requested'
 $requestedClasses = $db->query("
-    SELECT cl.ClassID, cl.CourseName, cl.CourseID, cl.StartDate, cl.VenueCity, cl.Assigned
+    SELECT cl.ClassID, cl.CourseName, cl.CourseID, cl.StartDate, cl.VenueCity,
+           ap.IDIR AS assigned_idir, ap.Name AS assigned_name
     FROM classes cl
+    LEFT JOIN people ap ON ap.id = cl.assigned_person_id
     WHERE cl.Status = 'Requested'
     ORDER BY cl.StartDate ASC
 ")->fetchAll();
@@ -158,7 +164,7 @@ require_once 'includes/header.php';
                                         <?php foreach ($requestedClasses as $cls) : ?>
                                             <tr>
                                                 <td>
-                                                    <?php if (empty($cls['Assigned']) || $cls['Assigned'] === 'Unassigned') : ?>
+                                                    <?php if (empty($cls['assigned_idir'])) : ?>
                                                         <form method="post" action="<?= $base ?>/admin.php">
                                                             <?= csrfField() ?>
                                                             <input type="hidden" name="action" value="claim">
@@ -166,7 +172,7 @@ require_once 'includes/header.php';
                                                             <button type="submit" class="btn btn-sm btn-outline-secondary">Claim</button>
                                                         </form>
                                                     <?php else : ?>
-                                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($cls['Assigned']) ?>"><?= htmlspecialchars($cls['Assigned']) ?></a>
+                                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($cls['assigned_idir']) ?>"><?= htmlspecialchars($cls['assigned_name'] ?: $cls['assigned_idir']) ?></a>
                                                     <?php endif; ?>
                                                 </td>
                                                 <td class="text-nowrap">

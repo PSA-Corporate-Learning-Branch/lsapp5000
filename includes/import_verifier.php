@@ -59,7 +59,7 @@ function getImportMappings(): array
             'numericCols'    => ['MinEnroll', 'MaxEnroll', 'Enrolled', 'ReservedSeats',
                                  'PendingApproval', 'Waitlisted', 'Dropped', 'Boxes', 'Weight'],
             // In-app edits during the testing window touch these.
-            'driftColumns'   => ['Modified', 'ModifiedBy'],
+            'driftColumns'   => ['Modified', 'modified_by_person_id'],
         ],
         [
             'source'       => 'changes-class.csv',

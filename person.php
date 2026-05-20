@@ -223,10 +223,10 @@ $requestedClassesStmt = $db->prepare("
     FROM classes cl
     LEFT JOIN courses c ON cl.CourseID = c.CourseID
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
-    WHERE cl.RequestedBy = ?
+    WHERE cl.requested_by_person_id = ?
     ORDER BY cl.StartDate DESC
 ");
-$requestedClassesStmt->execute([$person['Name']]);
+$requestedClassesStmt->execute([$person['id']]);
 $requestedClasses = $requestedClassesStmt->fetchAll();
 
 // Get courses requested by this person

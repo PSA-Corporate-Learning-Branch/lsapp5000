@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             StartTime = :start_time,
             EndTime = :end_time,
             DeliveryMethod = :delivery_method,
-            Assigned = :assigned,
+            assigned_person_id = (SELECT id FROM people WHERE IDIR = :assigned_idir COLLATE NOCASE),
             MinEnroll = :min_enroll,
             MaxEnroll = :max_enroll,
             Enrolled = :enrolled,
@@ -48,7 +48,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             venueCost = :venue_cost,
             VenueNotified = :venue_notified,
             ShipDate = :ship_date,
-            Shipper = :shipper,
             ShippingStatus = :shipping_status,
             Boxes = :boxes,
             Weight = :weight,
@@ -56,7 +55,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             TrackingOut = :tracking_out,
             TrackingIn = :tracking_in,
             PickupIn = :pickup_in,
-            CheckedBy = :checked_by,
             WebinarLink = :webinar_link,
             WebinarDate = :webinar_date,
             AttendanceReturned = :attendance,
@@ -65,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             EvaluationsLink = :evals_link,
             RequestNotes = :request_notes,
             Modified = :modified,
-            ModifiedBy = :modified_by
+            modified_by_person_id = (SELECT id FROM people WHERE IDIR = :modified_by_idir COLLATE NOCASE)
         WHERE ClassID = :class_id
     ");
 
@@ -79,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':start_time' => $_POST['StartTime'] ?? '',
         ':end_time' => $_POST['EndTime'] ?? '',
         ':delivery_method' => $_POST['DeliveryMethod'] ?? '',
-        ':assigned' => $_POST['Assigned'] ?? '',
+        ':assigned_idir' => $_POST['Assigned'] ?? '',
         ':min_enroll' => (int)($_POST['MinEnroll'] ?? 0),
         ':max_enroll' => (int)($_POST['MaxEnroll'] ?? 0),
         ':enrolled' => (int)($_POST['Enrolled'] ?? 0),
@@ -99,7 +97,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':venue_cost' => trim($_POST['VenueCost'] ?? ''),
         ':venue_notified' => isset($_POST['VenueNotified']) ? 'Yes' : 'Not',
         ':ship_date' => $_POST['ShipDate'] ?? '',
-        ':shipper' => $_POST['Shipper'] ?? '',
         ':shipping_status' => $_POST['ShippingStatus'] ?? '',
         ':boxes' => (int)($_POST['Boxes'] ?? 0),
         ':weight' => (float)($_POST['Weight'] ?? 0),
@@ -107,7 +104,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':tracking_out' => trim($_POST['TrackingOut'] ?? ''),
         ':tracking_in' => trim($_POST['TrackingIn'] ?? ''),
         ':pickup_in' => trim($_POST['PickupIn'] ?? ''),
-        ':checked_by' => $_POST['CheckedBy'] ?? '',
         ':webinar_link' => trim($_POST['WebinarLink'] ?? ''),
         ':webinar_date' => $_POST['WebinarDate'] ?? '',
         ':attendance' => isset($_POST['AttendanceReturned']) ? 'Yes' : 'Not',
@@ -116,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':evals_link' => trim($_POST['EvaluationsLink'] ?? ''),
         ':request_notes' => sanitizeText($_POST['RequestNotes'] ?? ''),
         ':modified' => date('Y-m-d H:i:s'),
-        ':modified_by' => $currentUser,
+        ':modified_by_idir' => $currentUser,
     ]);
 
     require_once __DIR__ . '/includes/class_service.php';
@@ -130,9 +126,14 @@ $classStmt = $db->prepare("
     SELECT cl.*, c.CourseName, c.CourseShort,
            (SELECT GROUP_CONCAT(p.IDIR, ',')
               FROM classes_people cp JOIN people p ON p.id = cp.person_id
-              WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
+              WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating,
+           assigned_p.IDIR AS assigned_idir,
+           rb_p.IDIR AS requested_by_idir,
+           rb_p.Name AS requested_by_name
     FROM classes cl
     JOIN courses c ON cl.CourseID = c.CourseID
+    LEFT JOIN people assigned_p ON assigned_p.id = cl.assigned_person_id
+    LEFT JOIN people rb_p ON rb_p.id = cl.requested_by_person_id
     WHERE cl.ClassID = :id
 ");
 $classStmt->execute([':id' => $classId]);
@@ -180,7 +181,7 @@ include 'includes/header.php';
                 <h1 class="h4 mb-1"><?= htmlspecialchars($class['CourseName']) ?></h1>
                 <small class="text-body-secondary">
                     Requested <?= htmlspecialchars($class['Requested'] ?? 'N/A') ?>
-                    by <?= htmlspecialchars($class['RequestedBy'] ?? 'N/A') ?>
+                    by <?= htmlspecialchars($class['requested_by_name'] ?: $class['requested_by_idir'] ?: 'N/A') ?>
                 </small>
             </div>
             <div class="d-flex gap-2">
@@ -219,7 +220,7 @@ include 'includes/header.php';
                     <option value="">Unassigned</option>
                     <?php foreach ($people as $p) : ?>
                         <option value="<?= htmlspecialchars($p['IDIR']) ?>"
-                                <?= ($class['Assigned'] ?? '') === $p['IDIR'] ? 'selected' : '' ?>>
+                                <?= ($class['assigned_idir'] ?? '') === $p['IDIR'] ? 'selected' : '' ?>>
                             <?= htmlspecialchars($p['Name']) ?>
                         </option>
                     <?php endforeach; ?>
@@ -401,43 +402,16 @@ include 'includes/header.php';
                                        value="<?= htmlspecialchars($class['ShipDate'] ?? '') ?>">
                             </div>
                             <div class="col-6">
-                                <label for="Shipper" class="form-label">Shipper</label>
-                                <select class="form-select" id="Shipper" name="Shipper">
-                                    <option value="">Unassigned</option>
-                                    <?php foreach ($people as $p) : ?>
-                                        <option value="<?= htmlspecialchars($p['IDIR']) ?>"
-                                                <?= ($class['Shipper'] ?? '') === $p['IDIR'] ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($p['Name']) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="row g-2 mb-3">
-                            <div class="col-6">
                                 <label for="Boxes" class="form-label">Boxes</label>
                                 <input type="number" class="form-control" id="Boxes" name="Boxes"
                                        value="<?= (int)($class['Boxes'] ?? 0) ?>">
                             </div>
-                            <div class="col-6">
-                                <label for="Weight" class="form-label">Weight</label>
-                                <input type="text" class="form-control" id="Weight" name="Weight"
-                                       value="<?= htmlspecialchars($class['Weight'] ?? '') ?>">
-                            </div>
                         </div>
 
                         <div class="mb-3">
-                            <label for="CheckedBy" class="form-label">Checked By</label>
-                            <select class="form-select" id="CheckedBy" name="CheckedBy">
-                                <option value="">Not Checked</option>
-                                <?php foreach ($people as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['IDIR']) ?>"
-                                            <?= ($class['CheckedBy'] ?? '') === $p['IDIR'] ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($p['Name']) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                            <label for="Weight" class="form-label">Weight</label>
+                            <input type="text" class="form-control" id="Weight" name="Weight"
+                                   value="<?= htmlspecialchars($class['Weight'] ?? '') ?>">
                         </div>
 
                         <div class="mb-3">

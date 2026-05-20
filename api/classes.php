@@ -111,11 +111,13 @@ function listClasses(): void
         SELECT cl.ClassID, cl.CourseID, cl.CourseName, cl.Status, cl.StartDate, cl.EndDate,
                cl.Times, cl.Enrolled, cl.MaxEnroll, cl.MinEnroll, cl.Waitlisted, cl.Dropped,
                cl.VenueID, cl.VenueName, cl.VenueCity, cl.DeliveryMethod, cl.Region,
-               cl.Modified, cl.ModifiedBy, cl.Assigned,
+               cl.Modified, mb.IDIR AS ModifiedBy, ap.IDIR AS Assigned,
                (SELECT GROUP_CONCAT(p.IDIR, ',')
                   FROM classes_people cp JOIN people p ON p.id = cp.person_id
                   WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
         FROM classes cl
+        LEFT JOIN people mb ON mb.id = cl.modified_by_person_id
+        LEFT JOIN people ap ON ap.id = cl.assigned_person_id
         $whereSql
         $orderBy
         LIMIT :limit OFFSET :offset
@@ -181,7 +183,7 @@ function createClass(): void
         'ClassID', 'Status', 'CourseID', 'CourseName', 'ItemCode', 'StartDate', 'EndDate',
         'Times', 'MinEnroll', 'MaxEnroll', 'VenueID', 'VenueName', 'VenueCity',
         'VenueAddress', 'VenuePostalCode', 'DeliveryMethod', 'Region', 'Dedicated',
-        'Requested', 'RequestedBy', 'RequestNotes', 'WebinarLink', 'WebinarDate',
+        'Requested', 'RequestNotes', 'WebinarLink', 'WebinarDate',
         'CourseDays', 'StartTime', 'EndTime',
     ];
 
@@ -217,9 +219,14 @@ function createClass(): void
     $insertFields[] = 'Modified';
     $placeholders[] = ':Modified';
     $values[':Modified'] = date('Y-m-d H:i:s');
-    $insertFields[] = 'ModifiedBy';
-    $placeholders[] = ':ModifiedBy';
-    $values[':ModifiedBy'] = $apiAuthUser;
+    $insertFields[] = 'modified_by_person_id';
+    $placeholders[] = '(SELECT id FROM people WHERE IDIR = :ModifiedByIdir COLLATE NOCASE)';
+    $values[':ModifiedByIdir'] = $apiAuthUser;
+    if (array_key_exists('RequestedBy', $body)) {
+        $insertFields[] = 'requested_by_person_id';
+        $placeholders[] = '(SELECT id FROM people WHERE IDIR = :RequestedByIdir COLLATE NOCASE)';
+        $values[':RequestedByIdir'] = trim((string)$body['RequestedBy']);
+    }
 
     $sql = "INSERT INTO classes (" . implode(', ', $insertFields) . ") VALUES (" . implode(', ', $placeholders) . ")";
     $db->prepare($sql)->execute($values);
@@ -248,15 +255,19 @@ function updateClass(?string $id): void
 
     $body = apiJsonBody();
     $allowedFields = [
-        'Status', 'Requested', 'RequestedBy', 'Dedicated', 'CourseID', 'CourseName', 'ItemCode',
+        'Status', 'Requested', 'Dedicated', 'CourseID', 'CourseName', 'ItemCode',
         'StartDate', 'EndDate', 'Times', 'MinEnroll', 'MaxEnroll', 'ShipDate',
         'WebinarLink', 'WebinarDate', 'CourseDays', 'Enrolled', 'ReservedSeats', 'PendingApproval',
         'Waitlisted', 'Dropped', 'VenueID', 'VenueName', 'VenueCity', 'VenueAddress',
         'VenuePostalCode', 'VenueContactName', 'VenuePhone', 'VenueEmail', 'VenueAttention',
-        'RequestNotes', 'Shipper', 'Boxes', 'Weight', 'Courier', 'TrackingOut', 'TrackingIn',
-        'AttendanceReturned', 'EvaluationsReturned', 'VenueNotified', 'Assigned',
-        'DeliveryMethod', 'CourseCategory', 'Region', 'CheckedBy', 'ShippingStatus', 'PickupIn',
+        'RequestNotes', 'Boxes', 'Weight', 'Courier', 'TrackingOut', 'TrackingIn',
+        'AttendanceReturned', 'EvaluationsReturned', 'VenueNotified',
+        'DeliveryMethod', 'CourseCategory', 'Region', 'ShippingStatus', 'PickupIn',
         'venueCost', 'venueBEO', 'StartTime', 'EndTime', 'CourseColor',
+    ];
+    $idirFields = [
+        'RequestedBy' => 'requested_by_person_id',
+        'Assigned' => 'assigned_person_id',
     ];
     $textFields = ['RequestNotes'];
 
@@ -264,6 +275,12 @@ function updateClass(?string $id): void
     $values = [':id' => $id];
 
     foreach ($body as $field => $val) {
+        if (isset($idirFields[$field])) {
+            $col = $idirFields[$field];
+            $sets[] = "$col = (SELECT id FROM people WHERE IDIR = :{$field}_idir COLLATE NOCASE)";
+            $values[":{$field}_idir"] = is_string($val) ? trim($val) : $val;
+            continue;
+        }
         if (!in_array($field, $allowedFields, true)) {
             continue;
         }
@@ -283,8 +300,8 @@ function updateClass(?string $id): void
     if (!empty($sets)) {
         $sets[] = "Modified = :_modified";
         $values[':_modified'] = date('Y-m-d H:i:s');
-        $sets[] = "ModifiedBy = :_modifiedBy";
-        $values[':_modifiedBy'] = $apiAuthUser;
+        $sets[] = "modified_by_person_id = (SELECT id FROM people WHERE IDIR = :_modifiedByIdir COLLATE NOCASE)";
+        $values[':_modifiedByIdir'] = $apiAuthUser;
 
         $sql = "UPDATE classes SET " . implode(', ', $sets) . " WHERE ClassID = :id";
         $db->prepare($sql)->execute($values);
@@ -306,7 +323,13 @@ function deleteClass(?string $id): void
         apiError('Class id is required (?id=X)', 422);
     }
 
-    $stmt = $db->prepare("UPDATE classes SET Status = 'Cancelled', Modified = :modified, ModifiedBy = :by WHERE ClassID = :id");
+    $stmt = $db->prepare("
+        UPDATE classes
+           SET Status = 'Cancelled',
+               Modified = :modified,
+               modified_by_person_id = (SELECT id FROM people WHERE IDIR = :by COLLATE NOCASE)
+         WHERE ClassID = :id
+    ");
     $stmt->execute([':id' => $id, ':modified' => date('Y-m-d H:i:s'), ':by' => $apiAuthUser]);
 
     if ($stmt->rowCount() === 0) {

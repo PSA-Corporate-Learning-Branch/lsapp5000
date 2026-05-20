@@ -70,8 +70,11 @@ class ApiClassesRequestTest extends TestCase
         $class = $body['data'] ?? [];
 
         $stored = $this->db->prepare("
-            SELECT CourseID, CourseName, Status, VenueID, VenueName, VenueCity, DeliveryMethod, ModifiedBy
-            FROM classes WHERE ClassID = ?
+            SELECT cl.CourseID, cl.CourseName, cl.Status, cl.VenueID, cl.VenueName,
+                   cl.VenueCity, cl.DeliveryMethod, mb.IDIR AS ModifiedBy
+            FROM classes cl
+            LEFT JOIN people mb ON mb.id = cl.modified_by_person_id
+            WHERE cl.ClassID = ?
         ");
         $stored->execute([$class['ClassID'] ?? '']);
         $row = $stored->fetch();
@@ -107,8 +110,11 @@ class ApiClassesRequestTest extends TestCase
         );
         $body = json_decode($response['body'], true);
         $row = $this->db->query("
-            SELECT Status, VenueCity, Assigned, ModifiedBy
-            FROM classes WHERE ClassID = 'CLASS002'
+            SELECT cl.Status, cl.VenueCity, ap.IDIR AS Assigned, mb.IDIR AS ModifiedBy
+            FROM classes cl
+            LEFT JOIN people ap ON ap.id = cl.assigned_person_id
+            LEFT JOIN people mb ON mb.id = cl.modified_by_person_id
+            WHERE cl.ClassID = 'CLASS002'
         ")->fetch();
 
         $this->assertSame(200, $response['status']);

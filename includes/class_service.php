@@ -159,10 +159,11 @@ function deleteClassNote(PDO $db, string $classId, string $noteId): array
 }
 
 /**
- * Add or remove an IDIR from a space-delimited field on the classes table.
+ * Add or remove an IDIR from a person field on the classes table.
  *
- * 'Facilitating' is routed through the classes_people junction (Role='Facilitator').
- * 'Assigned' still uses the legacy text column on classes.
+ * 'Facilitating' is routed through the classes_people junction (Role='Facilitator')
+ * and supports multiple people per class. 'Assigned' is a single FK column
+ * (assigned_person_id) — add replaces, remove clears if it matches.
  *
  * @return array{message: string, type: string}
  */
@@ -173,41 +174,35 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $id
         return ['message' => '', 'type' => ''];
     }
 
+    $personStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+    $personStmt->execute([$idir]);
+    $personId = $personStmt->fetchColumn();
+    if ($personId === false) {
+        return ['message' => 'Person not found.', 'type' => 'danger'];
+    }
+    $personId = (int)$personId;
+
     if ($field === 'Facilitating') {
-        $personStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
-        $personStmt->execute([$idir]);
-        $personId = $personStmt->fetchColumn();
-        if ($personId === false) {
-            return ['message' => 'Person not found.', 'type' => 'danger'];
-        }
         if ($mode === 'add') {
             $db->prepare(
                 "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
-            )->execute([$classId, (int)$personId]);
+            )->execute([$classId, $personId]);
             return ['message' => 'Facilitator added.', 'type' => 'success'];
         }
         $db->prepare(
             "DELETE FROM classes_people WHERE ClassID = ? AND person_id = ? AND Role = 'Facilitator'"
-        )->execute([$classId, (int)$personId]);
+        )->execute([$classId, $personId]);
         return ['message' => 'Facilitator removed.', 'type' => 'warning'];
     }
 
-    // Assigned — legacy text column path
-    $cur = $db->prepare("SELECT $field FROM classes WHERE ClassID = ?");
-    $cur->execute([$classId]);
-    $existing = trim($cur->fetchColumn() ?: '');
-
+    // Assigned — single FK column
     if ($mode === 'add') {
-        $idirs = ($existing && $existing !== 'Unassigned') ? preg_split('/[\s,]+/', $existing) : [];
-        if (!in_array($idir, $idirs)) {
-            $idirs[] = $idir;
-            $db->prepare("UPDATE classes SET $field = ? WHERE ClassID = ?")->execute([implode(' ', $idirs), $classId]);
-        }
+        $db->prepare("UPDATE classes SET assigned_person_id = ? WHERE ClassID = ?")
+           ->execute([$personId, $classId]);
         return ['message' => 'Admin assigned.', 'type' => 'success'];
     }
 
-    // remove
-    $idirs = array_filter(preg_split('/[\s,]+/', $existing), fn($i) => $i !== $idir);
-    $db->prepare("UPDATE classes SET $field = ? WHERE ClassID = ?")->execute([implode(' ', $idirs) ?: null, $classId]);
+    $db->prepare("UPDATE classes SET assigned_person_id = NULL WHERE ClassID = ? AND assigned_person_id = ?")
+       ->execute([$classId, $personId]);
     return ['message' => 'Admin removed.', 'type' => 'warning'];
 }
