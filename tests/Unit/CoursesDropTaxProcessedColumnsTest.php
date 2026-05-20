@@ -23,6 +23,34 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
         $this->assertNotContains('Audience', $columns, 'Audience column should be dropped (FK audience_id is canonical)');
         $this->assertNotContains('Topics', $columns, 'Topics column should be dropped (FK topic_id is canonical)');
         $this->assertNotContains('WeShip', $columns, 'WeShip column should be dropped (CLB no longer ships physical materials)');
+        $this->assertNotContains('RequestedBy', $columns, 'RequestedBy column should be dropped (replaced by requested_by_person_id FK)');
+        $this->assertNotContains('modifiedby', $columns, 'modifiedby column should be dropped (replaced by modified_by_person_id FK)');
+    }
+
+    public function testCoursesTableHasPersonFkColumns(): void
+    {
+        $columns = $this->db->query('PRAGMA table_info(courses)')->fetchAll(PDO::FETCH_ASSOC);
+        $byName = [];
+        foreach ($columns as $col) {
+            $byName[$col['name']] = $col;
+        }
+
+        $this->assertArrayHasKey('requested_by_person_id', $byName, 'requested_by_person_id FK column must exist');
+        $this->assertSame('INTEGER', $byName['requested_by_person_id']['type']);
+
+        $this->assertArrayHasKey('modified_by_person_id', $byName, 'modified_by_person_id FK column must exist');
+        $this->assertSame('INTEGER', $byName['modified_by_person_id']['type']);
+
+        $fkList = $this->db->query("PRAGMA foreign_key_list(courses)")->fetchAll(PDO::FETCH_ASSOC);
+        $fkColumns = array_column($fkList, 'from');
+        $this->assertContains('requested_by_person_id', $fkColumns, 'requested_by_person_id must declare a foreign key');
+        $this->assertContains('modified_by_person_id', $fkColumns, 'modified_by_person_id must declare a foreign key');
+        foreach ($fkList as $fk) {
+            if (in_array($fk['from'], ['requested_by_person_id', 'modified_by_person_id'], true)) {
+                $this->assertSame('people', $fk['table'], "FK from {$fk['from']} must reference people");
+                $this->assertSame('id', $fk['to'], "FK from {$fk['from']} must reference people.id");
+            }
+        }
     }
 
     public function testCoursesAuditTriggersDoNotReferenceDroppedColumns(): void
@@ -58,6 +86,40 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
             $this->assertStringNotContainsString('OLD.Topics', $sql, "Trigger {$trigger['name']} should not reference OLD.Topics");
             $this->assertStringNotContainsString('NEW.WeShip', $sql, "Trigger {$trigger['name']} should not reference NEW.WeShip");
             $this->assertStringNotContainsString('OLD.WeShip', $sql, "Trigger {$trigger['name']} should not reference OLD.WeShip");
+            $this->assertStringNotContainsString('NEW.RequestedBy', $sql, "Trigger {$trigger['name']} should not reference NEW.RequestedBy");
+            $this->assertStringNotContainsString('OLD.RequestedBy', $sql, "Trigger {$trigger['name']} should not reference OLD.RequestedBy");
+            $this->assertStringNotContainsString('NEW.modifiedby', $sql, "Trigger {$trigger['name']} should not reference NEW.modifiedby");
+            $this->assertStringNotContainsString('OLD.modifiedby', $sql, "Trigger {$trigger['name']} should not reference OLD.modifiedby");
+        }
+    }
+
+    public function testCoursesAuditTriggersReferenceNewPersonFkColumns(): void
+    {
+        $stmt = $this->db->query(
+            "SELECT name, sql FROM sqlite_master "
+            . "WHERE type = 'trigger' AND tbl_name = 'courses' AND name LIKE 'audit_courses_%'"
+        );
+        $triggers = $stmt->fetchAll();
+
+        $this->assertNotEmpty($triggers, 'Expected audit_courses_* triggers to exist');
+
+        foreach ($triggers as $trigger) {
+            $sql = (string)$trigger['sql'];
+            $hasNew = in_array($trigger['name'], ['audit_courses_ins', 'audit_courses_upd'], true);
+            $hasOld = in_array($trigger['name'], ['audit_courses_upd', 'audit_courses_del'], true);
+
+            if ($hasNew) {
+                $this->assertStringContainsString("'requested_by_person_id', NEW.requested_by_person_id", $sql,
+                    "Trigger {$trigger['name']} must capture NEW.requested_by_person_id");
+                $this->assertStringContainsString("'modified_by_person_id', NEW.modified_by_person_id", $sql,
+                    "Trigger {$trigger['name']} must capture NEW.modified_by_person_id");
+            }
+            if ($hasOld) {
+                $this->assertStringContainsString("'requested_by_person_id', OLD.requested_by_person_id", $sql,
+                    "Trigger {$trigger['name']} must capture OLD.requested_by_person_id");
+                $this->assertStringContainsString("'modified_by_person_id', OLD.modified_by_person_id", $sql,
+                    "Trigger {$trigger['name']} must capture OLD.modified_by_person_id");
+            }
         }
     }
 

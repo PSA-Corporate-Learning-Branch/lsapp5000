@@ -34,19 +34,16 @@ class PersonServiceTest extends TestCase
         $this->assertSame('TEST001A', $person['IDIR']);
     }
 
-    public function testRenameCascadesToCoursesRequestedBy(): void
+    public function testRenameDoesNotTouchCoursesPersonFks(): void
     {
-        $this->db->exec("UPDATE courses SET RequestedBy = 'TEST001' WHERE CourseID = 'COURSE001'");
-        $this->db->exec("UPDATE courses SET RequestedBy = 'OTHER999' WHERE CourseID = 'COURSE002'");
+        $this->db->exec("UPDATE courses SET requested_by_person_id = 1, modified_by_person_id = 1 WHERE CourseID = 'COURSE001'");
 
         $result = renamePersonIdir($this->db, 1, 'TEST001A', 'TEST002');
         $this->assertSame('success', $result['type']);
 
-        $row = $this->db->query("SELECT RequestedBy FROM courses WHERE CourseID = 'COURSE001'")->fetch();
-        $this->assertSame('TEST001A', $row['RequestedBy']);
-
-        $row = $this->db->query("SELECT RequestedBy FROM courses WHERE CourseID = 'COURSE002'")->fetch();
-        $this->assertSame('OTHER999', $row['RequestedBy']);
+        $row = $this->db->query("SELECT requested_by_person_id, modified_by_person_id FROM courses WHERE CourseID = 'COURSE001'")->fetch();
+        $this->assertSame(1, (int)$row['requested_by_person_id'], 'FK by people.id is rename-immune by design');
+        $this->assertSame(1, (int)$row['modified_by_person_id'], 'FK by people.id is rename-immune by design');
     }
 
     public function testRenameCascadesToClassesRequestedByAndShipper(): void
@@ -81,11 +78,11 @@ class PersonServiceTest extends TestCase
 
     public function testRenameCascadeIsCaseInsensitive(): void
     {
-        $this->db->exec("UPDATE courses SET RequestedBy = 'test001' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE classes SET RequestedBy = 'test001' WHERE ClassID = 'CLASS001'");
 
         renamePersonIdir($this->db, 1, 'TEST001A', 'TEST002');
 
-        $requestedBy = $this->db->query("SELECT RequestedBy FROM courses WHERE CourseID = 'COURSE001'")->fetchColumn();
+        $requestedBy = $this->db->query("SELECT RequestedBy FROM classes WHERE ClassID = 'CLASS001'")->fetchColumn();
         $this->assertSame('TEST001A', $requestedBy);
     }
 
@@ -149,12 +146,12 @@ class PersonServiceTest extends TestCase
 
     public function testRenameRollsBackOnFailure(): void
     {
-        $this->db->exec("UPDATE courses SET RequestedBy = 'TEST001' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE classes SET RequestedBy = 'TEST001' WHERE ClassID = 'CLASS001'");
 
         $result = renamePersonIdir($this->db, 1, 'test002', 'TEST002');
         $this->assertSame('danger', $result['type']);
 
-        $requestedBy = $this->db->query("SELECT RequestedBy FROM courses WHERE CourseID = 'COURSE001'")->fetchColumn();
+        $requestedBy = $this->db->query("SELECT RequestedBy FROM classes WHERE ClassID = 'CLASS001'")->fetchColumn();
         $this->assertSame('TEST001', $requestedBy, 'Cascade must roll back when validation rejects the rename');
     }
 }

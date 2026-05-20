@@ -14,37 +14,41 @@ $whereConditions = [];
 $params = [];
 
 // Status filter
-$whereConditions[] = "Status = :status";
+$whereConditions[] = "c.Status = :status";
 $params[':status'] = $status;
 
 // Search functionality
 if (!empty($search)) {
-    $whereConditions[] = "(CourseName LIKE :search OR CourseShort LIKE :search2 OR RequestedBy LIKE :search3)";
+    $whereConditions[] = "(c.CourseName LIKE :search OR c.CourseShort LIKE :search2 OR rb.Name LIKE :search3 OR rb.IDIR LIKE :search4)";
     $params[':search'] = "%{$search}%";
     $params[':search2'] = "%{$search}%";
     $params[':search3'] = "%{$search}%";
+    $params[':search4'] = "%{$search}%";
 }
 
 $whereClause = implode(' AND ', $whereConditions);
 
 // Build ORDER BY clause
 $orderBy = match ($sortBy) {
-    'name' => 'CourseName ASC',
-    'requester' => 'RequestedBy ASC, CourseName ASC',
-    'oldest' => 'Requested ASC',
-    default => 'Requested DESC' // newest
+    'name' => 'c.CourseName ASC',
+    'requester' => 'rb.Name ASC, c.CourseName ASC',
+    'oldest' => 'c.Requested ASC',
+    default => 'c.Requested DESC' // newest
 };
 
 // Get requested courses
 $sql = "
-    SELECT c.*, 
+    SELECT c.*,
            t.name as topic_name,
            a.name as audience_name,
-           dm.name as delivery_method_name
+           dm.name as delivery_method_name,
+           rb.IDIR as requested_by_idir,
+           rb.Name as requested_by_name
     FROM courses c
     LEFT JOIN topics t ON c.topic_id = t.id
-    LEFT JOIN audiences a ON c.audience_id = a.id  
+    LEFT JOIN audiences a ON c.audience_id = a.id
     LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
+    LEFT JOIN people rb ON c.requested_by_person_id = rb.id
     WHERE {$whereClause}
     ORDER BY {$orderBy}
 ";
@@ -52,10 +56,6 @@ $sql = "
 $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $courses = $stmt->fetchAll();
-
-// Get all unique requesters for filter
-$requestersStmt = $db->query("SELECT DISTINCT RequestedBy FROM courses WHERE Status = 'Requested' AND RequestedBy IS NOT NULL ORDER BY RequestedBy");
-$requesters = $requestersStmt->fetchAll(PDO::FETCH_COLUMN);
 
 $page_title = 'Requested Courses';
 include 'includes/header.php';
@@ -173,9 +173,11 @@ include 'includes/header.php';
                         <div class="card-footer bg-body-secondary-subtle">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
+                                    <?php if (!empty($course['requested_by_name']) || !empty($course['requested_by_idir'])) : ?>
                                     <small class="text-body-secondary">
-                                        Requested by: <span class="text-body-emphasis"><?= htmlspecialchars($course['RequestedBy']) ?></span>
+                                        Requested by: <span class="text-body-emphasis"><?= htmlspecialchars($course['requested_by_name'] ?: $course['requested_by_idir']) ?></span>
                                     </small>
+                                    <?php endif; ?>
                                     <?php if ($course['Requested']) : ?>
                                         <br><small class="text-body-secondary">
                                             <?= date('M j, Y', strtotime($course['Requested'])) ?>

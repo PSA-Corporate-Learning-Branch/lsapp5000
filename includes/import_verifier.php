@@ -47,7 +47,7 @@ function getImportMappings(): array
             'aliases'        => [],
             'numericCols'    => ['MinEnroll', 'MaxEnroll', 'LearningHubPartner'],
             // ELM SYNCBOT and in-app edits update these post-import.
-            'driftColumns'   => ['Modified', 'modifiedby', 'ELMCourseID', 'Levels',
+            'driftColumns'   => ['Modified', 'modified_by_person_id', 'ELMCourseID', 'Levels',
                                  'hub_published', 'HubIncludeSync', 'Keywords'],
         ],
         [
