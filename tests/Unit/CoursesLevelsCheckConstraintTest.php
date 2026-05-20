@@ -9,13 +9,13 @@ class CoursesLevelsCheckConstraintTest extends TestCase
 {
     public function testCoursesTableHasCheckConstraintOnLevels(): void
     {
-        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='courses'")->fetchColumn();
+        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='_courses'")->fetchColumn();
 
         $this->assertIsString($sql);
         $this->assertMatchesRegularExpression(
-            '/Levels\s+TEXT\s+CHECK\s*\(\s*Levels\s+IN\s*\(\s*\'All Employees\'\s*,\s*\'Complementary\'\s*,\s*\'Core\'\s*,\s*\'Executive\'\s*,\s*\'Mandatory\'\s*\)\s*\)/i',
+            '/levels\s+TEXT\s+CHECK\s*\(\s*levels\s+IN\s*\(\s*\'All Employees\'\s*,\s*\'Complementary\'\s*,\s*\'Core\'\s*,\s*\'Executive\'\s*,\s*\'Mandatory\'\s*\)\s*\)/i',
             $sql,
-            'courses.Levels should have a CHECK constraint limiting it to the 5 valid values'
+            '_courses.levels should have a CHECK constraint limiting it to the 5 valid values'
         );
     }
 

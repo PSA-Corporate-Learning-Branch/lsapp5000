@@ -10,7 +10,7 @@ class CoursesHubPersistenceTest extends TestCase
 {
     public function testPersistenceColumnsHaveExpectedShape(): void
     {
-        $columns = $this->db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_ASSOC);
+        $columns = $this->db->query("PRAGMA table_info(_courses)")->fetchAll(PDO::FETCH_ASSOC);
         $byName = [];
         foreach ($columns as $c) {
             $byName[$c['name']] = $c;
@@ -28,7 +28,7 @@ class CoursesHubPersistenceTest extends TestCase
 
     public function testOldColumnsAreGone(): void
     {
-        $columns = $this->db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_COLUMN, 1);
+        $columns = $this->db->query("PRAGMA table_info(_courses)")->fetchAll(PDO::FETCH_COLUMN, 1);
         $this->assertNotContains('HubIncludePersist', $columns);
         $this->assertNotContains('HubIncludePersistState', $columns);
         $this->assertNotContains('HubPersistMessage', $columns);

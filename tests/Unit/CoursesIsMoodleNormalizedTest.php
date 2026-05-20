@@ -10,25 +10,25 @@ class CoursesIsMoodleNormalizedTest extends TestCase
 {
     public function testIsMoodleColumnIsIntegerWithCheckAndDefaultZero(): void
     {
-        $columns = $this->db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_ASSOC);
+        $columns = $this->db->query("PRAGMA table_info(_courses)")->fetchAll(PDO::FETCH_ASSOC);
         $col = null;
         foreach ($columns as $c) {
-            if ($c['name'] === 'isMoodle') {
+            if ($c['name'] === 'is_moodle') {
                 $col = $c;
                 break;
             }
         }
 
-        $this->assertNotNull($col, 'courses.isMoodle column should exist');
+        $this->assertNotNull($col, '_courses.is_moodle column should exist');
         $this->assertSame('INTEGER', strtoupper($col['type']));
         $this->assertSame('0', (string)$col['dflt_value']);
         $this->assertSame(1, (int)$col['notnull']);
 
-        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='courses'")->fetchColumn();
+        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='_courses'")->fetchColumn();
         $this->assertMatchesRegularExpression(
-            '/isMoodle\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s+CHECK\s*\(\s*isMoodle\s+IN\s*\(\s*0\s*,\s*1\s*\)\s*\)/i',
+            '/is_moodle\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s+CHECK\s*\(\s*is_moodle\s+IN\s*\(\s*0\s*,\s*1\s*\)\s*\)/i',
             $sql,
-            'isMoodle CHECK constraint should match (0, 1)'
+            'is_moodle CHECK constraint should match (0, 1)'
         );
     }
 

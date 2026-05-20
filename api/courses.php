@@ -468,12 +468,14 @@ function deleteCourse(?string $id): void
         apiError('Course id is required (?id=X)', 422);
     }
 
-    $stmt = $db->prepare("UPDATE courses SET Status = 'Inactive', Modified = :modified WHERE CourseID = :id");
-    $stmt->execute([':id' => $id, ':modified' => date('Y-m-d H:i:s')]);
-
-    if ($stmt->rowCount() === 0) {
+    $exists = $db->prepare("SELECT 1 FROM courses WHERE CourseID = :id");
+    $exists->execute([':id' => $id]);
+    if (!$exists->fetchColumn()) {
         apiError('Course not found', 404);
     }
+
+    $stmt = $db->prepare("UPDATE courses SET Status = 'Inactive', Modified = :modified WHERE CourseID = :id");
+    $stmt->execute([':id' => $id, ':modified' => date('Y-m-d H:i:s')]);
 
     apiSuccess(['message' => 'Course set to Inactive', 'CourseID' => $id]);
 }

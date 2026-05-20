@@ -12,9 +12,9 @@ A material amount of the work proposed in the 2026-05-10 review has now shipped.
 |---|---|---|
 | A — Cheap wins (FKs + empty columns) | **Done** | FK enforcement on; orphans reconciled; empty Path columns dropped |
 | B — Collapse dual representations | **Mostly done** | Text columns dropped for Topics/Audience/Method; `partner_contacts.idir` still parked behind issue #78 phase 5 |
-| C — People-as-FK on courses/classes | **Partial** | `classes_people` junction landed; several single-IDIR columns still pending |
+| C — People-as-FK on courses/classes | **Done** | All single-IDIR columns converted to FKs (#103, #104) and CSV import populates them (#107) |
 | D — Type the enums + booleans | **Partial** | Major flags normalized; HUB state consolidated; several smaller TEXT columns remain |
-| E — Naming convention pass | **Not started** | See b-novak's comment on #83 — discussed below |
+| E — Naming convention pass | **In progress** | E.1 (courses rename behind compatibility view) underway — see b-novak's comment on #83 |
 
 ## What's shipped since the original review
 
@@ -33,16 +33,13 @@ The commit history (2026-05-10 → 2026-05-19) has resolved most of phases A and
 - **`courses.Category` retired** (`ce41a5a`) — the unparseable 82-distinct-value column is gone.
 - **`partner_contacts.idir` still present.** Cut-over is gated on the IDIR rename work in issue #78 phase 5, which has landed (`42425f0 Add IDIR rename admin workflow`). Worth a follow-up grep pass to confirm no readers remain before dropping the column.
 
-### Phase C — partial
+### Phase C — done
 
 - **`classes_people` junction landed** (`4d4247a Migrate classes.Facilitating to classes_people junction`) replacing the comma-split-and-trim pattern.
 - **`classes.avAssigned` dropped** (`9f21082`).
-- **`courses` person columns:** `CourseOwner` (`b3e1c40`), `Developer`, `TaxProcessedBy`, `TaxProcessed` (`eb978c3`) are gone.
-- **Still pending (raw IDIR TEXT):**
-  - `courses.RequestedBy`, `courses.modifiedby`
-  - `classes.Assigned`, `classes.CheckedBy`, `classes.ModifiedBy`, `classes.RequestedBy`, `classes.Shipper`
-
-  These should follow the same pattern: add nullable `*_person_id` FK columns, backfill from IDIR via `people.IDIR → people.id`, switch reads/writes, drop the IDIR text.
+- **`courses` person columns converted to FKs:** `CourseOwner` (`b3e1c40`), `Developer`, `TaxProcessedBy`, `TaxProcessed` (`eb978c3`), `RequestedBy` → `requested_by_person_id`, `modifiedby` → `modified_by_person_id` (`357a2e2`, merged via #103).
+- **`classes` person columns converted to FKs:** `Assigned` → `assigned_person_id`, `RequestedBy` → `requested_by_person_id`, `ModifiedBy` → `modified_by_person_id`; the two vestigial `CheckedBy`/`Shipper` columns dropped (`4b0e001`, merged via #104).
+- **CSV import path updated** to populate the new FK columns + `classes_people` junction (`6a923d8`, merged via #107).
 
 ### Phase D — partial
 

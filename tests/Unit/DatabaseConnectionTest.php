@@ -32,7 +32,7 @@ class DatabaseConnectionTest extends TestCase
     public function testTablesExist(): void
     {
         $expectedTables = [
-            'people', 'venues', 'courses', 'classes',
+            'people', 'venues', '_courses', 'classes',
             'topics', 'audiences', 'delivery_methods',
             'partners', 'platforms', 'courses_people',
             'classes_changes', 'classes_notes',
@@ -55,5 +55,8 @@ class DatabaseConnectionTest extends TestCase
         foreach ($expectedTables as $table) {
             $this->assertContains($table, $tables, "Table $table should exist");
         }
+
+        $stmt = $this->db->query("SELECT name FROM sqlite_master WHERE type='view' AND name='courses'");
+        $this->assertSame('courses', $stmt->fetchColumn(), 'Phase E.1 compatibility view `courses` should exist over `_courses`');
     }
 }

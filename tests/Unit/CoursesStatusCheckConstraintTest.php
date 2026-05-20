@@ -10,13 +10,13 @@ class CoursesStatusCheckConstraintTest extends TestCase
 {
     public function testCoursesTableHasCheckConstraintOnStatus(): void
     {
-        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='courses'")->fetchColumn();
+        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='_courses'")->fetchColumn();
 
         $this->assertIsString($sql);
         $this->assertMatchesRegularExpression(
-            '/Status\s+TEXT\s+CHECK\s*\(\s*Status\s+IN\s*\(\s*\'Active\'\s*,\s*\'Inactive\'\s*,\s*\'Draft\'\s*,\s*\'Requested\'\s*\)\s*\)/i',
+            '/status\s+TEXT\s+CHECK\s*\(\s*status\s+IN\s*\(\s*\'Active\'\s*,\s*\'Inactive\'\s*,\s*\'Draft\'\s*,\s*\'Requested\'\s*\)\s*\)/i',
             $sql,
-            'courses.Status should have a CHECK constraint limiting it to Active/Inactive/Draft/Requested'
+            '_courses.status should have a CHECK constraint limiting it to Active/Inactive/Draft/Requested'
         );
     }
 
