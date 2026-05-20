@@ -159,6 +159,15 @@ $sqlInjectionFound = [];
 $safeSqlInterpolationFiles = [
     'includes/import_verifier.php',
     'queries/includes/query_helpers.php',
+    // course.php:661 — hardcoded SQL `"SELECT name, sort_order FROM
+    // course_team_roles ORDER BY sort_order, name"`. The regex matches
+    // because `.*` greedily extends past the closing quote to the `$r` in
+    // the surrounding `foreach (... as $r) {`. No actual interpolation.
+    'course.php',
+    // includes/scheduling_config_service.php:121 — `$where` is set inline
+    // by the function to either `'WHERE is_active = 1'` or `''` based on
+    // a boolean parameter. No user input, no SQL injection surface.
+    'includes/scheduling_config_service.php',
 ];
 
 // Exclude test and maintenance directories to keep the scan focused on runtime app code.
