@@ -527,17 +527,60 @@ try {
             continue;
         }
 
+        // courses + classes: CSV ships IDIR strings (RequestedBy, ModifiedBy,
+        // Assigned) but those columns are now *_person_id FKs against people.id.
+        // Resolve IDIR → people.id at import time. Pre-step: ensure the syncbot
+        // system actor exists (people.csv ships AuditBot but not syncbot, and
+        // ELM sync rows reference it).
+        if ($tableName === 'courses' || $tableName === 'classes') {
+            // people.csv has no `id` column — the courses_people block
+            // historically backfilled id=rowid as a side effect, but courses
+            // and classes import before that. Lift the backfill here so
+            // every person has a stable id before any IDIR → FK resolution.
+            // Idempotent: only affects rows where id is still NULL.
+            $db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
+
+            $syncStmt = $db->prepare("SELECT id FROM people WHERE IDIR = 'syncbot' COLLATE NOCASE");
+            $syncStmt->execute();
+            if ($syncStmt->fetchColumn() === false) {
+                $nextId = (int)$db->query("SELECT COALESCE(MAX(id), 0) + 1 FROM people")->fetchColumn();
+                $db->prepare(
+                    "INSERT INTO people (id, IDIR, Name, Status, role_level) VALUES (?, 'syncbot', 'SyncBot', 'Active', 0)"
+                )->execute([$nextId]);
+            }
+        }
+
         // courses: CSV ships Topics/Audience/Method text but the table only
         // has FK columns (topic_id/audience_id/delivery_method_id). Resolve
         // each row's text values via the prebuilt lookup maps before the
         // generic loop runs. Unresolved names are tracked for a summary.
+        // Also resolve RequestedBy + modifiedby IDIRs to *_person_id FKs.
         if ($tableName === 'courses') {
+            $idirLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+            $resolveIdir = function ($idir) use ($idirLookup) {
+                $idir = trim((string)$idir);
+                if ($idir === '') {
+                    return null;
+                }
+                $idirLookup->execute([':idir' => $idir]);
+                $id = $idirLookup->fetchColumn();
+                return $id === false ? null : (int)$id;
+            };
             $taxMap = [
                 'Topics' => ['lookup' => 'topics', 'fk' => 'topic_id'],
                 'Audience' => ['lookup' => 'audiences', 'fk' => 'audience_id'],
                 'Method' => ['lookup' => 'delivery_methods', 'fk' => 'delivery_method_id'],
             ];
             foreach ($csvData as &$row) {
+                // IDIR → *_person_id (RequestedBy → requested_by_person_id,
+                // modifiedby → modified_by_person_id). Leave original CSV keys
+                // alone — the generic loop drops them since no DB column matches.
+                if (!empty($row['RequestedBy'])) {
+                    $row['requested_by_person_id'] = $resolveIdir($row['RequestedBy']);
+                }
+                if (!empty($row['modifiedby'])) {
+                    $row['modified_by_person_id'] = $resolveIdir($row['modifiedby']);
+                }
                 foreach ($taxMap as $csvCol => $info) {
                     if (!array_key_exists($csvCol, $row)) {
                         continue;
@@ -587,6 +630,42 @@ try {
             if ($missing > 0) {
                 echo "  Skipped $missing rows whose IDIR has no matching people row.\n";
             }
+        }
+
+        // classes: CSV ships RequestedBy / ModifiedBy / Assigned as IDIR text,
+        // but those columns are now *_person_id FKs. Also ships Facilitating
+        // (space-separated IDIRs) but classes.Facilitating was dropped in the
+        // move to the classes_people junction — capture for post-insert here.
+        // CheckedBy and Shipper CSV columns are silently dropped by the generic
+        // loop (their DB columns were removed too).
+        $facilitatorMap = [];
+        $classesIdirResolver = null;
+        if ($tableName === 'classes') {
+            $idirLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+            $classesIdirResolver = function ($idir) use ($idirLookup) {
+                $idir = trim((string)$idir);
+                if ($idir === '') {
+                    return null;
+                }
+                $idirLookup->execute([':idir' => $idir]);
+                $id = $idirLookup->fetchColumn();
+                return $id === false ? null : (int)$id;
+            };
+            foreach ($csvData as &$row) {
+                if (!empty($row['RequestedBy'])) {
+                    $row['requested_by_person_id'] = $classesIdirResolver($row['RequestedBy']);
+                }
+                if (!empty($row['ModifiedBy'])) {
+                    $row['modified_by_person_id'] = $classesIdirResolver($row['ModifiedBy']);
+                }
+                if (!empty($row['Assigned']) && strcasecmp(trim((string)$row['Assigned']), 'Unassigned') !== 0) {
+                    $row['assigned_person_id'] = $classesIdirResolver($row['Assigned']);
+                }
+                if (!empty($row['Facilitating']) && !empty($row['ClassID'])) {
+                    $facilitatorMap[$row['ClassID']] = (string)$row['Facilitating'];
+                }
+            }
+            unset($row);
         }
 
         // Get table columns from database (type + NOT NULL + has-DEFAULT).
@@ -727,7 +806,44 @@ try {
         if ($skippedCount > 0) {
             echo " ($skippedCount skipped)";
         }
-        echo "\n\n";
+        echo "\n";
+
+        // After the classes generic insert, populate classes_people from the
+        // Facilitating values we captured pre-insert. The legacy
+        // classes.Facilitating column is gone; this is the canonical
+        // CSV → junction translation path now.
+        if ($tableName === 'classes' && !empty($facilitatorMap) && $classesIdirResolver !== null) {
+            $facInsert = $db->prepare(
+                "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
+            );
+            $facInserted = 0;
+            $facUnresolved = 0;
+            foreach ($facilitatorMap as $classId => $facStr) {
+                $idirs = preg_split('/[\s,]+/', trim($facStr)) ?: [];
+                foreach ($idirs as $idir) {
+                    $idir = trim($idir);
+                    if ($idir === '') {
+                        continue;
+                    }
+                    $personId = $classesIdirResolver($idir);
+                    if ($personId === null) {
+                        $facUnresolved++;
+                        continue;
+                    }
+                    $facInsert->execute([$classId, $personId]);
+                    if ($facInsert->rowCount() > 0) {
+                        $facInserted++;
+                    }
+                }
+            }
+            echo "  → classes_people: $facInserted facilitator rows inserted";
+            if ($facUnresolved > 0) {
+                echo " ($facUnresolved IDIRs unresolved)";
+            }
+            echo "\n";
+        }
+
+        echo "\n";
     }
 
     // Taxonomy FKs (topic_id, audience_id, delivery_method_id) were resolved
