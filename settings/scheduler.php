@@ -180,12 +180,13 @@ include __DIR__ . '/../includes/header.php';
                             <div class="mb-3">
                                 <label for="edit_schedule" class="form-label">Schedule <span class="text-danger">*</span></label>
 
-                                <?php $presets = cronPresets(); $editKey = urlencode($editTask['key']); ?>
+                                <?php $presets = cronPresets();
+                                $editKey = urlencode($editTask['key']); ?>
                                 <div class="d-flex flex-wrap gap-1 mb-2" role="group" aria-label="Common schedule presets">
                                     <?php foreach ($presets as $cronValue => $cronLabel) :
                                         $isActive = trim($editTask['schedule']) === $cronValue;
                                         $href = $base . '/settings/scheduler.php?edit=' . $editKey . '&schedule=' . urlencode($cronValue);
-                                    ?>
+                                        ?>
                                         <a class="btn btn-sm <?= $isActive ? 'btn-primary' : 'btn-outline-secondary' ?>"
                                            href="<?= htmlspecialchars($href) ?>"
                                            title="<?= htmlspecialchars($cronValue) ?>">

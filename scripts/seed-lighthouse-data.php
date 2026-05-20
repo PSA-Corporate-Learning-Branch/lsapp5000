@@ -467,7 +467,7 @@ $db->exec("
         'Clarify accessibility note',
         'Add a clearer note about captioned video assets in the course materials section.',
         'high',
-        'open',
+        'backlog',
         'internal',
         'lighthouse-user',
         datetime('now', 'localtime'),

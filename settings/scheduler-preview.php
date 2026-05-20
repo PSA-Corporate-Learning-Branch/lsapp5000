@@ -1,4 +1,5 @@
 <?php
+
 /**
  * htmx preview endpoint for the scheduled-tasks editor.
  *
@@ -33,13 +34,13 @@ $schedule = trim((string)($_GET['schedule'] ?? ''));
             <div class="small text-body-secondary"><?= htmlspecialchars($error) ?></div>
         </div>
     </div>
-<?php
+        <?php
     else :
         $description = describeCronSchedule($schedule);
         $runsPerDay = cronRunsPerDay($schedule);
         $warning = warnCronSchedule($schedule);
         $nextRuns = nextRunTimes($schedule, new DateTimeImmutable(), 5);
-?>
+        ?>
     <div class="d-flex align-items-center gap-2 mb-2">
         <i class="bi bi-check-circle-fill text-success"></i>
         <strong class="me-2"><?= htmlspecialchars($description) ?></strong>
@@ -52,26 +53,26 @@ $schedule = trim((string)($_GET['schedule'] ?? ''));
         <?php endif; ?>
         <code class="ms-auto small text-body-secondary"><?= htmlspecialchars($schedule) ?></code>
     </div>
-    <?php if ($warning) : ?>
+        <?php if ($warning) : ?>
         <div class="alert alert-warning small py-2 mb-2">
             <i class="bi bi-exclamation-triangle"></i>
             <?= htmlspecialchars($warning) ?>
         </div>
-    <?php endif; ?>
+        <?php endif; ?>
     <div class="small text-body-secondary mb-1">Next runs:</div>
     <ul class="list-unstyled small mb-0 font-monospace">
-<?php foreach ($nextRuns as $i => $run) :
-    $formatted = $run->format('D, M j — H:i');
-    $iso = $run->format('Y-m-d H:i');
-?>
+        <?php foreach ($nextRuns as $i => $run) :
+            $formatted = $run->format('D, M j — H:i');
+            $iso = $run->format('Y-m-d H:i');
+            ?>
         <li class="d-flex gap-2">
             <span class="text-body-secondary"><?= $i === 0 ? '→' : '·' ?></span>
             <span><?= htmlspecialchars($formatted) ?></span>
             <span class="text-body-secondary ms-auto"><?= htmlspecialchars($iso) ?></span>
         </li>
-<?php endforeach; ?>
+        <?php endforeach; ?>
     </ul>
-<?php
+        <?php
     endif;
 endif;
 ?>
