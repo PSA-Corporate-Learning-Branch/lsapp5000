@@ -18,9 +18,9 @@ if ($isTaxHtmx || $isCalHtmx) {
 $base = APP_BASE_PATH;
 
 // Active / inactive course counts
-$activeCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active'")->fetchColumn();
-$inactiveCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status != 'Active'")->fetchColumn();
-$hubCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active' AND hub_published = 1")->fetchColumn();
+$activeCoursesCount = $db->query("SELECT COUNT(*) FROM _courses WHERE status = 'Active'")->fetchColumn();
+$inactiveCoursesCount = $db->query("SELECT COUNT(*) FROM _courses WHERE status != 'Active'")->fetchColumn();
+$hubCoursesCount = $db->query("SELECT COUNT(*) FROM _courses WHERE status = 'Active' AND hub_published = 1")->fetchColumn();
 
 // Upcoming classes (StartDate >= today)
 $upcomingClassesTotal = $db->query("
@@ -67,46 +67,46 @@ foreach ($dirStmt as $d) {
 
 // Topics with active course counts
 $topicsList = $db->query("
-    SELECT t.name, t.description, COUNT(c.CourseID) as course_count
+    SELECT t.name, t.description, COUNT(c.course_id) as course_count
     FROM topics t
-    LEFT JOIN courses c ON c.topic_id = t.id AND c.Status = 'Active'
+    LEFT JOIN _courses c ON c.topic_id = t.id AND c.status = 'Active'
     GROUP BY t.id, t.name
     ORDER BY t.display_order, t.name
 ")->fetchAll();
 
 // Audiences with active course counts
 $audiencesList = $db->query("
-    SELECT a.name, a.description, COUNT(c.CourseID) as course_count
+    SELECT a.name, a.description, COUNT(c.course_id) as course_count
     FROM audiences a
-    LEFT JOIN courses c ON c.audience_id = a.id AND c.Status = 'Active'
+    LEFT JOIN _courses c ON c.audience_id = a.id AND c.status = 'Active'
     GROUP BY a.id, a.name
     ORDER BY a.display_order, a.name
 ")->fetchAll();
 
 // Delivery methods with active course counts
 $deliveryMethodsList = $db->query("
-    SELECT dm.name, dm.description, COUNT(c.CourseID) as course_count
+    SELECT dm.name, dm.description, COUNT(c.course_id) as course_count
     FROM delivery_methods dm
-    LEFT JOIN courses c ON c.delivery_method_id = dm.id AND c.Status = 'Active'
+    LEFT JOIN _courses c ON c.delivery_method_id = dm.id AND c.status = 'Active'
     GROUP BY dm.id, dm.name
     ORDER BY dm.display_order, dm.name
 ")->fetchAll();
 
 // Partners with active course counts (include id for linking)
 $partnersList = $db->query("
-    SELECT p.id, p.name, p.description, COUNT(c.CourseID) as course_count
+    SELECT p.id, p.name, p.description, COUNT(c.course_id) as course_count
     FROM partners p
-    LEFT JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active'
+    LEFT JOIN _courses c ON c.learninghub_partner_id = p.id AND c.status = 'Active'
     WHERE p.status = 'active' AND p.name != 'Unknown'
     GROUP BY p.id, p.name
     ORDER BY course_count DESC, p.name
 ")->fetchAll();
 
-// Platforms with active course counts (courses.Platform stores name, not id)
+// Platforms with active course counts (_courses.platform stores name, not id)
 $platformsList = $db->query("
-    SELECT p.id, p.name, p.description, p.link, COUNT(c.CourseID) as course_count
+    SELECT p.id, p.name, p.description, p.link, COUNT(c.course_id) as course_count
     FROM platforms p
-    INNER JOIN courses c ON c.Platform = p.name AND c.Status = 'Active'
+    INNER JOIN _courses c ON c.platform = p.name AND c.status = 'Active'
     GROUP BY p.id, p.name
     HAVING course_count > 0
     ORDER BY course_count DESC, p.name
@@ -115,10 +115,10 @@ $platformsList = $db->query("
 // Card counts for platform and feature sections (single query)
 $cardCounts = $db->query("
     SELECT
-        SUM(CASE WHEN hub_published = 1 AND Status = 'Active' THEN 1 ELSE 0 END) as hub_courses,
-        SUM(CASE WHEN Platform = 'PSA Learning System' AND Status = 'Active' THEN 1 ELSE 0 END) as psals_courses,
-        SUM(CASE WHEN isMoodle = 1 AND Status = 'Active' THEN 1 ELSE 0 END) as moodle_courses
-    FROM courses
+        SUM(CASE WHEN hub_published = 1 AND status = 'Active' THEN 1 ELSE 0 END) as hub_courses,
+        SUM(CASE WHEN platform = 'PSA Learning System' AND status = 'Active' THEN 1 ELSE 0 END) as psals_courses,
+        SUM(CASE WHEN is_moodle = 1 AND status = 'Active' THEN 1 ELSE 0 END) as moodle_courses
+    FROM _courses
 ")->fetch();
 $reviewCount = (int)$db->query("SELECT COUNT(*) FROM resource_reviews")->fetchColumn();
 $docsCount = (int)$db->query("SELECT COUNT(*) FROM github_docs")->fetchColumn();
@@ -283,8 +283,8 @@ $topByRoleStmt = $db->prepare("
            COUNT(*) as course_count
     FROM courses_people cp
     JOIN people p ON p.id = cp.person_id
-    JOIN courses c ON cp.CourseID = c.CourseID
-    WHERE cp.Role = ? AND p.Status = 'Active' AND c.Status = 'Active'
+    JOIN _courses c ON cp.CourseID = c.course_id
+    WHERE cp.Role = ? AND p.Status = 'Active' AND c.status = 'Active'
     AND cp.ended_at IS NULL
     GROUP BY cp.person_id
     ORDER BY course_count DESC
@@ -638,9 +638,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
 
     <?php
     $topPartners = $db->query("
-        SELECT p.id, p.name, p.description, COUNT(c.CourseID) as course_count
+        SELECT p.id, p.name, p.description, COUNT(c.course_id) as course_count
         FROM partners p
-        JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active' AND c.hub_published = 1
+        JOIN _courses c ON c.learninghub_partner_id = p.id AND c.status = 'Active' AND c.hub_published = 1
         WHERE p.status = 'active' AND p.name != 'Unknown' AND p.name != 'PSA Corporate Learning Branch'
         GROUP BY p.id
         ORDER BY course_count DESC

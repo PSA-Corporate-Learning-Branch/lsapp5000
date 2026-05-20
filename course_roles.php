@@ -27,11 +27,11 @@ $rolesStmt = $db->query("
     SELECT cp.Role,
            COUNT(DISTINCT cp.person_id) AS people_count,
            COUNT(DISTINCT cp.CourseID) AS course_count,
-           COUNT(DISTINCT CASE WHEN c.Status = 'Active' THEN cp.CourseID END) AS active_count,
-           COUNT(DISTINCT CASE WHEN c.Status != 'Active' THEN cp.CourseID END) AS inactive_count
+           COUNT(DISTINCT CASE WHEN c.status = 'Active' THEN cp.CourseID END) AS active_count,
+           COUNT(DISTINCT CASE WHEN c.status != 'Active' THEN cp.CourseID END) AS inactive_count
     FROM courses_people cp
     JOIN people p ON p.id = cp.person_id
-    JOIN courses c ON c.CourseID = cp.CourseID
+    JOIN _courses c ON c.course_id = cp.CourseID
     WHERE cp.ended_at IS NULL
     GROUP BY cp.Role
     ORDER BY cp.Role
@@ -42,10 +42,10 @@ $allRoles = $rolesStmt->fetchAll();
 $unassignedByRole = [];
 foreach ($allRoles as $r) {
     $uStmt = $db->prepare("
-        SELECT COUNT(CASE WHEN c.Status = 'Active' THEN 1 END) AS active,
-               COUNT(CASE WHEN c.Status != 'Active' THEN 1 END) AS inactive
-        FROM courses c
-        LEFT JOIN courses_people cp ON cp.CourseID = c.CourseID AND cp.Role = ?
+        SELECT COUNT(CASE WHEN c.status = 'Active' THEN 1 END) AS active,
+               COUNT(CASE WHEN c.status != 'Active' THEN 1 END) AS inactive
+        FROM _courses c
+        LEFT JOIN courses_people cp ON cp.CourseID = c.course_id AND cp.Role = ?
         WHERE cp.CourseID IS NULL
     ");
     $uStmt->execute([$r['Role']]);
@@ -58,11 +58,11 @@ $unassignedCourses = [];
 if ($showUnassigned && $selectedRole) {
     $statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active';
     $ucStmt = $db->prepare("
-        SELECT c.CourseID, c.CourseName, c.Status
-        FROM courses c
-        LEFT JOIN courses_people cp ON cp.CourseID = c.CourseID AND cp.Role = ?
-        WHERE cp.CourseID IS NULL AND c.Status = ?
-        ORDER BY c.CourseName
+        SELECT c.course_id, c.course_name, c.status
+        FROM _courses c
+        LEFT JOIN courses_people cp ON cp.CourseID = c.course_id AND cp.Role = ?
+        WHERE cp.CourseID IS NULL AND c.status = ?
+        ORDER BY c.course_name
     ");
     $ucStmt->execute([$selectedRole, $statusFilter]);
     $unassignedCourses = $ucStmt->fetchAll();
@@ -79,13 +79,13 @@ if ($selectedPerson && $selectedRole) {
     $personName = $personRow ? displayName($personRow) : $selectedPerson;
 
     $pcStmt = $db->prepare("
-        SELECT cp.CourseID, c.CourseName, c.Status AS CourseStatus, cp.Date, cp.Role
+        SELECT cp.CourseID, c.course_name, c.status AS course_status, cp.Date, cp.Role
         FROM courses_people cp
-        JOIN courses c ON c.CourseID = cp.CourseID
+        JOIN _courses c ON c.course_id = cp.CourseID
         JOIN people pp ON pp.id = cp.person_id
         WHERE pp.IDIR = ? COLLATE NOCASE AND cp.Role = ?
           AND cp.ended_at IS NULL
-        ORDER BY cp.Date DESC, c.CourseName
+        ORDER BY cp.Date DESC, c.course_name
     ");
     $pcStmt->execute([$selectedPerson, $selectedRole]);
     $personCourses = $pcStmt->fetchAll();
@@ -113,11 +113,11 @@ if ($selectedRole && !$selectedPerson) {
     $rpStmt = $db->prepare("
         SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Email, p.Title, p.Status,
                COUNT(DISTINCT cp.CourseID) AS course_count,
-               SUM(CASE WHEN c.Status = 'Active' THEN 1 ELSE 0 END) AS active_courses,
-               SUM(CASE WHEN c.Status != 'Active' OR c.Status IS NULL THEN 1 ELSE 0 END) AS inactive_courses
+               SUM(CASE WHEN c.status = 'Active' THEN 1 ELSE 0 END) AS active_courses,
+               SUM(CASE WHEN c.status != 'Active' OR c.status IS NULL THEN 1 ELSE 0 END) AS inactive_courses
         FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        JOIN courses c ON c.CourseID = cp.CourseID
+        JOIN _courses c ON c.course_id = cp.CourseID
         WHERE $whereClause
           AND cp.ended_at IS NULL
         GROUP BY p.id
@@ -218,15 +218,15 @@ include 'includes/header.php';
                         <tbody>
                             <?php foreach ($unassignedCourses as $uc) : ?>
                                 <tr>
-                                    <td><a href="course.php?id=<?= urlencode($uc['CourseID']) ?>"><?= htmlspecialchars($uc['CourseName']) ?></a></td>
+                                    <td><a href="course.php?id=<?= urlencode($uc['course_id']) ?>"><?= htmlspecialchars($uc['course_name']) ?></a></td>
                                     <td>
                                         <?php
-                                        $csClass = match ($uc['Status']) {
+                                        $csClass = match ($uc['status']) {
                                             'Active' => 'bg-success-subtle text-success-emphasis',
                                             default => 'bg-secondary-subtle text-secondary-emphasis',
                                         };
     ?>
-                                        <span class="badge <?= $csClass ?>"><?= htmlspecialchars($uc['Status']) ?></span>
+                                        <span class="badge <?= $csClass ?>"><?= htmlspecialchars($uc['status']) ?></span>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -266,18 +266,18 @@ include 'includes/header.php';
                                 <tr>
                                     <td>
                                         <a href="course.php?id=<?= urlencode($pc['CourseID']) ?>">
-                                            <?= htmlspecialchars($pc['CourseName']) ?>
+                                            <?= htmlspecialchars($pc['course_name']) ?>
                                         </a>
                                     </td>
                                     <td>
                                         <?php
-                                        $csClass = match ($pc['CourseStatus']) {
+                                        $csClass = match ($pc['course_status']) {
                                             'Active' => 'bg-success-subtle text-success-emphasis',
                                             'Inactive' => 'bg-secondary-subtle text-secondary-emphasis',
                                             default => 'bg-secondary-subtle text-secondary-emphasis',
                                         };
     ?>
-                                        <span class="badge <?= $csClass ?>"><?= htmlspecialchars($pc['CourseStatus']) ?></span>
+                                        <span class="badge <?= $csClass ?>"><?= htmlspecialchars($pc['course_status']) ?></span>
                                     </td>
                                     <td class="text-body-secondary"><?= $pc['Date'] ? date('M j, Y', strtotime($pc['Date'])) : '' ?></td>
                                 </tr>

@@ -66,11 +66,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Get linked courses for reference
 $coursesStmt = $db->prepare("
-    SELECT c.CourseID, c.CourseName
-    FROM courses c
-    INNER JOIN courses_development_partners cdp ON c.CourseID = cdp.course_id
+    SELECT c.course_id, c.course_name
+    FROM _courses c
+    INNER JOIN courses_development_partners cdp ON c.course_id = cdp.course_id
     WHERE cdp.development_partner_id = ?
-    ORDER BY c.CourseName
+    ORDER BY c.course_name
 ");
 $coursesStmt->execute([$id]);
 $linkedCourses = $coursesStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -169,7 +169,7 @@ include __DIR__ . '/../includes/header.php';
                     <ul class="list-group list-group-flush">
                         <?php foreach ($linkedCourses as $course) : ?>
                             <li class="list-group-item">
-                                <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"><?= htmlspecialchars($course['CourseName']) ?></a>
+                                <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>"><?= htmlspecialchars($course['course_name']) ?></a>
                             </li>
                         <?php endforeach; ?>
                     </ul>
