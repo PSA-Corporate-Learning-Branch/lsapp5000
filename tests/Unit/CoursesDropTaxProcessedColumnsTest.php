@@ -212,12 +212,18 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
 
             foreach ($fkCols as $col) {
                 if ($hasNew) {
-                    $this->assertStringContainsString("'$col', NEW.$col", $sql,
-                        "Trigger {$trigger['name']} must capture NEW.$col");
+                    $this->assertStringContainsString(
+                        "'$col', NEW.$col",
+                        $sql,
+                        "Trigger {$trigger['name']} must capture NEW.$col"
+                    );
                 }
                 if ($hasOld) {
-                    $this->assertStringContainsString("'$col', OLD.$col", $sql,
-                        "Trigger {$trigger['name']} must capture OLD.$col");
+                    $this->assertStringContainsString(
+                        "'$col', OLD.$col",
+                        $sql,
+                        "Trigger {$trigger['name']} must capture OLD.$col"
+                    );
                 }
             }
         }
