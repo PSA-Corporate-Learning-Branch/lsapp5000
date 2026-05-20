@@ -128,7 +128,7 @@ if (!$importerId) {
 // Idempotent: skip seeding if the course already has any scheduling note.
 $noteExistsStmt = $db->prepare("SELECT 1 FROM course_scheduling_notes WHERE CourseID = ? LIMIT 1");
 $noteInsertStmt = $db->prepare("INSERT INTO course_scheduling_notes (CourseID, Note, created_by_id) VALUES (?, ?, ?)");
-$courseExistsStmt = $db->prepare("SELECT 1 FROM courses WHERE CourseID = ?");
+$courseExistsStmt = $db->prepare("SELECT 1 FROM _courses WHERE course_id = ?");
 
 $imported = 0;
 $notesAdded = 0;

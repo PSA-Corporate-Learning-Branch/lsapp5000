@@ -9,7 +9,7 @@ requireAuth(true);
 $testCourseId = '20210520142849';
 
 // Get course details
-$stmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
+$stmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
 $stmt->execute([$testCourseId]);
 $course = $stmt->fetch();
 ?>
@@ -29,7 +29,7 @@ $course = $stmt->fetch();
 
         <div class="row">
             <div class="col-8">
-                <h2><?= htmlspecialchars($course['CourseName']) ?></h2>
+                <h2><?= htmlspecialchars($course['course_name']) ?></h2>
                 <p class="text-muted">Course ID: <?= htmlspecialchars($testCourseId) ?></p>
                 <p>This is a test page showing how the course changes widget can be integrated into course detail pages.</p>
             </div>

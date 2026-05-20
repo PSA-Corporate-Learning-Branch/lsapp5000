@@ -32,9 +32,9 @@ if ($dryRun) {
 // Find open, unassigned change requests
 $stmt = $db->query("
     SELECT cc.changeid, cc.courseid, cc.category, cc.scope, cc.urgent, cc.date_created, cc.created_by,
-           c.CourseName
+           c.course_name
     FROM courses_changes cc
-    LEFT JOIN courses c ON cc.courseid = c.CourseID
+    LEFT JOIN _courses c ON cc.courseid = c.course_id
     WHERE cc.progress NOT IN ('Closed', 'Ready to Publish')
       AND (cc.assign_to IS NULL OR cc.assign_to = '')
     ORDER BY cc.urgent DESC, cc.date_created ASC
@@ -56,7 +56,7 @@ foreach ($unassigned as $req) {
     $lines[] = sprintf(
         "- %s — %s (%s, %s scope, %d days old%s) by %s",
         $req['changeid'],
-        $req['CourseName'] ?? $req['courseid'],
+        $req['course_name'] ?? $req['courseid'],
         $req['category'],
         $req['scope'] ?? 'Unknown',
         $age,
@@ -80,7 +80,7 @@ foreach ($unassigned as $req) {
         '<li><a href="%s">%s</a> — %s (%s, %s scope, %d days old%s) by %s</li>',
         htmlspecialchars($viewUrl),
         htmlspecialchars($req['changeid']),
-        htmlspecialchars($req['CourseName'] ?? $req['courseid']),
+        htmlspecialchars($req['course_name'] ?? $req['courseid']),
         htmlspecialchars($req['category']),
         htmlspecialchars($req['scope'] ?? 'Unknown'),
         $age,

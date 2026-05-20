@@ -129,17 +129,17 @@ echo "--- Business counts ---\n";
 $checks = [
     [
         'label' => 'Total courses',
-        'sql'   => "SELECT COUNT(*) FROM courses",
+        'sql'   => "SELECT COUNT(*) FROM _courses",
         'min'   => 500,  // hard floor; below this something is very wrong
     ],
     [
         'label' => 'Active courses',
-        'sql'   => "SELECT COUNT(*) FROM courses WHERE Status = 'Active'",
+        'sql'   => "SELECT COUNT(*) FROM _courses WHERE status = 'Active'",
         'min'   => 200,
     ],
     [
         'label' => 'Learning Hub courses',
-        'sql'   => "SELECT COUNT(*) FROM courses WHERE hub_published = 1",
+        'sql'   => "SELECT COUNT(*) FROM _courses WHERE hub_published = 1",
         'min'   => 100,
     ],
     [
@@ -211,8 +211,8 @@ echo "--- Integrity checks ---\n";
 // Hard checks — non-zero here means broken data, fail the cutover.
 $hardChecks = [
     [
-        'label' => 'Courses with NULL CourseID',
-        'sql'   => "SELECT COUNT(*) FROM courses WHERE CourseID IS NULL OR CourseID = ''",
+        'label' => 'Courses with NULL course_id',
+        'sql'   => "SELECT COUNT(*) FROM _courses WHERE course_id IS NULL OR course_id = ''",
     ],
     [
         'label' => 'People with NULL IDIR',
@@ -234,7 +234,7 @@ $softChecks = [
     ],
     [
         'label' => 'Orphan courses_people (no course)',
-        'sql'   => "SELECT COUNT(*) FROM courses_people cp LEFT JOIN courses c ON c.CourseID = cp.CourseID WHERE c.CourseID IS NULL",
+        'sql'   => "SELECT COUNT(*) FROM courses_people cp LEFT JOIN _courses c ON c.course_id = cp.CourseID WHERE c.course_id IS NULL",
     ],
     [
         'label' => 'Orphan courses_people (no person)',
@@ -242,7 +242,7 @@ $softChecks = [
     ],
     [
         'label' => 'Orphan classes (no course)',
-        'sql'   => "SELECT COUNT(*) FROM classes cl LEFT JOIN courses c ON c.CourseID = cl.CourseID WHERE c.CourseID IS NULL",
+        'sql'   => "SELECT COUNT(*) FROM classes cl LEFT JOIN _courses c ON c.course_id = cl.CourseID WHERE c.course_id IS NULL",
     ],
 ];
 
