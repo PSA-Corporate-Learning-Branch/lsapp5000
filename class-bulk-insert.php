@@ -89,19 +89,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 
             $stmt = $db->prepare("
                 INSERT INTO classes
-                    (ClassID, Status, Requested, RequestedBy, Dedicated, CourseID, CourseName,
+                    (ClassID, Status, Requested, requested_by_person_id, Dedicated, CourseID, CourseName,
                      ItemCode, StartDate, EndDate, Times, MinEnroll, MaxEnroll, ShipDate,
                      WebinarLink, WebinarDate, CourseDays, Enrolled, ReservedSeats,
                      PendingApproval, Waitlisted, Dropped, VenueID, VenueName, VenueCity,
                      VenueAddress, VenuePostalCode, VenueContactName, VenuePhone, VenueEmail,
-                     VenueAttention, RequestNotes, Modified, ModifiedBy, DeliveryMethod,
+                     VenueAttention, RequestNotes, Modified, modified_by_person_id, DeliveryMethod,
                      CourseCategory, ShippingStatus, StartTime, EndTime)
-                VALUES (?, 'Requested', ?, ?, ?, ?, ?,
+                VALUES (?, 'Requested', ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), ?, ?, ?,
                         '', ?, ?, ?, ?, ?, ?,
                         ?, ?, ?, 0, 0,
                         0, 0, 0, NULL, '', ?,
                         '', '', '', '', '',
-                        '', ?, ?, ?, ?,
+                        '', ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), ?,
                         ?, ?, ?, ?)
             ");
             $stmt->execute([

@@ -135,27 +135,26 @@ if (!empty($class['Facilitating'])) {
     }
 }
 $assignedPeople = [];
-if (!empty($class['Assigned']) && $class['Assigned'] !== 'Unassigned') {
-    $assignedIdirs = array_filter(preg_split('/[\s,]+/', trim($class['Assigned'])));
-    if (!empty($assignedIdirs)) {
-        $apPlaceholders = implode(',', array_fill(0, count($assignedIdirs), '?'));
-        $apStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, Email, profile_image FROM people WHERE IDIR IN ($apPlaceholders)");
-        $apStmt->execute($assignedIdirs);
-        $assignedPeople = $apStmt->fetchAll(PDO::FETCH_ASSOC);
+if (!empty($class['assigned_person_id'])) {
+    $apStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, Email, profile_image FROM people WHERE id = ?");
+    $apStmt->execute([$class['assigned_person_id']]);
+    $row = $apStmt->fetch(PDO::FETCH_ASSOC);
+    if ($row) {
+        $assignedPeople = [$row];
     }
 }
 
-// Look up requested by and modified by
+// Look up requested by and modified by via FK
 $requestedByPerson = null;
-if (!empty($class['RequestedBy'])) {
-    $rbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
-    $rbStmt->execute([$class['RequestedBy']]);
+if (!empty($class['requested_by_person_id'])) {
+    $rbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE id = ?");
+    $rbStmt->execute([$class['requested_by_person_id']]);
     $requestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
 }
 $modifiedByPerson = null;
-if (!empty($class['ModifiedBy'])) {
-    $mbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
-    $mbStmt->execute([$class['ModifiedBy']]);
+if (!empty($class['modified_by_person_id'])) {
+    $mbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE id = ?");
+    $mbStmt->execute([$class['modified_by_person_id']]);
     $modifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
 }
 

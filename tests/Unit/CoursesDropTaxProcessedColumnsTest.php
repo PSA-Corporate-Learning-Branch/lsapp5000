@@ -141,6 +141,37 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
 
         $this->assertNotContains('avAssigned', $columns, 'avAssigned column should be dropped (defunct, never read)');
         $this->assertNotContains('Facilitating', $columns, 'Facilitating column should be dropped (migrated to classes_people Role = Facilitator)');
+        $this->assertNotContains('Assigned', $columns, 'Assigned column should be dropped (replaced by assigned_person_id FK)');
+        $this->assertNotContains('RequestedBy', $columns, 'RequestedBy column should be dropped (replaced by requested_by_person_id FK)');
+        $this->assertNotContains('ModifiedBy', $columns, 'ModifiedBy column should be dropped (replaced by modified_by_person_id FK)');
+        $this->assertNotContains('CheckedBy', $columns, 'CheckedBy column should be dropped (vestigial, 1 real-person row in history)');
+        $this->assertNotContains('Shipper', $columns, 'Shipper column should be dropped (vestigial, 2 real-person rows in history)');
+    }
+
+    public function testClassesTableHasPersonFkColumns(): void
+    {
+        $columns = $this->db->query('PRAGMA table_info(classes)')->fetchAll(PDO::FETCH_ASSOC);
+        $byName = [];
+        foreach ($columns as $col) {
+            $byName[$col['name']] = $col;
+        }
+
+        foreach (['requested_by_person_id', 'modified_by_person_id', 'assigned_person_id'] as $fk) {
+            $this->assertArrayHasKey($fk, $byName, "$fk FK column must exist on classes");
+            $this->assertSame('INTEGER', $byName[$fk]['type'], "$fk must be INTEGER");
+        }
+
+        $fkList = $this->db->query("PRAGMA foreign_key_list(classes)")->fetchAll(PDO::FETCH_ASSOC);
+        $fkColumns = array_column($fkList, 'from');
+        foreach (['requested_by_person_id', 'modified_by_person_id', 'assigned_person_id'] as $fk) {
+            $this->assertContains($fk, $fkColumns, "$fk must declare a foreign key");
+        }
+        foreach ($fkList as $fk) {
+            if (in_array($fk['from'], ['requested_by_person_id', 'modified_by_person_id', 'assigned_person_id'], true)) {
+                $this->assertSame('people', $fk['table'], "FK from {$fk['from']} must reference people");
+                $this->assertSame('id', $fk['to'], "FK from {$fk['from']} must reference people.id");
+            }
+        }
     }
 
     public function testClassesAuditTriggersDoNotReferenceDroppedColumns(): void
@@ -153,12 +184,42 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
 
         $this->assertNotEmpty($triggers, 'Expected audit_classes_* triggers to exist');
 
+        $droppedCols = ['avAssigned', 'Facilitating', 'Assigned', 'RequestedBy', 'ModifiedBy', 'CheckedBy', 'Shipper'];
         foreach ($triggers as $trigger) {
             $sql = (string)$trigger['sql'];
-            $this->assertStringNotContainsString('NEW.avAssigned', $sql, "Trigger {$trigger['name']} should not reference NEW.avAssigned");
-            $this->assertStringNotContainsString('OLD.avAssigned', $sql, "Trigger {$trigger['name']} should not reference OLD.avAssigned");
-            $this->assertStringNotContainsString('NEW.Facilitating', $sql, "Trigger {$trigger['name']} should not reference NEW.Facilitating");
-            $this->assertStringNotContainsString('OLD.Facilitating', $sql, "Trigger {$trigger['name']} should not reference OLD.Facilitating");
+            foreach ($droppedCols as $col) {
+                $this->assertStringNotContainsString("NEW.$col", $sql, "Trigger {$trigger['name']} should not reference NEW.$col");
+                $this->assertStringNotContainsString("OLD.$col", $sql, "Trigger {$trigger['name']} should not reference OLD.$col");
+            }
+        }
+    }
+
+    public function testClassesAuditTriggersReferenceNewPersonFkColumns(): void
+    {
+        $stmt = $this->db->query(
+            "SELECT name, sql FROM sqlite_master "
+            . "WHERE type = 'trigger' AND tbl_name = 'classes' AND name LIKE 'audit_classes_%'"
+        );
+        $triggers = $stmt->fetchAll();
+
+        $this->assertNotEmpty($triggers, 'Expected audit_classes_* triggers to exist');
+
+        $fkCols = ['requested_by_person_id', 'modified_by_person_id', 'assigned_person_id'];
+        foreach ($triggers as $trigger) {
+            $sql = (string)$trigger['sql'];
+            $hasNew = in_array($trigger['name'], ['audit_classes_ins', 'audit_classes_upd'], true);
+            $hasOld = in_array($trigger['name'], ['audit_classes_upd', 'audit_classes_del'], true);
+
+            foreach ($fkCols as $col) {
+                if ($hasNew) {
+                    $this->assertStringContainsString("'$col', NEW.$col", $sql,
+                        "Trigger {$trigger['name']} must capture NEW.$col");
+                }
+                if ($hasOld) {
+                    $this->assertStringContainsString("'$col', OLD.$col", $sql,
+                        "Trigger {$trigger['name']} must capture OLD.$col");
+                }
+            }
         }
     }
 }

@@ -49,16 +49,9 @@ function renamePersonIdir(PDO $db, int $personId, string $newIdir, string $actor
         $update = $db->prepare("UPDATE people SET IDIR = ? WHERE id = ?");
         $update->execute([$newIdir, $personId]);
 
-        $cascadeByIdir = [
-            ['classes', 'RequestedBy'],
-            ['classes', 'Shipper'],
-        ];
-        foreach ($cascadeByIdir as [$table, $column]) {
-            $sql = "UPDATE {$table} SET {$column} = ? WHERE {$column} = ? COLLATE NOCASE";
-            $stmt = $db->prepare($sql);
-            $stmt->execute([$newIdir, $oldIdir]);
-        }
-
+        // All courses/classes person columns are now *_person_id FKs (rename-immune
+        // by design). partner_contacts.idir is the only remaining denormalized IDIR
+        // copy; it's gated on issue #78 phase 5.
         $stmt = $db->prepare("UPDATE partner_contacts SET idir = ? WHERE person_id = ?");
         $stmt->execute([$newIdir, $personId]);
 
