@@ -30,7 +30,7 @@ if ($courseId) {
     $conditions[] = "cl.CourseID = :course_id";
     $params[':course_id'] = $courseId;
     // Get course name for calendar title
-    $nameStmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
+    $nameStmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
     $nameStmt->execute([$courseId]);
     $courseName = $nameStmt->fetchColumn();
     if ($courseName) {
@@ -56,10 +56,10 @@ $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 $stmt = $db->prepare("
     SELECT cl.ClassID, cl.ItemCode, cl.StartDate, cl.EndDate, cl.Status,
            cl.DeliveryMethod, cl.Enrolled, cl.MaxEnroll,
-           c.CourseID, c.CourseName, c.CourseDescription,
+           c.course_id, c.course_name, c.course_description,
            v.VenueName, v.Address, v.City, v.StateProvince
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
+    JOIN _courses c ON cl.CourseID = c.course_id
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
     $whereClause
     ORDER BY cl.StartDate ASC
@@ -109,8 +109,8 @@ foreach ($classes as $cls) {
 
     // Build description
     $descParts = [];
-    if ($cls['CourseName']) {
-        $descParts[] = $cls['CourseName'];
+    if ($cls['course_name']) {
+        $descParts[] = $cls['course_name'];
     }
     if ($cls['DeliveryMethod']) {
         $descParts[] = 'Delivery: ' . $cls['DeliveryMethod'];
@@ -138,7 +138,7 @@ foreach ($classes as $cls) {
         echo "DTSTART;VALUE=DATE:" . $dtStart . "\r\n";
         echo "DTEND;VALUE=DATE:" . $dtEnd . "\r\n";
     }
-    echo "SUMMARY:" . icalEscape($cls['CourseName'] ?: 'Class ' . $cls['ClassID']) . "\r\n";
+    echo "SUMMARY:" . icalEscape($cls['course_name'] ?: 'Class ' . $cls['ClassID']) . "\r\n";
     if ($description) {
         echo "DESCRIPTION:" . icalEscape($description) . "\r\n";
     }

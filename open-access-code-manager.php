@@ -121,10 +121,10 @@ $openAccessUrl = rtrim($openAccessUrl, '/');
 
 // Courses opted into open access
 $courses = $db->query("
-    SELECT CourseID, CourseName, CourseShort, CourseNameSlug, Status
-    FROM courses
-    WHERE LOWER(OpenAccessOptin) IN ('yes', 'on', '1', 'true')
-    ORDER BY CourseName
+    SELECT course_id, course_name, course_short, course_name_slug, status
+    FROM _courses
+    WHERE LOWER(open_access_optin) IN ('yes', 'on', '1', 'true')
+    ORDER BY course_name
 ")->fetchAll(PDO::FETCH_ASSOC);
 
 // Flash messages
@@ -259,15 +259,15 @@ include 'includes/header.php';
                 <?php else : ?>
                     <ul class="list-group list-group-flush">
                         <?php foreach ($courses as $course) :
-                            $slug = openAccessSlug($course['CourseShort'] ?? '');
+                            $slug = openAccessSlug($course['course_short'] ?? '');
                             $previewUrl = $slug === ''
                                 ? ''
                                 : $openAccessUrl . '/' . rawurlencode($slug) . '.php?accesscode=' . rawurlencode($currentCode ?? '');
                             ?>
                             <li class="list-group-item">
-                                <div class="fw-bold"><?= htmlspecialchars($course['CourseName']) ?></div>
+                                <div class="fw-bold"><?= htmlspecialchars($course['course_name']) ?></div>
                                 <div class="mt-1">
-                                    <a href="<?= $base ?>/course.php?courseid=<?= urlencode($course['CourseID']) ?>">
+                                    <a href="<?= $base ?>/course.php?courseid=<?= urlencode($course['course_id']) ?>">
                                         Course Page
                                     </a>
                                     <?php if ($currentCode && $slug) : ?>
