@@ -56,8 +56,8 @@ class PageFeedbackApiTest extends TestCase
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
             VALUES
-            ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001'),
-            ('https://example.test/lsapp/courses.php', '/courses.php', 'Course issue', 'normal', 'open', 'internal', 'TEST001')
+            ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'backlog', 'internal', 'TEST001'),
+            ('https://example.test/lsapp/courses.php', '/courses.php', 'Course issue', 'normal', 'backlog', 'internal', 'TEST001')
         ");
 
         $response = $this->requestPage('feedback/api.php', [
@@ -75,7 +75,7 @@ class PageFeedbackApiTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'backlog', 'internal', 'TEST001')
         ");
         $threadId = (int)$this->db->lastInsertId();
 
@@ -108,7 +108,7 @@ class PageFeedbackApiTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'backlog', 'internal', 'TEST001')
         ");
         $threadId = (int)$this->db->lastInsertId();
 
@@ -126,7 +126,7 @@ class PageFeedbackApiTest extends TestCase
             'POST',
             json_encode([
                 'thread_id' => $threadId,
-                'status' => 'in_review',
+                'status' => 'in_progress',
             ])
         );
         $body = json_decode($response['body'], true);
@@ -141,7 +141,7 @@ class PageFeedbackApiTest extends TestCase
             INSERT INTO page_feedback_threads (page_url, page_path, note_title, note_body, priority, status, visibility, created_by)
             VALUES ('https://example.test/lsapp/index.php', '/index.php',
                     'Wrap issue', 'The card text collides on smaller screens.',
-                    'high', 'open', 'internal', 'TEST001')
+                    'high', 'backlog', 'internal', 'TEST001')
         ");
         $threadId = (int)$this->db->lastInsertId();
         $this->db->prepare("
@@ -161,7 +161,7 @@ class PageFeedbackApiTest extends TestCase
         $this->assertSame('Wrap issue', $preview['note_title']);
         $this->assertStringContainsString('card text collides', $preview['note_body_excerpt']);
         $this->assertSame('high', $preview['priority']);
-        $this->assertSame('open', $preview['status']);
+        $this->assertSame('backlog', $preview['status']);
         $this->assertSame(1, (int)$preview['comment_count']);
         $this->assertSame(0, (int)$preview['attachment_count']);
         $this->assertNull($preview['first_image_attachment']);
@@ -183,7 +183,7 @@ class PageFeedbackApiTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'backlog', 'internal', 'TEST001')
         ");
         $threadId = (int)$this->db->lastInsertId();
 
@@ -211,7 +211,7 @@ class PageFeedbackApiTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'backlog', 'internal', 'TEST001')
         ");
         $threadId = (int)$this->db->lastInsertId();
 
@@ -242,7 +242,7 @@ class PageFeedbackApiTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'backlog', 'internal', 'TEST001')
         ");
         $threadId = (int)$this->db->lastInsertId();
 
@@ -270,7 +270,7 @@ class PageFeedbackApiTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'backlog', 'internal', 'TEST001')
         ");
         $threadId = (int)$this->db->lastInsertId();
 
@@ -298,7 +298,7 @@ class PageFeedbackApiTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', 'Dashboard issue', 'normal', 'backlog', 'internal', 'TEST001')
         ");
         $threadId = (int)$this->db->lastInsertId();
 
@@ -316,7 +316,7 @@ class PageFeedbackApiTest extends TestCase
             'POST',
             json_encode([
                 'thread_id' => $threadId,
-                'status' => 'in_review',
+                'status' => 'archived',
             ])
         );
         $body = json_decode($response['body'], true);
@@ -324,7 +324,7 @@ class PageFeedbackApiTest extends TestCase
 
         $this->assertSame(200, $response['status']);
         $this->assertTrue($body['ok'] ?? false);
-        $this->assertSame('in_review', $row['status'] ?? null);
+        $this->assertSame('archived', $row['status'] ?? null);
         $this->assertSame('TEST002', $row['resolved_by'] ?? null);
     }
 }

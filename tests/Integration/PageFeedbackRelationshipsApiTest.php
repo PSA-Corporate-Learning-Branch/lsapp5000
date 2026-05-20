@@ -16,7 +16,7 @@ class PageFeedbackRelationshipsApiTest extends TestCase
     {
         $this->db->prepare("
             INSERT INTO page_feedback_threads (page_url, page_path, note_body, priority, status, visibility, created_by)
-            VALUES ('https://example.test/lsapp/index.php', '/index.php', :body, 'normal', 'open', 'internal', 'TEST001')
+            VALUES ('https://example.test/lsapp/index.php', '/index.php', :body, 'normal', 'backlog', 'internal', 'TEST001')
         ")->execute([':body' => $body]);
         return (int)$this->db->lastInsertId();
     }
@@ -179,7 +179,7 @@ class PageFeedbackRelationshipsApiTest extends TestCase
         $this->db->exec("
             INSERT INTO page_feedback_threads (page_url, page_path, note_title, note_body, priority, status, visibility, created_by)
             VALUES ('https://example.test/lsapp/courses.php', '/courses.php',
-                    'Header colour collides on dark mode', 'details', 'normal', 'open', 'internal', 'TEST001')
+                    'Header colour collides on dark mode', 'details', 'normal', 'backlog', 'internal', 'TEST001')
         ");
         $matchId = (int)$this->db->lastInsertId();
 

@@ -248,7 +248,7 @@ foreach ($courses as $c) {
 }
 // Mark OA-TEST for open access
 $db->exec("UPDATE courses SET OpenAccessOptin = 'Yes' WHERE CourseID = 'OA-TEST'");
-$db->exec("UPDATE courses SET RequestedBy = 'lighthouse-user' WHERE CourseID = 'REQ-COURSE'");
+$db->exec("UPDATE courses SET requested_by_person_id = (SELECT id FROM people WHERE IDIR = 'lighthouse-user' COLLATE NOCASE) WHERE CourseID = 'REQ-COURSE'");
 echo "  Created " . count($courses) . " courses\n";
 
 // Open Access code
@@ -467,7 +467,7 @@ $db->exec("
         'Clarify accessibility note',
         'Add a clearer note about captioned video assets in the course materials section.',
         'high',
-        'open',
+        'backlog',
         'internal',
         'lighthouse-user',
         datetime('now', 'localtime'),

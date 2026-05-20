@@ -7,7 +7,7 @@ Pinned, page-anchored feedback notes that any signed-in user can drop on any pag
 - **Floating launcher** — every page has a "Feedback" button bottom-right. Click to open the side drawer.
 - **Drop a pin** — in the drawer, click "Start Review Mode", then click anywhere on the page to anchor a new note. A modal collects the title, body, and priority.
 - **Per-page scope** — pins are scoped to the page they were dropped on, including htmx tabs (`?tab=...`) and the documentation hub (`?path=docs/...`).
-- **Kanban dashboard** — `/feedback/` is a 4-column board (To Do / In Progress / In Review / Closed). Drag cards to move them, or use each card's menu. Archived threads are hidden by default.
+- **Kanban dashboard** — `/feedback/` is a 4-column board (New / Backlog / In Progress / Closed). Drag cards to move them, or use each card's menu. Archived threads are hidden by default.
 - **Thread page** — `/feedback/thread.php?id=N` is the per-thread workspace: comments, attachments, status, and GitHub controls.
 - **GitHub mirror** — when enabled in settings, threads and comments push to a GitHub issue and pull replies back.
 
@@ -50,7 +50,7 @@ If you need pin-scope isolation for another tabbed page, see the implementation 
 
 ## Kanban dashboard (`/feedback/`)
 
-Four-column board: **To Do**, **In Progress**, **In Review**, **Closed**. Each card shows the thread title, priority, page path, comment count, and sync-status badge (when out of sync).
+Four-column board: **New**, **Backlog**, **In Progress**, **Closed**. Each card shows the thread title, priority, page path, comment count, and sync-status badge (when out of sync).
 
 **Moving cards** (admin only):
 
@@ -82,10 +82,10 @@ Five statuses map to four kanban columns plus an archived bucket:
 
 | Status | Column | Meaning |
 |---|---|---|
-| `open` | To Do | New or untriaged. |
+| `new` | New | Just submitted; awaiting triage. |
+| `backlog` | Backlog | Triaged and ready to work on. |
 | `in_progress` | In Progress | Actively being worked on. |
-| `in_review` | In Review | Work is done, awaiting review/sign-off. |
-| `closed` | Closed | Reviewed and accepted; no further action. |
+| `closed` | Closed | Resolved; no further action. |
 | `archived` | (no column — hidden by default) | Parked, no longer actionable. |
 
 Admins move threads between statuses by dragging cards or using the card menu on the kanban. Status maps to GitHub issue state:
@@ -93,9 +93,9 @@ Admins move threads between statuses by dragging cards or using the card menu on
 | LSApp status | GitHub state |
 |---|---|
 | `closed`, `archived` | `closed` |
-| `open`, `in_progress`, `in_review` | `open` |
+| `new`, `backlog`, `in_progress` | `open` |
 
-`in_review` is intentionally **not** a GitHub-closing state — work is done locally but the issue stays open while reviewers look at it. A pull from GitHub flips the LSApp status to `closed` only if the local thread is currently active (`open`/`in_progress`/`in_review`); it won't blow away an explicit `archived`.
+A pull from GitHub flips the LSApp status to `closed` only if the local thread is currently active (`new`/`backlog`/`in_progress`); it won't blow away an explicit `archived`. A GitHub reopen drops the local thread back into `backlog` (the "ready to work on" lane, safer than re-marking it untriaged).
 
 ### Attachments
 
@@ -141,7 +141,7 @@ Every push sends the full label list, so the labels on a GitHub issue mirror the
 
 - `page:<path>` — which page the feedback was anchored to
 - `priority:<value>` — `low`/`normal`/`high`/`critical`
-- `status:<value>` — `open`/`in_progress`/`in_review`/`closed`/`archived` — replaced on every push, so when you drag a card between kanban columns the old `status:*` label disappears and the new one takes its place
+- `status:<value>` — `new`/`backlog`/`in_progress`/`closed`/`archived` — replaced on every push, so when you drag a card between kanban columns the old `status:*` label disappears and the new one takes its place
 - whatever's configured in `page_feedback_github_labels_default`
 
 Status changes trigger an immediate push when the thread is linked to an issue and sync is enabled — the GitHub issue updates as soon as a kanban move completes, not on the next cron tick.

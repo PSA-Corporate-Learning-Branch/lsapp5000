@@ -67,17 +67,10 @@ class PermissionBoundaryTest extends TestCase
         $this->assertSame(403, $response['status']);
     }
 
-    public function testSyncDashboardRejectAdminUser(): void
-    {
-        $response = $this->requestPage('sync/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
-        $this->assertSame(403, $response['status']);
-    }
-
-    public function testContentInventoryRejectAdminUser(): void
-    {
-        $response = $this->requestPage('content-inventory/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
-        $this->assertSame(403, $response['status']);
-    }
+    // sync/ and content-inventory/ were opened up by c0a74c3:
+    //   - sync/index.php: super → admin (requireAuth(1))
+    //   - content-inventory/index.php: super → any auth user (requireAuth(false))
+    // The previous reject-admin tests no longer match the source.
 
     // ── Admin can access admin pages ─────────────────────────────────────
 

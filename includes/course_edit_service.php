@@ -74,7 +74,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
     $db->beginTransaction();
 
     if ($courseId) {
-        $params[':modifiedby'] = $modifiedBy;
+        $params[':modified_by_idir'] = $modifiedBy;
         $params[':course_id'] = $courseId;
 
         $stmt = $db->prepare("
@@ -111,7 +111,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 course_model = :course_model,
                 isMoodle = :is_moodle,
                 Modified = datetime('now', 'localtime'),
-                modifiedby = :modifiedby
+                modified_by_person_id = (SELECT id FROM people WHERE IDIR = :modified_by_idir COLLATE NOCASE)
             WHERE CourseID = :course_id
         ");
         $stmt->execute($params);

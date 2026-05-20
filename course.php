@@ -166,17 +166,17 @@ if (!$course) {
     exit;
 }
 
-// Look up RequestedBy and modifiedby people
+// Look up requested_by and modified_by people via FK
 $courseRequestedByPerson = null;
-if (!empty($course['RequestedBy']) && $course['RequestedBy'] !== 'Imported') {
-    $rbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
-    $rbStmt->execute([$course['RequestedBy']]);
+if (!empty($course['requested_by_person_id'])) {
+    $rbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE id = ?");
+    $rbStmt->execute([$course['requested_by_person_id']]);
     $courseRequestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
 }
 $courseModifiedByPerson = null;
-if (!empty($course['modifiedby'])) {
-    $mbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
-    $mbStmt->execute([$course['modifiedby']]);
+if (!empty($course['modified_by_person_id'])) {
+    $mbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE id = ?");
+    $mbStmt->execute([$course['modified_by_person_id']]);
     $courseModifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
 }
 
@@ -1050,7 +1050,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php if ($showRequestedCard) : ?>
             <div class="p-2 bg-body-tertiary rounded mb-2">
                 <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Requested<?= !empty($course['Requested']) ? ' ' . date('M j, Y', strtotime($course['Requested'])) : '' ?></div>
-                    <?php if ($courseRequestedByPerson) : ?>
+                    <?php if ($courseRequestedByPerson && strcasecmp($courseRequestedByPerson['IDIR'], 'Imported') === 0) : ?>
+                    <div class="small text-body-secondary">Imported from legacy system</div>
+                    <?php elseif ($courseRequestedByPerson) : ?>
                 <div class="d-flex align-items-center gap-2">
                     <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                         <?php if (!empty($courseRequestedByPerson['profile_image'])) : ?>
@@ -1066,10 +1068,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <?php endif; ?>
                     </div>
                 </div>
-                    <?php elseif ($course['RequestedBy'] === 'Imported') : ?>
-                    <div class="small text-body-secondary">Imported from legacy system</div>
-                    <?php elseif (!empty($course['RequestedBy'])) : ?>
-                    <div class="small text-body-secondary"><?= htmlspecialchars($course['RequestedBy']) ?></div>
                     <?php endif; ?>
             </div>
                 <?php endif; ?>
@@ -1093,8 +1091,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <?php endif; ?>
                     </div>
                 </div>
-                    <?php elseif (!empty($course['modifiedby'])) : ?>
-                    <div class="small text-body-secondary"><?= htmlspecialchars($course['modifiedby']) ?></div>
                     <?php endif; ?>
             </div>
                 <?php endif; ?>

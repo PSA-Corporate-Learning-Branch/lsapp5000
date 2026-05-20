@@ -111,7 +111,7 @@ function validatePageFeedbackPriority(string $priority): string
 function validatePageFeedbackStatus(string $status): string
 {
     $status = strtolower(trim($status));
-    $allowed = ['open', 'in_progress', 'in_review', 'closed', 'archived'];
+    $allowed = ['new', 'backlog', 'in_progress', 'closed', 'archived'];
     if (!in_array($status, $allowed, true)) {
         throw new InvalidArgumentException('Invalid feedback status.');
     }
@@ -349,7 +349,7 @@ function createPageFeedbackThread(PDO $db, array $data, string $userId): array
             :anchor_strategies,
             :viewport_width, :viewport_height, :scroll_x, :scroll_y,
             :note_title, :note_body, :original_text, :proposed_text,
-            :priority, 'open', :visibility,
+            :priority, 'new', :visibility,
             :created_by, :created_at, :updated_at
         )
     ");
@@ -914,8 +914,8 @@ function setPageFeedbackStatus(PDO $db, int $threadId, string $status, string $u
     $statusChanged = ((string)($thread['status'] ?? '')) !== $status;
 
     $now = date('Y-m-d H:i:s');
-    $resolvedAt = in_array($status, ['in_review', 'closed', 'archived'], true) ? $now : null;
-    $resolvedBy = in_array($status, ['in_review', 'closed', 'archived'], true) ? $userId : null;
+    $resolvedAt = in_array($status, ['closed', 'archived'], true) ? $now : null;
+    $resolvedBy = in_array($status, ['closed', 'archived'], true) ? $userId : null;
 
     $stmt = $db->prepare("
         UPDATE page_feedback_threads

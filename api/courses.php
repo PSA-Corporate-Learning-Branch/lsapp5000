@@ -318,7 +318,7 @@ function createCourse(): void
     $fields = [
         'CourseID', 'Status', 'CourseName', 'CourseShort', 'ItemCode', 'ClassTimes', 'ClassDays',
         'ELM', 'PreWork', 'PostWork', 'MinMax', 'CourseNotes', 'Requested',
-        'RequestedBy', 'EffectiveDate', 'CourseDescription', 'CourseAbstract', 'Prerequisites',
+        'EffectiveDate', 'CourseDescription', 'CourseAbstract', 'Prerequisites',
         'Keywords', 'ProjectNumber', 'Responsibility',
         'ServiceLine', 'STOB', 'MinEnroll', 'MaxEnroll', 'StartTime', 'EndTime', 'Color',
         'EvaluationsLink', 'LearningHubPartner', 'Alchemer',
@@ -405,7 +405,7 @@ function updateCourse(?string $id): void
     $allowedFields = [
         'Status', 'CourseName', 'CourseShort', 'ItemCode', 'ClassTimes', 'ClassDays',
         'ELM', 'PreWork', 'PostWork', 'MinMax', 'CourseNotes', 'Requested',
-        'RequestedBy', 'EffectiveDate', 'CourseDescription', 'CourseAbstract', 'Prerequisites',
+        'EffectiveDate', 'CourseDescription', 'CourseAbstract', 'Prerequisites',
         'Keywords', 'ProjectNumber', 'Responsibility',
         'ServiceLine', 'STOB', 'MinEnroll', 'MaxEnroll', 'StartTime', 'EndTime', 'Color',
         'EvaluationsLink', 'LearningHubPartner', 'Alchemer',

@@ -233,10 +233,10 @@ $requestedClasses = $requestedClassesStmt->fetchAll();
 $requestedCoursesStmt = $db->prepare("
     SELECT *
     FROM courses
-    WHERE RequestedBy = ?
+    WHERE requested_by_person_id = ?
     ORDER BY CourseName
 ");
-$requestedCoursesStmt->execute([$person['Name']]);
+$requestedCoursesStmt->execute([$person['id']]);
 $requestedCourses = $requestedCoursesStmt->fetchAll();
 
 // Get open course change requests assigned to this person

@@ -151,7 +151,7 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertStringContainsString('**Created By:**', $body);
         $this->assertStringContainsString('TEST001', $body);
         $this->assertStringContainsString('**Priority:** `high`', $body);
-        $this->assertStringContainsString('**Status:** `open`', $body);
+        $this->assertStringContainsString('**Status:** `new`', $body);
         $this->assertStringContainsString('**Anchor Selector:** `.week-card`', $body);
         $this->assertStringContainsString('**Anchor Text:** `Week at a Glance`', $body);
         $this->assertStringContainsString('**Coordinates:** `200,350`', $body);
@@ -608,9 +608,9 @@ class PageFeedbackGitHubSyncTest extends TestCase
     public function testStatusMapperClosesOpenThreadWhenIssueClosed(): void
     {
         // GitHub close maps every active local status to closed.
-        $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'open'));
+        $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'new'));
+        $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'backlog'));
         $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'in_progress'));
-        $this->assertSame('closed', mapGitHubIssueStateToPageFeedbackStatus('closed', 'in_review'));
     }
 
     public function testStatusMapperPreservesAlreadyClosedStates(): void
@@ -619,18 +619,19 @@ class PageFeedbackGitHubSyncTest extends TestCase
         $this->assertSame('archived', mapGitHubIssueStateToPageFeedbackStatus('closed', 'archived'));
     }
 
-    public function testStatusMapperReopensClosedThreadWhenIssueReopened(): void
+    public function testStatusMapperReopensClosedThreadIntoBacklog(): void
     {
-        // GitHub reopen only flips closed back to open; archived is sticky.
-        $this->assertSame('open', mapGitHubIssueStateToPageFeedbackStatus('open', 'closed'));
+        // GitHub reopen drops a closed thread back into the backlog lane
+        // (safer than the untriaged "new" lane); archived is sticky.
+        $this->assertSame('backlog', mapGitHubIssueStateToPageFeedbackStatus('open', 'closed'));
         $this->assertSame('archived', mapGitHubIssueStateToPageFeedbackStatus('open', 'archived'));
     }
 
     public function testStatusMapperPreservesOpenLocalStates(): void
     {
-        $this->assertSame('open', mapGitHubIssueStateToPageFeedbackStatus('open', 'open'));
+        $this->assertSame('new', mapGitHubIssueStateToPageFeedbackStatus('open', 'new'));
+        $this->assertSame('backlog', mapGitHubIssueStateToPageFeedbackStatus('open', 'backlog'));
         $this->assertSame('in_progress', mapGitHubIssueStateToPageFeedbackStatus('open', 'in_progress'));
-        $this->assertSame('in_review', mapGitHubIssueStateToPageFeedbackStatus('open', 'in_review'));
     }
 
     public function testPullClosedIssueResolvesLocalThread(): void

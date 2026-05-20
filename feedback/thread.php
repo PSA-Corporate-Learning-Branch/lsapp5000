@@ -207,17 +207,17 @@ $syncEnabled = isPageFeedbackGitHubEnabled();
 
 $statusKey = (string)$thread['status'];
 $statusBadge = match ($statusKey) {
-    'open' => 'bg-warning-subtle text-warning-emphasis',
+    'new' => 'bg-warning-subtle text-warning-emphasis',
+    'backlog' => 'bg-primary-subtle text-primary-emphasis',
     'in_progress' => 'bg-info-subtle text-info-emphasis',
-    'in_review' => 'bg-primary-subtle text-primary-emphasis',
     'closed' => 'bg-success-subtle text-success-emphasis',
     'archived' => 'bg-secondary-subtle text-secondary-emphasis',
     default => 'bg-secondary-subtle text-secondary-emphasis',
 };
 $statusLabels = [
-    'open' => 'To Do',
+    'new' => 'New',
+    'backlog' => 'Backlog',
     'in_progress' => 'In Progress',
-    'in_review' => 'In Review',
     'closed' => 'Closed',
     'archived' => 'Archived',
 ];

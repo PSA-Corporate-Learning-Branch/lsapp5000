@@ -162,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         CourseID, Status, CourseName, CourseShort, CourseDescription, CourseAbstract,
                         topic_id, audience_id, delivery_method_id,
                         Prerequisites, Keywords,
-                        RequestedBy, MinEnroll, MaxEnroll, ClassDays,
+                        requested_by_person_id, MinEnroll, MaxEnroll, ClassDays,
                         StartTime, EndTime, Requested, CourseNotes, Platform, LearningHubPartner,
                         EffectiveDate, isMoodle, repository_url, legacy_content_folder,
                         legacy_content_source, ELMCourseID, CHEFSFormID
@@ -170,7 +170,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id,
                         :prerequisites, :keywords,
-                        :requested_by, :min_enroll, :max_enroll, :class_days,
+                        (SELECT id FROM people WHERE IDIR = :requested_by COLLATE NOCASE),
+                        :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :partner_id,
                         :effective_date, :is_moodle, :repository_url, :content_folder,
                         :content_source, :elm_course_id, :chefs_form_id
