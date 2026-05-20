@@ -127,6 +127,17 @@ You will need to authenticate with your Anthropic API key on first run.
 
 ## Code Quality Tools
 
+> **Use `composer ci` for the whole bundle.** It runs lint + PHPStan +
+> security + tests in one command — the same bundle `.githooks/pre-push`
+> enforces before every push and main's CI mirrors. The individual commands
+> below are useful when iterating on a single tool.
+>
+> If you haven't already, install the pre-push hook:
+> ```bash
+> git config core.hooksPath .githooks
+> ```
+> See [CI/CD and Developer Tooling](ci-cd.md) for the full model.
+
 ### Testing
 
 ```bash

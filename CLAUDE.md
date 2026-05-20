@@ -42,6 +42,17 @@ php tools/dev_scheduler.php
 DEV_USER="IDIR\otheruser" php -S localhost:8383 dev_router.php
 ```
 
+### Pre-Push CI (Local-First)
+
+This project runs **all CI checks locally** before push, via `composer ci` (lint + PHPStan + security + PHPUnit). The `.githooks/pre-push` hook runs this automatically.
+
+```bash
+git config core.hooksPath .githooks   # one-time per clone (setup.sh does this for new clones)
+composer ci                           # the whole bundle (~6–8 min cold)
+```
+
+GitHub Actions runs the same checks only on **pushes to `main`** as a backstop — not on PRs. Never push without `composer ci` passing first. See [docs/development/ci-cd.md](docs/development/ci-cd.md) for the full model and rationale.
+
 ## Architecture
 
 The application follows a traditional PHP architecture with direct database queries:

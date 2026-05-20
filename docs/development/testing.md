@@ -3,6 +3,11 @@
 ## Overview
 This project uses PHPUnit 10.5 for testing with both unit and integration test suites.
 
+> **Tests are part of the local-first CI bundle.** Use `composer ci` to run
+> lint + PHPStan + security + tests in one command — that's the same bundle
+> the pre-push hook enforces and main's CI mirrors. See
+> [CI/CD and Developer Tooling](ci-cd.md) for the full model.
+
 ## Setup
 1. Install dependencies: `composer install`
 2. Test databases are created automatically for each test case

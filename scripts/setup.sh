@@ -28,6 +28,18 @@ echo
 echo "Storage directory: $STORAGE_DIR"
 echo
 
+# Install the local-first CI pre-push hook (one-time per clone)
+if [ -d ".git" ] && [ -d ".githooks" ]; then
+    current_hooks_path=$(git config --get core.hooksPath || echo "")
+    if [ "$current_hooks_path" != ".githooks" ]; then
+        echo "Installing pre-push hook (.githooks/pre-push)..."
+        git config core.hooksPath .githooks
+        echo "  → 'git push' will now run 'composer ci' locally first."
+        echo "  → Bypass with 'git push --no-verify' (last resort)."
+        echo
+    fi
+fi
+
 # Check if required files exist
 if [ ! -f "$SCHEMA_FILE" ]; then
     echo "Error: Schema file '$SCHEMA_FILE' not found!"
