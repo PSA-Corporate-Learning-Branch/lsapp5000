@@ -1,10 +1,22 @@
 name: Static Analysis
 
+# Local-first CI: backstop for `composer phpstan`.
+# Developers run `composer ci` locally before pushing.
 on:
   push:
-    branches: [ main, develop ]
-  pull_request:
     branches: [ main ]
+    paths:
+      - '**/*.php'
+      - composer.json
+      - composer.lock
+      - phpstan.neon
+      - phpstan.neon.dist
+      - .github/workflows/static-analysis.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   phpstan:

@@ -24,6 +24,15 @@
         "security:semgrep": "semgrep --config p/owasp-top-ten --config p/php --config p/security-audit --exclude vendor .",
         "lighthouse": "bash scripts/run-a11y-local.sh lighthouse",
         "axe": "bash scripts/run-a11y-local.sh axe",
-        "a11y": "bash scripts/run-a11y-local.sh"
+        "a11y": "bash scripts/run-a11y-local.sh",
+        "ci": [
+            "@lint",
+            "@phpstan",
+            "@security",
+            "@test"
+        ]
+    },
+    "scripts-descriptions": {
+        "ci": "Run the local-first CI bundle (lint + phpstan + security + tests). Required before every push; .githooks/pre-push runs this automatically once installed via `git config core.hooksPath .githooks`."
     }
 }
