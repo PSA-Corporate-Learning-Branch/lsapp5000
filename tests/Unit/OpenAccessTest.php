@@ -37,14 +37,14 @@ class OpenAccessTest extends TestCase
     public function testPublishWritesOneFilePerOptedInCourse(): void
     {
         $this->db->exec("
-            UPDATE courses
-            SET OpenAccessOptin = 'Yes',
-                CourseShort = 'Test Course 1',
-                CourseDescription = 'External-friendly description',
-                PreWork = 'https://example.com/prework'
-            WHERE CourseID = 'COURSE001'
+            UPDATE _courses
+            SET open_access_optin = 'Yes',
+                course_short = 'Test Course 1',
+                course_description = 'External-friendly description',
+                pre_work = 'https://example.com/prework'
+            WHERE course_id = 'COURSE001'
         ");
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'No' WHERE CourseID = 'COURSE002'");
+        $this->db->exec("UPDATE _courses SET open_access_optin = 'No' WHERE course_id = 'COURSE002'");
 
         $result = publishOpenAccessPages($this->db, $this->publishDir);
 
@@ -60,11 +60,11 @@ class OpenAccessTest extends TestCase
 
     public function testPublishRemovesStaleFilesForCoursesNoLongerOptedIn(): void
     {
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'Yes', CourseShort = 'Test Course 1' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE _courses SET open_access_optin = 'Yes', course_short = 'Test Course 1' WHERE course_id = 'COURSE001'");
         publishOpenAccessPages($this->db, $this->publishDir);
         $this->assertFileExists($this->publishDir . 'test-course-1.php');
 
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'No' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE _courses SET open_access_optin = 'No' WHERE course_id = 'COURSE001'");
         $result = publishOpenAccessPages($this->db, $this->publishDir);
 
         $this->assertSame([], $result['published']);
@@ -75,7 +75,7 @@ class OpenAccessTest extends TestCase
     public function testPublishPreservesIndexPhp(): void
     {
         file_put_contents($this->publishDir . 'index.php', '<?php // landing');
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'No'");
+        $this->db->exec("UPDATE _courses SET open_access_optin = 'No'");
 
         publishOpenAccessPages($this->db, $this->publishDir);
 
@@ -84,7 +84,7 @@ class OpenAccessTest extends TestCase
 
     public function testGeneratedFileRejectsInvalidCodeAndAcceptsValidCode(): void
     {
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'Yes', CourseShort = 'Test Course 1' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE _courses SET open_access_optin = 'Yes', course_short = 'Test Course 1' WHERE course_id = 'COURSE001'");
 
         publishOpenAccessPages($this->db, $this->publishDir);
 
@@ -105,7 +105,7 @@ class OpenAccessTest extends TestCase
         $future = date('Y-m-d', strtotime('+7 days'));
         $past = date('Y-m-d', strtotime('-7 days'));
 
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'Yes', CourseShort = 'Test Course 1' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE _courses SET open_access_optin = 'Yes', course_short = 'Test Course 1' WHERE course_id = 'COURSE001'");
         $this->db->exec("
             INSERT INTO classes (
                 ClassID, CourseID, Status, StartDate, StartTime, EndTime, Enrolled, MaxEnroll, WebinarLink, DeliveryMethod

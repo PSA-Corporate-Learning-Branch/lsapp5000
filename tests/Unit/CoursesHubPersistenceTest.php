@@ -37,7 +37,7 @@ class CoursesHubPersistenceTest extends TestCase
 
     public function testStateCheckRejectsInvalidValue(): void
     {
-        $stmt = $this->db->prepare("INSERT INTO courses (CourseID, CourseName, hub_persistent, hub_persist_state) VALUES (?, ?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO _courses (course_id, course_name, hub_persistent, hub_persist_state) VALUES (?, ?, ?, ?)");
 
         $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/CHECK constraint failed/i');

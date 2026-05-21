@@ -63,7 +63,7 @@ class CrudOperationsTest extends TestCase
 
         $this->assertSame(409, $response['status']);
         $this->assertSame('CourseID already exists', $body['error']['message'] ?? null);
-        $this->assertSame('Test Course 1', $this->getCourseField('COURSE001', 'CourseName'));
+        $this->assertSame('Test Course 1', $this->getCourseField('COURSE001', 'course_name'));
     }
 
     public function testCoursesApiListSupportsFilteringAndSorting(): void
@@ -112,7 +112,7 @@ class CrudOperationsTest extends TestCase
 
         $this->assertSame(422, $response['status']);
         $this->assertSame('No fields to update', $body['error']['message'] ?? null);
-        $this->assertSame('Test Course 1', $this->getCourseField('COURSE001', 'CourseName'));
+        $this->assertSame('Test Course 1', $this->getCourseField('COURSE001', 'course_name'));
     }
 
     public function testCoursesApiDeleteReturnsNotFoundForUnknownCourse(): void
@@ -139,14 +139,14 @@ class CrudOperationsTest extends TestCase
 
     private function courseExists(string $courseId): bool
     {
-        $stmt = $this->db->prepare('SELECT 1 FROM courses WHERE CourseID = ?');
+        $stmt = $this->db->prepare('SELECT 1 FROM _courses WHERE course_id = ?');
         $stmt->execute([$courseId]);
         return (bool) $stmt->fetchColumn();
     }
 
     private function getCourseField(string $courseId, string $field): mixed
     {
-        $stmt = $this->db->prepare("SELECT $field FROM courses WHERE CourseID = ?");
+        $stmt = $this->db->prepare("SELECT $field FROM _courses WHERE course_id = ?");
         $stmt->execute([$courseId]);
         return $stmt->fetchColumn();
     }

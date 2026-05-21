@@ -363,7 +363,7 @@ class SchedulingConfigServiceTest extends TestCase
 
         // Course times
         $this->db->exec(
-            "UPDATE courses SET StartTime='10:00', EndTime='11:30', MinEnroll=5, MaxEnroll=25 WHERE CourseID='COURSE003'"
+            "UPDATE _courses SET start_time='10:00', end_time='11:30', min_enroll=5, max_enroll=25 WHERE course_id='COURSE003'"
         );
 
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
@@ -566,7 +566,7 @@ class SchedulingConfigServiceTest extends TestCase
     public function testFindAvailableSlotTreatsSecondDayOfMultiDayClassAsOccupied(): void
     {
         $this->loadFixture('scheduling_data.sql');
-        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE _courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE001'");
         $this->db->exec(
             "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
              VALUES (2, 'COURSE001', '2026-09-15', '09:00', '12:00', 1, 'Teams', 'TEST002')"
@@ -647,7 +647,7 @@ class SchedulingConfigServiceTest extends TestCase
         $this->loadFixture('scheduling_data.sql');
         $weeklyId = (int)$this->db->query("SELECT id FROM scheduling_frequencies WHERE slug='weekly'")->fetchColumn();
 
-        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE003'");
+        $this->db->exec("UPDATE _courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE003'");
         $this->db->exec(
             "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
              VALUES (2, 'COURSE001', '2026-09-02', '09:00', '12:00', 1, 'Teams', 'TEST002')"

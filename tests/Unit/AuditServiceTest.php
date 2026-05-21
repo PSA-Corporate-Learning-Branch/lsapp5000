@@ -156,7 +156,7 @@ class AuditServiceTest extends TestCase
 
     public function testCourseAuditIncludesDeliveryColumns(): void
     {
-        $this->db->exec("INSERT INTO courses (CourseID, CourseName, course_model, legacy_content_folder, revoke_access_on_completion) VALUES ('AUD001', 'Audit Course', 'advanced', '/learning/test', 1)");
+        $this->db->exec("INSERT INTO _courses (course_id, course_name, course_model, legacy_content_folder, revoke_access_on_completion) VALUES ('AUD001', 'Audit Course', 'advanced', '/learning/test', 1)");
 
         $row = $this->db->query("SELECT * FROM audit_log WHERE entity_type = 'courses' AND entity_id = 'AUD001' ORDER BY id DESC LIMIT 1")->fetch();
         $this->assertEquals('insert', $row['action']);
@@ -169,10 +169,10 @@ class AuditServiceTest extends TestCase
 
     public function testCourseAuditTracksModelChange(): void
     {
-        $this->db->exec("INSERT INTO courses (CourseID, CourseName) VALUES ('AUD002', 'Change Model')");
+        $this->db->exec("INSERT INTO _courses (course_id, course_name) VALUES ('AUD002', 'Change Model')");
         $this->db->exec("DELETE FROM audit_log");
 
-        $this->db->exec("UPDATE courses SET course_model = 'cohort', legacy_content_folder = '/learning/cohort-test' WHERE CourseID = 'AUD002'");
+        $this->db->exec("UPDATE _courses SET course_model = 'cohort', legacy_content_folder = '/learning/cohort-test' WHERE course_id = 'AUD002'");
 
         $row = $this->db->query("SELECT * FROM audit_log WHERE entity_type = 'courses' AND entity_id = 'AUD002' ORDER BY id DESC LIMIT 1")->fetch();
         $changes = json_decode($row['changes_json'], true);
