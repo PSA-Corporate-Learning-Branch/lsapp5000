@@ -60,7 +60,7 @@ $importDataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'import-data' . DIRECT
 $csvFiles = [
     'people.csv' => 'people',
     'venues.csv' => 'venues',
-    'courses.csv' => 'courses',
+    'courses.csv' => '_courses',
     'classes.csv' => 'classes',
     'changes-class.csv' => 'classes_changes',
     'notes.csv' => 'classes_notes',
@@ -72,8 +72,61 @@ $csvFiles = [
 // CSV-header => DB-column overrides. Used when the CSV column name does
 // not match (case-insensitively) the DB column it should land in.
 // Keep in sync with the 'aliases' entries in includes/import_verifier.php.
+//
+// The _courses block maps the legacy PascalCase CSV headers to the
+// snake_case columns introduced in Phase E.1. CSV headers that map to
+// columns dropped in earlier phases (RequestedBy, modifiedby, Method,
+// Topics, Audience, TaxProcessedBy, etc.) are intentionally absent —
+// the importer silently skips unmapped headers.
 $csvAliases = [
     'venues' => ['Union' => 'UnionStatus'],
+    '_courses' => [
+        'CourseID' => 'course_id',
+        'CourseName' => 'course_name',
+        'CourseShort' => 'course_short',
+        'ItemCode' => 'item_code',
+        'ClassTimes' => 'class_times',
+        'ClassDays' => 'class_days',
+        'ELM' => 'elm',
+        'PreWork' => 'pre_work',
+        'PostWork' => 'post_work',
+        'MinMax' => 'min_max',
+        'CourseNotes' => 'course_notes',
+        'Requested' => 'requested',
+        'EffectiveDate' => 'effective_date',
+        'CourseDescription' => 'course_description',
+        'CourseAbstract' => 'course_abstract',
+        'Prerequisites' => 'prerequisites',
+        'Keywords' => 'keywords',
+        'ProjectNumber' => 'project_number',
+        'Responsibility' => 'responsibility',
+        'ServiceLine' => 'service_line',
+        'STOB' => 'stob',
+        'MinEnroll' => 'min_enroll',
+        'MaxEnroll' => 'max_enroll',
+        'StartTime' => 'start_time',
+        'EndTime' => 'end_time',
+        'Color' => 'color',
+        'Featured' => 'featured',
+        'EvaluationsLink' => 'evaluations_link',
+        'LearningHubPartner' => 'learninghub_partner_id',
+        'Alchemer' => 'alchemer',
+        'Levels' => 'levels',
+        'Reporting' => 'reporting',
+        'PathLAN' => 'path_lan',
+        'PathStaging' => 'path_staging',
+        'PathLive' => 'path_live',
+        'PathNIK' => 'path_nik',
+        'isMoodle' => 'is_moodle',
+        'ELMCourseID' => 'elm_course_id',
+        'Modified' => 'modified_at',
+        'Platform' => 'platform',
+        'RegistrationLink' => 'registration_link',
+        'CourseNameSlug' => 'course_name_slug',
+        'OpenAccessOptin' => 'open_access_optin',
+        'HubIncludeSync' => 'hub_include_sync',
+        'CHEFSFormID' => 'chefs_form_id',
+    ],
 ];
 
 // JSON files to import (before courses to satisfy foreign key)
@@ -532,7 +585,7 @@ try {
         // Resolve IDIR → people.id at import time. Pre-step: ensure the syncbot
         // system actor exists (people.csv ships AuditBot but not syncbot, and
         // ELM sync rows reference it).
-        if ($tableName === 'courses' || $tableName === 'classes') {
+        if ($tableName === '_courses' || $tableName === 'classes') {
             // people.csv has no `id` column — the courses_people block
             // historically backfilled id=rowid as a side effect, but courses
             // and classes import before that. Lift the backfill here so
@@ -555,7 +608,7 @@ try {
         // each row's text values via the prebuilt lookup maps before the
         // generic loop runs. Unresolved names are tracked for a summary.
         // Also resolve RequestedBy + modifiedby IDIRs to *_person_id FKs.
-        if ($tableName === 'courses') {
+        if ($tableName === '_courses') {
             $idirLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
             $resolveIdir = function ($idir) use ($idirLookup) {
                 $idir = trim((string)$idir);
@@ -732,10 +785,11 @@ try {
                                 $useDefault = true;
                             }
                         } elseif (stripos($dbType, 'INTEGER') !== false) {
-                            if ($dbColumn === 'LearningHubPartner') {
+                            if ($dbColumn === 'learninghub_partner_id') {
                                 $paramValue = is_numeric($value) ? intval($value) : null;
-                            } elseif (in_array($dbColumn, ['CourseID', 'ClassID'])) {
-                                // CourseID and ClassID can contain non-numeric characters (timestamps with hyphens)
+                            } elseif (in_array($dbColumn, ['course_id', 'ClassID'])) {
+                                // course_id (_courses) and ClassID (classes) can contain non-numeric
+                                // characters (timestamps with hyphens), so keep as TEXT.
                                 $paramValue = $value;
                             } elseif (is_numeric($value)) {
                                 $paramValue = intval($value);
@@ -758,8 +812,16 @@ try {
                         } elseif (stripos($dbType, 'REAL') !== false) {
                             $paramValue = is_numeric($value) ? floatval($value) : null;
                         } else {
-                            // Special handling for datetime columns
-                            if (in_array($dbColumn, ['Requested', 'Modified', 'DateRequested', 'CompletedDate', 'Date', 'EffectiveDate', 'hub_expires_at', 'StartDate', 'EndDate', 'ShipDate', 'WebinarDate', 'VenueNotified', 'AttendanceReturned', 'EvaluationsReturned'])) {
+                            // Special handling for datetime columns. Lower-case
+                            // values are _courses snake_case after Phase E.1;
+                            // PascalCase values are classes/classes_changes
+                            // columns that weren't renamed.
+                            if (in_array($dbColumn, [
+                                'requested', 'modified_at', 'effective_date', 'hub_expires_at',
+                                'DateRequested', 'CompletedDate', 'Date',
+                                'StartDate', 'EndDate', 'ShipDate', 'WebinarDate',
+                                'VenueNotified', 'AttendanceReturned', 'EvaluationsReturned',
+                            ])) {
                                 $paramValue = normalizeDatetime($value);
                             } else {
                                 $paramValue = $value;
@@ -1230,9 +1292,9 @@ try {
 
     // Special report for courses
     echo "\n=== Course Statistics ===\n";
-    $activeCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active'")->fetchColumn();
-    $hubCount = $db->query("SELECT COUNT(*) FROM courses WHERE hub_published = 1")->fetchColumn();
-    $totalCount = $db->query("SELECT COUNT(*) FROM courses")->fetchColumn();
+    $activeCount = $db->query("SELECT COUNT(*) FROM _courses WHERE status = 'Active'")->fetchColumn();
+    $hubCount = $db->query("SELECT COUNT(*) FROM _courses WHERE hub_published = 1")->fetchColumn();
+    $totalCount = $db->query("SELECT COUNT(*) FROM _courses")->fetchColumn();
     echo "Total courses: $totalCount\n";
     echo "Active courses: $activeCount\n";
     echo "Learning Hub courses: $hubCount\n";

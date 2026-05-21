@@ -1194,8 +1194,24 @@ function runCrossSystemComparison(PDO $db, string $legacyDir): array
     }
     fclose($fh);
 
+    // Read from _courses with explicit PascalCase aliases so the result row
+    // keys line up with the CSV-header keys used by the comparison below.
     $dbCourses = [];
-    foreach ($db->query('SELECT * FROM courses') as $r) {
+    $query = "SELECT
+            course_id           AS CourseID,
+            course_name         AS CourseName,
+            status              AS Status,
+            course_description  AS CourseDescription,
+            course_abstract     AS CourseAbstract,
+            keywords            AS Keywords,
+            item_code           AS ItemCode,
+            platform            AS Platform,
+            learninghub_partner_id AS LearningHubPartner,
+            elm_course_id       AS ELMCourseID,
+            min_enroll          AS MinEnroll,
+            max_enroll          AS MaxEnroll
+        FROM _courses";
+    foreach ($db->query($query) as $r) {
         $dbCourses[$r['CourseID']] = $r;
     }
 
