@@ -805,6 +805,18 @@ Edit Class
                 </div>
 
                 <div class="col-md-4">
+                        
+                        <!-- Request Notes -->
+                        <?php if ($class['RequestNotes']) : ?>
+                        <details>
+                            <summary class="h6 text-body-secondary text-uppercase">Request Notes</summary>
+                            <div class="p-2 bg-info-subtle rounded small mt-2">
+                                <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
+                            </div>
+                        </details>
+                        <hr>
+                        <?php endif; ?>
+
                         <!-- Notes -->
                         <h2 class="h6 text-body-secondary text-uppercase mb-2">Notes
                             <?php if (count($notes) > 0) : ?>
@@ -851,16 +863,6 @@ Edit Class
 
                         <?php if (count($notes) === 0) : ?>
                         <p class="text-body-secondary small mb-0">No notes yet.</p>
-                        <?php endif; ?>
-
-                        <?php if ($class['RequestNotes']) : ?>
-                        <hr>
-                        <details>
-                            <summary class="h6 text-body-secondary text-uppercase">Request Notes</summary>
-                            <div class="p-2 bg-info-subtle rounded small mt-2">
-                                <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
-                            </div>
-                        </details>
                         <?php endif; ?>
                     </div>
                 </div>

@@ -1298,10 +1298,35 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </div>
 
                 <div class="col-md-4">
-                    <!-- Notes -->
+                    
                     <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') {
                         ob_end_clean();
                     } ?>
+                    
+                    <!-- Request Notes -->
+                    <?php if ($course['CourseNotes']) :
+                        $requestNotesLong = mb_strlen($course['CourseNotes']) > 250;
+                        $requestNotesPreview = $requestNotesLong ? mb_substr($course['CourseNotes'], 0, 250) : $course['CourseNotes'];
+                        $requestNotesId = 'request-notes-full';
+                    ?>
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h2 class="h6 mb-0">Request Notes</h2>
+                                <div class="text-body-secondary small">Notes from initial submission.</div>
+                            </div>
+                            <div class="card-body small">
+                                <?php if ($requestNotesLong) : ?>
+                                    <div id="<?= $requestNotesId ?>-preview"><?= $parsedown->text($requestNotesPreview . '...') ?></div>
+                                    <a href="#" class="small" onclick="document.getElementById('<?= $requestNotesId ?>-preview').style.display='none';document.getElementById('<?= $requestNotesId ?>').style.display='block';this.style.display='none';return false;">Show more</a>
+                                    <div id="<?= $requestNotesId ?>" style="display:none;"><?= $parsedown->text($course['CourseNotes']) ?></div>
+                                <?php else : ?>
+                                    <?= $parsedown->text($course['CourseNotes']) ?>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                    
+                    <!-- Notes -->
                     <div class="card mb-3" id="course-notes-section">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h2 class="h6 mb-0">Notes
@@ -1392,29 +1417,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') {
                         exit;
                     } ?>
-
-                    <!-- Request Notes -->
-                    <?php if ($course['CourseNotes']) :
-                        $requestNotesLong = mb_strlen($course['CourseNotes']) > 250;
-                        $requestNotesPreview = $requestNotesLong ? mb_substr($course['CourseNotes'], 0, 250) : $course['CourseNotes'];
-                        $requestNotesId = 'request-notes-full';
-                        ?>
-                    <div class="card mb-3">
-                        <div class="card-header">
-                            <h2 class="h6 mb-0">Request Notes</h2>
-                            <div class="text-body-secondary small">Notes from initial submission.</div>
-                        </div>
-                        <div class="card-body small">
-                            <?php if ($requestNotesLong) : ?>
-                                <div id="<?= $requestNotesId ?>-preview"><?= $parsedown->text($requestNotesPreview . '...') ?></div>
-                                <a href="#" class="small" onclick="document.getElementById('<?= $requestNotesId ?>-preview').style.display='none';document.getElementById('<?= $requestNotesId ?>').style.display='block';this.style.display='none';return false;">Show more</a>
-                                <div id="<?= $requestNotesId ?>" style="display:none;"><?= $parsedown->text($course['CourseNotes']) ?></div>
-                            <?php else : ?>
-                                <?= $parsedown->text($course['CourseNotes']) ?>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                    <?php endif; ?>
                 </div>
             </div>
 
