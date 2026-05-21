@@ -79,7 +79,16 @@ $csvFiles = [
 // Topics, Audience, TaxProcessedBy, etc.) are intentionally absent —
 // the importer silently skips unmapped headers.
 $csvAliases = [
-    'venues' => ['Union' => 'UnionStatus'],
+    'venues' => [
+        'VenueID' => 'venue_id',
+        'VenueName' => 'venue_name',
+        'ContactName' => 'contact_name',
+        'BusinessPhone' => 'business_phone',
+        'StateProvince' => 'state_province',
+        'ZIPPostal' => 'zip_postal',
+        'CancellationPolicy' => 'cancellation_policy',
+        'Union' => 'union_status',
+    ],
     'courses' => [
         'CourseID' => 'course_id',
         'CourseName' => 'course_name',

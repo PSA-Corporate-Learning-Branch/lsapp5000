@@ -53,10 +53,10 @@ if ($tab === 'calendar') {
     $calStmt = $db->prepare("
         SELECT cl.ClassID, cl.ItemCode, cl.StartDate, cl.EndDate, cl.Status,
                cl.DeliveryMethod, cl.Enrolled, cl.MaxEnroll,
-               c.course_id, c.course_name, v.VenueName, v.City
+               c.course_id, c.course_name, v.venue_name, v.city
         FROM classes cl
         JOIN courses c ON cl.CourseID = c.course_id
-        LEFT JOIN venues v ON cl.VenueID = v.VenueID
+        LEFT JOIN venues v ON cl.VenueID = v.venue_id
         WHERE cl.StartDate <= :end
           AND COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate) >= :start
         ORDER BY cl.StartDate, c.course_name
@@ -111,7 +111,7 @@ if ($dateFrom && $dateTo) {
 
 // Search filter
 if ($search) {
-    $conditions[] = "(c.course_name LIKE :search OR cl.ItemCode LIKE :search OR v.VenueName LIKE :search)";
+    $conditions[] = "(c.course_name LIKE :search OR cl.ItemCode LIKE :search OR v.venue_name LIKE :search)";
     $params[':search'] = '%' . $search . '%';
 }
 
@@ -149,7 +149,7 @@ $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 $dateDir = $tab === 'past' ? 'DESC' : 'ASC';
 $orderBy = match ($sortOrder) {
     'course' => "c.course_name ASC, cl.StartDate $dateDir",
-    'venue' => "v.VenueName ASC, cl.StartDate $dateDir",
+    'venue' => "v.venue_name ASC, cl.StartDate $dateDir",
     'enrollment' => "cl.Enrolled DESC, cl.StartDate $dateDir",
     default => "CASE WHEN cl.StartDate IS NULL THEN 1 ELSE 0 END, cl.StartDate $dateDir, c.course_name"
 };
@@ -162,8 +162,8 @@ $query = "
         c.course_name,
         cl.StartDate,
         cl.EndDate,
-        v.VenueName,
-        v.City,
+        v.venue_name,
+        v.city,
         cl.Enrolled,
         cl.Waitlisted,
         cl.MaxEnroll,
@@ -177,7 +177,7 @@ $query = "
         cl.EvaluationsReturned
     FROM classes cl
     JOIN courses c ON cl.CourseID = c.course_id
-    LEFT JOIN venues v ON cl.VenueID = v.VenueID
+    LEFT JOIN venues v ON cl.VenueID = v.venue_id
     $whereClause
     ORDER BY $orderBy
 ";
@@ -515,7 +515,7 @@ if ($isHtmxRequest) {
                                                 default => 'warning',
                                             };
     ?>
-                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>" class="d-block text-decoration-none mb-1 small rounded py-1 px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; min-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['course_name']) ?><?= $cls['VenueName'] ? ' — ' . htmlspecialchars($cls['VenueName']) : '' ?>">
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>" class="d-block text-decoration-none mb-1 small rounded py-1 px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; min-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['course_name']) ?><?= $cls['venue_name'] ? ' — ' . htmlspecialchars($cls['venue_name']) : '' ?>">
                                             <?= htmlspecialchars(mb_strimwidth($cls['course_name'], 0, 25, '...')) ?>
                                         </a>
                                         <?php endforeach; ?>

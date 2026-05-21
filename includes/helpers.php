@@ -13,7 +13,7 @@
  * and returns that instead of the physical venue. For classroom/other delivery
  * methods, returns the venue name and city.
  *
- * @param array $class Class record with DeliveryMethod, WebinarLink, VenueName, City/VenueCity
+ * @param array $class Class record with DeliveryMethod, WebinarLink, and either snake_case venues fields (venue_name, city) from a JOIN or the classes snapshot columns (VenueName, VenueCity)
  * @return string Display-ready location string
  */
 /**
@@ -59,8 +59,8 @@ function classLocation(array $class): string
         return 'Self-paced';
     }
 
-    $venue = $class['VenueName'] ?? '';
-    $city = $class['City'] ?? $class['VenueCity'] ?? '';
+    $venue = $class['venue_name'] ?? $class['VenueName'] ?? '';
+    $city = $class['city'] ?? $class['VenueCity'] ?? '';
 
     if ($venue && $city) {
         return $venue . ', ' . $city;

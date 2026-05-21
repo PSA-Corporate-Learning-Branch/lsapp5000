@@ -172,7 +172,7 @@ $venues = [
     [3, 'Kamloops Training Room',       'Sarah Mitchell', '250-555-0300', '300 Columbia St',  'Kamloops',  'BC', 'V2C 6L1', 'training@kt.example.com',    1, 'Interior'],
     [4, 'Nanaimo Provincial Building',  'Tom Larose',     '250-555-0400', '6475 Metral Dr',   'Nanaimo',   'BC', 'V9T 2L9', 'rooms@npb.example.com',      1, 'Vancouver Island'],
 ];
-$insertVenue = $db->prepare("INSERT INTO venues (VenueID, VenueName, ContactName, BusinessPhone, Address, City, StateProvince, ZIPPostal, email, Active, Region) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
+$insertVenue = $db->prepare("INSERT INTO venues (venue_id, venue_name, contact_name, business_phone, address, city, state_province, zip_postal, email, active, region) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
 foreach ($venues as $v) {
     $insertVenue->execute($v);
 }

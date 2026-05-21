@@ -98,20 +98,20 @@ $classStmt = $db->prepare("
         c.start_time as CourseStartTime,
         c.end_time as CourseEndTime,
         c.chefs_form_id,
-        v.VenueName,
-        v.ContactName,
-        v.BusinessPhone,
-        v.Address,
-        v.City,
-        v.StateProvince,
-        v.ZIPPostal,
+        v.venue_name,
+        v.contact_name,
+        v.business_phone,
+        v.address,
+        v.city,
+        v.state_province,
+        v.zip_postal,
         v.email as VenueEmail,
         (SELECT GROUP_CONCAT(p.IDIR, ',')
            FROM classes_people cp JOIN people p ON p.id = cp.person_id
            WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
     FROM classes cl
     JOIN courses c ON cl.CourseID = c.course_id
-    LEFT JOIN venues v ON cl.VenueID = v.VenueID
+    LEFT JOIN venues v ON cl.VenueID = v.venue_id
     WHERE cl.ClassID = :id
 ");
 $classStmt->execute([':id' => $classId]);
@@ -162,9 +162,9 @@ if (!empty($class['modified_by_person_id'])) {
 $otherSessions = [];
 if (!empty($class['ItemCode'])) {
     $otherStmt = $db->prepare("
-        SELECT cl.ClassID, cl.StartDate, cl.EndDate, cl.Status, v.VenueName, v.City
+        SELECT cl.ClassID, cl.StartDate, cl.EndDate, cl.Status, v.venue_name, v.city
         FROM classes cl
-        LEFT JOIN venues v ON cl.VenueID = v.VenueID
+        LEFT JOIN venues v ON cl.VenueID = v.venue_id
         WHERE cl.ItemCode = :itemCode AND cl.ClassID != :classId
         ORDER BY cl.StartDate DESC
     ");
@@ -602,21 +602,21 @@ Edit Class
                     </div>
                 </div>
 
-                <?php if ($class['VenueName']) : ?>
+                <?php if ($class['venue_name']) : ?>
                 <div class="mb-4 p-3 bg-body-tertiary rounded">
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Venue</h2>
-                    <div class="mb-1"><strong><?= htmlspecialchars($class['VenueName']) ?></strong></div>
-                    <?php if ($class['Address']) : ?>
+                    <div class="mb-1"><strong><?= htmlspecialchars($class['venue_name']) ?></strong></div>
+                    <?php if ($class['address']) : ?>
                     <div class="text-body-secondary small mb-1">
-                        <?= htmlspecialchars($class['Address']) ?><br>
-                        <?= htmlspecialchars($class['City'] ?? '') ?>, <?= htmlspecialchars($class['StateProvince'] ?? '') ?> <?= htmlspecialchars($class['ZIPPostal'] ?? '') ?>
+                        <?= htmlspecialchars($class['address']) ?><br>
+                        <?= htmlspecialchars($class['city'] ?? '') ?>, <?= htmlspecialchars($class['state_province'] ?? '') ?> <?= htmlspecialchars($class['zip_postal'] ?? '') ?>
                     </div>
                     <?php endif; ?>
-                    <?php if ($class['ContactName']) : ?>
+                    <?php if ($class['contact_name']) : ?>
                     <div class="small mt-2">
-                        <?= htmlspecialchars($class['ContactName']) ?>
-                        <?php if ($class['BusinessPhone']) : ?>
-                        <br><?= htmlspecialchars($class['BusinessPhone']) ?>
+                        <?= htmlspecialchars($class['contact_name']) ?>
+                        <?php if ($class['business_phone']) : ?>
+                        <br><?= htmlspecialchars($class['business_phone']) ?>
                         <?php endif; ?>
                         <?php if ($class['VenueEmail']) : ?>
                         <br><a href="mailto:<?= htmlspecialchars($class['VenueEmail']) ?>"><?= htmlspecialchars($class['VenueEmail']) ?></a>
@@ -784,8 +784,8 @@ Edit Class
                         <a href="class.php?id=<?= urlencode($other['ClassID']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
                             <div>
                                 <?= $other['StartDate'] ? date('M j, Y', strtotime($other['StartDate'])) : 'TBD' ?>
-                                <?php if ($other['VenueName'] || $other['City']) : ?>
-                                    <span class="text-body-secondary">— <?= htmlspecialchars($other['City'] ?: $other['VenueName']) ?></span>
+                                <?php if ($other['venue_name'] || $other['city']) : ?>
+                                    <span class="text-body-secondary">— <?= htmlspecialchars($other['city'] ?: $other['venue_name']) ?></span>
                                 <?php endif; ?>
                             </div>
                             <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['Status']) ?></span>

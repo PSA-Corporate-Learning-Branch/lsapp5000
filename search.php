@@ -152,10 +152,10 @@ if (strlen($q) >= 2) {
 
     // --- Venues ---
     $stmt = $db->prepare("
-        SELECT VenueID, VenueName, City, ContactName
+        SELECT venue_id, venue_name, city, contact_name
         FROM venues
-        WHERE VenueName LIKE :q OR City LIKE :q OR ContactName LIKE :q OR Address LIKE :q
-        ORDER BY VenueName
+        WHERE venue_name LIKE :q OR city LIKE :q OR contact_name LIKE :q OR address LIKE :q
+        ORDER BY venue_name
         LIMIT :lim
     ");
     $stmt->bindValue(':q', $like, PDO::PARAM_STR);
@@ -463,16 +463,16 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['venues'], 0, $resultLimit) as $venue) : ?>
-                        <a href="<?= $base ?>/venues.php?highlight=<?= urlencode($venue['VenueID']) ?>"
+                        <a href="<?= $base ?>/venues.php?highlight=<?= urlencode($venue['venue_id']) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
-                                <strong><?= htmlspecialchars($venue['VenueName']) ?></strong>
-                                <?php if ($venue['City']) : ?>
-                                    <span class="text-body-secondary"><?= htmlspecialchars($venue['City']) ?></span>
+                                <strong><?= htmlspecialchars($venue['venue_name']) ?></strong>
+                                <?php if ($venue['city']) : ?>
+                                    <span class="text-body-secondary"><?= htmlspecialchars($venue['city']) ?></span>
                                 <?php endif; ?>
                             </div>
-                            <?php if ($venue['ContactName']) : ?>
-                                <small class="text-body-secondary">Contact: <?= htmlspecialchars($venue['ContactName']) ?></small>
+                            <?php if ($venue['contact_name']) : ?>
+                                <small class="text-body-secondary">Contact: <?= htmlspecialchars($venue['contact_name']) ?></small>
                             <?php endif; ?>
                         </a>
                         <?php endforeach; ?>

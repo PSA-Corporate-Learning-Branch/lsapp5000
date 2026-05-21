@@ -57,10 +57,10 @@ $stmt = $db->prepare("
     SELECT cl.ClassID, cl.ItemCode, cl.StartDate, cl.EndDate, cl.Status,
            cl.DeliveryMethod, cl.Enrolled, cl.MaxEnroll,
            c.course_id, c.course_name, c.course_description,
-           v.VenueName, v.Address, v.City, v.StateProvince
+           v.venue_name, v.address, v.city, v.state_province
     FROM classes cl
     JOIN courses c ON cl.CourseID = c.course_id
-    LEFT JOIN venues v ON cl.VenueID = v.VenueID
+    LEFT JOIN venues v ON cl.VenueID = v.venue_id
     $whereClause
     ORDER BY cl.StartDate ASC
 ");
@@ -102,8 +102,8 @@ foreach ($classes as $cls) {
     $location = '';
     if ($cls['DeliveryMethod'] && stripos($cls['DeliveryMethod'], 'webinar') !== false) {
         $location = 'Online (Webinar)';
-    } elseif ($cls['VenueName']) {
-        $parts = array_filter([$cls['VenueName'], $cls['Address'], $cls['City'], $cls['StateProvince']]);
+    } elseif ($cls['venue_name']) {
+        $parts = array_filter([$cls['venue_name'], $cls['address'], $cls['city'], $cls['state_province']]);
         $location = implode(', ', $parts);
     }
 

@@ -5,7 +5,7 @@ INSERT INTO people (id, IDIR, Role, Name, Email, Status, Super, role_level, Titl
 (2, 'TEST002', 'Admin', 'Test User 2', 'test2@example.com', 'Active', '1', 2, 'Administrator'),
 (3, 'TEST003', 'Operations', 'Test User 3', 'test3@example.com', 'Active', '0', 0, 'Operations Lead');
 
-INSERT INTO venues (VenueID, VenueName, City, Active) VALUES
+INSERT INTO venues (venue_id, venue_name, city, active) VALUES
 (1, 'Test Venue 1', 'Victoria', 1),
 (2, 'Test Venue 2', 'Vancouver', 1);
 

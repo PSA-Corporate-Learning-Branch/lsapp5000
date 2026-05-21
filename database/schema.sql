@@ -46,20 +46,20 @@ CREATE UNIQUE INDEX idx_people_idir_nocase ON people(IDIR COLLATE NOCASE);
 
 -- Venues table
 CREATE TABLE venues (
-    VenueID INTEGER PRIMARY KEY,
-    VenueName TEXT,
-    ContactName TEXT,
-    BusinessPhone TEXT,
-    Address TEXT,
-    City TEXT,
-    StateProvince TEXT,
-    ZIPPostal TEXT,
+    venue_id INTEGER PRIMARY KEY,
+    venue_name TEXT,
+    contact_name TEXT,
+    business_phone TEXT,
+    address TEXT,
+    city TEXT,
+    state_province TEXT,
+    zip_postal TEXT,
     email TEXT,
-    CancellationPolicy TEXT,
-    Active INTEGER NOT NULL DEFAULT 0 CHECK(Active IN (0, 1)),
-    UnionStatus TEXT,
-    Region TEXT,
-    Votes INTEGER
+    cancellation_policy TEXT,
+    active INTEGER NOT NULL DEFAULT 0 CHECK(active IN (0, 1)),
+    union_status TEXT,
+    region TEXT,
+    votes INTEGER
 );
 
 -- Topics lookup table
@@ -257,7 +257,7 @@ CREATE TABLE classes (
     EvaluationsSent TEXT,
     EvaluationsLink TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(course_id),
-    FOREIGN KEY (VenueID) REFERENCES venues(VenueID)
+    FOREIGN KEY (VenueID) REFERENCES venues(venue_id)
 );
 
 -- Classes Changes table
@@ -1495,36 +1495,36 @@ END;
 -- venues
 CREATE TRIGGER audit_venues_ins AFTER INSERT ON venues BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('venues.inserted', 'venues', CAST(NEW.VenueID AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('VenueID', NEW.VenueID, 'VenueName', NEW.VenueName, 'ContactName', NEW.ContactName,
-            'BusinessPhone', NEW.BusinessPhone, 'Address', NEW.Address, 'City', NEW.City,
-            'StateProvince', NEW.StateProvince, 'ZIPPostal', NEW.ZIPPostal, 'email', NEW.email,
-            'CancellationPolicy', NEW.CancellationPolicy, 'Active', NEW.Active,
-            'UnionStatus', NEW.UnionStatus, 'Region', NEW.Region, 'Votes', NEW.Votes));
+    VALUES ('venues.inserted', 'venues', CAST(NEW.venue_id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('venue_id', NEW.venue_id, 'venue_name', NEW.venue_name, 'contact_name', NEW.contact_name,
+            'business_phone', NEW.business_phone, 'address', NEW.address, 'city', NEW.city,
+            'state_province', NEW.state_province, 'zip_postal', NEW.zip_postal, 'email', NEW.email,
+            'cancellation_policy', NEW.cancellation_policy, 'active', NEW.active,
+            'union_status', NEW.union_status, 'region', NEW.region, 'votes', NEW.votes));
 END;
 CREATE TRIGGER audit_venues_upd AFTER UPDATE ON venues BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('venues.updated', 'venues', CAST(NEW.VenueID AS TEXT), 'update', audit_actor(), audit_ip(),
+    VALUES ('venues.updated', 'venues', CAST(NEW.venue_id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('VenueID', OLD.VenueID, 'VenueName', OLD.VenueName, 'ContactName', OLD.ContactName,
-                'BusinessPhone', OLD.BusinessPhone, 'Address', OLD.Address, 'City', OLD.City,
-                'StateProvince', OLD.StateProvince, 'ZIPPostal', OLD.ZIPPostal, 'email', OLD.email,
-                'CancellationPolicy', OLD.CancellationPolicy, 'Active', OLD.Active,
-                'UnionStatus', OLD.UnionStatus, 'Region', OLD.Region, 'Votes', OLD.Votes),
-            json_object('VenueID', NEW.VenueID, 'VenueName', NEW.VenueName, 'ContactName', NEW.ContactName,
-                'BusinessPhone', NEW.BusinessPhone, 'Address', NEW.Address, 'City', NEW.City,
-                'StateProvince', NEW.StateProvince, 'ZIPPostal', NEW.ZIPPostal, 'email', NEW.email,
-                'CancellationPolicy', NEW.CancellationPolicy, 'Active', NEW.Active,
-                'UnionStatus', NEW.UnionStatus, 'Region', NEW.Region, 'Votes', NEW.Votes)));
+            json_object('venue_id', OLD.venue_id, 'venue_name', OLD.venue_name, 'contact_name', OLD.contact_name,
+                'business_phone', OLD.business_phone, 'address', OLD.address, 'city', OLD.city,
+                'state_province', OLD.state_province, 'zip_postal', OLD.zip_postal, 'email', OLD.email,
+                'cancellation_policy', OLD.cancellation_policy, 'active', OLD.active,
+                'union_status', OLD.union_status, 'region', OLD.region, 'votes', OLD.votes),
+            json_object('venue_id', NEW.venue_id, 'venue_name', NEW.venue_name, 'contact_name', NEW.contact_name,
+                'business_phone', NEW.business_phone, 'address', NEW.address, 'city', NEW.city,
+                'state_province', NEW.state_province, 'zip_postal', NEW.zip_postal, 'email', NEW.email,
+                'cancellation_policy', NEW.cancellation_policy, 'active', NEW.active,
+                'union_status', NEW.union_status, 'region', NEW.region, 'votes', NEW.votes)));
 END;
 CREATE TRIGGER audit_venues_del AFTER DELETE ON venues BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('venues.deleted', 'venues', CAST(OLD.VenueID AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('VenueID', OLD.VenueID, 'VenueName', OLD.VenueName, 'ContactName', OLD.ContactName,
-            'BusinessPhone', OLD.BusinessPhone, 'Address', OLD.Address, 'City', OLD.City,
-            'StateProvince', OLD.StateProvince, 'ZIPPostal', OLD.ZIPPostal, 'email', OLD.email,
-            'CancellationPolicy', OLD.CancellationPolicy, 'Active', OLD.Active,
-            'UnionStatus', OLD.UnionStatus, 'Region', OLD.Region, 'Votes', OLD.Votes));
+    VALUES ('venues.deleted', 'venues', CAST(OLD.venue_id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('venue_id', OLD.venue_id, 'venue_name', OLD.venue_name, 'contact_name', OLD.contact_name,
+            'business_phone', OLD.business_phone, 'address', OLD.address, 'city', OLD.city,
+            'state_province', OLD.state_province, 'zip_postal', OLD.zip_postal, 'email', OLD.email,
+            'cancellation_policy', OLD.cancellation_policy, 'active', OLD.active,
+            'union_status', OLD.union_status, 'region', OLD.region, 'votes', OLD.votes));
 END;
 
 -- courses audit triggers fire on courses (the storage table) with snake_case

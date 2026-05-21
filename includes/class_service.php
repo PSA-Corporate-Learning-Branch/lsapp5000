@@ -62,10 +62,10 @@ function createServiceRequest(
     }
 
     $clsStmt = $db->prepare("
-        SELECT cl.ClassID, c.course_name, cl.StartDate, v.City
+        SELECT cl.ClassID, c.course_name, cl.StartDate, v.city
         FROM classes cl
         JOIN courses c ON cl.CourseID = c.course_id
-        LEFT JOIN venues v ON cl.VenueID = v.VenueID
+        LEFT JOIN venues v ON cl.VenueID = v.venue_id
         WHERE cl.ClassID = ?
     ");
     $clsStmt->execute([$classId]);
@@ -87,7 +87,7 @@ function createServiceRequest(
         $classId,
         $clsInfo['course_name'],
         $clsInfo['StartDate'] ?? '',
-        $clsInfo['City'] ?? '',
+        $clsInfo['city'] ?? '',
         $userId,
         $requestText,
         $requestType,
