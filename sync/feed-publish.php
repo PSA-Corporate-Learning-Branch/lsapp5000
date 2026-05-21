@@ -57,21 +57,21 @@ $counts = [];
 
 // hub_published is the gate for what gets published. hub_expires_at is the
 // auto-drop date: once it has passed, the course falls off the feed regardless
-// of persistence state. HubIncludeSync, hub_persistent, hub_persist_state, and
+// of persistence state. hub_include_sync, hub_persistent, hub_persist_state, and
 // hub_persist_message are layered on top of this and handled later in the loop.
 // See docs/guides/data-sync.md § "How feed publishing decides what to include".
 $courses = $db->query("
-    SELECT c.*, p.name AS PartnerName, dm.name AS Method, a.name AS Audience, t.name AS Topics
-    FROM courses c
-    LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    SELECT c.*, p.name AS partner_name, dm.name AS method, a.name AS audience, t.name AS topic
+    FROM _courses c
+    LEFT JOIN partners p ON c.learninghub_partner_id = p.id
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     LEFT JOIN audiences a ON a.id = c.audience_id
     LEFT JOIN topics t ON t.id = c.topic_id
-    WHERE c.Status = 'Active'
+    WHERE c.status = 'Active'
       AND c.hub_published = 1
-      AND c.LearningHubPartner IS NOT NULL
+      AND c.learninghub_partner_id IS NOT NULL
       AND (c.hub_expires_at IS NULL OR c.hub_expires_at = '' OR DATE(c.hub_expires_at) > DATE('now'))
-    ORDER BY c.CourseName
+    ORDER BY c.course_name
 ")->fetchAll();
 
 // Load development partner relationships
@@ -86,7 +86,7 @@ $devPartnerStmt = $db->prepare("
 
 $feedItems = [];
 foreach ($courses as $course) {
-    $description = $course['CourseDescription'] ?? '';
+    $description = $course['course_description'] ?? '';
     $description = str_replace('&nbsp;', ' ', $description);
     $description = html_entity_decode($description, ENT_QUOTES, 'UTF-8');
     // Sanitize malformed UTF-8 that would cause json_encode to fail
@@ -96,23 +96,24 @@ foreach ($courses as $course) {
 
     $persistent = (int)($course['hub_persistent'] ?? 0) === 1;
 
+    // JSON output keys are the external feed contract — preserve exactly.
     $item = [
-        'id' => !empty($course['ItemCode']) ? $course['ItemCode'] : $course['CourseID'],
-        'title' => $course['CourseName'] ?? '',
+        'id' => !empty($course['item_code']) ? $course['item_code'] : $course['course_id'],
+        'title' => $course['course_name'] ?? '',
         'summary' => $description,
-        'content_text' => $course['CourseName'] ?? '',
-        'delivery_method' => $course['Method'] ?? '',
-        '_course_id' => $course['CourseID'],
-        '_keywords' => $course['Keywords'] ?? '',
-        '_audience' => $course['Audience'] ?? '',
-        '_topic' => $course['Topics'] ?? '',
-        '_slug' => $course['CourseNameSlug'] ?? '',
-        '_learning_partner' => $course['PartnerName'] ?? '',
-        '_platform' => $course['Platform'] ?? '',
+        'content_text' => $course['course_name'] ?? '',
+        'delivery_method' => $course['method'] ?? '',
+        '_course_id' => $course['course_id'],
+        '_keywords' => $course['keywords'] ?? '',
+        '_audience' => $course['audience'] ?? '',
+        '_topic' => $course['topic'] ?? '',
+        '_slug' => $course['course_name_slug'] ?? '',
+        '_learning_partner' => $course['partner_name'] ?? '',
+        '_platform' => $course['platform'] ?? '',
         '_persistent' => $persistent ? 'yes' : 'no',
-        'author' => $course['PartnerName'] ?? '',
-        'date_published' => formatFeedDate($course['Requested'] ?? ''),
-        'date_modified' => formatFeedDate($course['Modified'] ?? ''),
+        'author' => $course['partner_name'] ?? '',
+        'date_published' => formatFeedDate($course['requested'] ?? ''),
+        'date_modified' => formatFeedDate($course['modified_at'] ?? ''),
         'tags' => '',
         'url' => $registrationUrl,
     ];
@@ -125,7 +126,7 @@ foreach ($courses as $course) {
     }
 
     // Development partners for this course
-    $devPartnerStmt->execute([$course['CourseID']]);
+    $devPartnerStmt->execute([$course['course_id']]);
     $devPartners = $devPartnerStmt->fetchAll();
     if (!empty($devPartners)) {
         $dpList = [];
