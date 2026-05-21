@@ -23,10 +23,10 @@ if (!$venue) {
 
 // Get upcoming classes at this venue
 $upcomingStmt = $db->prepare("
-    SELECT cl.ClassID, cl.CourseID, c.CourseName, cl.StartDate, cl.EndDate,
+    SELECT cl.ClassID, cl.CourseID, c.course_name, cl.StartDate, cl.EndDate,
            cl.StartTime, cl.Status, cl.Enrolled, cl.MaxEnroll, cl.DeliveryMethod
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
+    JOIN _courses c ON cl.CourseID = c.course_id
     WHERE cl.VenueID = ?
     AND cl.StartDate >= date('now')
     ORDER BY cl.StartDate ASC
@@ -36,10 +36,10 @@ $upcomingClasses = $upcomingStmt->fetchAll();
 
 // Get past classes at this venue (last 12 months)
 $pastStmt = $db->prepare("
-    SELECT cl.ClassID, cl.CourseID, c.CourseName, cl.StartDate, cl.EndDate,
+    SELECT cl.ClassID, cl.CourseID, c.course_name, cl.StartDate, cl.EndDate,
            cl.Status, cl.Enrolled, cl.MaxEnroll
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
+    JOIN _courses c ON cl.CourseID = c.course_id
     WHERE cl.VenueID = ?
     AND cl.StartDate < date('now')
     AND cl.StartDate >= date('now', '-12 months')
@@ -167,7 +167,7 @@ include 'includes/header.php';
                                 <tr>
                                     <td>
                                         <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['CourseID']) ?>" class="text-decoration-none">
-                                            <?= htmlspecialchars($cl['CourseName'] ?? '') ?>
+                                            <?= htmlspecialchars($cl['course_name'] ?? '') ?>
                                         </a>
                                     </td>
                                     <td>
@@ -213,7 +213,7 @@ include 'includes/header.php';
                                 <tr>
                                     <td>
                                         <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['CourseID']) ?>" class="text-decoration-none">
-                                            <?= htmlspecialchars($cl['CourseName'] ?? '') ?>
+                                            <?= htmlspecialchars($cl['course_name'] ?? '') ?>
                                         </a>
                                     </td>
                                     <td><?= $cl['StartDate'] ? date('M j, Y', strtotime($cl['StartDate'])) : 'TBD' ?></td>

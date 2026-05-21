@@ -39,16 +39,18 @@ if (!is_array($platforms)) {
     $platforms = [];
 }
 
-// Whitelist sortable columns
+// Whitelist sortable columns. URL keys stay PascalCase to preserve any
+// existing bookmarks (e.g. ?sort=CourseName); values are the snake_case
+// aliases the inner SELECT actually exposes.
 $sortableColumns = [
-    'CourseName' => 'CourseName',
-    'Method' => 'Method',
-    'Topics' => 'Topics',
-    'Audience' => 'Audience',
-    'Status' => 'Status',
-    'PartnerName' => 'PartnerName',
+    'CourseName' => 'course_name',
+    'Method' => 'method',
+    'Topics' => 'topic',
+    'Audience' => 'audience',
+    'Status' => 'status',
+    'PartnerName' => 'partner_name',
     'HUBInclude' => 'hub_published',
-    'Requested' => 'Requested',
+    'Requested' => 'requested',
     'rank' => 'rank',
 ];
 
@@ -73,21 +75,21 @@ while ($row = $stmt->fetch()) {
 }
 
 $deliveryOptions = [];
-$stmt = $db->query("SELECT DISTINCT dm.name FROM delivery_methods dm JOIN courses c ON c.delivery_method_id = dm.id WHERE c.Status = 'Active' ORDER BY dm.display_order, dm.name");
+$stmt = $db->query("SELECT DISTINCT dm.name FROM delivery_methods dm JOIN _courses c ON c.delivery_method_id = dm.id WHERE c.status = 'Active' ORDER BY dm.display_order, dm.name");
 while ($row = $stmt->fetch()) {
     $deliveryOptions[] = $row['name'];
 }
 
 $partnerOptions = [];
-$stmt = $db->query("SELECT p.id, p.name FROM partners p INNER JOIN courses c ON c.LearningHubPartner = p.id GROUP BY p.id ORDER BY p.name");
+$stmt = $db->query("SELECT p.id, p.name FROM partners p INNER JOIN _courses c ON c.learninghub_partner_id = p.id GROUP BY p.id ORDER BY p.name");
 while ($row = $stmt->fetch()) {
     $partnerOptions[] = $row;
 }
 
 $platformOptions = [];
-$stmt = $db->query("SELECT DISTINCT Platform FROM courses WHERE Platform IS NOT NULL AND Platform != '' ORDER BY Platform");
+$stmt = $db->query("SELECT DISTINCT platform FROM _courses WHERE platform IS NOT NULL AND platform != '' ORDER BY platform");
 while ($row = $stmt->fetch()) {
-    $platformOptions[] = $row['Platform'];
+    $platformOptions[] = $row['platform'];
 }
 
 // Build base query parts
@@ -109,32 +111,35 @@ if ($search) {
         $useFts = false;
     }
 
+    // courses_fts shadow table keeps PascalCase columns (CourseID, CourseName)
+    // by design — see #109 — so its references stay as-is, joined onto
+    // _courses.course_id.
     if ($useFts) {
-        $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
-                               c.Platform, c.LearningHubPartner, c.Status,
-                               c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
-                               c.hub_published, p.name as PartnerName, bm25(courses_fts) as rank
+        $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
+                               c.platform, c.learninghub_partner_id, c.status,
+                               c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
+                               c.hub_published, p.name as partner_name, bm25(courses_fts) as rank
                         FROM courses_fts fts
-                        JOIN courses c ON c.CourseID = fts.CourseID
-                        LEFT JOIN partners p ON c.LearningHubPartner = p.id
+                        JOIN _courses c ON c.course_id = fts.CourseID
+                        LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
                         LEFT JOIN audiences a ON a.id = c.audience_id
                         LEFT JOIN topics t ON t.id = c.topic_id
                         WHERE courses_fts MATCH :search
                         UNION
-                        SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
-                               c.Platform, c.LearningHubPartner, c.Status,
-                               c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
-                               c.hub_published, p.name as PartnerName, -100 as rank
-                        FROM courses c
-                        LEFT JOIN partners p ON c.LearningHubPartner = p.id
+                        SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
+                               c.platform, c.learninghub_partner_id, c.status,
+                               c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
+                               c.hub_published, p.name as partner_name, -100 as rank
+                        FROM _courses c
+                        LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
                         LEFT JOIN audiences a ON a.id = c.audience_id
                         LEFT JOIN topics t ON t.id = c.topic_id
-                        WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start OR c.ItemCode LIKE :search_exact)
-                        AND c.CourseID NOT IN (
-                            SELECT c2.CourseID FROM courses_fts fts2
-                            JOIN courses c2 ON c2.CourseID = fts2.CourseID
+                        WHERE (c.course_short LIKE :search_exact OR c.course_name LIKE :search_start OR c.item_code LIKE :search_exact)
+                        AND c.course_id NOT IN (
+                            SELECT c2.course_id FROM courses_fts fts2
+                            JOIN _courses c2 ON c2.course_id = fts2.CourseID
                             WHERE courses_fts MATCH :search
                         )";
         $baseParams = [
@@ -144,17 +149,17 @@ if ($search) {
         ];
     } else {
         // FTS unavailable or query invalid — fall back to LIKE
-        $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
-                               c.Platform, c.LearningHubPartner, c.Status,
-                               c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
-                               c.hub_published, p.name as PartnerName, 0 as rank
-                        FROM courses c
-                        LEFT JOIN partners p ON c.LearningHubPartner = p.id
+        $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
+                               c.platform, c.learninghub_partner_id, c.status,
+                               c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
+                               c.hub_published, p.name as partner_name, 0 as rank
+                        FROM _courses c
+                        LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
                         LEFT JOIN audiences a ON a.id = c.audience_id
                         LEFT JOIN topics t ON t.id = c.topic_id
-                        WHERE (c.CourseShort LIKE :search_exact OR c.CourseName LIKE :search_start
-                               OR c.CourseDescription LIKE :search_exact OR c.ItemCode LIKE :search_exact)";
+                        WHERE (c.course_short LIKE :search_exact OR c.course_name LIKE :search_start
+                               OR c.course_description LIKE :search_exact OR c.item_code LIKE :search_exact)";
         $baseParams = [
             ':search_exact' => '%' . $search . '%',
             ':search_start' => $search . '%'
@@ -162,12 +167,12 @@ if ($search) {
     }
 } else {
     // Regular query when no search term
-    $searchQuery = "SELECT c.CourseID, c.CourseName, dm.name AS Method, t.name AS Topics, a.name AS Audience,
-                           c.Platform, c.LearningHubPartner, c.Status,
-                           c.CourseDescription, c.RegistrationLink, c.PathLive, c.ELMCourseID, c.Requested,
-                           c.hub_published, p.name as PartnerName, 0 as rank
-                    FROM courses c
-                    LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
+                           c.platform, c.learninghub_partner_id, c.status,
+                           c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
+                           c.hub_published, p.name as partner_name, 0 as rank
+                    FROM _courses c
+                    LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
                     LEFT JOIN audiences a ON a.id = c.audience_id
                     LEFT JOIN topics t ON t.id = c.topic_id
@@ -185,14 +190,14 @@ if (!empty($status)) {
         $statusPlaceholders[] = ":status$index";
         $params[":status$index"] = $statusValue;
     }
-    $query .= " AND Status IN (" . implode(',', $statusPlaceholders) . ")";
+    $query .= " AND status IN (" . implode(',', $statusPlaceholders) . ")";
 }
 
 // Add topic filters
 if (!empty($topics)) {
     $topicConditions = [];
     foreach ($topics as $index => $topic) {
-        $topicConditions[] = "Topics = :topic$index";
+        $topicConditions[] = "topic = :topic$index";
         $params[":topic$index"] = $topic;
     }
     $query .= " AND (" . implode(' OR ', $topicConditions) . ")";
@@ -202,7 +207,7 @@ if (!empty($topics)) {
 if (!empty($audiences)) {
     $audienceConditions = [];
     foreach ($audiences as $index => $audience) {
-        $audienceConditions[] = "Audience = :audience$index";
+        $audienceConditions[] = "audience = :audience$index";
         $params[":audience$index"] = $audience;
     }
     $query .= " AND (" . implode(' OR ', $audienceConditions) . ")";
@@ -212,7 +217,7 @@ if (!empty($audiences)) {
 if (!empty($delivery)) {
     $deliveryConditions = [];
     foreach ($delivery as $index => $method) {
-        $deliveryConditions[] = "Method = :delivery$index";
+        $deliveryConditions[] = "method = :delivery$index";
         $params[":delivery$index"] = $method;
     }
     $query .= " AND (" . implode(' OR ', $deliveryConditions) . ")";
@@ -222,7 +227,7 @@ if (!empty($delivery)) {
 if (!empty($partners)) {
     $partnerConditions = [];
     foreach ($partners as $index => $partnerId) {
-        $partnerConditions[] = "LearningHubPartner = :partner$index";
+        $partnerConditions[] = "learninghub_partner_id = :partner$index";
         $params[":partner$index"] = $partnerId;
     }
     $query .= " AND (" . implode(' OR ', $partnerConditions) . ")";
@@ -232,7 +237,7 @@ if (!empty($partners)) {
 if (!empty($platforms)) {
     $platformConditions = [];
     foreach ($platforms as $index => $plat) {
-        $platformConditions[] = "Platform = :platform$index";
+        $platformConditions[] = "platform = :platform$index";
         $params[":platform$index"] = $plat;
     }
     $query .= " AND (" . implode(' OR ', $platformConditions) . ")";
@@ -249,8 +254,8 @@ $sqlSortDir = strtoupper($sortDir);
 $query .= " ORDER BY $sqlSortCol $sqlSortDir";
 
 // Secondary sort for stability
-if ($sqlSortCol !== 'CourseName') {
-    $query .= ", CourseName ASC";
+if ($sqlSortCol !== 'course_name') {
+    $query .= ", course_name ASC";
 }
 
 $stmt = $db->prepare($query); // nosemgrep: php.lang.security.injection.tainted-callable.tainted-callable
@@ -262,13 +267,13 @@ $exportFormat = $_GET['export'] ?? '';
 if ($exportFormat === 'csv' || $exportFormat === 'xlsx') {
     $headers = ['Course ID', 'Course Name', 'Method', 'Topics', 'Audience', 'Partner', 'Status'];
     $rowBuilder = fn($c) => [
-        $c['CourseID'] ?? '',
-        $c['CourseName'] ?? '',
-        $c['Method'] ?? '',
-        $c['Topics'] ?? '',
-        $c['Audience'] ?? '',
-        $c['PartnerName'] ?? '',
-        $c['Status'] ?? '',
+        $c['course_id'] ?? '',
+        $c['course_name'] ?? '',
+        $c['method'] ?? '',
+        $c['topic'] ?? '',
+        $c['audience'] ?? '',
+        $c['partner_name'] ?? '',
+        $c['status'] ?? '',
     ];
     $filename = 'courses-' . date('Y-m-d');
 
@@ -626,43 +631,43 @@ include 'includes/header.php';
                                     <?php foreach ($courses as $course) : ?>
                                     <tr>
                                         <td>
-                                            <a href="course.php?id=<?= htmlspecialchars(urlencode($course['CourseID'])) ?>" class="text-decoration-none">
-                                                <?= htmlspecialchars($course['CourseName']) ?>
+                                            <a href="course.php?id=<?= htmlspecialchars(urlencode($course['course_id'])) ?>" class="text-decoration-none">
+                                                <?= htmlspecialchars($course['course_name']) ?>
                                             </a>
                                         </td>
                                         <td>
-                                            <?php if (!empty($course['Method'])) : ?>
-                                                <a href="courses.php?delivery%5B%5D=<?= urlencode($course['Method']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['Method']) ?>
+                                            <?php if (!empty($course['method'])) : ?>
+                                                <a href="courses.php?delivery%5B%5D=<?= urlencode($course['method']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['method']) ?>
                                                 </a>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if (!empty($course['Topics'])) : ?>
-                                                <a href="courses.php?topics%5B%5D=<?= urlencode($course['Topics']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['Topics']) ?>
+                                            <?php if (!empty($course['topic'])) : ?>
+                                                <a href="courses.php?topics%5B%5D=<?= urlencode($course['topic']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['topic']) ?>
                                                 </a>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if (!empty($course['Audience'])) : ?>
-                                                <a href="courses.php?audiences%5B%5D=<?= urlencode($course['Audience']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['Audience']) ?>
+                                            <?php if (!empty($course['audience'])) : ?>
+                                                <a href="courses.php?audiences%5B%5D=<?= urlencode($course['audience']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['audience']) ?>
                                                 </a>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if (!empty($course['PartnerName']) && !empty($course['LearningHubPartner'])) : ?>
-                                                <a href="courses.php?partners%5B%5D=<?= urlencode($course['LearningHubPartner']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['PartnerName']) ?>
+                                            <?php if (!empty($course['partner_name']) && !empty($course['learninghub_partner_id'])) : ?>
+                                                <a href="courses.php?partners%5B%5D=<?= urlencode($course['learninghub_partner_id']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['partner_name']) ?>
                                                 </a>
-                                            <?php elseif (!empty($course['PartnerName'])) : ?>
-                                                <?= htmlspecialchars($course['PartnerName']) ?>
+                                            <?php elseif (!empty($course['partner_name'])) : ?>
+                                                <?= htmlspecialchars($course['partner_name']) ?>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <?php
-                                            $courseStatus = $course['Status'] ?? '';
+                                            $courseStatus = $course['status'] ?? '';
                                             $statusColor = match ($courseStatus) {
                                                 'Active' => 'success',
                                                 'Inactive' => 'danger',
@@ -676,7 +681,7 @@ include 'includes/header.php';
                                         </td>
                                         <td class="small text-body-secondary text-nowrap">
                                             <?php
-                                            $requested = (string)($course['Requested'] ?? '');
+                                            $requested = (string)($course['requested'] ?? '');
                                             if ($requested !== '') {
                                                 $ts = strtotime($requested);
                                                 echo $ts ? htmlspecialchars(date('M j, Y', $ts)) : htmlspecialchars(substr($requested, 0, 10));

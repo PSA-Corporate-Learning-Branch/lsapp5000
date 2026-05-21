@@ -13,6 +13,9 @@
             "App\\Tests\\": "tests/"
         }
     },
+    "config": {
+        "process-timeout": 0
+    },
     "scripts": {
         "test": "phpunit",
         "test:coverage": "phpunit --coverage-html coverage",
