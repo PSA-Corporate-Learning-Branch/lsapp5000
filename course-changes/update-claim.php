@@ -69,14 +69,14 @@ try {
     $db->commit();
 
     // Send assignment notification
-    $changeStmt = $db->prepare("SELECT cc.*, c.CourseName FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.CourseID WHERE cc.changeid = ?");
+    $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN _courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
     $changeStmt->execute([$changeid]);
     $changeData = $changeStmt->fetch();
     if ($changeData) {
         $assigneeEmail = $userData['Email'] ?? '';
         triggerEmailEvent('course.change.assigned', [
             'changeid' => $changeid,
-            'course_name' => $changeData['CourseName'] ?? $changeData['courseid'],
+            'course_name' => $changeData['course_name'] ?? $changeData['courseid'],
             'category' => $changeData['category'],
             'scope' => $changeData['scope'],
             'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid),

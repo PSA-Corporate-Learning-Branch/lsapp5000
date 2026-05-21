@@ -57,7 +57,7 @@ try {
     $updateStmt->execute([time(), $changeid]);
 
     // Send comment notification
-    $changeStmt = $db->prepare("SELECT cc.*, c.CourseName FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.CourseID WHERE cc.changeid = ?");
+    $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN _courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
     $changeStmt->execute([$changeid]);
     $changeData = $changeStmt->fetch();
     if ($changeData) {
@@ -95,7 +95,7 @@ try {
         if ($stakeholders) {
             triggerEmailEvent('course.change.comment', [
                 'changeid' => $changeid,
-                'course_name' => $changeData['CourseName'] ?? $changeData['courseid'],
+                'course_name' => $changeData['course_name'] ?? $changeData['courseid'],
                 'category' => $changeData['category'],
                 'commenter_name' => $changedBy,
                 'comment_preview' => mb_substr(strip_tags($comment), 0, 200),

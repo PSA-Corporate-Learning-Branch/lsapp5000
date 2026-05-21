@@ -61,7 +61,7 @@ function seedA11yWizardDraft(array $draft, array $course): array
         return $draft;
     }
 
-    $draft['courseid'] = $draft['courseid'] ?? ($course['CourseID'] ?? '');
+    $draft['courseid'] = $draft['courseid'] ?? ($course['course_id'] ?? '');
     $draft['category'] = $draft['category'] ?? 'Content Update';
     $draft['scope'] = $draft['scope'] ?? 'Moderate';
     $draft['urgent'] = $draft['urgent'] ?? 0;
@@ -86,7 +86,7 @@ if (!$courseid) {
     exit;
 }
 
-$cnStmt = $db->prepare("SELECT CourseID, CourseName, Status, isMoodle, delivery_method_id, Alchemer FROM courses WHERE CourseID = ?");
+$cnStmt = $db->prepare("SELECT course_id, course_name, status, is_moodle, delivery_method_id, alchemer FROM _courses WHERE course_id = ?");
 $cnStmt->execute([$courseid]);
 $course = $cnStmt->fetch();
 if (!$course) {
@@ -94,7 +94,7 @@ if (!$course) {
     header('Location: index.php');
     exit;
 }
-$courseName = $course['CourseName'];
+$courseName = $course['course_name'];
 
 /**
  * Returns null if the category applies to this course, or a reason string
@@ -102,10 +102,10 @@ $courseName = $course['CourseName'];
  */
 function categoryDisabledReason(string $category, array $course): ?string
 {
-    $isActive = ($course['Status'] ?? '') === 'Active';
-    $isMoodle = !empty($course['isMoodle']);
+    $isActive = ($course['status'] ?? '') === 'Active';
+    $isMoodle = !empty($course['is_moodle']);
     $isCuratedPathway = (int)($course['delivery_method_id'] ?? 0) === 4;
-    $hasSurvey = trim((string)($course['Alchemer'] ?? '')) !== '';
+    $hasSurvey = trim((string)($course['alchemer'] ?? '')) !== '';
 
     return match ($category) {
         'Open Course'             => $isActive ? 'This course is already Active.' : null,

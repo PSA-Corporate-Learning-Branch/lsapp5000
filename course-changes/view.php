@@ -16,10 +16,10 @@ if (!$id) {
 $stmt = $db->prepare("
     SELECT
         cc.*,
-        c.CourseName,
-        c.CourseID
+        c.course_name,
+        c.course_id
     FROM courses_changes cc
-    LEFT JOIN courses c ON cc.courseid = c.CourseID
+    LEFT JOIN _courses c ON cc.courseid = c.course_id
     WHERE cc.changeid = ?
 ");
 $stmt->execute([$id]);
@@ -216,9 +216,9 @@ include __DIR__ . '/../includes/header.php';
                     <div class="d-flex justify-content-between align-items-start mb-3">
                         <div>
                             <h1 class="h4 mb-1">
-                                <?php if ($request['CourseName']) : ?>
-                                    <a href="../course.php?id=<?= htmlspecialchars($request['CourseID']) ?>" class="text-decoration-none">
-                                        <?= htmlspecialchars($request['CourseName']) ?>
+                                <?php if ($request['course_name']) : ?>
+                                    <a href="../course.php?id=<?= htmlspecialchars($request['course_id']) ?>" class="text-decoration-none">
+                                        <?= htmlspecialchars($request['course_name']) ?>
                                     </a>
                                 <?php else : ?>
                                     Change Request
