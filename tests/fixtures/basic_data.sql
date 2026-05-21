@@ -9,7 +9,7 @@ INSERT INTO venues (VenueID, VenueName, City, Active) VALUES
 (1, 'Test Venue 1', 'Victoria', 1),
 (2, 'Test Venue 2', 'Vancouver', 1);
 
-INSERT INTO courses (CourseID, CourseName, Status, CourseDescription, Keywords, topic_id, audience_id) VALUES
+INSERT INTO _courses (course_id, course_name, status, course_description, keywords, topic_id, audience_id) VALUES
 ('COURSE001', 'Test Course 1', 'Active', 'Test course 1 description about leadership', 'leadership,management', 13, 1),
 ('COURSE002', 'Test Course 2', 'Active', 'Test course 2 description about safety', 'safety,wellbeing', 6, 4),
 ('COURSE003', 'Test Course 3', 'Draft', 'Draft course for testing filters', 'draft,testing', NULL, NULL);

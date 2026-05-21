@@ -35,29 +35,29 @@ class CoursesFeaturedNormalizedTest extends TestCase
     public function testDefaultValueIsZero(): void
     {
         $courseId = 'TEST-FEAT-' . bin2hex(random_bytes(4));
-        $this->db->exec("INSERT INTO courses (CourseID, CourseName) VALUES (" . $this->db->quote($courseId) . ", 'default test')");
+        $this->db->exec("INSERT INTO _courses (course_id, course_name) VALUES (" . $this->db->quote($courseId) . ", 'default test')");
 
-        $val = $this->db->query("SELECT Featured FROM courses WHERE CourseID = " . $this->db->quote($courseId))->fetchColumn();
+        $val = $this->db->query("SELECT featured FROM _courses WHERE course_id = " . $this->db->quote($courseId))->fetchColumn();
         $this->assertSame(0, (int)$val);
 
-        $this->db->exec("DELETE FROM courses WHERE CourseID = " . $this->db->quote($courseId));
+        $this->db->exec("DELETE FROM _courses WHERE course_id = " . $this->db->quote($courseId));
     }
 
     public function testCanSetToOne(): void
     {
         $courseId = 'TEST-FEAT-' . bin2hex(random_bytes(4));
-        $this->db->prepare("INSERT INTO courses (CourseID, CourseName, Featured) VALUES (?, ?, ?)")
+        $this->db->prepare("INSERT INTO _courses (course_id, course_name, featured) VALUES (?, ?, ?)")
             ->execute([$courseId, 'set-to-1 test', 1]);
 
-        $val = $this->db->query("SELECT Featured FROM courses WHERE CourseID = " . $this->db->quote($courseId))->fetchColumn();
+        $val = $this->db->query("SELECT featured FROM _courses WHERE course_id = " . $this->db->quote($courseId))->fetchColumn();
         $this->assertSame(1, (int)$val);
 
-        $this->db->exec("DELETE FROM courses WHERE CourseID = " . $this->db->quote($courseId));
+        $this->db->exec("DELETE FROM _courses WHERE course_id = " . $this->db->quote($courseId));
     }
 
     public function testInvalidValueIsRejected(): void
     {
-        $stmt = $this->db->prepare("INSERT INTO courses (CourseID, CourseName, Featured) VALUES (?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO _courses (course_id, course_name, featured) VALUES (?, ?, ?)");
 
         $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/CHECK constraint failed/i');

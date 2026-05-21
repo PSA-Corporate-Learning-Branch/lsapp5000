@@ -68,17 +68,17 @@ class ApiCoursesRequestTest extends TestCase
         );
         $body = json_decode($response['body'], true);
         $course = $this->db->query("
-            SELECT CourseName, Status, CourseDescription, Platform, hub_published
-            FROM courses
-            WHERE CourseID = 'COURSE900'
+            SELECT course_name, status, course_description, platform, hub_published
+            FROM _courses
+            WHERE course_id = 'COURSE900'
         ")->fetch();
 
         $this->assertSame(200, $response['status']);
         $this->assertSame('COURSE900', $body['data']['CourseID'] ?? null);
-        $this->assertSame('Advanced Testing', $course['CourseName'] ?? null);
-        $this->assertSame('Active', $course['Status'] ?? null);
-        $this->assertSame('Integration-heavy test course', $course['CourseDescription'] ?? null);
-        $this->assertSame('Moodle', $course['Platform'] ?? null);
+        $this->assertSame('Advanced Testing', $course['course_name'] ?? null);
+        $this->assertSame('Active', $course['status'] ?? null);
+        $this->assertSame('Integration-heavy test course', $course['course_description'] ?? null);
+        $this->assertSame('Moodle', $course['platform'] ?? null);
         $this->assertSame(1, (int)$course['hub_published']);
     }
 
@@ -105,15 +105,15 @@ class ApiCoursesRequestTest extends TestCase
         );
         $body = json_decode($response['body'], true);
         $course = $this->db->query("
-            SELECT CourseName, CourseDescription, Platform, hub_published
-            FROM courses WHERE CourseID = 'COURSE001'
+            SELECT course_name, course_description, platform, hub_published
+            FROM _courses WHERE course_id = 'COURSE001'
         ")->fetch();
 
         $this->assertSame(200, $response['status']);
         $this->assertSame('Updated Course 1', $body['data']['CourseName'] ?? null);
-        $this->assertSame('Updated Course 1', $course['CourseName'] ?? null);
-        $this->assertSame('Updated description', $course['CourseDescription'] ?? null);
-        $this->assertSame('Teams', $course['Platform'] ?? null);
+        $this->assertSame('Updated Course 1', $course['course_name'] ?? null);
+        $this->assertSame('Updated description', $course['course_description'] ?? null);
+        $this->assertSame('Teams', $course['platform'] ?? null);
         $this->assertSame(0, (int)$course['hub_published']);
     }
 
@@ -142,7 +142,7 @@ class ApiCoursesRequestTest extends TestCase
         );
 
         $this->assertSame(200, $response['status']);
-        $val = $this->db->query("SELECT hub_published FROM courses WHERE CourseID = 'BACKCOMPAT1'")->fetchColumn();
+        $val = $this->db->query("SELECT hub_published FROM _courses WHERE course_id = 'BACKCOMPAT1'")->fetchColumn();
         $this->assertSame(1, (int)$val);
     }
 
@@ -162,7 +162,7 @@ class ApiCoursesRequestTest extends TestCase
             'DELETE'
         );
         $body = json_decode($response['body'], true);
-        $status = $this->db->query("SELECT Status FROM courses WHERE CourseID = 'COURSE002'")->fetchColumn();
+        $status = $this->db->query("SELECT status FROM _courses WHERE course_id = 'COURSE002'")->fetchColumn();
 
         $this->assertSame(200, $response['status']);
         $this->assertSame('Course set to Inactive', $body['data']['message'] ?? null);

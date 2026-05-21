@@ -88,14 +88,14 @@ class CsvImportTest extends TestCase
     public function testImportCoursesCsv(): void
     {
         $csvPath = $this->testDataDir . 'courses.csv';
-        $this->importCsv($csvPath, 'courses', ['CourseID', 'CourseName', 'Status']);
+        $this->importCsv($csvPath, '_courses', ['course_id', 'course_name', 'status']);
 
-        $stmt = $this->db->query("SELECT * FROM courses WHERE CourseID LIKE 'CSV_%' ORDER BY CourseID");
+        $stmt = $this->db->query("SELECT * FROM _courses WHERE course_id LIKE 'CSV_%' ORDER BY course_id");
         $courses = $stmt->fetchAll();
 
         $this->assertCount(2, $courses);
-        $this->assertEquals('CSV Test Course 1', $courses[0]['CourseName']);
-        $this->assertEquals('Draft', $courses[1]['Status']);
+        $this->assertEquals('CSV Test Course 1', $courses[0]['course_name']);
+        $this->assertEquals('Draft', $courses[1]['status']);
     }
 
     public function testHandleEmptyCsv(): void

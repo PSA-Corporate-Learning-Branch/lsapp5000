@@ -6,13 +6,13 @@
 function getLegacyCourseLinkFieldMap(): array
 {
     return [
-        'RegistrationLink' => 'Registration Link',
-        'EvaluationsLink' => 'Evaluations Link',
-        'ELM' => 'ELM Direct Link',
-        'PathLAN' => 'LAN Path',
-        'PathStaging' => 'Staging Path',
-        'PathLive' => 'Production Path',
-        'PathNIK' => 'Kepler (NIK) Path',
+        'registration_link' => 'Registration Link',
+        'evaluations_link' => 'Evaluations Link',
+        'elm' => 'ELM Direct Link',
+        'path_lan' => 'LAN Path',
+        'path_staging' => 'Staging Path',
+        'path_live' => 'Production Path',
+        'path_nik' => 'Kepler (NIK) Path',
         'repository_url' => 'Repository',
     ];
 }
@@ -50,8 +50,8 @@ function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): arr
     foreach ($fieldMap as $column => $title) {
         $sortOrder += 10;
         $rows = $db->query("
-            SELECT CourseID, $column AS link_value
-            FROM courses
+            SELECT course_id, $column AS link_value
+            FROM _courses
             WHERE $column IS NOT NULL AND TRIM($column) <> ''
         ")->fetchAll(PDO::FETCH_ASSOC);
 
@@ -67,14 +67,14 @@ function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): arr
                 continue;
             }
 
-            $checkStmt->execute([$row['CourseID'], $value]);
+            $checkStmt->execute([$row['course_id'], $value]);
             if ((int)$checkStmt->fetchColumn() > 0) {
                 $stats['skipped_exists']++;
                 continue;
             }
 
             $insertStmt->execute([
-                ':course' => $row['CourseID'],
+                ':course' => $row['course_id'],
                 ':url' => $value,
                 ':title' => $title,
                 ':description' => "Migrated from $column field",

@@ -35,29 +35,29 @@ class CoursesIsMoodleNormalizedTest extends TestCase
     public function testDefaultValueIsZero(): void
     {
         $courseId = 'TEST-MOODLE-' . bin2hex(random_bytes(4));
-        $this->db->exec("INSERT INTO courses (CourseID, CourseName) VALUES (" . $this->db->quote($courseId) . ", 'default test')");
+        $this->db->exec("INSERT INTO _courses (course_id, course_name) VALUES (" . $this->db->quote($courseId) . ", 'default test')");
 
-        $val = $this->db->query("SELECT isMoodle FROM courses WHERE CourseID = " . $this->db->quote($courseId))->fetchColumn();
+        $val = $this->db->query("SELECT is_moodle FROM _courses WHERE course_id = " . $this->db->quote($courseId))->fetchColumn();
         $this->assertSame(0, (int)$val);
 
-        $this->db->exec("DELETE FROM courses WHERE CourseID = " . $this->db->quote($courseId));
+        $this->db->exec("DELETE FROM _courses WHERE course_id = " . $this->db->quote($courseId));
     }
 
     public function testCanSetToOne(): void
     {
         $courseId = 'TEST-MOODLE-' . bin2hex(random_bytes(4));
-        $this->db->prepare("INSERT INTO courses (CourseID, CourseName, isMoodle) VALUES (?, ?, ?)")
+        $this->db->prepare("INSERT INTO _courses (course_id, course_name, is_moodle) VALUES (?, ?, ?)")
             ->execute([$courseId, 'set-to-1 test', 1]);
 
-        $val = $this->db->query("SELECT isMoodle FROM courses WHERE CourseID = " . $this->db->quote($courseId))->fetchColumn();
+        $val = $this->db->query("SELECT is_moodle FROM _courses WHERE course_id = " . $this->db->quote($courseId))->fetchColumn();
         $this->assertSame(1, (int)$val);
 
-        $this->db->exec("DELETE FROM courses WHERE CourseID = " . $this->db->quote($courseId));
+        $this->db->exec("DELETE FROM _courses WHERE course_id = " . $this->db->quote($courseId));
     }
 
     public function testInvalidStringValueIsRejected(): void
     {
-        $stmt = $this->db->prepare("INSERT INTO courses (CourseID, CourseName, isMoodle) VALUES (?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO _courses (course_id, course_name, is_moodle) VALUES (?, ?, ?)");
 
         $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/CHECK constraint failed/i');

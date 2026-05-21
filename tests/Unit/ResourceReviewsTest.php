@@ -166,16 +166,16 @@ class ResourceReviewsTest extends TestCase
         ");
 
         $stmt = $this->db->prepare("
-            SELECT r.resource_name, c.CourseName
+            SELECT r.resource_name, c.course_name
             FROM resource_reviews r
-            JOIN courses c ON r.course_id = c.CourseID
+            JOIN _courses c ON r.course_id = c.course_id
             WHERE r.review_id = ?
         ");
         $stmt->execute(['review-fk']);
         $row = $stmt->fetch();
 
         $this->assertEquals('Linked Review', $row['resource_name']);
-        $this->assertEquals('Test Course 1', $row['CourseName']);
+        $this->assertEquals('Test Course 1', $row['course_name']);
     }
 
     public function testNullCourseIdAllowed(): void

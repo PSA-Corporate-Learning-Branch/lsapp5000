@@ -36,13 +36,13 @@ class PersonServiceTest extends TestCase
 
     public function testRenameDoesNotTouchPersonFks(): void
     {
-        $this->db->exec("UPDATE courses SET requested_by_person_id = 1, modified_by_person_id = 1 WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE _courses SET requested_by_person_id = 1, modified_by_person_id = 1 WHERE course_id = 'COURSE001'");
         $this->db->exec("UPDATE classes SET requested_by_person_id = 1, modified_by_person_id = 1, assigned_person_id = 1 WHERE ClassID = 'CLASS001'");
 
         $result = renamePersonIdir($this->db, 1, 'TEST001A', 'TEST002');
         $this->assertSame('success', $result['type']);
 
-        $course = $this->db->query("SELECT requested_by_person_id, modified_by_person_id FROM courses WHERE CourseID = 'COURSE001'")->fetch();
+        $course = $this->db->query("SELECT requested_by_person_id, modified_by_person_id FROM _courses WHERE course_id = 'COURSE001'")->fetch();
         $this->assertSame(1, (int)$course['requested_by_person_id'], 'FK by people.id is rename-immune by design');
         $this->assertSame(1, (int)$course['modified_by_person_id'], 'FK by people.id is rename-immune by design');
 

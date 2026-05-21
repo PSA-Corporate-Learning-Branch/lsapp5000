@@ -144,9 +144,9 @@ class GitHubClientTest extends TestCase
     public function testRepositoryUrlStoredAndRetrieved(): void
     {
         $this->loadFixture('basic_data.sql');
-        $this->db->exec("UPDATE courses SET repository_url = 'https://github.com/org/repo' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE _courses SET repository_url = 'https://github.com/org/repo' WHERE course_id = 'COURSE001'");
 
-        $stmt = $this->db->prepare("SELECT repository_url FROM courses WHERE CourseID = ?");
+        $stmt = $this->db->prepare("SELECT repository_url FROM _courses WHERE course_id = ?");
         $stmt->execute(['COURSE001']);
         $this->assertEquals('https://github.com/org/repo', $stmt->fetchColumn());
     }
@@ -166,7 +166,7 @@ class GitHubClientTest extends TestCase
     public function testRepositoryUrlAuditTrigger(): void
     {
         $this->loadFixture('basic_data.sql');
-        $this->db->exec("UPDATE courses SET repository_url = 'https://github.com/org/repo' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE _courses SET repository_url = 'https://github.com/org/repo' WHERE course_id = 'COURSE001'");
 
         $stmt = $this->db->prepare("SELECT changes_json FROM audit_log WHERE entity_type = 'courses' AND entity_id = 'COURSE001' AND action = 'update' ORDER BY id DESC LIMIT 1");
         $stmt->execute();

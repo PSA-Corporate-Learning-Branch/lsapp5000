@@ -53,9 +53,9 @@ class TaxonomyTest extends TestCase
     public function testTopicUsageCount(): void
     {
         $row = $this->db->query("
-            SELECT t.name, COUNT(c.CourseID) as course_count
+            SELECT t.name, COUNT(c.course_id) as course_count
             FROM topics t
-            LEFT JOIN courses c ON c.topic_id = t.id
+            LEFT JOIN _courses c ON c.topic_id = t.id
             GROUP BY t.id
             HAVING course_count > 0
         ")->fetch();
@@ -123,10 +123,10 @@ class TaxonomyTest extends TestCase
     public function testCourseForeignKeyToTopic(): void
     {
         $row = $this->db->query("
-            SELECT c.CourseName, t.name as topic_name
-            FROM courses c
+            SELECT c.course_name, t.name as topic_name
+            FROM _courses c
             JOIN topics t ON c.topic_id = t.id
-            WHERE c.CourseID = 'COURSE001'
+            WHERE c.course_id = 'COURSE001'
         ")->fetch();
 
         $this->assertNotFalse($row);
@@ -136,10 +136,10 @@ class TaxonomyTest extends TestCase
     public function testCourseForeignKeyToAudience(): void
     {
         $row = $this->db->query("
-            SELECT c.CourseName, a.name as audience_name
-            FROM courses c
+            SELECT c.course_name, a.name as audience_name
+            FROM _courses c
             JOIN audiences a ON c.audience_id = a.id
-            WHERE c.CourseID = 'COURSE001'
+            WHERE c.course_id = 'COURSE001'
         ")->fetch();
 
         $this->assertNotFalse($row);
@@ -264,9 +264,9 @@ class TaxonomyTest extends TestCase
     {
         $this->db->prepare("INSERT INTO platforms (id, name) VALUES (?, ?)")
             ->execute(['used-plat', 'Used Platform']);
-        $this->db->exec("INSERT INTO courses (CourseID, CourseName, Platform) VALUES ('PLAT-TEST', 'Platform Test Course', 'used-plat')");
+        $this->db->exec("INSERT INTO _courses (course_id, course_name, platform) VALUES ('PLAT-TEST', 'Platform Test Course', 'used-plat')");
 
-        $count = (int) $this->db->query("SELECT COUNT(*) FROM courses WHERE Platform = 'used-plat'")->fetchColumn();
+        $count = (int) $this->db->query("SELECT COUNT(*) FROM _courses WHERE platform = 'used-plat'")->fetchColumn();
         $this->assertGreaterThan(0, $count);
     }
 

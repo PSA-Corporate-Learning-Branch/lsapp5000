@@ -197,10 +197,10 @@ class CourseNotesAndLinksTest extends TestCase
     public function testLegacyCourseLinkMigrationBackfillsCourseLinks(): void
     {
         $this->db->exec("
-            UPDATE courses
-            SET RegistrationLink = 'https://example.com/register',
+            UPDATE _courses
+            SET registration_link = 'https://example.com/register',
                 repository_url = 'https://github.com/example/repo'
-            WHERE CourseID = 'COURSE001'
+            WHERE course_id = 'COURSE001'
         ");
 
         $stats = migrateLegacyCourseLinks($this->db, 'test-import');
