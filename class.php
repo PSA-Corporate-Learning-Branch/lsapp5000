@@ -90,14 +90,14 @@ if ($flash) {
 $classStmt = $db->prepare("
     SELECT
         cl.*,
-        c.CourseName,
-        c.CourseShort,
-        c.CourseDescription,
-        c.Prerequisites,
-        c.ClassDays,
-        c.StartTime as CourseStartTime,
-        c.EndTime as CourseEndTime,
-        c.CHEFSFormID,
+        c.course_name,
+        c.course_short,
+        c.course_description,
+        c.prerequisites,
+        c.class_days,
+        c.start_time as CourseStartTime,
+        c.end_time as CourseEndTime,
+        c.chefs_form_id,
         v.VenueName,
         v.ContactName,
         v.BusinessPhone,
@@ -110,7 +110,7 @@ $classStmt = $db->prepare("
            FROM classes_people cp JOIN people p ON p.id = cp.person_id
            WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
+    JOIN _courses c ON cl.CourseID = c.course_id
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
     WHERE cl.ClassID = :id
 ");
@@ -236,8 +236,8 @@ if ($classStatus !== '' && $classStatus !== 'Active') {
 
 // Build survey form URL if the course has a CHEFS form
 $surveyFormUrl = null;
-if (!empty($class['CHEFSFormID'])) {
-    $surveyFormUrl = 'https://submit.digital.gov.bc.ca/app/form/submit?f=' . urlencode($class['CHEFSFormID'])
+if (!empty($class['chefs_form_id'])) {
+    $surveyFormUrl = 'https://submit.digital.gov.bc.ca/app/form/submit?f=' . urlencode($class['chefs_form_id'])
         . '&classCode=' . urlencode($class['ItemCode'] ?? $classId);
 }
 
@@ -252,12 +252,12 @@ if ($class['MaxEnroll'] && $class['Enrolled']) {
 // Check for survey responses for this class
 $classSurveyCount = 0;
 $classSurveyId = null;
-if (!empty($class['CHEFSFormID'])) {
+if (!empty($class['chefs_form_id'])) {
     try {
         require_once __DIR__ . '/includes/surveys_db.php';
         $svDb = getSurveysDb();
         $svStmt = $svDb->prepare("SELECT s.id, COUNT(r.id) as cnt FROM surveys s LEFT JOIN responses r ON r.survey_id = s.id AND r.class_code = ? WHERE s.form_id = ? GROUP BY s.id");
-        $svStmt->execute([$class['ItemCode'] ?? $classId, $class['CHEFSFormID']]);
+        $svStmt->execute([$class['ItemCode'] ?? $classId, $class['chefs_form_id']]);
         $svRow = $svStmt->fetch();
         if ($svRow) {
             $classSurveyId = $svRow['id'];
@@ -270,7 +270,7 @@ if (!empty($class['CHEFSFormID'])) {
 
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
-$page_title = htmlspecialchars($class['CourseName']) . ' — Class Details';
+$page_title = htmlspecialchars($class['course_name']) . ' — Class Details';
 include 'includes/header.php';
 ?>
     <div class="container-fluid">
@@ -335,7 +335,7 @@ include 'includes/header.php';
                             </tr>
                             <tr>
                                 <td class="text-body-secondary ps-2">Duration</td>
-                                <td class="text-end pe-2"><?= htmlspecialchars($class['CourseDays'] ?? $class['ClassDays'] ?? 'N/A') ?> day(s)</td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['CourseDays'] ?? $class['class_days'] ?? 'N/A') ?> day(s)</td>
                             </tr>
                             <tr>
                                 <td class="text-body-secondary ps-2">Time</td>
@@ -528,12 +528,12 @@ include 'includes/header.php';
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb mb-0 small">
                         <li class="breadcrumb-item"><a href="classes.php" class="text-decoration-none">Classes</a></li>
-                        <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none"><?= htmlspecialchars($class['CourseShort'] ?: $class['CourseName']) ?></a></li>
+                        <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none"><?= htmlspecialchars($class['course_short'] ?: $class['course_name']) ?></a></li>
                         <li class="breadcrumb-item active" aria-current="page">Class offering detail</li>
                     </ol>
                 </nav>
                 <div class="d-flex justify-content-between align-items-start mb-3">
-                    <h1 class="h4 mb-0"><?= htmlspecialchars($class['CourseName']) ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                    <h1 class="h4 mb-0"><?= htmlspecialchars($class['course_name']) ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
                     <?php if (isAdmin()) : ?>
                         <a href="<?= APP_BASE_PATH ?>/class_edit.php?id=<?= urlencode($classId) ?>" class="btn btn-sm btn-outline-primary">
 Edit Class

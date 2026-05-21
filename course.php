@@ -149,14 +149,14 @@ $courseStmt = $db->prepare("
     SELECT c.*, p.name AS partner_name, p.slug AS partner_slug,
            plat.name AS platform_name,
            dm.slug AS delivery_method_slug, dm.name AS delivery_method_name,
-           a.name AS Audience, t.name AS Topics
-    FROM courses c
-    LEFT JOIN partners p ON c.LearningHubPartner = p.id
-    LEFT JOIN platforms plat ON c.Platform = plat.id
+           a.name AS audience, t.name AS topic
+    FROM _courses c
+    LEFT JOIN partners p ON c.learninghub_partner_id = p.id
+    LEFT JOIN platforms plat ON c.platform = plat.id
     LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
     LEFT JOIN audiences a ON c.audience_id = a.id
     LEFT JOIN topics t ON c.topic_id = t.id
-    WHERE c.CourseID = :id
+    WHERE c.course_id = :id
 ");
 $courseStmt->execute([':id' => $courseId]);
 $course = $courseStmt->fetch();
@@ -334,26 +334,26 @@ $parsedown->setSafeMode(true);
 
 // Build launch URL
 $launchUrl = null;
-if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
-    $launchUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['ELMCourseID'];
-} elseif ($course['RegistrationLink']) {
-    $launchUrl = $course['RegistrationLink'];
+if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) {
+    $launchUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['elm_course_id'];
+} elseif ($course['registration_link']) {
+    $launchUrl = $course['registration_link'];
 } else {
     $eLearningLinkStmt = $db->prepare("SELECT url FROM courses_links WHERE CourseID = :id AND title = 'eLearning / Webinar Link' ORDER BY sort_order, id LIMIT 1");
     $eLearningLinkStmt->execute([':id' => $courseId]);
     $eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
     if ($eLearningLinkUrl) {
         $launchUrl = $eLearningLinkUrl;
-    } elseif ($course['PathLive']) {
-        $launchUrl = $course['PathLive'];
+    } elseif ($course['path_live']) {
+        $launchUrl = $course['path_live'];
     }
 }
 
 // Look up survey if course has a CHEFS form ID
 $surveyLink = null;
-if (!empty($course['CHEFSFormID'])) {
+if (!empty($course['chefs_form_id'])) {
     $svStmt = getSurveysDb()->prepare("SELECT id, name FROM surveys WHERE form_id = ?");
-    $svStmt->execute([$course['CHEFSFormID']]);
+    $svStmt->execute([$course['chefs_form_id']]);
     $surveyRow = $svStmt->fetch();
     if ($surveyRow) {
         $surveyLink = ['id' => $surveyRow['id'], 'name' => $surveyRow['name']];
@@ -372,7 +372,7 @@ $reviewsStmt->execute([$courseId]);
 $courseReviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Determine the display platform name
-$platformDisplay = $course['platform_name'] ?? $course['Platform'] ?? null;
+$platformDisplay = $course['platform_name'] ?? $course['platform'] ?? null;
 
 // Fetch GitHub repo stats if repository_url is set
 $repoStats = null;
@@ -383,7 +383,7 @@ if (!empty($course['repository_url'])) {
     }
 }
 
-$page_title = $course['CourseName'];
+$page_title = $course['course_name'];
 
 // Scheduling tab is relevant for live-session delivery methods regardless of
 // which learning partner owns the course.
@@ -490,8 +490,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </a>
                 <?php endif; ?>
                 <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">Request Change</a>
-                <?php if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) : ?>
-                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+                <?php if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) : ?>
+                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['elm_course_id']) ?>" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Edit in ELM
                     </a>
                 <?php endif; ?>
@@ -516,23 +516,23 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             </div>
 
             <!-- Scheduling -->
-            <?php if ($course['ClassDays'] || $course['StartTime'] || $course['EndTime'] || $course['MinEnroll'] || $course['MaxEnroll']) : ?>
+            <?php if ($course['class_days'] || $course['start_time'] || $course['end_time'] || $course['min_enroll'] || $course['max_enroll']) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Scheduling</h2>
             <div class="p-2 bg-body-secondary rounded small" data-pf-anchor="course-scheduling">
-                <?php if ($course['ClassDays']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Duration</span><span><?= htmlspecialchars($course['ClassDays']) ?> day(s)</span></div>
+                <?php if ($course['class_days']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Duration</span><span><?= htmlspecialchars($course['class_days']) ?> day(s)</span></div>
                 <?php endif; ?>
-                <?php if ($course['StartTime'] || $course['EndTime']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Times</span><span><?= htmlspecialchars($course['StartTime'] ?? '') ?> &ndash; <?= htmlspecialchars($course['EndTime'] ?? '') ?></span></div>
+                <?php if ($course['start_time'] || $course['end_time']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Times</span><span><?= htmlspecialchars($course['start_time'] ?? '') ?> &ndash; <?= htmlspecialchars($course['end_time'] ?? '') ?></span></div>
                 <?php endif; ?>
-                <?php if ($course['ClassTimes'] && $course['ClassTimes'] !== ($course['StartTime'] . ' - ' . $course['EndTime'])) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Class Times</span><span><?= htmlspecialchars($course['ClassTimes']) ?></span></div>
+                <?php if ($course['class_times'] && $course['class_times'] !== ($course['start_time'] . ' - ' . $course['end_time'])) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Class Times</span><span><?= htmlspecialchars($course['class_times']) ?></span></div>
                 <?php endif; ?>
-                <?php if ($course['MinEnroll'] || $course['MaxEnroll']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Enrollment</span><span><?= (int)($course['MinEnroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['MaxEnroll'] ?? 0) ?: '?' ?></span></div>
+                <?php if ($course['min_enroll'] || $course['max_enroll']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Enrollment</span><span><?= (int)($course['min_enroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['max_enroll'] ?? 0) ?: '?' ?></span></div>
                 <?php endif; ?>
-                <?php if ($course['MinMax'] && $course['MinMax'] !== ($course['MinEnroll'] . '/' . $course['MaxEnroll'])) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Min/Max</span><span><?= htmlspecialchars($course['MinMax']) ?></span></div>
+                <?php if ($course['min_max'] && $course['min_max'] !== ($course['min_enroll'] . '/' . $course['max_enroll'])) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Min/Max</span><span><?= htmlspecialchars($course['min_max']) ?></span></div>
                 <?php endif; ?>
             </div>
             <?php endif; ?>
@@ -544,7 +544,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <i class="bi bi-building fs-3 text-body-secondary" aria-hidden="true"></i>
                     <div>
                         <div class="text-body-secondary small">Corporate Partner</div>
-                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$course['LearningHubPartner'] ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($course['partner_name']) ?></a>
+                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$course['learninghub_partner_id'] ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($course['partner_name']) ?></a>
                     </div>
                 </div>
                 <?php endif; ?>
@@ -578,7 +578,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     WHERE pc.partner_id = ?
                     ORDER BY pc.name
                 ");
-                $partnerContactStmt->execute([(int)$course['LearningHubPartner']]);
+                $partnerContactStmt->execute([(int)$course['learninghub_partner_id']]);
                 $partnerContacts = $partnerContactStmt->fetchAll();
                 ?>
             <div data-pf-anchor="course-partner-contacts">
@@ -903,7 +903,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php
             $hubInclude = (int)($course['hub_published'] ?? 0) === 1;
             $hubPersist = (int)($course['hub_persistent'] ?? 0) === 1;
-            $hubSync = strtolower($course['HubIncludeSync'] ?? '') === 'yes';
+            $hubSync = strtolower($course['hub_include_sync'] ?? '') === 'yes';
             ?>
             <?php if (isAdmin()) : ?>
             <div class="mt-4 p-2 bg-body-secondary rounded" data-pf-anchor="course-learninghub">
@@ -936,9 +936,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php if (!empty($course['hub_expires_at'])) : ?>
                     <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['hub_expires_at']) ?></div>
                 <?php endif; ?>
-                <?php if ($hubInclude && $course['CourseNameSlug']) : ?>
+                <?php if ($hubInclude && $course['course_name_slug']) : ?>
                     <div class="small mt-1">
-                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['CourseNameSlug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
+                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['course_name_slug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
                             <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View on LearningHUB
                         </a>
                     </div>
@@ -947,7 +947,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <!-- Open Access -->
                 <?php
-                $openAccess = in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true'], true);
+                $openAccess = in_array(strtolower($course['open_access_optin'] ?? ''), ['yes', 'on', '1', 'true'], true);
                 ?>
             <div class="mt-2 p-2 bg-body-secondary rounded" data-pf-anchor="course-open-access">
                 <div class="d-flex justify-content-between align-items-center">
@@ -1040,16 +1040,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             } ?>
 
             <!-- History -->
-            <?php if ($courseRequestedByPerson || $courseModifiedByPerson || $course['Requested'] || $course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
+            <?php if ($courseRequestedByPerson || $courseModifiedByPerson || $course['requested'] || $course['effective_date'] || $course['responsibility'] || $course['service_line']) : ?>
             <div data-pf-anchor="course-history">
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
                 <?php
-                $showRequestedCard = $courseRequestedByPerson || !empty($course['Requested']);
-                $showModifiedCard = $courseModifiedByPerson || !empty($course['Modified']);
+                $showRequestedCard = $courseRequestedByPerson || !empty($course['requested']);
+                $showModifiedCard = $courseModifiedByPerson || !empty($course['modified_at']);
                 ?>
                 <?php if ($showRequestedCard) : ?>
             <div class="p-2 bg-body-tertiary rounded mb-2">
-                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Requested<?= !empty($course['Requested']) ? ' ' . date('M j, Y', strtotime($course['Requested'])) : '' ?></div>
+                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Requested<?= !empty($course['requested']) ? ' ' . date('M j, Y', strtotime($course['requested'])) : '' ?></div>
                     <?php if ($courseRequestedByPerson && strcasecmp($courseRequestedByPerson['IDIR'], 'Imported') === 0) : ?>
                     <div class="small text-body-secondary">Imported from legacy system</div>
                     <?php elseif ($courseRequestedByPerson) : ?>
@@ -1074,7 +1074,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
                 <?php if ($showModifiedCard) : ?>
             <div class="p-2 bg-body-tertiary rounded mb-2">
-                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Modified<?= !empty($course['Modified']) ? ' ' . date('M j, Y', strtotime($course['Modified'])) : '' ?></div>
+                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Modified<?= !empty($course['modified_at']) ? ' ' . date('M j, Y', strtotime($course['modified_at'])) : '' ?></div>
                     <?php if ($courseModifiedByPerson) : ?>
                 <div class="d-flex align-items-center gap-2">
                     <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
@@ -1094,16 +1094,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endif; ?>
             </div>
                 <?php endif; ?>
-                <?php if ($course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
+                <?php if ($course['effective_date'] || $course['responsibility'] || $course['service_line']) : ?>
             <div class="p-2 bg-body-secondary rounded small">
-                    <?php if ($course['EffectiveDate']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Effective</span><span><?= htmlspecialchars($course['EffectiveDate']) ?></span></div>
+                    <?php if ($course['effective_date']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Effective</span><span><?= htmlspecialchars($course['effective_date']) ?></span></div>
                     <?php endif; ?>
-                    <?php if ($course['Responsibility']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Responsibility</span><span><?= htmlspecialchars($course['Responsibility']) ?></span></div>
+                    <?php if ($course['responsibility']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Responsibility</span><span><?= htmlspecialchars($course['responsibility']) ?></span></div>
                     <?php endif; ?>
-                    <?php if ($course['ServiceLine']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Service Line</span><span><?= htmlspecialchars($course['ServiceLine']) ?></span></div>
+                    <?php if ($course['service_line']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Service Line</span><span><?= htmlspecialchars($course['service_line']) ?></span></div>
                     <?php endif; ?>
             </div>
                 <?php endif; ?>
@@ -1124,30 +1124,30 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <nav aria-label="breadcrumb">
                     <ol class="breadcrumb mb-0">
                         <li class="breadcrumb-item"><a href="<?= $base ?>/courses.php" class="text-decoration-none">Courses</a></li>
-                        <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></li>
+                        <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($course['course_short'] ?? $course['course_name']) ?></li>
                     </ol>
                 </nav>
             </div>
             <div class="mb-2">
                 <?php
-                $statusBg = match ($course['Status'] ?? '') {
+                $statusBg = match ($course['status'] ?? '') {
                     'Active' => 'success',
                     'Inactive', 'Cancelled' => 'secondary',
                     'Requested' => 'warning',
                     default => 'info',
                 };
                 ?>
-                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['Status'] ?? 'Unknown') ?></span>
+                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['status'] ?? 'Unknown') ?></span>
             </div>
-            <h1 class="h4 mb-2"><?= htmlspecialchars($course['CourseName']) ?></h1>
-            <?php if ($course['CourseShort'] && $course['CourseShort'] !== $course['CourseName']) : ?>
-                <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['CourseShort']) ?></p>
+            <h1 class="h4 mb-2"><?= htmlspecialchars($course['course_name']) ?></h1>
+            <?php if ($course['course_short'] && $course['course_short'] !== $course['course_name']) : ?>
+                <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['course_short']) ?></p>
             <?php endif; ?>
-            <?php if (!empty($course['ItemCode'])) : ?>
+            <?php if (!empty($course['item_code'])) : ?>
                 <p class="text-body-secondary mb-2 small">
                     <span class="text-uppercase">Item Code:</span>
-                    <code class="text-body-emphasis"><?= htmlspecialchars($course['ItemCode']) ?></code>
-                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['ItemCode']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                    <code class="text-body-emphasis"><?= htmlspecialchars($course['item_code']) ?></code>
+                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['item_code']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
                 </p>
             <?php endif; ?>
 
@@ -1206,8 +1206,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php
                 $taxWidgets = [
                 ['value' => $course['delivery_method_name'],  'label' => 'Delivery', 'icon' => 'bi-easel',       'param' => 'delivery[]'],
-                ['value' => $course['Topics'],  'label' => 'Topic',    'icon' => 'bi-bookmark',     'param' => 'topics[]'],
-                ['value' => $course['Audience'],'label' => 'Audience', 'icon' => 'bi-people',       'param' => 'audiences[]'],
+                ['value' => $course['topic'],  'label' => 'Topic',    'icon' => 'bi-bookmark',     'param' => 'topics[]'],
+                ['value' => $course['audience'],'label' => 'Audience', 'icon' => 'bi-people',       'param' => 'audiences[]'],
                 ['value' => $platformDisplay,   'label' => 'Platform', 'icon' => 'bi-hdd-network',  'param' => 'platforms[]'],
                 ];
                 ?>
@@ -1240,17 +1240,17 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
 
                     <!-- Description -->
-                    <?php if ($course['CourseDescription']) : ?>
+                    <?php if ($course['course_description']) : ?>
                     <div class="card mb-3">
                         <div class="card-header"><h2 class="h6 mb-0">Description</h2></div>
-                        <div class="card-body" style="font-size: 1.05rem; line-height: 1.7;"><?= $parsedown->text($course['CourseDescription']) ?></div>
+                        <div class="card-body" style="font-size: 1.05rem; line-height: 1.7;"><?= $parsedown->text($course['course_description']) ?></div>
                     </div>
                     <?php endif; ?>
 
                     <!-- Abstract -->
-                    <?php if ($course['CourseAbstract'] && $course['CourseAbstract'] !== $course['CourseDescription']) :
-                        $abstractLong = mb_strlen($course['CourseAbstract']) > 500;
-                        $abstractPreview = $abstractLong ? mb_substr($course['CourseAbstract'], 0, 500) : $course['CourseAbstract'];
+                    <?php if ($course['course_abstract'] && $course['course_abstract'] !== $course['course_description']) :
+                        $abstractLong = mb_strlen($course['course_abstract']) > 500;
+                        $abstractPreview = $abstractLong ? mb_substr($course['course_abstract'], 0, 500) : $course['course_abstract'];
                         ?>
                     <div class="card mb-3">
                         <div class="card-header"><h2 class="h6 mb-0">Abstract</h2></div>
@@ -1258,28 +1258,28 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <?php if ($abstractLong) : ?>
                                 <div id="abstract-preview"><?= $parsedown->text($abstractPreview . '...') ?></div>
                                 <a href="#" class="small" onclick="document.getElementById('abstract-preview').style.display='none';document.getElementById('abstract-full').style.display='block';this.style.display='none';return false;">Show more</a>
-                                <div id="abstract-full" style="display:none;"><?= $parsedown->text($course['CourseAbstract']) ?></div>
+                                <div id="abstract-full" style="display:none;"><?= $parsedown->text($course['course_abstract']) ?></div>
                             <?php else : ?>
-                                <?= $parsedown->text($course['CourseAbstract']) ?>
+                                <?= $parsedown->text($course['course_abstract']) ?>
                             <?php endif; ?>
                         </div>
                     </div>
                     <?php endif; ?>
 
                     <!-- Prerequisites -->
-                    <?php if ($course['Prerequisites']) : ?>
+                    <?php if ($course['prerequisites']) : ?>
                     <div class="card mb-3 border-warning-subtle">
                         <div class="card-header bg-warning-subtle"><h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Prerequisites</h2></div>
-                        <div class="card-body"><?= htmlspecialchars($course['Prerequisites']) ?></div>
+                        <div class="card-body"><?= htmlspecialchars($course['prerequisites']) ?></div>
                     </div>
                     <?php endif; ?>
 
                     <!-- Keywords -->
-                    <?php if ($course['Keywords']) : ?>
+                    <?php if ($course['keywords']) : ?>
                     <div class="card mb-3">
                         <div class="card-header"><h2 class="h6 mb-0">Keywords</h2></div>
                         <div class="card-body">
-                            <?php foreach (preg_split('/[,;]+/', $course['Keywords']) as $keyword) : ?>
+                            <?php foreach (preg_split('/[,;]+/', $course['keywords']) as $keyword) : ?>
                                 <?php
                                 $keyword = trim($keyword);
                                 if (!$keyword) {
@@ -1390,9 +1390,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     } ?>
 
                     <!-- Request Notes -->
-                    <?php if ($course['CourseNotes']) :
-                        $requestNotesLong = mb_strlen($course['CourseNotes']) > 250;
-                        $requestNotesPreview = $requestNotesLong ? mb_substr($course['CourseNotes'], 0, 250) : $course['CourseNotes'];
+                    <?php if ($course['course_notes']) :
+                        $requestNotesLong = mb_strlen($course['course_notes']) > 250;
+                        $requestNotesPreview = $requestNotesLong ? mb_substr($course['course_notes'], 0, 250) : $course['course_notes'];
                         $requestNotesId = 'request-notes-full';
                         ?>
                     <div class="card mb-3">
@@ -1404,9 +1404,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <?php if ($requestNotesLong) : ?>
                                 <div id="<?= $requestNotesId ?>-preview"><?= $parsedown->text($requestNotesPreview . '...') ?></div>
                                 <a href="#" class="small" onclick="document.getElementById('<?= $requestNotesId ?>-preview').style.display='none';document.getElementById('<?= $requestNotesId ?>').style.display='block';this.style.display='none';return false;">Show more</a>
-                                <div id="<?= $requestNotesId ?>" style="display:none;"><?= $parsedown->text($course['CourseNotes']) ?></div>
+                                <div id="<?= $requestNotesId ?>" style="display:none;"><?= $parsedown->text($course['course_notes']) ?></div>
                             <?php else : ?>
-                                <?= $parsedown->text($course['CourseNotes']) ?>
+                                <?= $parsedown->text($course['course_notes']) ?>
                             <?php endif; ?>
                         </div>
                     </div>
