@@ -74,9 +74,9 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
     $codePresent = $accessCode !== null && $accessCode !== '';
 
     $courses = $db->query("
-        SELECT CourseID, CourseName, CourseShort, CourseDescription, PreWork, OpenAccessOptin
-        FROM courses
-        WHERE OpenAccessOptin IS NOT NULL
+        SELECT course_id, course_name, course_short, course_description, pre_work, open_access_optin
+        FROM _courses
+        WHERE open_access_optin IS NOT NULL
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     $today = date('Y-m-d');
@@ -94,23 +94,23 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
     $keepFilenames = [];
 
     foreach ($courses as $course) {
-        if (!openAccessIsOptedIn($course['OpenAccessOptin'])) {
+        if (!openAccessIsOptedIn($course['open_access_optin'])) {
             continue;
         }
-        $slug = openAccessSlug($course['CourseShort'] ?? '');
+        $slug = openAccessSlug($course['course_short'] ?? '');
         if ($slug === '') {
-            $skipped[] = ['course_id' => $course['CourseID'], 'reason' => 'empty CourseShort'];
+            $skipped[] = ['course_id' => $course['course_id'], 'reason' => 'empty course_short'];
             continue;
         }
 
-        $classesStmt->execute([':cid' => $course['CourseID'], ':today' => $today]);
+        $classesStmt->execute([':cid' => $course['course_id'], ':today' => $today]);
         $upcoming = $classesStmt->fetchAll(PDO::FETCH_ASSOC);
 
         $contents = renderOpenAccessFile(
             (string) $accessCode,
-            (string) ($course['CourseName'] ?? ''),
-            (string) ($course['CourseDescription'] ?? ''),
-            (string) ($course['PreWork'] ?? ''),
+            (string) ($course['course_name'] ?? ''),
+            (string) ($course['course_description'] ?? ''),
+            (string) ($course['pre_work'] ?? ''),
             $upcoming,
             $today
         );
@@ -119,13 +119,13 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
         $target = $dir . $filename;
         $tmp = $target . '.tmp';
         if (file_put_contents($tmp, $contents) === false) {
-            $skipped[] = ['course_id' => $course['CourseID'], 'reason' => 'write failed'];
+            $skipped[] = ['course_id' => $course['course_id'], 'reason' => 'write failed'];
             @unlink($tmp);
             continue;
         }
         if (!rename($tmp, $target)) {
             @unlink($tmp);
-            $skipped[] = ['course_id' => $course['CourseID'], 'reason' => 'rename failed'];
+            $skipped[] = ['course_id' => $course['course_id'], 'reason' => 'rename failed'];
             continue;
         }
 
