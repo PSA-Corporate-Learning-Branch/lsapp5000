@@ -123,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Load class
 $classStmt = $db->prepare("
-    SELECT cl.*, c.CourseName, c.CourseShort,
+    SELECT cl.*, c.course_name, c.course_short,
            (SELECT GROUP_CONCAT(p.IDIR, ',')
               FROM classes_people cp JOIN people p ON p.id = cp.person_id
               WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating,
@@ -131,7 +131,7 @@ $classStmt = $db->prepare("
            rb_p.IDIR AS requested_by_idir,
            rb_p.Name AS requested_by_name
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
+    JOIN _courses c ON cl.CourseID = c.course_id
     LEFT JOIN people assigned_p ON assigned_p.id = cl.assigned_person_id
     LEFT JOIN people rb_p ON rb_p.id = cl.requested_by_person_id
     WHERE cl.ClassID = :id
@@ -159,7 +159,7 @@ $statuses = ['Draft', 'Requested', 'Pending', 'Active', 'Closed', 'Inactive', 'D
 // Shipping statuses
 $shippingStatuses = ['To Ship', 'Shipped', 'Arrived', 'Returned', 'No Ship'];
 
-$page_title = 'Edit Class — ' . htmlspecialchars($class['CourseName']);
+$page_title = 'Edit Class — ' . htmlspecialchars($class['course_name']);
 include 'includes/header.php';
 ?>
 
@@ -167,7 +167,7 @@ include 'includes/header.php';
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/classes.php">Classes</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/class.php?id=<?= htmlspecialchars(urlencode($classId)) ?>"><?= htmlspecialchars($class['CourseShort'] ?: $class['CourseName']) ?></a></li>
+            <li class="breadcrumb-item"><a href="<?= $base ?>/class.php?id=<?= htmlspecialchars(urlencode($classId)) ?>"><?= htmlspecialchars($class['course_short'] ?: $class['course_name']) ?></a></li>
             <li class="breadcrumb-item active">Edit</li>
         </ol>
     </nav>
@@ -178,7 +178,7 @@ include 'includes/header.php';
         <!-- Header -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <h1 class="h4 mb-1"><?= htmlspecialchars($class['CourseName']) ?></h1>
+                <h1 class="h4 mb-1"><?= htmlspecialchars($class['course_name']) ?></h1>
                 <small class="text-body-secondary">
                     Requested <?= htmlspecialchars($class['Requested'] ?? 'N/A') ?>
                     by <?= htmlspecialchars($class['requested_by_name'] ?: $class['requested_by_idir'] ?: 'N/A') ?>
