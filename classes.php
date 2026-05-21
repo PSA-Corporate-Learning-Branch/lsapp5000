@@ -53,13 +53,13 @@ if ($tab === 'calendar') {
     $calStmt = $db->prepare("
         SELECT cl.ClassID, cl.ItemCode, cl.StartDate, cl.EndDate, cl.Status,
                cl.DeliveryMethod, cl.Enrolled, cl.MaxEnroll,
-               c.CourseID, c.CourseName, v.VenueName, v.City
+               c.course_id, c.course_name, v.VenueName, v.City
         FROM classes cl
-        JOIN courses c ON cl.CourseID = c.CourseID
+        JOIN _courses c ON cl.CourseID = c.course_id
         LEFT JOIN venues v ON cl.VenueID = v.VenueID
         WHERE cl.StartDate <= :end
           AND COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate) >= :start
-        ORDER BY cl.StartDate, c.CourseName
+        ORDER BY cl.StartDate, c.course_name
     ");
     $calStmt->execute([':start' => $calStart, ':end' => $calEnd]);
     foreach ($calStmt->fetchAll() as $cls) {
@@ -111,7 +111,7 @@ if ($dateFrom && $dateTo) {
 
 // Search filter
 if ($search) {
-    $conditions[] = "(c.CourseName LIKE :search OR cl.ItemCode LIKE :search OR v.VenueName LIKE :search)";
+    $conditions[] = "(c.course_name LIKE :search OR cl.ItemCode LIKE :search OR v.VenueName LIKE :search)";
     $params[':search'] = '%' . $search . '%';
 }
 
@@ -148,18 +148,18 @@ $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 // Sorting
 $dateDir = $tab === 'past' ? 'DESC' : 'ASC';
 $orderBy = match ($sortOrder) {
-    'course' => "c.CourseName ASC, cl.StartDate $dateDir",
+    'course' => "c.course_name ASC, cl.StartDate $dateDir",
     'venue' => "v.VenueName ASC, cl.StartDate $dateDir",
     'enrollment' => "cl.Enrolled DESC, cl.StartDate $dateDir",
-    default => "CASE WHEN cl.StartDate IS NULL THEN 1 ELSE 0 END, cl.StartDate $dateDir, c.CourseName"
+    default => "CASE WHEN cl.StartDate IS NULL THEN 1 ELSE 0 END, cl.StartDate $dateDir, c.course_name"
 };
 
 $query = "
     SELECT
         cl.ClassID,
         cl.ItemCode,
-        c.CourseID,
-        c.CourseName,
+        c.course_id,
+        c.course_name,
         cl.StartDate,
         cl.EndDate,
         v.VenueName,
@@ -176,7 +176,7 @@ $query = "
         cl.AttendanceReturned,
         cl.EvaluationsReturned
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
+    JOIN _courses c ON cl.CourseID = c.course_id
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
     $whereClause
     ORDER BY $orderBy
@@ -515,8 +515,8 @@ if ($isHtmxRequest) {
                                                 default => 'warning',
                                             };
     ?>
-                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>" class="d-block text-decoration-none mb-1 small rounded py-1 px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; min-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['CourseName']) ?><?= $cls['VenueName'] ? ' — ' . htmlspecialchars($cls['VenueName']) : '' ?>">
-                                            <?= htmlspecialchars(mb_strimwidth($cls['CourseName'], 0, 25, '...')) ?>
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>" class="d-block text-decoration-none mb-1 small rounded py-1 px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; min-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['course_name']) ?><?= $cls['VenueName'] ? ' — ' . htmlspecialchars($cls['VenueName']) : '' ?>">
+                                            <?= htmlspecialchars(mb_strimwidth($cls['course_name'], 0, 25, '...')) ?>
                                         </a>
                                         <?php endforeach; ?>
                                         <?php if (count($dayClasses) > 3) : ?>
@@ -586,8 +586,8 @@ if ($isHtmxRequest) {
                                             ?>
                                         </td>
                                         <td>
-                                            <a href="course.php?id=<?= $class['CourseID'] ?>" class="text-decoration-none">
-                                                <?= htmlspecialchars($class['CourseName']) ?>
+                                            <a href="course.php?id=<?= $class['course_id'] ?>" class="text-decoration-none">
+                                                <?= htmlspecialchars($class['course_name']) ?>
                                             </a>
                                             <?php if ($class['DeliveryMethod']) : ?>
                                                 <br><small class="text-body-secondary"><?= htmlspecialchars($class['DeliveryMethod']) ?></small>
