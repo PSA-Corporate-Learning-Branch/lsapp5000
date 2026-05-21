@@ -61,10 +61,10 @@ $totalChanges = count($changes);
 // Get course name for filtered view
 $filteredCourseName = '';
 if ($courseId) {
-    $stmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
+    $stmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
     $stmt->execute([$courseId]);
     $row = $stmt->fetch();
-    $filteredCourseName = $row['CourseName'] ?? $courseId;
+    $filteredCourseName = $row['course_name'] ?? $courseId;
 }
 
 $page_title = 'Sync History';

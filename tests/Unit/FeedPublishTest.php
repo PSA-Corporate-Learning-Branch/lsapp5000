@@ -156,9 +156,9 @@ class FeedPublishTest extends TestCase
     public function testElmCourseGetsElmRegistrationUrl(): void
     {
         $course = [
-            'Platform' => 'PSA Learning System',
-            'HubIncludeSync' => 'Yes',
-            'ELMCourseID' => '99999',
+            'platform' => 'PSA Learning System',
+            'hub_include_sync' => 'Yes',
+            'elm_course_id' => '99999',
         ];
 
         $url = buildFeedRegistrationUrl($course);
@@ -169,9 +169,9 @@ class FeedPublishTest extends TestCase
     public function testNonElmCourseGetsCustomRegistrationUrl(): void
     {
         $course = [
-            'Platform' => 'Moodle',
-            'HubIncludeSync' => 'no',
-            'RegistrationLink' => 'https://example.com/register',
+            'platform' => 'Moodle',
+            'hub_include_sync' => 'no',
+            'registration_link' => 'https://example.com/register',
         ];
 
         $this->assertEquals('https://example.com/register', buildFeedRegistrationUrl($course));

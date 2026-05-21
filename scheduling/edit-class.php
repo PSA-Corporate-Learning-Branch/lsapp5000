@@ -14,13 +14,13 @@ if (!$classId) {
 }
 
 $stmt = $db->prepare(
-    "SELECT sc.*, c.CourseName, c.CourseShort,"
+    "SELECT sc.*, c.course_name, c.course_short,"
     . " dm.name AS course_delivery_method, p.name AS course_platform,"
     . " t.name AS term_name, t.id AS term_id, t.status AS term_status"
     . " FROM scheduling_classes sc"
-    . " JOIN courses c ON sc.CourseID = c.CourseID"
+    . " JOIN _courses c ON sc.CourseID = c.course_id"
     . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"
-    . " LEFT JOIN platforms p ON c.Platform = p.id"
+    . " LEFT JOIN platforms p ON c.platform = p.id"
     . " JOIN scheduling_terms t ON sc.term_id = t.id"
     . " WHERE sc.id = ?"
 );
@@ -39,9 +39,9 @@ $maxSlots = 5;
 // Load existing classes for this day to show slot context
 $dayClasses = [];
 $dayStmt = $db->prepare(
-    "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.CourseShort, c.CourseName"
+    "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.course_short, c.course_name"
     . " FROM scheduling_classes sc"
-    . " JOIN courses c ON sc.CourseID = c.CourseID"
+    . " JOIN _courses c ON sc.CourseID = c.course_id"
     . " WHERE sc.term_id = ? AND sc.start_date = ?"
     . " ORDER BY sc.time_slot"
 );
@@ -60,13 +60,13 @@ $people = $db->query(
 
 // Load courses for selector (webinar/classroom/blended only)
 $courses = $db->query(
-    "SELECT c.CourseID, c.CourseName, c.CourseShort"
-    . " FROM courses c"
+    "SELECT c.course_id, c.course_name, c.course_short"
+    . " FROM _courses c"
     . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"
-    . " WHERE c.Status = 'Active'"
+    . " WHERE c.status = 'Active'"
     . " AND dm.name IN ('Webinar', 'Classroom', 'Blended')"
-    . " AND c.LearningHubPartner = (SELECT id FROM partners WHERE name = 'PSA Corporate Learning Branch')"
-    . " ORDER BY c.CourseName"
+    . " AND c.learninghub_partner_id = (SELECT id FROM partners WHERE name = 'PSA Corporate Learning Branch')"
+    . " ORDER BY c.course_name"
 )->fetchAll();
 
 $errors = [];
@@ -138,7 +138,7 @@ $flash = getFlash();
 $message = $flash['message'] ?? '';
 $messageType = $flash['type'] ?? 'info';
 
-$page_title = 'Edit Class — ' . $cls['CourseName'];
+$page_title = 'Edit Class — ' . $cls['course_name'];
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -160,7 +160,7 @@ include __DIR__ . '/../includes/header.php';
 
         <div class="col-md-9 p-4">
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                <h1 class="mb-2"><?= htmlspecialchars($cls['CourseName']) ?></h1>
+                <h1 class="mb-2"><?= htmlspecialchars($cls['course_name']) ?></h1>
                 <p class="text-body-secondary mb-0">
                     <?= htmlspecialchars(date('l, M j, Y', strtotime($cls['start_date']))) ?> &middot;
                     <?= htmlspecialchars($cls['start_time']) ?>&ndash;<?= htmlspecialchars($cls['end_time']) ?>
@@ -202,7 +202,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="fw-semibold">Slot <?= $s ?></div>
                             <?php if ($occupied) : ?>
                                 <div class="text-truncate">
-                                    <?= htmlspecialchars($occupied['CourseShort'] ?: mb_strimwidth($occupied['CourseName'], 0, 15, '...')) ?>
+                                    <?= htmlspecialchars($occupied['course_short'] ?: mb_strimwidth($occupied['course_name'], 0, 15, '...')) ?>
                                 </div>
                                 <div style="font-size: 0.7rem;">
                                     <?= htmlspecialchars($occupied['start_time']) ?>&ndash;<?= htmlspecialchars($occupied['end_time']) ?>
@@ -333,11 +333,11 @@ include __DIR__ . '/../includes/header.php';
                                 <label for="CourseID" class="form-label">Course</label>
                                 <select class="form-select" id="CourseID" name="CourseID" required>
                                     <?php foreach ($courses as $c) : ?>
-                                    <option value="<?= htmlspecialchars($c['CourseID']) ?>"
-                                            <?= $cls['CourseID'] === $c['CourseID'] ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($c['CourseName']) ?>
-                                        <?php if ($c['CourseShort']) : ?>
-                                            (<?= htmlspecialchars($c['CourseShort']) ?>)
+                                    <option value="<?= htmlspecialchars($c['course_id']) ?>"
+                                            <?= $cls['CourseID'] === $c['course_id'] ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($c['course_name']) ?>
+                                        <?php if ($c['course_short']) : ?>
+                                            (<?= htmlspecialchars($c['course_short']) ?>)
                                         <?php endif; ?>
                                     </option>
                                     <?php endforeach; ?>
