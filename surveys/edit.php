@@ -27,7 +27,7 @@ if (!$survey) {
 // Get course name from main DB
 $courseName = '';
 if ($survey['course_id']) {
-    $cStmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
+    $cStmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
     $cStmt->execute([$survey['course_id']]);
     $courseName = $cStmt->fetchColumn() ?: '';
 }

@@ -88,7 +88,7 @@ $chartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14'
 // Get course name
 $courseName = '';
 if ($survey['course_id']) {
-    $cStmt = $db->prepare("SELECT CourseName FROM courses WHERE CourseID = ?");
+    $cStmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
     $cStmt->execute([$survey['course_id']]);
     $courseName = $cStmt->fetchColumn() ?: '';
 }
