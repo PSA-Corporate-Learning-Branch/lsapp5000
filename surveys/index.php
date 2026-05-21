@@ -41,10 +41,10 @@ $courseNames = [];
 $courseIds = array_filter(array_column($surveys, 'course_id'));
 if (!empty($courseIds)) {
     $ph = implode(',', array_fill(0, count($courseIds), '?'));
-    $stmt = $db->prepare("SELECT CourseID, CourseName FROM courses WHERE CourseID IN ($ph)");
+    $stmt = $db->prepare("SELECT course_id, course_name FROM _courses WHERE course_id IN ($ph)");
     $stmt->execute(array_values($courseIds));
     foreach ($stmt->fetchAll() as $c) {
-        $courseNames[$c['CourseID']] = $c['CourseName'];
+        $courseNames[$c['course_id']] = $c['course_name'];
     }
 }
 

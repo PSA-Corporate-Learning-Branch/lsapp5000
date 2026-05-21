@@ -185,16 +185,16 @@ function hubGetPartnerCourses(int $partnerId): array
 {
     global $db;
     $stmt = $db->prepare("
-        SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Platform, c.ELMCourseID,
-               c.hub_published, c.CourseNameSlug, dm.name AS Method, c.CourseDescription,
-               c.RegistrationLink, a.name AS Audience, t.name AS Topics, c.Keywords,
+        SELECT c.course_id, c.course_name, c.course_short, c.status, c.platform, c.elm_course_id,
+               c.hub_published, c.course_name_slug, dm.name AS method, c.course_description,
+               c.registration_link, a.name AS audience, t.name AS topic, c.keywords,
                c.hub_expires_at, c.hub_persistent, c.hub_persist_message
-        FROM courses c
+        FROM _courses c
         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
         LEFT JOIN audiences a ON a.id = c.audience_id
         LEFT JOIN topics t ON t.id = c.topic_id
-        WHERE c.LearningHubPartner = :partner_id
-        ORDER BY c.Status, c.CourseName
+        WHERE c.learninghub_partner_id = :partner_id
+        ORDER BY c.status, c.course_name
     ");
     $stmt->execute([':partner_id' => $partnerId]);
     $all = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -207,7 +207,7 @@ function hubGetPartnerCourses(int $partnerId): array
     ];
 
     foreach ($all as $course) {
-        $status = $course['Status'] ?? 'Active';
+        $status = $course['status'] ?? 'Active';
         if (isset($grouped[$status])) {
             $grouped[$status][] = $course;
         } else {

@@ -4,8 +4,11 @@ name: Security
 # newly-disclosed CVEs against pinned dependencies even when no code changes.
 # Developers run `composer ci` locally before pushing.
 on:
-  push:
-    branches: [ main ]
+  # Push-trigger temporarily disabled to conserve Actions minutes.
+  # Re-enable by uncommenting when the billing cycle resets.
+  # The weekly cron and manual dispatch remain active.
+  # push:
+  #   branches: [ main ]
   schedule:
     # Run weekly on Monday at 9am UTC
     - cron: '0 9 * * 1'
