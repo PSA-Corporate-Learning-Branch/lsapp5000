@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS course_changes (
     change_reason TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (sync_id) REFERENCES sync_runs(sync_id),
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 
 -- Index for better performance when querying changes by course

@@ -6,18 +6,24 @@ enforceCliOnly();
 /**
  * Corrective migration: resync the three classes audit triggers to the current schema.
  *
- * The migrations that dropped `classes.Facilitating` (4d4247a) and `classes.avAssigned`
- * (9f21082) each recreated the audit_classes_* triggers with those columns removed.
- * On some databases, those trigger recreations did not actually land — the dev DB still
- * has `NEW.Facilitating` and `NEW.avAssigned` in the trigger payloads even though the
- * columns themselves were dropped.
+ * The migrations that dropped/renamed legacy classes columns (Facilitating,
+ * avAssigned, CheckedBy, Shipper, plus the Phase C person-FK conversions —
+ * RequestedBy -> requested_by_person_id, Assigned -> assigned_person_id,
+ * ModifiedBy -> modified_by_person_id) each recreated the audit triggers
+ * with the right shape. On some databases those trigger recreations did not
+ * actually land — the triggers still reference dropped/renamed columns.
  *
- * The drift is silent until something tries to validate triggers (e.g. ALTER TABLE
- * DROP COLUMN on any table). Then SQLite re-parses the stale trigger and errors out
- * with "no such column: NEW.Facilitating".
+ * The drift is silent until something tries to validate triggers
+ * (e.g. ALTER TABLE RENAME COLUMN on any FK-referenced table). Then SQLite
+ * re-parses the stale trigger and errors out with "no such column: NEW.X".
  *
- * This script drops and recreates the three classes audit triggers from the canonical
- * schema.sql definitions. It is a no-op on databases that are already in sync.
+ * This script drops and recreates the three classes audit triggers from
+ * the current canonical schema.sql definitions. It is a no-op on databases
+ * that are already in sync.
+ *
+ * Trigger bodies must be kept in lockstep with database/schema.sql
+ * lines around `CREATE TRIGGER audit_classes_ins|upd|del`. Whenever the
+ * canonical triggers change, regenerate this file.
  *
  * Run once:  php tools/migrate_resync_classes_audit_triggers.php
  */
@@ -25,10 +31,28 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/db_connection.php';
 
 $current = $db->query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='audit_classes_ins'")->fetchColumn();
-$needsResync = $current !== false && (
-    str_contains($current, 'NEW.Facilitating') ||
-    str_contains($current, 'NEW.avAssigned')
-);
+
+// Detect any reference to a dropped/renamed column. Each `NEW.<name>` or
+// `OLD.<name>` token below corresponds to a column that the canonical
+// schema no longer has on the classes table.
+$staleMarkers = [
+    'NEW.Facilitating', 'OLD.Facilitating',
+    'NEW.avAssigned',   'OLD.avAssigned',
+    'NEW.CheckedBy',    'OLD.CheckedBy',
+    'NEW.Shipper',      'OLD.Shipper',
+    'NEW.RequestedBy',  'OLD.RequestedBy',
+    'NEW.Assigned',     'OLD.Assigned',
+    'NEW.ModifiedBy',   'OLD.ModifiedBy',
+];
+$needsResync = false;
+if ($current !== false) {
+    foreach ($staleMarkers as $marker) {
+        if (str_contains($current, $marker)) {
+            $needsResync = true;
+            break;
+        }
+    }
+}
 
 if (!$needsResync) {
     echo "Classes audit triggers already in sync; nothing to do.\n";
@@ -51,7 +75,7 @@ CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
     VALUES ('classes.inserted', 'classes', NEW.ClassID, 'insert', audit_actor(), audit_ip(),
         json_patch(json_patch(
             json_object('ClassID', NEW.ClassID, 'Status', NEW.Status, 'Requested', NEW.Requested,
-                'RequestedBy', NEW.RequestedBy, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
+                'requested_by_person_id', NEW.requested_by_person_id, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
                 'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
                 'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
                 'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate,
@@ -64,14 +88,13 @@ CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
                 'VenuePostalCode', NEW.VenuePostalCode, 'VenueContactName', NEW.VenueContactName,
                 'VenuePhone', NEW.VenuePhone, 'VenueEmail', NEW.VenueEmail,
                 'VenueAttention', NEW.VenueAttention, 'RequestNotes', NEW.RequestNotes,
-                'Shipper', NEW.Shipper, 'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
+                'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
                 'Courier', NEW.Courier, 'TrackingOut', NEW.TrackingOut)),
             json_object('TrackingIn', NEW.TrackingIn,
                 'AttendanceReturned', NEW.AttendanceReturned, 'EvaluationsReturned', NEW.EvaluationsReturned,
-                'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'ModifiedBy', NEW.ModifiedBy,
-                'Assigned', NEW.Assigned, 'DeliveryMethod', NEW.DeliveryMethod,
-                'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
-                'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
+                'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'modified_by_person_id', NEW.modified_by_person_id,
+                'assigned_person_id', NEW.assigned_person_id, 'DeliveryMethod', NEW.DeliveryMethod,
+                'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region,                'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
                 'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
                 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
                 'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink)));
@@ -85,7 +108,7 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
         audit_diff(
             json_patch(json_patch(
                 json_object('ClassID', OLD.ClassID, 'Status', OLD.Status, 'Requested', OLD.Requested,
-                    'RequestedBy', OLD.RequestedBy, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
+                    'requested_by_person_id', OLD.requested_by_person_id, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
                     'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
                     'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
                     'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate,
@@ -98,20 +121,19 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
                     'VenuePostalCode', OLD.VenuePostalCode, 'VenueContactName', OLD.VenueContactName,
                     'VenuePhone', OLD.VenuePhone, 'VenueEmail', OLD.VenueEmail,
                     'VenueAttention', OLD.VenueAttention, 'RequestNotes', OLD.RequestNotes,
-                    'Shipper', OLD.Shipper, 'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
+                    'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
                     'Courier', OLD.Courier, 'TrackingOut', OLD.TrackingOut)),
                 json_object('TrackingIn', OLD.TrackingIn,
                     'AttendanceReturned', OLD.AttendanceReturned, 'EvaluationsReturned', OLD.EvaluationsReturned,
-                    'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'ModifiedBy', OLD.ModifiedBy,
-                    'Assigned', OLD.Assigned, 'DeliveryMethod', OLD.DeliveryMethod,
-                    'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
-                    'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
+                    'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'modified_by_person_id', OLD.modified_by_person_id,
+                    'assigned_person_id', OLD.assigned_person_id, 'DeliveryMethod', OLD.DeliveryMethod,
+                    'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region,                    'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
                     'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
                     'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
                     'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)),
             json_patch(json_patch(
                 json_object('ClassID', NEW.ClassID, 'Status', NEW.Status, 'Requested', NEW.Requested,
-                    'RequestedBy', NEW.RequestedBy, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
+                    'requested_by_person_id', NEW.requested_by_person_id, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
                     'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
                     'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
                     'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate,
@@ -124,14 +146,13 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
                     'VenuePostalCode', NEW.VenuePostalCode, 'VenueContactName', NEW.VenueContactName,
                     'VenuePhone', NEW.VenuePhone, 'VenueEmail', NEW.VenueEmail,
                     'VenueAttention', NEW.VenueAttention, 'RequestNotes', NEW.RequestNotes,
-                    'Shipper', NEW.Shipper, 'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
+                    'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
                     'Courier', NEW.Courier, 'TrackingOut', NEW.TrackingOut)),
                 json_object('TrackingIn', NEW.TrackingIn,
                     'AttendanceReturned', NEW.AttendanceReturned, 'EvaluationsReturned', NEW.EvaluationsReturned,
-                    'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'ModifiedBy', NEW.ModifiedBy,
-                    'Assigned', NEW.Assigned, 'DeliveryMethod', NEW.DeliveryMethod,
-                    'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
-                    'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
+                    'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'modified_by_person_id', NEW.modified_by_person_id,
+                    'assigned_person_id', NEW.assigned_person_id, 'DeliveryMethod', NEW.DeliveryMethod,
+                    'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region,                    'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
                     'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
                     'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
                     'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink))));
@@ -144,7 +165,7 @@ CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
     VALUES ('classes.deleted', 'classes', OLD.ClassID, 'delete', audit_actor(), audit_ip(),
         json_patch(json_patch(
             json_object('ClassID', OLD.ClassID, 'Status', OLD.Status, 'Requested', OLD.Requested,
-                'RequestedBy', OLD.RequestedBy, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
+                'requested_by_person_id', OLD.requested_by_person_id, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
                 'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
                 'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
                 'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate,
@@ -157,14 +178,13 @@ CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
                 'VenuePostalCode', OLD.VenuePostalCode, 'VenueContactName', OLD.VenueContactName,
                 'VenuePhone', OLD.VenuePhone, 'VenueEmail', OLD.VenueEmail,
                 'VenueAttention', OLD.VenueAttention, 'RequestNotes', OLD.RequestNotes,
-                'Shipper', OLD.Shipper, 'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
+                'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
                 'Courier', OLD.Courier, 'TrackingOut', OLD.TrackingOut)),
             json_object('TrackingIn', OLD.TrackingIn,
                 'AttendanceReturned', OLD.AttendanceReturned, 'EvaluationsReturned', OLD.EvaluationsReturned,
-                'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'ModifiedBy', OLD.ModifiedBy,
-                'Assigned', OLD.Assigned, 'DeliveryMethod', OLD.DeliveryMethod,
-                'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
-                'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
+                'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'modified_by_person_id', OLD.modified_by_person_id,
+                'assigned_person_id', OLD.assigned_person_id, 'DeliveryMethod', OLD.DeliveryMethod,
+                'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region,                'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
                 'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
                 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
                 'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)));

@@ -139,7 +139,10 @@ foreach ($results as $r) {
     if (!empty($r['fkIssues'])) {
         echo "  FK issues:\n";
         foreach ($r['fkIssues'] as $fk) {
-            echo "    {$fk['column']} -> {$fk['refTable']}.{$fk['refCol']}: {$fk['count']} orphaned rows\n";
+            $detail = !empty($fk['error'])
+                ? "check failed ({$fk['error']})"
+                : "{$fk['count']} orphaned rows";
+            echo "    {$fk['column']} -> {$fk['refTable']}.{$fk['refCol']}: $detail\n";
         }
     }
 
