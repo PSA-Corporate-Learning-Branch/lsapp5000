@@ -134,7 +134,7 @@ $canEdit = isAdmin() || getAuthenticatedUser() === $idir;
 $coursesStmt = $db->prepare("
     SELECT c.*, cp.Role, cp.Date
     FROM courses_people cp
-    JOIN _courses c ON c.course_id = cp.CourseID
+    JOIN courses c ON c.course_id = cp.CourseID
     JOIN people pp ON pp.id = cp.person_id
     WHERE pp.IDIR = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
@@ -147,7 +147,7 @@ $courses = $coursesStmt->fetchAll();
 $currentRolesStmt = $db->prepare("
     SELECT c.course_id, c.course_name, cp.Role, cp.Date
     FROM courses_people cp
-    JOIN _courses c ON c.course_id = cp.CourseID
+    JOIN courses c ON c.course_id = cp.CourseID
     JOIN people pp ON pp.id = cp.person_id
     WHERE pp.IDIR = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
@@ -162,7 +162,7 @@ $classesStmt = $db->prepare("
     FROM classes cl
     JOIN classes_people cp ON cp.ClassID = cl.ClassID
     JOIN people p ON p.id = cp.person_id
-    LEFT JOIN _courses c ON cl.CourseID = c.course_id
+    LEFT JOIN courses c ON cl.CourseID = c.course_id
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
     WHERE p.IDIR = ? COLLATE NOCASE
       AND cp.Role = 'Facilitator'
@@ -221,7 +221,7 @@ if ($facilClassTab === 'calendar') {
 $requestedClassesStmt = $db->prepare("
     SELECT cl.*, c.course_name, v.VenueName
     FROM classes cl
-    LEFT JOIN _courses c ON cl.CourseID = c.course_id
+    LEFT JOIN courses c ON cl.CourseID = c.course_id
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
     WHERE cl.requested_by_person_id = ?
     ORDER BY cl.StartDate DESC
@@ -232,7 +232,7 @@ $requestedClasses = $requestedClassesStmt->fetchAll();
 // Get courses requested by this person
 $requestedCoursesStmt = $db->prepare("
     SELECT *
-    FROM _courses
+    FROM courses
     WHERE requested_by_person_id = ?
     ORDER BY course_name
 ");
@@ -243,7 +243,7 @@ $requestedCourses = $requestedCoursesStmt->fetchAll();
 $openChangesStmt = $db->prepare("
     SELECT cc.*, c.course_name
     FROM courses_changes cc
-    LEFT JOIN _courses c ON cc.courseid = c.course_id
+    LEFT JOIN courses c ON cc.courseid = c.course_id
     WHERE cc.assign_to = ?
     AND cc.progress != 'Closed'
     ORDER BY cc.urgent DESC, cc.date_created DESC

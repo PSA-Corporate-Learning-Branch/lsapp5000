@@ -65,7 +65,7 @@ class CourseEditRequestTest extends TestCase
                    hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                    learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_message,
                    course_model, is_moodle
-            FROM _courses
+            FROM courses
             WHERE course_id = 'COURSE001'
         ")->fetch();
 

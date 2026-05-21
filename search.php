@@ -50,20 +50,20 @@ if (strlen($q) >= 2) {
             SELECT c.course_id, c.course_name, c.course_short, c.item_code, c.status, dm.name AS method,
                    p.name AS partner_name, bm25(courses_fts) AS rank
             FROM courses_fts fts
-            JOIN _courses c ON c.course_id = fts.CourseID
+            JOIN courses c ON c.course_id = fts.CourseID
             LEFT JOIN partners p ON c.learninghub_partner_id = p.id
             LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             WHERE courses_fts MATCH :search
             UNION
             SELECT c.course_id, c.course_name, c.course_short, c.item_code, c.status, dm.name AS method,
                    p.name AS partner_name, -100 AS rank
-            FROM _courses c
+            FROM courses c
             LEFT JOIN partners p ON c.learninghub_partner_id = p.id
             LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             WHERE (c.course_short LIKE :exact OR c.course_name LIKE :like OR c.item_code LIKE :exact)
             AND c.course_id NOT IN (
                 SELECT c2.course_id FROM courses_fts fts2
-                JOIN _courses c2 ON c2.course_id = fts2.CourseID
+                JOIN courses c2 ON c2.course_id = fts2.CourseID
                 WHERE courses_fts MATCH :search
             )
             ORDER BY rank
@@ -80,7 +80,7 @@ if (strlen($q) >= 2) {
         $stmt = $db->prepare("
             SELECT c.course_id, c.course_name, c.course_short, c.item_code, c.status, dm.name AS method,
                    p.name AS partner_name, 0 AS rank
-            FROM _courses c
+            FROM courses c
             LEFT JOIN partners p ON c.learninghub_partner_id = p.id
             LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             WHERE (c.course_short LIKE :exact OR c.course_name LIKE :like OR c.item_code LIKE :exact)
@@ -126,7 +126,7 @@ if (strlen($q) >= 2) {
         SELECT cc.changeid, cc.description, cc.category, cc.scope, cc.progress,
                cc.urgent, cc.date_created, c.course_name
         FROM courses_changes cc
-        LEFT JOIN _courses c ON cc.courseid = c.course_id
+        LEFT JOIN courses c ON cc.courseid = c.course_id
         WHERE cc.description LIKE :q OR cc.category LIKE :q OR c.course_name LIKE :q
                OR cc.crm_ticket_reference LIKE :q
         ORDER BY cc.date_created DESC

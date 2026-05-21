@@ -1194,7 +1194,7 @@ function runCrossSystemComparison(PDO $db, string $legacyDir): array
     }
     fclose($fh);
 
-    // Read from _courses with explicit PascalCase aliases so the result row
+    // Read from courses with explicit PascalCase aliases so the result row
     // keys line up with the CSV-header keys used by the comparison below.
     $dbCourses = [];
     $query = "SELECT
@@ -1210,7 +1210,7 @@ function runCrossSystemComparison(PDO $db, string $legacyDir): array
             elm_course_id       AS ELMCourseID,
             min_enroll          AS MinEnroll,
             max_enroll          AS MaxEnroll
-        FROM _courses";
+        FROM courses";
     foreach ($db->query($query) as $r) {
         $dbCourses[$r['CourseID']] = $r;
     }

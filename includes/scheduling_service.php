@@ -47,7 +47,7 @@ function schedulingDatesWithinRange(string $startDate, ?string $classDays, strin
 
 function getCourseSchedulingDurationDays(PDO $db, string $courseId): int
 {
-    $stmt = $db->prepare("SELECT class_days FROM _courses WHERE course_id = ?");
+    $stmt = $db->prepare("SELECT class_days FROM courses WHERE course_id = ?");
     $stmt->execute([$courseId]);
     return schedulingDurationDays((string)$stmt->fetchColumn());
 }
@@ -254,7 +254,7 @@ function submitTerm(PDO $db, int $termId, string $userId): array
     $classes = $db->prepare(
         "SELECT sc.*, c.course_name, c.class_days, dm.name AS method"
         . " FROM scheduling_classes sc"
-        . " JOIN _courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.CourseID = c.course_id"
         . " LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id"
         . " WHERE sc.term_id = ?"
         . " ORDER BY sc.start_date, sc.time_slot"
@@ -422,7 +422,7 @@ function findAvailableSlot(PDO $db, int $termId, string $date, int $preferredSlo
     $stmt = $db->prepare(
         "SELECT sc.start_date, sc.time_slot, c.class_days
          FROM scheduling_classes sc
-         JOIN _courses c ON sc.CourseID = c.course_id
+         JOIN courses c ON sc.CourseID = c.course_id
          WHERE sc.term_id = ?
            AND sc.start_date <= ?"
     );
@@ -643,7 +643,7 @@ function getSeriesClasses(PDO $db, string $seriesId): array
     $stmt = $db->prepare(
         "SELECT sc.*, c.course_name, c.course_short"
         . " FROM scheduling_classes sc"
-        . " JOIN _courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.CourseID = c.course_id"
         . " WHERE sc.series_id = ?"
         . " ORDER BY sc.start_date"
     );
@@ -825,7 +825,7 @@ function getSchedulingClassesForWeek(PDO $db, int $termId, string $weekStart): a
     $stmt = $db->prepare(
         "SELECT sc.*, c.course_name, c.course_short, c.class_days"
         . " FROM scheduling_classes sc"
-        . " JOIN _courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.CourseID = c.course_id"
         . " WHERE sc.term_id = ? AND sc.start_date <= ?"
         . " ORDER BY sc.start_date, sc.time_slot"
     );
@@ -848,7 +848,7 @@ function getSchedulingClassesForTerm(PDO $db, int $termId): array
     $stmt = $db->prepare(
         "SELECT sc.*, c.course_name, c.course_short"
         . " FROM scheduling_classes sc"
-        . " JOIN _courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.CourseID = c.course_id"
         . " WHERE sc.term_id = ?"
         . " ORDER BY sc.start_date, sc.time_slot"
     );
@@ -992,7 +992,7 @@ function getMyAssignments(PDO $db, string $idir): array
         . " FROM scheduling_assignments sa"
         . " JOIN people p ON p.id = sa.person_id"
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
-        . " JOIN _courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.CourseID = c.course_id"
         . " JOIN scheduling_terms t ON sc.term_id = t.id"
         . " WHERE p.IDIR = ? COLLATE NOCASE AND t.status IN ('open', 'finalized')"
         . " ORDER BY sc.start_date, sc.time_slot"

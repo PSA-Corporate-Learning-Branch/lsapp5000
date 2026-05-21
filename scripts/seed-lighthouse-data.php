@@ -240,15 +240,15 @@ $courses = [
 ];
 
 $insertCourse = $db->prepare("
-    INSERT INTO _courses (course_id, status, course_name, course_short, topic_id, audience_id, delivery_method_id, platform, learninghub_partner_id, course_description, min_enroll, max_enroll, featured)
+    INSERT INTO courses (course_id, status, course_name, course_short, topic_id, audience_id, delivery_method_id, platform, learninghub_partner_id, course_description, min_enroll, max_enroll, featured)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ");
 foreach ($courses as $c) {
     $insertCourse->execute($c);
 }
 // Mark OA-TEST for open access
-$db->exec("UPDATE _courses SET open_access_optin = 'Yes' WHERE course_id = 'OA-TEST'");
-$db->exec("UPDATE _courses SET requested_by_person_id = (SELECT id FROM people WHERE IDIR = 'lighthouse-user' COLLATE NOCASE) WHERE course_id = 'REQ-COURSE'");
+$db->exec("UPDATE courses SET open_access_optin = 'Yes' WHERE course_id = 'OA-TEST'");
+$db->exec("UPDATE courses SET requested_by_person_id = (SELECT id FROM people WHERE IDIR = 'lighthouse-user' COLLATE NOCASE) WHERE course_id = 'REQ-COURSE'");
 echo "  Created " . count($courses) . " courses\n";
 
 // Open Access code
@@ -446,7 +446,7 @@ $db->exec("
         1,
         'Featured courses',
         'Quick audit query for featured courses.',
-        'SELECT course_id, course_name, status FROM _courses WHERE featured = 1 ORDER BY course_name',
+        'SELECT course_id, course_name, status FROM courses WHERE featured = 1 ORDER BY course_name',
         '[]',
         'lighthouse-user',
         'lighthouse-user'

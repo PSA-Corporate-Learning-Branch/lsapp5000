@@ -26,7 +26,7 @@ $upcomingStmt = $db->prepare("
     SELECT cl.ClassID, cl.CourseID, c.course_name, cl.StartDate, cl.EndDate,
            cl.StartTime, cl.Status, cl.Enrolled, cl.MaxEnroll, cl.DeliveryMethod
     FROM classes cl
-    JOIN _courses c ON cl.CourseID = c.course_id
+    JOIN courses c ON cl.CourseID = c.course_id
     WHERE cl.VenueID = ?
     AND cl.StartDate >= date('now')
     ORDER BY cl.StartDate ASC
@@ -39,7 +39,7 @@ $pastStmt = $db->prepare("
     SELECT cl.ClassID, cl.CourseID, c.course_name, cl.StartDate, cl.EndDate,
            cl.Status, cl.Enrolled, cl.MaxEnroll
     FROM classes cl
-    JOIN _courses c ON cl.CourseID = c.course_id
+    JOIN courses c ON cl.CourseID = c.course_id
     WHERE cl.VenueID = ?
     AND cl.StartDate < date('now')
     AND cl.StartDate >= date('now', '-12 months')

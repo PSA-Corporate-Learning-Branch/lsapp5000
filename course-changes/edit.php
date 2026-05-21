@@ -18,7 +18,7 @@ $stmt = $db->prepare("
         c.course_name,
         c.course_id
     FROM courses_changes cc
-    LEFT JOIN _courses c ON cc.courseid = c.course_id
+    LEFT JOIN courses c ON cc.courseid = c.course_id
     WHERE cc.changeid = ?
 ");
 $stmt->execute([$id]);

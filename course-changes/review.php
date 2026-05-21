@@ -82,7 +82,7 @@ if (!empty($_FILES['uploaded_files']['name'][0])) {
 $_SESSION['pending_change_files'] = $tempFiles;
 
 // Look up course name
-$courseStmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
+$courseStmt = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
 $courseStmt->execute([$formData['courseid']]);
 $courseName = $courseStmt->fetchColumn() ?: $formData['courseid'];
 

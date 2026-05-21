@@ -14,7 +14,7 @@ A material amount of the work proposed in the 2026-05-10 review has now shipped.
 | B — Collapse dual representations | **Mostly done** | Text columns dropped for Topics/Audience/Method; `partner_contacts.idir` still parked behind issue #78 phase 5 |
 | C — People-as-FK on courses/classes | **Done** | All single-IDIR columns converted to FKs (#103, #104) and CSV import populates them (#107) |
 | D — Type the enums + booleans | **Partial** | Major flags normalized; HUB state consolidated; several smaller TEXT columns remain |
-| E — Naming convention pass | **In progress** | E.1 (courses rename behind compatibility view) underway — see b-novak's comment on #83 |
+| E — Naming convention pass | **E.1 done** | `courses` columns all renamed to snake_case; compatibility view dropped; `api/` folder retired as part of closeout. See b-novak's comment on #83. E.2 (classes/venues/people) still to come. |
 
 ## What's shipped since the original review
 
@@ -74,7 +74,7 @@ The concern is real and worth taking seriously now that phases A–D have shrunk
 
 **Recommendation:** treat Phase E as a real phase, not optional cosmetic work, and sequence it before any serious Postgres exploration begins. A reasonable sub-phasing:
 
-1. **E.1** — Rename pass on `courses` (largest blast radius, most rewarding) behind a compatibility view. Migrate readers one entrypoint at a time.
+1. **E.1** — Rename pass on `courses` (largest blast radius, most rewarding) behind a compatibility view. Migrate readers one entrypoint at a time. **Status: done (2026-05-21).** Shipped as 13 incremental PRs (#109–#121) renaming readers behind a `_courses`-backed view, then a closeout PR that dropped the view, renamed `_courses` → `courses`, rebuilt FTS on the snake_case shadow, and retired the unused `api/` folder.
 2. **E.2** — Same for `classes`, `venues`, `people`.
 3. **E.3** — Drop the compatibility views once all readers are switched.
 

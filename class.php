@@ -110,7 +110,7 @@ $classStmt = $db->prepare("
            FROM classes_people cp JOIN people p ON p.id = cp.person_id
            WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
     FROM classes cl
-    JOIN _courses c ON cl.CourseID = c.course_id
+    JOIN courses c ON cl.CourseID = c.course_id
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
     WHERE cl.ClassID = :id
 ");

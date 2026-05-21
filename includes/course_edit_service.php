@@ -78,7 +78,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         $params[':course_id'] = $courseId;
 
         $stmt = $db->prepare("
-            UPDATE _courses SET
+            UPDATE courses SET
                 course_name = :course_name,
                 course_short = :course_short,
                 item_code = :item_code,
@@ -120,7 +120,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         $params[':course_id'] = $courseId;
 
         $stmt = $db->prepare("
-            INSERT INTO _courses (
+            INSERT INTO courses (
                 course_id, status, course_name, course_short, item_code, course_description, course_abstract,
                 topic_id, audience_id, delivery_method_id,
                 keywords, platform, min_enroll, max_enroll, class_days,

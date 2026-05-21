@@ -96,11 +96,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
         // Check usage: count courses referencing this taxonomy item
         if ($activeTab === 'platforms') {
-            // _courses.platform stores the name, not the id
+            // courses.platform stores the name, not the id
             $platformName = $db->prepare("SELECT name FROM platforms WHERE id = ?");
             $platformName->execute([$id]);
             $platName = $platformName->fetchColumn();
-            $usageStmt = $db->prepare("SELECT COUNT(*) FROM _courses WHERE platform = ?");
+            $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE platform = ?");
             $usageStmt->execute([$platName ?: '']);
         } else {
             $fkColumn = match ($activeTab) {
@@ -108,7 +108,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 'audiences' => 'audience_id',
                 'delivery_methods' => 'delivery_method_id',
             };
-            $usageStmt = $db->prepare("SELECT COUNT(*) FROM _courses WHERE {$fkColumn} = ?");
+            $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE {$fkColumn} = ?");
             $usageStmt->execute([$id]);
         }
         $usageCount = (int)$usageStmt->fetchColumn();
@@ -160,10 +160,10 @@ $orderBy = match ($sortOrder) {
 };
 
 // Count active courses only (matches the default filter on courses.php)
-// Platforms join on name (_courses.platform stores the display name), others join on id
+// Platforms join on name (courses.platform stores the display name), others join on id
 $courseCountExpr = $activeTab === 'platforms'
-    ? "(SELECT COUNT(*) FROM _courses c WHERE c.platform = t.name AND c.status = 'Active')"
-    : "(SELECT COUNT(*) FROM _courses c WHERE c.{$fkColumn} = t.id AND c.status = 'Active')";
+    ? "(SELECT COUNT(*) FROM courses c WHERE c.platform = t.name AND c.status = 'Active')"
+    : "(SELECT COUNT(*) FROM courses c WHERE c.{$fkColumn} = t.id AND c.status = 'Active')";
 
 $query = "
     SELECT t.*,

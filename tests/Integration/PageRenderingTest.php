@@ -73,7 +73,7 @@ class PageRenderingTest extends TestCase
             VALUES (999, 'External Learning Partner', 'external-learning-partner', 'active')
         ");
         $this->db->exec("
-            UPDATE _courses
+            UPDATE courses
             SET learninghub_partner_id = 999, delivery_method_id = 5
             WHERE course_id = 'COURSE001'
         ");

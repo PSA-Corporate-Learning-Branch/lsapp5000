@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Get linked courses for reference
 $coursesStmt = $db->prepare("
     SELECT c.course_id, c.course_name
-    FROM _courses c
+    FROM courses c
     INNER JOIN courses_development_partners cdp ON c.course_id = cdp.course_id
     WHERE cdp.development_partner_id = ?
     ORDER BY c.course_name

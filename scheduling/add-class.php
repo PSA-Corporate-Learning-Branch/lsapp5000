@@ -34,7 +34,7 @@ if ($prefillDate) {
     $dayStmt = $db->prepare(
         "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.course_short, c.course_name"
         . " FROM scheduling_classes sc"
-        . " JOIN _courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.CourseID = c.course_id"
         . " WHERE sc.term_id = ? AND sc.start_date = ?"
         . " ORDER BY sc.time_slot"
     );
@@ -50,7 +50,7 @@ $courses = $db->query(
     . " c.start_time, c.end_time, c.min_enroll, c.max_enroll, c.class_days,"
     . " c.delivery_method_id,"
     . " dm.name AS delivery_method_name, p.name AS platform_name"
-    . " FROM _courses c"
+    . " FROM courses c"
     . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"
     . " LEFT JOIN platforms p ON c.platform = p.id"
     . " WHERE c.status = 'Active'"

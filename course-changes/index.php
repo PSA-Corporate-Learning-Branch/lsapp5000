@@ -113,7 +113,7 @@ $query = "
         cc.*,
         c.course_name
     FROM courses_changes cc
-    LEFT JOIN _courses c ON cc.courseid = c.course_id
+    LEFT JOIN courses c ON cc.courseid = c.course_id
     $whereClause
     ORDER BY $orderBy
 ";

@@ -18,7 +18,7 @@ if ($action === 'create') {
     if ($courseId) {
         $stmt = $db->prepare("
             SELECT c.course_name, t.name AS topic, a.name AS audience, dm.name AS method, p.name as partner_name
-            FROM _courses c
+            FROM courses c
             LEFT JOIN partners p ON c.learninghub_partner_id = p.id
             LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             LEFT JOIN audiences a ON a.id = c.audience_id

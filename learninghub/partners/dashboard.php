@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
             $requestedById = $personIdStmt->fetchColumn() ?: null;
 
             $insertStmt = $db->prepare("
-                INSERT INTO _courses (
+                INSERT INTO courses (
                     course_id, status, course_name, course_description, delivery_method_id, platform,
                     registration_link, audience_id, topic_id, keywords, hub_expires_at,
                     course_name_slug, learninghub_partner_id, hub_published, requested, requested_by_person_id, modified_at
@@ -148,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
         $courseId = $_POST['CourseID'] ?? '';
         if ($courseId) {
             // Verify course belongs to this partner
-            $checkStmt = $db->prepare("SELECT course_id, status FROM _courses WHERE course_id = ? AND learninghub_partner_id = ?");
+            $checkStmt = $db->prepare("SELECT course_id, status FROM courses WHERE course_id = ? AND learninghub_partner_id = ?");
             $checkStmt->execute([$courseId, $partnerId]);
             $existingCourse = $checkStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -164,7 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 $slug = hubGenerateSlug($newName);
 
                 $updateStmt = $db->prepare("
-                    UPDATE _courses SET
+                    UPDATE courses SET
                         course_name = :CourseName,
                         course_description = :CourseDescription,
                         delivery_method_id = :DeliveryMethodId,
@@ -226,13 +226,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
         $courseId = $_POST['CourseID'] ?? '';
         if ($courseId) {
             // Only allow deleting Draft courses owned by this partner
-            $checkStmt = $db->prepare("SELECT course_id FROM _courses WHERE course_id = ? AND learninghub_partner_id = ? AND status = 'Draft'");
+            $checkStmt = $db->prepare("SELECT course_id FROM courses WHERE course_id = ? AND learninghub_partner_id = ? AND status = 'Draft'");
             $checkStmt->execute([$courseId, $partnerId]);
             if ($checkStmt->fetch()) {
                 $db->prepare("DELETE FROM courses_people WHERE CourseID = ?")->execute([$courseId]);
                 $db->prepare("DELETE FROM courses_notes WHERE CourseID = ?")->execute([$courseId]);
                 $db->prepare("DELETE FROM courses_links WHERE CourseID = ?")->execute([$courseId]);
-                $db->prepare("DELETE FROM _courses WHERE course_id = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses WHERE course_id = ?")->execute([$courseId]);
                 header('Location: ' . $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId . '&message=CourseDeleted');
                 exit;
             }

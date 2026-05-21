@@ -122,7 +122,7 @@ $openAccessUrl = rtrim($openAccessUrl, '/');
 // Courses opted into open access
 $courses = $db->query("
     SELECT course_id, course_name, course_short, course_name_slug, status
-    FROM _courses
+    FROM courses
     WHERE LOWER(open_access_optin) IN ('yes', 'on', '1', 'true')
     ORDER BY course_name
 ")->fetchAll(PDO::FETCH_ASSOC);

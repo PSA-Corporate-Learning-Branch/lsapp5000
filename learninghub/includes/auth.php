@@ -189,7 +189,7 @@ function hubGetPartnerCourses(int $partnerId): array
                c.hub_published, c.course_name_slug, dm.name AS method, c.course_description,
                c.registration_link, a.name AS audience, t.name AS topic, c.keywords,
                c.hub_expires_at, c.hub_persistent, c.hub_persist_message
-        FROM _courses c
+        FROM courses c
         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
         LEFT JOIN audiences a ON a.id = c.audience_id
         LEFT JOIN topics t ON t.id = c.topic_id

@@ -287,7 +287,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $skipNotifications = !empty($_POST['skip_notifications']);
 
                 if (!$skipNotifications) {
-                    $courseNameStmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
+                    $courseNameStmt = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
                     $courseNameStmt->execute([$courseid]);
                     $courseNameForEmail = $courseNameStmt->fetchColumn() ?: $courseid;
 
@@ -347,7 +347,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Create GitHub issue if the course has a linked repository
                 try {
-                    $repoStmt = $db->prepare("SELECT repository_url, course_name FROM _courses WHERE course_id = ?");
+                    $repoStmt = $db->prepare("SELECT repository_url, course_name FROM courses WHERE course_id = ?");
                     $repoStmt->execute([$courseid]);
                     $courseRow = $repoStmt->fetch();
                     $repoUrl = $courseRow['repository_url'] ?? '';

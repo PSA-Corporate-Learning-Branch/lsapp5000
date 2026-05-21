@@ -150,7 +150,7 @@ $courseStmt = $db->prepare("
            plat.name AS platform_name,
            dm.slug AS delivery_method_slug, dm.name AS delivery_method_name,
            a.name AS audience, t.name AS topic
-    FROM _courses c
+    FROM courses c
     LEFT JOIN partners p ON c.learninghub_partner_id = p.id
     LEFT JOIN platforms plat ON c.platform = plat.id
     LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id

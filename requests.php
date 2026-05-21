@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 // Get active PSA Learning System courses for the selector
 $coursesStmt = $db->query("
     SELECT c.course_id, c.course_name, dm.name AS method, c.platform
-    FROM _courses c
+    FROM courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE c.status = 'Active' AND c.platform = 'PSA Learning System'
     ORDER BY c.course_name

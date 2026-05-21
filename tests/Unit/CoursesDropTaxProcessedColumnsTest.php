@@ -9,7 +9,7 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
 {
     public function testCoursesTableDoesNotHaveDroppedColumns(): void
     {
-        $columns = $this->db->query('PRAGMA table_info(_courses)')->fetchAll(PDO::FETCH_COLUMN, 1);
+        $columns = $this->db->query('PRAGMA table_info(courses)')->fetchAll(PDO::FETCH_COLUMN, 1);
 
         $this->assertNotContains('TaxProcessed', $columns, 'TaxProcessed column should be dropped');
         $this->assertNotContains('TaxProcessedBy', $columns, 'TaxProcessedBy column should be dropped');
@@ -29,7 +29,7 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
 
     public function testCoursesTableHasPersonFkColumns(): void
     {
-        $columns = $this->db->query('PRAGMA table_info(_courses)')->fetchAll(PDO::FETCH_ASSOC);
+        $columns = $this->db->query('PRAGMA table_info(courses)')->fetchAll(PDO::FETCH_ASSOC);
         $byName = [];
         foreach ($columns as $col) {
             $byName[$col['name']] = $col;
@@ -41,7 +41,7 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
         $this->assertArrayHasKey('modified_by_person_id', $byName, 'modified_by_person_id FK column must exist');
         $this->assertSame('INTEGER', $byName['modified_by_person_id']['type']);
 
-        $fkList = $this->db->query("PRAGMA foreign_key_list(_courses)")->fetchAll(PDO::FETCH_ASSOC);
+        $fkList = $this->db->query("PRAGMA foreign_key_list(courses)")->fetchAll(PDO::FETCH_ASSOC);
         $fkColumns = array_column($fkList, 'from');
         $this->assertContains('requested_by_person_id', $fkColumns, 'requested_by_person_id must declare a foreign key');
         $this->assertContains('modified_by_person_id', $fkColumns, 'modified_by_person_id must declare a foreign key');
@@ -57,7 +57,7 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
     {
         $stmt = $this->db->query(
             "SELECT name, sql FROM sqlite_master "
-            . "WHERE type = 'trigger' AND tbl_name = '_courses' AND name LIKE 'audit_courses_%'"
+            . "WHERE type = 'trigger' AND tbl_name = 'courses' AND name LIKE 'audit_courses_%'"
         );
         $triggers = $stmt->fetchAll();
 
@@ -97,7 +97,7 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
     {
         $stmt = $this->db->query(
             "SELECT name, sql FROM sqlite_master "
-            . "WHERE type = 'trigger' AND tbl_name = '_courses' AND name LIKE 'audit_courses_%'"
+            . "WHERE type = 'trigger' AND tbl_name = 'courses' AND name LIKE 'audit_courses_%'"
         );
         $triggers = $stmt->fetchAll();
 

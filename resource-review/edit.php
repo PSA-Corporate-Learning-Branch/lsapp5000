@@ -28,7 +28,7 @@ if (!reviewCanEdit($review['created_by'])) {
 // Load form options
 $courses = $db->query("
     SELECT c.course_id, c.course_name, t.name AS topic, a.name AS audience, dm.name AS method, p.name AS partner_name
-    FROM _courses c
+    FROM courses c
     LEFT JOIN partners p ON c.learninghub_partner_id = p.id
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     LEFT JOIN audiences a ON a.id = c.audience_id

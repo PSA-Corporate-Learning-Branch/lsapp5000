@@ -64,7 +64,7 @@ function createServiceRequest(
     $clsStmt = $db->prepare("
         SELECT cl.ClassID, c.course_name, cl.StartDate, v.City
         FROM classes cl
-        JOIN _courses c ON cl.CourseID = c.course_id
+        JOIN courses c ON cl.CourseID = c.course_id
         LEFT JOIN venues v ON cl.VenueID = v.VenueID
         WHERE cl.ClassID = ?
     ");

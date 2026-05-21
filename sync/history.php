@@ -61,7 +61,7 @@ $totalChanges = count($changes);
 // Get course name for filtered view
 $filteredCourseName = '';
 if ($courseId) {
-    $stmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
+    $stmt = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
     $stmt->execute([$courseId]);
     $row = $stmt->fetch();
     $filteredCourseName = $row['course_name'] ?? $courseId;
