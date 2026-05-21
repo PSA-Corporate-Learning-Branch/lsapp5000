@@ -78,41 +78,41 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         $params[':course_id'] = $courseId;
 
         $stmt = $db->prepare("
-            UPDATE courses SET
-                CourseName = :course_name,
-                CourseShort = :course_short,
-                ItemCode = :item_code,
-                Status = :status,
-                CourseDescription = :course_description,
-                CourseAbstract = :course_abstract,
+            UPDATE _courses SET
+                course_name = :course_name,
+                course_short = :course_short,
+                item_code = :item_code,
+                status = :status,
+                course_description = :course_description,
+                course_abstract = :course_abstract,
                 topic_id = :topic_id,
                 audience_id = :audience_id,
                 delivery_method_id = :delivery_method_id,
-                Keywords = :keywords,
-                Platform = :platform,
-                MinEnroll = :min_enroll,
-                MaxEnroll = :max_enroll,
-                ClassDays = :class_days,
-                StartTime = :start_time,
-                EndTime = :end_time,
+                keywords = :keywords,
+                platform = :platform,
+                min_enroll = :min_enroll,
+                max_enroll = :max_enroll,
+                class_days = :class_days,
+                start_time = :start_time,
+                end_time = :end_time,
                 hub_published = :hub_published,
-                RegistrationLink = :registration_link,
+                registration_link = :registration_link,
                 repository_url = :repository_url,
                 legacy_content_folder = :legacy_content_folder,
                 legacy_content_source = :legacy_content_source,
                 hub_expires_at = :hub_expires_at,
-                OpenAccessOptin = :open_access_optin,
-                CourseNameSlug = :course_name_slug,
-                CHEFSFormID = :chefs_form_id,
-                LearningHubPartner = :learning_hub_partner,
-                ELMCourseID = :elm_course_id,
+                open_access_optin = :open_access_optin,
+                course_name_slug = :course_name_slug,
+                chefs_form_id = :chefs_form_id,
+                learninghub_partner_id = :learning_hub_partner,
+                elm_course_id = :elm_course_id,
                 hub_persistent = :hub_persistent,
                 hub_persist_message = :hub_persist_message,
                 course_model = :course_model,
-                isMoodle = :is_moodle,
-                Modified = datetime('now', 'localtime'),
+                is_moodle = :is_moodle,
+                modified_at = datetime('now', 'localtime'),
                 modified_by_person_id = (SELECT id FROM people WHERE IDIR = :modified_by_idir COLLATE NOCASE)
-            WHERE CourseID = :course_id
+            WHERE course_id = :course_id
         ");
         $stmt->execute($params);
     } else {
@@ -120,15 +120,15 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         $params[':course_id'] = $courseId;
 
         $stmt = $db->prepare("
-            INSERT INTO courses (
-                CourseID, Status, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract,
+            INSERT INTO _courses (
+                course_id, status, course_name, course_short, item_code, course_description, course_abstract,
                 topic_id, audience_id, delivery_method_id,
-                Keywords, Platform, MinEnroll, MaxEnroll, ClassDays,
-                StartTime, EndTime, hub_published, RegistrationLink,
+                keywords, platform, min_enroll, max_enroll, class_days,
+                start_time, end_time, hub_published, registration_link,
                 repository_url, legacy_content_folder, legacy_content_source,
-                hub_expires_at, OpenAccessOptin, CourseNameSlug, CHEFSFormID,
-                LearningHubPartner, ELMCourseID, hub_persistent, hub_persist_message,
-                course_model, isMoodle, Requested, Modified
+                hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
+                learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_message,
+                course_model, is_moodle, requested, modified_at
             ) VALUES (
                 :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                 :topic_id, :audience_id, :delivery_method_id,

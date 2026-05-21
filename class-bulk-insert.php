@@ -14,11 +14,11 @@ if (!$courseId) {
 }
 
 $courseStmt = $db->prepare("
-    SELECT c.CourseID, c.CourseName, dm.name AS Method, c.MinEnroll, c.MaxEnroll,
-           c.StartTime, c.EndTime, c.ClassDays
-    FROM courses c
+    SELECT c.course_id, c.course_name, dm.name AS method, c.min_enroll, c.max_enroll,
+           c.start_time, c.end_time, c.class_days
+    FROM _courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
-    WHERE c.CourseID = ?
+    WHERE c.course_id = ?
 ");
 $courseStmt->execute([$courseId]);
 $course = $courseStmt->fetch();
@@ -33,7 +33,7 @@ $userIdir = $authUser['IDIR'] ?? '';
 $flashMessage = '';
 $flashType = '';
 
-$deliveryMethod = $course['Method'] ?? '';
+$deliveryMethod = $course['method'] ?? '';
 $isClassroom = $deliveryMethod === 'Classroom' || str_starts_with($deliveryMethod, 'Blended');
 $isOnline = $deliveryMethod !== 'Classroom';
 $isElearning = $deliveryMethod === 'eLearning' || $deliveryMethod === 'Curated Pathway';
@@ -61,10 +61,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                 continue;
             }
 
-            $startTime = $_POST['StartTime'][$i] ?? ($course['StartTime'] ?: '08:30');
-            $endTime = $_POST['EndTime'][$i] ?? ($course['EndTime'] ?: '16:30');
-            $minEnroll = (int)($_POST['MinEnroll'][$i] ?? ($course['MinEnroll'] ?: 1));
-            $maxEnroll = (int)($_POST['MaxEnroll'][$i] ?? ($course['MaxEnroll'] ?: 1000));
+            $startTime = $_POST['StartTime'][$i] ?? ($course['start_time'] ?: '08:30');
+            $endTime = $_POST['EndTime'][$i] ?? ($course['end_time'] ?: '16:30');
+            $minEnroll = (int)($_POST['MinEnroll'][$i] ?? ($course['min_enroll'] ?: 1));
+            $maxEnroll = (int)($_POST['MaxEnroll'][$i] ?? ($course['max_enroll'] ?: 1000));
             $dedicated = ($_POST['Dedicated'][$i] ?? '') === 'Dedicated' ? 'Dedicated' : 'ELM';
             $webinarLink = trim($_POST['WebinarLink'][$i] ?? '');
             $venueCity = sanitizeText($_POST['VenueCity'][$i] ?? '');
@@ -105,9 +105,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                         ?, ?, ?, ?)
             ");
             $stmt->execute([
-                $classIdNew, $now, $userIdir, $dedicated, $courseId, $course['CourseName'],
+                $classIdNew, $now, $userIdir, $dedicated, $courseId, $course['course_name'],
                 $startDate, $startDate, $combinedTimes, $minEnroll, $maxEnroll, $shipDate,
-                $webinarLink, $startDate, $course['ClassDays'] ?: '1',
+                $webinarLink, $startDate, $course['class_days'] ?: '1',
                 $venueCity,
                 $requestNotes, $now, $userIdir, $deliveryMethod,
                 '', $shippingStatus, $startTime, $endTime,
@@ -197,7 +197,7 @@ include 'includes/header.php';
                 </nav>
                 <h1>Request New Class Dates<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
                 <h2 class="h4">
-                    <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"><?= htmlspecialchars($course['CourseName']) ?></a>
+                    <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>"><?= htmlspecialchars($course['course_name']) ?></a>
                 </h2>
                 <p class="text-body-secondary mb-4">
                     Delivery method: <?= htmlspecialchars($deliveryMethod ?: 'N/A') ?>
@@ -229,12 +229,12 @@ include 'includes/header.php';
                                 <div class="col-lg-3">
                                     <label for="st-1" class="form-label mb-0">Start time</label>
                                     <input class="form-control" id="st-1" type="time"
-                                           name="StartTime[]" value="<?= htmlspecialchars($course['StartTime'] ?: '08:30') ?>" step="900">
+                                           name="StartTime[]" value="<?= htmlspecialchars($course['start_time'] ?: '08:30') ?>" step="900">
                                 </div>
                                 <div class="col-lg-3">
                                     <label for="et-1" class="form-label mb-0">End time</label>
                                     <input class="form-control" id="et-1" type="time"
-                                           name="EndTime[]" value="<?= htmlspecialchars($course['EndTime'] ?: '16:30') ?>" step="900">
+                                           name="EndTime[]" value="<?= htmlspecialchars($course['end_time'] ?: '16:30') ?>" step="900">
                                 </div>
                                 <?php endif; ?>
                             </div>
@@ -244,12 +244,12 @@ include 'includes/header.php';
                                 <div class="col-lg-2">
                                     <label for="MinEnroll-1" class="form-label mb-0">Min</label>
                                     <input class="form-control" id="MinEnroll-1" type="number"
-                                           name="MinEnroll[]" value="<?= (int)($course['MinEnroll'] ?: 1) ?>">
+                                           name="MinEnroll[]" value="<?= (int)($course['min_enroll'] ?: 1) ?>">
                                 </div>
                                 <div class="col-lg-2">
                                     <label for="MaxEnroll-1" class="form-label mb-0">Max</label>
                                     <input class="form-control" id="MaxEnroll-1" type="number"
-                                           name="MaxEnroll[]" value="<?= (int)($course['MaxEnroll'] ?: 30) ?>">
+                                           name="MaxEnroll[]" value="<?= (int)($course['max_enroll'] ?: 30) ?>">
                                 </div>
                                 <?php endif; ?>
                                 <?php if ($isOnline) : ?>

@@ -158,14 +158,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $platformName = lookupName($platforms, $draft['platform_id'] ?? '');
 
                 $stmt = $db->prepare("
-                    INSERT INTO courses (
-                        CourseID, Status, CourseName, CourseShort, CourseDescription, CourseAbstract,
+                    INSERT INTO _courses (
+                        course_id, status, course_name, course_short, course_description, course_abstract,
                         topic_id, audience_id, delivery_method_id,
-                        Prerequisites, Keywords,
-                        requested_by_person_id, MinEnroll, MaxEnroll, ClassDays,
-                        StartTime, EndTime, Requested, CourseNotes, Platform, LearningHubPartner,
-                        EffectiveDate, isMoodle, repository_url, legacy_content_folder,
-                        legacy_content_source, ELMCourseID, CHEFSFormID
+                        prerequisites, keywords,
+                        requested_by_person_id, min_enroll, max_enroll, class_days,
+                        start_time, end_time, requested, course_notes, platform, learninghub_partner_id,
+                        effective_date, is_moodle, repository_url, legacy_content_folder,
+                        legacy_content_source, elm_course_id, chefs_form_id
                     ) VALUES (
                         :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id,
