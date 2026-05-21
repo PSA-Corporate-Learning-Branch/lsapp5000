@@ -990,9 +990,13 @@ function runForeignKeyChecks(PDO $db, string $table): array
 {
     $issues = [];
 
+    // refColumn names must match the current canonical schema. courses
+    // was renamed to snake_case in Phase E.1 (CourseID -> course_id) and
+    // venues in Phase E.2 (VenueID -> venue_id). When other tables get
+    // renamed in later phases, update the refColumn entries here too.
     $checks = [
         'classes' => [
-            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'CourseID'],
+            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'course_id'],
             ['column' => 'VenueID',  'refTable' => 'venues',  'refColumn' => 'venue_id'],
         ],
         'classes_changes' => [
@@ -1002,11 +1006,11 @@ function runForeignKeyChecks(PDO $db, string $table): array
             ['column' => 'ClassID', 'refTable' => 'classes', 'refColumn' => 'ClassID'],
         ],
         'courses_people' => [
-            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'CourseID'],
+            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'course_id'],
             ['column' => 'IDIR',     'refTable' => 'people',  'refColumn' => 'IDIR'],
         ],
         'courses_development_partners' => [
-            ['column' => 'course_id',              'refTable' => 'courses',              'refColumn' => 'CourseID'],
+            ['column' => 'course_id',              'refTable' => 'courses',              'refColumn' => 'course_id'],
             ['column' => 'development_partner_id', 'refTable' => 'development_partners', 'refColumn' => 'id'],
         ],
     ];
@@ -1036,7 +1040,16 @@ function runForeignKeyChecks(PDO $db, string $table): array
                 ];
             }
         } catch (PDOException $e) {
-            // Table might not exist yet; skip
+            // Surface the failure so a misconfigured refColumn doesn't
+            // silently mask FK-orphan detection (which is what masked the
+            // CourseID -> course_id drift after Phase E.1 closeout).
+            $issues[] = [
+                'column'   => $col,
+                'refTable' => $refTable,
+                'refCol'   => $refCol,
+                'count'    => 0,
+                'error'    => $e->getMessage(),
+            ];
         }
     }
 

@@ -463,7 +463,11 @@ require_once __DIR__ . '/includes/header.php';
                         <i class="bi bi-exclamation-triangle"></i>
                         <strong><?= htmlspecialchars($fk['column']) ?></strong>
                         &rarr; <?= htmlspecialchars($fk['refTable']) ?>.<?= htmlspecialchars($fk['refCol']) ?>:
-                        <?= $fk['count'] ?> orphaned row<?= $fk['count'] !== 1 ? 's' : '' ?>
+                        <?php if (!empty($fk['error'])): ?>
+                            check failed (<?= htmlspecialchars($fk['error']) ?>)
+                        <?php else: ?>
+                            <?= $fk['count'] ?> orphaned row<?= $fk['count'] !== 1 ? 's' : '' ?>
+                        <?php endif; ?>
                     </li>
                     <?php endforeach; ?>
                 </ul>
