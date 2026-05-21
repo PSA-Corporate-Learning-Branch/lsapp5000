@@ -13,9 +13,9 @@ if (!$id) {
 }
 
 $stmt = $db->prepare("
-    SELECT r.*, c.CourseName
+    SELECT r.*, c.course_name
     FROM resource_reviews r
-    LEFT JOIN courses c ON r.course_id = c.CourseID
+    LEFT JOIN _courses c ON r.course_id = c.course_id
     WHERE r.review_id = ?
 ");
 $stmt->execute([$id]);
@@ -129,7 +129,7 @@ function renderYesNo(?string $val): string
             <?php if ($review['course_id']) : ?>
             <div class="mt-3">
                 <strong class="text-body-secondary">Linked Course:</strong>
-                <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($review['course_id']) ?>"><?= htmlspecialchars($review['CourseName'] ?: $review['course_id']) ?></a>
+                <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($review['course_id']) ?>"><?= htmlspecialchars($review['course_name'] ?: $review['course_id']) ?></a>
             </div>
             <?php endif; ?>
 
