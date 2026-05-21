@@ -416,12 +416,12 @@ function createCourseSeriesInTerm(
     $pattern = (string)$config['recurrence_pattern'];
 
     $courseStmt = $db->prepare(
-        "SELECT c.CourseID, c.ClassDays, c.StartTime, c.EndTime, c.MinEnroll, c.MaxEnroll,
+        "SELECT c.course_id, c.class_days, c.start_time, c.end_time, c.min_enroll, c.max_enroll,
                 dm.name AS delivery_method_name, p.name AS platform_name
-         FROM courses c
+         FROM _courses c
          LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
-         LEFT JOIN platforms p ON c.Platform = p.id
-         WHERE c.CourseID = ?"
+         LEFT JOIN platforms p ON c.platform = p.id
+         WHERE c.course_id = ?"
     );
     $courseStmt->execute([$courseId]);
     $course = $courseStmt->fetch();
@@ -451,21 +451,21 @@ function createCourseSeriesInTerm(
 
     $baseData = [
         'CourseID' => $courseId,
-        'start_time' => $course['StartTime'] ?: '09:00',
-        'end_time' => $course['EndTime'] ?: '12:00',
+        'start_time' => $course['start_time'] ?: '09:00',
+        'end_time' => $course['end_time'] ?: '12:00',
         'delivery_method' => $course['delivery_method_name'] ?? '',
         'dedicated' => 'ELM',
         'venue_city' => '',
         'webinar_link' => '',
         'platform' => $course['platform_name'] ?? ($config['webinar_platform'] ?? ''),
-        'min_enroll' => $course['MinEnroll'] ?? null,
-        'max_enroll' => $course['MaxEnroll'] ?? null,
+        'min_enroll' => $course['min_enroll'] ?? null,
+        'max_enroll' => $course['max_enroll'] ?? null,
         'notes' => '',
     ];
 
     $seriesId = 'SER-' . date('YmdHis') . '-' . bin2hex(random_bytes(4));
     $preferredSlot = 1;
-    $durationDays = schedulingDurationDays((string)($course['ClassDays'] ?? ''));
+    $durationDays = schedulingDurationDays((string)($course['class_days'] ?? ''));
     $placedIds = [];
     $bumpedNotes = [];
     $skippedNotes = [];
