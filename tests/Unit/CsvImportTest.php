@@ -75,14 +75,14 @@ class CsvImportTest extends TestCase
     public function testImportVenuesCsv(): void
     {
         $csvPath = $this->testDataDir . 'venues.csv';
-        $this->importCsv($csvPath, 'venues', ['VenueID', 'VenueName', 'City', 'Active']);
+        $this->importCsv($csvPath, 'venues', ['venue_id', 'venue_name', 'city', 'active']);
 
-        $stmt = $this->db->query("SELECT * FROM venues WHERE VenueID > 100 ORDER BY VenueID");
+        $stmt = $this->db->query("SELECT * FROM venues WHERE venue_id > 100 ORDER BY venue_id");
         $venues = $stmt->fetchAll();
 
         $this->assertCount(2, $venues);
-        $this->assertEquals('CSV Venue 1', $venues[0]['VenueName']);
-        $this->assertEquals('Victoria', $venues[0]['City']);
+        $this->assertEquals('CSV Venue 1', $venues[0]['venue_name']);
+        $this->assertEquals('Victoria', $venues[0]['city']);
     }
 
     public function testImportCoursesCsv(): void

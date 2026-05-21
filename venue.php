@@ -12,7 +12,7 @@ if (!$venueId) {
     exit;
 }
 
-$stmt = $db->prepare("SELECT * FROM venues WHERE VenueID = ?");
+$stmt = $db->prepare("SELECT * FROM venues WHERE venue_id = ?");
 $stmt->execute([$venueId]);
 $venue = $stmt->fetch();
 
@@ -53,7 +53,7 @@ $totalClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE VenueID = ?");
 $totalClasses->execute([$venueId]);
 $totalClassCount = (int)$totalClasses->fetchColumn();
 
-$page_title = htmlspecialchars($venue['VenueName'] ?? 'Venue');
+$page_title = htmlspecialchars($venue['venue_name'] ?? 'Venue');
 include 'includes/header.php';
 ?>
 
@@ -61,7 +61,7 @@ include 'includes/header.php';
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/venues.php">Venues</a></li>
-            <li class="breadcrumb-item active"><?= htmlspecialchars($venue['VenueName'] ?? '') ?></li>
+            <li class="breadcrumb-item active"><?= htmlspecialchars($venue['venue_name'] ?? '') ?></li>
         </ol>
     </nav>
 
@@ -73,34 +73,34 @@ include 'includes/header.php';
                     <div class="text-center mb-3">
                         <i class="bi bi-geo-alt-fill fs-1"></i>
                     </div>
-                    <h1 class="h4 card-title text-center"><?= htmlspecialchars($venue['VenueName'] ?? '') ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                    <h1 class="h4 card-title text-center"><?= htmlspecialchars($venue['venue_name'] ?? '') ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
 
                     <hr>
 
                     <dl class="row mb-0">
-                        <?php if ($venue['Address']) : ?>
+                        <?php if ($venue['address']) : ?>
                         <dt class="col-sm-4">Address</dt>
                         <dd class="col-sm-8">
-                            <?= htmlspecialchars($venue['Address'] ?? '') ?>
-                            <?php if ($venue['City'] || $venue['StateProvince'] || $venue['ZIPPostal']) : ?>
-                                <br><?= htmlspecialchars($venue['City'] ?? '') ?><?= $venue['StateProvince'] ? ', ' . htmlspecialchars($venue['StateProvince']) : '' ?> <?= htmlspecialchars($venue['ZIPPostal'] ?? '') ?>
+                            <?= htmlspecialchars($venue['address'] ?? '') ?>
+                            <?php if ($venue['city'] || $venue['state_province'] || $venue['zip_postal']) : ?>
+                                <br><?= htmlspecialchars($venue['city'] ?? '') ?><?= $venue['state_province'] ? ', ' . htmlspecialchars($venue['state_province']) : '' ?> <?= htmlspecialchars($venue['zip_postal'] ?? '') ?>
                             <?php endif; ?>
                         </dd>
                         <?php endif; ?>
 
-                        <?php if ($venue['Region']) : ?>
+                        <?php if ($venue['region']) : ?>
                         <dt class="col-sm-4">Region</dt>
                         <dd class="col-sm-8">
-                            <a href="<?= $base ?>/venues.php?region=<?= urlencode($venue['Region']) ?>"><?= htmlspecialchars($venue['Region'] ?? '') ?></a>
+                            <a href="<?= $base ?>/venues.php?region=<?= urlencode($venue['region']) ?>"><?= htmlspecialchars($venue['region'] ?? '') ?></a>
                         </dd>
                         <?php endif; ?>
 
-                        <?php if ($venue['ContactName']) : ?>
+                        <?php if ($venue['contact_name']) : ?>
                         <dt class="col-sm-4">Contact</dt>
                         <dd class="col-sm-8">
-                            <?= htmlspecialchars($venue['ContactName'] ?? '') ?>
-                            <?php if ($venue['BusinessPhone']) : ?>
-                                <br><a href="tel:<?= htmlspecialchars($venue['BusinessPhone'] ?? '') ?>"><?= htmlspecialchars($venue['BusinessPhone'] ?? '') ?></a>
+                            <?= htmlspecialchars($venue['contact_name'] ?? '') ?>
+                            <?php if ($venue['business_phone']) : ?>
+                                <br><a href="tel:<?= htmlspecialchars($venue['business_phone'] ?? '') ?>"><?= htmlspecialchars($venue['business_phone'] ?? '') ?></a>
                             <?php endif; ?>
                             <?php if ($venue['email']) : ?>
                                 <br><a href="mailto:<?= htmlspecialchars($venue['email'] ?? '') ?>"><?= htmlspecialchars($venue['email'] ?? '') ?></a>
@@ -108,14 +108,14 @@ include 'includes/header.php';
                         </dd>
                         <?php endif; ?>
 
-                        <?php if ($venue['CancellationPolicy']) : ?>
+                        <?php if ($venue['cancellation_policy']) : ?>
                         <dt class="col-sm-4">Cancellation</dt>
-                        <dd class="col-sm-8"><?= htmlspecialchars($venue['CancellationPolicy'] ?? '') ?></dd>
+                        <dd class="col-sm-8"><?= htmlspecialchars($venue['cancellation_policy'] ?? '') ?></dd>
                         <?php endif; ?>
 
-                        <?php if ($venue['UnionStatus']) : ?>
+                        <?php if ($venue['union_status']) : ?>
                         <dt class="col-sm-4">Union</dt>
-                        <dd class="col-sm-8"><?= htmlspecialchars($venue['UnionStatus'] ?? '') ?></dd>
+                        <dd class="col-sm-8"><?= htmlspecialchars($venue['union_status'] ?? '') ?></dd>
                         <?php endif; ?>
                     </dl>
                 </div>

@@ -158,12 +158,12 @@ $currentRoles = $currentRolesStmt->fetchAll();
 
 // Get classes this person is teaching/facilitating (via classes_people junction)
 $classesStmt = $db->prepare("
-    SELECT cl.*, c.course_name, v.VenueName, v.City as VenueCity
+    SELECT cl.*, c.course_name, v.venue_name, v.city
     FROM classes cl
     JOIN classes_people cp ON cp.ClassID = cl.ClassID
     JOIN people p ON p.id = cp.person_id
     LEFT JOIN courses c ON cl.CourseID = c.course_id
-    LEFT JOIN venues v ON cl.VenueID = v.VenueID
+    LEFT JOIN venues v ON cl.VenueID = v.venue_id
     WHERE p.IDIR = ? COLLATE NOCASE
       AND cp.Role = 'Facilitator'
       AND cp.ended_at IS NULL
@@ -219,10 +219,10 @@ if ($facilClassTab === 'calendar') {
 
 // Get classes requested by this person
 $requestedClassesStmt = $db->prepare("
-    SELECT cl.*, c.course_name, v.VenueName
+    SELECT cl.*, c.course_name, v.venue_name
     FROM classes cl
     LEFT JOIN courses c ON cl.CourseID = c.course_id
-    LEFT JOIN venues v ON cl.VenueID = v.VenueID
+    LEFT JOIN venues v ON cl.VenueID = v.venue_id
     WHERE cl.requested_by_person_id = ?
     ORDER BY cl.StartDate DESC
 ");

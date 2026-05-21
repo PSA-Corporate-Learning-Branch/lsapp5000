@@ -145,7 +145,7 @@ if (!$class) {
 }
 
 // Load venues for dropdown
-$venues = $db->query("SELECT VenueID, VenueName, City FROM venues WHERE Active = 1 ORDER BY VenueName")->fetchAll(PDO::FETCH_ASSOC);
+$venues = $db->query("SELECT venue_id, venue_name, city FROM venues WHERE active = 1 ORDER BY venue_name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Load people for assignment dropdowns
 $people = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);
@@ -317,9 +317,9 @@ include 'includes/header.php';
                             <select class="form-select" id="VenueSelect" name="VenueID">
                                 <option value="">— Custom / TBD —</option>
                                 <?php foreach ($venues as $v) : ?>
-                                    <option value="<?= (int)$v['VenueID'] ?>"
-                                            <?= (int)($class['VenueID'] ?? 0) === (int)$v['VenueID'] ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($v['VenueName']) ?> (<?= htmlspecialchars($v['City']) ?>)
+                                    <option value="<?= (int)$v['venue_id'] ?>"
+                                            <?= (int)($class['VenueID'] ?? 0) === (int)$v['venue_id'] ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($v['venue_name']) ?> (<?= htmlspecialchars($v['city']) ?>)
                                     </option>
                                 <?php endforeach; ?>
                             </select>

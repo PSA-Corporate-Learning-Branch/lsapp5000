@@ -18,30 +18,30 @@ $conditions = [];
 $params = [];
 
 if ($search) {
-    $conditions[] = "(v.VenueName LIKE :search OR v.Address LIKE :search OR v.City LIKE :search OR v.ContactName LIKE :search)";
+    $conditions[] = "(v.venue_name LIKE :search OR v.address LIKE :search OR v.city LIKE :search OR v.contact_name LIKE :search)";
     $params[':search'] = '%' . $search . '%';
 }
 if ($region) {
-    $conditions[] = "v.Region = :region";
+    $conditions[] = "v.region = :region";
     $params[':region'] = $region;
 }
 if ($city) {
-    $conditions[] = "v.City = :city";
+    $conditions[] = "v.city = :city";
     $params[':city'] = $city;
 }
 if ($status === 'active') {
-    $conditions[] = "v.Active = 1";
+    $conditions[] = "v.active = 1";
 } elseif ($status === 'inactive') {
-    $conditions[] = "v.Active = 0";
+    $conditions[] = "v.active = 0";
 }
 
 $whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
 $orderBy = match ($sortOrder) {
-    'city' => 'v.City ASC, v.VenueName ASC',
-    'region' => 'v.Region ASC, v.City ASC, v.VenueName ASC',
-    'classes' => 'class_count DESC, v.VenueName ASC',
-    default => 'v.VenueName ASC',
+    'city' => 'v.city ASC, v.venue_name ASC',
+    'region' => 'v.region ASC, v.city ASC, v.venue_name ASC',
+    'classes' => 'class_count DESC, v.venue_name ASC',
+    default => 'v.venue_name ASC',
 };
 
 $query = "
@@ -49,9 +49,9 @@ $query = "
         COUNT(DISTINCT cl.ClassID) as class_count,
         COUNT(DISTINCT CASE WHEN cl.StartDate >= date('now') THEN cl.ClassID END) as upcoming_count
     FROM venues v
-    LEFT JOIN classes cl ON v.VenueID = cl.VenueID
+    LEFT JOIN classes cl ON v.venue_id = cl.VenueID
     $whereClause
-    GROUP BY v.VenueID
+    GROUP BY v.venue_id
     ORDER BY $orderBy
 ";
 
@@ -60,14 +60,14 @@ $stmt->execute($params);
 $venues = $stmt->fetchAll();
 
 // Filter options
-$regionOptions = $db->query("SELECT DISTINCT Region FROM venues WHERE Region IS NOT NULL AND Region != '' ORDER BY Region")->fetchAll(PDO::FETCH_COLUMN);
-$cityOptions = $db->query("SELECT DISTINCT City FROM venues WHERE City IS NOT NULL AND City != '' ORDER BY City")->fetchAll(PDO::FETCH_COLUMN);
+$regionOptions = $db->query("SELECT DISTINCT region FROM venues WHERE region IS NOT NULL AND region != '' ORDER BY region")->fetchAll(PDO::FETCH_COLUMN);
+$cityOptions = $db->query("SELECT DISTINCT city FROM venues WHERE city IS NOT NULL AND city != '' ORDER BY city")->fetchAll(PDO::FETCH_COLUMN);
 
 // Stats
 $totalVenues = count($venues);
-$activeVenues = $db->query("SELECT COUNT(*) FROM venues WHERE Active = 1")->fetchColumn();
+$activeVenues = $db->query("SELECT COUNT(*) FROM venues WHERE active = 1")->fetchColumn();
 $venuesWithUpcoming = $db->query("SELECT COUNT(DISTINCT VenueID) FROM classes WHERE StartDate >= date('now') AND VenueID IS NOT NULL")->fetchColumn();
-$uniqueCities = $db->query("SELECT COUNT(DISTINCT City) FROM venues WHERE City IS NOT NULL AND City != ''")->fetchColumn();
+$uniqueCities = $db->query("SELECT COUNT(DISTINCT city) FROM venues WHERE city IS NOT NULL AND city != ''")->fetchColumn();
 
 $page_title = 'Venues';
 include 'includes/header.php';
@@ -177,43 +177,43 @@ include 'includes/header.php';
                                     </thead>
                                     <tbody>
                                         <?php foreach ($venues as $venue) :
-                                            $venueName = trim((string)($venue['VenueName'] ?? ''));
+                                            $venueName = trim((string)($venue['venue_name'] ?? ''));
                                             if ($venueName === '') {
-                                                $venueName = 'Venue #' . (int)$venue['VenueID'];
+                                                $venueName = 'Venue #' . (int)$venue['venue_id'];
                                             }
                                             ?>
                                         <tr>
                                             <td>
-                                                <a href="<?= $base ?>/venue.php?id=<?= (int)$venue['VenueID'] ?>" class="text-decoration-none">
+                                                <a href="<?= $base ?>/venue.php?id=<?= (int)$venue['venue_id'] ?>" class="text-decoration-none">
                                                     <strong><?= htmlspecialchars($venueName) ?></strong>
                                                 </a>
-                                                <?php if ($venue['Address']) : ?>
-                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($venue['Address'] ?? '') ?></small>
+                                                <?php if ($venue['address']) : ?>
+                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($venue['address'] ?? '') ?></small>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
-                                                <?php if ($venue['City']) : ?>
-                                                    <a href="?city=<?= urlencode($venue['City']) ?>" class="text-decoration-none">
-                                                        <?= htmlspecialchars($venue['City'] ?? '') ?>
+                                                <?php if ($venue['city']) : ?>
+                                                    <a href="?city=<?= urlencode($venue['city']) ?>" class="text-decoration-none">
+                                                        <?= htmlspecialchars($venue['city'] ?? '') ?>
                                                     </a>
                                                 <?php else : ?>
                                                     <span class="text-body-secondary">—</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
-                                                <?php if ($venue['Region']) : ?>
-                                                    <a href="?region=<?= urlencode($venue['Region']) ?>" class="text-decoration-none">
-                                                        <?= htmlspecialchars($venue['Region'] ?? '') ?>
+                                                <?php if ($venue['region']) : ?>
+                                                    <a href="?region=<?= urlencode($venue['region']) ?>" class="text-decoration-none">
+                                                        <?= htmlspecialchars($venue['region'] ?? '') ?>
                                                     </a>
                                                 <?php else : ?>
                                                     <span class="text-body-secondary">—</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
-                                                <?php if ($venue['ContactName']) : ?>
-                                                    <?= htmlspecialchars($venue['ContactName'] ?? '') ?>
-                                                    <?php if ($venue['BusinessPhone']) : ?>
-                                                        <br><small class="text-body-secondary"><?= htmlspecialchars($venue['BusinessPhone'] ?? '') ?></small>
+                                                <?php if ($venue['contact_name']) : ?>
+                                                    <?= htmlspecialchars($venue['contact_name'] ?? '') ?>
+                                                    <?php if ($venue['business_phone']) : ?>
+                                                        <br><small class="text-body-secondary"><?= htmlspecialchars($venue['business_phone'] ?? '') ?></small>
                                                     <?php endif; ?>
                                                     <?php if ($venue['email']) : ?>
                                                         <br><small><a href="mailto:<?= htmlspecialchars($venue['email'] ?? '') ?>"><?= htmlspecialchars($venue['email'] ?? '') ?></a></small>

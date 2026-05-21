@@ -35,9 +35,9 @@ function getImportMappings(): array
             'source'       => 'venues.csv',
             'type'         => 'csv',
             'table'        => 'venues',
-            'pk'           => ['VenueID'],
-            'aliases'      => ['Union' => 'UnionStatus'],
-            'numericCols'  => ['VenueID', 'Votes'],
+            'pk'           => ['venue_id'],
+            'aliases'      => ['Union' => 'union_status'],
+            'numericCols'  => ['venue_id', 'votes'],
         ],
         [
             'source'         => 'courses.csv',
@@ -993,7 +993,7 @@ function runForeignKeyChecks(PDO $db, string $table): array
     $checks = [
         'classes' => [
             ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'CourseID'],
-            ['column' => 'VenueID',  'refTable' => 'venues',  'refColumn' => 'VenueID'],
+            ['column' => 'VenueID',  'refTable' => 'venues',  'refColumn' => 'venue_id'],
         ],
         'classes_changes' => [
             ['column' => 'ClassID', 'refTable' => 'classes', 'refColumn' => 'ClassID'],
