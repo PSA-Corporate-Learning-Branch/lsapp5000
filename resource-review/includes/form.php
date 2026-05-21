@@ -113,14 +113,14 @@ $currentStep = 1;
                                 <?= ($review['resource_type'] ?? '') === 'Corporate catalog course' ? 'required' : '' ?>>
                             <option value="">Select a course&hellip;</option>
                             <?php foreach ($courses as $course) : ?>
-                            <option value="<?= htmlspecialchars($course['CourseID']) ?>"
-                                    data-name="<?= htmlspecialchars($course['CourseName'] ?? '') ?>"
-                                    data-topic="<?= htmlspecialchars($course['Topics'] ?? '') ?>"
-                                    data-audience="<?= htmlspecialchars($course['Audience'] ?? '') ?>"
-                                    data-method="<?= htmlspecialchars($course['Method'] ?? '') ?>"
-                                    data-partner="<?= htmlspecialchars($course['PartnerName'] ?? '') ?>"
-                                    <?= ($review['course_id'] ?? '') === $course['CourseID'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($course['CourseName']) ?>
+                            <option value="<?= htmlspecialchars($course['course_id']) ?>"
+                                    data-name="<?= htmlspecialchars($course['course_name'] ?? '') ?>"
+                                    data-topic="<?= htmlspecialchars($course['topic'] ?? '') ?>"
+                                    data-audience="<?= htmlspecialchars($course['audience'] ?? '') ?>"
+                                    data-method="<?= htmlspecialchars($course['method'] ?? '') ?>"
+                                    data-partner="<?= htmlspecialchars($course['partner_name'] ?? '') ?>"
+                                    <?= ($review['course_id'] ?? '') === $course['course_id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($course['course_name']) ?>
                             </option>
                             <?php endforeach; ?>
                         </select>

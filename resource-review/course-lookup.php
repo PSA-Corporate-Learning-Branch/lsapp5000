@@ -21,13 +21,13 @@ if (!$courseId) {
 }
 
 $stmt = $db->prepare("
-    SELECT c.CourseName, t.name AS Topics, a.name AS Audience, dm.name AS Method, p.name AS partner
-    FROM courses c
-    LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    SELECT c.course_name, t.name AS topic, a.name AS audience, dm.name AS method, p.name AS partner
+    FROM _courses c
+    LEFT JOIN partners p ON c.learninghub_partner_id = p.id
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     LEFT JOIN audiences a ON a.id = c.audience_id
     LEFT JOIN topics t ON t.id = c.topic_id
-    WHERE c.CourseID = ?
+    WHERE c.course_id = ?
 ");
 $stmt->execute([$courseId]);
 $course = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -38,9 +38,9 @@ if (!$course) {
 }
 
 echo json_encode([
-    'name' => $course['CourseName'] ?? '',
-    'topic' => $course['Topics'] ?? '',
-    'audience' => $course['Audience'] ?? '',
-    'delivery_method' => $course['Method'] ?? '',
+    'name' => $course['course_name'] ?? '',
+    'topic' => $course['topic'] ?? '',
+    'audience' => $course['audience'] ?? '',
+    'delivery_method' => $course['method'] ?? '',
     'partner' => $course['partner'] ?? '',
 ]);
