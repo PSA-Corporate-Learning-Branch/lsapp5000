@@ -15,7 +15,7 @@ if (!$id) {
 $stmt = $db->prepare("
     SELECT r.*, c.course_name
     FROM resource_reviews r
-    LEFT JOIN _courses c ON r.course_id = c.course_id
+    LEFT JOIN courses c ON r.course_id = c.course_id
     WHERE r.review_id = ?
 ");
 $stmt->execute([$id]);

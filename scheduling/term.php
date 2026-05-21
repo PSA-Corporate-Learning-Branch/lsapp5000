@@ -106,7 +106,7 @@ if ($view === 'month') {
     $stmt = $db->prepare(
         "SELECT sc.*, c.course_name, c.course_short, c.class_days
          FROM scheduling_classes sc
-         JOIN _courses c ON sc.CourseID = c.course_id
+         JOIN courses c ON sc.CourseID = c.course_id
          WHERE sc.term_id = ? AND sc.start_date <= ?
          ORDER BY sc.start_date, sc.time_slot"
     );

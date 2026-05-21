@@ -418,7 +418,7 @@ function createCourseSeriesInTerm(
     $courseStmt = $db->prepare(
         "SELECT c.course_id, c.class_days, c.start_time, c.end_time, c.min_enroll, c.max_enroll,
                 dm.name AS delivery_method_name, p.name AS platform_name
-         FROM _courses c
+         FROM courses c
          LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
          LEFT JOIN platforms p ON c.platform = p.id
          WHERE c.course_id = ?"

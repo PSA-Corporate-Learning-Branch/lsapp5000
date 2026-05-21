@@ -32,7 +32,7 @@ class DatabaseConnectionTest extends TestCase
     public function testTablesExist(): void
     {
         $expectedTables = [
-            'people', 'venues', '_courses', 'classes',
+            'people', 'venues', 'courses', 'classes',
             'topics', 'audiences', 'delivery_methods',
             'partners', 'platforms', 'courses_people',
             'classes_changes', 'classes_notes',
@@ -41,7 +41,6 @@ class DatabaseConnectionTest extends TestCase
             'courses_changes', 'courses_changes_categories',
             'courses_changes_comments', 'courses_changes_timeline',
             'sync_runs', 'course_changes',
-            'api_tokens', 'api_rate_limits',
             'email_templates', 'email_log', 'email_queue',
             'learners', 'enrollments', 'completions', 'cohorts',
             'cohort_sessions', 'cohort_enrollments',
@@ -56,7 +55,7 @@ class DatabaseConnectionTest extends TestCase
             $this->assertContains($table, $tables, "Table $table should exist");
         }
 
-        $stmt = $this->db->query("SELECT name FROM sqlite_master WHERE type='view' AND name='courses'");
-        $this->assertSame('courses', $stmt->fetchColumn(), 'Phase E.1 compatibility view `courses` should exist over `_courses`');
+        $stmt = $this->db->query("SELECT type FROM sqlite_master WHERE name='courses'");
+        $this->assertSame('table', $stmt->fetchColumn(), 'Post-Phase-E.1: `courses` should be a plain table (no compatibility view)');
     }
 }

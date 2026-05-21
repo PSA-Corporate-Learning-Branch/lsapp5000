@@ -95,7 +95,6 @@ Standalone directories with own auth/header/footer:
 - `queries/`: Saved SQL query editor/runner with CSV export (superadmin, read-only PDO connection)
 - `links/`: Footer link manager — hierarchical categories with CRUD admin
 - `documentation/`: Documentation hub — GitHub docs mirror with FTS search, Parsedown rendering, image proxy. Admins (`role_level >= 1`) can edit pages in-app via EasyMDE when `documentation_write_mode = direct-to-main`; saves commit straight to `main` with `[skip ci]` and an audit row. See [Documentation Hub guide](docs/guides/documentation-hub.md).
-- `api/`: REST API with bearer token auth, rate limiting, 23+ endpoints
 - `openaccess/`: Public course pages gated by shared access codes
 - `partners/`: Partner approval workflow with email notifications
 - `scheduling/`: Tentative class scheduling — term-based planning with facilitator confirmation workflow, series management, and submit-to-operations bridge. See [Class Scheduling Guide](docs/guides/class-scheduling.md).
@@ -171,8 +170,6 @@ Three-tier RBAC stored as `role_level` INTEGER on `people`:
 - `isAdmin()` — `role_level >= 1`
 - `isSuperUser()` — `role_level >= 2`
 - `requireAuth(bool|int)` — `false`/`0` = any auth user, `1` = admin, `2`/`true` = super
-
-**API equivalent**: `apiRequireAuth(bool|int)` in `api/bootstrap.php`
 
 **UI indicators**: Header shows "Super" badge (red) for level 2, "Admin" badge (amber) for level 1. `people.php` has sortable Access column.
 

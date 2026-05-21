@@ -18,7 +18,7 @@ $stmt = $db->prepare(
     . " dm.name AS course_delivery_method, p.name AS course_platform,"
     . " t.name AS term_name, t.id AS term_id, t.status AS term_status"
     . " FROM scheduling_classes sc"
-    . " JOIN _courses c ON sc.CourseID = c.course_id"
+    . " JOIN courses c ON sc.CourseID = c.course_id"
     . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"
     . " LEFT JOIN platforms p ON c.platform = p.id"
     . " JOIN scheduling_terms t ON sc.term_id = t.id"
@@ -41,7 +41,7 @@ $dayClasses = [];
 $dayStmt = $db->prepare(
     "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.course_short, c.course_name"
     . " FROM scheduling_classes sc"
-    . " JOIN _courses c ON sc.CourseID = c.course_id"
+    . " JOIN courses c ON sc.CourseID = c.course_id"
     . " WHERE sc.term_id = ? AND sc.start_date = ?"
     . " ORDER BY sc.time_slot"
 );
@@ -61,7 +61,7 @@ $people = $db->query(
 // Load courses for selector (webinar/classroom/blended only)
 $courses = $db->query(
     "SELECT c.course_id, c.course_name, c.course_short"
-    . " FROM _courses c"
+    . " FROM courses c"
     . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"
     . " WHERE c.status = 'Active'"
     . " AND dm.name IN ('Webinar', 'Classroom', 'Blended')"

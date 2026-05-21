@@ -86,7 +86,7 @@ if (!$courseid) {
     exit;
 }
 
-$cnStmt = $db->prepare("SELECT course_id, course_name, status, is_moodle, delivery_method_id, alchemer FROM _courses WHERE course_id = ?");
+$cnStmt = $db->prepare("SELECT course_id, course_name, status, is_moodle, delivery_method_id, alchemer FROM courses WHERE course_id = ?");
 $cnStmt->execute([$courseid]);
 $course = $cnStmt->fetch();
 if (!$course) {

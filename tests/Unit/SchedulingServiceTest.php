@@ -163,7 +163,7 @@ class SchedulingServiceTest extends TestCase
 
     public function testSubmitFinalizedTermSetsEndDateForMultiDayCourse(): void
     {
-        $this->db->exec("UPDATE _courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE001'");
         finalizeTerm($this->db, 2);
         respondToAssignment($this->db, 3, 'confirmed', '', 'TEST001');
 
@@ -246,7 +246,7 @@ class SchedulingServiceTest extends TestCase
 
     public function testGetClassesForWeekExpandsMultiDayClassAcrossCoveredDays(): void
     {
-        $this->db->exec("UPDATE _courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE001'");
         $classes = getSchedulingClassesForWeek($this->db, 1, '2026-05-04');
 
         $this->assertArrayHasKey('2026-05-05', $classes);

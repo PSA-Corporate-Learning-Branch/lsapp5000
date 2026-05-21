@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $messageType = 'success';
         }
     } elseif ($action === 'delete' && $id) {
-        $checkStmt = $db->prepare("SELECT COUNT(*) FROM _courses WHERE learninghub_partner_id = ?");
+        $checkStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE learninghub_partner_id = ?");
         $checkStmt->execute([$id]);
         $linkedCourses = $checkStmt->fetchColumn();
 
@@ -140,11 +140,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     } elseif ($action === 'approve_course') {
         $courseId = $_POST['course_id'] ?? '';
         if ($courseId) {
-            $db->prepare("UPDATE _courses SET status = 'Active', modified_at = datetime('now', 'localtime') WHERE course_id = ? AND status IN ('Request', 'Requested')")->execute([$courseId]);
+            $db->prepare("UPDATE courses SET status = 'Active', modified_at = datetime('now', 'localtime') WHERE course_id = ? AND status IN ('Request', 'Requested')")->execute([$courseId]);
 
             // Send approval emails
             require_once __DIR__ . '/../includes/email_service.php';
-            $courseStmt = $db->prepare("SELECT c.course_name, c.learninghub_partner_id, p.name as partner_name FROM _courses c LEFT JOIN partners p ON c.learninghub_partner_id = p.id WHERE c.course_id = ?");
+            $courseStmt = $db->prepare("SELECT c.course_name, c.learninghub_partner_id, p.name as partner_name FROM courses c LEFT JOIN partners p ON c.learninghub_partner_id = p.id WHERE c.course_id = ?");
             $courseStmt->execute([$courseId]);
             $courseData = $courseStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -173,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     } elseif ($action === 'reject_course') {
         $courseId = $_POST['course_id'] ?? '';
         if ($courseId) {
-            $db->prepare("UPDATE _courses SET status = 'Draft', modified_at = datetime('now', 'localtime') WHERE course_id = ? AND status IN ('Request', 'Requested')")->execute([$courseId]);
+            $db->prepare("UPDATE courses SET status = 'Draft', modified_at = datetime('now', 'localtime') WHERE course_id = ? AND status IN ('Request', 'Requested')")->execute([$courseId]);
             $message = 'Course returned to draft.';
             $messageType = 'success';
         }
@@ -286,7 +286,7 @@ $query = "
            COUNT(CASE WHEN c.status = 'Active' THEN 1 END) as active_count,
            (SELECT COUNT(*) FROM partner_contacts pc WHERE pc.partner_id = p.id) as contact_count
     FROM partners p
-    LEFT JOIN _courses c ON c.learninghub_partner_id = p.id
+    LEFT JOIN courses c ON c.learninghub_partner_id = p.id
     $whereClause
     GROUP BY p.id
     ORDER BY $orderBy
@@ -335,7 +335,7 @@ if ($isAdmin) {
     $courseStmt = $db->query("
         SELECT c.course_id, c.course_name, c.status, c.platform, dm.name AS method, c.requested,
                p.name as partner_name, p.id as partner_id
-        FROM _courses c
+        FROM courses c
         JOIN partners p ON c.learninghub_partner_id = p.id
         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
         WHERE c.status IN ('Request', 'Requested')

@@ -94,46 +94,6 @@ class ExportsAndAuditTest extends TestCase
         return $dbPath;
     }
 
-    public function testSavedQueryApiRunWritesAuditEvent(): void
-    {
-        $stmt = $this->db->prepare("
-            INSERT INTO saved_queries (name, description, sql_text, parameters_json, created_by, updated_by)
-            VALUES (?, ?, ?, ?, ?, ?)
-        ");
-        $stmt->execute([
-            'People By Status',
-            'List people by status',
-            'SELECT IDIR, Status FROM people WHERE Status = {status} ORDER BY IDIR',
-            json_encode([['name' => 'status', 'default' => 'Active']]),
-            'TESTSUPER',
-            'TESTSUPER',
-        ]);
-        $queryId = (int)$this->db->lastInsertId();
-
-        $response = $this->requestPage(
-            'api/saved-queries.php',
-            ['id' => (string)$queryId, 'run' => '1', 'status' => 'Active'],
-            [],
-            ['REMOTE_USER' => 'IDIR\\TESTSUPER']
-        );
-        $body = json_decode($response['body'], true);
-
-        $audit = $this->db->query("
-            SELECT action, entity_type, entity_id, actor, context_json
-            FROM audit_log
-            WHERE event_type = 'access' AND entity_type = 'saved_queries' AND entity_id = '{$queryId}'
-            ORDER BY id DESC
-            LIMIT 1
-        ")->fetch();
-
-        $this->assertSame(200, $response['status']);
-        $this->assertSame('People By Status', $body['data']['query_name'] ?? null);
-        $this->assertGreaterThanOrEqual(3, $body['data']['row_count'] ?? 0);
-        $this->assertSame('execute', $audit['action'] ?? null);
-        $this->assertSame('TESTSUPER', $audit['actor'] ?? null);
-        $this->assertStringContainsString('"api_auth_mode":"session"', $audit['context_json'] ?? '');
-    }
-
     public function testSavedQueryCsvExportWritesAuditEvent(): void
     {
         $stmt = $this->db->prepare("

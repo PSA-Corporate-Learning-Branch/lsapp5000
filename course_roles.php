@@ -31,7 +31,7 @@ $rolesStmt = $db->query("
            COUNT(DISTINCT CASE WHEN c.status != 'Active' THEN cp.CourseID END) AS inactive_count
     FROM courses_people cp
     JOIN people p ON p.id = cp.person_id
-    JOIN _courses c ON c.course_id = cp.CourseID
+    JOIN courses c ON c.course_id = cp.CourseID
     WHERE cp.ended_at IS NULL
     GROUP BY cp.Role
     ORDER BY cp.Role
@@ -44,7 +44,7 @@ foreach ($allRoles as $r) {
     $uStmt = $db->prepare("
         SELECT COUNT(CASE WHEN c.status = 'Active' THEN 1 END) AS active,
                COUNT(CASE WHEN c.status != 'Active' THEN 1 END) AS inactive
-        FROM _courses c
+        FROM courses c
         LEFT JOIN courses_people cp ON cp.CourseID = c.course_id AND cp.Role = ?
         WHERE cp.CourseID IS NULL
     ");
@@ -59,7 +59,7 @@ if ($showUnassigned && $selectedRole) {
     $statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active';
     $ucStmt = $db->prepare("
         SELECT c.course_id, c.course_name, c.status
-        FROM _courses c
+        FROM courses c
         LEFT JOIN courses_people cp ON cp.CourseID = c.course_id AND cp.Role = ?
         WHERE cp.CourseID IS NULL AND c.status = ?
         ORDER BY c.course_name
@@ -81,7 +81,7 @@ if ($selectedPerson && $selectedRole) {
     $pcStmt = $db->prepare("
         SELECT cp.CourseID, c.course_name, c.status AS course_status, cp.Date, cp.Role
         FROM courses_people cp
-        JOIN _courses c ON c.course_id = cp.CourseID
+        JOIN courses c ON c.course_id = cp.CourseID
         JOIN people pp ON pp.id = cp.person_id
         WHERE pp.IDIR = ? COLLATE NOCASE AND cp.Role = ?
           AND cp.ended_at IS NULL
@@ -117,7 +117,7 @@ if ($selectedRole && !$selectedPerson) {
                SUM(CASE WHEN c.status != 'Active' OR c.status IS NULL THEN 1 ELSE 0 END) AS inactive_courses
         FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        JOIN _courses c ON c.course_id = cp.CourseID
+        JOIN courses c ON c.course_id = cp.CourseID
         WHERE $whereClause
           AND cp.ended_at IS NULL
         GROUP BY p.id

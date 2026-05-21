@@ -23,7 +23,7 @@ enforceCliOnly();
  *   resource_reviews, courses_changes (+ timeline, files, links).
  *
  * Preserved (never touched here — survive across re-imports):
- *   audit_log, app_settings, page_feedback, saved_queries, api_tokens,
+ *   audit_log, app_settings, page_feedback, saved_queries,
  *   email_templates, email_log, email_queue, github_docs (+ FTS),
  *   scheduled_tasks, access_requests, course_team_roles (seeded once),
  *   leave_entries, leave_types, holiday_calendar, scheduling_*,
@@ -60,7 +60,7 @@ $importDataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'import-data' . DIRECT
 $csvFiles = [
     'people.csv' => 'people',
     'venues.csv' => 'venues',
-    'courses.csv' => '_courses',
+    'courses.csv' => 'courses',
     'classes.csv' => 'classes',
     'changes-class.csv' => 'classes_changes',
     'notes.csv' => 'classes_notes',
@@ -73,14 +73,14 @@ $csvFiles = [
 // not match (case-insensitively) the DB column it should land in.
 // Keep in sync with the 'aliases' entries in includes/import_verifier.php.
 //
-// The _courses block maps the legacy PascalCase CSV headers to the
+// The courses block maps the legacy PascalCase CSV headers to the
 // snake_case columns introduced in Phase E.1. CSV headers that map to
 // columns dropped in earlier phases (RequestedBy, modifiedby, Method,
 // Topics, Audience, TaxProcessedBy, etc.) are intentionally absent —
 // the importer silently skips unmapped headers.
 $csvAliases = [
     'venues' => ['Union' => 'UnionStatus'],
-    '_courses' => [
+    'courses' => [
         'CourseID' => 'course_id',
         'CourseName' => 'course_name',
         'CourseShort' => 'course_short',
@@ -585,7 +585,7 @@ try {
         // Resolve IDIR → people.id at import time. Pre-step: ensure the syncbot
         // system actor exists (people.csv ships AuditBot but not syncbot, and
         // ELM sync rows reference it).
-        if ($tableName === '_courses' || $tableName === 'classes') {
+        if ($tableName === 'courses' || $tableName === 'classes') {
             // people.csv has no `id` column — the courses_people block
             // historically backfilled id=rowid as a side effect, but courses
             // and classes import before that. Lift the backfill here so
@@ -608,7 +608,7 @@ try {
         // each row's text values via the prebuilt lookup maps before the
         // generic loop runs. Unresolved names are tracked for a summary.
         // Also resolve RequestedBy + modifiedby IDIRs to *_person_id FKs.
-        if ($tableName === '_courses') {
+        if ($tableName === 'courses') {
             $idirLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
             $resolveIdir = function ($idir) use ($idirLookup) {
                 $idir = trim((string)$idir);
@@ -788,7 +788,7 @@ try {
                             if ($dbColumn === 'learninghub_partner_id') {
                                 $paramValue = is_numeric($value) ? intval($value) : null;
                             } elseif (in_array($dbColumn, ['course_id', 'ClassID'])) {
-                                // course_id (_courses) and ClassID (classes) can contain non-numeric
+                                // course_id (courses) and ClassID (classes) can contain non-numeric
                                 // characters (timestamps with hyphens), so keep as TEXT.
                                 $paramValue = $value;
                             } elseif (is_numeric($value)) {
@@ -813,7 +813,7 @@ try {
                             $paramValue = is_numeric($value) ? floatval($value) : null;
                         } else {
                             // Special handling for datetime columns. Lower-case
-                            // values are _courses snake_case after Phase E.1;
+                            // values are courses snake_case after Phase E.1;
                             // PascalCase values are classes/classes_changes
                             // columns that weren't renamed.
                             if (in_array($dbColumn, [
@@ -1292,9 +1292,9 @@ try {
 
     // Special report for courses
     echo "\n=== Course Statistics ===\n";
-    $activeCount = $db->query("SELECT COUNT(*) FROM _courses WHERE status = 'Active'")->fetchColumn();
-    $hubCount = $db->query("SELECT COUNT(*) FROM _courses WHERE hub_published = 1")->fetchColumn();
-    $totalCount = $db->query("SELECT COUNT(*) FROM _courses")->fetchColumn();
+    $activeCount = $db->query("SELECT COUNT(*) FROM courses WHERE status = 'Active'")->fetchColumn();
+    $hubCount = $db->query("SELECT COUNT(*) FROM courses WHERE hub_published = 1")->fetchColumn();
+    $totalCount = $db->query("SELECT COUNT(*) FROM courses")->fetchColumn();
     echo "Total courses: $totalCount\n";
     echo "Active courses: $activeCount\n";
     echo "Learning Hub courses: $hubCount\n";

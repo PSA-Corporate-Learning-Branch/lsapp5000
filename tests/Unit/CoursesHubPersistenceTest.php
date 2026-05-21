@@ -10,7 +10,7 @@ class CoursesHubPersistenceTest extends TestCase
 {
     public function testPersistenceColumnsHaveExpectedShape(): void
     {
-        $columns = $this->db->query("PRAGMA table_info(_courses)")->fetchAll(PDO::FETCH_ASSOC);
+        $columns = $this->db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_ASSOC);
         $byName = [];
         foreach ($columns as $c) {
             $byName[$c['name']] = $c;
@@ -28,7 +28,7 @@ class CoursesHubPersistenceTest extends TestCase
 
     public function testOldColumnsAreGone(): void
     {
-        $columns = $this->db->query("PRAGMA table_info(_courses)")->fetchAll(PDO::FETCH_COLUMN, 1);
+        $columns = $this->db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_COLUMN, 1);
         $this->assertNotContains('HubIncludePersist', $columns);
         $this->assertNotContains('HubIncludePersistState', $columns);
         $this->assertNotContains('HubPersistMessage', $columns);
@@ -37,7 +37,7 @@ class CoursesHubPersistenceTest extends TestCase
 
     public function testStateCheckRejectsInvalidValue(): void
     {
-        $stmt = $this->db->prepare("INSERT INTO _courses (course_id, course_name, hub_persistent, hub_persist_state) VALUES (?, ?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO courses (course_id, course_name, hub_persistent, hub_persist_state) VALUES (?, ?, ?, ?)");
 
         $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/CHECK constraint failed/i');

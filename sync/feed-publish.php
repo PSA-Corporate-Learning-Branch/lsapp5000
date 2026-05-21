@@ -62,7 +62,7 @@ $counts = [];
 // See docs/guides/data-sync.md § "How feed publishing decides what to include".
 $courses = $db->query("
     SELECT c.*, p.name AS partner_name, dm.name AS method, a.name AS audience, t.name AS topic
-    FROM _courses c
+    FROM courses c
     LEFT JOIN partners p ON c.learninghub_partner_id = p.id
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     LEFT JOIN audiences a ON a.id = c.audience_id

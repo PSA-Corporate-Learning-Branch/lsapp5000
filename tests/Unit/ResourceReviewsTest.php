@@ -168,7 +168,7 @@ class ResourceReviewsTest extends TestCase
         $stmt = $this->db->prepare("
             SELECT r.resource_name, c.course_name
             FROM resource_reviews r
-            JOIN _courses c ON r.course_id = c.course_id
+            JOIN courses c ON r.course_id = c.course_id
             WHERE r.review_id = ?
         ");
         $stmt->execute(['review-fk']);

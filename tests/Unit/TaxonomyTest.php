@@ -55,7 +55,7 @@ class TaxonomyTest extends TestCase
         $row = $this->db->query("
             SELECT t.name, COUNT(c.course_id) as course_count
             FROM topics t
-            LEFT JOIN _courses c ON c.topic_id = t.id
+            LEFT JOIN courses c ON c.topic_id = t.id
             GROUP BY t.id
             HAVING course_count > 0
         ")->fetch();
@@ -124,7 +124,7 @@ class TaxonomyTest extends TestCase
     {
         $row = $this->db->query("
             SELECT c.course_name, t.name as topic_name
-            FROM _courses c
+            FROM courses c
             JOIN topics t ON c.topic_id = t.id
             WHERE c.course_id = 'COURSE001'
         ")->fetch();
@@ -137,7 +137,7 @@ class TaxonomyTest extends TestCase
     {
         $row = $this->db->query("
             SELECT c.course_name, a.name as audience_name
-            FROM _courses c
+            FROM courses c
             JOIN audiences a ON c.audience_id = a.id
             WHERE c.course_id = 'COURSE001'
         ")->fetch();
@@ -264,9 +264,9 @@ class TaxonomyTest extends TestCase
     {
         $this->db->prepare("INSERT INTO platforms (id, name) VALUES (?, ?)")
             ->execute(['used-plat', 'Used Platform']);
-        $this->db->exec("INSERT INTO _courses (course_id, course_name, platform) VALUES ('PLAT-TEST', 'Platform Test Course', 'used-plat')");
+        $this->db->exec("INSERT INTO courses (course_id, course_name, platform) VALUES ('PLAT-TEST', 'Platform Test Course', 'used-plat')");
 
-        $count = (int) $this->db->query("SELECT COUNT(*) FROM _courses WHERE platform = 'used-plat'")->fetchColumn();
+        $count = (int) $this->db->query("SELECT COUNT(*) FROM courses WHERE platform = 'used-plat'")->fetchColumn();
         $this->assertGreaterThan(0, $count);
     }
 

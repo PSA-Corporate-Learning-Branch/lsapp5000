@@ -55,7 +55,7 @@ if ($tab === 'calendar') {
                cl.DeliveryMethod, cl.Enrolled, cl.MaxEnroll,
                c.course_id, c.course_name, v.VenueName, v.City
         FROM classes cl
-        JOIN _courses c ON cl.CourseID = c.course_id
+        JOIN courses c ON cl.CourseID = c.course_id
         LEFT JOIN venues v ON cl.VenueID = v.VenueID
         WHERE cl.StartDate <= :end
           AND COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate) >= :start
@@ -176,7 +176,7 @@ $query = "
         cl.AttendanceReturned,
         cl.EvaluationsReturned
     FROM classes cl
-    JOIN _courses c ON cl.CourseID = c.course_id
+    JOIN courses c ON cl.CourseID = c.course_id
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
     $whereClause
     ORDER BY $orderBy

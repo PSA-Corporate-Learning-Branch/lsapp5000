@@ -75,19 +75,19 @@ while ($row = $stmt->fetch()) {
 }
 
 $deliveryOptions = [];
-$stmt = $db->query("SELECT DISTINCT dm.name FROM delivery_methods dm JOIN _courses c ON c.delivery_method_id = dm.id WHERE c.status = 'Active' ORDER BY dm.display_order, dm.name");
+$stmt = $db->query("SELECT DISTINCT dm.name FROM delivery_methods dm JOIN courses c ON c.delivery_method_id = dm.id WHERE c.status = 'Active' ORDER BY dm.display_order, dm.name");
 while ($row = $stmt->fetch()) {
     $deliveryOptions[] = $row['name'];
 }
 
 $partnerOptions = [];
-$stmt = $db->query("SELECT p.id, p.name FROM partners p INNER JOIN _courses c ON c.learninghub_partner_id = p.id GROUP BY p.id ORDER BY p.name");
+$stmt = $db->query("SELECT p.id, p.name FROM partners p INNER JOIN courses c ON c.learninghub_partner_id = p.id GROUP BY p.id ORDER BY p.name");
 while ($row = $stmt->fetch()) {
     $partnerOptions[] = $row;
 }
 
 $platformOptions = [];
-$stmt = $db->query("SELECT DISTINCT platform FROM _courses WHERE platform IS NOT NULL AND platform != '' ORDER BY platform");
+$stmt = $db->query("SELECT DISTINCT platform FROM courses WHERE platform IS NOT NULL AND platform != '' ORDER BY platform");
 while ($row = $stmt->fetch()) {
     $platformOptions[] = $row['platform'];
 }
@@ -113,14 +113,14 @@ if ($search) {
 
     // courses_fts shadow table keeps PascalCase columns (CourseID, CourseName)
     // by design — see #109 — so its references stay as-is, joined onto
-    // _courses.course_id.
+    // courses.course_id.
     if ($useFts) {
         $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
                                c.hub_published, p.name as partner_name, bm25(courses_fts) as rank
                         FROM courses_fts fts
-                        JOIN _courses c ON c.course_id = fts.CourseID
+                        JOIN courses c ON c.course_id = fts.course_id
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
                         LEFT JOIN audiences a ON a.id = c.audience_id
@@ -131,7 +131,7 @@ if ($search) {
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
                                c.hub_published, p.name as partner_name, -100 as rank
-                        FROM _courses c
+                        FROM courses c
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
                         LEFT JOIN audiences a ON a.id = c.audience_id
@@ -139,7 +139,7 @@ if ($search) {
                         WHERE (c.course_short LIKE :search_exact OR c.course_name LIKE :search_start OR c.item_code LIKE :search_exact)
                         AND c.course_id NOT IN (
                             SELECT c2.course_id FROM courses_fts fts2
-                            JOIN _courses c2 ON c2.course_id = fts2.CourseID
+                            JOIN courses c2 ON c2.course_id = fts2.course_id
                             WHERE courses_fts MATCH :search
                         )";
         $baseParams = [
@@ -153,7 +153,7 @@ if ($search) {
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
                                c.hub_published, p.name as partner_name, 0 as rank
-                        FROM _courses c
+                        FROM courses c
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
                         LEFT JOIN audiences a ON a.id = c.audience_id
@@ -171,7 +171,7 @@ if ($search) {
                            c.platform, c.learninghub_partner_id, c.status,
                            c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
                            c.hub_published, p.name as partner_name, 0 as rank
-                    FROM _courses c
+                    FROM courses c
                     LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
                     LEFT JOIN audiences a ON a.id = c.audience_id

@@ -75,7 +75,7 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
 
     $courses = $db->query("
         SELECT course_id, course_name, course_short, course_description, pre_work, open_access_optin
-        FROM _courses
+        FROM courses
         WHERE open_access_optin IS NOT NULL
     ")->fetchAll(PDO::FETCH_ASSOC);
 

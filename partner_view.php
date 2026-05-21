@@ -42,7 +42,7 @@ $contacts = $contactStmt->fetchAll();
 $courseStmt = $db->prepare("
     SELECT c.course_id, c.course_name, c.course_short, c.course_name_slug, c.status, dm.name AS method, c.platform,
            c.registration_link, c.hub_published, c.elm_course_id
-    FROM _courses c
+    FROM courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE c.learninghub_partner_id = ?
     ORDER BY c.course_name

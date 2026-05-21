@@ -45,7 +45,7 @@ class FeedPublishTest extends TestCase
         $data = array_merge($defaults, $overrides);
 
         $this->db->prepare("
-            INSERT INTO _courses (course_id, course_name, status, hub_published, hub_include_sync,
+            INSERT INTO courses (course_id, course_name, status, hub_published, hub_include_sync,
                 learninghub_partner_id, course_description, platform, elm_course_id,
                 keywords, course_name_slug, item_code)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -66,7 +66,7 @@ class FeedPublishTest extends TestCase
 
         $courses = $this->db->query("
             SELECT c.*, p.name AS partner_name
-            FROM _courses c
+            FROM courses c
             LEFT JOIN partners p ON c.learninghub_partner_id = p.id
             WHERE c.status = 'Active'
               AND c.hub_published = 1
@@ -82,7 +82,7 @@ class FeedPublishTest extends TestCase
         $this->insertFeedCourse('INACTIVE1', 'Inactive', '1', ['status' => 'Inactive']);
 
         $count = $this->db->query("
-            SELECT COUNT(*) FROM _courses
+            SELECT COUNT(*) FROM courses
             WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
         ")->fetchColumn();
 
@@ -94,7 +94,7 @@ class FeedPublishTest extends TestCase
         $this->insertFeedCourse('NOHUB1', 'No Hub', '1', ['hub_published' => 0]);
 
         $count = $this->db->query("
-            SELECT COUNT(*) FROM _courses
+            SELECT COUNT(*) FROM courses
             WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
         ")->fetchColumn();
 
@@ -106,10 +106,10 @@ class FeedPublishTest extends TestCase
         $this->insertFeedCourse('NOPART1', 'No Partner', '1', ['learninghub_partner_id' => null]);
 
         // Need to update directly since the insert helper won't set NULL through prepared stmt
-        $this->db->exec("UPDATE _courses SET learninghub_partner_id = NULL WHERE course_id = 'NOPART1'");
+        $this->db->exec("UPDATE courses SET learninghub_partner_id = NULL WHERE course_id = 'NOPART1'");
 
         $count = $this->db->query("
-            SELECT COUNT(*) FROM _courses
+            SELECT COUNT(*) FROM courses
             WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
         ")->fetchColumn();
 
@@ -120,12 +120,12 @@ class FeedPublishTest extends TestCase
     {
         $past = date('Y-m-d', strtotime('-1 day'));
         $this->insertFeedCourse('EXPIRED1', 'Expired Course', '1');
-        $this->db->prepare("UPDATE _courses SET hub_expires_at = ? WHERE course_id = 'EXPIRED1'")
+        $this->db->prepare("UPDATE courses SET hub_expires_at = ? WHERE course_id = 'EXPIRED1'")
             ->execute([$past]);
 
         // The feed-publish WHERE clause is what gates inclusion.
         $count = $this->db->query("
-            SELECT COUNT(*) FROM _courses
+            SELECT COUNT(*) FROM courses
             WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
               AND (hub_expires_at IS NULL OR hub_expires_at = '' OR DATE(hub_expires_at) > DATE('now'))
               AND course_id = 'EXPIRED1'
@@ -138,11 +138,11 @@ class FeedPublishTest extends TestCase
     {
         $future = date('Y-m-d', strtotime('+30 days'));
         $this->insertFeedCourse('FUTUREEXP', 'Future Expiration', '1');
-        $this->db->prepare("UPDATE _courses SET hub_expires_at = ? WHERE course_id = 'FUTUREEXP'")
+        $this->db->prepare("UPDATE courses SET hub_expires_at = ? WHERE course_id = 'FUTUREEXP'")
             ->execute([$future]);
 
         $count = $this->db->query("
-            SELECT COUNT(*) FROM _courses
+            SELECT COUNT(*) FROM courses
             WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
               AND (hub_expires_at IS NULL OR hub_expires_at = '' OR DATE(hub_expires_at) > DATE('now'))
               AND course_id = 'FUTUREEXP'
@@ -185,13 +185,13 @@ class FeedPublishTest extends TestCase
 
         // Need separate update for columns not in the insert helper
         $this->db->exec("
-            UPDATE _courses SET hub_persistent = 1,
+            UPDATE courses SET hub_persistent = 1,
                 hub_persist_state = 'inactive',
                 hub_persist_message = 'This course is paused.'
             WHERE course_id = 'PERSIST1'
         ");
 
-        $course = $this->db->query("SELECT * FROM _courses WHERE course_id = 'PERSIST1'")->fetch();
+        $course = $this->db->query("SELECT * FROM courses WHERE course_id = 'PERSIST1'")->fetch();
 
         $this->assertEquals(1, (int)$course['hub_persistent']);
         $this->assertEquals('inactive', $course['hub_persist_state']);
@@ -280,7 +280,7 @@ class FeedPublishTest extends TestCase
             'course_description' => $badDescription,
         ]);
 
-        $course = $this->db->query("SELECT course_description FROM _courses WHERE course_id = 'UTF8BAD'")->fetch();
+        $course = $this->db->query("SELECT course_description FROM courses WHERE course_id = 'UTF8BAD'")->fetch();
         $desc = $course['course_description'];
 
         // After mb_convert_encoding, should be valid UTF-8 and json_encode should work

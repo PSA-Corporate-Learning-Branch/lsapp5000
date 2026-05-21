@@ -30,7 +30,7 @@ if ($courseId) {
     $conditions[] = "cl.CourseID = :course_id";
     $params[':course_id'] = $courseId;
     // Get course name for calendar title
-    $nameStmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
+    $nameStmt = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
     $nameStmt->execute([$courseId]);
     $courseName = $nameStmt->fetchColumn();
     if ($courseName) {
@@ -59,7 +59,7 @@ $stmt = $db->prepare("
            c.course_id, c.course_name, c.course_description,
            v.VenueName, v.Address, v.City, v.StateProvince
     FROM classes cl
-    JOIN _courses c ON cl.CourseID = c.course_id
+    JOIN courses c ON cl.CourseID = c.course_id
     LEFT JOIN venues v ON cl.VenueID = v.VenueID
     $whereClause
     ORDER BY cl.StartDate ASC

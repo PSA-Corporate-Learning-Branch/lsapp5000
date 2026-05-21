@@ -158,7 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $platformName = lookupName($platforms, $draft['platform_id'] ?? '');
 
                 $stmt = $db->prepare("
-                    INSERT INTO _courses (
+                    INSERT INTO courses (
                         course_id, status, course_name, course_short, course_description, course_abstract,
                         topic_id, audience_id, delivery_method_id,
                         prerequisites, keywords,

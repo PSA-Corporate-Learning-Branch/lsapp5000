@@ -24,7 +24,7 @@ if (!$partner) {
 // Get linked courses
 $coursesStmt = $db->prepare("
     SELECT c.course_id, c.course_name, c.status, dm.name AS method, c.hub_published
-    FROM _courses c
+    FROM courses c
     INNER JOIN courses_development_partners cdp ON c.course_id = cdp.course_id
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE cdp.development_partner_id = ?

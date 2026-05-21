@@ -16,7 +16,7 @@ if (!$courseId) {
 $courseStmt = $db->prepare("
     SELECT c.course_id, c.course_name, dm.name AS method, c.min_enroll, c.max_enroll,
            c.start_time, c.end_time, c.class_days
-    FROM _courses c
+    FROM courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE c.course_id = ?
 ");

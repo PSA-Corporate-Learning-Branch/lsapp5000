@@ -51,7 +51,7 @@ function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): arr
         $sortOrder += 10;
         $rows = $db->query("
             SELECT course_id, $column AS link_value
-            FROM _courses
+            FROM courses
             WHERE $column IS NOT NULL AND TRIM($column) <> ''
         ")->fetchAll(PDO::FETCH_ASSOC);
 

@@ -126,7 +126,7 @@ try {
 
 // Get existing ACTIVE courses from database that are from PSA Learning System
     $existingCourses = [];
-    $stmt = $db->query("SELECT course_id, elm_course_id, course_name, course_description, delivery_method_id, keywords, topic_id, audience_id, learninghub_partner_id, hub_published, hub_include_sync, hub_persistent, hub_persist_state, status FROM _courses WHERE platform = 'PSA Learning System' AND elm_course_id IS NOT NULL AND elm_course_id <> '' AND status = 'Active'");
+    $stmt = $db->query("SELECT course_id, elm_course_id, course_name, course_description, delivery_method_id, keywords, topic_id, audience_id, learninghub_partner_id, hub_published, hub_include_sync, hub_persistent, hub_persist_state, status FROM courses WHERE platform = 'PSA Learning System' AND elm_course_id IS NOT NULL AND elm_course_id <> '' AND status = 'Active'");
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $existingCourses[$row['elm_course_id']] = $row;
     }
@@ -166,7 +166,7 @@ try {
         $deliveryMethod = normalizeDeliveryMethod($course['Delivery Method'] ?? '');
 
         // Check if course exists (active or inactive) to determine if it's new or update
-        $existingCourseStmt = $db->prepare("SELECT course_id, elm_course_id, course_name, course_description, delivery_method_id, keywords, topic_id, audience_id, learninghub_partner_id, hub_published, hub_persistent, status FROM _courses WHERE platform = 'PSA Learning System' AND elm_course_id = ? LIMIT 1");
+        $existingCourseStmt = $db->prepare("SELECT course_id, elm_course_id, course_name, course_description, delivery_method_id, keywords, topic_id, audience_id, learninghub_partner_id, hub_published, hub_persistent, status FROM courses WHERE platform = 'PSA Learning System' AND elm_course_id = ? LIMIT 1");
         $existingCourseStmt->execute([$elmCourseId]);
         $existingCourse = $existingCourseStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -260,7 +260,7 @@ try {
             }
 
             $updateStmt = $db->prepare("
-            UPDATE _courses SET
+            UPDATE courses SET
                 course_name = :courseName,
                 course_description = :courseDescription,
                 delivery_method_id = :deliveryMethodId,
@@ -308,7 +308,7 @@ try {
             $newTopicId = $topicIds[$newTopics] ?? null;
 
             $insertStmt = $db->prepare("
-            INSERT INTO _courses (
+            INSERT INTO courses (
                 course_id, elm_course_id, status, course_name, course_description,
                 delivery_method_id, keywords,
                 audience_id, topic_id, learninghub_partner_id, modified_at, hub_published,
@@ -379,7 +379,7 @@ try {
                 logCourseChange($db, $syncId, $existing['course_id'], $elmId, $existing['course_name'], 'persisted_inactive', 'hub_persist_state', $oldPersistState, 'inactive', 'Course no longer in feed but marked for persistence');
 
                 $updateStmt = $db->prepare("
-                UPDATE _courses SET
+                UPDATE courses SET
                     hub_persist_state = 'inactive',
                     modified_at = :modified
                 WHERE course_id = :courseId
@@ -416,7 +416,7 @@ try {
                 }
 
                 $updateStmt = $db->prepare("
-                UPDATE _courses SET
+                UPDATE courses SET
                     hub_published = 0,
                     hub_include_sync = 'No',
                     modified_at = :modified

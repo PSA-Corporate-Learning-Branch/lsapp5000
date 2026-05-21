@@ -131,7 +131,7 @@ $classStmt = $db->prepare("
            rb_p.IDIR AS requested_by_idir,
            rb_p.Name AS requested_by_name
     FROM classes cl
-    JOIN _courses c ON cl.CourseID = c.course_id
+    JOIN courses c ON cl.CourseID = c.course_id
     LEFT JOIN people assigned_p ON assigned_p.id = cl.assigned_person_id
     LEFT JOIN people rb_p ON rb_p.id = cl.requested_by_person_id
     WHERE cl.ClassID = :id

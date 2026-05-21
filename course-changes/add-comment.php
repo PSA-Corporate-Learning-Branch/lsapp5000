@@ -57,7 +57,7 @@ try {
     $updateStmt->execute([time(), $changeid]);
 
     // Send comment notification
-    $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN _courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
+    $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
     $changeStmt->execute([$changeid]);
     $changeData = $changeStmt->fetch();
     if ($changeData) {

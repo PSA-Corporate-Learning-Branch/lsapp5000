@@ -9,7 +9,7 @@ requireAuth(true);
 $testCourseId = '20210520142849';
 
 // Get course details
-$stmt = $db->prepare("SELECT course_name FROM _courses WHERE course_id = ?");
+$stmt = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
 $stmt->execute([$testCourseId]);
 $course = $stmt->fetch();
 ?>

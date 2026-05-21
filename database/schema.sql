@@ -126,17 +126,12 @@ INSERT INTO delivery_methods (id, name, description, slug, display_order) VALUES
 (5, 'Webinar', 'A live presentation that includes interaction with learners via Q & As, polls, or other engagement techniques.', 'webinar', 30),
 (6, 'eLearning', 'Broadly refers to all formal online learning. This includes live sessions and self-paced courses.', 'elearning', 40);
 
--- Courses storage table.
+-- Courses table.
 --
--- The table itself is named `_courses` (underscore prefix marks it as the
--- internal storage layer for Phase E.1 rename — see
--- docs/assessments/overall-technical/database-normalization-review-addendum-2026-05-19.md).
--- A compatibility VIEW `courses` (defined further below, after the audit
--- triggers) re-exposes the legacy PascalCase column names so unmigrated PHP
--- can keep reading/writing through the old identifiers. As entrypoints get
--- migrated to read/write `_courses` directly, the view will eventually be
--- dropped and the table renamed back to `courses`.
-CREATE TABLE _courses (
+-- Final post-Phase-E.1 shape: snake_case columns on a plain `courses` table.
+-- See docs/assessments/overall-technical/database-normalization-review-addendum-2026-05-19.md
+-- for the rename history.
+CREATE TABLE courses (
     course_id TEXT PRIMARY KEY,
     status TEXT CHECK(status IN ('Active', 'Inactive', 'Draft', 'Requested')),
     course_name TEXT,
@@ -261,7 +256,7 @@ CREATE TABLE classes (
     CourseColor TEXT,
     EvaluationsSent TEXT,
     EvaluationsLink TEXT,
-    FOREIGN KEY (CourseID) REFERENCES _courses(course_id),
+    FOREIGN KEY (CourseID) REFERENCES courses(course_id),
     FOREIGN KEY (VenueID) REFERENCES venues(VenueID)
 );
 
@@ -305,7 +300,7 @@ CREATE TABLE courses_links (
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     sort_order INTEGER DEFAULT 0,
-    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
+    FOREIGN KEY (CourseID) REFERENCES courses(course_id)
 );
 CREATE INDEX idx_courses_links_courseid ON courses_links(CourseID);
 
@@ -317,7 +312,7 @@ CREATE TABLE courses_notes (
     created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
+    FOREIGN KEY (CourseID) REFERENCES courses(course_id)
 );
 CREATE INDEX idx_courses_notes_created_by_id ON courses_notes(created_by_id);
 CREATE INDEX idx_courses_notes_courseid ON courses_notes(CourseID);
@@ -330,7 +325,7 @@ CREATE TABLE courses_people (
     Date TEXT,
     ended_at TEXT,
     PRIMARY KEY (CourseID, person_id, Role, Date),
-    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
+    FOREIGN KEY (CourseID) REFERENCES courses(course_id)
 );
 CREATE INDEX idx_courses_people_active ON courses_people(CourseID, Role) WHERE ended_at IS NULL;
 CREATE INDEX idx_courses_people_person_id ON courses_people(person_id);
@@ -406,7 +401,7 @@ CREATE TABLE courses_development_partners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     course_id TEXT NOT NULL,
     development_partner_id INTEGER NOT NULL,
-    FOREIGN KEY (course_id) REFERENCES _courses(course_id),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id),
     FOREIGN KEY (development_partner_id) REFERENCES development_partners(id) ON DELETE CASCADE,
     UNIQUE(course_id, development_partner_id)
 );
@@ -486,45 +481,39 @@ CREATE INDEX idx_people_role ON people(Role);
 CREATE INDEX idx_courses_devpartners_course ON courses_development_partners(course_id);
 CREATE INDEX idx_courses_devpartners_partner ON courses_development_partners(development_partner_id);
 CREATE INDEX idx_functions_people_function ON functions_people(function_id);
-CREATE INDEX idx_courses_topic_id ON _courses(topic_id);
-CREATE INDEX idx_courses_audience_id ON _courses(audience_id);
-CREATE INDEX idx_courses_delivery_method_id ON _courses(delivery_method_id);
+CREATE INDEX idx_courses_topic_id ON courses(topic_id);
+CREATE INDEX idx_courses_audience_id ON courses(audience_id);
+CREATE INDEX idx_courses_delivery_method_id ON courses(delivery_method_id);
 
 -- FTS5 Virtual Table for Full-Text Search
 CREATE VIRTUAL TABLE courses_fts USING fts5(
-    CourseID UNINDEXED,
-    CourseName,
-    CourseShort,
-    ItemCode,
-    CourseDescription,
-    CourseAbstract,
-    Keywords,
-    Prerequisites,
+    course_id UNINDEXED,
+    course_name,
+    course_short,
+    item_code,
+    course_description,
+    course_abstract,
+    keywords,
+    prerequisites,
     content='courses',
     content_rowid='rowid'
 );
 
 -- FTS Triggers to keep the FTS table in sync.
--- Fire on `_courses` (the storage table) and write snake_case column values
--- into the FTS5 shadow whose columns remain PascalCase to keep existing
--- PHP `SELECT CourseID FROM courses_fts` queries working until those
--- entrypoints are migrated. The `content='courses'` reference resolves
--- to the compatibility view defined below, which exposes `rowid` for
--- FTS5 external-content lookups.
-CREATE TRIGGER courses_fts_insert AFTER INSERT ON _courses BEGIN
-    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
+CREATE TRIGGER courses_fts_insert AFTER INSERT ON courses BEGIN
+    INSERT INTO courses_fts(rowid, course_id, course_name, course_short, item_code, course_description, course_abstract, keywords, prerequisites)
     VALUES (new.rowid, new.course_id, new.course_name, new.course_short, new.item_code, new.course_description, new.course_abstract, new.keywords, new.prerequisites);
 END;
 
-CREATE TRIGGER courses_fts_update AFTER UPDATE ON _courses BEGIN
-    INSERT INTO courses_fts(courses_fts, rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
+CREATE TRIGGER courses_fts_update AFTER UPDATE ON courses BEGIN
+    INSERT INTO courses_fts(courses_fts, rowid, course_id, course_name, course_short, item_code, course_description, course_abstract, keywords, prerequisites)
     VALUES ('delete', old.rowid, old.course_id, old.course_name, old.course_short, old.item_code, old.course_description, old.course_abstract, old.keywords, old.prerequisites);
-    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
+    INSERT INTO courses_fts(rowid, course_id, course_name, course_short, item_code, course_description, course_abstract, keywords, prerequisites)
     VALUES (new.rowid, new.course_id, new.course_name, new.course_short, new.item_code, new.course_description, new.course_abstract, new.keywords, new.prerequisites);
 END;
 
-CREATE TRIGGER courses_fts_delete AFTER DELETE ON _courses BEGIN
-    INSERT INTO courses_fts(courses_fts, rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
+CREATE TRIGGER courses_fts_delete AFTER DELETE ON courses BEGIN
+    INSERT INTO courses_fts(courses_fts, rowid, course_id, course_name, course_short, item_code, course_description, course_abstract, keywords, prerequisites)
     VALUES ('delete', old.rowid, old.course_id, old.course_name, old.course_short, old.item_code, old.course_description, old.course_abstract, old.keywords, old.prerequisites);
 END;
 
@@ -548,7 +537,7 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     date_modified INTEGER DEFAULT (strftime('%s', 'now')),
     created_by TEXT,
     modified_by TEXT,
-    FOREIGN KEY (courseid) REFERENCES _courses(course_id)
+    FOREIGN KEY (courseid) REFERENCES courses(course_id)
 );
 
 -- Categories for change requests
@@ -700,35 +689,13 @@ CREATE TABLE IF NOT EXISTS resource_reviews (
     resource_redirect TEXT CHECK(resource_redirect IN ('Yes', 'No')),
     resource_redirect_detail TEXT,
 
-    FOREIGN KEY (course_id) REFERENCES _courses(course_id)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_reviews_status ON resource_reviews(status);
 CREATE INDEX IF NOT EXISTS idx_reviews_created_by ON resource_reviews(created_by);
 CREATE INDEX IF NOT EXISTS idx_reviews_course_id ON resource_reviews(course_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_resource_type ON resource_reviews(resource_type);
-
--- API tokens for programmatic access ----------------------------------------
-
-CREATE TABLE api_tokens (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    token_hash TEXT NOT NULL UNIQUE,
-    person_id INTEGER NOT NULL REFERENCES people(id),
-    name TEXT NOT NULL,
-    created_at DATETIME DEFAULT (datetime('now', 'localtime')),
-    last_used_at DATETIME,
-    expires_at DATETIME,
-    rate_limit INTEGER DEFAULT 60
-);
-CREATE INDEX idx_api_tokens_hash ON api_tokens(token_hash);
-CREATE INDEX idx_api_tokens_person_id ON api_tokens(person_id);
-
-CREATE TABLE api_rate_limits (
-    token_id INTEGER NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,
-    window_start DATETIME NOT NULL,
-    request_count INTEGER DEFAULT 1,
-    PRIMARY KEY (token_id, window_start)
-);
 
 -- Sync logging tables -----------------------------------------------------
 
@@ -762,7 +729,7 @@ CREATE TABLE IF NOT EXISTS course_changes (
     change_reason TEXT,
     created_at DATETIME DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (sync_id) REFERENCES sync_runs(sync_id),
-    FOREIGN KEY (course_id) REFERENCES _courses(course_id)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_course_changes_course_id ON course_changes(course_id);
@@ -1560,12 +1527,12 @@ CREATE TRIGGER audit_venues_del AFTER DELETE ON venues BEGIN
             'UnionStatus', OLD.UnionStatus, 'Region', OLD.Region, 'Votes', OLD.Votes));
 END;
 
--- courses audit triggers fire on _courses (the storage table) with snake_case
+-- courses audit triggers fire on courses (the storage table) with snake_case
 -- column refs and snake_case JSON keys. Historical audit_log rows written
 -- before the Phase E.1 rename retain their PascalCase keys.
 -- (json_object args are split into batches of <=25 cols via json_patch to
 -- stay under SQLite's 127-arg limit.)
-CREATE TRIGGER audit_courses_ins AFTER INSERT ON _courses BEGIN
+CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
         json_patch(json_patch(
@@ -1598,7 +1565,7 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON _courses BEGIN
                 'chefs_form_id', NEW.chefs_form_id,
                 'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion)));
 END;
-CREATE TRIGGER audit_courses_upd AFTER UPDATE ON _courses BEGIN
+CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('courses.updated', 'courses', NEW.course_id, 'update', audit_actor(), audit_ip(),
         audit_diff(
@@ -1661,7 +1628,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON _courses BEGIN
                     'chefs_form_id', NEW.chefs_form_id,
                     'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion))));
 END;
-CREATE TRIGGER audit_courses_del AFTER DELETE ON _courses BEGIN
+CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
         json_patch(json_patch(
@@ -1693,180 +1660,6 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON _courses BEGIN
                 'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
                 'chefs_form_id', OLD.chefs_form_id,
                 'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
-END;
-
--- Compatibility view: exposes the legacy PascalCase column names of `_courses`
--- so unmigrated PHP that queries `FROM courses ... SELECT CourseID ...` keeps
--- working through Phase E.1's reader migration. INSTEAD OF triggers below
--- translate writes through this view into `_courses`. `_courses.rowid` is
--- exposed under the same name so FTS5 (content='courses', content_rowid='rowid')
--- can resolve content lookups through the view.
-CREATE VIEW courses AS
-SELECT
-    _courses.rowid         AS rowid,
-    course_id              AS CourseID,
-    status                 AS Status,
-    course_name            AS CourseName,
-    course_short           AS CourseShort,
-    item_code              AS ItemCode,
-    class_times            AS ClassTimes,
-    class_days             AS ClassDays,
-    elm                    AS ELM,
-    pre_work               AS PreWork,
-    post_work              AS PostWork,
-    min_max                AS MinMax,
-    course_notes           AS CourseNotes,
-    requested              AS Requested,
-    requested_by_person_id,
-    effective_date         AS EffectiveDate,
-    course_description     AS CourseDescription,
-    course_abstract        AS CourseAbstract,
-    prerequisites          AS Prerequisites,
-    keywords               AS Keywords,
-    project_number         AS ProjectNumber,
-    responsibility         AS Responsibility,
-    service_line           AS ServiceLine,
-    stob                   AS STOB,
-    min_enroll             AS MinEnroll,
-    max_enroll             AS MaxEnroll,
-    start_time             AS StartTime,
-    end_time               AS EndTime,
-    color                  AS Color,
-    featured               AS Featured,
-    evaluations_link       AS EvaluationsLink,
-    learninghub_partner_id AS LearningHubPartner,
-    alchemer               AS Alchemer,
-    topic_id,
-    audience_id,
-    delivery_method_id,
-    levels                 AS Levels,
-    reporting              AS Reporting,
-    path_lan               AS PathLAN,
-    path_staging           AS PathStaging,
-    path_live              AS PathLive,
-    path_nik               AS PathNIK,
-    is_moodle              AS isMoodle,
-    elm_course_id          AS ELMCourseID,
-    modified_at            AS Modified,
-    modified_by_person_id,
-    platform               AS Platform,
-    hub_published,
-    registration_link      AS RegistrationLink,
-    course_name_slug       AS CourseNameSlug,
-    open_access_optin      AS OpenAccessOptin,
-    hub_include_sync       AS HubIncludeSync,
-    hub_persistent,
-    hub_persist_state,
-    hub_persist_message,
-    hub_expires_at,
-    repository_url,
-    legacy_content_folder,
-    chefs_form_id          AS CHEFSFormID,
-    legacy_content_source,
-    course_model,
-    revoke_access_on_completion
-FROM _courses;
-
-CREATE TRIGGER courses_view_insert INSTEAD OF INSERT ON courses
-BEGIN
-    INSERT INTO _courses (
-        course_id, status, course_name, course_short, item_code, class_times, class_days,
-        elm, pre_work, post_work, min_max, course_notes, requested, requested_by_person_id,
-        effective_date, course_description, course_abstract, prerequisites, keywords,
-        project_number, responsibility, service_line, stob, min_enroll, max_enroll,
-        start_time, end_time, color, featured, evaluations_link, learninghub_partner_id,
-        alchemer, topic_id, audience_id, delivery_method_id, levels, reporting,
-        path_lan, path_staging, path_live, path_nik, is_moodle, elm_course_id, modified_at,
-        modified_by_person_id, platform, hub_published, registration_link, course_name_slug,
-        open_access_optin, hub_include_sync, hub_persistent, hub_persist_state,
-        hub_persist_message, hub_expires_at, repository_url, legacy_content_folder,
-        chefs_form_id, legacy_content_source, course_model, revoke_access_on_completion
-    ) VALUES (
-        NEW.CourseID, NEW.Status, NEW.CourseName, NEW.CourseShort, NEW.ItemCode, NEW.ClassTimes, NEW.ClassDays,
-        NEW.ELM, NEW.PreWork, NEW.PostWork, NEW.MinMax, NEW.CourseNotes, NEW.Requested, NEW.requested_by_person_id,
-        NEW.EffectiveDate, NEW.CourseDescription, NEW.CourseAbstract, NEW.Prerequisites, NEW.Keywords,
-        NEW.ProjectNumber, NEW.Responsibility, NEW.ServiceLine, NEW.STOB, NEW.MinEnroll, NEW.MaxEnroll,
-        NEW.StartTime, NEW.EndTime, NEW.Color, COALESCE(NEW.Featured, 0), NEW.EvaluationsLink, NEW.LearningHubPartner,
-        NEW.Alchemer, NEW.topic_id, NEW.audience_id, NEW.delivery_method_id, NEW.Levels, NEW.Reporting,
-        NEW.PathLAN, NEW.PathStaging, NEW.PathLive, NEW.PathNIK, COALESCE(NEW.isMoodle, 0), NEW.ELMCourseID, NEW.Modified,
-        NEW.modified_by_person_id, NEW.Platform, COALESCE(NEW.hub_published, 0), NEW.RegistrationLink, NEW.CourseNameSlug,
-        NEW.OpenAccessOptin, NEW.HubIncludeSync, COALESCE(NEW.hub_persistent, 0), NEW.hub_persist_state,
-        NEW.hub_persist_message, NEW.hub_expires_at, NEW.repository_url, NEW.legacy_content_folder,
-        NEW.CHEFSFormID, COALESCE(NEW.legacy_content_source, 'learning'),
-        COALESCE(NEW.course_model, 'catalog'), COALESCE(NEW.revoke_access_on_completion, 0)
-    );
-END;
-
-CREATE TRIGGER courses_view_update INSTEAD OF UPDATE ON courses
-BEGIN
-    UPDATE _courses SET
-        course_id              = NEW.CourseID,
-        status                 = NEW.Status,
-        course_name            = NEW.CourseName,
-        course_short           = NEW.CourseShort,
-        item_code              = NEW.ItemCode,
-        class_times            = NEW.ClassTimes,
-        class_days             = NEW.ClassDays,
-        elm                    = NEW.ELM,
-        pre_work               = NEW.PreWork,
-        post_work              = NEW.PostWork,
-        min_max                = NEW.MinMax,
-        course_notes           = NEW.CourseNotes,
-        requested              = NEW.Requested,
-        requested_by_person_id = NEW.requested_by_person_id,
-        effective_date         = NEW.EffectiveDate,
-        course_description     = NEW.CourseDescription,
-        course_abstract        = NEW.CourseAbstract,
-        prerequisites          = NEW.Prerequisites,
-        keywords               = NEW.Keywords,
-        project_number         = NEW.ProjectNumber,
-        responsibility         = NEW.Responsibility,
-        service_line           = NEW.ServiceLine,
-        stob                   = NEW.STOB,
-        min_enroll             = NEW.MinEnroll,
-        max_enroll             = NEW.MaxEnroll,
-        start_time             = NEW.StartTime,
-        end_time               = NEW.EndTime,
-        color                  = NEW.Color,
-        featured               = NEW.Featured,
-        evaluations_link       = NEW.EvaluationsLink,
-        learninghub_partner_id = NEW.LearningHubPartner,
-        alchemer               = NEW.Alchemer,
-        topic_id               = NEW.topic_id,
-        audience_id            = NEW.audience_id,
-        delivery_method_id     = NEW.delivery_method_id,
-        levels                 = NEW.Levels,
-        reporting              = NEW.Reporting,
-        path_lan               = NEW.PathLAN,
-        path_staging           = NEW.PathStaging,
-        path_live              = NEW.PathLive,
-        path_nik               = NEW.PathNIK,
-        is_moodle              = NEW.isMoodle,
-        elm_course_id          = NEW.ELMCourseID,
-        modified_at            = NEW.Modified,
-        modified_by_person_id  = NEW.modified_by_person_id,
-        platform               = NEW.Platform,
-        hub_published          = NEW.hub_published,
-        registration_link      = NEW.RegistrationLink,
-        course_name_slug       = NEW.CourseNameSlug,
-        open_access_optin      = NEW.OpenAccessOptin,
-        hub_include_sync       = NEW.HubIncludeSync,
-        hub_persistent         = NEW.hub_persistent,
-        hub_persist_state      = NEW.hub_persist_state,
-        hub_persist_message    = NEW.hub_persist_message,
-        hub_expires_at         = NEW.hub_expires_at,
-        repository_url         = NEW.repository_url,
-        legacy_content_folder  = NEW.legacy_content_folder,
-        chefs_form_id          = NEW.CHEFSFormID,
-        legacy_content_source  = NEW.legacy_content_source,
-        course_model           = NEW.course_model,
-        revoke_access_on_completion = NEW.revoke_access_on_completion
-    WHERE course_id = OLD.CourseID;
-END;
-
-CREATE TRIGGER courses_view_delete INSTEAD OF DELETE ON courses
-BEGIN
-    DELETE FROM _courses WHERE course_id = OLD.CourseID;
 END;
 
 -- classes (split json_object into batches via json_patch to stay under 100-arg limit)
@@ -2739,19 +2532,6 @@ CREATE TRIGGER audit_saved_queries_del AFTER DELETE ON saved_queries BEGIN
                      'sql_text', OLD.sql_text, 'created_by', OLD.created_by));
 END;
 
--- api_tokens (security-sensitive: track creation and revocation)
-CREATE TRIGGER audit_api_tokens_ins AFTER INSERT ON api_tokens BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('api_tokens.inserted', 'api_tokens', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'person_id', NEW.person_id, 'name', NEW.name,
-            'expires_at', NEW.expires_at, 'rate_limit', NEW.rate_limit));
-END;
-CREATE TRIGGER audit_api_tokens_del AFTER DELETE ON api_tokens BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('api_tokens.deleted', 'api_tokens', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'person_id', OLD.person_id, 'name', OLD.name));
-END;
-
 -- platforms
 CREATE TRIGGER audit_platforms_ins AFTER INSERT ON platforms BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -2955,7 +2735,7 @@ CREATE TABLE IF NOT EXISTS enrollments (
     enrolled_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (learner_guid) REFERENCES learners(guid),
-    FOREIGN KEY (course_id) REFERENCES _courses(course_id),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id),
     UNIQUE(learner_guid, course_id)
 );
 
@@ -2993,7 +2773,7 @@ CREATE TABLE IF NOT EXISTS cohorts (
     active INTEGER DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
-    FOREIGN KEY (course_id) REFERENCES _courses(course_id)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_cohorts_course ON cohorts(course_id);
@@ -3412,7 +3192,7 @@ CREATE TABLE IF NOT EXISTS course_scheduling_config (
     tech_support TEXT,
     facilitator_signup TEXT,
     updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES _courses(course_id),
+    FOREIGN KEY (CourseID) REFERENCES courses(course_id),
     FOREIGN KEY (frequency_id) REFERENCES scheduling_frequencies(id)
 );
 
@@ -3424,7 +3204,7 @@ CREATE TABLE IF NOT EXISTS course_scheduling_notes (
     created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
+    FOREIGN KEY (CourseID) REFERENCES courses(course_id)
 );
 CREATE INDEX IF NOT EXISTS idx_course_scheduling_notes_courseid ON course_scheduling_notes(CourseID);
 CREATE INDEX IF NOT EXISTS idx_course_scheduling_notes_created_by_id ON course_scheduling_notes(created_by_id);
@@ -3543,7 +3323,7 @@ CREATE TABLE IF NOT EXISTS scheduling_classes (
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (term_id) REFERENCES scheduling_terms(id) ON DELETE CASCADE,
-    FOREIGN KEY (CourseID) REFERENCES _courses(course_id)
+    FOREIGN KEY (CourseID) REFERENCES courses(course_id)
 );
 CREATE INDEX IF NOT EXISTS idx_scheduling_classes_term ON scheduling_classes(term_id);
 CREATE INDEX IF NOT EXISTS idx_scheduling_classes_series ON scheduling_classes(series_id);

@@ -72,7 +72,7 @@ try {
     // Close GitHub issue when request is closed
     if ($progress === 'Closed') {
         try {
-            $ghStmt = $db->prepare("SELECT cc.github_issue_number, c.repository_url FROM courses_changes cc JOIN _courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
+            $ghStmt = $db->prepare("SELECT cc.github_issue_number, c.repository_url FROM courses_changes cc JOIN courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
             $ghStmt->execute([$changeid]);
             $ghData = $ghStmt->fetch();
 
@@ -89,7 +89,7 @@ try {
     }
 
     // Send notifications
-    $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN _courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
+    $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
     $changeStmt->execute([$changeid]);
     $changeData = $changeStmt->fetch();
     if ($changeData) {
