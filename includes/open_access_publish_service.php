@@ -81,12 +81,12 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
 
     $today = date('Y-m-d');
     $classesStmt = $db->prepare("
-        SELECT StartDate, StartTime, EndTime, Enrolled, MaxEnroll, WebinarLink, Status
-        FROM classes
-        WHERE CourseID = :cid
-          AND Status = 'Active'
-          AND StartDate >= :today
-        ORDER BY StartDate ASC
+        SELECT start_date, start_time, end_time, enrolled, max_enroll, webinar_link, status
+        FROM _classes
+        WHERE course_id = :cid
+          AND status = 'Active'
+          AND start_date >= :today
+        ORDER BY start_date ASC
     ");
 
     $published = [];
@@ -286,7 +286,7 @@ function renderOpenAccessOfferings(array $upcoming, string $today): string
 
     $rows = '';
     foreach ($upcoming as $class) {
-        $startDate = (string) ($class['StartDate'] ?? '');
+        $startDate = (string) ($class['start_date'] ?? '');
         if ($startDate === '') {
             continue;
         }
@@ -295,12 +295,12 @@ function renderOpenAccessOfferings(array $upcoming, string $today): string
         } catch (Exception $e) {
             $formattedDate = htmlspecialchars($startDate, ENT_QUOTES, 'UTF-8');
         }
-        $startTime = htmlspecialchars((string) ($class['StartTime'] ?? ''), ENT_QUOTES, 'UTF-8');
-        $endTime = htmlspecialchars((string) ($class['EndTime'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $startTime = htmlspecialchars((string) ($class['start_time'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $endTime = htmlspecialchars((string) ($class['end_time'] ?? ''), ENT_QUOTES, 'UTF-8');
         $timeCell = $startTime !== '' && $endTime !== '' ? $startTime . ' - ' . $endTime : '';
-        $enrolled = (int) ($class['Enrolled'] ?? 0);
-        $maxEnroll = (int) ($class['MaxEnroll'] ?? 0);
-        $webinarLink = (string) ($class['WebinarLink'] ?? '');
+        $enrolled = (int) ($class['enrolled'] ?? 0);
+        $maxEnroll = (int) ($class['max_enroll'] ?? 0);
+        $webinarLink = (string) ($class['webinar_link'] ?? '');
 
         if ($startDate === $today && $webinarLink !== '') {
             $help = '';
