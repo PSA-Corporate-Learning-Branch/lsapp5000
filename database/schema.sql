@@ -199,65 +199,80 @@ CREATE TABLE courses (
     FOREIGN KEY (delivery_method_id) REFERENCES delivery_methods(id)
 );
 
--- Classes table
-CREATE TABLE classes (
-    ClassID TEXT PRIMARY KEY,
-    Status TEXT CHECK(Status IN ('Active', 'Inactive', 'Closed', 'Cancelled', 'Deleted', 'Pending', 'Requested', 'Concluded')),
-    Requested TEXT,
+-- Classes storage table.
+--
+-- The table itself is named `_classes` (underscore prefix marks it as the
+-- internal storage layer for Phase E.2 rename — see
+-- docs/assessments/overall-technical/database-normalization-review-addendum-2026-05-19.md).
+-- A compatibility VIEW `classes` (defined further below, after the audit
+-- triggers) re-exposes the legacy PascalCase column names so unmigrated PHP
+-- can keep reading/writing through the old identifiers. As entrypoints get
+-- migrated to read/write `_classes` directly, the view will eventually be
+-- dropped and the table renamed back to `classes`.
+--
+-- The classes.Venue* snapshot columns (venue_id, venue_name, venue_city, …)
+-- are intentional point-in-time snapshots of the venues row at the time the
+-- class was created. They are NOT live joins to venues; the venues FK exists
+-- only as an integrity guard. See feedback_classes_delivery_snapshot in the
+-- project memory.
+CREATE TABLE _classes (
+    class_id TEXT PRIMARY KEY,
+    status TEXT CHECK(status IN ('Active', 'Inactive', 'Closed', 'Cancelled', 'Deleted', 'Pending', 'Requested', 'Concluded')),
+    requested TEXT,
     requested_by_person_id INTEGER REFERENCES people(id),
-    Dedicated TEXT,
-    CourseID TEXT,
-    CourseName TEXT,
-    ItemCode TEXT,
-    StartDate TEXT,
-    EndDate TEXT,
-    Times TEXT,
-    MinEnroll INTEGER,
-    MaxEnroll INTEGER,
-    ShipDate TEXT,
-    WebinarLink TEXT,
-    WebinarDate TEXT,
-    CourseDays TEXT,
-    Enrolled INTEGER,
-    ReservedSeats INTEGER,
-    PendingApproval INTEGER,
-    Waitlisted INTEGER,
-    Dropped INTEGER,
-    VenueID INTEGER,
-    VenueName TEXT,
-    VenueCity TEXT,
-    VenueAddress TEXT,
-    VenuePostalCode TEXT,
-    VenueContactName TEXT,
-    VenuePhone TEXT,
-    VenueEmail TEXT,
-    VenueAttention TEXT,
-    RequestNotes TEXT,
-    Boxes INTEGER,
-    Weight REAL,
-    Courier TEXT,
-    TrackingOut TEXT,
-    TrackingIn TEXT,
-    AttendanceReturned TEXT,
-    EvaluationsReturned TEXT,
-    VenueNotified TEXT,
-    Modified TEXT,
+    dedicated TEXT,
+    course_id TEXT,
+    course_name TEXT,
+    item_code TEXT,
+    start_date TEXT,
+    end_date TEXT,
+    times TEXT,
+    min_enroll INTEGER,
+    max_enroll INTEGER,
+    ship_date TEXT,
+    webinar_link TEXT,
+    webinar_date TEXT,
+    course_days TEXT,
+    enrolled INTEGER,
+    reserved_seats INTEGER,
+    pending_approval INTEGER,
+    waitlisted INTEGER,
+    dropped INTEGER,
+    venue_id INTEGER,
+    venue_name TEXT,
+    venue_city TEXT,
+    venue_address TEXT,
+    venue_postal_code TEXT,
+    venue_contact_name TEXT,
+    venue_phone TEXT,
+    venue_email TEXT,
+    venue_attention TEXT,
+    request_notes TEXT,
+    boxes INTEGER,
+    weight REAL,
+    courier TEXT,
+    tracking_out TEXT,
+    tracking_in TEXT,
+    attendance_returned TEXT,
+    evaluations_returned TEXT,
+    venue_notified TEXT,
+    modified TEXT,
     modified_by_person_id INTEGER REFERENCES people(id),
     assigned_person_id INTEGER REFERENCES people(id),
-    DeliveryMethod TEXT,
-    CourseCategory TEXT,
-    Region TEXT CHECK(Region IN ('LM', 'NBC', 'SBC', 'VI')),
-    ShippingStatus TEXT,
-    PickupIn TEXT,
-    venueCost TEXT,
-    venueBEO TEXT,
-    StartTime TEXT,
-    EndTime TEXT,
-    CourseColor TEXT,
-    EvaluationsSent TEXT,
-    EvaluationsLink TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(course_id),
-    FOREIGN KEY (VenueID) REFERENCES venues(venue_id)
+    delivery_method TEXT,
+    course_category TEXT,
+    region TEXT CHECK(region IN ('LM', 'NBC', 'SBC', 'VI')),
+    shipping_status TEXT,
+    pickup_in TEXT,
+    venue_cost TEXT,
+    venue_beo TEXT,
+    start_time TEXT,
+    end_time TEXT,
+    course_color TEXT,
+    evaluations_sent TEXT,
+    evaluations_link TEXT,
+    FOREIGN KEY (course_id) REFERENCES courses(course_id),
+    FOREIGN KEY (venue_id) REFERENCES venues(venue_id)
 );
 
 -- Classes Changes table
@@ -276,7 +291,7 @@ CREATE TABLE classes_changes (
     RequestType TEXT,
     Response TEXT,
     Scheduled TEXT,
-    FOREIGN KEY (ClassID) REFERENCES classes(ClassID)
+    FOREIGN KEY (ClassID) REFERENCES _classes(class_id)
 );
 
 -- Classes Notes table
@@ -286,7 +301,7 @@ CREATE TABLE classes_notes (
     Date TEXT,
     NotedBy TEXT,
     Note TEXT,
-    FOREIGN KEY (ClassID) REFERENCES classes(ClassID)
+    FOREIGN KEY (ClassID) REFERENCES _classes(class_id)
 );
 
 -- Course links (normalized, replaces hardcoded link fields over time)
@@ -338,7 +353,7 @@ CREATE TABLE classes_people (
     Date TEXT,
     ended_at TEXT,
     PRIMARY KEY (ClassID, person_id, Role, Date),
-    FOREIGN KEY (ClassID) REFERENCES classes(ClassID)
+    FOREIGN KEY (ClassID) REFERENCES _classes(class_id)
 );
 CREATE INDEX idx_classes_people_active ON classes_people(ClassID, Role) WHERE ended_at IS NULL;
 CREATE INDEX idx_classes_people_person_id ON classes_people(person_id);
@@ -468,8 +483,8 @@ INSERT INTO teams (id, name, is_branch, sort_order, level3_branch, parent_team_i
 ('External', 'External', 0, 80, NULL, NULL);
 
 -- Create indexes for better performance
-CREATE INDEX idx_classes_courseid ON classes(CourseID);
-CREATE INDEX idx_classes_venueid ON classes(VenueID);
+CREATE INDEX idx_classes_courseid ON _classes(course_id);
+CREATE INDEX idx_classes_venueid ON _classes(venue_id);
 CREATE INDEX idx_classes_changes_classid ON classes_changes(ClassID);
 CREATE INDEX idx_classes_notes_classid ON classes_notes(ClassID);
 CREATE INDEX idx_courses_people_courseid ON courses_people(CourseID);
@@ -1662,119 +1677,281 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
 END;
 
--- classes (split json_object into batches via json_patch to stay under 100-arg limit)
-CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
+-- classes (fire on the `_classes` storage table; the `classes` view defined
+-- below cannot have AFTER triggers itself. JSON keys are snake_case;
+-- historical audit_log rows written before the Phase E.2 rename retain
+-- PascalCase keys. Split json_object into batches via json_patch to stay
+-- under SQLite's 100-arg limit.)
+CREATE TRIGGER audit_classes_ins AFTER INSERT ON _classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes.inserted', 'classes', NEW.ClassID, 'insert', audit_actor(), audit_ip(),
+    VALUES ('classes.inserted', 'classes', NEW.class_id, 'insert', audit_actor(), audit_ip(),
         json_patch(json_patch(
-            json_object('ClassID', NEW.ClassID, 'Status', NEW.Status, 'Requested', NEW.Requested,
-                'requested_by_person_id', NEW.requested_by_person_id, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
-                'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
-                'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
-                'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate,
-                'WebinarLink', NEW.WebinarLink, 'WebinarDate', NEW.WebinarDate, 'CourseDays', NEW.CourseDays,
-                'Enrolled', NEW.Enrolled),
-            json_object('ReservedSeats', NEW.ReservedSeats,
-                'PendingApproval', NEW.PendingApproval, 'Waitlisted', NEW.Waitlisted,
-                'Dropped', NEW.Dropped, 'VenueID', NEW.VenueID, 'VenueName', NEW.VenueName,
-                'VenueCity', NEW.VenueCity, 'VenueAddress', NEW.VenueAddress,
-                'VenuePostalCode', NEW.VenuePostalCode, 'VenueContactName', NEW.VenueContactName,
-                'VenuePhone', NEW.VenuePhone, 'VenueEmail', NEW.VenueEmail,
-                'VenueAttention', NEW.VenueAttention, 'RequestNotes', NEW.RequestNotes,
-                'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
-                'Courier', NEW.Courier, 'TrackingOut', NEW.TrackingOut)),
-            json_object('TrackingIn', NEW.TrackingIn,
-                'AttendanceReturned', NEW.AttendanceReturned, 'EvaluationsReturned', NEW.EvaluationsReturned,
-                'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'modified_by_person_id', NEW.modified_by_person_id,
-                'assigned_person_id', NEW.assigned_person_id, 'DeliveryMethod', NEW.DeliveryMethod,
-                'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region,                'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
-                'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
-                'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
-                'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink)));
+            json_object('class_id', NEW.class_id, 'status', NEW.status, 'requested', NEW.requested,
+                'requested_by_person_id', NEW.requested_by_person_id, 'dedicated', NEW.dedicated, 'course_id', NEW.course_id,
+                'course_name', NEW.course_name, 'item_code', NEW.item_code, 'start_date', NEW.start_date,
+                'end_date', NEW.end_date, 'times', NEW.times, 'min_enroll', NEW.min_enroll,
+                'max_enroll', NEW.max_enroll, 'ship_date', NEW.ship_date,
+                'webinar_link', NEW.webinar_link, 'webinar_date', NEW.webinar_date, 'course_days', NEW.course_days,
+                'enrolled', NEW.enrolled),
+            json_object('reserved_seats', NEW.reserved_seats,
+                'pending_approval', NEW.pending_approval, 'waitlisted', NEW.waitlisted,
+                'dropped', NEW.dropped, 'venue_id', NEW.venue_id, 'venue_name', NEW.venue_name,
+                'venue_city', NEW.venue_city, 'venue_address', NEW.venue_address,
+                'venue_postal_code', NEW.venue_postal_code, 'venue_contact_name', NEW.venue_contact_name,
+                'venue_phone', NEW.venue_phone, 'venue_email', NEW.venue_email,
+                'venue_attention', NEW.venue_attention, 'request_notes', NEW.request_notes,
+                'boxes', NEW.boxes, 'weight', NEW.weight,
+                'courier', NEW.courier, 'tracking_out', NEW.tracking_out)),
+            json_object('tracking_in', NEW.tracking_in,
+                'attendance_returned', NEW.attendance_returned, 'evaluations_returned', NEW.evaluations_returned,
+                'venue_notified', NEW.venue_notified, 'modified', NEW.modified, 'modified_by_person_id', NEW.modified_by_person_id,
+                'assigned_person_id', NEW.assigned_person_id, 'delivery_method', NEW.delivery_method,
+                'course_category', NEW.course_category, 'region', NEW.region, 'shipping_status', NEW.shipping_status, 'pickup_in', NEW.pickup_in,
+                'venue_cost', NEW.venue_cost, 'venue_beo', NEW.venue_beo,
+                'start_time', NEW.start_time, 'end_time', NEW.end_time, 'course_color', NEW.course_color,
+                'evaluations_sent', NEW.evaluations_sent, 'evaluations_link', NEW.evaluations_link)));
 END;
-CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
+CREATE TRIGGER audit_classes_upd AFTER UPDATE ON _classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('classes.updated', 'classes', NEW.ClassID, 'update', audit_actor(), audit_ip(),
+    VALUES ('classes.updated', 'classes', NEW.class_id, 'update', audit_actor(), audit_ip(),
         audit_diff(
             json_patch(json_patch(
-                json_object('ClassID', OLD.ClassID, 'Status', OLD.Status, 'Requested', OLD.Requested,
-                    'requested_by_person_id', OLD.requested_by_person_id, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
-                    'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
-                    'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
-                    'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate,
-                    'WebinarLink', OLD.WebinarLink, 'WebinarDate', OLD.WebinarDate, 'CourseDays', OLD.CourseDays,
-                    'Enrolled', OLD.Enrolled),
-                json_object('ReservedSeats', OLD.ReservedSeats,
-                    'PendingApproval', OLD.PendingApproval, 'Waitlisted', OLD.Waitlisted,
-                    'Dropped', OLD.Dropped, 'VenueID', OLD.VenueID, 'VenueName', OLD.VenueName,
-                    'VenueCity', OLD.VenueCity, 'VenueAddress', OLD.VenueAddress,
-                    'VenuePostalCode', OLD.VenuePostalCode, 'VenueContactName', OLD.VenueContactName,
-                    'VenuePhone', OLD.VenuePhone, 'VenueEmail', OLD.VenueEmail,
-                    'VenueAttention', OLD.VenueAttention, 'RequestNotes', OLD.RequestNotes,
-                    'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
-                    'Courier', OLD.Courier, 'TrackingOut', OLD.TrackingOut)),
-                json_object('TrackingIn', OLD.TrackingIn,
-                    'AttendanceReturned', OLD.AttendanceReturned, 'EvaluationsReturned', OLD.EvaluationsReturned,
-                    'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'modified_by_person_id', OLD.modified_by_person_id,
-                    'assigned_person_id', OLD.assigned_person_id, 'DeliveryMethod', OLD.DeliveryMethod,
-                    'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region,                    'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
-                    'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
-                    'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
-                    'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)),
+                json_object('class_id', OLD.class_id, 'status', OLD.status, 'requested', OLD.requested,
+                    'requested_by_person_id', OLD.requested_by_person_id, 'dedicated', OLD.dedicated, 'course_id', OLD.course_id,
+                    'course_name', OLD.course_name, 'item_code', OLD.item_code, 'start_date', OLD.start_date,
+                    'end_date', OLD.end_date, 'times', OLD.times, 'min_enroll', OLD.min_enroll,
+                    'max_enroll', OLD.max_enroll, 'ship_date', OLD.ship_date,
+                    'webinar_link', OLD.webinar_link, 'webinar_date', OLD.webinar_date, 'course_days', OLD.course_days,
+                    'enrolled', OLD.enrolled),
+                json_object('reserved_seats', OLD.reserved_seats,
+                    'pending_approval', OLD.pending_approval, 'waitlisted', OLD.waitlisted,
+                    'dropped', OLD.dropped, 'venue_id', OLD.venue_id, 'venue_name', OLD.venue_name,
+                    'venue_city', OLD.venue_city, 'venue_address', OLD.venue_address,
+                    'venue_postal_code', OLD.venue_postal_code, 'venue_contact_name', OLD.venue_contact_name,
+                    'venue_phone', OLD.venue_phone, 'venue_email', OLD.venue_email,
+                    'venue_attention', OLD.venue_attention, 'request_notes', OLD.request_notes,
+                    'boxes', OLD.boxes, 'weight', OLD.weight,
+                    'courier', OLD.courier, 'tracking_out', OLD.tracking_out)),
+                json_object('tracking_in', OLD.tracking_in,
+                    'attendance_returned', OLD.attendance_returned, 'evaluations_returned', OLD.evaluations_returned,
+                    'venue_notified', OLD.venue_notified, 'modified', OLD.modified, 'modified_by_person_id', OLD.modified_by_person_id,
+                    'assigned_person_id', OLD.assigned_person_id, 'delivery_method', OLD.delivery_method,
+                    'course_category', OLD.course_category, 'region', OLD.region, 'shipping_status', OLD.shipping_status, 'pickup_in', OLD.pickup_in,
+                    'venue_cost', OLD.venue_cost, 'venue_beo', OLD.venue_beo,
+                    'start_time', OLD.start_time, 'end_time', OLD.end_time, 'course_color', OLD.course_color,
+                    'evaluations_sent', OLD.evaluations_sent, 'evaluations_link', OLD.evaluations_link)),
             json_patch(json_patch(
-                json_object('ClassID', NEW.ClassID, 'Status', NEW.Status, 'Requested', NEW.Requested,
-                    'requested_by_person_id', NEW.requested_by_person_id, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
-                    'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
-                    'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
-                    'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate,
-                    'WebinarLink', NEW.WebinarLink, 'WebinarDate', NEW.WebinarDate, 'CourseDays', NEW.CourseDays,
-                    'Enrolled', NEW.Enrolled),
-                json_object('ReservedSeats', NEW.ReservedSeats,
-                    'PendingApproval', NEW.PendingApproval, 'Waitlisted', NEW.Waitlisted,
-                    'Dropped', NEW.Dropped, 'VenueID', NEW.VenueID, 'VenueName', NEW.VenueName,
-                    'VenueCity', NEW.VenueCity, 'VenueAddress', NEW.VenueAddress,
-                    'VenuePostalCode', NEW.VenuePostalCode, 'VenueContactName', NEW.VenueContactName,
-                    'VenuePhone', NEW.VenuePhone, 'VenueEmail', NEW.VenueEmail,
-                    'VenueAttention', NEW.VenueAttention, 'RequestNotes', NEW.RequestNotes,
-                    'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
-                    'Courier', NEW.Courier, 'TrackingOut', NEW.TrackingOut)),
-                json_object('TrackingIn', NEW.TrackingIn,
-                    'AttendanceReturned', NEW.AttendanceReturned, 'EvaluationsReturned', NEW.EvaluationsReturned,
-                    'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'modified_by_person_id', NEW.modified_by_person_id,
-                    'assigned_person_id', NEW.assigned_person_id, 'DeliveryMethod', NEW.DeliveryMethod,
-                    'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region,                    'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
-                    'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
-                    'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
-                    'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink))));
+                json_object('class_id', NEW.class_id, 'status', NEW.status, 'requested', NEW.requested,
+                    'requested_by_person_id', NEW.requested_by_person_id, 'dedicated', NEW.dedicated, 'course_id', NEW.course_id,
+                    'course_name', NEW.course_name, 'item_code', NEW.item_code, 'start_date', NEW.start_date,
+                    'end_date', NEW.end_date, 'times', NEW.times, 'min_enroll', NEW.min_enroll,
+                    'max_enroll', NEW.max_enroll, 'ship_date', NEW.ship_date,
+                    'webinar_link', NEW.webinar_link, 'webinar_date', NEW.webinar_date, 'course_days', NEW.course_days,
+                    'enrolled', NEW.enrolled),
+                json_object('reserved_seats', NEW.reserved_seats,
+                    'pending_approval', NEW.pending_approval, 'waitlisted', NEW.waitlisted,
+                    'dropped', NEW.dropped, 'venue_id', NEW.venue_id, 'venue_name', NEW.venue_name,
+                    'venue_city', NEW.venue_city, 'venue_address', NEW.venue_address,
+                    'venue_postal_code', NEW.venue_postal_code, 'venue_contact_name', NEW.venue_contact_name,
+                    'venue_phone', NEW.venue_phone, 'venue_email', NEW.venue_email,
+                    'venue_attention', NEW.venue_attention, 'request_notes', NEW.request_notes,
+                    'boxes', NEW.boxes, 'weight', NEW.weight,
+                    'courier', NEW.courier, 'tracking_out', NEW.tracking_out)),
+                json_object('tracking_in', NEW.tracking_in,
+                    'attendance_returned', NEW.attendance_returned, 'evaluations_returned', NEW.evaluations_returned,
+                    'venue_notified', NEW.venue_notified, 'modified', NEW.modified, 'modified_by_person_id', NEW.modified_by_person_id,
+                    'assigned_person_id', NEW.assigned_person_id, 'delivery_method', NEW.delivery_method,
+                    'course_category', NEW.course_category, 'region', NEW.region, 'shipping_status', NEW.shipping_status, 'pickup_in', NEW.pickup_in,
+                    'venue_cost', NEW.venue_cost, 'venue_beo', NEW.venue_beo,
+                    'start_time', NEW.start_time, 'end_time', NEW.end_time, 'course_color', NEW.course_color,
+                    'evaluations_sent', NEW.evaluations_sent, 'evaluations_link', NEW.evaluations_link))));
 END;
-CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
+CREATE TRIGGER audit_classes_del AFTER DELETE ON _classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes.deleted', 'classes', OLD.ClassID, 'delete', audit_actor(), audit_ip(),
+    VALUES ('classes.deleted', 'classes', OLD.class_id, 'delete', audit_actor(), audit_ip(),
         json_patch(json_patch(
-            json_object('ClassID', OLD.ClassID, 'Status', OLD.Status, 'Requested', OLD.Requested,
-                'requested_by_person_id', OLD.requested_by_person_id, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
-                'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
-                'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
-                'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate,
-                'WebinarLink', OLD.WebinarLink, 'WebinarDate', OLD.WebinarDate, 'CourseDays', OLD.CourseDays,
-                'Enrolled', OLD.Enrolled),
-            json_object('ReservedSeats', OLD.ReservedSeats,
-                'PendingApproval', OLD.PendingApproval, 'Waitlisted', OLD.Waitlisted,
-                'Dropped', OLD.Dropped, 'VenueID', OLD.VenueID, 'VenueName', OLD.VenueName,
-                'VenueCity', OLD.VenueCity, 'VenueAddress', OLD.VenueAddress,
-                'VenuePostalCode', OLD.VenuePostalCode, 'VenueContactName', OLD.VenueContactName,
-                'VenuePhone', OLD.VenuePhone, 'VenueEmail', OLD.VenueEmail,
-                'VenueAttention', OLD.VenueAttention, 'RequestNotes', OLD.RequestNotes,
-                'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
-                'Courier', OLD.Courier, 'TrackingOut', OLD.TrackingOut)),
-            json_object('TrackingIn', OLD.TrackingIn,
-                'AttendanceReturned', OLD.AttendanceReturned, 'EvaluationsReturned', OLD.EvaluationsReturned,
-                'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'modified_by_person_id', OLD.modified_by_person_id,
-                'assigned_person_id', OLD.assigned_person_id, 'DeliveryMethod', OLD.DeliveryMethod,
-                'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region,                'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
-                'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
-                'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
-                'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)));
+            json_object('class_id', OLD.class_id, 'status', OLD.status, 'requested', OLD.requested,
+                'requested_by_person_id', OLD.requested_by_person_id, 'dedicated', OLD.dedicated, 'course_id', OLD.course_id,
+                'course_name', OLD.course_name, 'item_code', OLD.item_code, 'start_date', OLD.start_date,
+                'end_date', OLD.end_date, 'times', OLD.times, 'min_enroll', OLD.min_enroll,
+                'max_enroll', OLD.max_enroll, 'ship_date', OLD.ship_date,
+                'webinar_link', OLD.webinar_link, 'webinar_date', OLD.webinar_date, 'course_days', OLD.course_days,
+                'enrolled', OLD.enrolled),
+            json_object('reserved_seats', OLD.reserved_seats,
+                'pending_approval', OLD.pending_approval, 'waitlisted', OLD.waitlisted,
+                'dropped', OLD.dropped, 'venue_id', OLD.venue_id, 'venue_name', OLD.venue_name,
+                'venue_city', OLD.venue_city, 'venue_address', OLD.venue_address,
+                'venue_postal_code', OLD.venue_postal_code, 'venue_contact_name', OLD.venue_contact_name,
+                'venue_phone', OLD.venue_phone, 'venue_email', OLD.venue_email,
+                'venue_attention', OLD.venue_attention, 'request_notes', OLD.request_notes,
+                'boxes', OLD.boxes, 'weight', OLD.weight,
+                'courier', OLD.courier, 'tracking_out', OLD.tracking_out)),
+            json_object('tracking_in', OLD.tracking_in,
+                'attendance_returned', OLD.attendance_returned, 'evaluations_returned', OLD.evaluations_returned,
+                'venue_notified', OLD.venue_notified, 'modified', OLD.modified, 'modified_by_person_id', OLD.modified_by_person_id,
+                'assigned_person_id', OLD.assigned_person_id, 'delivery_method', OLD.delivery_method,
+                'course_category', OLD.course_category, 'region', OLD.region, 'shipping_status', OLD.shipping_status, 'pickup_in', OLD.pickup_in,
+                'venue_cost', OLD.venue_cost, 'venue_beo', OLD.venue_beo,
+                'start_time', OLD.start_time, 'end_time', OLD.end_time, 'course_color', OLD.course_color,
+                'evaluations_sent', OLD.evaluations_sent, 'evaluations_link', OLD.evaluations_link)));
+END;
+
+-- Phase E.2 compatibility VIEW: re-exposes the snake_case columns on
+-- `_classes` under the legacy PascalCase identifiers, so unmigrated
+-- readers can keep working through `classes` syntactically. INSTEAD OF
+-- triggers route writes back to `_classes`. Removed in the closeout PR.
+CREATE VIEW classes AS
+SELECT
+    class_id AS ClassID,
+    status AS Status,
+    requested AS Requested,
+    requested_by_person_id,
+    dedicated AS Dedicated,
+    course_id AS CourseID,
+    course_name AS CourseName,
+    item_code AS ItemCode,
+    start_date AS StartDate,
+    end_date AS EndDate,
+    times AS Times,
+    min_enroll AS MinEnroll,
+    max_enroll AS MaxEnroll,
+    ship_date AS ShipDate,
+    webinar_link AS WebinarLink,
+    webinar_date AS WebinarDate,
+    course_days AS CourseDays,
+    enrolled AS Enrolled,
+    reserved_seats AS ReservedSeats,
+    pending_approval AS PendingApproval,
+    waitlisted AS Waitlisted,
+    dropped AS Dropped,
+    venue_id AS VenueID,
+    venue_name AS VenueName,
+    venue_city AS VenueCity,
+    venue_address AS VenueAddress,
+    venue_postal_code AS VenuePostalCode,
+    venue_contact_name AS VenueContactName,
+    venue_phone AS VenuePhone,
+    venue_email AS VenueEmail,
+    venue_attention AS VenueAttention,
+    request_notes AS RequestNotes,
+    boxes AS Boxes,
+    weight AS Weight,
+    courier AS Courier,
+    tracking_out AS TrackingOut,
+    tracking_in AS TrackingIn,
+    attendance_returned AS AttendanceReturned,
+    evaluations_returned AS EvaluationsReturned,
+    venue_notified AS VenueNotified,
+    modified AS Modified,
+    modified_by_person_id,
+    assigned_person_id,
+    delivery_method AS DeliveryMethod,
+    course_category AS CourseCategory,
+    region AS Region,
+    shipping_status AS ShippingStatus,
+    pickup_in AS PickupIn,
+    venue_cost AS venueCost,
+    venue_beo AS venueBEO,
+    start_time AS StartTime,
+    end_time AS EndTime,
+    course_color AS CourseColor,
+    evaluations_sent AS EvaluationsSent,
+    evaluations_link AS EvaluationsLink
+FROM _classes;
+
+CREATE TRIGGER classes_view_insert INSTEAD OF INSERT ON classes
+BEGIN
+    INSERT INTO _classes (
+        class_id, status, requested, requested_by_person_id, dedicated, course_id,
+        course_name, item_code, start_date, end_date, times, min_enroll,
+        max_enroll, ship_date, webinar_link, webinar_date, course_days, enrolled,
+        reserved_seats, pending_approval, waitlisted, dropped, venue_id, venue_name,
+        venue_city, venue_address, venue_postal_code, venue_contact_name, venue_phone,
+        venue_email, venue_attention, request_notes, boxes, weight, courier,
+        tracking_out, tracking_in, attendance_returned, evaluations_returned,
+        venue_notified, modified, modified_by_person_id, assigned_person_id,
+        delivery_method, course_category, region, shipping_status, pickup_in,
+        venue_cost, venue_beo, start_time, end_time, course_color,
+        evaluations_sent, evaluations_link
+    ) VALUES (
+        NEW.ClassID, NEW.Status, NEW.Requested, NEW.requested_by_person_id, NEW.Dedicated, NEW.CourseID,
+        NEW.CourseName, NEW.ItemCode, NEW.StartDate, NEW.EndDate, NEW.Times, NEW.MinEnroll,
+        NEW.MaxEnroll, NEW.ShipDate, NEW.WebinarLink, NEW.WebinarDate, NEW.CourseDays, NEW.Enrolled,
+        NEW.ReservedSeats, NEW.PendingApproval, NEW.Waitlisted, NEW.Dropped, NEW.VenueID, NEW.VenueName,
+        NEW.VenueCity, NEW.VenueAddress, NEW.VenuePostalCode, NEW.VenueContactName, NEW.VenuePhone,
+        NEW.VenueEmail, NEW.VenueAttention, NEW.RequestNotes, NEW.Boxes, NEW.Weight, NEW.Courier,
+        NEW.TrackingOut, NEW.TrackingIn, NEW.AttendanceReturned, NEW.EvaluationsReturned,
+        NEW.VenueNotified, NEW.Modified, NEW.modified_by_person_id, NEW.assigned_person_id,
+        NEW.DeliveryMethod, NEW.CourseCategory, NEW.Region, NEW.ShippingStatus, NEW.PickupIn,
+        NEW.venueCost, NEW.venueBEO, NEW.StartTime, NEW.EndTime, NEW.CourseColor,
+        NEW.EvaluationsSent, NEW.EvaluationsLink
+    );
+END;
+
+CREATE TRIGGER classes_view_update INSTEAD OF UPDATE ON classes
+BEGIN
+    UPDATE _classes SET
+        class_id = NEW.ClassID,
+        status = NEW.Status,
+        requested = NEW.Requested,
+        requested_by_person_id = NEW.requested_by_person_id,
+        dedicated = NEW.Dedicated,
+        course_id = NEW.CourseID,
+        course_name = NEW.CourseName,
+        item_code = NEW.ItemCode,
+        start_date = NEW.StartDate,
+        end_date = NEW.EndDate,
+        times = NEW.Times,
+        min_enroll = NEW.MinEnroll,
+        max_enroll = NEW.MaxEnroll,
+        ship_date = NEW.ShipDate,
+        webinar_link = NEW.WebinarLink,
+        webinar_date = NEW.WebinarDate,
+        course_days = NEW.CourseDays,
+        enrolled = NEW.Enrolled,
+        reserved_seats = NEW.ReservedSeats,
+        pending_approval = NEW.PendingApproval,
+        waitlisted = NEW.Waitlisted,
+        dropped = NEW.Dropped,
+        venue_id = NEW.VenueID,
+        venue_name = NEW.VenueName,
+        venue_city = NEW.VenueCity,
+        venue_address = NEW.VenueAddress,
+        venue_postal_code = NEW.VenuePostalCode,
+        venue_contact_name = NEW.VenueContactName,
+        venue_phone = NEW.VenuePhone,
+        venue_email = NEW.VenueEmail,
+        venue_attention = NEW.VenueAttention,
+        request_notes = NEW.RequestNotes,
+        boxes = NEW.Boxes,
+        weight = NEW.Weight,
+        courier = NEW.Courier,
+        tracking_out = NEW.TrackingOut,
+        tracking_in = NEW.TrackingIn,
+        attendance_returned = NEW.AttendanceReturned,
+        evaluations_returned = NEW.EvaluationsReturned,
+        venue_notified = NEW.VenueNotified,
+        modified = NEW.Modified,
+        modified_by_person_id = NEW.modified_by_person_id,
+        assigned_person_id = NEW.assigned_person_id,
+        delivery_method = NEW.DeliveryMethod,
+        course_category = NEW.CourseCategory,
+        region = NEW.Region,
+        shipping_status = NEW.ShippingStatus,
+        pickup_in = NEW.PickupIn,
+        venue_cost = NEW.venueCost,
+        venue_beo = NEW.venueBEO,
+        start_time = NEW.StartTime,
+        end_time = NEW.EndTime,
+        course_color = NEW.CourseColor,
+        evaluations_sent = NEW.EvaluationsSent,
+        evaluations_link = NEW.EvaluationsLink
+    WHERE class_id = OLD.ClassID;
+END;
+
+CREATE TRIGGER classes_view_delete INSTEAD OF DELETE ON classes
+BEGIN
+    DELETE FROM _classes WHERE class_id = OLD.ClassID;
 END;
 
 -- classes_changes

@@ -9,13 +9,14 @@ class ClassesRegionCheckConstraintTest extends TestCase
 {
     public function testClassesTableHasCheckConstraintOnRegion(): void
     {
-        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='classes'")->fetchColumn();
+        // Phase E.2 — storage table is `_classes`; `classes` is a view.
+        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='_classes'")->fetchColumn();
 
         $this->assertIsString($sql);
         $this->assertMatchesRegularExpression(
-            '/Region\s+TEXT\s+CHECK\s*\(\s*Region\s+IN\s*\(\s*\'LM\'\s*,\s*\'NBC\'\s*,\s*\'SBC\'\s*,\s*\'VI\'\s*\)\s*\)/i',
+            '/region\s+TEXT\s+CHECK\s*\(\s*region\s+IN\s*\(\s*\'LM\'\s*,\s*\'NBC\'\s*,\s*\'SBC\'\s*,\s*\'VI\'\s*\)\s*\)/i',
             $sql,
-            'classes.Region should have a CHECK constraint limiting it to LM/NBC/SBC/VI'
+            '_classes.region should have a CHECK constraint limiting it to LM/NBC/SBC/VI'
         );
     }
 

@@ -161,7 +161,8 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
             $this->assertSame('INTEGER', $byName[$fk]['type'], "$fk must be INTEGER");
         }
 
-        $fkList = $this->db->query("PRAGMA foreign_key_list(classes)")->fetchAll(PDO::FETCH_ASSOC);
+        // Phase E.2 — FKs live on `_classes` storage table; `classes` is a view.
+        $fkList = $this->db->query("PRAGMA foreign_key_list(_classes)")->fetchAll(PDO::FETCH_ASSOC);
         $fkColumns = array_column($fkList, 'from');
         foreach (['requested_by_person_id', 'modified_by_person_id', 'assigned_person_id'] as $fk) {
             $this->assertContains($fk, $fkColumns, "$fk must declare a foreign key");
@@ -176,9 +177,10 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
 
     public function testClassesAuditTriggersDoNotReferenceDroppedColumns(): void
     {
+        // Phase E.2 — audit triggers fire on `_classes` storage table.
         $stmt = $this->db->query(
             "SELECT name, sql FROM sqlite_master "
-            . "WHERE type = 'trigger' AND tbl_name = 'classes' AND name LIKE 'audit_classes_%'"
+            . "WHERE type = 'trigger' AND tbl_name = '_classes' AND name LIKE 'audit_classes_%'"
         );
         $triggers = $stmt->fetchAll();
 
@@ -196,9 +198,10 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
 
     public function testClassesAuditTriggersReferenceNewPersonFkColumns(): void
     {
+        // Phase E.2 — audit triggers fire on `_classes` storage table.
         $stmt = $this->db->query(
             "SELECT name, sql FROM sqlite_master "
-            . "WHERE type = 'trigger' AND tbl_name = 'classes' AND name LIKE 'audit_classes_%'"
+            . "WHERE type = 'trigger' AND tbl_name = '_classes' AND name LIKE 'audit_classes_%'"
         );
         $triggers = $stmt->fetchAll();
 

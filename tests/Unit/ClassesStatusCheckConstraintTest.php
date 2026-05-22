@@ -9,13 +9,14 @@ class ClassesStatusCheckConstraintTest extends TestCase
 {
     public function testClassesTableHasCheckConstraintOnStatus(): void
     {
-        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='classes'")->fetchColumn();
+        // Phase E.2 — storage table is `_classes`; `classes` is a view.
+        $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='_classes'")->fetchColumn();
 
         $this->assertIsString($sql);
         $this->assertMatchesRegularExpression(
-            '/Status\s+TEXT\s+CHECK\s*\(\s*Status\s+IN\s*\(\s*\'Active\'\s*,\s*\'Inactive\'\s*,\s*\'Closed\'\s*,\s*\'Cancelled\'\s*,\s*\'Deleted\'\s*,\s*\'Pending\'\s*,\s*\'Requested\'\s*,\s*\'Concluded\'\s*\)\s*\)/i',
+            '/status\s+TEXT\s+CHECK\s*\(\s*status\s+IN\s*\(\s*\'Active\'\s*,\s*\'Inactive\'\s*,\s*\'Closed\'\s*,\s*\'Cancelled\'\s*,\s*\'Deleted\'\s*,\s*\'Pending\'\s*,\s*\'Requested\'\s*,\s*\'Concluded\'\s*\)\s*\)/i',
             $sql,
-            'classes.Status should have a CHECK constraint limiting it to the 8 valid values'
+            '_classes.status should have a CHECK constraint limiting it to the 8 valid values'
         );
     }
 

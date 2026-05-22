@@ -65,8 +65,16 @@ if ($before === 0) {
         echo "  classes_people (children of doomed classes): $n\n";
 
         // 3. Delete the 25 orphan classes themselves.
-        $n = $db->exec("DELETE FROM classes WHERE CourseID NOT IN (SELECT course_id FROM courses)");
-        echo "  classes orphans deleted: $n\n";
+        // exec()/rowCount return 0 for DELETEs through the `classes` view
+        // (INSTEAD OF triggers do the work), so count before/after instead.
+        $beforeOrphans = (int)$db->query(
+            "SELECT COUNT(*) FROM classes WHERE CourseID NOT IN (SELECT course_id FROM courses)"
+        )->fetchColumn();
+        $db->exec("DELETE FROM classes WHERE CourseID NOT IN (SELECT course_id FROM courses)");
+        $afterOrphans = (int)$db->query(
+            "SELECT COUNT(*) FROM classes WHERE CourseID NOT IN (SELECT course_id FROM courses)"
+        )->fetchColumn();
+        echo "  classes orphans deleted: " . ($beforeOrphans - $afterOrphans) . "\n";
 
         // 4. Delete orphan courses_people (parent course already gone).
         $n = $db->exec("DELETE FROM courses_people WHERE CourseID NOT IN (SELECT course_id FROM courses)");
