@@ -95,24 +95,24 @@ $classStmt = $db->prepare("
         c.course_description,
         c.prerequisites,
         c.class_days,
-        c.start_time as CourseStartTime,
-        c.end_time as CourseEndTime,
+        c.start_time AS course_start_time,
+        c.end_time AS course_end_time,
         c.chefs_form_id,
-        v.venue_name,
+        v.venue_name AS venue_name_live,
         v.contact_name,
         v.business_phone,
         v.address,
         v.city,
         v.state_province,
         v.zip_postal,
-        v.email as VenueEmail,
+        v.email AS venue_email_live,
         (SELECT GROUP_CONCAT(p.IDIR, ',')
            FROM classes_people cp JOIN people p ON p.id = cp.person_id
-           WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
-    FROM classes cl
-    JOIN courses c ON cl.CourseID = c.course_id
-    LEFT JOIN venues v ON cl.VenueID = v.venue_id
-    WHERE cl.ClassID = :id
+           WHERE cp.ClassID = cl.class_id AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
+    FROM _classes cl
+    JOIN courses c ON cl.course_id = c.course_id
+    LEFT JOIN venues v ON cl.venue_id = v.venue_id
+    WHERE cl.class_id = :id
 ");
 $classStmt->execute([':id' => $classId]);
 $class = $classStmt->fetch();
@@ -122,10 +122,10 @@ if (!$class) {
     exit;
 }
 
-// Get facilitators — the Facilitating field can contain space-separated IDIRs
+// Get facilitators — the facilitating field can contain space-separated IDIRs
 $facilitatorPeople = [];
-if (!empty($class['Facilitating'])) {
-    $facilIdirs = preg_split('/[\s,]+/', trim($class['Facilitating']));
+if (!empty($class['facilitating'])) {
+    $facilIdirs = preg_split('/[\s,]+/', trim($class['facilitating']));
     $facilIdirs = array_filter($facilIdirs);
     if (!empty($facilIdirs)) {
         $fpPlaceholders = implode(',', array_fill(0, count($facilIdirs), '?'));
@@ -160,15 +160,15 @@ if (!empty($class['modified_by_person_id'])) {
 
 // Other sessions with the same item code
 $otherSessions = [];
-if (!empty($class['ItemCode'])) {
+if (!empty($class['item_code'])) {
     $otherStmt = $db->prepare("
-        SELECT cl.ClassID, cl.StartDate, cl.EndDate, cl.Status, v.venue_name, v.city
-        FROM classes cl
-        LEFT JOIN venues v ON cl.VenueID = v.venue_id
-        WHERE cl.ItemCode = :itemCode AND cl.ClassID != :classId
-        ORDER BY cl.StartDate DESC
+        SELECT cl.class_id, cl.start_date, cl.end_date, cl.status, v.venue_name, v.city
+        FROM _classes cl
+        LEFT JOIN venues v ON cl.venue_id = v.venue_id
+        WHERE cl.item_code = :itemCode AND cl.class_id != :classId
+        ORDER BY cl.start_date DESC
     ");
-    $otherStmt->execute([':itemCode' => $class['ItemCode'], ':classId' => $classId]);
+    $otherStmt->execute([':itemCode' => $class['item_code'], ':classId' => $classId]);
     $otherSessions = $otherStmt->fetchAll();
 }
 
@@ -196,9 +196,9 @@ $pendingChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') === 'Pen
 $completedChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') !== 'Pending');
 
 // Is this class in the past?
-$isPast = !empty($class['EndDate']) && strtotime($class['EndDate']) < strtotime('today');
-$isCancelled = $class['Status'] === 'Inactive' || $class['Status'] === 'Cancelled';
-$classStatus = (string)($class['Status'] ?? '');
+$isPast = !empty($class['end_date']) && strtotime($class['end_date']) < strtotime('today');
+$isCancelled = $class['status'] === 'Inactive' || $class['status'] === 'Cancelled';
+$classStatus = (string)($class['status'] ?? '');
 
 // Status badge colour
 $statusColour = 'secondary';
@@ -238,14 +238,14 @@ if ($classStatus !== '' && $classStatus !== 'Active') {
 $surveyFormUrl = null;
 if (!empty($class['chefs_form_id'])) {
     $surveyFormUrl = 'https://submit.digital.gov.bc.ca/app/form/submit?f=' . urlencode($class['chefs_form_id'])
-        . '&classCode=' . urlencode($class['ItemCode'] ?? $classId);
+        . '&classCode=' . urlencode($class['item_code'] ?? $classId);
 }
 
 // Enrollment percentage
 $percentage = 0;
 $progressClass = 'bg-success';
-if ($class['MaxEnroll'] && $class['Enrolled']) {
-    $percentage = ($class['Enrolled'] / $class['MaxEnroll']) * 100;
+if ($class['max_enroll'] && $class['enrolled']) {
+    $percentage = ($class['enrolled'] / $class['max_enroll']) * 100;
     $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
 }
 
@@ -257,7 +257,7 @@ if (!empty($class['chefs_form_id'])) {
         require_once __DIR__ . '/includes/surveys_db.php';
         $svDb = getSurveysDb();
         $svStmt = $svDb->prepare("SELECT s.id, COUNT(r.id) as cnt FROM surveys s LEFT JOIN responses r ON r.survey_id = s.id AND r.class_code = ? WHERE s.form_id = ? GROUP BY s.id");
-        $svStmt->execute([$class['ItemCode'] ?? $classId, $class['chefs_form_id']]);
+        $svStmt->execute([$class['item_code'] ?? $classId, $class['chefs_form_id']]);
         $svRow = $svStmt->fetch();
         if ($svRow) {
             $classSurveyId = $svRow['id'];
@@ -293,20 +293,20 @@ include 'includes/header.php';
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <span>Enrolled</span>
-                        <strong><?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?></strong>
+                        <strong><?= $class['enrolled'] ?? 0 ?> / <?= $class['max_enroll'] ?? 'N/A' ?></strong>
                     </div>
-                    <?php if ($class['MaxEnroll'] && $class['Enrolled']) : ?>
+                    <?php if ($class['max_enroll'] && $class['enrolled']) : ?>
                     <div class="progress mb-2" style="height: 6px;" role="progressbar"
-                         aria-label="Enrollment" aria-valuenow="<?= (int)$class['Enrolled'] ?>"
-                         aria-valuemin="0" aria-valuemax="<?= (int)$class['MaxEnroll'] ?>">
+                         aria-label="Enrollment" aria-valuenow="<?= (int)$class['enrolled'] ?>"
+                         aria-valuemin="0" aria-valuemax="<?= (int)$class['max_enroll'] ?>">
                         <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
                     </div>
                     <?php endif; ?>
                     <div class="row text-center g-2">
-                        <div class="col-3"><small class="text-body-secondary">Min</small><br><strong><?= $class['MinEnroll'] ?? 'N/A' ?></strong></div>
-                        <div class="col-3"><small class="text-body-secondary">Wait</small><br><strong class="<?= ($class['Waitlisted'] ?? 0) > 0 ? 'text-warning' : '' ?>"><?= $class['Waitlisted'] ?? 0 ?></strong></div>
-                        <div class="col-3"><small class="text-body-secondary">Rsrvd</small><br><strong><?= $class['ReservedSeats'] ?? 0 ?></strong></div>
-                        <div class="col-3"><small class="text-body-secondary">Pndg</small><br><strong><?= $class['PendingApproval'] ?? 0 ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Min</small><br><strong><?= $class['min_enroll'] ?? 'N/A' ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Wait</small><br><strong class="<?= ($class['waitlisted'] ?? 0) > 0 ? 'text-warning' : '' ?>"><?= $class['waitlisted'] ?? 0 ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Rsrvd</small><br><strong><?= $class['reserved_seats'] ?? 0 ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Pndg</small><br><strong><?= $class['pending_approval'] ?? 0 ?></strong></div>
                     </div>
                 </div>
 
@@ -314,34 +314,34 @@ include 'includes/header.php';
                 <div class="small mb-3" data-pf-anchor="class-details">
                     <table class="table table-sm table-borderless mb-0">
                         <tbody>
-                            <?php if ($class['Status']) : ?>
+                            <?php if ($class['status']) : ?>
                             <tr>
                                 <td class="text-body-secondary ps-2">Status</td>
-                                <td class="text-end pe-2"><span class="badge bg-<?= $statusColour ?>"><?= htmlspecialchars($class['Status']) ?></span></td>
+                                <td class="text-end pe-2"><span class="badge bg-<?= $statusColour ?>"><?= htmlspecialchars($class['status']) ?></span></td>
                             </tr>
                             <?php endif; ?>
-                            <?php if ($class['ItemCode']) : ?>
+                            <?php if ($class['item_code']) : ?>
                             <tr>
                                 <td class="text-body-secondary ps-2">Item Code</td>
                                 <td class="text-end pe-2">
-                                    <code><?= htmlspecialchars($class['ItemCode']) ?></code>
-                                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($class['ItemCode']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                                    <code><?= htmlspecialchars($class['item_code']) ?></code>
+                                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($class['item_code']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
                                 </td>
                             </tr>
                             <?php endif; ?>
                             <tr>
                                 <td class="text-body-secondary ps-2">Delivery</td>
-                                <td class="text-end pe-2"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'N/A') ?></td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['delivery_method'] ?? 'N/A') ?></td>
                             </tr>
                             <tr>
                                 <td class="text-body-secondary ps-2">Duration</td>
-                                <td class="text-end pe-2"><?= htmlspecialchars($class['CourseDays'] ?? $class['class_days'] ?? 'N/A') ?> day(s)</td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['course_days'] ?? $class['class_days'] ?? 'N/A') ?> day(s)</td>
                             </tr>
                             <tr>
                                 <td class="text-body-secondary ps-2">Time</td>
-                                <td class="text-end pe-2"><?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?></td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['times'] ?? ($class['start_time'] . ' - ' . $class['end_time'])) ?></td>
                             </tr>
-                            <?php if ($class['Dedicated'] === 'Dedicated') : ?>
+                            <?php if ($class['dedicated'] === 'Dedicated') : ?>
                             <tr>
                                 <td class="text-body-secondary ps-2">Type</td>
                                 <td class="text-end pe-2"><span class="badge bg-warning text-dark">Dedicated</span></td>
@@ -361,10 +361,10 @@ include 'includes/header.php';
                 </h2>
 
                 <?php
-                $isActiveClass = $class['Status'] === 'Active';
-                $isRequestedClass = $class['Status'] === 'Requested';
+                $isActiveClass = $class['status'] === 'Active';
+                $isRequestedClass = $class['status'] === 'Requested';
                 ?>
-                <?php if ($class['Status'] !== 'Inactive') : ?>
+                <?php if ($class['status'] !== 'Inactive') : ?>
                 <details class="mb-2" id="sr-form-details">
                     <summary class="btn btn-sm btn-outline-success w-100">New service request</summary>
                     <div class="p-2 mt-2 border rounded">
@@ -515,7 +515,7 @@ include 'includes/header.php';
                 </details>
                 <?php endif; ?>
 
-                <?php if (count($changes) === 0 && $class['Status'] === 'Inactive') : ?>
+                <?php if (count($changes) === 0 && $class['status'] === 'Inactive') : ?>
                 <p class="text-body-secondary small mb-0">No service requests.</p>
                 <?php endif; ?>
                 </div><!-- /[data-pf-anchor="class-service-requests"] -->
@@ -528,7 +528,7 @@ include 'includes/header.php';
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb mb-0 small">
                         <li class="breadcrumb-item"><a href="classes.php" class="text-decoration-none">Classes</a></li>
-                        <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none"><?= htmlspecialchars($class['course_short'] ?: $class['course_name']) ?></a></li>
+                        <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['course_id']) ?>" class="text-decoration-none"><?= htmlspecialchars($class['course_short'] ?: $class['course_name']) ?></a></li>
                         <li class="breadcrumb-item active" aria-current="page">Class offering detail</li>
                     </ol>
                 </nav>
@@ -549,7 +549,7 @@ Edit Class
                 <?php elseif ($isPast) : ?>
                 <div class="alert alert-secondary d-flex align-items-center mb-3 py-2" role="status">
                     <i class="bi bi-clock-history me-2 fs-5" aria-hidden="true"></i>
-                    <span>This class took place on <?= date('F j, Y', strtotime($class['StartDate'])) ?>.</span>
+                    <span>This class took place on <?= date('F j, Y', strtotime($class['start_date'])) ?>.</span>
                 </div>
                 <?php endif; ?>
 
@@ -560,23 +560,23 @@ Edit Class
                                 <i class="bi bi-calendar-event" aria-hidden="true"></i>
                             </div>
                             <div class="flex-grow-1">
-                                <div class="text-body-secondary text-uppercase fw-semibold mb-1"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'Class') ?> offering <?= $isPast ? 'on' : 'scheduled for' ?></div>
+                                <div class="text-body-secondary text-uppercase fw-semibold mb-1"><?= htmlspecialchars($class['delivery_method'] ?? 'Class') ?> offering <?= $isPast ? 'on' : 'scheduled for' ?></div>
                                 <h2 class="h4 mb-1">
-                                    <?= $class['StartDate'] ? date('l, F j, Y', strtotime($class['StartDate'])) : 'TBD' ?>
+                                    <?= $class['start_date'] ? date('l, F j, Y', strtotime($class['start_date'])) : 'TBD' ?>
                                 </h2>
-                                <?php if ($class['EndDate'] && $class['EndDate'] !== $class['StartDate']) : ?>
-                                    <div class="text-body-secondary mb-1">through <?= date('l, F j, Y', strtotime($class['EndDate'])) ?></div>
+                                <?php if ($class['end_date'] && $class['end_date'] !== $class['start_date']) : ?>
+                                    <div class="text-body-secondary mb-1">through <?= date('l, F j, Y', strtotime($class['end_date'])) ?></div>
                                 <?php endif; ?>
                                 <div class="fs-6 mt-2">
-                                    <?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?>
+                                    <?= htmlspecialchars($class['times'] ?? ($class['start_time'] . ' - ' . $class['end_time'])) ?>
                                 </div>
-                                <?php if ($class['WebinarLink'] || $surveyFormUrl) : ?>
+                                <?php if ($class['webinar_link'] || $surveyFormUrl) : ?>
                                 <div class="mt-3 d-flex flex-wrap gap-2">
-                                    <?php if ($class['WebinarLink']) : ?>
-                                    <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                                    <?php if ($class['webinar_link']) : ?>
+                                    <a href="<?= htmlspecialchars($class['webinar_link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
                                         <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Join Webinar
                                     </a>
-                                    <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($class['WebinarLink']) ?>" aria-label="Copy webinar link">
+                                    <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($class['webinar_link']) ?>" aria-label="Copy webinar link">
                                         <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy Link
                                     </button>
                                     <?php endif; ?>
@@ -592,7 +592,7 @@ Edit Class
                                 <?php endif; ?>
                                 <?php if ($classSurveyCount > 0 && $classSurveyId) : ?>
                                 <div class="mt-3">
-                                    <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($class['CourseID']) ?>&tab=survey&sv_class=<?= urlencode($class['ItemCode'] ?? $classId) ?>" class="text-decoration-none">
+                                    <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($class['course_id']) ?>&tab=survey&sv_class=<?= urlencode($class['item_code'] ?? $classId) ?>" class="text-decoration-none">
                                         <i class="bi bi-bar-chart me-1" aria-hidden="true"></i><?= $classSurveyCount ?> survey response<?= $classSurveyCount !== 1 ? 's' : '' ?> — view report
                                     </a>
                                 </div>
@@ -602,10 +602,10 @@ Edit Class
                     </div>
                 </div>
 
-                <?php if ($class['venue_name']) : ?>
+                <?php if ($class['venue_name_live']) : ?>
                 <div class="mb-4 p-3 bg-body-tertiary rounded">
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Venue</h2>
-                    <div class="mb-1"><strong><?= htmlspecialchars($class['venue_name']) ?></strong></div>
+                    <div class="mb-1"><strong><?= htmlspecialchars($class['venue_name_live']) ?></strong></div>
                     <?php if ($class['address']) : ?>
                     <div class="text-body-secondary small mb-1">
                         <?= htmlspecialchars($class['address']) ?><br>
@@ -618,8 +618,8 @@ Edit Class
                         <?php if ($class['business_phone']) : ?>
                         <br><?= htmlspecialchars($class['business_phone']) ?>
                         <?php endif; ?>
-                        <?php if ($class['VenueEmail']) : ?>
-                        <br><a href="mailto:<?= htmlspecialchars($class['VenueEmail']) ?>"><?= htmlspecialchars($class['VenueEmail']) ?></a>
+                        <?php if ($class['venue_email_live']) : ?>
+                        <br><a href="mailto:<?= htmlspecialchars($class['venue_email_live']) ?>"><?= htmlspecialchars($class['venue_email_live']) ?></a>
                         <?php endif; ?>
                     </div>
                     <?php endif; ?>
@@ -729,7 +729,7 @@ Edit Class
                     <?php if ($requestedByPerson) : ?>
                     <div class="<?= $modifiedByPerson ? 'col-md-6' : 'col' ?>">
                         <div class="p-3 bg-body-tertiary rounded h-100">
-                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Requested<?= !empty($class['Requested']) ? ' ' . date('M j, Y', strtotime($class['Requested'])) : '' ?></div>
+                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Requested<?= !empty($class['requested']) ? ' ' . date('M j, Y', strtotime($class['requested'])) : '' ?></div>
                             <div class="d-flex align-items-center gap-3">
                                 <?php if (!empty($requestedByPerson['profile_image'])) : ?>
                                     <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($requestedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
@@ -749,7 +749,7 @@ Edit Class
                     <?php if ($modifiedByPerson) : ?>
                     <div class="<?= $requestedByPerson ? 'col-md-6' : 'col' ?>">
                         <div class="p-3 bg-body-tertiary rounded h-100">
-                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Modified<?= !empty($class['Modified']) ? ' ' . date('M j, Y', strtotime($class['Modified'])) : '' ?></div>
+                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Modified<?= !empty($class['modified']) ? ' ' . date('M j, Y', strtotime($class['modified'])) : '' ?></div>
                             <div class="d-flex align-items-center gap-3">
                                 <?php if (!empty($modifiedByPerson['profile_image'])) : ?>
                                     <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($modifiedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
@@ -774,21 +774,21 @@ Edit Class
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Other Sessions <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($otherSessions) ?></span></h2>
                     <div class="list-group list-group-flush small">
                         <?php foreach ($otherSessions as $other) :
-                            $otherStatusColor = match ($other['Status']) {
+                            $otherStatusColor = match ($other['status']) {
                                 'Active' => 'success',
                                 'Cancelled', 'Inactive' => 'danger',
                                 'Closed' => 'secondary',
                                 default => 'warning',
                             };
     ?>
-                        <a href="class.php?id=<?= urlencode($other['ClassID']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
+                        <a href="class.php?id=<?= urlencode($other['class_id']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
                             <div>
-                                <?= $other['StartDate'] ? date('M j, Y', strtotime($other['StartDate'])) : 'TBD' ?>
+                                <?= $other['start_date'] ? date('M j, Y', strtotime($other['start_date'])) : 'TBD' ?>
                                 <?php if ($other['venue_name'] || $other['city']) : ?>
                                     <span class="text-body-secondary">— <?= htmlspecialchars($other['city'] ?: $other['venue_name']) ?></span>
                                 <?php endif; ?>
                             </div>
-                            <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['Status']) ?></span>
+                            <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['status']) ?></span>
                         </a>
                         <?php endforeach; ?>
                     </div>
@@ -852,12 +852,12 @@ Edit Class
                         <p class="text-body-secondary small mb-0">No notes yet.</p>
                         <?php endif; ?>
 
-                        <?php if ($class['RequestNotes']) : ?>
+                        <?php if ($class['request_notes']) : ?>
                         <hr>
                         <details>
                             <summary class="h6 text-body-secondary text-uppercase">Request Notes</summary>
                             <div class="p-2 bg-info-subtle rounded small mt-2">
-                                <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
+                                <?= nl2br(htmlspecialchars($class['request_notes'])) ?>
                             </div>
                         </details>
                         <?php endif; ?>
