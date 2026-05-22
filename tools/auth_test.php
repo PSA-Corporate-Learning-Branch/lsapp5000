@@ -160,7 +160,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <?php
                     // Get a few sample users for testing
-                    $sampleUsers = $db->query("SELECT IDIR, Name, Super FROM people LIMIT 5")->fetchAll();
+                    $sampleUsers = $db->query("SELECT idir, name, super FROM _people LIMIT 5")->fetchAll();
                     ?>
                     <table class="table table-sm">
                         <thead>
@@ -173,10 +173,10 @@ include __DIR__ . '/../includes/header.php';
                         <tbody>
                             <?php foreach ($sampleUsers as $user) : ?>
                             <tr>
-                                <td><code><?= htmlspecialchars($user['IDIR']) ?></code></td>
-                                <td><?= htmlspecialchars($user['Name']) ?></td>
+                                <td><code><?= htmlspecialchars($user['idir']) ?></code></td>
+                                <td><?= htmlspecialchars($user['name']) ?></td>
                                 <td>
-                                    <?php if ($user['Super'] == 1) : ?>
+                                    <?php if ($user['super'] == 1) : ?>
                                         <span class="badge bg-warning text-dark">Yes</span>
                                     <?php else : ?>
                                         <span class="badge bg-secondary">No</span>

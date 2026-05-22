@@ -58,7 +58,11 @@ $importDataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'import-data' . DIRECT
 
 // CSV files to import (in order to respect foreign key constraints)
 $csvFiles = [
-    'people.csv' => 'people',
+    // Target the snake_case storage table directly during the Phase E people
+    // rename intermediate state. The legacy CSV's PascalCase headers (IDIR,
+    // Name, Email, …) match the snake_case columns via the case-insensitive
+    // fallback in the generic loop below.
+    'people.csv' => '_people',
     'venues.csv' => 'venues',
     'courses.csv' => 'courses',
     'classes.csv' => 'classes',
@@ -432,7 +436,7 @@ try {
                                  VALUES (:id, :name, :slug, :description, :link, :employee_facing_contact, :status)");
 
             $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, person_id, email, name, title, role, added_at)
-                                        VALUES (:partner_id, :idir, (SELECT id FROM people WHERE IDIR = :idir_lookup COLLATE NOCASE), :email, :name, :title, :role, :added_at)");
+                                        VALUES (:partner_id, :idir, (SELECT id FROM _people WHERE idir = :idir_lookup COLLATE NOCASE), :email, :name, :title, :role, :added_at)");
 
             // Clear contacts table too
             $db->exec("DELETE FROM partner_contacts");
@@ -615,14 +619,14 @@ try {
             // and classes import before that. Lift the backfill here so
             // every person has a stable id before any IDIR → FK resolution.
             // Idempotent: only affects rows where id is still NULL.
-            $db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
+            $db->exec("UPDATE _people SET id = rowid WHERE id IS NULL");
 
-            $syncStmt = $db->prepare("SELECT id FROM people WHERE IDIR = 'syncbot' COLLATE NOCASE");
+            $syncStmt = $db->prepare("SELECT id FROM _people WHERE idir = 'syncbot' COLLATE NOCASE");
             $syncStmt->execute();
             if ($syncStmt->fetchColumn() === false) {
-                $nextId = (int)$db->query("SELECT COALESCE(MAX(id), 0) + 1 FROM people")->fetchColumn();
+                $nextId = (int)$db->query("SELECT COALESCE(MAX(id), 0) + 1 FROM _people")->fetchColumn();
                 $db->prepare(
-                    "INSERT INTO people (id, IDIR, Name, Status, role_level) VALUES (?, 'syncbot', 'SyncBot', 'Active', 0)"
+                    "INSERT INTO _people (id, idir, name, status, role_level) VALUES (?, 'syncbot', 'SyncBot', 'Active', 0)"
                 )->execute([$nextId]);
             }
         }
@@ -633,7 +637,7 @@ try {
         // generic loop runs. Unresolved names are tracked for a summary.
         // Also resolve RequestedBy + modifiedby IDIRs to *_person_id FKs.
         if ($tableName === 'courses') {
-            $idirLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+            $idirLookup = $db->prepare("SELECT id FROM _people WHERE idir = :idir COLLATE NOCASE");
             $resolveIdir = function ($idir) use ($idirLookup) {
                 $idir = trim((string)$idir);
                 if ($idir === '') {
@@ -683,8 +687,8 @@ try {
         // first (the people table was just imported above), then translate
         // each row's IDIR into person_id before the generic loop runs.
         if ($tableName === 'courses_people') {
-            $db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
-            $idLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+            $db->exec("UPDATE _people SET id = rowid WHERE id IS NULL");
+            $idLookup = $db->prepare("SELECT id FROM _people WHERE idir = :idir COLLATE NOCASE");
             $translated = [];
             $missing = 0;
             foreach ($csvData as $row) {
@@ -718,7 +722,7 @@ try {
         $facilitatorMap = [];
         $classesIdirResolver = null;
         if ($tableName === 'classes') {
-            $idirLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+            $idirLookup = $db->prepare("SELECT id FROM _people WHERE idir = :idir COLLATE NOCASE");
             $classesIdirResolver = function ($idir) use ($idirLookup) {
                 $idir = trim((string)$idir);
                 if ($idir === '') {
@@ -749,7 +753,7 @@ try {
         // NotedBy as IDIR text; the columns are now *_person_id FKs after
         // Phase E.3. Resolve and overwrite per row, mirroring the classes block.
         if (in_array($tableName, ['classes_changes', 'classes_notes'], true)) {
-            $idirLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+            $idirLookup = $db->prepare("SELECT id FROM _people WHERE idir = :idir COLLATE NOCASE");
             $resolveIdir = function ($idir) use ($idirLookup) {
                 $idir = trim((string)$idir);
                 if ($idir === '') {
@@ -978,13 +982,13 @@ try {
         echo "✓ Resolved all Topics/Audience/Method text to taxonomy FKs\n";
     }
 
-    // Backfill role_level from legacy Super column (CSV has Super but not role_level)
+    // Backfill role_level from legacy `super` column (CSV has Super but not role_level)
     // Legacy supers become admin (1); only ahaggett gets superadmin (2)
-    $db->exec("UPDATE people SET role_level = 1 WHERE Super = '1' AND IDIR != 'ahaggett' AND (role_level IS NULL OR role_level = 0)");
-    $db->exec("UPDATE people SET role_level = 2 WHERE IDIR = 'ahaggett'");
-    $adminCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 1")->fetchColumn();
-    $superCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 2")->fetchColumn();
-    echo "✓ Backfilled role_level from Super column ($adminCount admins, $superCount superadmin)\n";
+    $db->exec("UPDATE _people SET role_level = 1 WHERE super = '1' AND idir != 'ahaggett' AND (role_level IS NULL OR role_level = 0)");
+    $db->exec("UPDATE _people SET role_level = 2 WHERE idir = 'ahaggett'");
+    $adminCount = $db->query("SELECT COUNT(*) FROM _people WHERE role_level = 1")->fetchColumn();
+    $superCount = $db->query("SELECT COUNT(*) FROM _people WHERE role_level = 2")->fetchColumn();
+    echo "✓ Backfilled role_level from `super` column ($adminCount admins, $superCount superadmin)\n";
 
     // Normalize course team role names from CSV shorthand
     $roleNormalizations = ['dev' => 'Developer', 'steward' => 'Course Steward'];
@@ -1052,7 +1056,7 @@ try {
         $fpData = readCSVFile($functionsPeopleFile);
         $db->exec("DELETE FROM functions_people");
 
-        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) SELECT ?, id FROM people WHERE IDIR = ? COLLATE NOCASE");
+        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) SELECT ?, id FROM _people WHERE idir = ? COLLATE NOCASE");
         $fpCount = 0;
 
         foreach ($fpData as $row) {
