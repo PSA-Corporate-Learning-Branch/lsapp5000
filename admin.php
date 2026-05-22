@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
         if ($classId) {
             $stmt = $db->prepare("
                 UPDATE classes
-                   SET assigned_person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
+                   SET assigned_person_id = (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE)
                  WHERE class_id = ?
             ");
             $stmt->execute([$userIdir, $classId]);
@@ -31,9 +31,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 // New Class Service Requests — classes with status = 'Requested'
 $requestedClasses = $db->query("
     SELECT cl.class_id, cl.course_name, cl.course_id, cl.start_date, cl.venue_city,
-           ap.IDIR AS assigned_idir, ap.Name AS assigned_name
+           ap.idir AS assigned_idir, ap.name AS assigned_name
     FROM classes cl
-    LEFT JOIN people ap ON ap.id = cl.assigned_person_id
+    LEFT JOIN _people ap ON ap.id = cl.assigned_person_id
     WHERE cl.status = 'Requested'
     ORDER BY cl.start_date ASC
 ")->fetchAll();
@@ -42,9 +42,9 @@ $requestedClasses = $db->query("
 $upcomingDays = 7;
 $allPending = $db->query("
     SELECT cc.creqID, cc.class_id, cc.course_name, cc.start_date, cc.city,
-           cc.date_requested, rb.IDIR AS requested_by_idir, cc.request, cc.request_type, cc.scheduled
+           cc.date_requested, rb.idir AS requested_by_idir, cc.request, cc.request_type, cc.scheduled
     FROM classes_changes cc
-    LEFT JOIN people rb ON rb.id = cc.requested_by_person_id
+    LEFT JOIN _people rb ON rb.id = cc.requested_by_person_id
     WHERE cc.status = 'Pending'
     ORDER BY cc.scheduled ASC, cc.date_requested ASC
 ")->fetchAll();
@@ -94,25 +94,25 @@ require_once 'includes/header.php';
 
             <?php
             $admins = $db->query("
-                SELECT IDIR, Name, preferred_name, last_name, Title, role_level, profile_image, contractor_org
-                FROM people WHERE role_level >= 1 AND Status = 'Active'
-                ORDER BY CASE WHEN contractor_org IS NOT NULL AND contractor_org != '' THEN 0 ELSE 1 END, role_level DESC, Name
+                SELECT idir, name, preferred_name, last_name, title, role_level, profile_image, contractor_org
+                FROM _people WHERE role_level >= 1 AND status = 'Active'
+                ORDER BY CASE WHEN contractor_org IS NOT NULL AND contractor_org != '' THEN 0 ELSE 1 END, role_level DESC, name
             ")->fetchAll(PDO::FETCH_ASSOC);
             ?>
             <?php if (!empty($admins)) : ?>
             <h3 class="h6 mb-2">Team <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($admins) ?></span></h3>
             <div class="list-group list-group-flush small">
                 <?php foreach ($admins as $a) : ?>
-                <a href="<?= $base ?>/person.php?id=<?= urlencode($a['IDIR']) ?>" class="list-group-item list-group-item-action px-0 py-2 d-flex align-items-center gap-2">
+                <a href="<?= $base ?>/person.php?id=<?= urlencode($a['idir']) ?>" class="list-group-item list-group-item-action px-0 py-2 d-flex align-items-center gap-2">
                     <?php if (!empty($a['profile_image'])) : ?>
-                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($a['IDIR']) ?>" alt="" class="rounded-circle" width="28" height="28" style="object-fit: cover;">
+                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($a['idir']) ?>" alt="" class="rounded-circle" width="28" height="28" style="object-fit: cover;">
                     <?php else : ?>
                         <?= profilePlaceholder(displayName($a), 28) ?>
                     <?php endif; ?>
                     <div class="flex-grow-1 min-width-0">
                         <div class="fw-semibold"><?= htmlspecialchars(displayName($a)) ?></div>
-                        <?php if ($a['Title']) : ?>
-                            <div class="text-body-secondary small text-truncate"><?= htmlspecialchars($a['Title']) ?></div>
+                        <?php if ($a['title']) : ?>
+                            <div class="text-body-secondary small text-truncate"><?= htmlspecialchars($a['title']) ?></div>
                         <?php endif; ?>
                     </div>
                     <div class="d-flex flex-column align-items-end gap-1">

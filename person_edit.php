@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'renam
         exit;
     }
 
-    $personIdStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ?");
+    $personIdStmt = $db->prepare("SELECT id FROM _people WHERE idir = ?");
     $personIdStmt->execute([$idir]);
     $personId = $personIdStmt->fetchColumn();
     if ($personId === false) {
@@ -69,9 +69,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
 
     $currentPersonStmt = $db->prepare("
-        SELECT Name, Email, Title, profile_image
-        FROM people
-        WHERE IDIR = ?
+        SELECT name, email, title, profile_image
+        FROM _people
+        WHERE idir = ?
     ");
     $currentPersonStmt->execute([$idir]);
     $currentPerson = $currentPersonStmt->fetch(PDO::FETCH_ASSOC);
@@ -81,16 +81,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $resolvedFields = resolveEditablePersonFields($_POST, $currentPerson, isAdmin(), isSuperUser());
-    $name = $resolvedFields['Name'];
+    $name = $resolvedFields['name'];
     $preferredName = $resolvedFields['preferred_name'];
-    $email = $resolvedFields['Email'];
-    $title = $resolvedFields['Title'];
-    $phone = $resolvedFields['Phone'];
-    $pronouns = $resolvedFields['Pronouns'];
+    $email = $resolvedFields['email'];
+    $title = $resolvedFields['title'];
+    $phone = $resolvedFields['phone'];
+    $pronouns = $resolvedFields['pronouns'];
     $githubHandle = $resolvedFields['github_handle'];
-    $status = $resolvedFields['Status'];
-    $role = $resolvedFields['Role'];
-    $director = $resolvedFields['Director'];
+    $status = $resolvedFields['status'];
+    $role = $resolvedFields['role'];
+    $director = $resolvedFields['director'];
     $roleLevel = $resolvedFields['role_level'];
     $contractorOrg = $resolvedFields['contractor_org'];
     $notificationMode = $resolvedFields['email_notification_mode'];
@@ -129,9 +129,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Only proceed with DB update if no upload error
         if (!$message) {
-            $sql = "UPDATE people SET Name = :name, preferred_name = :preferred_name,
-                        Email = :email, Title = :title,
-                        Phone = :phone, Pronouns = :pronouns,
+            $sql = "UPDATE _people SET name = :name, preferred_name = :preferred_name,
+                        email = :email, title = :title,
+                        phone = :phone, pronouns = :pronouns,
                         profile_image = :profile_image,
                         github_handle = :github_handle,
                         email_notification_mode = :email_notification_mode";
@@ -149,7 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
 
             if (isAdmin()) {
-                $sql .= ", Status = :status, Role = :role, Director = :director, contractor_org = :contractor_org";
+                $sql .= ", status = :status, role = :role, director = :director, contractor_org = :contractor_org";
                 $params[':status'] = $status;
                 $params[':role'] = $role ?: null;
                 $params[':director'] = $director ?: null;
@@ -161,12 +161,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             if (isSuperUser() && $roleLevel !== null) {
-                $sql .= ", role_level = :role_level, Super = :super";
+                $sql .= ", role_level = :role_level, super = :super";
                 $params[':role_level'] = $roleLevel;
                 $params[':super'] = $roleLevel >= 2 ? '1' : '0';
             }
 
-            $sql .= " WHERE IDIR = :idir";
+            $sql .= " WHERE idir = :idir";
 
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
@@ -190,7 +190,7 @@ if ($flash && !$message) {
 }
 
 // Load person
-$stmt = $db->prepare("SELECT * FROM people WHERE IDIR = ?");
+$stmt = $db->prepare("SELECT * FROM _people WHERE idir = ?");
 $stmt->execute([$idir]);
 $person = $stmt->fetch();
 
@@ -199,7 +199,7 @@ if (!$person) {
     exit;
 }
 
-$page_title = 'Edit ' . htmlspecialchars($person['Name']);
+$page_title = 'Edit ' . htmlspecialchars($person['name']);
 include 'includes/header.php';
 $base = APP_BASE_PATH;
 ?>
@@ -208,7 +208,7 @@ $base = APP_BASE_PATH;
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/people.php">People</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/person.php?id=<?= htmlspecialchars(urlencode($idir)) ?>"><?= htmlspecialchars($person['Name']) ?></a></li>
+            <li class="breadcrumb-item"><a href="<?= $base ?>/person.php?id=<?= htmlspecialchars(urlencode($idir)) ?>"><?= htmlspecialchars($person['name']) ?></a></li>
             <li class="breadcrumb-item active">Edit</li>
         </ol>
     </nav>
@@ -233,7 +233,7 @@ $base = APP_BASE_PATH;
                 <?= csrfField() ?>
 
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h1 class="h4 mb-0">Edit Profile — <?= htmlspecialchars($person['Name']) ?></h1>
+                    <h1 class="h4 mb-0">Edit Profile — <?= htmlspecialchars($person['name']) ?></h1>
                 </div>
 
                 <!-- Profile Photo -->
@@ -300,12 +300,12 @@ $base = APP_BASE_PATH;
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label for="idir" class="form-label">IDIR</label>
-                                <input type="text" class="form-control" id="idir" value="<?= htmlspecialchars($person['IDIR']) ?>" disabled>
+                                <input type="text" class="form-control" id="idir" value="<?= htmlspecialchars($person['idir']) ?>" disabled>
                             </div>
                             <div class="col-md-4">
                                 <label for="name" class="form-label">Legal Name <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="name" name="name"
-                                       value="<?= htmlspecialchars($person['Name'] ?? '') ?>" <?= isAdmin() ? 'required' : 'readonly aria-readonly="true"' ?>>
+                                       value="<?= htmlspecialchars($person['name'] ?? '') ?>" <?= isAdmin() ? 'required' : 'readonly aria-readonly="true"' ?>>
                                 <div class="form-text"><?= isAdmin() ? 'Official name from the employee directory.' : $directoryNote ?></div>
                             </div>
                             <div class="col-md-4">
@@ -327,7 +327,7 @@ $base = APP_BASE_PATH;
                             <div class="col-md-6">
                                 <label for="email" class="form-label">Email</label>
                                 <input type="email" class="form-control" id="email" name="email"
-                                       value="<?= htmlspecialchars($person['Email'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
+                                       value="<?= htmlspecialchars($person['email'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
                                 <?php if (!isAdmin()) : ?>
                                     <div class="form-text"><?= $directoryNote ?></div>
                                 <?php endif; ?>
@@ -335,12 +335,12 @@ $base = APP_BASE_PATH;
                             <div class="col-md-6">
                                 <label for="phone" class="form-label">Phone</label>
                                 <input type="text" class="form-control" id="phone" name="phone"
-                                       value="<?= htmlspecialchars($person['Phone'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($person['phone'] ?? '') ?>">
                             </div>
                             <div class="col-md-6">
                                 <label for="title" class="form-label">Title</label>
                                 <input type="text" class="form-control" id="title" name="title"
-                                       value="<?= htmlspecialchars($person['Title'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
+                                       value="<?= htmlspecialchars($person['title'] ?? '') ?>" <?= isAdmin() ? '' : 'readonly aria-readonly="true"' ?>>
                                 <?php if (!isAdmin()) : ?>
                                     <div class="form-text"><?= $directoryNote ?></div>
                                 <?php endif; ?>
@@ -348,7 +348,7 @@ $base = APP_BASE_PATH;
                             <div class="col-md-6">
                                 <label for="pronouns" class="form-label">Pronouns</label>
                                 <input type="text" class="form-control" id="pronouns" name="pronouns"
-                                       value="<?= htmlspecialchars($person['Pronouns'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($person['pronouns'] ?? '') ?>">
                             </div>
                             <div class="col-md-6">
                                 <label for="github_handle" class="form-label">GitHub</label>
@@ -406,7 +406,7 @@ $base = APP_BASE_PATH;
                                 <label for="status" class="form-label">Status</label>
                                 <select class="form-select" id="status" name="status">
                                     <?php foreach (['Active', 'Inactive', 'On Hold', 'Requested'] as $s) : ?>
-                                        <option value="<?= $s ?>" <?= ($person['Status'] ?? '') === $s ? 'selected' : '' ?>><?= $s ?></option>
+                                        <option value="<?= $s ?>" <?= ($person['status'] ?? '') === $s ? 'selected' : '' ?>><?= $s ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
@@ -416,7 +416,7 @@ $base = APP_BASE_PATH;
                                     <option value="">— None —</option>
                                     <?php foreach ($teams as $team) : ?>
                                         <option value="<?= htmlspecialchars($team['id']) ?>"
-                                                <?= ($person['Role'] ?? '') === $team['id'] ? 'selected' : '' ?>>
+                                                <?= ($person['role'] ?? '') === $team['id'] ? 'selected' : '' ?>>
                                             <?= htmlspecialchars($team['name']) ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -425,7 +425,7 @@ $base = APP_BASE_PATH;
                             <div class="col-md-3">
                                 <label for="director" class="form-label">Director</label>
                                 <input type="text" class="form-control" id="director" name="director"
-                                       value="<?= htmlspecialchars($person['Director'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($person['director'] ?? '') ?>">
                             </div>
                             <div class="col-md-3">
                                 <label for="contractor_org" class="form-label">Contractor Org</label>
@@ -486,7 +486,7 @@ $base = APP_BASE_PATH;
                             <div class="col-md-4">
                                 <label for="current_idir" class="form-label">Current IDIR</label>
                                 <input type="text" class="form-control" id="current_idir"
-                                       value="<?= htmlspecialchars($person['IDIR']) ?>" disabled>
+                                       value="<?= htmlspecialchars($person['idir']) ?>" disabled>
                             </div>
                             <div class="col-md-4">
                                 <label for="new_idir" class="form-label">New IDIR <span class="text-danger">*</span></label>
@@ -500,7 +500,7 @@ $base = APP_BASE_PATH;
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="rename_confirm" name="rename_confirm" value="1" required>
                                     <label class="form-check-label" for="rename_confirm">
-                                        I understand this rewrites the IDIR for <strong><?= htmlspecialchars($person['Name']) ?></strong>
+                                        I understand this rewrites the IDIR for <strong><?= htmlspecialchars($person['name']) ?></strong>
                                         across the application.
                                     </label>
                                 </div>
