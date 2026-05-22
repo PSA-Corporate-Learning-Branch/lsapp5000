@@ -49,14 +49,15 @@ if ($before === 0) {
     $db->beginTransaction();
     try {
         // 1. Delete children whose parent class is already gone.
-        $n = $db->exec("DELETE FROM classes_changes WHERE ClassID NOT IN (SELECT ClassID FROM classes)");
+        // Phase E.2 — read/write _classes directly (snake_case class_id).
+        $n = $db->exec("DELETE FROM classes_changes WHERE ClassID NOT IN (SELECT class_id FROM _classes)");
         echo "  classes_changes orphans deleted: $n\n";
-        $n = $db->exec("DELETE FROM classes_notes WHERE ClassID NOT IN (SELECT ClassID FROM classes)");
+        $n = $db->exec("DELETE FROM classes_notes WHERE ClassID NOT IN (SELECT class_id FROM _classes)");
         echo "  classes_notes orphans deleted: $n\n";
 
         // 2. Delete children that are about to be orphaned by the class delete below.
-        $orphanClassSubquery = "SELECT cl.ClassID FROM classes cl "
-            . "LEFT JOIN courses c ON c.course_id = cl.CourseID WHERE c.course_id IS NULL";
+        $orphanClassSubquery = "SELECT cl.class_id FROM _classes cl "
+            . "LEFT JOIN courses c ON c.course_id = cl.course_id WHERE c.course_id IS NULL";
         $n = $db->exec("DELETE FROM classes_changes WHERE ClassID IN ($orphanClassSubquery)");
         echo "  classes_changes (children of doomed classes): $n\n";
         $n = $db->exec("DELETE FROM classes_notes WHERE ClassID IN ($orphanClassSubquery)");
@@ -64,17 +65,10 @@ if ($before === 0) {
         $n = $db->exec("DELETE FROM classes_people WHERE ClassID IN ($orphanClassSubquery)");
         echo "  classes_people (children of doomed classes): $n\n";
 
-        // 3. Delete the 25 orphan classes themselves.
-        // exec()/rowCount return 0 for DELETEs through the `classes` view
-        // (INSTEAD OF triggers do the work), so count before/after instead.
-        $beforeOrphans = (int)$db->query(
-            "SELECT COUNT(*) FROM classes WHERE CourseID NOT IN (SELECT course_id FROM courses)"
-        )->fetchColumn();
-        $db->exec("DELETE FROM classes WHERE CourseID NOT IN (SELECT course_id FROM courses)");
-        $afterOrphans = (int)$db->query(
-            "SELECT COUNT(*) FROM classes WHERE CourseID NOT IN (SELECT course_id FROM courses)"
-        )->fetchColumn();
-        echo "  classes orphans deleted: " . ($beforeOrphans - $afterOrphans) . "\n";
+        // 3. Delete the 25 orphan classes themselves (now via _classes storage —
+        // exec() returns the actual affected count again).
+        $n = $db->exec("DELETE FROM _classes WHERE course_id NOT IN (SELECT course_id FROM courses)");
+        echo "  classes orphans deleted: $n\n";
 
         // 4. Delete orphan courses_people (parent course already gone).
         $n = $db->exec("DELETE FROM courses_people WHERE CourseID NOT IN (SELECT course_id FROM courses)");
