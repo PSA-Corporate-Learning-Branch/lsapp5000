@@ -64,7 +64,7 @@ try {
         $stakeholders = [];
         foreach (['created_by', 'assign_to'] as $field) {
             if ($changeData[$field]) {
-                $emailStmt = $db->prepare("SELECT Email FROM people WHERE Name = ? OR IDIR = ?");
+                $emailStmt = $db->prepare("SELECT email FROM _people WHERE name = ? OR idir = ?");
                 $emailStmt->execute([$changeData[$field], $changeData[$field]]);
                 $email = $emailStmt->fetchColumn();
                 if ($email) {
@@ -74,22 +74,22 @@ try {
         }
         // Include current course team members (steward, dev, etc.)
         $teamStmt = $db->prepare("
-            SELECT p.Email, cp.Role FROM courses_people cp
-            JOIN people p ON p.id = cp.person_id
+            SELECT p.email, cp.role FROM courses_people cp
+            JOIN _people p ON p.id = cp.person_id
             WHERE cp.CourseID = ? AND cp.ended_at IS NULL
-              AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
-            ORDER BY cp.Role, cp.Date DESC
+              AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
+            ORDER BY cp.role, cp.Date DESC
         ");
         $teamStmt->execute([$changeData['courseid']]);
         $seenRoles = [];
         foreach ($teamStmt->fetchAll() as $row) {
             if (!isset($seenRoles[$row['Role']])) {
                 $seenRoles[$row['Role']] = true;
-                $stakeholders[] = $row['Email'];
+                $stakeholders[] = $row['email'];
             }
         }
         // Don't notify the commenter about their own comment
-        $myEmail = $userData['Email'] ?? '';
+        $myEmail = $userData['email'] ?? '';
         $stakeholders = array_unique(array_filter($stakeholders, fn ($e) => $e !== $myEmail));
 
         if ($stakeholders) {

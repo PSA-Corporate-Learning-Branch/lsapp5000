@@ -69,7 +69,7 @@ $selectedCourse = $courseMap[$selectedCourseId] ?? null;
 
 // Load people for datalist
 $people = $db->query(
-    "SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name"
+    "SELECT idir, name FROM _people WHERE status = 'Active' ORDER BY name"
 )->fetchAll();
 
 $errors = [];
@@ -170,8 +170,8 @@ if ($selectedCourseId) {
 $autoFacilitators = '';
 if ($selectedCourse) {
     $facStmt = $db->prepare(
-        "SELECT DISTINCT p.IDIR FROM courses_people cp"
-        . " JOIN people p ON p.id = cp.person_id"
+        "SELECT DISTINCT p.idir FROM courses_people cp"
+        . " JOIN _people p ON p.id = cp.person_id"
         . " WHERE cp.CourseID = ? AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL"
     );
     $facStmt->execute([$selectedCourseId]);
@@ -357,8 +357,8 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                             <datalist id="people-list">
                                 <?php foreach ($people as $p) : ?>
-                                <option value="<?= htmlspecialchars($p['IDIR']) ?>">
-                                    <?= htmlspecialchars($p['Name']) ?>
+                                <option value="<?= htmlspecialchars($p['idir']) ?>">
+                                    <?= htmlspecialchars($p['name']) ?>
                                 </option>
                                 <?php endforeach; ?>
                             </datalist>

@@ -30,7 +30,7 @@ $rolesStmt = $db->query("
            COUNT(DISTINCT CASE WHEN c.status = 'Active' THEN cp.CourseID END) AS active_count,
            COUNT(DISTINCT CASE WHEN c.status != 'Active' THEN cp.CourseID END) AS inactive_count
     FROM courses_people cp
-    JOIN people p ON p.id = cp.person_id
+    JOIN _people p ON p.id = cp.person_id
     JOIN courses c ON c.course_id = cp.CourseID
     WHERE cp.ended_at IS NULL
     GROUP BY cp.Role
@@ -73,7 +73,7 @@ if ($showUnassigned && $selectedRole) {
 $personCourses = [];
 $personName = '';
 if ($selectedPerson && $selectedRole) {
-    $pnStmt = $db->prepare("SELECT Name, preferred_name, last_name FROM people WHERE IDIR = ?");
+    $pnStmt = $db->prepare("SELECT name, preferred_name, last_name FROM _people WHERE idir = ?");
     $pnStmt->execute([$selectedPerson]);
     $personRow = $pnStmt->fetch();
     $personName = $personRow ? displayName($personRow) : $selectedPerson;
@@ -82,8 +82,8 @@ if ($selectedPerson && $selectedRole) {
         SELECT cp.CourseID, c.course_name, c.status AS course_status, cp.Date, cp.Role
         FROM courses_people cp
         JOIN courses c ON c.course_id = cp.CourseID
-        JOIN people pp ON pp.id = cp.person_id
-        WHERE pp.IDIR = ? COLLATE NOCASE AND cp.Role = ?
+        JOIN _people pp ON pp.id = cp.person_id
+        WHERE pp.idir = ? COLLATE NOCASE AND cp.Role = ?
           AND cp.ended_at IS NULL
         ORDER BY cp.Date DESC, c.course_name
     ");
@@ -99,24 +99,24 @@ if ($selectedRole && !$selectedPerson) {
     $params = [':role' => $selectedRole];
 
     if ($search) {
-        $conditions[] = "(p.Name LIKE :search OR p.preferred_name LIKE :search OR p.Email LIKE :search OR p.IDIR LIKE :search)";
+        $conditions[] = "(p.name LIKE :search OR p.preferred_name LIKE :search OR p.email LIKE :search OR p.idir LIKE :search)";
         $params[':search'] = '%' . $search . '%';
     }
 
     $whereClause = implode(' AND ', $conditions);
 
     $orderBy = match ($sort) {
-        'courses' => 'course_count DESC, p.Name ASC',
-        default => 'p.Name ASC',
+        'courses' => 'course_count DESC, p.name ASC',
+        default => 'p.name ASC',
     };
 
     $rpStmt = $db->prepare("
-        SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Email, p.Title, p.Status,
+        SELECT p.idir, p.name, p.preferred_name, p.last_name, p.email, p.title, p.status,
                COUNT(DISTINCT cp.CourseID) AS course_count,
                SUM(CASE WHEN c.status = 'Active' THEN 1 ELSE 0 END) AS active_courses,
                SUM(CASE WHEN c.status != 'Active' OR c.status IS NULL THEN 1 ELSE 0 END) AS inactive_courses
         FROM courses_people cp
-        JOIN people p ON p.id = cp.person_id
+        JOIN _people p ON p.id = cp.person_id
         JOIN courses c ON c.course_id = cp.CourseID
         WHERE $whereClause
           AND cp.ended_at IS NULL
@@ -325,16 +325,16 @@ include 'includes/header.php';
                             <?php foreach ($rolePeople as $rp) : ?>
                                 <tr>
                                     <td>
-                                        <a href="?role=<?= urlencode($selectedRole) ?>&person=<?= urlencode($rp['IDIR']) ?>">
+                                        <a href="?role=<?= urlencode($selectedRole) ?>&person=<?= urlencode($rp['idir']) ?>">
                                             <strong><?= htmlspecialchars(displayName($rp)) ?></strong>
                                         </a>
-                                        <?php if ($rp['Status'] !== 'Active') : ?>
-                                            <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($rp['Status']) ?></span>
+                                        <?php if ($rp['status'] !== 'Active') : ?>
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($rp['status']) ?></span>
                                         <?php endif; ?>
                                         <br>
-                                        <small class="text-body-secondary"><?= htmlspecialchars($rp['Email'] ?? '') ?></small>
+                                        <small class="text-body-secondary"><?= htmlspecialchars($rp['email'] ?? '') ?></small>
                                     </td>
-                                    <td class="text-body-secondary"><?= htmlspecialchars($rp['Title'] ?? '') ?></td>
+                                    <td class="text-body-secondary"><?= htmlspecialchars($rp['title'] ?? '') ?></td>
                                     <td>
                                         <span class="fw-semibold"><?= (int)$rp['active_courses'] ?></span>
                                     </td>
@@ -342,7 +342,7 @@ include 'includes/header.php';
                                         <?= (int)$rp['inactive_courses'] ?: '' ?>
                                     </td>
                                     <td>
-                                        <a href="person.php?id=<?= urlencode($rp['IDIR']) ?>" class="btn btn-sm btn-outline-secondary">Profile</a>
+                                        <a href="person.php?id=<?= urlencode($rp['idir']) ?>" class="btn btn-sm btn-outline-secondary">Profile</a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

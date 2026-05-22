@@ -111,24 +111,24 @@ $first = $classes[0] ?? null;
 $seriesFacilitators = [];
 if ($seriesId) {
     $facStmt = $db->prepare(
-        "SELECT p.IDIR, sa.role, p.Name AS person_name, p.preferred_name,"
+        "SELECT p.idir, sa.role, p.name AS person_name, p.preferred_name,"
         . " COUNT(*) AS class_count,"
         . " SUM(CASE WHEN sa.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_count,"
         . " SUM(CASE WHEN sa.status = 'pending' THEN 1 ELSE 0 END) AS pending_count,"
         . " SUM(CASE WHEN sa.status = 'declined' THEN 1 ELSE 0 END) AS declined_count"
         . " FROM scheduling_assignments sa"
-        . " JOIN people p ON p.id = sa.person_id"
+        . " JOIN _people p ON p.id = sa.person_id"
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
         . " WHERE sc.series_id = ?"
         . " GROUP BY sa.person_id, sa.role"
-        . " ORDER BY sa.role, p.Name"
+        . " ORDER BY sa.role, p.name"
     );
     $facStmt->execute([$seriesId]);
     $seriesFacilitators = $facStmt->fetchAll();
 }
 
 $people = $db->query(
-    "SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name"
+    "SELECT idir, name FROM _people WHERE status = 'Active' ORDER BY name"
 )->fetchAll();
 
 $flash = getFlash();
@@ -251,8 +251,8 @@ include __DIR__ . '/../includes/header.php';
                                    aria-label="Person to assign">
                             <datalist id="people-list">
                                 <?php foreach ($people as $p) : ?>
-                                <option value="<?= htmlspecialchars($p['IDIR']) ?>">
-                                    <?= htmlspecialchars($p['Name']) ?>
+                                <option value="<?= htmlspecialchars($p['idir']) ?>">
+                                    <?= htmlspecialchars($p['name']) ?>
                                 </option>
                                 <?php endforeach; ?>
                             </datalist>

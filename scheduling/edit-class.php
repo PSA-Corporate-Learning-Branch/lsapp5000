@@ -55,7 +55,7 @@ $assignments = getClassAssignments($db, $classId);
 
 // Load people for facilitator picker
 $people = $db->query(
-    "SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name"
+    "SELECT idir, name FROM _people WHERE status = 'Active' ORDER BY name"
 )->fetchAll();
 
 // Load courses for selector (webinar/classroom/blended only)
@@ -292,8 +292,8 @@ include __DIR__ . '/../includes/header.php';
                                    aria-label="Person to assign">
                             <datalist id="people-list">
                                 <?php foreach ($people as $p) : ?>
-                                <option value="<?= htmlspecialchars($p['IDIR']) ?>">
-                                    <?= htmlspecialchars($p['Name']) ?>
+                                <option value="<?= htmlspecialchars($p['idir']) ?>">
+                                    <?= htmlspecialchars($p['name']) ?>
                                 </option>
                                 <?php endforeach; ?>
                             </datalist>

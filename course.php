@@ -169,13 +169,13 @@ if (!$course) {
 // Look up requested_by and modified_by people via FK
 $courseRequestedByPerson = null;
 if (!empty($course['requested_by_person_id'])) {
-    $rbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE id = ?");
+    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE id = ?");
     $rbStmt->execute([$course['requested_by_person_id']]);
     $courseRequestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
 }
 $courseModifiedByPerson = null;
 if (!empty($course['modified_by_person_id'])) {
-    $mbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE id = ?");
+    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE id = ?");
     $mbStmt->execute([$course['modified_by_person_id']]);
     $courseModifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
 }
@@ -194,8 +194,8 @@ $devPartners = $devPartnersStmt->fetchAll();
 // Get all classes for this course
 $classesStmt = $db->prepare("
     SELECT c.*,
-           (SELECT GROUP_CONCAT(p.IDIR, ',')
-              FROM classes_people cp JOIN people p ON p.id = cp.person_id
+           (SELECT GROUP_CONCAT(p.idir, ',')
+              FROM classes_people cp JOIN _people p ON p.id = cp.person_id
               WHERE cp.class_id = c.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
     FROM classes c
     WHERE c.course_id = :courseId
@@ -307,9 +307,9 @@ $courseLinks = $linksStmt->fetchAll();
 
 // Get course notes
 $notesStmt = $db->prepare("
-    SELECT cn.*, p.Name AS author_name, p.preferred_name, p.last_name
+    SELECT cn.*, p.name AS author_name, p.preferred_name, p.last_name
     FROM courses_notes cn
-    LEFT JOIN people p ON p.id = cn.created_by_id
+    LEFT JOIN _people p ON p.id = cn.created_by_id
     WHERE cn.CourseID = ?
     ORDER BY cn.created_at DESC
 ");
@@ -571,9 +571,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             if ($isExternalPartner) :
                 // Show partner contacts instead of course team
                 $partnerContactStmt = $db->prepare("
-                    SELECT pc.*, p.profile_image, p.IDIR as people_idir, p.Title as people_title
+                    SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
                     FROM partner_contacts pc
-                    LEFT JOIN people p ON LOWER(pc.idir) = LOWER(p.IDIR)
+                    LEFT JOIN _people p ON LOWER(pc.idir) = LOWER(p.idir)
                     WHERE pc.partner_id = ?
                     ORDER BY pc.name
                 ");
@@ -635,10 +635,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             // Get ALL people for this course (active and retired).
             // ended_at IS NULL means the member is still on the team.
                 $allTeamStmt = $db->prepare("
-                SELECT cp.Role, p.IDIR, cp.Date, cp.ended_at,
-                       p.Name, p.Email, p.preferred_name, p.last_name, p.Title, p.profile_image
+                SELECT cp.Role, p.idir, cp.Date, cp.ended_at,
+                       p.name, p.email, p.preferred_name, p.last_name, p.title, p.profile_image
                 FROM courses_people cp
-                JOIN people p ON p.id = cp.person_id
+                JOIN _people p ON p.id = cp.person_id
                 WHERE cp.CourseID = ?
                 ORDER BY cp.Role, cp.Date DESC
             ");
@@ -666,7 +666,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
                 $personMap = [];
                 foreach ($allTeamMembers as $m) {
-                    $idir = $m['IDIR'];
+                    $idir = $m['idir'];
                     if (!isset($personMap[$idir])) {
                         $personMap[$idir] = [
                         'info' => $m,
@@ -742,8 +742,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </a>
                             <div style="min-width: 0; flex: 1;">
                                 <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($person)) ?></a>
-                                <?php if ($person['Title']) : ?>
-                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($person['Title']) ?></div>
+                                <?php if ($person['title']) : ?>
+                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($person['title']) ?></div>
                                 <?php endif; ?>
                                 <div class="d-flex flex-wrap gap-1 mt-1 align-items-center">
                                     <?php foreach ($roles as $role => $date) : ?>
@@ -826,9 +826,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                    list="people-list">
                             <datalist id="people-list">
                                 <?php
-                                $pplList = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll();
+                                $pplList = $db->query("SELECT idir, name FROM _people WHERE status = 'Active' ORDER BY name")->fetchAll();
                                 foreach ($pplList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars($p['Name']) ?></option>
+                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?></option>
                                 <?php endforeach; ?>
                             </datalist>
                         </div>
@@ -1049,21 +1049,21 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php if ($showRequestedCard) : ?>
             <div class="p-2 bg-body-tertiary rounded mb-2">
                 <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Requested<?= !empty($course['requested']) ? ' ' . date('M j, Y', strtotime($course['requested'])) : '' ?></div>
-                    <?php if ($courseRequestedByPerson && strcasecmp($courseRequestedByPerson['IDIR'], 'Imported') === 0) : ?>
+                    <?php if ($courseRequestedByPerson && strcasecmp($courseRequestedByPerson['idir'], 'Imported') === 0) : ?>
                     <div class="small text-body-secondary">Imported from legacy system</div>
                     <?php elseif ($courseRequestedByPerson) : ?>
                 <div class="d-flex align-items-center gap-2">
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['idir']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                         <?php if (!empty($courseRequestedByPerson['profile_image'])) : ?>
-                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseRequestedByPerson['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
                         <?php else : ?>
                             <?= profilePlaceholder(displayName($courseRequestedByPerson), 36) ?>
                         <?php endif; ?>
                     </a>
                     <div style="min-width: 0;">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseRequestedByPerson)) ?></a>
-                        <?php if ($courseRequestedByPerson['Title']) : ?>
-                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseRequestedByPerson['Title']) ?></div>
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['idir']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseRequestedByPerson)) ?></a>
+                        <?php if ($courseRequestedByPerson['title']) : ?>
+                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseRequestedByPerson['title']) ?></div>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -1076,17 +1076,17 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Modified<?= !empty($course['modified_at']) ? ' ' . date('M j, Y', strtotime($course['modified_at'])) : '' ?></div>
                     <?php if ($courseModifiedByPerson) : ?>
                 <div class="d-flex align-items-center gap-2">
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['idir']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                         <?php if (!empty($courseModifiedByPerson['profile_image'])) : ?>
-                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseModifiedByPerson['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
                         <?php else : ?>
                             <?= profilePlaceholder(displayName($courseModifiedByPerson), 36) ?>
                         <?php endif; ?>
                     </a>
                     <div style="min-width: 0;">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseModifiedByPerson)) ?></a>
-                        <?php if ($courseModifiedByPerson['Title']) : ?>
-                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseModifiedByPerson['Title']) ?></div>
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['idir']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseModifiedByPerson)) ?></a>
+                        <?php if ($courseModifiedByPerson['title']) : ?>
+                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseModifiedByPerson['title']) ?></div>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -1520,11 +1520,11 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
     if (!empty($class['facilitating'])) {
         $facilIdirs = array_filter(preg_split('/[\s,]+/', trim($class['facilitating'])));
         foreach ($facilIdirs as $fi) {
-            $fpRow = $db->prepare("SELECT IDIR, Name, preferred_name, last_name FROM people WHERE IDIR = ?");
+            $fpRow = $db->prepare("SELECT idir, name, preferred_name, last_name FROM _people WHERE idir = ?");
             $fpRow->execute([$fi]);
             $fpData = $fpRow->fetch(PDO::FETCH_ASSOC);
             $name = $fpData ? shortName($fpData) : $fi;
-            $idir = $fpData['IDIR'] ?? $fi;
+            $idir = $fpData['idir'] ?? $fi;
             $facilLinks[] = '<a href="' . $base . '/person.php?id=' . urlencode($idir) . '" class="text-decoration-none">' . htmlspecialchars($name) . '</a>';
         }
     }

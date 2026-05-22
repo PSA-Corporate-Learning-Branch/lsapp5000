@@ -169,8 +169,8 @@ $query = "
         cl.max_enroll,
         cl.status,
         cl.delivery_method,
-        (SELECT GROUP_CONCAT(p.IDIR, ',')
-           FROM classes_people cp JOIN people p ON p.id = cp.person_id
+        (SELECT GROUP_CONCAT(p.idir, ',')
+           FROM classes_people cp JOIN _people p ON p.id = cp.person_id
            WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
         cl.webinar_link,
         cl.attendance_returned,
@@ -206,10 +206,10 @@ if (!empty($classes)) {
     if (!empty($allFacilIdirs)) {
         $idirList = array_keys($allFacilIdirs);
         $placeholders = implode(',', array_fill(0, count($idirList), '?'));
-        $fpStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Email FROM people WHERE IDIR IN ($placeholders)");
+        $fpStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, email FROM _people WHERE idir IN ($placeholders)");
         $fpStmt->execute($idirList);
         foreach ($fpStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
-            $facilPeople[$p['IDIR']] = $p;
+            $facilPeople[$p['idir']] = $p;
         }
     }
 
@@ -616,7 +616,7 @@ if ($isHtmxRequest) {
                                             if (isset($facilitators[$classId]) && count($facilitators[$classId]) > 0) {
                                                 $facilNames = [];
                                                 foreach ($facilitators[$classId] as $facil) {
-                                                    $facilNames[] = '<small><a href="' . APP_BASE_PATH . '/person.php?id=' . urlencode($facil['IDIR']) . '" class="text-decoration-none">' . htmlspecialchars(shortName($facil)) . '</a></small>';
+                                                    $facilNames[] = '<small><a href="' . APP_BASE_PATH . '/person.php?id=' . urlencode($facil['idir']) . '" class="text-decoration-none">' . htmlspecialchars(shortName($facil)) . '</a></small>';
                                                 }
                                                 echo implode('<br>', $facilNames);
                                             } else {

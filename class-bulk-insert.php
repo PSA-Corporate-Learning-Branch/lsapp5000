@@ -40,12 +40,12 @@ $isElearning = $deliveryMethod === 'eLearning' || $deliveryMethod === 'Curated P
 
 // Get active people for facilitator datalist
 $peopleStmt = $db->query("
-    SELECT IDIR, Name FROM people
-    WHERE Role IS NOT NULL AND Role != ''
-    ORDER BY Name
+    SELECT idir, name FROM _people
+    WHERE role IS NOT NULL AND role != ''
+    ORDER BY name
 ");
 $allPeople = $peopleStmt->fetchAll();
-$idirs = array_column($allPeople, 'IDIR');
+$idirs = array_column($allPeople, 'idir');
 
 // Handle form submission — loop over array fields for bulk insert
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'] ?? '')) {
@@ -96,12 +96,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                      venue_address, venue_postal_code, venue_contact_name, venue_phone, venue_email,
                      venue_attention, request_notes, modified, modified_by_person_id, delivery_method,
                      course_category, shipping_status, start_time, end_time)
-                VALUES (?, 'Requested', ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), ?, ?, ?,
+                VALUES (?, 'Requested', ?, (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), ?, ?, ?,
                         '', ?, ?, ?, ?, ?, ?,
                         ?, ?, ?, 0, 0,
                         0, 0, 0, NULL, '', ?,
                         '', '', '', '', '',
-                        '', ?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), ?,
+                        '', ?, ?, (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), ?,
                         ?, ?, ?, ?)
             ");
             $stmt->execute([
