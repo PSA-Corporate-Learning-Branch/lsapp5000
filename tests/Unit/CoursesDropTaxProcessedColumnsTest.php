@@ -47,8 +47,8 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
         $this->assertContains('modified_by_person_id', $fkColumns, 'modified_by_person_id must declare a foreign key');
         foreach ($fkList as $fk) {
             if (in_array($fk['from'], ['requested_by_person_id', 'modified_by_person_id'], true)) {
-                $this->assertSame('people', $fk['table'], "FK from {$fk['from']} must reference people");
-                $this->assertSame('id', $fk['to'], "FK from {$fk['from']} must reference people.id");
+                $this->assertSame('_people', $fk['table'], "FK from {$fk['from']} must reference _people");
+                $this->assertSame('id', $fk['to'], "FK from {$fk['from']} must reference _people.id");
             }
         }
     }
@@ -169,8 +169,8 @@ class CoursesDropTaxProcessedColumnsTest extends TestCase
         }
         foreach ($fkList as $fk) {
             if (in_array($fk['from'], ['requested_by_person_id', 'modified_by_person_id', 'assigned_person_id'], true)) {
-                $this->assertSame('people', $fk['table'], "FK from {$fk['from']} must reference people");
-                $this->assertSame('id', $fk['to'], "FK from {$fk['from']} must reference people.id");
+                $this->assertSame('_people', $fk['table'], "FK from {$fk['from']} must reference _people");
+                $this->assertSame('id', $fk['to'], "FK from {$fk['from']} must reference _people.id");
             }
         }
     }

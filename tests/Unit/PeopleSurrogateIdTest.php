@@ -31,7 +31,8 @@ class PeopleSurrogateIdTest extends TestCase
 
     public function testIdColumnHasUniqueIndex(): void
     {
-        $indexes = $this->db->query("PRAGMA index_list(people)")->fetchAll(PDO::FETCH_ASSOC);
+        // Phase E (people): indexes live on `_people` (the view has none).
+        $indexes = $this->db->query("PRAGMA index_list(_people)")->fetchAll(PDO::FETCH_ASSOC);
         $found = false;
         foreach ($indexes as $idx) {
             if ((int)$idx['unique'] !== 1) {
@@ -77,10 +78,11 @@ class PeopleSurrogateIdTest extends TestCase
         $row = $this->db->query("SELECT * FROM audit_log WHERE entity_type = 'people' AND action = 'insert' ORDER BY id DESC LIMIT 1")->fetch();
         $this->assertNotFalse($row);
 
+        // Phase E (people): audit JSON uses snake_case keys.
         $ctx = json_decode($row['context_json'], true);
         $this->assertArrayHasKey('id', $ctx);
         $this->assertEquals(100, $ctx['id']);
-        $this->assertEquals('alice', $ctx['IDIR']);
+        $this->assertEquals('alice', $ctx['idir']);
     }
 
     public function testAuditUpdateCapturesIdirRename(): void
@@ -94,9 +96,9 @@ class PeopleSurrogateIdTest extends TestCase
         $this->assertNotFalse($row);
 
         $changes = json_decode($row['changes_json'], true);
-        $this->assertArrayHasKey('IDIR', $changes);
-        $this->assertEquals('oldidir', $changes['IDIR']['old']);
-        $this->assertEquals('newidir', $changes['IDIR']['new']);
+        $this->assertArrayHasKey('idir', $changes);
+        $this->assertEquals('oldidir', $changes['idir']['old']);
+        $this->assertEquals('newidir', $changes['idir']['new']);
         // id should NOT be in the diff because it didn't change
         $this->assertArrayNotHasKey('id', $changes);
     }
@@ -113,7 +115,7 @@ class PeopleSurrogateIdTest extends TestCase
 
         $ctx = json_decode($row['context_json'], true);
         $this->assertEquals(100, $ctx['id']);
-        $this->assertEquals('alice', $ctx['IDIR']);
+        $this->assertEquals('alice', $ctx['idir']);
     }
 
     public function testIdirRenameDoesNotChangeId(): void
