@@ -42,13 +42,13 @@ $sql = "
            t.name as topic_name,
            a.name as audience_name,
            dm.name as delivery_method_name,
-           rb.IDIR as requested_by_idir,
-           rb.Name as requested_by_name
+           rb.idir as requested_by_idir,
+           rb.name as requested_by_name
     FROM courses c
     LEFT JOIN topics t ON c.topic_id = t.id
     LEFT JOIN audiences a ON c.audience_id = a.id
     LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
-    LEFT JOIN people rb ON c.requested_by_person_id = rb.id
+    LEFT JOIN _people rb ON c.requested_by_person_id = rb.id
     WHERE {$whereClause}
     ORDER BY {$orderBy}
 ";

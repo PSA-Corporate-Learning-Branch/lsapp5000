@@ -12,7 +12,7 @@ requireAuth();
  */
 function renderTeamCell(array $person): string
 {
-    $teamId = $person['Role'] ?? '';
+    $teamId = $person['role'] ?? '';
     $teamName = $person['team_name'] ?? '';
     $isBranch = !empty($person['team_is_branch']);
 
@@ -53,9 +53,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 
         $batchStmt = $db->prepare("
-            SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Status, Role, level1_program, level2_division, level3_branch, jobcode_desc, GUID, audit_flag
-            FROM people
-            WHERE Status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
+            SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, audit_flag
+            FROM _people
+            WHERE status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
             ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
             LIMIT :limit
         ");
@@ -71,33 +71,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $updatedNames = [];
 
         $updateFieldsStmt = $db->prepare("
-            UPDATE people
-            SET Name = COALESCE(NULLIF(:name, ''), Name),
+            UPDATE _people
+            SET name = COALESCE(NULLIF(:name, ''), name),
                 first_name = COALESCE(NULLIF(:first_name, ''), first_name),
                 last_name = COALESCE(NULLIF(:last_name, ''), last_name),
-                Email = COALESCE(NULLIF(:email, ''), Email),
-                Title = COALESCE(NULLIF(:title, ''), Title),
-                Status = :status,
+                email = COALESCE(NULLIF(:email, ''), email),
+                title = COALESCE(NULLIF(:title, ''), title),
+                status = :status,
                 level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
                 jobcode_desc = COALESCE(NULLIF(:jobcode, ''), jobcode_desc),
-                GUID = COALESCE(NULLIF(:guid, ''), GUID),
-                Role = COALESCE(:role, Role),
+                guid = COALESCE(NULLIF(:guid, ''), guid),
+                role = COALESCE(:role, role),
                 last_audited_at = datetime('now', 'localtime'), audit_flag = :flag
-            WHERE IDIR = :idir
+            WHERE idir = :idir
         ");
         $updateAuditOnlyStmt = $db->prepare("
-            UPDATE people SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag WHERE IDIR = :idir
+            UPDATE _people SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag WHERE idir = :idir
         ");
 
         foreach ($batch as $idx => $p) {
-            $record = queryDemographicAPI($p['IDIR']);
+            $record = queryDemographicAPI($p['idir']);
 
             if ($record === null) {
                 $flag = $p['audit_flag'] ?? 'not_found';
-                $updateAuditOnlyStmt->execute([':idir' => $p['IDIR'], ':flag' => $flag]);
-                $flaggedNames[] = ($p['Name'] ?? $p['IDIR']) . ' (' . $p['IDIR'] . ')';
+                $updateAuditOnlyStmt->execute([':idir' => $p['idir'], ':flag' => $flag]);
+                $flaggedNames[] = ($p['name'] ?? $p['idir']) . ' (' . $p['idir'] . ')';
                 $auditFlagged++;
             } else {
                 $apiName = extractDisplayName($record);
@@ -110,26 +110,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $apiBranch = $record['level3_branch'] ?? '';
                 $apiJobcode = $record['jobcode_desc'] ?? '';
                 $apiGuid = $record['GUID'] ?? '';
-                $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $p['Role'] ?? null) : null;
+                $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $p['role'] ?? null) : null;
                 $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
-                $hasChanges = ($apiName && $apiName !== ($p['Name'] ?? ''))
+                $hasChanges = ($apiName && $apiName !== ($p['name'] ?? ''))
                     || ($apiFirstName && $apiFirstName !== ($p['first_name'] ?? ''))
                     || ($apiLastName && $apiLastName !== ($p['last_name'] ?? ''))
-                    || ($apiEmail && $apiEmail !== ($p['Email'] ?? ''))
-                    || ($apiTitle && $apiTitle !== ($p['Title'] ?? ''))
-                    || ($emplStatus['status'] !== ($p['Status'] ?? 'Active'))
+                    || ($apiEmail && $apiEmail !== ($p['email'] ?? ''))
+                    || ($apiTitle && $apiTitle !== ($p['title'] ?? ''))
+                    || ($emplStatus['status'] !== ($p['status'] ?? 'Active'))
                     || ($apiL1Program && $apiL1Program !== ($p['level1_program'] ?? ''))
                     || ($apiL2Division && $apiL2Division !== ($p['level2_division'] ?? ''))
                     || ($apiBranch && $apiBranch !== ($p['level3_branch'] ?? ''))
                     || ($apiJobcode && $apiJobcode !== ($p['jobcode_desc'] ?? ''))
-                    || ($apiGuid && $apiGuid !== ($p['GUID'] ?? ''))
-                    || ($resolvedRole && $resolvedRole !== ($p['Role'] ?? ''))
+                    || ($apiGuid && $apiGuid !== ($p['guid'] ?? ''))
+                    || ($resolvedRole && $resolvedRole !== ($p['role'] ?? ''))
                     || ($emplStatus['flag'] !== null);
 
                 if ($hasChanges) {
                     $updateFieldsStmt->execute([
-                        ':idir' => $p['IDIR'],
+                        ':idir' => $p['idir'],
                         ':name' => $apiName,
                         ':first_name' => $apiFirstName,
                         ':last_name' => $apiLastName,
@@ -144,10 +144,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':role' => $resolvedRole,
                         ':flag' => $emplStatus['flag'],
                     ]);
-                    $updatedNames[] = $p['Name'] ?? $p['IDIR'];
+                    $updatedNames[] = $p['name'] ?? $p['idir'];
                     $auditUpdated++;
                 } else {
-                    $updateAuditOnlyStmt->execute([':idir' => $p['IDIR'], ':flag' => null]);
+                    $updateAuditOnlyStmt->execute([':idir' => $p['idir'], ':flag' => null]);
                     $auditUnchanged++;
                 }
             }
@@ -194,7 +194,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     // Create the person
                     $insStmt = $db->prepare("
-                        INSERT INTO people (IDIR, Name, Email, Title, Status, Super, Role)
+                        INSERT INTO _people (idir, name, email, title, status, super, role)
                         VALUES (:idir, :name, :email, :title, 'Active', '0', NULL)
                     ");
                     $insStmt->execute([
@@ -251,7 +251,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Last audit timestamp
-$lastAuditRow = $db->query("SELECT MAX(last_audited_at) as last_audit FROM people WHERE last_audited_at IS NOT NULL")->fetch(PDO::FETCH_ASSOC);
+$lastAuditRow = $db->query("SELECT MAX(last_audited_at) as last_audit FROM _people WHERE last_audited_at IS NOT NULL")->fetch(PDO::FETCH_ASSOC);
 $lastAuditAt = $lastAuditRow['last_audit'] ?? null;
 
 // Load pending access requests
@@ -282,7 +282,7 @@ $params = [];
 
 // Search filter
 if ($search) {
-    $conditions[] = "(p.Name LIKE :search OR p.preferred_name LIKE :search OR p.Email LIKE :search OR p.IDIR LIKE :search OR p.Title LIKE :search OR p.Role LIKE :search OR t.name LIKE :search)";
+    $conditions[] = "(p.name LIKE :search OR p.preferred_name LIKE :search OR p.email LIKE :search OR p.idir LIKE :search OR p.title LIKE :search OR p.role LIKE :search OR t.name LIKE :search)";
     $params[':search'] = '%' . $search . '%';
 }
 
@@ -294,7 +294,7 @@ if (!empty($status)) {
         $statusPlaceholders[] = $placeholder;
         $params[$placeholder] = $statusValue;
     }
-    $conditions[] = "p.Status IN (" . implode(',', $statusPlaceholders) . ")";
+    $conditions[] = "p.status IN (" . implode(',', $statusPlaceholders) . ")";
 }
 
 // Build query
@@ -307,17 +307,17 @@ if (!in_array($sortOrder, $validSorts)) {
     $sortOrder = 'name';
 }
 $orderBy = match ($sortOrder) {
-    'title' => "CASE WHEN p.Title IS NOT NULL AND p.Title != '' THEN p.Title ELSE 'ZZZ' END $sqlDir, p.Name ASC",
-    'role' => "CASE WHEN t.name IS NOT NULL THEN t.name WHEN p.Role IS NOT NULL AND p.Role != '' THEN p.Role ELSE 'ZZZ' END $sqlDir, p.Name ASC",
-    'status' => "p.Status $sqlDir, p.Name ASC",
-    'director' => "CASE WHEN p.Director IS NOT NULL AND p.Director != '' THEN p.Director ELSE 'ZZZ' END $sqlDir, p.Name ASC",
-    'access' => "p.role_level $sqlDir, p.Name ASC",
-    default => "p.Name $sqlDir",
+    'title' => "CASE WHEN p.title IS NOT NULL AND p.title != '' THEN p.title ELSE 'ZZZ' END $sqlDir, p.name ASC",
+    'role' => "CASE WHEN t.name IS NOT NULL THEN t.name WHEN p.role IS NOT NULL AND p.role != '' THEN p.role ELSE 'ZZZ' END $sqlDir, p.name ASC",
+    'status' => "p.status $sqlDir, p.name ASC",
+    'director' => "CASE WHEN p.director IS NOT NULL AND p.director != '' THEN p.director ELSE 'ZZZ' END $sqlDir, p.name ASC",
+    'access' => "p.role_level $sqlDir, p.name ASC",
+    default => "p.name $sqlDir",
 };
 
 $query = "SELECT p.*, t.name AS team_name, t.is_branch AS team_is_branch
-          FROM people p
-          LEFT JOIN teams t ON t.id = p.Role
+          FROM _people p
+          LEFT JOIN teams t ON t.id = p.role
           $whereClause
           ORDER BY $orderBy";
 
@@ -348,7 +348,7 @@ include 'includes/header.php';
                         <div class="mb-4">
                             <label class="form-label">Status</label>
                             <?php
-                            $statusOptions = $db->query("SELECT DISTINCT Status FROM people WHERE Status IS NOT NULL ORDER BY Status")->fetchAll(PDO::FETCH_COLUMN);
+                            $statusOptions = $db->query("SELECT DISTINCT status FROM _people WHERE status IS NOT NULL ORDER BY status")->fetchAll(PDO::FETCH_COLUMN);
                             foreach ($statusOptions as $statusOption) :
                                 ?>
                             <div class="form-check">
@@ -507,8 +507,8 @@ include 'includes/header.php';
                 }
 
                 // Separate directors from staff — both retain the SQL sort order
-                $directors = array_values(array_filter($people, fn($p) => !empty($p['Director'])));
-                $staff = array_values(array_filter($people, fn($p) => empty($p['Director'])));
+                $directors = array_values(array_filter($people, fn($p) => !empty($p['director'])));
+                $staff = array_values(array_filter($people, fn($p) => empty($p['director'])));
                 ?>
 
                 <?php if (!empty($directors)) : ?>
@@ -532,13 +532,13 @@ include 'includes/header.php';
                                         <?php foreach ($directors as $person) : ?>
                                             <tr>
                                                 <td>
-                                                    <a href="person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
+                                                    <a href="person.php?id=<?= urlencode($person['idir']) ?>" class="text-decoration-none">
                                                         <strong><?= htmlspecialchars(displayName($person)) ?></strong>
                                                     </a>
                                                 </td>
-                                                <td><?= htmlspecialchars($person['Title'] ?: '—') ?></td>
+                                                <td><?= htmlspecialchars($person['title'] ?: '—') ?></td>
                                                 <td><?= renderTeamCell($person) ?></td>
-                                                <td><span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($person['Director']) ?></span></td>
+                                                <td><span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($person['director']) ?></span></td>
                                                 <td>
                                                     <?php $rl = (int)($person['role_level'] ?? 0); ?>
                                                     <?php if ($rl >= 2) : ?>
@@ -575,21 +575,21 @@ include 'includes/header.php';
                                         <?php foreach ($staff as $person) : ?>
                                             <tr>
                                                 <td>
-                                                    <a href="person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
+                                                    <a href="person.php?id=<?= urlencode($person['idir']) ?>" class="text-decoration-none">
                                                         <strong><?= htmlspecialchars(displayName($person)) ?></strong>
                                                     </a>
                                                 </td>
                                                 <td>
-                                                    <?php if ($person['Title']) : ?>
-                                                        <?= htmlspecialchars($person['Title']) ?>
+                                                    <?php if ($person['title']) : ?>
+                                                        <?= htmlspecialchars($person['title']) ?>
                                                     <?php else : ?>
                                                         <span class="text-body-secondary">—</span>
                                                     <?php endif; ?>
                                                 </td>
                                                 <td><?= renderTeamCell($person) ?></td>
                                                 <td>
-                                                    <span class="badge bg-<?= $person['Status'] === 'Active' ? 'success' : 'secondary' ?>">
-                                                        <?= htmlspecialchars($person['Status']) ?>
+                                                    <span class="badge bg-<?= $person['status'] === 'Active' ? 'success' : 'secondary' ?>">
+                                                        <?= htmlspecialchars($person['status']) ?>
                                                     </span>
                                                     <?php if (!empty($person['contractor_org'])) : ?>
                                                         <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($person['contractor_org']) ?></span>
