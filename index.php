@@ -22,15 +22,15 @@ $activeCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE status = 'A
 $inactiveCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE status != 'Active'")->fetchColumn();
 $hubCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE status = 'Active' AND hub_published = 1")->fetchColumn();
 
-// Upcoming classes (StartDate >= today)
+// Upcoming classes (start_date >= today)
 $upcomingClassesTotal = $db->query("
-    SELECT COUNT(*) FROM classes WHERE StartDate >= date('now')
+    SELECT COUNT(*) FROM _classes WHERE start_date >= date('now')
 ")->fetchColumn();
 
 // Upcoming classes in next 30 days
 $upcomingClasses30 = $db->query("
-    SELECT COUNT(*) FROM classes
-    WHERE StartDate >= date('now') AND StartDate <= date('now', '+30 days')
+    SELECT COUNT(*) FROM _classes
+    WHERE start_date >= date('now') AND start_date <= date('now', '+30 days')
 ")->fetchColumn();
 
 // People / instructors
@@ -157,21 +157,21 @@ for ($d = 0; $d < 5; $d++) {
 }
 
 $calClasses = $db->prepare("
-    SELECT cl.ClassID, cl.CourseName, cl.StartDate, cl.EndDate, cl.StartTime, cl.EndTime,
-           cl.VenueName, cl.VenueCity, cl.DeliveryMethod, cl.WebinarLink, cl.Enrolled
-    FROM classes cl
-    WHERE cl.StartDate <= ?
-      AND COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate) >= ?
-      AND cl.DeliveryMethod IN ('Webinar', 'Blended', 'Classroom')
-      AND cl.Status = 'Active'
-    ORDER BY cl.StartDate, cl.StartTime
+    SELECT cl.class_id, cl.course_name, cl.start_date, cl.end_date, cl.start_time, cl.end_time,
+           cl.venue_name, cl.venue_city, cl.delivery_method, cl.webinar_link, cl.enrolled
+    FROM _classes cl
+    WHERE cl.start_date <= ?
+      AND COALESCE(NULLIF(cl.end_date, ''), cl.start_date) >= ?
+      AND cl.delivery_method IN ('Webinar', 'Blended', 'Classroom')
+      AND cl.status = 'Active'
+    ORDER BY cl.start_date, cl.start_time
 ");
 $calClasses->execute([$calWeekEnd, $calWeekStart]);
 $calClassRows = $calClasses->fetchAll();
 
 $calClassesByDay = [];
 foreach ($calClassRows as $c) {
-    foreach (classDatesWithinRange($c['StartDate'] ?? null, $c['EndDate'] ?? null, $calWeekStart, $calWeekEnd) as $date) {
+    foreach (classDatesWithinRange($c['start_date'] ?? null, $c['end_date'] ?? null, $calWeekStart, $calWeekEnd) as $date) {
         $calClassesByDay[$date][] = $c;
     }
 }
@@ -204,14 +204,14 @@ if ($calShowTimeOff) {
 
 // Facilitated classes volume — last 12 months
 $fcRaw = $db->query("
-    SELECT strftime('%Y-%m', c.StartDate) as month, COUNT(DISTINCT c.ClassID) as class_count
-    FROM classes c
-    JOIN classes_people cp ON cp.ClassID = c.ClassID
+    SELECT strftime('%Y-%m', c.start_date) as month, COUNT(DISTINCT c.class_id) as class_count
+    FROM _classes c
+    JOIN classes_people cp ON cp.ClassID = c.class_id
     WHERE cp.Role = 'Facilitator' AND cp.ended_at IS NULL
-      AND c.Status IN ('Active', 'Closed')
-      AND c.StartDate >= date('now', '-11 months', 'start of month')
-      AND c.StartDate < date('now', '+1 month', 'start of month')
-    GROUP BY strftime('%Y-%m', c.StartDate)
+      AND c.status IN ('Active', 'Closed')
+      AND c.start_date >= date('now', '-11 months', 'start of month')
+      AND c.start_date < date('now', '+1 month', 'start of month')
+    GROUP BY strftime('%Y-%m', c.start_date)
     ORDER BY month
 ")->fetchAll();
 
@@ -410,27 +410,27 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                     <div class="text-center text-body-secondary small py-3">Holiday</div>
                                 <?php endif; ?>
                                 <?php foreach ($dayClasses as $cl) :
-                                    $dmIcon = match ($cl['DeliveryMethod']) {
+                                    $dmIcon = match ($cl['delivery_method']) {
                                         'Webinar' => 'bi-camera-video',
                                         'Classroom' => 'bi-building',
                                         'Blended' => 'bi-layers',
                                         default => 'bi-calendar-event',
                                     };
-                                    $dmColor = match ($cl['DeliveryMethod']) {
+                                    $dmColor = match ($cl['delivery_method']) {
                                         'Webinar' => 'primary',
                                         'Classroom' => 'success',
                                         'Blended' => 'info',
                                         default => 'secondary',
                                     };
                                     $location = classLocation($cl); ?>
-                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['ClassID']) ?>"
+                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['class_id']) ?>"
                                        class="d-block text-decoration-none border border-<?= $dmColor ?>-subtle rounded p-2 mb-1 bg-<?= $dmColor ?>-subtle bg-opacity-10">
                                         <div class="d-flex align-items-center gap-2">
                                             <i class="bi <?= $dmIcon ?> text-<?= $dmColor ?>-emphasis flex-shrink-0" style="font-size: 1.4rem;" aria-hidden="true"></i>
                                             <div style="min-width: 0;">
-                                                <div class="fw-semibold text-truncate" style="font-size: 0.7rem;"><?= htmlspecialchars($cl['CourseName'] ?? 'Unknown') ?></div>
-                                                <?php if (!empty($cl['StartTime'])) : ?>
-                                                    <div class="text-body-secondary" style="font-size: 0.65rem;"><?= htmlspecialchars($cl['StartTime']) ?><?= !empty($cl['EndTime']) ? '–' . htmlspecialchars($cl['EndTime']) : '' ?></div>
+                                                <div class="fw-semibold text-truncate" style="font-size: 0.7rem;"><?= htmlspecialchars($cl['course_name'] ?? 'Unknown') ?></div>
+                                                <?php if (!empty($cl['start_time'])) : ?>
+                                                    <div class="text-body-secondary" style="font-size: 0.65rem;"><?= htmlspecialchars($cl['start_time']) ?><?= !empty($cl['end_time']) ? '–' . htmlspecialchars($cl['end_time']) : '' ?></div>
                                                 <?php endif; ?>
                                                 <?php if ($location) : ?>
                                                     <div class="text-body-secondary text-truncate" style="font-size: 0.65rem;"><?= htmlspecialchars($location) ?></div>
@@ -887,11 +887,11 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         SELECT p.IDIR, COUNT(DISTINCT cp.ClassID) AS class_count
         FROM classes_people cp
         JOIN people p ON p.id = cp.person_id
-        JOIN classes c ON c.ClassID = cp.ClassID
+        JOIN _classes c ON c.class_id = cp.ClassID
         WHERE cp.Role = 'Facilitator'
           AND cp.ended_at IS NULL
-          AND c.Status IN ('Active', 'Closed')
-          AND c.StartDate >= date('now', '-12 months')
+          AND c.status IN ('Active', 'Closed')
+          AND c.start_date >= date('now', '-12 months')
         GROUP BY p.IDIR
         ORDER BY class_count DESC
         LIMIT 3

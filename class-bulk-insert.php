@@ -136,11 +136,11 @@ if (isset($_GET['msg'])) {
 
 // Get upcoming classes for this course
 $classesStmt = $db->prepare("
-    SELECT ClassID, Status, StartDate, EndDate, Times, VenueCity, Dedicated
-    FROM classes
-    WHERE CourseID = ?
-      AND (EndDate >= date('now') OR Status = 'Requested')
-    ORDER BY StartDate
+    SELECT class_id, status, start_date, end_date, times, venue_city, dedicated
+    FROM _classes
+    WHERE course_id = ?
+      AND (end_date >= date('now') OR status = 'Requested')
+    ORDER BY start_date
 ");
 $classesStmt->execute([$courseId]);
 $upcomingClasses = $classesStmt->fetchAll();
@@ -159,23 +159,23 @@ include 'includes/header.php';
                 <?php endif; ?>
                 <?php foreach ($upcomingClasses as $uc) : ?>
                 <div class="my-1 p-2 bg-body-secondary rounded-3">
-                    <?php if ($uc['Status'] === 'Inactive') : ?>
+                    <?php if ($uc['status'] === 'Inactive') : ?>
                         <span class="badge bg-warning text-dark">CANCELLED</span>
                     <?php else : ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($uc['Status']) ?></span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($uc['status']) ?></span>
                     <?php endif; ?>
-                    <a href="<?= $base ?>/class.php?id=<?= urlencode($uc['ClassID']) ?>">
-                        <?php if ($uc['StartDate']) : ?>
-                            <?= date('D M j, Y', strtotime($uc['StartDate'])) ?>
+                    <a href="<?= $base ?>/class.php?id=<?= urlencode($uc['class_id']) ?>">
+                        <?php if ($uc['start_date']) : ?>
+                            <?= date('D M j, Y', strtotime($uc['start_date'])) ?>
                         <?php else : ?>
                             <span class="text-warning-emphasis">TBD</span>
                         <?php endif; ?>
                     </a>
-                    <?php if ($uc['Dedicated'] === 'Dedicated') : ?>
+                    <?php if ($uc['dedicated'] === 'Dedicated') : ?>
                         <span class="badge bg-info-subtle text-info-emphasis">Dedicated</span>
                     <?php endif; ?>
-                    <?php if ($uc['VenueCity']) : ?>
-                        <br><small class="text-body-secondary"><?= htmlspecialchars($uc['VenueCity']) ?></small>
+                    <?php if ($uc['venue_city']) : ?>
+                        <br><small class="text-body-secondary"><?= htmlspecialchars($uc['venue_city']) ?></small>
                     <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
