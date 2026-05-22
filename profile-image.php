@@ -20,7 +20,7 @@ if ($idir === '') {
     exit;
 }
 
-$stmt = $db->prepare("SELECT profile_image FROM people WHERE IDIR = ? LIMIT 1");
+$stmt = $db->prepare("SELECT profile_image FROM _people WHERE idir = ? LIMIT 1");
 $stmt->execute([$idir]);
 $filename = $stmt->fetchColumn();
 

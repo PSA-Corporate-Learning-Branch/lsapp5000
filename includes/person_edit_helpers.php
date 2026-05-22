@@ -12,28 +12,30 @@ function resolveEditablePersonFields(array $postData, array $currentPerson, bool
     }
 
     $resolved = [
-        'Name' => sanitizeText($postData['name'] ?? ''),
+        'name' => sanitizeText($postData['name'] ?? ''),
         'preferred_name' => sanitizeText($postData['preferred_name'] ?? '') ?: null,
-        'Email' => trim((string)($postData['email'] ?? '')),
-        'Title' => sanitizeText($postData['title'] ?? ''),
-        'Phone' => trim((string)($postData['phone'] ?? '')),
-        'Pronouns' => sanitizeText($postData['pronouns'] ?? ''),
+        'email' => trim((string)($postData['email'] ?? '')),
+        'title' => sanitizeText($postData['title'] ?? ''),
+        'phone' => trim((string)($postData['phone'] ?? '')),
+        'pronouns' => sanitizeText($postData['pronouns'] ?? ''),
         'github_handle' => trim((string)($postData['github_handle'] ?? '')) ?: null,
-        'Status' => $postData['status'] ?? 'Active',
-        'Role' => $postData['role'] ?? '',
-        'Director' => sanitizeText($postData['director'] ?? ''),
+        'status' => $postData['status'] ?? 'Active',
+        'role' => $postData['role'] ?? '',
+        'director' => sanitizeText($postData['director'] ?? ''),
         'role_level' => isset($postData['role_level']) ? (int) $postData['role_level'] : null,
         'contractor_org' => trim((string)($postData['contractor_org'] ?? '')) ?: null,
         'email_notification_mode' => $notificationMode,
     ];
 
     if (!$isAdmin) {
-        $resolved['Name'] = $currentPerson['Name'] ?? $resolved['Name'];
-        $resolved['Email'] = $currentPerson['Email'] ?? $resolved['Email'];
-        $resolved['Title'] = $currentPerson['Title'] ?? $resolved['Title'];
-        $resolved['Status'] = null;
-        $resolved['Role'] = null;
-        $resolved['Director'] = null;
+        // Read snake_case (Phase E migrated callers) with PascalCase fallback
+        // for any straggler that still passes view-shaped rows.
+        $resolved['name'] = $currentPerson['name'] ?? $currentPerson['Name'] ?? $resolved['name'];
+        $resolved['email'] = $currentPerson['email'] ?? $currentPerson['Email'] ?? $resolved['email'];
+        $resolved['title'] = $currentPerson['title'] ?? $currentPerson['Title'] ?? $resolved['title'];
+        $resolved['status'] = null;
+        $resolved['role'] = null;
+        $resolved['director'] = null;
         $resolved['role_level'] = null;
         $resolved['contractor_org'] = null;
     }

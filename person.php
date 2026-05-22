@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
     $record = queryDemographicAPI($idir);
 
     if ($record === null) {
-        $db->prepare("UPDATE people SET last_audited_at = datetime('now', 'localtime'), audit_flag = 'not_found' WHERE IDIR = ?")->execute([$idir]);
+        $db->prepare("UPDATE _people SET last_audited_at = datetime('now', 'localtime'), audit_flag = 'not_found' WHERE idir = ?")->execute([$idir]);
         $auditMessage = 'No record found in the employee directory for this IDIR.';
         $auditMessageType = 'warning';
     } else {
@@ -47,8 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiJobcode = $record['jobcode_desc'] ?? '';
         $apiGuid = $record['GUID'] ?? '';
 
-        // Look up current Role for sub-team preservation
-        $currentRow = $db->prepare("SELECT Role FROM people WHERE IDIR = ?");
+        // Look up current role for sub-team preservation
+        $currentRow = $db->prepare("SELECT role FROM _people WHERE idir = ?");
         $currentRow->execute([$idir]);
         $existingRole = $currentRow->fetchColumn();
 
@@ -56,22 +56,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
         $stmt = $db->prepare("
-            UPDATE people
-            SET Name = COALESCE(NULLIF(:name, ''), Name),
+            UPDATE _people
+            SET name = COALESCE(NULLIF(:name, ''), name),
                 first_name = COALESCE(NULLIF(:first_name, ''), first_name),
                 last_name = COALESCE(NULLIF(:last_name, ''), last_name),
-                Email = COALESCE(NULLIF(:email, ''), Email),
-                Title = COALESCE(NULLIF(:title, ''), Title),
-                Status = :status,
+                email = COALESCE(NULLIF(:email, ''), email),
+                title = COALESCE(NULLIF(:title, ''), title),
+                status = :status,
                 level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
                 jobcode_desc = COALESCE(NULLIF(:jobcode, ''), jobcode_desc),
-                GUID = COALESCE(NULLIF(:guid, ''), GUID),
-                Role = COALESCE(:role, Role),
+                guid = COALESCE(NULLIF(:guid, ''), guid),
+                role = COALESCE(:role, role),
                 last_audited_at = datetime('now', 'localtime'),
                 audit_flag = :flag
-            WHERE IDIR = :idir
+            WHERE idir = :idir
         ");
         $stmt->execute([
             ':idir' => $idir,
@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $auditMessageType = 'success';
 
         // Also sync GitHub stats if handle is set
-        $personRow = $db->prepare("SELECT github_handle FROM people WHERE IDIR = ?");
+        $personRow = $db->prepare("SELECT github_handle FROM _people WHERE idir = ?");
         $personRow->execute([$idir]);
         $ghHandle = $personRow->fetchColumn();
         if ($ghHandle) {
@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
 }
 
 // Get person details
-$stmt = $db->prepare("SELECT * FROM people WHERE IDIR = ?");
+$stmt = $db->prepare("SELECT * FROM _people WHERE idir = ?");
 $stmt->execute([$idir]);
 $person = $stmt->fetch();
 
@@ -116,7 +116,7 @@ if (!$person) {
     exit();
 }
 
-$page_title = htmlspecialchars($person['Name']) . ' - Profile';
+$page_title = htmlspecialchars($person['name']) . ' - Profile';
 
 // Pick up flash message from edit
 $editMessage = '';
@@ -135,8 +135,8 @@ $coursesStmt = $db->prepare("
     SELECT c.*, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.course_id = cp.CourseID
-    JOIN people pp ON pp.id = cp.person_id
-    WHERE pp.IDIR = ? COLLATE NOCASE AND c.status = 'Active'
+    JOIN _people pp ON pp.id = cp.person_id
+    WHERE pp.idir = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
     ORDER BY cp.Role, c.course_name
 ");
@@ -148,8 +148,8 @@ $currentRolesStmt = $db->prepare("
     SELECT c.course_id, c.course_name, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.course_id = cp.CourseID
-    JOIN people pp ON pp.id = cp.person_id
-    WHERE pp.IDIR = ? COLLATE NOCASE AND c.status = 'Active'
+    JOIN _people pp ON pp.id = cp.person_id
+    WHERE pp.idir = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
     ORDER BY cp.Role, c.course_name
 ");
@@ -161,9 +161,9 @@ $classesStmt = $db->prepare("
     SELECT cl.*, c.course_name
     FROM classes cl
     JOIN classes_people cp ON cp.class_id = cl.class_id
-    JOIN people p ON p.id = cp.person_id
+    JOIN _people p ON p.id = cp.person_id
     LEFT JOIN courses c ON cl.course_id = c.course_id
-    WHERE p.IDIR = ? COLLATE NOCASE
+    WHERE p.idir = ? COLLATE NOCASE
       AND cp.role = 'Facilitator'
       AND cp.ended_at IS NULL
     ORDER BY cl.start_date DESC
@@ -254,8 +254,8 @@ $functionsStmt = $db->prepare("
     SELECT f.id, f.name, f.category
     FROM functions_people fp
     JOIN functions f ON fp.function_id = f.id
-    JOIN people p ON p.id = fp.person_id
-    WHERE p.IDIR = ? COLLATE NOCASE
+    JOIN _people p ON p.id = fp.person_id
+    WHERE p.idir = ? COLLATE NOCASE
     ORDER BY f.category, f.name
 ");
 $functionsStmt->execute([$idir]);
@@ -322,10 +322,10 @@ if ($isHtmxRequest || $isMainTabHtmx) {
 <?php
 // Resolve team name once for use in both sidebar and card
 $teamName = '';
-if (!empty($person['Role'])) {
+if (!empty($person['role'])) {
     $teamStmt = $db->prepare("SELECT name FROM teams WHERE id = ?");
-    $teamStmt->execute([$person['Role']]);
-    $teamName = $teamStmt->fetchColumn() ?: $person['Role'];
+    $teamStmt->execute([$person['role']]);
+    $teamName = $teamStmt->fetchColumn() ?: $person['role'];
 }
 ?>
 
@@ -408,12 +408,12 @@ if (!empty($person['Role'])) {
                     <?php endif; ?>
                     <tr>
                         <th class="text-body-secondary text-nowrap pe-3">IDIR</th>
-                        <td><code><?= htmlspecialchars($person['IDIR']) ?></code></td>
+                        <td><code><?= htmlspecialchars($person['idir']) ?></code></td>
                     </tr>
-                    <?php if (isAdmin() && !empty($person['GUID'])) : ?>
+                    <?php if (isAdmin() && !empty($person['guid'])) : ?>
                     <tr>
                         <th class="text-body-secondary text-nowrap pe-3">GUID</th>
-                        <td><code><?= htmlspecialchars($person['GUID']) ?></code></td>
+                        <td><code><?= htmlspecialchars($person['guid']) ?></code></td>
                     </tr>
                     <?php endif; ?>
                     <?php if (!empty($person['last_audited_at'])) : ?>
@@ -471,12 +471,12 @@ if (!empty($person['Role'])) {
                     <div class="card mb-4">
                         <div class="card-body">
                             <div class="mb-3">
-                                <?php if ($person['Status'] === 'Active') : ?>
+                                <?php if ($person['status'] === 'Active') : ?>
                                     <span class="badge bg-success">Active</span>
                                 <?php else : ?>
-                                    <span class="badge bg-secondary"><?= htmlspecialchars($person['Status']) ?></span>
+                                    <span class="badge bg-secondary"><?= htmlspecialchars($person['status']) ?></span>
                                 <?php endif; ?>
-                                <?php if ($person['Super'] === 'Yes') : ?>
+                                <?php if ($person['super'] === 'Yes') : ?>
                                     <span class="badge bg-warning-subtle text-warning-emphasis">Super User</span>
                                 <?php endif; ?>
                                 <?php if (!empty($person['contractor_org'])) : ?>
@@ -496,24 +496,24 @@ if (!empty($person['Role'])) {
                                     <?= profilePlaceholder(displayName($person), 120) ?>
                                 <?php endif; ?>
                             </div>
-                            <?php if (!empty($person['Pronouns']) && $person['Pronouns'] !== 'Unspecified') : ?>
-                                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Pronouns']) ?></p>
+                            <?php if (!empty($person['pronouns']) && $person['pronouns'] !== 'Unspecified') : ?>
+                                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['pronouns']) ?></p>
                             <?php endif; ?>
                             <h1 class="h5 text-center mb-0"><?= htmlspecialchars(displayName($person)) ?><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
-                            <?php if (!empty($person['Title'])) : ?>
-                                <p class="text-center text-body-secondary mb-0"><?= htmlspecialchars($person['Title']) ?></p>
+                            <?php if (!empty($person['title'])) : ?>
+                                <p class="text-center text-body-secondary mb-0"><?= htmlspecialchars($person['title']) ?></p>
                             <?php endif; ?>
 
                             <hr>
 
                             <dl class="row mb-0">
-                                <?php if (!empty($person['Email'])) : ?>
+                                <?php if (!empty($person['email'])) : ?>
                                 <dt class="col-sm-4">Email</dt>
-                                <dd class="col-sm-8"><a href="mailto:<?= htmlspecialchars($person['Email']) ?>"><?= htmlspecialchars($person['Email']) ?></a></dd>
+                                <dd class="col-sm-8"><a href="mailto:<?= htmlspecialchars($person['email']) ?>"><?= htmlspecialchars($person['email']) ?></a></dd>
                                 <?php endif; ?>
 
                                 <?php
-                                $viewingOwnProfile = (getAuthenticatedUser() === $person['IDIR']);
+                                $viewingOwnProfile = (getAuthenticatedUser() === $person['idir']);
                                 $notifyMode = $person['email_notification_mode'] ?? 'instant';
                                 if (($viewingOwnProfile || isAdmin()) && $notifyMode === 'daily_digest') :
                                     require_once __DIR__ . '/includes/app_settings.php';
@@ -526,15 +526,15 @@ if (!empty($person['Role'])) {
                                 </dd>
                                 <?php endif; ?>
 
-                                <?php if (!empty($person['Phone'])) : ?>
+                                <?php if (!empty($person['phone'])) : ?>
                                 <dt class="col-sm-4">Phone</dt>
-                                <dd class="col-sm-8"><a href="tel:<?= htmlspecialchars($person['Phone']) ?>"><?= htmlspecialchars($person['Phone']) ?></a></dd>
+                                <dd class="col-sm-8"><a href="tel:<?= htmlspecialchars($person['phone']) ?>"><?= htmlspecialchars($person['phone']) ?></a></dd>
                                 <?php endif; ?>
 
                                 <?php if ($teamName) : ?>
                                 <dt class="col-sm-4">Team</dt>
                                 <dd class="col-sm-8">
-                                    <a href="<?= APP_BASE_PATH ?>/teams.php?team[]=<?= urlencode($person['Role']) ?>">
+                                    <a href="<?= APP_BASE_PATH ?>/teams.php?team[]=<?= urlencode($person['role']) ?>">
                                         <?= htmlspecialchars($teamName) ?>
                                     </a>
                                 </dd>
@@ -555,9 +555,9 @@ if (!empty($person['Role'])) {
                                 </dd>
                                 <?php endif; ?>
 
-                                <?php if (!empty($person['Director'])) : ?>
+                                <?php if (!empty($person['director'])) : ?>
                                 <dt class="col-sm-4">Director</dt>
-                                <dd class="col-sm-8"><?= htmlspecialchars($person['Director']) ?></dd>
+                                <dd class="col-sm-8"><?= htmlspecialchars($person['director']) ?></dd>
                                 <?php endif; ?>
                             </dl>
 
@@ -645,7 +645,7 @@ if (!empty($person['Role'])) {
                         <div class="card-footer bg-body-tertiary">
                             <div class="d-flex gap-2">
                                 <?php if ($canEdit) : ?>
-                                    <a href="<?= APP_BASE_PATH ?>/person_edit.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary flex-fill">
+                                    <a href="<?= APP_BASE_PATH ?>/person_edit.php?id=<?= urlencode($person['idir']) ?>" class="btn btn-sm btn-outline-primary flex-fill">
                                         <i class="bi bi-pencil" aria-hidden="true"></i> Edit Profile
                                     </a>
                                 <?php endif; ?>

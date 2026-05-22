@@ -17,9 +17,9 @@ class PersonEditHelperTest extends TestCase
     public function testNonAdminCannotOverrideDirectoryManagedFields(): void
     {
         $current = [
-            'Name' => 'Trusted Name',
-            'Email' => 'trusted@example.com',
-            'Title' => 'Trusted Title',
+            'name' => 'Trusted Name',
+            'email' => 'trusted@example.com',
+            'title' => 'Trusted Title',
         ];
         $post = [
             'name' => 'Tampered Name',
@@ -32,22 +32,22 @@ class PersonEditHelperTest extends TestCase
 
         $resolved = resolveEditablePersonFields($post, $current, false, false);
 
-        $this->assertSame('Trusted Name', $resolved['Name']);
-        $this->assertSame('trusted@example.com', $resolved['Email']);
-        $this->assertSame('Trusted Title', $resolved['Title']);
+        $this->assertSame('Trusted Name', $resolved['name']);
+        $this->assertSame('trusted@example.com', $resolved['email']);
+        $this->assertSame('Trusted Title', $resolved['title']);
         $this->assertSame('Nick', $resolved['preferred_name']);
-        $this->assertSame('555-0101', $resolved['Phone']);
-        $this->assertNull($resolved['Status']);
-        $this->assertNull($resolved['Role']);
+        $this->assertSame('555-0101', $resolved['phone']);
+        $this->assertNull($resolved['status']);
+        $this->assertNull($resolved['role']);
         $this->assertNull($resolved['role_level']);
     }
 
     public function testAdminCanEditAdminFieldsButNotRoleLevelWithoutSuper(): void
     {
         $current = [
-            'Name' => 'Trusted Name',
-            'Email' => 'trusted@example.com',
-            'Title' => 'Trusted Title',
+            'name' => 'Trusted Name',
+            'email' => 'trusted@example.com',
+            'title' => 'Trusted Title',
         ];
         $post = [
             'name' => 'Admin Edit',
@@ -61,12 +61,12 @@ class PersonEditHelperTest extends TestCase
 
         $resolved = resolveEditablePersonFields($post, $current, true, false);
 
-        $this->assertSame('Admin Edit', $resolved['Name']);
-        $this->assertSame('admin@example.com', $resolved['Email']);
-        $this->assertSame('Admin Title', $resolved['Title']);
-        $this->assertSame('Inactive', $resolved['Status']);
-        $this->assertSame('Leaders', $resolved['Role']);
-        $this->assertSame('Director', $resolved['Director']);
+        $this->assertSame('Admin Edit', $resolved['name']);
+        $this->assertSame('admin@example.com', $resolved['email']);
+        $this->assertSame('Admin Title', $resolved['title']);
+        $this->assertSame('Inactive', $resolved['status']);
+        $this->assertSame('Leaders', $resolved['role']);
+        $this->assertSame('Director', $resolved['director']);
         $this->assertNull($resolved['role_level']);
     }
 
