@@ -100,9 +100,9 @@ class PageRenderingTest extends TestCase
         $tuesday = $monday->modify('+1 day');
 
         $stmt = $this->db->prepare("
-            INSERT INTO classes (
-                ClassID, CourseID, CourseName, StartDate, EndDate, StartTime, EndTime,
-                VenueID, VenueName, VenueCity, DeliveryMethod, Status, Enrolled, MaxEnroll
+            INSERT INTO _classes (
+                class_id, course_id, course_name, start_date, end_date, start_time, end_time,
+                venue_id, venue_name, venue_city, delivery_method, status, enrolled, max_enroll
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([

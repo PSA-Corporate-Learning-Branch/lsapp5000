@@ -16,9 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
         $classId = $_POST['ClassID'] ?? '';
         if ($classId) {
             $stmt = $db->prepare("
-                UPDATE classes
+                UPDATE _classes
                    SET assigned_person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
-                 WHERE ClassID = ?
+                 WHERE class_id = ?
             ");
             $stmt->execute([$userIdir, $classId]);
         }

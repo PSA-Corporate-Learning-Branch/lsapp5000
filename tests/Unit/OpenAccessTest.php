@@ -107,8 +107,8 @@ class OpenAccessTest extends TestCase
 
         $this->db->exec("UPDATE courses SET open_access_optin = 'Yes', course_short = 'Test Course 1' WHERE course_id = 'COURSE001'");
         $this->db->exec("
-            INSERT INTO classes (
-                ClassID, CourseID, Status, StartDate, StartTime, EndTime, Enrolled, MaxEnroll, WebinarLink, DeliveryMethod
+            INSERT INTO _classes (
+                class_id, course_id, status, start_date, start_time, end_time, enrolled, max_enroll, webinar_link, delivery_method
             ) VALUES
                 ('OA-TODAY', 'COURSE001', 'Active', '$today', '9:00 AM', '10:00 AM', 5, 20, 'https://teams.microsoft.com/l/meetup-join/today', 'Webinar'),
                 ('OA-FUTURE', 'COURSE001', 'Active', '$future', '1:00 PM', '2:00 PM', 10, 20, 'https://teams.microsoft.com/l/meetup-join/future', 'Webinar'),
