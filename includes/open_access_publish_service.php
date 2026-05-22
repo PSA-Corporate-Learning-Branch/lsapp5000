@@ -82,7 +82,7 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
     $today = date('Y-m-d');
     $classesStmt = $db->prepare("
         SELECT start_date, start_time, end_time, enrolled, max_enroll, webinar_link, status
-        FROM _classes
+        FROM classes
         WHERE course_id = :cid
           AND status = 'Active'
           AND start_date >= :today

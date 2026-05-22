@@ -25,7 +25,7 @@ if (!$venue) {
 $upcomingStmt = $db->prepare("
     SELECT cl.class_id, cl.course_id, c.course_name, cl.start_date, cl.end_date,
            cl.start_time, cl.status, cl.enrolled, cl.max_enroll, cl.delivery_method
-    FROM _classes cl
+    FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
     WHERE cl.venue_id = ?
     AND cl.start_date >= date('now')
@@ -38,7 +38,7 @@ $upcomingClasses = $upcomingStmt->fetchAll();
 $pastStmt = $db->prepare("
     SELECT cl.class_id, cl.course_id, c.course_name, cl.start_date, cl.end_date,
            cl.status, cl.enrolled, cl.max_enroll
-    FROM _classes cl
+    FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
     WHERE cl.venue_id = ?
     AND cl.start_date < date('now')
@@ -49,7 +49,7 @@ $pastStmt->execute([$venueId]);
 $pastClasses = $pastStmt->fetchAll();
 
 // Total class count all time
-$totalClasses = $db->prepare("SELECT COUNT(*) FROM _classes WHERE venue_id = ?");
+$totalClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE venue_id = ?");
 $totalClasses->execute([$venueId]);
 $totalClassCount = (int)$totalClasses->fetchColumn();
 

@@ -24,12 +24,12 @@ $hubCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE status = 'Acti
 
 // Upcoming classes (start_date >= today)
 $upcomingClassesTotal = $db->query("
-    SELECT COUNT(*) FROM _classes WHERE start_date >= date('now')
+    SELECT COUNT(*) FROM classes WHERE start_date >= date('now')
 ")->fetchColumn();
 
 // Upcoming classes in next 30 days
 $upcomingClasses30 = $db->query("
-    SELECT COUNT(*) FROM _classes
+    SELECT COUNT(*) FROM classes
     WHERE start_date >= date('now') AND start_date <= date('now', '+30 days')
 ")->fetchColumn();
 
@@ -159,7 +159,7 @@ for ($d = 0; $d < 5; $d++) {
 $calClasses = $db->prepare("
     SELECT cl.class_id, cl.course_name, cl.start_date, cl.end_date, cl.start_time, cl.end_time,
            cl.venue_name, cl.venue_city, cl.delivery_method, cl.webinar_link, cl.enrolled
-    FROM _classes cl
+    FROM classes cl
     WHERE cl.start_date <= ?
       AND COALESCE(NULLIF(cl.end_date, ''), cl.start_date) >= ?
       AND cl.delivery_method IN ('Webinar', 'Blended', 'Classroom')
@@ -205,7 +205,7 @@ if ($calShowTimeOff) {
 // Facilitated classes volume — last 12 months
 $fcRaw = $db->query("
     SELECT strftime('%Y-%m', c.start_date) as month, COUNT(DISTINCT c.class_id) as class_count
-    FROM _classes c
+    FROM classes c
     JOIN classes_people cp ON cp.ClassID = c.class_id
     WHERE cp.Role = 'Facilitator' AND cp.ended_at IS NULL
       AND c.status IN ('Active', 'Closed')
@@ -887,7 +887,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         SELECT p.IDIR, COUNT(DISTINCT cp.ClassID) AS class_count
         FROM classes_people cp
         JOIN people p ON p.id = cp.person_id
-        JOIN _classes c ON c.class_id = cp.ClassID
+        JOIN classes c ON c.class_id = cp.ClassID
         WHERE cp.Role = 'Facilitator'
           AND cp.ended_at IS NULL
           AND c.status IN ('Active', 'Closed')

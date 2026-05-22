@@ -32,9 +32,9 @@ class DatabaseConnectionTest extends TestCase
     public function testTablesExist(): void
     {
         $expectedTables = [
-            // Phase E.2 — `classes` is now a compatibility view over `_classes`,
+            // Phase E.2 — `classes` is now a compatibility view over `classes`,
             // similar to how courses is now a plain table post-Phase E.1 closeout.
-            'people', 'venues', 'courses', '_classes',
+            'people', 'venues', 'courses', 'classes',
             'topics', 'audiences', 'delivery_methods',
             'partners', 'platforms', 'courses_people',
             'classes_changes', 'classes_notes',
@@ -61,6 +61,6 @@ class DatabaseConnectionTest extends TestCase
         $this->assertSame('table', $stmt->fetchColumn(), 'Post-Phase-E.1: `courses` should be a plain table (no compatibility view)');
 
         $stmt = $this->db->query("SELECT type FROM sqlite_master WHERE name='classes'");
-        $this->assertSame('view', $stmt->fetchColumn(), 'Phase E.2: `classes` should be a compatibility view over `_classes`');
+        $this->assertSame('table', $stmt->fetchColumn(), 'Post-Phase-E.2: `classes` should be a plain table (no compatibility view)');
     }
 }

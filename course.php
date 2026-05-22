@@ -197,7 +197,7 @@ $classesStmt = $db->prepare("
            (SELECT GROUP_CONCAT(p.IDIR, ',')
               FROM classes_people cp JOIN people p ON p.id = cp.person_id
               WHERE cp.ClassID = c.class_id AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
-    FROM _classes c
+    FROM classes c
     WHERE c.course_id = :courseId
     ORDER BY c.start_date DESC
 ");
@@ -281,7 +281,7 @@ $activityStmt = $db->prepare("
     SELECT 'class_note' AS type, cn.creqID AS timestamp, '' AS actor,
            cn.Note AS detail, cn.ClassID AS ref_id, 'Class Note' AS ref_label
     FROM classes_notes cn
-    JOIN _classes cl ON cn.ClassID = cl.class_id
+    JOIN classes cl ON cn.ClassID = cl.class_id
     WHERE cl.course_id = :cid2
     UNION ALL
     SELECT 'audit' AS type, al.created_at AS timestamp, al.actor AS actor,
@@ -504,7 +504,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Request New Class
                 </a>
                     <?php
-                    $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM _classes WHERE course_id = ? AND start_date IS NOT NULL");
+                    $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE course_id = ? AND start_date IS NOT NULL");
                     $hasScheduledClasses->execute([$courseId]);
                     if ((int)$hasScheduledClasses->fetchColumn() > 0) : ?>
                 <a href="<?= $base ?>/documentation/ical-subscribe.php" class="btn btn-outline-secondary">
