@@ -34,14 +34,14 @@ $upcomingClasses30 = $db->query("
 ")->fetchColumn();
 
 // People / instructors
-$peopleCount = $db->query("SELECT COUNT(*) FROM people WHERE Status = 'Active'")->fetchColumn();
+$peopleCount = $db->query("SELECT COUNT(*) FROM _people WHERE status = 'Active'")->fetchColumn();
 $instructorsCount = $db->query("SELECT COUNT(DISTINCT person_id) FROM courses_people")->fetchColumn();
 
 // Teams with member counts and descriptions
 $teamsList = $db->query("
-    SELECT t.id, t.name, t.description, t.parent_team_id, COUNT(p.IDIR) as member_count
+    SELECT t.id, t.name, t.description, t.parent_team_id, COUNT(p.idir) as member_count
     FROM teams t
-    LEFT JOIN people p ON p.Role = t.id AND p.Status = 'Active'
+    LEFT JOIN _people p ON p.role = t.id AND p.status = 'Active'
     WHERE t.is_branch = 1
     GROUP BY t.id
     ORDER BY t.sort_order
@@ -51,18 +51,18 @@ $teamsList = $db->query("
 $teamDirectorsMap = [];
 $executiveDirector = null;
 $dirStmt = $db->query("
-    SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image, p.Role, p.Director
-    FROM people p
-    INNER JOIN teams t ON p.Role = t.id AND t.is_branch = 1
-    WHERE p.Status = 'Active'
-      AND (p.Director IN ('Director', 'Executive Director') OR p.Director LIKE 'Expanded Leadership%')
-    ORDER BY p.Director DESC, p.Name ASC
+    SELECT p.idir, p.name, p.preferred_name, p.last_name, p.title, p.profile_image, p.role, p.director
+    FROM _people p
+    INNER JOIN teams t ON p.role = t.id AND t.is_branch = 1
+    WHERE p.status = 'Active'
+      AND (p.director IN ('Director', 'Executive Director') OR p.director LIKE 'Expanded Leadership%')
+    ORDER BY p.director DESC, p.name ASC
 ");
 foreach ($dirStmt as $d) {
-    if ($d['Director'] === 'Executive Director') {
+    if ($d['director'] === 'Executive Director') {
         $executiveDirector = $d;
     }
-    $teamDirectorsMap[$d['Role']][] = $d;
+    $teamDirectorsMap[$d['role']][] = $d;
 }
 
 // Topics with active course counts
@@ -260,13 +260,13 @@ $srTotal = array_sum($srValues);
 
 // Top GitHub contributors
 $topContributors = $db->query("
-    SELECT IDIR, Name, preferred_name, last_name, Title, profile_image, github_handle,
+    SELECT idir, name, preferred_name, last_name, title, profile_image, github_handle,
            github_commits, github_prs, github_issues,
            (github_commits + github_prs + github_issues) as total_activity
-    FROM people
+    FROM _people
     WHERE github_handle IS NOT NULL AND github_handle != ''
     AND github_commits + github_prs + github_issues > 0
-    AND Status = 'Active'
+    AND status = 'Active'
     ORDER BY total_activity DESC
     LIMIT 3
 ")->fetchAll(PDO::FETCH_ASSOC);
@@ -279,12 +279,12 @@ $dashboardRoles = [
     'Developer' => ['icon' => 'bi-code-slash', 'color' => 'success'],
 ];
 $topByRoleStmt = $db->prepare("
-    SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image,
+    SELECT p.idir, p.name, p.preferred_name, p.last_name, p.title, p.profile_image,
            COUNT(*) as course_count
     FROM courses_people cp
-    JOIN people p ON p.id = cp.person_id
+    JOIN _people p ON p.id = cp.person_id
     JOIN courses c ON cp.CourseID = c.course_id
-    WHERE cp.Role = ? AND p.Status = 'Active' AND c.status = 'Active'
+    WHERE cp.Role = ? AND p.status = 'Active' AND c.status = 'Active'
     AND cp.ended_at IS NULL
     GROUP BY cp.person_id
     ORDER BY course_count DESC
@@ -511,9 +511,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
 
     // Count collaborators (active people not on a branch team)
     $collaboratorCount = (int)$db->query("
-        SELECT COUNT(*) FROM people
-        WHERE Status = 'Active'
-        AND (Role IS NULL OR Role = '' OR Role NOT IN (SELECT id FROM teams WHERE is_branch = 1))
+        SELECT COUNT(*) FROM _people
+        WHERE status = 'Active'
+        AND (role IS NULL OR role = '' OR role NOT IN (SELECT id FROM teams WHERE is_branch = 1))
     ")->fetchColumn();
 
     ?>
@@ -524,9 +524,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             <div class="card h-100 bg-body-tertiary">
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center gap-4">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['idir']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                             <?php if (!empty($executiveDirector['profile_image'])) : ?>
-                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
+                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['idir']) ?>"
                                      alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"
                                      class="rounded-circle" width="96" height="96" style="object-fit: cover;">
                             <?php else : ?>
@@ -536,10 +536,10 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                         <div>
                             <span class="badge bg-secondary-subtle text-body-emphasis fs-6 mb-1">Executive Director</span>
                             <h2 class="h5 mb-0">
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
                             </h2>
-                            <?php if ($executiveDirector['Title']) : ?>
-                                <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Title']) ?></div>
+                            <?php if ($executiveDirector['title']) : ?>
+                                <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['title']) ?></div>
                             <?php endif; ?>
                             <div class="text-body-secondary small mt-1">Corporate Learning Branch</div>
                         </div>
@@ -557,7 +557,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             } ?>
             <?php $directors = $teamDirectorsMap[$team['id']] ?? [];
             if ($executiveDirector) {
-                $directors = array_filter($directors, fn($m) => $m['IDIR'] !== $executiveDirector['IDIR']);
+                $directors = array_filter($directors, fn($m) => $m['idir'] !== $executiveDirector['idir']);
             }
             ?>
             <div class="col-xl-4 col-md-6">
@@ -574,9 +574,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                         <?php endif; ?>
                         <?php foreach ($directors as $d) : ?>
                             <div class="d-flex align-items-center gap-2 mt-3">
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($d['idir']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
                                     <?php if (!empty($d['profile_image'])) : ?>
-                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
+                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['idir']) ?>"
                                              alt="<?= htmlspecialchars(displayName($d)) ?>"
                                              class="rounded-circle" width="44" height="44" style="object-fit: cover;">
                                     <?php else : ?>
@@ -584,9 +584,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                     <?php endif; ?>
                                 </a>
                                 <div>
-                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
-                                    <?php if (!empty($d['Title'])) : ?>
-                                        <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['Title']) ?></div>
+                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($d['idir']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
+                                    <?php if (!empty($d['title'])) : ?>
+                                        <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['title']) ?></div>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -884,43 +884,43 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <!-- Top Facilitators -->
     <?php
     $topFacilitators = $db->query("
-        SELECT p.IDIR, COUNT(DISTINCT cp.class_id) AS class_count
+        SELECT p.idir, COUNT(DISTINCT cp.class_id) AS class_count
         FROM classes_people cp
-        JOIN people p ON p.id = cp.person_id
+        JOIN _people p ON p.id = cp.person_id
         JOIN classes c ON c.class_id = cp.class_id
         WHERE cp.role = 'Facilitator'
           AND cp.ended_at IS NULL
           AND c.status IN ('Active', 'Closed')
           AND c.start_date >= date('now', '-12 months')
-        GROUP BY p.IDIR
+        GROUP BY p.idir
         ORDER BY class_count DESC
         LIMIT 3
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     $topFacil = [];
     foreach ($topFacilitators as $row) {
-        $topFacil[$row['IDIR']] = (int)$row['class_count'];
+        $topFacil[$row['idir']] = (int)$row['class_count'];
     }
 
     $topFacilPeople = [];
     if (!empty($topFacil)) {
         $idirList = array_keys($topFacil);
         $ph = implode(',', array_fill(0, count($idirList), '?'));
-        $pfStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR IN ($ph)");
+        $pfStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE idir IN ($ph)");
         $pfStmt->execute($idirList);
         foreach ($pfStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
-            $topFacilPeople[$p['IDIR']] = $p;
+            $topFacilPeople[$p['idir']] = $p;
         }
     }
     ?>
     <?php
     $topAdmins = $db->query("
-        SELECT p.IDIR AS completed_by_idir, COUNT(*) as request_count
+        SELECT p.idir AS completed_by_idir, COUNT(*) as request_count
         FROM classes_changes cc
-        JOIN people p ON p.id = cc.completed_by_person_id
+        JOIN _people p ON p.id = cc.completed_by_person_id
         WHERE cc.completed_by_person_id IS NOT NULL
         AND cc.date_requested >= date('now', '-12 months')
-        GROUP BY p.IDIR
+        GROUP BY p.idir
         ORDER BY request_count DESC
         LIMIT 3
     ")->fetchAll(PDO::FETCH_ASSOC);
@@ -929,10 +929,10 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     if (!empty($topAdmins)) {
         $adminIdirs = array_column($topAdmins, 'completed_by_idir');
         $ph = implode(',', array_fill(0, count($adminIdirs), '?'));
-        $paStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR IN ($ph)");
+        $paStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE idir IN ($ph)");
         $paStmt->execute($adminIdirs);
         foreach ($paStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
-            $topAdminPeople[$p['IDIR']] = $p;
+            $topAdminPeople[$p['idir']] = $p;
         }
     }
 
@@ -1155,13 +1155,13 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                         };
     ?>
                     <div class="col">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($contrib['IDIR']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($contrib['idir']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                             <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
                                 <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
                                     1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
                                                               } ?></sup></div>
                                 <?php if (!empty($contrib['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contrib['IDIR']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contrib['idir']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
                                 <?php else : ?>
                                     <div class="mb-1"><?= profilePlaceholder(displayName($contrib), 48) ?></div>
                                 <?php endif; ?>
@@ -1202,13 +1202,13 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                         };
     ?>
                     <div class="col">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                             <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
                                 <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
                                     1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
                                                               } ?></sup></div>
                                 <?php if (!empty($person['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['IDIR']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['idir']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
                                 <?php else : ?>
                                     <div class="mb-1"><?= profilePlaceholder(displayName($person), 48) ?></div>
                                 <?php endif; ?>

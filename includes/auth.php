@@ -423,9 +423,11 @@ function displayName(array $person): string
 {
     $preferred = $person['preferred_name'] ?? '';
     $lastName = $person['last_name'] ?? '';
-    $fullName = $person['Name'] ?? '';
+    // Accept both snake_case (Phase E reader-migrated callers) and legacy
+    // PascalCase keys (callers still going through the `people` compat view).
+    $fullName = $person['name'] ?? $person['Name'] ?? '';
 
-    // If last_name isn't populated, extract it from the full Name
+    // If last_name isn't populated, extract it from the full name
     if (!$lastName && $fullName && str_contains($fullName, ' ')) {
         $parts = explode(' ', $fullName);
         $lastName = array_pop($parts);
@@ -435,7 +437,7 @@ function displayName(array $person): string
         return $preferred . ' ' . $lastName;
     }
 
-    return $fullName ?: $person['IDIR'] ?? '';
+    return $fullName ?: $person['idir'] ?? $person['IDIR'] ?? '';
 }
 
 

@@ -27,11 +27,11 @@ if (!isAdmin() && ($partner['status'] ?? '') !== 'active') {
     exit('Partner not found');
 }
 
-// Get partner contacts (left join people to get profile image and link)
+// Get partner contacts (left join _people to get profile image and link)
 $contactStmt = $db->prepare("
-    SELECT pc.*, p.profile_image, p.IDIR as people_idir, p.Title as people_title
+    SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
     FROM partner_contacts pc
-    LEFT JOIN people p ON LOWER(pc.idir) = LOWER(p.IDIR)
+    LEFT JOIN _people p ON LOWER(pc.idir) = LOWER(p.idir)
     WHERE pc.partner_id = ?
     ORDER BY pc.name
 ");
