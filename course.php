@@ -1252,20 +1252,11 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endif; ?>
 
                     <!-- Abstract -->
-                    <?php if ($course['CourseAbstract'] && $course['CourseAbstract'] !== $course['CourseDescription']) :
-                        $abstractLong = mb_strlen($course['CourseAbstract']) > 500;
-                        $abstractPreview = $abstractLong ? mb_substr($course['CourseAbstract'], 0, 500) : $course['CourseAbstract'];
-                        ?>
+                    <?php if ($course['CourseAbstract'] && $course['CourseAbstract'] !== $course['CourseDescription']) : ?>
                     <div class="card mb-3">
                         <div class="card-header"><h2 class="h6 mb-0">Abstract</h2></div>
-                        <div class="card-body">
-                            <?php if ($abstractLong) : ?>
-                                <div id="abstract-preview"><?= $parsedown->text($abstractPreview . '...') ?></div>
-                                <a href="#" class="small" onclick="document.getElementById('abstract-preview').style.display='none';document.getElementById('abstract-full').style.display='block';this.style.display='none';return false;">Show more</a>
-                                <div id="abstract-full" style="display:none;"><?= $parsedown->text($course['CourseAbstract']) ?></div>
-                            <?php else : ?>
+                        <div class="card-body" data-show>
                                 <?= $parsedown->text($course['CourseAbstract']) ?>
-                            <?php endif; ?>
                         </div>
                     </div>
                     <?php endif; ?>
@@ -1304,24 +1295,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     } ?>
                     
                     <!-- Request Notes -->
-                    <?php if ($course['CourseNotes']) :
-                        $requestNotesLong = mb_strlen($course['CourseNotes']) > 250;
-                        $requestNotesPreview = $requestNotesLong ? mb_substr($course['CourseNotes'], 0, 250) : $course['CourseNotes'];
-                        $requestNotesId = 'request-notes-full';
-                    ?>
+                    <?php if ($course['CourseNotes']) : ?>
                         <div class="card mb-3">
                             <div class="card-header">
                                 <h2 class="h6 mb-0">Request Notes</h2>
                                 <div class="text-body-secondary small">Notes from initial submission.</div>
                             </div>
                             <div class="card-body small">
-                                <?php if ($requestNotesLong) : ?>
-                                    <div id="<?= $requestNotesId ?>-preview"><?= $parsedown->text($requestNotesPreview . '...') ?></div>
-                                    <a href="#" class="small" onclick="document.getElementById('<?= $requestNotesId ?>-preview').style.display='none';document.getElementById('<?= $requestNotesId ?>').style.display='block';this.style.display='none';return false;">Show more</a>
-                                    <div id="<?= $requestNotesId ?>" style="display:none;"><?= $parsedown->text($course['CourseNotes']) ?></div>
-                                <?php else : ?>
+                                <div id="request-notes" data-show>
                                     <?= $parsedown->text($course['CourseNotes']) ?>
-                                <?php endif; ?>
+                                </div>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -2553,5 +2536,11 @@ document.querySelectorAll('.copy-btn').forEach(function (btn) {
     });
 });
 </script>
+<script type="module">
+    import { applyShowHide } from './scripts/text-utils.js';
+
+    applyShowHide();
+</script>
+
 
 <?php include 'includes/footer.php'; ?>
