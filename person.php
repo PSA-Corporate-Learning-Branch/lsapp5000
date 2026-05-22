@@ -158,16 +158,15 @@ $currentRoles = $currentRolesStmt->fetchAll();
 
 // Get classes this person is teaching/facilitating (via classes_people junction)
 $classesStmt = $db->prepare("
-    SELECT cl.*, c.course_name, v.venue_name, v.city
-    FROM classes cl
-    JOIN classes_people cp ON cp.ClassID = cl.ClassID
+    SELECT cl.*, c.course_name
+    FROM _classes cl
+    JOIN classes_people cp ON cp.ClassID = cl.class_id
     JOIN people p ON p.id = cp.person_id
-    LEFT JOIN courses c ON cl.CourseID = c.course_id
-    LEFT JOIN venues v ON cl.VenueID = v.venue_id
+    LEFT JOIN courses c ON cl.course_id = c.course_id
     WHERE p.IDIR = ? COLLATE NOCASE
       AND cp.Role = 'Facilitator'
       AND cp.ended_at IS NULL
-    ORDER BY cl.StartDate DESC
+    ORDER BY cl.start_date DESC
 ");
 $classesStmt->execute([$idir]);
 $allFacilClasses = $classesStmt->fetchAll();
@@ -177,14 +176,14 @@ $upcomingClasses = [];
 $pastClasses = [];
 $today = date('Y-m-d');
 foreach ($allFacilClasses as $cls) {
-    if (($cls['StartDate'] ?? '9999') >= $today) {
+    if (($cls['start_date'] ?? '9999') >= $today) {
         $upcomingClasses[] = $cls;
     } else {
         $pastClasses[] = $cls;
     }
 }
 // Upcoming sorted ascending, past sorted descending (already DESC from query)
-usort($upcomingClasses, fn($a, $b) => ($a['StartDate'] ?? '') <=> ($b['StartDate'] ?? ''));
+usort($upcomingClasses, fn($a, $b) => ($a['start_date'] ?? '') <=> ($b['start_date'] ?? ''));
 $classes = $allFacilClasses; // keep for count
 
 // Calendar data for facilitated classes
@@ -205,13 +204,13 @@ if ($facilCalMonth > 12) {
 $facilCalClasses = [];
 if ($facilClassTab === 'calendar') {
     foreach ($allFacilClasses as $cls) {
-        if (empty($cls['StartDate'])) {
+        if (empty($cls['start_date'])) {
             continue;
         }
-        $clsMonth = (int)date('n', strtotime($cls['StartDate']));
-        $clsYear = (int)date('Y', strtotime($cls['StartDate']));
+        $clsMonth = (int)date('n', strtotime($cls['start_date']));
+        $clsYear = (int)date('Y', strtotime($cls['start_date']));
         if ($clsMonth === $facilCalMonth && $clsYear === $facilCalYear) {
-            $day = (int)date('j', strtotime($cls['StartDate']));
+            $day = (int)date('j', strtotime($cls['start_date']));
             $facilCalClasses[$day][] = $cls;
         }
     }
@@ -219,12 +218,11 @@ if ($facilClassTab === 'calendar') {
 
 // Get classes requested by this person
 $requestedClassesStmt = $db->prepare("
-    SELECT cl.*, c.course_name, v.venue_name
-    FROM classes cl
-    LEFT JOIN courses c ON cl.CourseID = c.course_id
-    LEFT JOIN venues v ON cl.VenueID = v.venue_id
+    SELECT cl.*, c.course_name
+    FROM _classes cl
+    LEFT JOIN courses c ON cl.course_id = c.course_id
     WHERE cl.requested_by_person_id = ?
-    ORDER BY cl.StartDate DESC
+    ORDER BY cl.start_date DESC
 ");
 $requestedClassesStmt->execute([$person['id']]);
 $requestedClasses = $requestedClassesStmt->fetchAll();
@@ -826,10 +824,10 @@ if (!empty($person['Role'])) {
                                         endif; ?>
                                     </div>
                                         <?php foreach (array_slice($dayCls, 0, 2) as $c) :
-                                            $sc = match ($c['Status'] ?? '') {
+                                            $sc = match ($c['status'] ?? '') {
                                                 'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning'
                                             }; ?>
-                                    <a href="class.php?id=<?= urlencode($c['ClassID']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $sc ?>-subtle text-<?= $sc ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($c['course_name'] ?? '') ?>"><?= htmlspecialchars(mb_strimwidth($c['course_name'] ?? '', 0, 20, '...')) ?></a>
+                                    <a href="class.php?id=<?= urlencode($c['class_id']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $sc ?>-subtle text-<?= $sc ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($c['course_name'] ?? '') ?>"><?= htmlspecialchars(mb_strimwidth($c['course_name'] ?? '', 0, 20, '...')) ?></a>
                                         <?php endforeach; ?>
                                         <?php if (count($dayCls) > 2) :
                                             ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($dayCls) - 2 ?></span><?php
@@ -861,7 +859,7 @@ if (!empty($person['Role'])) {
                                 </thead>
                                 <tbody>
                                     <?php foreach ($displayClasses as $class) :
-                                        $statusBg = match ($class['Status'] ?? '') {
+                                        $statusBg = match ($class['status'] ?? '') {
                                             'Active' => 'success',
                                             'Cancelled', 'Inactive' => 'danger',
                                             'Closed' => 'secondary',
@@ -870,15 +868,15 @@ if (!empty($person['Role'])) {
     ?>
                                     <tr>
                                         <td class="text-nowrap">
-                                            <?php if (!empty($class['StartDate'])) : ?>
-                                            <a href="class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none"><?= date('M j, Y', strtotime($class['StartDate'])) ?></a>
+                                            <?php if (!empty($class['start_date'])) : ?>
+                                            <a href="class.php?id=<?= urlencode($class['class_id']) ?>" class="text-decoration-none"><?= date('M j, Y', strtotime($class['start_date'])) ?></a>
                                             <?php else : ?>
-                                            <a href="class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none text-warning">TBD</a>
+                                            <a href="class.php?id=<?= urlencode($class['class_id']) ?>" class="text-decoration-none text-warning">TBD</a>
                                             <?php endif; ?>
                                         </td>
                                         <td><?= htmlspecialchars($class['course_name'] ?? 'Unknown') ?></td>
                                         <td><?= htmlspecialchars(classLocation($class)) ?></td>
-                                        <td><span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span></td>
+                                        <td><span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['status'] ?? 'Unknown') ?></span></td>
                                     </tr>
                                     <?php endforeach; ?>
                                 </tbody>
@@ -970,26 +968,26 @@ if (!empty($person['Role'])) {
                                         <?php foreach ($requestedClasses as $class) : ?>
                                         <tr>
                                             <td>
-                                                <a href="class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none">
+                                                <a href="class.php?id=<?= urlencode($class['class_id']) ?>" class="text-decoration-none">
                                                     <?= htmlspecialchars($class['course_name'] ?? 'Unknown') ?>
                                                 </a>
                                             </td>
                                             <td>
-                                                <?php if (!empty($class['StartDate'])) : ?>
-                                                    <?= date('M j, Y', strtotime($class['StartDate'])) ?>
+                                                <?php if (!empty($class['start_date'])) : ?>
+                                                    <?= date('M j, Y', strtotime($class['start_date'])) ?>
                                                 <?php else : ?>
                                                     <span class="text-body-secondary">TBD</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
                                                 <?php
-                                                $statusBg = match ($class['Status'] ?? '') {
+                                                $statusBg = match ($class['status'] ?? '') {
                                                     'Confirmed' => 'success',
                                                     'Tentative' => 'warning',
                                                     default => 'secondary',
                                                 };
     ?>
-                                                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span>
+                                                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['status'] ?? 'Unknown') ?></span>
                                             </td>
                                         </tr>
                                         <?php endforeach; ?>
