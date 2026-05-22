@@ -37,7 +37,7 @@ if ($courseId) {
         $calName = $courseName . ' — Classes';
     }
 } elseif ($teamId) {
-    $conditions[] = "cl.course_id IN (SELECT DISTINCT cp.CourseID FROM courses_people cp JOIN people p ON p.id = cp.person_id WHERE p.Role = :team_id AND p.Status = 'Active' AND cp.ended_at IS NULL)";
+    $conditions[] = "cl.course_id IN (SELECT DISTINCT cp.CourseID FROM courses_people cp JOIN _people p ON p.id = cp.person_id WHERE p.role = :team_id AND p.status = 'Active' AND cp.ended_at IS NULL)";
     $params[':team_id'] = $teamId;
     $teamStmt = $db->prepare("SELECT name FROM teams WHERE id = ?");
     $teamStmt->execute([$teamId]);

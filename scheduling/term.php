@@ -147,11 +147,11 @@ $assignmentsByClass = [];
 if ($classIds) {
     $placeholders = implode(',', array_fill(0, count($classIds), '?'));
     $astmt = $db->prepare(
-        "SELECT sa.*, p.Name AS person_name, p.preferred_name"
+        "SELECT sa.*, p.name AS person_name, p.preferred_name"
         . " FROM scheduling_assignments sa"
-        . " JOIN people p ON p.id = sa.person_id"
+        . " JOIN _people p ON p.id = sa.person_id"
         . " WHERE sa.scheduling_class_id IN ($placeholders)" // nosemgrep
-        . " ORDER BY sa.role, p.Name"
+        . " ORDER BY sa.role, p.name"
     );
     $astmt->execute($classIds);
     foreach ($astmt->fetchAll() as $a) {

@@ -68,24 +68,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_once __DIR__ . '/includes/email_service.php';
                 if (function_exists('triggerEmailEvent')) {
                     $currentUser = getAuthenticatedUser();
-                    $editorStmt = $db->prepare("SELECT Email, Name FROM people WHERE IDIR = ?");
+                    $editorStmt = $db->prepare("SELECT email, name FROM _people WHERE idir = ?");
                     $editorStmt->execute([$currentUser]);
                     $editor = $editorStmt->fetch(PDO::FETCH_ASSOC);
 
                     $teamStmt = $db->prepare("
-                        SELECT DISTINCT p.Email FROM courses_people cp
-                        JOIN people p ON p.id = cp.person_id
+                        SELECT DISTINCT p.email FROM courses_people cp
+                        JOIN _people p ON p.id = cp.person_id
                         WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'Developer')
                           AND cp.ended_at IS NULL
-                          AND p.Email IS NOT NULL AND p.Email != ''
+                          AND p.email IS NOT NULL AND p.email != ''
                     ");
                     $teamStmt->execute([$courseId]);
-                    $teamEmails = array_column($teamStmt->fetchAll(), 'Email');
+                    $teamEmails = array_column($teamStmt->fetchAll(), 'email');
 
                     $context = [
                         'course_name' => $formData['course_name'],
                         'course_id' => $courseId,
-                        'modified_by_name' => $editor['Name'] ?? $currentUser,
+                        'modified_by_name' => $editor['name'] ?? $currentUser,
                         'course_url' => APP_BASE_PATH . '/course.php?id=' . urlencode($courseId),
                         'submitter_email' => $editor['Email'] ?? '',
                     ];

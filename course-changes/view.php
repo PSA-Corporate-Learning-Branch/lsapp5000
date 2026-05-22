@@ -74,11 +74,11 @@ if (!empty($request['category'])) {
 $courseTeamByRole = [];
 if (!empty($request['courseid'])) {
     $teamStmt = $db->prepare("
-        SELECT cp.Role, p.IDIR, cp.Date, p.Name, p.Email, p.preferred_name, p.last_name
+        SELECT cp.role, p.idir, cp.Date, p.name, p.email, p.preferred_name, p.last_name
         FROM courses_people cp
-        JOIN people p ON p.id = cp.person_id
+        JOIN _people p ON p.id = cp.person_id
         WHERE cp.CourseID = ? AND cp.ended_at IS NULL
-        ORDER BY cp.Role, cp.Date DESC
+        ORDER BY cp.role, cp.Date DESC
     ");
     $teamStmt->execute([$request['courseid']]);
     foreach ($teamStmt->fetchAll() as $m) {
@@ -131,8 +131,8 @@ include __DIR__ . '/../includes/header.php';
                     <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
                     <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
                     <div class="small text-body-secondary">
-                        <?php if ($current['Email']) : ?>
-                            <a href="mailto:<?= htmlspecialchars($current['Email']) ?>" class="text-decoration-none d-inline-block py-1"><?= htmlspecialchars($current['Email']) ?></a>
+                        <?php if ($current['email']) : ?>
+                            <a href="mailto:<?= htmlspecialchars($current['email']) ?>" class="text-decoration-none d-inline-block py-1"><?= htmlspecialchars($current['email']) ?></a>
                         <?php endif; ?>
                     </div>
                     <?php if (!empty($previous)) : ?>

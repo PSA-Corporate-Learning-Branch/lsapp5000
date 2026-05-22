@@ -58,7 +58,7 @@ $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")-
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
 $platforms = $db->query("SELECT * FROM platforms ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $partners = $db->query("SELECT * FROM partners ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
-$people = $db->query("SELECT IDIR, Name, preferred_name, last_name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);
+$people = $db->query("SELECT idir, name, preferred_name, last_name FROM _people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $predefinedRoles = [];
 try {
     $predefinedRoles = $db->query("SELECT * FROM course_team_roles ORDER BY sort_order, name")->fetchAll(PDO::FETCH_ASSOC);
@@ -170,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id,
                         :prerequisites, :keywords,
-                        (SELECT id FROM people WHERE IDIR = :requested_by COLLATE NOCASE),
+                        (SELECT id FROM _people WHERE idir = :requested_by COLLATE NOCASE),
                         :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :partner_id,
                         :effective_date, :is_moodle, :repository_url, :content_folder,
@@ -207,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
 
                 // Team members
-                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, Role, person_id, Date) SELECT ?, ?, id, date('now') FROM people WHERE IDIR = ? COLLATE NOCASE");
+                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, Role, person_id, Date) SELECT ?, ?, id, date('now') FROM _people WHERE idir = ? COLLATE NOCASE");
                 foreach ($draft['team_members'] ?? [] as $i => $idir) {
                     $role = $draft['team_roles'][$i] ?? '';
                     if ($idir && $role) {
@@ -231,14 +231,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Trigger notification
                 require_once __DIR__ . '/includes/email_service.php';
                 if (function_exists('triggerEmailEvent')) {
-                    $submitterEmail = $db->prepare("SELECT Email FROM people WHERE IDIR = ?");
+                    $submitterEmail = $db->prepare("SELECT email FROM _people WHERE idir = ?");
                     $submitterEmail->execute([$currentUserIdir]);
 
                     // Collect team member emails
                     $teamEmails = [];
                     foreach ($draft['team_members'] ?? [] as $i => $idir) {
                         if ($idir && ($draft['team_roles'][$i] ?? '')) {
-                            $teStmt = $db->prepare("SELECT Email FROM people WHERE IDIR = ? AND Email IS NOT NULL AND Email != ''");
+                            $teStmt = $db->prepare("SELECT email FROM _people WHERE idir = ? AND email IS NOT NULL AND email != ''");
                             $teStmt->execute([$idir]);
                             $te = $teStmt->fetchColumn();
                             if ($te) {
@@ -560,7 +560,7 @@ include 'includes/header.php';
                                     <select class="form-select form-select-sm" name="team_members[]">
                                         <option value="">Select person...</option>
                                         <?php foreach ($people as $person) : ?>
-                                        <option value="<?= htmlspecialchars($person['IDIR']) ?>" <?= $savedIdir === $person['IDIR'] ? 'selected' : '' ?>><?= htmlspecialchars(displayName($person)) ?></option>
+                                        <option value="<?= htmlspecialchars($person['idir']) ?>" <?= $savedIdir === $person['idir'] ? 'selected' : '' ?>><?= htmlspecialchars(displayName($person)) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
@@ -680,7 +680,7 @@ include 'includes/header.php';
                         if ($idir && $role) {
                             $name = $idir;
                             foreach ($people as $p) {
-                                if ($p['IDIR'] === $idir) {
+                                if ($p['idir'] === $idir) {
                                     $name = displayName($p);
                                     break;
                                 }

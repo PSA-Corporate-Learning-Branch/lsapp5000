@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             start_time = :start_time,
             end_time = :end_time,
             delivery_method = :delivery_method,
-            assigned_person_id = (SELECT id FROM people WHERE IDIR = :assigned_idir COLLATE NOCASE),
+            assigned_person_id = (SELECT id FROM _people WHERE idir = :assigned_idir COLLATE NOCASE),
             min_enroll = :min_enroll,
             max_enroll = :max_enroll,
             enrolled = :enrolled,
@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             evaluations_link = :evals_link,
             request_notes = :request_notes,
             modified = :modified,
-            modified_by_person_id = (SELECT id FROM people WHERE IDIR = :modified_by_idir COLLATE NOCASE)
+            modified_by_person_id = (SELECT id FROM _people WHERE idir = :modified_by_idir COLLATE NOCASE)
         WHERE class_id = :class_id
     ");
 
@@ -124,16 +124,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Load class
 $classStmt = $db->prepare("
     SELECT cl.*, c.course_name, c.course_short,
-           (SELECT GROUP_CONCAT(p.IDIR, ',')
-              FROM classes_people cp JOIN people p ON p.id = cp.person_id
+           (SELECT GROUP_CONCAT(p.idir, ',')
+              FROM classes_people cp JOIN _people p ON p.id = cp.person_id
               WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
-           assigned_p.IDIR AS assigned_idir,
-           rb_p.IDIR AS requested_by_idir,
-           rb_p.Name AS requested_by_name
+           assigned_p.idir AS assigned_idir,
+           rb_p.idir AS requested_by_idir,
+           rb_p.name AS requested_by_name
     FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
-    LEFT JOIN people assigned_p ON assigned_p.id = cl.assigned_person_id
-    LEFT JOIN people rb_p ON rb_p.id = cl.requested_by_person_id
+    LEFT JOIN _people assigned_p ON assigned_p.id = cl.assigned_person_id
+    LEFT JOIN _people rb_p ON rb_p.id = cl.requested_by_person_id
     WHERE cl.class_id = :id
 ");
 $classStmt->execute([':id' => $classId]);
@@ -148,7 +148,7 @@ if (!$class) {
 $venues = $db->query("SELECT venue_id, venue_name, city FROM venues WHERE active = 1 ORDER BY venue_name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Load people for assignment dropdowns
-$people = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);
+$people = $db->query("SELECT idir, name FROM _people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Delivery methods
 $deliveryMethods = $db->query("SELECT name FROM delivery_methods ORDER BY display_order")->fetchAll(PDO::FETCH_COLUMN);
@@ -219,9 +219,9 @@ include 'includes/header.php';
                 <select class="form-select" id="Assigned" name="Assigned">
                     <option value="">Unassigned</option>
                     <?php foreach ($people as $p) : ?>
-                        <option value="<?= htmlspecialchars($p['IDIR']) ?>"
-                                <?= ($class['assigned_idir'] ?? '') === $p['IDIR'] ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($p['Name']) ?>
+                        <option value="<?= htmlspecialchars($p['idir']) ?>"
+                                <?= ($class['assigned_idir'] ?? '') === $p['idir'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($p['name']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>

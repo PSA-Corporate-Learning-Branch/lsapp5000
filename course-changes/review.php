@@ -90,19 +90,19 @@ $courseName = $courseStmt->fetchColumn() ?: $formData['courseid'];
 $assigneeName = $formData['assign_to'];
 $assigneeEmail = '';
 if ($formData['assign_to']) {
-    $aStmt = $db->prepare("SELECT Name, Email FROM people WHERE IDIR = ? OR Name = ?");
+    $aStmt = $db->prepare("SELECT name, email FROM _people WHERE idir = ? OR name = ?");
     $aStmt->execute([$formData['assign_to'], $formData['assign_to']]);
     $assigneeRow = $aStmt->fetch();
     if ($assigneeRow) {
-        $assigneeName = $assigneeRow['Name'];
-        $assigneeEmail = $assigneeRow['Email'];
+        $assigneeName = $assigneeRow['name'];
+        $assigneeEmail = $assigneeRow['email'];
     }
 }
 
 // Get creator info
 $authenticatedUser = getAuthenticatedUser();
 $creatorData = getUserData($authenticatedUser);
-$creatorEmail = $creatorData['Email'] ?? '';
+$creatorEmail = $creatorData['email'] ?? '';
 $creatorName = $creatorData ? displayName($creatorData) : ($authenticatedUser ?: 'System');
 
 // Resolve who would be notified
@@ -121,14 +121,14 @@ $notificationRecipients = $assigneeEmail ? [$assigneeEmail] : [];
 
 // Auto-include Course Stewards for this course
 $stewardStmt = $db->prepare("
-    SELECT p.Email FROM courses_people cp
-    JOIN people p ON p.id = cp.person_id
-    WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
+    SELECT p.email FROM courses_people cp
+    JOIN _people p ON p.id = cp.person_id
+    WHERE cp.CourseID = ? AND cp.role IN ('Course Steward', 'steward')
       AND cp.ended_at IS NULL
-      AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
+      AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
 ");
 $stewardStmt->execute([$formData['courseid']]);
-$stewardEmails = array_column($stewardStmt->fetchAll(), 'Email');
+$stewardEmails = array_column($stewardStmt->fetchAll(), 'email');
 $notificationRecipients = array_unique(array_merge($notificationRecipients, $stewardEmails));
 
 $assigneeRecipients = $assigneeEmail ? [$assigneeEmail] : [];
@@ -168,10 +168,10 @@ $allRecipients = array_keys($allRecipients);
 $recipientNames = [];
 if ($allRecipients) {
     $placeholders = implode(',', array_fill(0, count($allRecipients), '?'));
-    $nameStmt = $db->prepare("SELECT Email, Name, preferred_name, last_name FROM people WHERE Email IN ($placeholders)");
+    $nameStmt = $db->prepare("SELECT email, name, preferred_name, last_name FROM _people WHERE email IN ($placeholders)");
     $nameStmt->execute($allRecipients);
     foreach ($nameStmt->fetchAll() as $p) {
-        $recipientNames[$p['Email']] = displayName($p);
+        $recipientNames[$p['email']] = displayName($p);
     }
 }
 

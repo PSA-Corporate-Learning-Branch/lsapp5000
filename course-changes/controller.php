@@ -19,14 +19,14 @@ function getCourseStewardEmails(string $courseId): array
 {
     global $db;
     $stmt = $db->prepare("
-        SELECT p.Email FROM courses_people cp
-        JOIN people p ON p.id = cp.person_id
-        WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
+        SELECT p.email FROM courses_people cp
+        JOIN _people p ON p.id = cp.person_id
+        WHERE cp.CourseID = ? AND cp.role IN ('Course Steward', 'steward')
           AND cp.ended_at IS NULL
-          AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
+          AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
     ");
     $stmt->execute([$courseId]);
-    return array_column($stmt->fetchAll(), 'Email');
+    return array_column($stmt->fetchAll(), 'email');
 }
 
 /**
@@ -36,14 +36,14 @@ function getCourseTeamEmails(string $courseId): array
 {
     global $db;
     $stmt = $db->prepare("
-        SELECT DISTINCT p.Email FROM courses_people cp
-        JOIN people p ON p.id = cp.person_id
+        SELECT DISTINCT p.email FROM courses_people cp
+        JOIN _people p ON p.id = cp.person_id
         WHERE cp.CourseID = ?
           AND cp.ended_at IS NULL
-          AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
+          AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
     ");
     $stmt->execute([$courseId]);
-    return array_column($stmt->fetchAll(), 'Email');
+    return array_column($stmt->fetchAll(), 'email');
 }
 
 function splitNotificationRecipients(array $allRecipients, ?string $assigneeEmail = null): array
@@ -291,13 +291,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $courseNameStmt->execute([$courseid]);
                     $courseNameForEmail = $courseNameStmt->fetchColumn() ?: $courseid;
 
-                    $creatorEmail = $userData['Email'] ?? '';
+                    $creatorEmail = $userData['email'] ?? '';
                     $assigneeEmail = '';
                     if ($assignTo) {
-                        $assigneeStmt = $db->prepare("SELECT Email, Name FROM people WHERE IDIR = ?");
+                        $assigneeStmt = $db->prepare("SELECT email, name FROM _people WHERE idir = ??");
                         $assigneeStmt->execute([$assignTo]);
                         $assigneeData = $assigneeStmt->fetch();
-                        $assigneeEmail = $assigneeData['Email'] ?? '';
+                        $assigneeEmail = $assigneeData['email'] ?? '';
                     }
 
                     $emailContext = [
@@ -328,14 +328,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     // Urgent requests always notify directors of Employees and Leaders teams
                     if ($urgent) {
                         $dirStmt = $db->prepare("
-                            SELECT Email FROM people
-                            WHERE Role IN ('Employees', 'Leaders')
-                              AND Director = 'Director'
-                              AND Email IS NOT NULL AND Email <> ''
-                              AND Status = 'Active'
+                            SELECT email FROM _people
+                            WHERE role IN ('Employees', 'Leaders')
+                              AND director = 'Director'
+                              AND email IS NOT NULL AND email <> ''
+                              AND status = 'Active'
                         ");
                         $dirStmt->execute();
-                        $directorEmails = array_column($dirStmt->fetchAll(), 'Email');
+                        $directorEmails = array_column($dirStmt->fetchAll(), 'email');
                         $notificationRecipients = array_unique(array_merge($notificationRecipients, $directorEmails));
                     }
 
