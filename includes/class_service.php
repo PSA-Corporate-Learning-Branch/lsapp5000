@@ -24,7 +24,7 @@ function setClassFacilitators(PDO $db, string $classId, string $facilitatorsText
         preg_split('/[\s,]+/', trim($facilitatorsText)) ?: []
     ), fn($s) => $s !== ''));
 
-    $db->prepare("DELETE FROM classes_people WHERE ClassID = ? AND Role = 'Facilitator'")
+    $db->prepare("DELETE FROM classes_people WHERE class_id = ? AND role = 'Facilitator'")
        ->execute([$classId]);
 
     if (empty($idirs)) {
@@ -33,7 +33,7 @@ function setClassFacilitators(PDO $db, string $classId, string $facilitatorsText
 
     $lookup = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
     $insert = $db->prepare(
-        "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
+        "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
     );
     foreach ($idirs as $idir) {
         $lookup->execute([$idir]);
@@ -77,10 +77,12 @@ function createServiceRequest(
     $creqId = date('Ymd-His');
     $stmt = $db->prepare("
         INSERT INTO classes_changes
-            (creqID, ClassID, CourseName, StartDate, City, DateRequested,
-             RequestedBy, Status, CompletedBy, CompletedDate, Request,
-             RequestType, Response, Scheduled)
-        VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'), ?, 'Pending', '', '', ?, ?, '', ?)
+            (creqID, class_id, course_name, start_date, city, date_requested,
+             requested_by_person_id, status, completed_by_person_id, completed_date,
+             request, request_type, response, scheduled)
+        VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'),
+                (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), 'Pending', NULL, '',
+                ?, ?, '', ?)
     ");
     $stmt->execute([
         $creqId,
@@ -107,8 +109,9 @@ function createClassNote(PDO $db, string $classId, string $text, string $userId)
     }
     $noteId = $userId . '-' . date('Ymd-His');
     $stmt = $db->prepare("
-        INSERT INTO classes_notes (creqID, ClassID, Date, NotedBy, Note)
-        VALUES (?, ?, datetime('now', 'localtime'), ?, ?)
+        INSERT INTO classes_notes (creqID, class_id, date, noted_by_person_id, note)
+        VALUES (?, ?, datetime('now', 'localtime'),
+                (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), ?)
     ");
     $stmt->execute([$noteId, $classId, $userId, $text]);
     return ['message' => 'Note added.', 'type' => 'success'];
@@ -122,7 +125,7 @@ function deleteServiceRequest(PDO $db, string $classId, string $reqId): array
     if (!$reqId) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("DELETE FROM classes_changes WHERE creqID = ? AND ClassID = ?");
+    $stmt = $db->prepare("DELETE FROM classes_changes WHERE creqID = ? AND class_id = ?");
     $stmt->execute([$reqId, $classId]);
     return ['message' => 'Service request deleted.', 'type' => 'warning'];
 }
@@ -138,8 +141,11 @@ function completeServiceRequest(PDO $db, string $classId, string $reqId, string 
     $response = sanitizeText($response);
     $stmt = $db->prepare("
         UPDATE classes_changes
-        SET Status = 'Completed', CompletedBy = ?, CompletedDate = datetime('now', 'localtime'), Response = ?
-        WHERE creqID = ? AND ClassID = ?
+        SET status = 'Completed',
+            completed_by_person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE),
+            completed_date = datetime('now', 'localtime'),
+            response = ?
+        WHERE creqID = ? AND class_id = ?
     ");
     $stmt->execute([$userId, $response, $reqId, $classId]);
     return ['message' => 'Service request marked complete.', 'type' => 'success'];
@@ -153,7 +159,7 @@ function deleteClassNote(PDO $db, string $classId, string $noteId): array
     if (!$noteId) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("DELETE FROM classes_notes WHERE creqID = ? AND ClassID = ?");
+    $stmt = $db->prepare("DELETE FROM classes_notes WHERE creqID = ? AND class_id = ?");
     $stmt->execute([$noteId, $classId]);
     return ['message' => 'Note deleted.', 'type' => 'warning'];
 }
@@ -185,12 +191,12 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $id
     if ($field === 'Facilitating') {
         if ($mode === 'add') {
             $db->prepare(
-                "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
+                "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
             )->execute([$classId, $personId]);
             return ['message' => 'Facilitator added.', 'type' => 'success'];
         }
         $db->prepare(
-            "DELETE FROM classes_people WHERE ClassID = ? AND person_id = ? AND Role = 'Facilitator'"
+            "DELETE FROM classes_people WHERE class_id = ? AND person_id = ? AND role = 'Facilitator'"
         )->execute([$classId, $personId]);
         return ['message' => 'Facilitator removed.', 'type' => 'warning'];
     }

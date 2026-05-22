@@ -196,7 +196,7 @@ $classesStmt = $db->prepare("
     SELECT c.*,
            (SELECT GROUP_CONCAT(p.IDIR, ',')
               FROM classes_people cp JOIN people p ON p.id = cp.person_id
-              WHERE cp.ClassID = c.class_id AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
+              WHERE cp.class_id = c.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
     FROM classes c
     WHERE c.course_id = :courseId
     ORDER BY c.start_date DESC
@@ -279,9 +279,9 @@ $activityStmt = $db->prepare("
     WHERE cc.courseid = :cid1 AND ct.field = 'comment'
     UNION ALL
     SELECT 'class_note' AS type, cn.creqID AS timestamp, '' AS actor,
-           cn.Note AS detail, cn.ClassID AS ref_id, 'Class Note' AS ref_label
+           cn.note AS detail, cn.class_id AS ref_id, 'Class Note' AS ref_label
     FROM classes_notes cn
-    JOIN classes cl ON cn.ClassID = cl.class_id
+    JOIN classes cl ON cn.class_id = cl.class_id
     WHERE cl.course_id = :cid2
     UNION ALL
     SELECT 'audit' AS type, al.created_at AS timestamp, al.actor AS actor,

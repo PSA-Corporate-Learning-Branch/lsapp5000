@@ -108,7 +108,7 @@ $classStmt = $db->prepare("
         v.email AS venue_email_live,
         (SELECT GROUP_CONCAT(p.IDIR, ',')
            FROM classes_people cp JOIN people p ON p.id = cp.person_id
-           WHERE cp.ClassID = cl.class_id AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
+           WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
     FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
     LEFT JOIN venues v ON cl.venue_id = v.venue_id
@@ -172,28 +172,31 @@ if (!empty($class['item_code'])) {
     $otherSessions = $otherStmt->fetchAll();
 }
 
-// Get class changes/notes
+// Get class changes/notes (left-join people so requested_by/noted_by render as IDIR for back-compat)
 $changesStmt = $db->prepare("
-    SELECT *
-    FROM classes_changes
-    WHERE ClassID = :classId
-    ORDER BY DateRequested DESC
+    SELECT cc.*, rb.IDIR AS requested_by_idir, cb.IDIR AS completed_by_idir
+    FROM classes_changes cc
+    LEFT JOIN people rb ON rb.id = cc.requested_by_person_id
+    LEFT JOIN people cb ON cb.id = cc.completed_by_person_id
+    WHERE cc.class_id = :classId
+    ORDER BY cc.date_requested DESC
 ");
 $changesStmt->execute([':classId' => $classId]);
 $changes = $changesStmt->fetchAll();
 
 $notesStmt = $db->prepare("
-    SELECT *
-    FROM classes_notes
-    WHERE ClassID = :classId
-    ORDER BY Date DESC
+    SELECT cn.*, nb.IDIR AS noted_by_idir, nb.Name AS noted_by_name, nb.preferred_name AS noted_by_preferred_name, nb.last_name AS noted_by_last_name
+    FROM classes_notes cn
+    LEFT JOIN people nb ON nb.id = cn.noted_by_person_id
+    WHERE cn.class_id = :classId
+    ORDER BY cn.date DESC
 ");
 $notesStmt->execute([':classId' => $classId]);
 $notes = $notesStmt->fetchAll();
 
 // Separate pending and completed SRs
-$pendingChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') === 'Pending');
-$completedChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') !== 'Pending');
+$pendingChanges = array_filter($changes, fn($c) => ($c['status'] ?? '') === 'Pending');
+$completedChanges = array_filter($changes, fn($c) => ($c['status'] ?? '') !== 'Pending');
 
 // Is this class in the past?
 $isPast = !empty($class['end_date']) && strtotime($class['end_date']) < strtotime('today');
@@ -442,16 +445,16 @@ include 'includes/header.php';
                 <?php foreach ($pendingChanges as $change) : ?>
                 <div class="mb-2 p-2 bg-warning-subtle rounded small">
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                        <strong><?= htmlspecialchars($change['RequestType'] ?? 'Change') ?></strong>
+                        <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
                         <small class="text-body-secondary">
-                            <?= $change['DateRequested'] ? date('M j', strtotime($change['DateRequested'])) : '' ?>
+                            <?= $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '' ?>
                         </small>
                     </div>
-                    <?php if (!empty($change['Scheduled'])) : ?>
-                    <div class="mb-1"><small><strong>Action on:</strong> <?= htmlspecialchars($change['Scheduled']) ?></small></div>
+                    <?php if (!empty($change['scheduled'])) : ?>
+                    <div class="mb-1"><small><strong>Action on:</strong> <?= htmlspecialchars($change['scheduled']) ?></small></div>
                     <?php endif; ?>
-                    <div class="mb-1 text-body-secondary"><?= nl2br(htmlspecialchars($change['Request'] ?? '')) ?></div>
-                    <div class="text-body-tertiary mb-1" style="font-size: 0.75rem;"><?= htmlspecialchars($change['RequestedBy'] ?? '') ?></div>
+                    <div class="mb-1 text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
+                    <div class="text-body-tertiary mb-1" style="font-size: 0.75rem;"><?= htmlspecialchars($change['requested_by_idir'] ?? '') ?></div>
 
                     <?php if (isSuperUser()) : ?>
                     <div class="d-flex gap-1">
@@ -485,20 +488,20 @@ include 'includes/header.php';
                     <?php foreach ($completedChanges as $change) : ?>
                     <div class="mb-2 p-2 bg-body-secondary rounded small mt-2">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <strong><?= htmlspecialchars($change['RequestType'] ?? 'Change') ?></strong>
+                            <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
                             <small class="text-body-secondary">
-                                <?= $change['DateRequested'] ? date('M j', strtotime($change['DateRequested'])) : '' ?>
+                                <?= $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '' ?>
                             </small>
                         </div>
-                        <div class="text-body-secondary"><?= nl2br(htmlspecialchars($change['Request'] ?? '')) ?></div>
-                        <?php if ($change['Response']) : ?>
+                        <div class="text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
+                        <?php if ($change['response']) : ?>
                         <div class="mt-1 p-1 bg-info-subtle rounded">
-                            <small><strong>Response:</strong> <?= htmlspecialchars($change['Response']) ?></small>
+                            <small><strong>Response:</strong> <?= htmlspecialchars($change['response']) ?></small>
                         </div>
                         <?php endif; ?>
                         <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
-                            Completed <?= $change['CompletedDate'] ? date('M j, Y', strtotime($change['CompletedDate'])) : '' ?>
-                            <?= $change['CompletedBy'] ? 'by ' . htmlspecialchars($change['CompletedBy']) : '' ?>
+                            Completed <?= $change['completed_date'] ? date('M j, Y', strtotime($change['completed_date'])) : '' ?>
+                            <?= $change['completed_by_idir'] ? 'by ' . htmlspecialchars($change['completed_by_idir']) : '' ?>
                         </div>
                         <?php if (isSuperUser()) : ?>
                         <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
@@ -829,7 +832,7 @@ Edit Class
                         <?php foreach ($notes as $note) : ?>
                         <div class="mb-2 p-2 bg-body-secondary rounded small">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <strong><?= htmlspecialchars($note['NotedBy'] ?: 'Note') ?></strong>
+                                <strong><?= htmlspecialchars($note['noted_by_idir'] ?: 'Note') ?></strong>
                                 <?php if (isAdmin()) : ?>
                                 <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
@@ -841,9 +844,9 @@ Edit Class
                                 </form>
                                 <?php endif; ?>
                             </div>
-                            <div class="text-body-secondary"><?= $parsedown->text($note['Note'] ?? '') ?></div>
+                            <div class="text-body-secondary"><?= $parsedown->text($note['note'] ?? '') ?></div>
                             <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
-                                <?= $note['Date'] ? date('M j, Y g:ia', strtotime($note['Date'])) : '' ?>
+                                <?= $note['date'] ? date('M j, Y g:ia', strtotime($note['date'])) : '' ?>
                             </div>
                         </div>
                         <?php endforeach; ?>

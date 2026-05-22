@@ -23,10 +23,11 @@ class ClassServiceTest extends TestCase
         $this->assertSame('Service request submitted.', $result['message']);
         $this->assertSame('success', $result['type']);
 
-        $sr = $this->db->query("SELECT * FROM classes_changes WHERE ClassID = 'CLASS001'")->fetch();
-        $this->assertSame('Date', $sr['RequestType']);
-        $this->assertSame('Please reschedule', $sr['Request']);
-        $this->assertSame('Pending', $sr['Status']);
+        $sr = $this->db->query("SELECT * FROM classes_changes WHERE class_id = 'CLASS001'")->fetch();
+        $this->assertSame('Date', $sr['request_type']);
+        $this->assertSame('Please reschedule', $sr['request']);
+        $this->assertSame('Pending', $sr['status']);
+        $this->assertSame(1, (int)$sr['requested_by_person_id']);
     }
 
     public function testCreateServiceRequestInvalidType(): void
@@ -34,7 +35,7 @@ class ClassServiceTest extends TestCase
         $result = createServiceRequest($this->db, 'CLASS001', 'Invalid', 'Text', 'TEST001', '');
         $this->assertSame('', $result['message']);
         $this->assertSame('', $result['type']);
-        $count = (int)$this->db->query("SELECT COUNT(*) FROM classes_changes WHERE ClassID = 'CLASS001'")->fetchColumn();
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM classes_changes WHERE class_id = 'CLASS001'")->fetchColumn();
         $this->assertSame(0, $count);
     }
 
@@ -43,34 +44,34 @@ class ClassServiceTest extends TestCase
         $result = createServiceRequest($this->db, 'CLASS001', 'Cancel', '', 'TEST001', '');
         $this->assertSame('', $result['message']);
         $this->assertSame('', $result['type']);
-        $count = (int)$this->db->query("SELECT COUNT(*) FROM classes_changes WHERE ClassID = 'CLASS001'")->fetchColumn();
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM classes_changes WHERE class_id = 'CLASS001'")->fetchColumn();
         $this->assertSame(0, $count);
     }
 
     public function testCompleteServiceRequest(): void
     {
         createServiceRequest($this->db, 'CLASS001', 'Other', 'Help needed', 'TEST001', '');
-        $sr = $this->db->query("SELECT creqID FROM classes_changes WHERE ClassID = 'CLASS001'")->fetch();
+        $sr = $this->db->query("SELECT creqID FROM classes_changes WHERE class_id = 'CLASS001'")->fetch();
 
         $result = completeServiceRequest($this->db, 'CLASS001', $sr['creqID'], 'Done', 'TEST002');
         $this->assertSame('Service request marked complete.', $result['message']);
 
-        $updated = $this->db->prepare("SELECT Status, CompletedBy FROM classes_changes WHERE creqID = ?");
+        $updated = $this->db->prepare("SELECT status, completed_by_person_id FROM classes_changes WHERE creqID = ?");
         $updated->execute([$sr['creqID']]);
         $row = $updated->fetch();
-        $this->assertSame('Completed', $row['Status']);
-        $this->assertSame('TEST002', $row['CompletedBy']);
+        $this->assertSame('Completed', $row['status']);
+        $this->assertSame(2, (int)$row['completed_by_person_id']);
     }
 
     public function testDeleteServiceRequest(): void
     {
         createServiceRequest($this->db, 'CLASS001', 'Venue', 'Wrong room', 'TEST001', '');
-        $sr = $this->db->query("SELECT creqID FROM classes_changes WHERE ClassID = 'CLASS001'")->fetch();
+        $sr = $this->db->query("SELECT creqID FROM classes_changes WHERE class_id = 'CLASS001'")->fetch();
 
         $result = deleteServiceRequest($this->db, 'CLASS001', $sr['creqID']);
         $this->assertSame('Service request deleted.', $result['message']);
 
-        $count = $this->db->query("SELECT COUNT(*) FROM classes_changes WHERE ClassID = 'CLASS001'")->fetchColumn();
+        $count = $this->db->query("SELECT COUNT(*) FROM classes_changes WHERE class_id = 'CLASS001'")->fetchColumn();
         $this->assertSame(0, (int)$count);
     }
 
@@ -81,9 +82,9 @@ class ClassServiceTest extends TestCase
         $result = createClassNote($this->db, 'CLASS001', 'A class note', 'TEST001');
         $this->assertSame('Note added.', $result['message']);
 
-        $note = $this->db->query("SELECT Note, NotedBy FROM classes_notes WHERE ClassID = 'CLASS001'")->fetch();
-        $this->assertSame('A class note', $note['Note']);
-        $this->assertSame('TEST001', $note['NotedBy']);
+        $note = $this->db->query("SELECT note, noted_by_person_id FROM classes_notes WHERE class_id = 'CLASS001'")->fetch();
+        $this->assertSame('A class note', $note['note']);
+        $this->assertSame(1, (int)$note['noted_by_person_id']);
     }
 
     public function testCreateClassNoteEmptyReturnsEmpty(): void
@@ -95,7 +96,7 @@ class ClassServiceTest extends TestCase
     public function testDeleteClassNote(): void
     {
         createClassNote($this->db, 'CLASS001', 'To delete', 'TEST001');
-        $note = $this->db->query("SELECT creqID FROM classes_notes WHERE ClassID = 'CLASS001'")->fetch();
+        $note = $this->db->query("SELECT creqID FROM classes_notes WHERE class_id = 'CLASS001'")->fetch();
 
         $result = deleteClassNote($this->db, 'CLASS001', $note['creqID']);
         $this->assertSame('Note deleted.', $result['message']);
@@ -107,7 +108,7 @@ class ClassServiceTest extends TestCase
     {
         $stmt = $this->db->prepare(
             "SELECT p.IDIR FROM classes_people cp JOIN people p ON p.id = cp.person_id"
-            . " WHERE cp.ClassID = ? AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL"
+            . " WHERE cp.class_id = ? AND cp.role = 'Facilitator' AND cp.ended_at IS NULL"
         );
         $stmt->execute([$classId]);
         return $stmt->fetchAll(\PDO::FETCH_COLUMN);

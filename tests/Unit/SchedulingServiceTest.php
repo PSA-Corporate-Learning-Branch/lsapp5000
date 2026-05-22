@@ -148,10 +148,10 @@ class SchedulingServiceTest extends TestCase
         $this->assertSame('COURSE001', $cls['course_id']);
         $this->assertSame('2026-09-07', $cls['start_date']);
 
-        // Facilitator should be linked via classes_people junction (Role=Facilitator)
+        // Facilitator should be linked via classes_people junction (role=Facilitator)
         $facilStmt = $this->db->prepare(
             "SELECT p.IDIR FROM classes_people cp JOIN people p ON p.id = cp.person_id"
-            . " WHERE cp.ClassID = ? AND cp.Role = 'Facilitator'"
+            . " WHERE cp.class_id = ? AND cp.role = 'Facilitator'"
         );
         $facilStmt->execute([$cls['class_id']]);
         $this->assertContains('TEST001', $facilStmt->fetchAll(\PDO::FETCH_COLUMN));

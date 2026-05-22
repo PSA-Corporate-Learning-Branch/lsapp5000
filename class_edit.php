@@ -126,7 +126,7 @@ $classStmt = $db->prepare("
     SELECT cl.*, c.course_name, c.course_short,
            (SELECT GROUP_CONCAT(p.IDIR, ',')
               FROM classes_people cp JOIN people p ON p.id = cp.person_id
-              WHERE cp.ClassID = cl.class_id AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
+              WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
            assigned_p.IDIR AS assigned_idir,
            rb_p.IDIR AS requested_by_idir,
            rb_p.Name AS requested_by_name

@@ -116,7 +116,7 @@ $rows = $db->query(
 $classExists = $db->prepare("SELECT 1 FROM classes WHERE class_id = ?");
 $lookup = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
 $insert = $db->prepare(
-    "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
+    "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
 );
 
 $classesSeen = 0;
