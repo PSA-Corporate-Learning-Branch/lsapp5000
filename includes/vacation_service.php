@@ -776,7 +776,10 @@ function updateFlexSchedule(PDO $db, string $idir, ?string $flexSchedule): array
     }
 
     $flexSchedule = $flexSchedule ?: null;
-    $stmt = $db->prepare("UPDATE people SET flex_schedule = ? WHERE IDIR = ?");
+    // Target `_people` directly: PDO::rowCount() returns 0 for UPDATEs routed
+    // through the `people` compatibility view's INSTEAD OF trigger, which
+    // would mis-report "Person not found." (Phase E #83).
+    $stmt = $db->prepare("UPDATE _people SET flex_schedule = ? WHERE idir = ?");
     $stmt->execute([$flexSchedule, $idir]);
 
     if ($stmt->rowCount() === 0) {

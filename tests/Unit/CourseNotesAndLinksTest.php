@@ -239,7 +239,9 @@ class CourseNotesAndLinksTest extends TestCase
      */
     private function insertCoursePerson(string $courseId, string $idir, string $role, string $date): void
     {
-        $this->db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
+        // Phase E (people): backfill ids against the snake_case storage table
+        // `_people` — views don't expose rowid.
+        $this->db->exec("UPDATE _people SET id = rowid WHERE id IS NULL");
         $stmt = $this->db->prepare(
             "INSERT INTO courses_people (CourseID, person_id, Role, Date)
              SELECT ?, id, ?, ? FROM people WHERE IDIR = ? COLLATE NOCASE"
