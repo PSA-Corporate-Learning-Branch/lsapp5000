@@ -37,7 +37,7 @@ class PersonServiceTest extends TestCase
     public function testRenameDoesNotTouchPersonFks(): void
     {
         $this->db->exec("UPDATE courses SET requested_by_person_id = 1, modified_by_person_id = 1 WHERE course_id = 'COURSE001'");
-        $this->db->exec("UPDATE classes SET requested_by_person_id = 1, modified_by_person_id = 1, assigned_person_id = 1 WHERE ClassID = 'CLASS001'");
+        $this->db->exec("UPDATE _classes SET requested_by_person_id = 1, modified_by_person_id = 1, assigned_person_id = 1 WHERE class_id = 'CLASS001'");
 
         $result = renamePersonIdir($this->db, 1, 'TEST001A', 'TEST002');
         $this->assertSame('success', $result['type']);
@@ -46,7 +46,7 @@ class PersonServiceTest extends TestCase
         $this->assertSame(1, (int)$course['requested_by_person_id'], 'FK by people.id is rename-immune by design');
         $this->assertSame(1, (int)$course['modified_by_person_id'], 'FK by people.id is rename-immune by design');
 
-        $class = $this->db->query("SELECT requested_by_person_id, modified_by_person_id, assigned_person_id FROM classes WHERE ClassID = 'CLASS001'")->fetch();
+        $class = $this->db->query("SELECT requested_by_person_id, modified_by_person_id, assigned_person_id FROM _classes WHERE class_id = 'CLASS001'")->fetch();
         $this->assertSame(1, (int)$class['requested_by_person_id']);
         $this->assertSame(1, (int)$class['modified_by_person_id']);
         $this->assertSame(1, (int)$class['assigned_person_id']);

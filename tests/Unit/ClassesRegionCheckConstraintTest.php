@@ -26,13 +26,13 @@ class ClassesRegionCheckConstraintTest extends TestCase
     public function testValidRegionValuesAreAccepted(?string $region): void
     {
         $classId = 'TEST-REGION-' . bin2hex(random_bytes(4));
-        $stmt = $this->db->prepare("INSERT INTO classes (ClassID, Region) VALUES (?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO _classes (class_id, region) VALUES (?, ?)");
         $stmt->execute([$classId, $region]);
 
-        $stored = $this->db->query("SELECT Region FROM classes WHERE ClassID = " . $this->db->quote($classId))->fetchColumn();
+        $stored = $this->db->query("SELECT region FROM _classes WHERE class_id = " . $this->db->quote($classId))->fetchColumn();
         $this->assertSame($region, $stored);
 
-        $this->db->exec("DELETE FROM classes WHERE ClassID = " . $this->db->quote($classId));
+        $this->db->exec("DELETE FROM _classes WHERE class_id = " . $this->db->quote($classId));
     }
 
     public static function validRegionProvider(): array
@@ -48,7 +48,7 @@ class ClassesRegionCheckConstraintTest extends TestCase
 
     public function testInvalidRegionIsRejected(): void
     {
-        $stmt = $this->db->prepare("INSERT INTO classes (ClassID, Region) VALUES (?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO _classes (class_id, region) VALUES (?, ?)");
 
         $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/CHECK constraint failed/i');

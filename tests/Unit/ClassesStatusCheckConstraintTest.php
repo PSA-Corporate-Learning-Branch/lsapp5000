@@ -26,13 +26,13 @@ class ClassesStatusCheckConstraintTest extends TestCase
     public function testValidStatusValuesAreAccepted(?string $status): void
     {
         $classId = 'TEST-STATUS-' . bin2hex(random_bytes(4));
-        $stmt = $this->db->prepare("INSERT INTO classes (ClassID, Status) VALUES (?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO _classes (class_id, status) VALUES (?, ?)");
         $stmt->execute([$classId, $status]);
 
-        $stored = $this->db->query("SELECT Status FROM classes WHERE ClassID = " . $this->db->quote($classId))->fetchColumn();
+        $stored = $this->db->query("SELECT status FROM _classes WHERE class_id = " . $this->db->quote($classId))->fetchColumn();
         $this->assertSame($status, $stored);
 
-        $this->db->exec("DELETE FROM classes WHERE ClassID = " . $this->db->quote($classId));
+        $this->db->exec("DELETE FROM _classes WHERE class_id = " . $this->db->quote($classId));
     }
 
     public static function validStatusProvider(): array
@@ -52,7 +52,7 @@ class ClassesStatusCheckConstraintTest extends TestCase
 
     public function testInvalidStatusIsRejected(): void
     {
-        $stmt = $this->db->prepare("INSERT INTO classes (ClassID, Status) VALUES (?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO _classes (class_id, status) VALUES (?, ?)");
 
         $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/CHECK constraint failed/i');

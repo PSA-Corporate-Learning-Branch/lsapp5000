@@ -270,14 +270,14 @@ function submitTerm(PDO $db, int $termId, string $userId): array
 
     $now = date('YmdHis');
     $insertStmt = $db->prepare(
-        "INSERT INTO classes"
-        . " (ClassID, Status, Requested, requested_by_person_id, Dedicated, CourseID, CourseName,"
-        . "  ItemCode, StartDate, EndDate, Times, MinEnroll, MaxEnroll, ShipDate,"
-        . "  WebinarLink, WebinarDate, CourseDays, Enrolled, ReservedSeats,"
-        . "  PendingApproval, Waitlisted, Dropped, VenueID, VenueName, VenueCity,"
-        . "  VenueAddress, VenuePostalCode, VenueContactName, VenuePhone, VenueEmail,"
-        . "  VenueAttention, RequestNotes, Modified, modified_by_person_id, DeliveryMethod,"
-        . "  CourseCategory, ShippingStatus, StartTime, EndTime)"
+        "INSERT INTO _classes"
+        . " (class_id, status, requested, requested_by_person_id, dedicated, course_id, course_name,"
+        . "  item_code, start_date, end_date, times, min_enroll, max_enroll, ship_date,"
+        . "  webinar_link, webinar_date, course_days, enrolled, reserved_seats,"
+        . "  pending_approval, waitlisted, dropped, venue_id, venue_name, venue_city,"
+        . "  venue_address, venue_postal_code, venue_contact_name, venue_phone, venue_email,"
+        . "  venue_attention, request_notes, modified, modified_by_person_id, delivery_method,"
+        . "  course_category, shipping_status, start_time, end_time)"
         . " VALUES (?, 'Requested', ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE),"
         . "         ?, ?, ?,"
         . "         '', ?, ?, ?, ?, ?, ?,"

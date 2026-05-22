@@ -14,7 +14,7 @@ INSERT INTO courses (course_id, course_name, status, course_description, keyword
 ('COURSE002', 'Test Course 2', 'Active', 'Test course 2 description about safety', 'safety,wellbeing', 6, 4),
 ('COURSE003', 'Test Course 3', 'Draft', 'Draft course for testing filters', 'draft,testing', NULL, NULL);
 
-INSERT INTO classes (ClassID, CourseID, StartDate, EndDate, VenueID, Status, Enrolled, MaxEnroll) VALUES
+INSERT INTO _classes (class_id, course_id, start_date, end_date, venue_id, status, enrolled, max_enroll) VALUES
 ('CLASS001', 'COURSE001', '2025-10-01', '2025-10-02', 1, 'Active', 15, 30),
 ('CLASS002', 'COURSE002', '2025-11-15', '2025-11-15', 2, 'Active', 20, 25),
 ('CLASS003', 'COURSE001', '2025-10-01', '2025-10-03', 1, 'Active', 10, 20);
