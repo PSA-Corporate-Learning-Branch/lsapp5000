@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'claim
     require_once __DIR__ . '/includes/class_service.php';
     $claimClassId = $_POST['class_id'] ?? '';
     if ($claimClassId) {
-        $existing = $db->prepare("SELECT 1 FROM classes_people WHERE ClassID = ? AND Role = 'Facilitator' AND ended_at IS NULL LIMIT 1");
+        $existing = $db->prepare("SELECT 1 FROM classes_people WHERE class_id = ? AND role = 'Facilitator' AND ended_at IS NULL LIMIT 1");
         $existing->execute([$claimClassId]);
         if (!$existing->fetchColumn()) {
             setClassFacilitators($db, $claimClassId, getAuthenticatedUser());
@@ -171,7 +171,7 @@ $query = "
         cl.delivery_method,
         (SELECT GROUP_CONCAT(p.IDIR, ',')
            FROM classes_people cp JOIN people p ON p.id = cp.person_id
-           WHERE cp.ClassID = cl.class_id AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
+           WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
         cl.webinar_link,
         cl.attendance_returned,
         cl.evaluations_returned

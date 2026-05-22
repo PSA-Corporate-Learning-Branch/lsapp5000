@@ -13,10 +13,10 @@ enforceCliOnly();
  * in course_management.db plus 2 dangling FK refs in newsletters.db.
  *
  * course_management.db orphans (all ON DELETE NO ACTION constraints):
- *   - classes_changes.ClassID -> classes (~2,305 rows; parent class deleted)
- *   - classes_notes.ClassID   -> classes (~1,153 rows; parent class deleted)
- *   - courses_people.CourseID -> courses (~84 rows; parent course deleted)
- *   - classes.CourseID        -> courses (~25 rows; parent course deleted)
+ *   - classes_changes.class_id -> classes (~2,305 rows; parent class deleted)
+ *   - classes_notes.class_id   -> classes (~1,153 rows; parent class deleted)
+ *   - courses_people.CourseID  -> courses (~84 rows; parent course deleted)
+ *   - classes.CourseID         -> courses (~25 rows; parent course deleted)
  *
  * The 25 orphan classes have their own child rows (22 classes_changes,
  * 2 classes_notes, 18 classes_people). We delete those first so the class
@@ -49,20 +49,20 @@ if ($before === 0) {
     $db->beginTransaction();
     try {
         // 1. Delete children whose parent class is already gone.
-        // Phase E.2 — read/write classes directly (snake_case class_id).
-        $n = $db->exec("DELETE FROM classes_changes WHERE ClassID NOT IN (SELECT class_id FROM classes)");
+        // Phase E.2/E.3 — classes table + junction tables all snake_case.
+        $n = $db->exec("DELETE FROM classes_changes WHERE class_id NOT IN (SELECT class_id FROM classes)");
         echo "  classes_changes orphans deleted: $n\n";
-        $n = $db->exec("DELETE FROM classes_notes WHERE ClassID NOT IN (SELECT class_id FROM classes)");
+        $n = $db->exec("DELETE FROM classes_notes WHERE class_id NOT IN (SELECT class_id FROM classes)");
         echo "  classes_notes orphans deleted: $n\n";
 
         // 2. Delete children that are about to be orphaned by the class delete below.
         $orphanClassSubquery = "SELECT cl.class_id FROM classes cl "
             . "LEFT JOIN courses c ON c.course_id = cl.course_id WHERE c.course_id IS NULL";
-        $n = $db->exec("DELETE FROM classes_changes WHERE ClassID IN ($orphanClassSubquery)");
+        $n = $db->exec("DELETE FROM classes_changes WHERE class_id IN ($orphanClassSubquery)");
         echo "  classes_changes (children of doomed classes): $n\n";
-        $n = $db->exec("DELETE FROM classes_notes WHERE ClassID IN ($orphanClassSubquery)");
+        $n = $db->exec("DELETE FROM classes_notes WHERE class_id IN ($orphanClassSubquery)");
         echo "  classes_notes (children of doomed classes): $n\n";
-        $n = $db->exec("DELETE FROM classes_people WHERE ClassID IN ($orphanClassSubquery)");
+        $n = $db->exec("DELETE FROM classes_people WHERE class_id IN ($orphanClassSubquery)");
         echo "  classes_people (children of doomed classes): $n\n";
 
         // 3. Delete the 25 orphan classes themselves (now via classes storage —

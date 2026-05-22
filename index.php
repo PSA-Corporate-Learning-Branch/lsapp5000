@@ -206,8 +206,8 @@ if ($calShowTimeOff) {
 $fcRaw = $db->query("
     SELECT strftime('%Y-%m', c.start_date) as month, COUNT(DISTINCT c.class_id) as class_count
     FROM classes c
-    JOIN classes_people cp ON cp.ClassID = c.class_id
-    WHERE cp.Role = 'Facilitator' AND cp.ended_at IS NULL
+    JOIN classes_people cp ON cp.class_id = c.class_id
+    WHERE cp.role = 'Facilitator' AND cp.ended_at IS NULL
       AND c.status IN ('Active', 'Closed')
       AND c.start_date >= date('now', '-11 months', 'start of month')
       AND c.start_date < date('now', '+1 month', 'start of month')
@@ -233,12 +233,12 @@ $fcTotal = array_sum($fcValues);
 
 // Service request volume — last 12 months
 $srRaw = $db->query("
-    SELECT substr(DateRequested, 1, 7) as month, COUNT(*) as request_count
+    SELECT substr(date_requested, 1, 7) as month, COUNT(*) as request_count
     FROM classes_changes
-    WHERE DateRequested IS NOT NULL AND DateRequested != ''
-    AND DateRequested >= date('now', '-11 months', 'start of month')
-    AND DateRequested < date('now', '+1 month', 'start of month')
-    GROUP BY substr(DateRequested, 1, 7)
+    WHERE date_requested IS NOT NULL AND date_requested != ''
+    AND date_requested >= date('now', '-11 months', 'start of month')
+    AND date_requested < date('now', '+1 month', 'start of month')
+    GROUP BY substr(date_requested, 1, 7)
     ORDER BY month
 ")->fetchAll();
 
@@ -884,11 +884,11 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <!-- Top Facilitators -->
     <?php
     $topFacilitators = $db->query("
-        SELECT p.IDIR, COUNT(DISTINCT cp.ClassID) AS class_count
+        SELECT p.IDIR, COUNT(DISTINCT cp.class_id) AS class_count
         FROM classes_people cp
         JOIN people p ON p.id = cp.person_id
-        JOIN classes c ON c.class_id = cp.ClassID
-        WHERE cp.Role = 'Facilitator'
+        JOIN classes c ON c.class_id = cp.class_id
+        WHERE cp.role = 'Facilitator'
           AND cp.ended_at IS NULL
           AND c.status IN ('Active', 'Closed')
           AND c.start_date >= date('now', '-12 months')
@@ -915,18 +915,19 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     ?>
     <?php
     $topAdmins = $db->query("
-        SELECT CompletedBy, COUNT(*) as request_count
-        FROM classes_changes
-        WHERE CompletedBy IS NOT NULL AND CompletedBy != ''
-        AND DateRequested >= date('now', '-12 months')
-        GROUP BY CompletedBy
+        SELECT p.IDIR AS completed_by_idir, COUNT(*) as request_count
+        FROM classes_changes cc
+        JOIN people p ON p.id = cc.completed_by_person_id
+        WHERE cc.completed_by_person_id IS NOT NULL
+        AND cc.date_requested >= date('now', '-12 months')
+        GROUP BY p.IDIR
         ORDER BY request_count DESC
         LIMIT 3
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     $topAdminPeople = [];
     if (!empty($topAdmins)) {
-        $adminIdirs = array_column($topAdmins, 'CompletedBy');
+        $adminIdirs = array_column($topAdmins, 'completed_by_idir');
         $ph = implode(',', array_fill(0, count($adminIdirs), '?'));
         $paStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR IN ($ph)");
         $paStmt->execute($adminIdirs);
@@ -1077,7 +1078,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                     <div class="row g-3">
                     <?php $rank = 0; foreach ($topAdmins as $admin) :
                         $rank++;
-                        $aIdir = $admin['CompletedBy'];
+                        $aIdir = $admin['completed_by_idir'];
                         $aCount = (int)$admin['request_count'];
                         $ap = $topAdminPeople[$aIdir] ?? null;
                         if (!$ap) {

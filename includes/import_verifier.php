@@ -66,7 +66,16 @@ function getImportMappings(): array
             'type'         => 'csv',
             'table'        => 'classes_changes',
             'pk'           => ['creqID'],
-            'aliases'      => [],
+            'aliases'      => [
+                'ClassID' => 'class_id',
+                'CourseName' => 'course_name',
+                'StartDate' => 'start_date',
+                'DateRequested' => 'date_requested',
+                'CompletedDate' => 'completed_date',
+                'RequestType' => 'request_type',
+                'RequestedBy' => 'requested_by_person_id',
+                'CompletedBy' => 'completed_by_person_id',
+            ],
             'numericCols'  => [],
         ],
         [
@@ -74,7 +83,10 @@ function getImportMappings(): array
             'type'         => 'csv',
             'table'        => 'classes_notes',
             'pk'           => ['creqID'],
-            'aliases'      => [],
+            'aliases'      => [
+                'ClassID' => 'class_id',
+                'NotedBy' => 'noted_by_person_id',
+            ],
             'numericCols'  => [],
         ],
         [
@@ -132,11 +144,11 @@ function getImportMappings(): array
 function getEmptyToNullColumns(): array
 {
     return [
-        'CourseID', 'ClassID', 'VenueID',
-        'MinEnroll', 'MaxEnroll', 'Enrolled',
-        'ReservedSeats', 'PendingApproval', 'Waitlisted',
-        'Dropped', 'Boxes', 'Weight', 'Votes',
-        'LearningHubPartner',
+        'course_id', 'class_id', 'venue_id',
+        'min_enroll', 'max_enroll', 'enrolled',
+        'reserved_seats', 'pending_approval', 'waitlisted',
+        'dropped', 'boxes', 'weight', 'Votes',
+        'learninghub_partner_id',
     ];
 }
 
@@ -991,19 +1003,21 @@ function runForeignKeyChecks(PDO $db, string $table): array
     $issues = [];
 
     // refColumn names must match the current canonical schema. courses
-    // was renamed to snake_case in Phase E.1 (CourseID -> course_id) and
-    // venues in Phase E.2 (VenueID -> venue_id). When other tables get
-    // renamed in later phases, update the refColumn entries here too.
+    // was renamed in Phase E.1 (CourseID -> course_id), venues in Phase E.2
+    // (VenueID -> venue_id), and the classes table itself + its
+    // junction/audit tables (classes_changes/_notes/_people) in Phase E.3
+    // (ClassID -> class_id). When other tables get renamed in later
+    // phases, update the refColumn entries here too.
     $checks = [
         'classes' => [
-            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'course_id'],
-            ['column' => 'VenueID',  'refTable' => 'venues',  'refColumn' => 'venue_id'],
+            ['column' => 'course_id', 'refTable' => 'courses', 'refColumn' => 'course_id'],
+            ['column' => 'venue_id',  'refTable' => 'venues',  'refColumn' => 'venue_id'],
         ],
         'classes_changes' => [
-            ['column' => 'ClassID', 'refTable' => 'classes', 'refColumn' => 'ClassID'],
+            ['column' => 'class_id', 'refTable' => 'classes', 'refColumn' => 'class_id'],
         ],
         'classes_notes' => [
-            ['column' => 'ClassID', 'refTable' => 'classes', 'refColumn' => 'ClassID'],
+            ['column' => 'class_id', 'refTable' => 'classes', 'refColumn' => 'class_id'],
         ],
         'courses_people' => [
             ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'course_id'],

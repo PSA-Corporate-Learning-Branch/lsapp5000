@@ -89,6 +89,21 @@ $csvAliases = [
         'CancellationPolicy' => 'cancellation_policy',
         'Union' => 'union_status',
     ],
+    'classes_changes' => [
+        'ClassID' => 'class_id',
+        'CourseName' => 'course_name',
+        'StartDate' => 'start_date',
+        'DateRequested' => 'date_requested',
+        'CompletedDate' => 'completed_date',
+        'RequestType' => 'request_type',
+        // RequestedBy / CompletedBy intentionally omitted — resolved to
+        // requested_by_person_id / completed_by_person_id via IDIR lookup
+        // in the classes_changes block below (mirrors the classes pattern).
+    ],
+    'classes_notes' => [
+        'ClassID' => 'class_id',
+        // NotedBy intentionally omitted — resolved to noted_by_person_id below.
+    ],
     'courses' => [
         'CourseID' => 'course_id',
         'CourseName' => 'course_name',
@@ -730,6 +745,37 @@ try {
             unset($row);
         }
 
+        // classes_changes / classes_notes: CSV ships RequestedBy / CompletedBy /
+        // NotedBy as IDIR text; the columns are now *_person_id FKs after
+        // Phase E.3. Resolve and overwrite per row, mirroring the classes block.
+        if (in_array($tableName, ['classes_changes', 'classes_notes'], true)) {
+            $idirLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+            $resolveIdir = function ($idir) use ($idirLookup) {
+                $idir = trim((string)$idir);
+                if ($idir === '') {
+                    return null;
+                }
+                $idirLookup->execute([':idir' => $idir]);
+                $id = $idirLookup->fetchColumn();
+                return $id === false ? null : (int)$id;
+            };
+            foreach ($csvData as &$row) {
+                if ($tableName === 'classes_changes') {
+                    if (!empty($row['RequestedBy'])) {
+                        $row['requested_by_person_id'] = $resolveIdir($row['RequestedBy']);
+                    }
+                    if (!empty($row['CompletedBy'])) {
+                        $row['completed_by_person_id'] = $resolveIdir($row['CompletedBy']);
+                    }
+                } else { // classes_notes
+                    if (!empty($row['NotedBy'])) {
+                        $row['noted_by_person_id'] = $resolveIdir($row['NotedBy']);
+                    }
+                }
+            }
+            unset($row);
+        }
+
         // Get table columns from database (type + NOT NULL + has-DEFAULT).
         // We need notnull/dflt_value because legacy CSVs ship empty strings
         // for boolean-ish columns (Featured, isMoodle, Active, …) declared
@@ -796,8 +842,8 @@ try {
                         } elseif (stripos($dbType, 'INTEGER') !== false) {
                             if ($dbColumn === 'learninghub_partner_id') {
                                 $paramValue = is_numeric($value) ? intval($value) : null;
-                            } elseif (in_array($dbColumn, ['course_id', 'ClassID'])) {
-                                // course_id (courses) and ClassID (classes) can contain non-numeric
+                            } elseif (in_array($dbColumn, ['course_id', 'class_id'])) {
+                                // course_id (courses) and class_id (classes) can contain non-numeric
                                 // characters (timestamps with hyphens), so keep as TEXT.
                                 $paramValue = $value;
                             } elseif (is_numeric($value)) {
@@ -827,9 +873,9 @@ try {
                             // columns that weren't renamed.
                             if (in_array($dbColumn, [
                                 'requested', 'modified_at', 'effective_date', 'hub_expires_at',
-                                'DateRequested', 'CompletedDate', 'Date',
-                                'StartDate', 'EndDate', 'ShipDate', 'WebinarDate',
-                                'VenueNotified', 'AttendanceReturned', 'EvaluationsReturned',
+                                'date_requested', 'completed_date', 'date',
+                                'start_date', 'end_date', 'ship_date', 'webinar_date',
+                                'venue_notified', 'attendance_returned', 'evaluations_returned',
                             ])) {
                                 $paramValue = normalizeDatetime($value);
                             } else {
@@ -885,7 +931,7 @@ try {
         // CSV → junction translation path now.
         if ($tableName === 'classes' && !empty($facilitatorMap) && $classesIdirResolver !== null) {
             $facInsert = $db->prepare(
-                "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
+                "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
             );
             $facInserted = 0;
             $facUnresolved = 0;

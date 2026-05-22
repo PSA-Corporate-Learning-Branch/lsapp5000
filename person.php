@@ -160,11 +160,11 @@ $currentRoles = $currentRolesStmt->fetchAll();
 $classesStmt = $db->prepare("
     SELECT cl.*, c.course_name
     FROM classes cl
-    JOIN classes_people cp ON cp.ClassID = cl.class_id
+    JOIN classes_people cp ON cp.class_id = cl.class_id
     JOIN people p ON p.id = cp.person_id
     LEFT JOIN courses c ON cl.course_id = c.course_id
     WHERE p.IDIR = ? COLLATE NOCASE
-      AND cp.Role = 'Facilitator'
+      AND cp.role = 'Facilitator'
       AND cp.ended_at IS NULL
     ORDER BY cl.start_date DESC
 ");
