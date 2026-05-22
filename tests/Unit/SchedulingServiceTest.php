@@ -142,7 +142,7 @@ class SchedulingServiceTest extends TestCase
 
         // Verify a real class was created
         $cls = $this->db->query(
-            "SELECT * FROM _classes WHERE status = 'Requested' ORDER BY class_id DESC LIMIT 1"
+            "SELECT * FROM classes WHERE status = 'Requested' ORDER BY class_id DESC LIMIT 1"
         )->fetch();
         $this->assertNotNull($cls);
         $this->assertSame('COURSE001', $cls['course_id']);
@@ -171,7 +171,7 @@ class SchedulingServiceTest extends TestCase
         $this->assertSame('success', $result['type']);
 
         $cls = $this->db->query(
-            "SELECT start_date, end_date, course_days FROM _classes WHERE status = 'Requested' ORDER BY class_id DESC LIMIT 1"
+            "SELECT start_date, end_date, course_days FROM classes WHERE status = 'Requested' ORDER BY class_id DESC LIMIT 1"
         )->fetch();
         $this->assertSame('2026-09-07', $cls['start_date']);
         $this->assertSame('2026-09-08', $cls['end_date']);

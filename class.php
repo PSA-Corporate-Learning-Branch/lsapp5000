@@ -109,7 +109,7 @@ $classStmt = $db->prepare("
         (SELECT GROUP_CONCAT(p.IDIR, ',')
            FROM classes_people cp JOIN people p ON p.id = cp.person_id
            WHERE cp.ClassID = cl.class_id AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
-    FROM _classes cl
+    FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
     LEFT JOIN venues v ON cl.venue_id = v.venue_id
     WHERE cl.class_id = :id
@@ -163,7 +163,7 @@ $otherSessions = [];
 if (!empty($class['item_code'])) {
     $otherStmt = $db->prepare("
         SELECT cl.class_id, cl.start_date, cl.end_date, cl.status, v.venue_name, v.city
-        FROM _classes cl
+        FROM classes cl
         LEFT JOIN venues v ON cl.venue_id = v.venue_id
         WHERE cl.item_code = :itemCode AND cl.class_id != :classId
         ORDER BY cl.start_date DESC

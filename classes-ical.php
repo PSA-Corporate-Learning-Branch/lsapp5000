@@ -58,7 +58,7 @@ $stmt = $db->prepare("
            cl.delivery_method, cl.enrolled, cl.max_enroll,
            c.course_id, c.course_name, c.course_description,
            v.venue_name, v.address, v.city, v.state_province
-    FROM _classes cl
+    FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
     LEFT JOIN venues v ON cl.venue_id = v.venue_id
     $whereClause

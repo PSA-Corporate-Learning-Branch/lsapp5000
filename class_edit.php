@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $currentUser = getAuthenticatedUser();
 
     $stmt = $db->prepare("
-        UPDATE _classes SET
+        UPDATE classes SET
             status = :status,
             dedicated = :dedicated,
             item_code = :item_code,
@@ -130,7 +130,7 @@ $classStmt = $db->prepare("
            assigned_p.IDIR AS assigned_idir,
            rb_p.IDIR AS requested_by_idir,
            rb_p.Name AS requested_by_name
-    FROM _classes cl
+    FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
     LEFT JOIN people assigned_p ON assigned_p.id = cl.assigned_person_id
     LEFT JOIN people rb_p ON rb_p.id = cl.requested_by_person_id

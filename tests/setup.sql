@@ -199,7 +199,7 @@ CREATE TABLE courses (
 
 -- Classes storage table (mirrors schema.sql Phase E.2 shape — see that
 -- file for the rationale comment).
-CREATE TABLE _classes (
+CREATE TABLE classes (
     class_id TEXT PRIMARY KEY,
     status TEXT CHECK(status IN ('Active', 'Inactive', 'Closed', 'Cancelled', 'Deleted', 'Pending', 'Requested', 'Concluded')),
     requested TEXT,
@@ -275,7 +275,7 @@ CREATE TABLE classes_changes (
     RequestType TEXT,
     Response TEXT,
     Scheduled TEXT,
-    FOREIGN KEY (ClassID) REFERENCES _classes(class_id)
+    FOREIGN KEY (ClassID) REFERENCES classes(class_id)
 );
 
 -- Classes Notes table
@@ -285,7 +285,7 @@ CREATE TABLE classes_notes (
     Date TEXT,
     NotedBy TEXT,
     Note TEXT,
-    FOREIGN KEY (ClassID) REFERENCES _classes(class_id)
+    FOREIGN KEY (ClassID) REFERENCES classes(class_id)
 );
 
 -- Course links
@@ -337,7 +337,7 @@ CREATE TABLE classes_people (
     Date TEXT,
     ended_at TEXT,
     PRIMARY KEY (ClassID, person_id, Role, Date),
-    FOREIGN KEY (ClassID) REFERENCES _classes(class_id)
+    FOREIGN KEY (ClassID) REFERENCES classes(class_id)
 );
 CREATE INDEX idx_classes_people_active ON classes_people(ClassID, Role) WHERE ended_at IS NULL;
 CREATE INDEX idx_classes_people_person_id ON classes_people(person_id);
@@ -497,8 +497,8 @@ CREATE TABLE IF NOT EXISTS course_changes (
 );
 
 -- Create indexes for better performance
-CREATE INDEX idx_classes_courseid ON _classes(course_id);
-CREATE INDEX idx_classes_venueid ON _classes(venue_id);
+CREATE INDEX idx_classes_courseid ON classes(course_id);
+CREATE INDEX idx_classes_venueid ON classes(venue_id);
 CREATE INDEX idx_classes_changes_classid ON classes_changes(ClassID);
 CREATE INDEX idx_classes_notes_classid ON classes_notes(ClassID);
 CREATE INDEX idx_courses_people_courseid ON courses_people(CourseID);
@@ -1381,7 +1381,7 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
 END;
 
 -- classes (see schema.sql for the Phase E.2 rationale comment)
-CREATE TRIGGER audit_classes_ins AFTER INSERT ON _classes BEGIN
+CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('classes.inserted', 'classes', NEW.class_id, 'insert', audit_actor(), audit_ip(),
         json_patch(json_patch(
@@ -1410,7 +1410,7 @@ CREATE TRIGGER audit_classes_ins AFTER INSERT ON _classes BEGIN
                 'start_time', NEW.start_time, 'end_time', NEW.end_time, 'course_color', NEW.course_color,
                 'evaluations_sent', NEW.evaluations_sent, 'evaluations_link', NEW.evaluations_link)));
 END;
-CREATE TRIGGER audit_classes_upd AFTER UPDATE ON _classes BEGIN
+CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('classes.updated', 'classes', NEW.class_id, 'update', audit_actor(), audit_ip(),
         audit_diff(
@@ -1465,7 +1465,7 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON _classes BEGIN
                     'start_time', NEW.start_time, 'end_time', NEW.end_time, 'course_color', NEW.course_color,
                     'evaluations_sent', NEW.evaluations_sent, 'evaluations_link', NEW.evaluations_link))));
 END;
-CREATE TRIGGER audit_classes_del AFTER DELETE ON _classes BEGIN
+CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('classes.deleted', 'classes', OLD.class_id, 'delete', audit_actor(), audit_ip(),
         json_patch(json_patch(
@@ -1493,161 +1493,6 @@ CREATE TRIGGER audit_classes_del AFTER DELETE ON _classes BEGIN
                 'venue_cost', OLD.venue_cost, 'venue_beo', OLD.venue_beo,
                 'start_time', OLD.start_time, 'end_time', OLD.end_time, 'course_color', OLD.course_color,
                 'evaluations_sent', OLD.evaluations_sent, 'evaluations_link', OLD.evaluations_link)));
-END;
-
--- Phase E.2 compatibility VIEW (mirrors schema.sql).
-CREATE VIEW classes AS
-SELECT
-    class_id AS ClassID,
-    status AS Status,
-    requested AS Requested,
-    requested_by_person_id,
-    dedicated AS Dedicated,
-    course_id AS CourseID,
-    course_name AS CourseName,
-    item_code AS ItemCode,
-    start_date AS StartDate,
-    end_date AS EndDate,
-    times AS Times,
-    min_enroll AS MinEnroll,
-    max_enroll AS MaxEnroll,
-    ship_date AS ShipDate,
-    webinar_link AS WebinarLink,
-    webinar_date AS WebinarDate,
-    course_days AS CourseDays,
-    enrolled AS Enrolled,
-    reserved_seats AS ReservedSeats,
-    pending_approval AS PendingApproval,
-    waitlisted AS Waitlisted,
-    dropped AS Dropped,
-    venue_id AS VenueID,
-    venue_name AS VenueName,
-    venue_city AS VenueCity,
-    venue_address AS VenueAddress,
-    venue_postal_code AS VenuePostalCode,
-    venue_contact_name AS VenueContactName,
-    venue_phone AS VenuePhone,
-    venue_email AS VenueEmail,
-    venue_attention AS VenueAttention,
-    request_notes AS RequestNotes,
-    boxes AS Boxes,
-    weight AS Weight,
-    courier AS Courier,
-    tracking_out AS TrackingOut,
-    tracking_in AS TrackingIn,
-    attendance_returned AS AttendanceReturned,
-    evaluations_returned AS EvaluationsReturned,
-    venue_notified AS VenueNotified,
-    modified AS Modified,
-    modified_by_person_id,
-    assigned_person_id,
-    delivery_method AS DeliveryMethod,
-    course_category AS CourseCategory,
-    region AS Region,
-    shipping_status AS ShippingStatus,
-    pickup_in AS PickupIn,
-    venue_cost AS venueCost,
-    venue_beo AS venueBEO,
-    start_time AS StartTime,
-    end_time AS EndTime,
-    course_color AS CourseColor,
-    evaluations_sent AS EvaluationsSent,
-    evaluations_link AS EvaluationsLink
-FROM _classes;
-
-CREATE TRIGGER classes_view_insert INSTEAD OF INSERT ON classes
-BEGIN
-    INSERT INTO _classes (
-        class_id, status, requested, requested_by_person_id, dedicated, course_id,
-        course_name, item_code, start_date, end_date, times, min_enroll,
-        max_enroll, ship_date, webinar_link, webinar_date, course_days, enrolled,
-        reserved_seats, pending_approval, waitlisted, dropped, venue_id, venue_name,
-        venue_city, venue_address, venue_postal_code, venue_contact_name, venue_phone,
-        venue_email, venue_attention, request_notes, boxes, weight, courier,
-        tracking_out, tracking_in, attendance_returned, evaluations_returned,
-        venue_notified, modified, modified_by_person_id, assigned_person_id,
-        delivery_method, course_category, region, shipping_status, pickup_in,
-        venue_cost, venue_beo, start_time, end_time, course_color,
-        evaluations_sent, evaluations_link
-    ) VALUES (
-        NEW.ClassID, NEW.Status, NEW.Requested, NEW.requested_by_person_id, NEW.Dedicated, NEW.CourseID,
-        NEW.CourseName, NEW.ItemCode, NEW.StartDate, NEW.EndDate, NEW.Times, NEW.MinEnroll,
-        NEW.MaxEnroll, NEW.ShipDate, NEW.WebinarLink, NEW.WebinarDate, NEW.CourseDays, NEW.Enrolled,
-        NEW.ReservedSeats, NEW.PendingApproval, NEW.Waitlisted, NEW.Dropped, NEW.VenueID, NEW.VenueName,
-        NEW.VenueCity, NEW.VenueAddress, NEW.VenuePostalCode, NEW.VenueContactName, NEW.VenuePhone,
-        NEW.VenueEmail, NEW.VenueAttention, NEW.RequestNotes, NEW.Boxes, NEW.Weight, NEW.Courier,
-        NEW.TrackingOut, NEW.TrackingIn, NEW.AttendanceReturned, NEW.EvaluationsReturned,
-        NEW.VenueNotified, NEW.Modified, NEW.modified_by_person_id, NEW.assigned_person_id,
-        NEW.DeliveryMethod, NEW.CourseCategory, NEW.Region, NEW.ShippingStatus, NEW.PickupIn,
-        NEW.venueCost, NEW.venueBEO, NEW.StartTime, NEW.EndTime, NEW.CourseColor,
-        NEW.EvaluationsSent, NEW.EvaluationsLink
-    );
-END;
-
-CREATE TRIGGER classes_view_update INSTEAD OF UPDATE ON classes
-BEGIN
-    UPDATE _classes SET
-        class_id = NEW.ClassID,
-        status = NEW.Status,
-        requested = NEW.Requested,
-        requested_by_person_id = NEW.requested_by_person_id,
-        dedicated = NEW.Dedicated,
-        course_id = NEW.CourseID,
-        course_name = NEW.CourseName,
-        item_code = NEW.ItemCode,
-        start_date = NEW.StartDate,
-        end_date = NEW.EndDate,
-        times = NEW.Times,
-        min_enroll = NEW.MinEnroll,
-        max_enroll = NEW.MaxEnroll,
-        ship_date = NEW.ShipDate,
-        webinar_link = NEW.WebinarLink,
-        webinar_date = NEW.WebinarDate,
-        course_days = NEW.CourseDays,
-        enrolled = NEW.Enrolled,
-        reserved_seats = NEW.ReservedSeats,
-        pending_approval = NEW.PendingApproval,
-        waitlisted = NEW.Waitlisted,
-        dropped = NEW.Dropped,
-        venue_id = NEW.VenueID,
-        venue_name = NEW.VenueName,
-        venue_city = NEW.VenueCity,
-        venue_address = NEW.VenueAddress,
-        venue_postal_code = NEW.VenuePostalCode,
-        venue_contact_name = NEW.VenueContactName,
-        venue_phone = NEW.VenuePhone,
-        venue_email = NEW.VenueEmail,
-        venue_attention = NEW.VenueAttention,
-        request_notes = NEW.RequestNotes,
-        boxes = NEW.Boxes,
-        weight = NEW.Weight,
-        courier = NEW.Courier,
-        tracking_out = NEW.TrackingOut,
-        tracking_in = NEW.TrackingIn,
-        attendance_returned = NEW.AttendanceReturned,
-        evaluations_returned = NEW.EvaluationsReturned,
-        venue_notified = NEW.VenueNotified,
-        modified = NEW.Modified,
-        modified_by_person_id = NEW.modified_by_person_id,
-        assigned_person_id = NEW.assigned_person_id,
-        delivery_method = NEW.DeliveryMethod,
-        course_category = NEW.CourseCategory,
-        region = NEW.Region,
-        shipping_status = NEW.ShippingStatus,
-        pickup_in = NEW.PickupIn,
-        venue_cost = NEW.venueCost,
-        venue_beo = NEW.venueBEO,
-        start_time = NEW.StartTime,
-        end_time = NEW.EndTime,
-        course_color = NEW.CourseColor,
-        evaluations_sent = NEW.EvaluationsSent,
-        evaluations_link = NEW.EvaluationsLink
-    WHERE class_id = OLD.ClassID;
-END;
-
-CREATE TRIGGER classes_view_delete INSTEAD OF DELETE ON classes
-BEGIN
-    DELETE FROM _classes WHERE class_id = OLD.ClassID;
 END;
 
 -- classes_changes

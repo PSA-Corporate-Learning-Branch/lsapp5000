@@ -54,7 +54,7 @@ if ($tab === 'calendar') {
         SELECT cl.class_id, cl.item_code, cl.start_date, cl.end_date, cl.status,
                cl.delivery_method, cl.enrolled, cl.max_enroll,
                c.course_id, c.course_name, v.venue_name, v.city
-        FROM _classes cl
+        FROM classes cl
         JOIN courses c ON cl.course_id = c.course_id
         LEFT JOIN venues v ON cl.venue_id = v.venue_id
         WHERE cl.start_date <= :end
@@ -175,7 +175,7 @@ $query = "
         cl.webinar_link,
         cl.attendance_returned,
         cl.evaluations_returned
-    FROM _classes cl
+    FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
     LEFT JOIN venues v ON cl.venue_id = v.venue_id
     $whereClause

@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             $shippingStatus = 'No Ship';
 
             $stmt = $db->prepare("
-                INSERT INTO _classes
+                INSERT INTO classes
                     (class_id, status, requested, requested_by_person_id, dedicated, course_id, course_name,
                      item_code, start_date, end_date, times, min_enroll, max_enroll, ship_date,
                      webinar_link, webinar_date, course_days, enrolled, reserved_seats,
@@ -137,7 +137,7 @@ if (isset($_GET['msg'])) {
 // Get upcoming classes for this course
 $classesStmt = $db->prepare("
     SELECT class_id, status, start_date, end_date, times, venue_city, dedicated
-    FROM _classes
+    FROM classes
     WHERE course_id = ?
       AND (end_date >= date('now') OR status = 'Requested')
     ORDER BY start_date

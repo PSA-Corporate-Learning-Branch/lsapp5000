@@ -63,7 +63,7 @@ function createServiceRequest(
 
     $clsStmt = $db->prepare("
         SELECT cl.class_id, c.course_name, cl.start_date, v.city
-        FROM _classes cl
+        FROM classes cl
         JOIN courses c ON cl.course_id = c.course_id
         LEFT JOIN venues v ON cl.venue_id = v.venue_id
         WHERE cl.class_id = ?
@@ -197,12 +197,12 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $id
 
     // Assigned — single FK column
     if ($mode === 'add') {
-        $db->prepare("UPDATE _classes SET assigned_person_id = ? WHERE class_id = ?")
+        $db->prepare("UPDATE classes SET assigned_person_id = ? WHERE class_id = ?")
            ->execute([$personId, $classId]);
         return ['message' => 'Admin assigned.', 'type' => 'success'];
     }
 
-    $db->prepare("UPDATE _classes SET assigned_person_id = NULL WHERE class_id = ? AND assigned_person_id = ?")
+    $db->prepare("UPDATE classes SET assigned_person_id = NULL WHERE class_id = ? AND assigned_person_id = ?")
        ->execute([$classId, $personId]);
     return ['message' => 'Admin removed.', 'type' => 'warning'];
 }

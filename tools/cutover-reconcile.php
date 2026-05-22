@@ -144,12 +144,12 @@ $checks = [
     ],
     [
         'label' => 'Total classes',
-        'sql'   => "SELECT COUNT(*) FROM _classes",
+        'sql'   => "SELECT COUNT(*) FROM classes",
         'min'   => 1000,
     ],
     [
         'label' => 'Future classes (next 90d)',
-        'sql'   => "SELECT COUNT(*) FROM _classes WHERE start_date >= date('now') AND start_date <= date('now', '+90 days')",
+        'sql'   => "SELECT COUNT(*) FROM classes WHERE start_date >= date('now') AND start_date <= date('now', '+90 days')",
         'min'   => 1,
     ],
     [
@@ -220,7 +220,7 @@ $hardChecks = [
     ],
     [
         'label' => 'Classes with NULL StartDate',
-        'sql'   => "SELECT COUNT(*) FROM _classes WHERE start_date IS NULL OR start_date = ''",
+        'sql'   => "SELECT COUNT(*) FROM classes WHERE start_date IS NULL OR start_date = ''",
     ],
 ];
 
@@ -230,7 +230,7 @@ $hardChecks = [
 $softChecks = [
     [
         'label' => 'Classes with bad date format',
-        'sql'   => "SELECT COUNT(*) FROM _classes WHERE start_date IS NOT NULL AND start_date != '' AND start_date NOT LIKE '____-__-__%'",
+        'sql'   => "SELECT COUNT(*) FROM classes WHERE start_date IS NOT NULL AND start_date != '' AND start_date NOT LIKE '____-__-__%'",
     ],
     [
         'label' => 'Orphan courses_people (no course)',
@@ -242,7 +242,7 @@ $softChecks = [
     ],
     [
         'label' => 'Orphan classes (no course)',
-        'sql'   => "SELECT COUNT(*) FROM _classes cl LEFT JOIN courses c ON c.course_id = cl.course_id WHERE c.course_id IS NULL",
+        'sql'   => "SELECT COUNT(*) FROM classes cl LEFT JOIN courses c ON c.course_id = cl.course_id WHERE c.course_id IS NULL",
     ],
 ];
 

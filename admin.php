@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
         $classId = $_POST['ClassID'] ?? '';
         if ($classId) {
             $stmt = $db->prepare("
-                UPDATE _classes
+                UPDATE classes
                    SET assigned_person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
                  WHERE class_id = ?
             ");
@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 $requestedClasses = $db->query("
     SELECT cl.class_id, cl.course_name, cl.course_id, cl.start_date, cl.venue_city,
            ap.IDIR AS assigned_idir, ap.Name AS assigned_name
-    FROM _classes cl
+    FROM classes cl
     LEFT JOIN people ap ON ap.id = cl.assigned_person_id
     WHERE cl.status = 'Requested'
     ORDER BY cl.start_date ASC

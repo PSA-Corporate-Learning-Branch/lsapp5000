@@ -152,7 +152,7 @@ $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $new
 $db->exec('PRAGMA foreign_keys = ON');
 
 $updateStmt = $db->prepare("
-    UPDATE _classes
+    UPDATE classes
     SET enrolled = ?, reserved_seats = ?, pending_approval = ?, waitlisted = ?, dropped = ?
     WHERE class_id = ?
 ");
@@ -167,7 +167,7 @@ foreach ($classes as $elmClass) {
     // Find matching class by item_code
     $stmt = $db->prepare("
         SELECT class_id, course_name, enrolled, reserved_seats, pending_approval, waitlisted, dropped
-        FROM _classes WHERE item_code = ?
+        FROM classes WHERE item_code = ?
     ");
     $stmt->execute([$elmClass['ItemCode']]);
     $dbClass = $stmt->fetch();

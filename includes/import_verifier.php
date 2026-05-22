@@ -1141,7 +1141,7 @@ function runCrossSystemComparison(PDO $db, string $legacyDir): array
     // verifier compares against (Enrolled / ReservedSeats / PendingApproval /
     // Waitlisted / Dropped). The CSV header — not the storage table — drives
     // those names.
-    foreach ($db->query('SELECT item_code AS ItemCode, enrolled AS Enrolled, reserved_seats AS ReservedSeats, pending_approval AS PendingApproval, waitlisted AS Waitlisted, dropped AS Dropped, status AS Status FROM _classes WHERE item_code IS NOT NULL AND item_code != ""') as $r) {
+    foreach ($db->query('SELECT item_code AS ItemCode, enrolled AS Enrolled, reserved_seats AS ReservedSeats, pending_approval AS PendingApproval, waitlisted AS Waitlisted, dropped AS Dropped, status AS Status FROM classes WHERE item_code IS NOT NULL AND item_code != ""') as $r) {
         $db5k[$r['ItemCode']] = $r;
     }
 

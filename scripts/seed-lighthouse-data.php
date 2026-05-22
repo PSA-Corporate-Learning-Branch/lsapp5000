@@ -316,7 +316,7 @@ $classes = [
     ['CLS-009', 'Active',    'RESPECTFUL-WP','Building Respectful Workplaces',          $futureDate3, $futureDate3, null, null, null, 15, 35, 22, 'mhoskins'],
     ['CLS-010', 'Closed',    'DEI-ESS',     'Diversity and Inclusion Essentials',       $pastDate2,   $pastDate2,   null, null, null, 0, 0, 150, ''],
 ];
-$insertClass = $db->prepare("INSERT INTO _classes (class_id, status, course_id, course_name, start_date, end_date, venue_id, venue_name, venue_city, min_enroll, max_enroll, enrolled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+$insertClass = $db->prepare("INSERT INTO classes (class_id, status, course_id, course_name, start_date, end_date, venue_id, venue_name, venue_city, min_enroll, max_enroll, enrolled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
 require_once __DIR__ . '/../includes/class_service.php';
 foreach ($classes as $c) {
     $facilitator = array_pop($c);
