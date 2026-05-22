@@ -22,12 +22,12 @@ $courseId = $_GET['course_id'] ?? '';
 $teamId = $_GET['team'] ?? '';
 
 // Build query
-$conditions = ["cl.StartDate IS NOT NULL"];
+$conditions = ["cl.start_date IS NOT NULL"];
 $params = [];
 $calName = 'Corporate Learning Classes';
 
 if ($courseId) {
-    $conditions[] = "cl.CourseID = :course_id";
+    $conditions[] = "cl.course_id = :course_id";
     $params[':course_id'] = $courseId;
     // Get course name for calendar title
     $nameStmt = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
@@ -37,7 +37,7 @@ if ($courseId) {
         $calName = $courseName . ' — Classes';
     }
 } elseif ($teamId) {
-    $conditions[] = "cl.CourseID IN (SELECT DISTINCT cp.CourseID FROM courses_people cp JOIN people p ON p.id = cp.person_id WHERE p.Role = :team_id AND p.Status = 'Active' AND cp.ended_at IS NULL)";
+    $conditions[] = "cl.course_id IN (SELECT DISTINCT cp.CourseID FROM courses_people cp JOIN people p ON p.id = cp.person_id WHERE p.Role = :team_id AND p.Status = 'Active' AND cp.ended_at IS NULL)";
     $params[':team_id'] = $teamId;
     $teamStmt = $db->prepare("SELECT name FROM teams WHERE id = ?");
     $teamStmt->execute([$teamId]);
@@ -48,21 +48,21 @@ if ($courseId) {
 }
 
 // Only include classes with Active or Pending status, from the last 30 days onward
-$conditions[] = "cl.Status IN ('Active', 'Pending', 'Requested')";
-$conditions[] = "cl.StartDate >= date('now', '-30 days')";
+$conditions[] = "cl.status IN ('Active', 'Pending', 'Requested')";
+$conditions[] = "cl.start_date >= date('now', '-30 days')";
 
 $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 
 $stmt = $db->prepare("
-    SELECT cl.ClassID, cl.ItemCode, cl.StartDate, cl.EndDate, cl.Status,
-           cl.DeliveryMethod, cl.Enrolled, cl.MaxEnroll,
+    SELECT cl.class_id, cl.item_code, cl.start_date, cl.end_date, cl.status,
+           cl.delivery_method, cl.enrolled, cl.max_enroll,
            c.course_id, c.course_name, c.course_description,
            v.venue_name, v.address, v.city, v.state_province
-    FROM classes cl
-    JOIN courses c ON cl.CourseID = c.course_id
-    LEFT JOIN venues v ON cl.VenueID = v.venue_id
+    FROM _classes cl
+    JOIN courses c ON cl.course_id = c.course_id
+    LEFT JOIN venues v ON cl.venue_id = v.venue_id
     $whereClause
-    ORDER BY cl.StartDate ASC
+    ORDER BY cl.start_date ASC
 ");
 $stmt->execute($params);
 $classes = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -84,8 +84,8 @@ echo "X-WR-CALNAME:" . icalEscape($calName) . "\r\n";
 echo "X-WR-TIMEZONE:America/Vancouver\r\n";
 
 foreach ($classes as $cls) {
-    $start = $cls['StartDate'];
-    $end = $cls['EndDate'] ?: $cls['StartDate'];
+    $start = $cls['start_date'];
+    $end = $cls['end_date'] ?: $cls['start_date'];
 
     // Format dates — if time component exists use DATETIME, otherwise use DATE (all-day)
     $hasTime = strlen($start) > 10;
@@ -100,7 +100,7 @@ foreach ($classes as $cls) {
 
     // Build location
     $location = '';
-    if ($cls['DeliveryMethod'] && stripos($cls['DeliveryMethod'], 'webinar') !== false) {
+    if ($cls['delivery_method'] && stripos($cls['delivery_method'], 'webinar') !== false) {
         $location = 'Online (Webinar)';
     } elseif ($cls['venue_name']) {
         $parts = array_filter([$cls['venue_name'], $cls['address'], $cls['city'], $cls['state_province']]);
@@ -112,21 +112,21 @@ foreach ($classes as $cls) {
     if ($cls['course_name']) {
         $descParts[] = $cls['course_name'];
     }
-    if ($cls['DeliveryMethod']) {
-        $descParts[] = 'Delivery: ' . $cls['DeliveryMethod'];
+    if ($cls['delivery_method']) {
+        $descParts[] = 'Delivery: ' . $cls['delivery_method'];
     }
-    if ($cls['Enrolled'] !== null) {
-        $enrolled = $cls['Enrolled'] . ($cls['MaxEnroll'] ? '/' . $cls['MaxEnroll'] : '');
+    if ($cls['enrolled'] !== null) {
+        $enrolled = $cls['enrolled'] . ($cls['max_enroll'] ? '/' . $cls['max_enroll'] : '');
         $descParts[] = 'Enrolled: ' . $enrolled;
     }
-    if ($cls['ItemCode']) {
-        $descParts[] = 'Item Code: ' . $cls['ItemCode'];
+    if ($cls['item_code']) {
+        $descParts[] = 'Item Code: ' . $cls['item_code'];
     }
-    $descParts[] = $appUrl . '/class.php?id=' . urlencode($cls['ClassID']);
+    $descParts[] = $appUrl . '/class.php?id=' . urlencode($cls['class_id']);
     $description = implode('\n', $descParts);
 
     // Unique ID per class
-    $uid = $cls['ClassID'] . '@lsapp.corporate-learning.gov.bc.ca';
+    $uid = $cls['class_id'] . '@lsapp.corporate-learning.gov.bc.ca';
 
     echo "BEGIN:VEVENT\r\n";
     echo "UID:" . icalEscape($uid) . "\r\n";
@@ -138,15 +138,15 @@ foreach ($classes as $cls) {
         echo "DTSTART;VALUE=DATE:" . $dtStart . "\r\n";
         echo "DTEND;VALUE=DATE:" . $dtEnd . "\r\n";
     }
-    echo "SUMMARY:" . icalEscape($cls['course_name'] ?: 'Class ' . $cls['ClassID']) . "\r\n";
+    echo "SUMMARY:" . icalEscape($cls['course_name'] ?: 'Class ' . $cls['class_id']) . "\r\n";
     if ($description) {
         echo "DESCRIPTION:" . icalEscape($description) . "\r\n";
     }
     if ($location) {
         echo "LOCATION:" . icalEscape($location) . "\r\n";
     }
-    echo "URL:" . $appUrl . '/class.php?id=' . urlencode($cls['ClassID']) . "\r\n";
-    echo "STATUS:" . icalStatus($cls['Status']) . "\r\n";
+    echo "URL:" . $appUrl . '/class.php?id=' . urlencode($cls['class_id']) . "\r\n";
+    echo "STATUS:" . icalStatus($cls['status']) . "\r\n";
     echo "END:VEVENT\r\n";
 }
 

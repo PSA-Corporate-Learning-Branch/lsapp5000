@@ -36,8 +36,8 @@ function shortName(array $person): string
 
 function classLocation(array $class): string
 {
-    $method = strtolower($class['DeliveryMethod'] ?? '');
-    $link = $class['WebinarLink'] ?? '';
+    $method = strtolower($class['delivery_method'] ?? $class['DeliveryMethod'] ?? '');
+    $link = $class['webinar_link'] ?? $class['WebinarLink'] ?? '';
 
     if (str_contains($method, 'webinar') || str_contains($method, 'virtual')) {
         if ($link) {
