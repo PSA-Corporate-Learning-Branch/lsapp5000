@@ -34,10 +34,12 @@ export function applyShowHide() {
             } 
         }
 
+        const transitionSpeed = (((fullHeight - setMaxHeight) / 225) + 0.3).toPrecision(2);
+
         // create a container for the content
         const content = document.createElement('div');
         content.className = 'container m-0 p-0';
-        content.style.transition = 'max-height 0.7s ease-in-out';
+        content.style.transition = `max-height ${transitionSpeed}s ease-in-out`;
         content.style.overflow = 'hidden';
         content.style.maxHeight = `${setMaxHeight}px`;
         for (const childElement of [...parentElement.children]) {
