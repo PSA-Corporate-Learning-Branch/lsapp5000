@@ -23,33 +23,33 @@ if (!$venue) {
 
 // Get upcoming classes at this venue
 $upcomingStmt = $db->prepare("
-    SELECT cl.ClassID, cl.CourseID, c.course_name, cl.StartDate, cl.EndDate,
-           cl.StartTime, cl.Status, cl.Enrolled, cl.MaxEnroll, cl.DeliveryMethod
-    FROM classes cl
-    JOIN courses c ON cl.CourseID = c.course_id
-    WHERE cl.VenueID = ?
-    AND cl.StartDate >= date('now')
-    ORDER BY cl.StartDate ASC
+    SELECT cl.class_id, cl.course_id, c.course_name, cl.start_date, cl.end_date,
+           cl.start_time, cl.status, cl.enrolled, cl.max_enroll, cl.delivery_method
+    FROM _classes cl
+    JOIN courses c ON cl.course_id = c.course_id
+    WHERE cl.venue_id = ?
+    AND cl.start_date >= date('now')
+    ORDER BY cl.start_date ASC
 ");
 $upcomingStmt->execute([$venueId]);
 $upcomingClasses = $upcomingStmt->fetchAll();
 
 // Get past classes at this venue (last 12 months)
 $pastStmt = $db->prepare("
-    SELECT cl.ClassID, cl.CourseID, c.course_name, cl.StartDate, cl.EndDate,
-           cl.Status, cl.Enrolled, cl.MaxEnroll
-    FROM classes cl
-    JOIN courses c ON cl.CourseID = c.course_id
-    WHERE cl.VenueID = ?
-    AND cl.StartDate < date('now')
-    AND cl.StartDate >= date('now', '-12 months')
-    ORDER BY cl.StartDate DESC
+    SELECT cl.class_id, cl.course_id, c.course_name, cl.start_date, cl.end_date,
+           cl.status, cl.enrolled, cl.max_enroll
+    FROM _classes cl
+    JOIN courses c ON cl.course_id = c.course_id
+    WHERE cl.venue_id = ?
+    AND cl.start_date < date('now')
+    AND cl.start_date >= date('now', '-12 months')
+    ORDER BY cl.start_date DESC
 ");
 $pastStmt->execute([$venueId]);
 $pastClasses = $pastStmt->fetchAll();
 
 // Total class count all time
-$totalClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE VenueID = ?");
+$totalClasses = $db->prepare("SELECT COUNT(*) FROM _classes WHERE venue_id = ?");
 $totalClasses->execute([$venueId]);
 $totalClassCount = (int)$totalClasses->fetchColumn();
 
@@ -166,20 +166,20 @@ include 'includes/header.php';
                                 <?php foreach ($upcomingClasses as $cl) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['CourseID']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['course_id']) ?>" class="text-decoration-none">
                                             <?= htmlspecialchars($cl['course_name'] ?? '') ?>
                                         </a>
                                     </td>
                                     <td>
-                                        <?= $cl['StartDate'] ? date('M j, Y', strtotime($cl['StartDate'])) : 'TBD' ?>
-                                        <?php if ($cl['StartTime']) : ?>
-                                            <br><small class="text-body-secondary"><?= htmlspecialchars($cl['StartTime'] ?? '') ?></small>
+                                        <?= $cl['start_date'] ? date('M j, Y', strtotime($cl['start_date'])) : 'TBD' ?>
+                                        <?php if ($cl['start_time']) : ?>
+                                            <br><small class="text-body-secondary"><?= htmlspecialchars($cl['start_time'] ?? '') ?></small>
                                         <?php endif; ?>
                                     </td>
-                                    <td><?= htmlspecialchars($cl['DeliveryMethod'] ?? '—') ?></td>
-                                    <td><?= $cl['Enrolled'] ?? 0 ?> / <?= $cl['MaxEnroll'] ?? 'N/A' ?></td>
+                                    <td><?= htmlspecialchars($cl['delivery_method'] ?? '—') ?></td>
+                                    <td><?= $cl['enrolled'] ?? 0 ?> / <?= $cl['max_enroll'] ?? 'N/A' ?></td>
                                     <td>
-                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['ClassID']) ?>" class="btn btn-sm btn-outline-primary">View</a>
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['class_id']) ?>" class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
@@ -212,19 +212,19 @@ include 'includes/header.php';
                                 <?php foreach ($pastClasses as $cl) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['CourseID']) ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['course_id']) ?>" class="text-decoration-none">
                                             <?= htmlspecialchars($cl['course_name'] ?? '') ?>
                                         </a>
                                     </td>
-                                    <td><?= $cl['StartDate'] ? date('M j, Y', strtotime($cl['StartDate'])) : 'TBD' ?></td>
+                                    <td><?= $cl['start_date'] ? date('M j, Y', strtotime($cl['start_date'])) : 'TBD' ?></td>
                                     <td>
-                                        <span class="badge bg-<?= ($cl['Status'] ?? '') === 'Active' ? 'success' : 'secondary' ?>-subtle text-<?= ($cl['Status'] ?? '') === 'Active' ? 'success' : 'secondary' ?>-emphasis">
-                                            <?= htmlspecialchars($cl['Status'] ?? 'N/A') ?>
+                                        <span class="badge bg-<?= ($cl['status'] ?? '') === 'Active' ? 'success' : 'secondary' ?>-subtle text-<?= ($cl['status'] ?? '') === 'Active' ? 'success' : 'secondary' ?>-emphasis">
+                                            <?= htmlspecialchars($cl['status'] ?? 'N/A') ?>
                                         </span>
                                     </td>
-                                    <td><?= $cl['Enrolled'] ?? 0 ?> / <?= $cl['MaxEnroll'] ?? 'N/A' ?></td>
+                                    <td><?= $cl['enrolled'] ?? 0 ?> / <?= $cl['max_enroll'] ?? 'N/A' ?></td>
                                     <td>
-                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['ClassID']) ?>" class="btn btn-sm btn-outline-primary">View</a>
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['class_id']) ?>" class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>

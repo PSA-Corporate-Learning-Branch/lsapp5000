@@ -46,10 +46,10 @@ $orderBy = match ($sortOrder) {
 
 $query = "
     SELECT v.*,
-        COUNT(DISTINCT cl.ClassID) as class_count,
-        COUNT(DISTINCT CASE WHEN cl.StartDate >= date('now') THEN cl.ClassID END) as upcoming_count
+        COUNT(DISTINCT cl.class_id) as class_count,
+        COUNT(DISTINCT CASE WHEN cl.start_date >= date('now') THEN cl.class_id END) as upcoming_count
     FROM venues v
-    LEFT JOIN classes cl ON v.venue_id = cl.VenueID
+    LEFT JOIN _classes cl ON v.venue_id = cl.venue_id
     $whereClause
     GROUP BY v.venue_id
     ORDER BY $orderBy
@@ -66,7 +66,7 @@ $cityOptions = $db->query("SELECT DISTINCT city FROM venues WHERE city IS NOT NU
 // Stats
 $totalVenues = count($venues);
 $activeVenues = $db->query("SELECT COUNT(*) FROM venues WHERE active = 1")->fetchColumn();
-$venuesWithUpcoming = $db->query("SELECT COUNT(DISTINCT VenueID) FROM classes WHERE StartDate >= date('now') AND VenueID IS NOT NULL")->fetchColumn();
+$venuesWithUpcoming = $db->query("SELECT COUNT(DISTINCT venue_id) FROM _classes WHERE start_date >= date('now') AND venue_id IS NOT NULL")->fetchColumn();
 $uniqueCities = $db->query("SELECT COUNT(DISTINCT city) FROM venues WHERE city IS NOT NULL AND city != ''")->fetchColumn();
 
 $page_title = 'Venues';

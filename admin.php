@@ -28,14 +28,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     exit;
 }
 
-// New Class Service Requests — classes with Status = 'Requested'
+// New Class Service Requests — classes with status = 'Requested'
 $requestedClasses = $db->query("
-    SELECT cl.ClassID, cl.CourseName, cl.CourseID, cl.StartDate, cl.VenueCity,
+    SELECT cl.class_id, cl.course_name, cl.course_id, cl.start_date, cl.venue_city,
            ap.IDIR AS assigned_idir, ap.Name AS assigned_name
-    FROM classes cl
+    FROM _classes cl
     LEFT JOIN people ap ON ap.id = cl.assigned_person_id
-    WHERE cl.Status = 'Requested'
-    ORDER BY cl.StartDate ASC
+    WHERE cl.status = 'Requested'
+    ORDER BY cl.start_date ASC
 ")->fetchAll();
 
 // Pending Class Changes — service requests with Status = 'Pending'
@@ -168,7 +168,7 @@ require_once 'includes/header.php';
                                                         <form method="post" action="<?= $base ?>/admin.php">
                                                             <?= csrfField() ?>
                                                             <input type="hidden" name="action" value="claim">
-                                                            <input type="hidden" name="ClassID" value="<?= htmlspecialchars($cls['ClassID']) ?>">
+                                                            <input type="hidden" name="ClassID" value="<?= htmlspecialchars($cls['class_id']) ?>">
                                                             <button type="submit" class="btn btn-sm btn-outline-secondary">Claim</button>
                                                         </form>
                                                     <?php else : ?>
@@ -176,16 +176,16 @@ require_once 'includes/header.php';
                                                     <?php endif; ?>
                                                 </td>
                                                 <td class="text-nowrap">
-                                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>">
-                                                        <?= !empty($cls['StartDate']) ? date('M j, Y', strtotime($cls['StartDate'])) : 'TBD' ?>
+                                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['class_id']) ?>">
+                                                        <?= !empty($cls['start_date']) ? date('M j, Y', strtotime($cls['start_date'])) : 'TBD' ?>
                                                     </a>
                                                 </td>
                                                 <td>
-                                                    <a href="<?= $base ?>/course.php?id=<?= urlencode($cls['CourseID']) ?>">
-                                                        <?= htmlspecialchars($cls['CourseName'] ?: 'Unknown') ?>
+                                                    <a href="<?= $base ?>/course.php?id=<?= urlencode($cls['course_id']) ?>">
+                                                        <?= htmlspecialchars($cls['course_name'] ?: 'Unknown') ?>
                                                     </a>
                                                 </td>
-                                                <td><?= htmlspecialchars($cls['VenueCity'] ?: '') ?></td>
+                                                <td><?= htmlspecialchars($cls['venue_city'] ?: '') ?></td>
                                             </tr>
                                         <?php endforeach; ?>
                                     </tbody>
