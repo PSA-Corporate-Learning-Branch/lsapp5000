@@ -60,7 +60,7 @@ function classLocation(array $class): string
     }
 
     $venue = $class['venue_name'] ?? $class['VenueName'] ?? '';
-    $city = $class['city'] ?? $class['VenueCity'] ?? '';
+    $city = $class['venue_city'] ?? $class['city'] ?? $class['VenueCity'] ?? '';
 
     if ($venue && $city) {
         return $venue . ', ' . $city;
