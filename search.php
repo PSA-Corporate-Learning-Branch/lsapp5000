@@ -32,10 +32,10 @@ if (strlen($q) >= 2) {
 
     // --- People ---
     $stmt = $db->prepare("
-        SELECT IDIR, Name, Email, Title, Role, Status
-        FROM people
-        WHERE Name LIKE :q OR preferred_name LIKE :q OR Email LIKE :q OR IDIR LIKE :q OR Title LIKE :q
-        ORDER BY CASE WHEN Status = 'Active' THEN 0 ELSE 1 END, Name
+        SELECT idir, name, email, title, role, status
+        FROM _people
+        WHERE name LIKE :q OR preferred_name LIKE :q OR email LIKE :q OR idir LIKE :q OR title LIKE :q
+        ORDER BY CASE WHEN status = 'Active' THEN 0 ELSE 1 END, name
         LIMIT :lim
     ");
     $stmt->bindValue(':q', $like, PDO::PARAM_STR);
@@ -235,23 +235,23 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['people'], 0, $resultLimit) as $person) : ?>
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>"
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
-                                    <strong><?= htmlspecialchars($person['Name']) ?></strong>
-                                    <?php if ($person['Title']) : ?>
-                                        <span class="text-body-secondary">&mdash; <?= htmlspecialchars($person['Title']) ?></span>
+                                    <strong><?= htmlspecialchars($person['name']) ?></strong>
+                                    <?php if ($person['title']) : ?>
+                                        <span class="text-body-secondary">&mdash; <?= htmlspecialchars($person['title']) ?></span>
                                     <?php endif; ?>
                                 </div>
                                 <div>
-                                    <?php if ($person['Status'] !== 'Active') : ?>
-                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($person['Status']) ?></span>
+                                    <?php if ($person['status'] !== 'Active') : ?>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($person['status']) ?></span>
                                     <?php endif; ?>
                                 </div>
                             </div>
-                            <?php if ($person['Email']) : ?>
-                                <small class="text-body-secondary"><?= htmlspecialchars($person['Email']) ?></small>
+                            <?php if ($person['email']) : ?>
+                                <small class="text-body-secondary"><?= htmlspecialchars($person['email']) ?></small>
                             <?php endif; ?>
                         </a>
                         <?php endforeach; ?>
