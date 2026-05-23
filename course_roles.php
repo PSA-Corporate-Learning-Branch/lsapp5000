@@ -30,7 +30,7 @@ $rolesStmt = $db->query("
            COUNT(DISTINCT CASE WHEN c.status = 'Active' THEN cp.CourseID END) AS active_count,
            COUNT(DISTINCT CASE WHEN c.status != 'Active' THEN cp.CourseID END) AS inactive_count
     FROM courses_people cp
-    JOIN _people p ON p.id = cp.person_id
+    JOIN people p ON p.id = cp.person_id
     JOIN courses c ON c.course_id = cp.CourseID
     WHERE cp.ended_at IS NULL
     GROUP BY cp.Role
@@ -73,7 +73,7 @@ if ($showUnassigned && $selectedRole) {
 $personCourses = [];
 $personName = '';
 if ($selectedPerson && $selectedRole) {
-    $pnStmt = $db->prepare("SELECT name, preferred_name, last_name FROM _people WHERE idir = ?");
+    $pnStmt = $db->prepare("SELECT name, preferred_name, last_name FROM people WHERE idir = ?");
     $pnStmt->execute([$selectedPerson]);
     $personRow = $pnStmt->fetch();
     $personName = $personRow ? displayName($personRow) : $selectedPerson;
@@ -82,7 +82,7 @@ if ($selectedPerson && $selectedRole) {
         SELECT cp.CourseID, c.course_name, c.status AS course_status, cp.Date, cp.Role
         FROM courses_people cp
         JOIN courses c ON c.course_id = cp.CourseID
-        JOIN _people pp ON pp.id = cp.person_id
+        JOIN people pp ON pp.id = cp.person_id
         WHERE pp.idir = ? COLLATE NOCASE AND cp.Role = ?
           AND cp.ended_at IS NULL
         ORDER BY cp.Date DESC, c.course_name
@@ -116,7 +116,7 @@ if ($selectedRole && !$selectedPerson) {
                SUM(CASE WHEN c.status = 'Active' THEN 1 ELSE 0 END) AS active_courses,
                SUM(CASE WHEN c.status != 'Active' OR c.status IS NULL THEN 1 ELSE 0 END) AS inactive_courses
         FROM courses_people cp
-        JOIN _people p ON p.id = cp.person_id
+        JOIN people p ON p.id = cp.person_id
         JOIN courses c ON c.course_id = cp.CourseID
         WHERE $whereClause
           AND cp.ended_at IS NULL

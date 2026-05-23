@@ -170,7 +170,7 @@ $query = "
         cl.status,
         cl.delivery_method,
         (SELECT GROUP_CONCAT(p.idir, ',')
-           FROM classes_people cp JOIN _people p ON p.id = cp.person_id
+           FROM classes_people cp JOIN people p ON p.id = cp.person_id
            WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
         cl.webinar_link,
         cl.attendance_returned,
@@ -206,7 +206,7 @@ if (!empty($classes)) {
     if (!empty($allFacilIdirs)) {
         $idirList = array_keys($allFacilIdirs);
         $placeholders = implode(',', array_fill(0, count($idirList), '?'));
-        $fpStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, email FROM _people WHERE idir IN ($placeholders)");
+        $fpStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, email FROM people WHERE idir IN ($placeholders)");
         $fpStmt->execute($idirList);
         foreach ($fpStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
             $facilPeople[$p['idir']] = $p;

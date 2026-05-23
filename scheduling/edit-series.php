@@ -117,7 +117,7 @@ if ($seriesId) {
         . " SUM(CASE WHEN sa.status = 'pending' THEN 1 ELSE 0 END) AS pending_count,"
         . " SUM(CASE WHEN sa.status = 'declined' THEN 1 ELSE 0 END) AS declined_count"
         . " FROM scheduling_assignments sa"
-        . " JOIN _people p ON p.id = sa.person_id"
+        . " JOIN people p ON p.id = sa.person_id"
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
         . " WHERE sc.series_id = ?"
         . " GROUP BY sa.person_id, sa.role"
@@ -128,7 +128,7 @@ if ($seriesId) {
 }
 
 $people = $db->query(
-    "SELECT idir, name FROM _people WHERE status = 'Active' ORDER BY name"
+    "SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name"
 )->fetchAll();
 
 $flash = getFlash();

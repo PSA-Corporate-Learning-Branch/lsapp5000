@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($functionId && $personIdir) {
             try {
-                $personPk = $db->prepare("SELECT id FROM _people WHERE idir = :idir COLLATE NOCASE");
+                $personPk = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
                 $personPk->execute([':idir' => $personIdir]);
                 $personPkValue = $personPk->fetchColumn();
                 if ($personPkValue === false) {
@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $db->prepare("
                 DELETE FROM functions_people
                 WHERE function_id = ?
-                  AND person_id = (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE)
+                  AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
             ");
             $stmt->execute([$functionId, $personIdir]);
         }
@@ -160,7 +160,7 @@ if ($selectedId) {
         $peopleStmt = $db->prepare("
             SELECT p.idir, p.name, p.title, p.email, p.status
             FROM functions_people fp
-            LEFT JOIN _people p ON p.id = fp.person_id
+            LEFT JOIN people p ON p.id = fp.person_id
             WHERE fp.function_id = ?
             ORDER BY p.name
         ");
@@ -199,7 +199,7 @@ if ($editId && isAdmin()) {
 }
 
 // Get all active people for the add-person datalist
-$activePeople = $db->query("SELECT idir, name, title FROM _people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+$activePeople = $db->query("SELECT idir, name, title FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Get existing category names for autocomplete
 $existingCategories = array_keys($categories);

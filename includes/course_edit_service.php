@@ -111,7 +111,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 course_model = :course_model,
                 is_moodle = :is_moodle,
                 modified_at = datetime('now', 'localtime'),
-                modified_by_person_id = (SELECT id FROM _people WHERE idir = :modified_by_idir COLLATE NOCASE)
+                modified_by_person_id = (SELECT id FROM people WHERE idir = :modified_by_idir COLLATE NOCASE)
             WHERE course_id = :course_id
         ");
         $stmt->execute($params);

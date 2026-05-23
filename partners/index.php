@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $contactName = sanitizeText($_POST['contact_name'] ?? '');
             if ($contactName) {
                 $contactIdir = trim($_POST['contact_idir'] ?? '');
-                $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
+                $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
                 $contactStmt->execute([
                     $newId,
                     $contactName,
@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $message = 'Contact name is required.';
             $messageType = 'danger';
         } else {
-            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
+            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
             $stmt->execute([$partnerId, $contactName, $contactEmail, $contactTitle, $contactRole, $contactIdir, $contactIdir]);
             header("Location: {$base}/partners/?edit=$partnerId&contact_added=1");
             exit;
@@ -193,7 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $reqTitle = $req['title'] ?? '';
 
             // Insert into partner_contacts
-            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
+            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
             $stmt->execute([$reqPartnerId, $reqName, $reqEmail, $reqTitle, $reqIdir, $reqIdir]);
 
             // Remove from JSON

@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'renam
         exit;
     }
 
-    $personIdStmt = $db->prepare("SELECT id FROM _people WHERE idir = ?");
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ?");
     $personIdStmt->execute([$idir]);
     $personId = $personIdStmt->fetchColumn();
     if ($personId === false) {
@@ -70,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $currentPersonStmt = $db->prepare("
         SELECT name, email, title, profile_image
-        FROM _people
+        FROM people
         WHERE idir = ?
     ");
     $currentPersonStmt->execute([$idir]);
@@ -129,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Only proceed with DB update if no upload error
         if (!$message) {
-            $sql = "UPDATE _people SET name = :name, preferred_name = :preferred_name,
+            $sql = "UPDATE people SET name = :name, preferred_name = :preferred_name,
                         email = :email, title = :title,
                         phone = :phone, pronouns = :pronouns,
                         profile_image = :profile_image,
@@ -190,7 +190,7 @@ if ($flash && !$message) {
 }
 
 // Load person
-$stmt = $db->prepare("SELECT * FROM _people WHERE idir = ?");
+$stmt = $db->prepare("SELECT * FROM people WHERE idir = ?");
 $stmt->execute([$idir]);
 $person = $stmt->fetch();
 

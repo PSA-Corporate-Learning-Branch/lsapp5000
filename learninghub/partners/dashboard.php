@@ -37,7 +37,7 @@ require_once hubIncludesDir() . '/db_connection.php';
 // Check if current user exists in the people table (LSApp user)
 $isLsappUser = false;
 if ($currentUser) {
-    $pStmt = $db->prepare("SELECT 1 FROM people WHERE IDIR = ? LIMIT 1");
+    $pStmt = $db->prepare("SELECT 1 FROM people WHERE idir = ? LIMIT 1");
     $pStmt->execute([$currentUser]);
     $isLsappUser = (bool)$pStmt->fetchColumn();
 }
@@ -81,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
 
             // Look up people.id for current user IDIR — requested_by_person_id
             // replaced the old RequestedBy TEXT column in #103.
-            $personIdStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+            $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
             $personIdStmt->execute([$currentUser]);
             $requestedById = $personIdStmt->fetchColumn() ?: null;
 

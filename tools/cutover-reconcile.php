@@ -154,12 +154,12 @@ $checks = [
     ],
     [
         'label' => 'Total people',
-        'sql'   => "SELECT COUNT(*) FROM _people",
+        'sql'   => "SELECT COUNT(*) FROM people",
         'min'   => 50,
     ],
     [
         'label' => 'People with team',
-        'sql'   => "SELECT COUNT(*) FROM _people WHERE role IS NOT NULL AND role != ''",
+        'sql'   => "SELECT COUNT(*) FROM people WHERE role IS NOT NULL AND role != ''",
         'min'   => 30,
     ],
     [
@@ -216,7 +216,7 @@ $hardChecks = [
     ],
     [
         'label' => 'People with NULL idir',
-        'sql'   => "SELECT COUNT(*) FROM _people WHERE idir IS NULL OR idir = ''",
+        'sql'   => "SELECT COUNT(*) FROM people WHERE idir IS NULL OR idir = ''",
     ],
     [
         'label' => 'Classes with NULL StartDate',
@@ -238,7 +238,7 @@ $softChecks = [
     ],
     [
         'label' => 'Orphan courses_people (no person)',
-        'sql'   => "SELECT COUNT(*) FROM courses_people cp LEFT JOIN _people p ON p.id = cp.person_id WHERE p.id IS NULL",
+        'sql'   => "SELECT COUNT(*) FROM courses_people cp LEFT JOIN people p ON p.id = cp.person_id WHERE p.id IS NULL",
     ],
     [
         'label' => 'Orphan classes (no course)',

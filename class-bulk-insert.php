@@ -40,7 +40,7 @@ $isElearning = $deliveryMethod === 'eLearning' || $deliveryMethod === 'Curated P
 
 // Get active people for facilitator datalist
 $peopleStmt = $db->query("
-    SELECT idir, name FROM _people
+    SELECT idir, name FROM people
     WHERE role IS NOT NULL AND role != ''
     ORDER BY name
 ");
@@ -96,12 +96,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                      venue_address, venue_postal_code, venue_contact_name, venue_phone, venue_email,
                      venue_attention, request_notes, modified, modified_by_person_id, delivery_method,
                      course_category, shipping_status, start_time, end_time)
-                VALUES (?, 'Requested', ?, (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), ?, ?, ?,
+                VALUES (?, 'Requested', ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?, ?, ?,
                         '', ?, ?, ?, ?, ?, ?,
                         ?, ?, ?, 0, 0,
                         0, 0, 0, NULL, '', ?,
                         '', '', '', '', '',
-                        '', ?, ?, (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), ?,
+                        '', ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?,
                         ?, ?, ?, ?)
             ");
             $stmt->execute([

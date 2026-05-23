@@ -90,7 +90,7 @@ $courseName = $courseStmt->fetchColumn() ?: $formData['courseid'];
 $assigneeName = $formData['assign_to'];
 $assigneeEmail = '';
 if ($formData['assign_to']) {
-    $aStmt = $db->prepare("SELECT name, email FROM _people WHERE idir = ? OR name = ?");
+    $aStmt = $db->prepare("SELECT name, email FROM people WHERE idir = ? OR name = ?");
     $aStmt->execute([$formData['assign_to'], $formData['assign_to']]);
     $assigneeRow = $aStmt->fetch();
     if ($assigneeRow) {
@@ -122,7 +122,7 @@ $notificationRecipients = $assigneeEmail ? [$assigneeEmail] : [];
 // Auto-include Course Stewards for this course
 $stewardStmt = $db->prepare("
     SELECT p.email FROM courses_people cp
-    JOIN _people p ON p.id = cp.person_id
+    JOIN people p ON p.id = cp.person_id
     WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
       AND cp.ended_at IS NULL
       AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
@@ -168,7 +168,7 @@ $allRecipients = array_keys($allRecipients);
 $recipientNames = [];
 if ($allRecipients) {
     $placeholders = implode(',', array_fill(0, count($allRecipients), '?'));
-    $nameStmt = $db->prepare("SELECT email, name, preferred_name, last_name FROM _people WHERE email IN ($placeholders)");
+    $nameStmt = $db->prepare("SELECT email, name, preferred_name, last_name FROM people WHERE email IN ($placeholders)");
     $nameStmt->execute($allRecipients);
     foreach ($nameStmt->fetchAll() as $p) {
         $recipientNames[$p['email']] = displayName($p);

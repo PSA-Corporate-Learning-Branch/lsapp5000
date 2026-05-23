@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Add the primary contact
             $stmt = $db->prepare("
                 INSERT INTO partner_contacts (partner_id, name, email, idir, person_id, title, added_at)
-                VALUES (:partner_id, :name, :email, :idir, (SELECT id FROM people WHERE IDIR = :idir_lookup COLLATE NOCASE), :title, :added_at)
+                VALUES (:partner_id, :name, :email, :idir, (SELECT id FROM people WHERE idir = :idir_lookup COLLATE NOCASE), :title, :added_at)
             ");
             $stmt->execute([
                 ':partner_id' => $newPartnerId,
@@ -118,16 +118,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $currentUser) {
         ];
     } else {
         // Fast: check people table
-        $pStmt = $db->prepare("SELECT Name, preferred_name, last_name, Email, Title FROM people WHERE LOWER(IDIR) = LOWER(?) LIMIT 1");
+        $pStmt = $db->prepare("SELECT name, preferred_name, last_name, email, title FROM people WHERE LOWER(idir) = LOWER(?) LIMIT 1");
         $pStmt->execute([$currentUser]);
         $person = $pStmt->fetch(PDO::FETCH_ASSOC);
 
         if ($person) {
             $contactPrefill = [
                 'name' => displayName($person),
-                'email' => $person['Email'] ?? '',
+                'email' => $person['email'] ?? '',
                 'idir' => $currentUser,
-                'title' => $person['Title'] ?? '',
+                'title' => $person['title'] ?? '',
             ];
         } else {
             // Check session for cached API lookup

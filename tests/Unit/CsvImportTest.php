@@ -66,10 +66,10 @@ class CsvImportTest extends TestCase
         $people = $stmt->fetchAll();
 
         $this->assertCount(2, $people);
-        $this->assertEquals('CSV001', $people[0]['IDIR']);
-        $this->assertEquals('CSV Test User 1', $people[0]['Name']);
-        $this->assertEquals('CSV002', $people[1]['IDIR']);
-        $this->assertEquals('Admin', $people[1]['Role']);
+        $this->assertEquals('CSV001', $people[0]['idir']);
+        $this->assertEquals('CSV Test User 1', $people[0]['name']);
+        $this->assertEquals('CSV002', $people[1]['idir']);
+        $this->assertEquals('Admin', $people[1]['role']);
     }
 
     public function testImportVenuesCsv(): void
@@ -124,8 +124,8 @@ class CsvImportTest extends TestCase
         $people = $stmt->fetchAll();
 
         $this->assertCount(2, $people);
-        $this->assertEquals('User with, comma', $people[0]['Name']);
-        $this->assertEquals('User with "quotes"', $people[1]['Name']);
+        $this->assertEquals('User with, comma', $people[0]['name']);
+        $this->assertEquals('User with "quotes"', $people[1]['name']);
     }
 
     private function importCsv(string $csvPath, string $tableName, array $columns): void

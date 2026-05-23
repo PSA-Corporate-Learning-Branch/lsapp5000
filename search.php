@@ -33,7 +33,7 @@ if (strlen($q) >= 2) {
     // --- People ---
     $stmt = $db->prepare("
         SELECT idir, name, email, title, role, status
-        FROM _people
+        FROM people
         WHERE name LIKE :q OR preferred_name LIKE :q OR email LIKE :q OR idir LIKE :q OR title LIKE :q
         ORDER BY CASE WHEN status = 'Active' THEN 0 ELSE 1 END, name
         LIMIT :lim

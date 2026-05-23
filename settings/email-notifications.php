@@ -157,7 +157,7 @@ if ($tab === 'digest') {
         SELECT COUNT(*) FROM notification_digest_items WHERE status = 'pending'
     ")->fetchColumn();
     $optedInCount = (int)$db->query("
-        SELECT COUNT(*) FROM _people WHERE email_notification_mode = 'daily_digest' AND status = 'Active'
+        SELECT COUNT(*) FROM people WHERE email_notification_mode = 'daily_digest' AND status = 'Active'
     ")->fetchColumn();
     $eligibleTemplates = (int)$db->query("
         SELECT COUNT(*) FROM email_templates WHERE allow_daily_digest = 1

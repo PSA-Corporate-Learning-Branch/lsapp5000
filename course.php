@@ -169,13 +169,13 @@ if (!$course) {
 // Look up requested_by and modified_by people via FK
 $courseRequestedByPerson = null;
 if (!empty($course['requested_by_person_id'])) {
-    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE id = ?");
+    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
     $rbStmt->execute([$course['requested_by_person_id']]);
     $courseRequestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
 }
 $courseModifiedByPerson = null;
 if (!empty($course['modified_by_person_id'])) {
-    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE id = ?");
+    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
     $mbStmt->execute([$course['modified_by_person_id']]);
     $courseModifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
 }
@@ -195,7 +195,7 @@ $devPartners = $devPartnersStmt->fetchAll();
 $classesStmt = $db->prepare("
     SELECT c.*,
            (SELECT GROUP_CONCAT(p.idir, ',')
-              FROM classes_people cp JOIN _people p ON p.id = cp.person_id
+              FROM classes_people cp JOIN people p ON p.id = cp.person_id
               WHERE cp.class_id = c.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
     FROM classes c
     WHERE c.course_id = :courseId
@@ -309,7 +309,7 @@ $courseLinks = $linksStmt->fetchAll();
 $notesStmt = $db->prepare("
     SELECT cn.*, p.name AS author_name, p.preferred_name, p.last_name
     FROM courses_notes cn
-    LEFT JOIN _people p ON p.id = cn.created_by_id
+    LEFT JOIN people p ON p.id = cn.created_by_id
     WHERE cn.CourseID = ?
     ORDER BY cn.created_at DESC
 ");
@@ -573,7 +573,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $partnerContactStmt = $db->prepare("
                     SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
                     FROM partner_contacts pc
-                    LEFT JOIN _people p ON LOWER(pc.idir) = LOWER(p.idir)
+                    LEFT JOIN people p ON LOWER(pc.idir) = LOWER(p.idir)
                     WHERE pc.partner_id = ?
                     ORDER BY pc.name
                 ");
@@ -638,7 +638,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 SELECT cp.Role, p.idir, cp.Date, cp.ended_at,
                        p.name, p.email, p.preferred_name, p.last_name, p.title, p.profile_image
                 FROM courses_people cp
-                JOIN _people p ON p.id = cp.person_id
+                JOIN people p ON p.id = cp.person_id
                 WHERE cp.CourseID = ?
                 ORDER BY cp.Role, cp.Date DESC
             ");
@@ -826,7 +826,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                    list="people-list">
                             <datalist id="people-list">
                                 <?php
-                                $pplList = $db->query("SELECT idir, name FROM _people WHERE status = 'Active' ORDER BY name")->fetchAll();
+                                $pplList = $db->query("SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll();
                                 foreach ($pplList as $p) : ?>
                                     <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?></option>
                                 <?php endforeach; ?>
@@ -1520,7 +1520,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
     if (!empty($class['facilitating'])) {
         $facilIdirs = array_filter(preg_split('/[\s,]+/', trim($class['facilitating'])));
         foreach ($facilIdirs as $fi) {
-            $fpRow = $db->prepare("SELECT idir, name, preferred_name, last_name FROM _people WHERE idir = ?");
+            $fpRow = $db->prepare("SELECT idir, name, preferred_name, last_name FROM people WHERE idir = ?");
             $fpRow->execute([$fi]);
             $fpData = $fpRow->fetch(PDO::FETCH_ASSOC);
             $name = $fpData ? shortName($fpData) : $fi;

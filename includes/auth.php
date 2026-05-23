@@ -134,7 +134,7 @@ function getUserData($idir)
     }
 
     try {
-        $stmt = $db->prepare("SELECT * FROM _people WHERE LOWER(idir) = :idir LIMIT 1");
+        $stmt = $db->prepare("SELECT * FROM people WHERE LOWER(idir) = :idir LIMIT 1");
         $stmt->execute([':idir' => $normalizedIdir]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -188,7 +188,7 @@ function isAuthenticated()
         if (empty($_SESSION['last_access_recorded'])) {
             try {
                 global $db;
-                $db->prepare("UPDATE _people SET last_accessed_at = datetime('now', 'localtime') WHERE LOWER(idir) = ?")->execute([normalizeIdir($userData['idir'])]);
+                $db->prepare("UPDATE people SET last_accessed_at = datetime('now', 'localtime') WHERE LOWER(idir) = ?")->execute([normalizeIdir($userData['idir'])]);
                 $_SESSION['last_access_recorded'] = true;
             } catch (PDOException $e) {
                 // Column may not exist yet — silently skip

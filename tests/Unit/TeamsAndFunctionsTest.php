@@ -57,7 +57,7 @@ class TeamsAndFunctionsTest extends TestCase
         $members = $stmt->fetchAll();
 
         $this->assertNotEmpty($members);
-        $this->assertEquals('Test User 3', $members[0]['Name']);
+        $this->assertEquals('Test User 3', $members[0]['name']);
         $this->assertEquals('Operations & Technology', $members[0]['team_name']);
     }
 
@@ -131,7 +131,7 @@ class TeamsAndFunctionsTest extends TestCase
         $people = $stmt->fetchAll();
 
         $this->assertCount(1, $people);
-        $this->assertEquals('TEST001', $people[0]['IDIR']);
+        $this->assertEquals('TEST001', $people[0]['idir']);
     }
 
     public function testFunctionsByCategory(): void

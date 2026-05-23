@@ -31,8 +31,8 @@ class PeopleSurrogateIdTest extends TestCase
 
     public function testIdColumnHasUniqueIndex(): void
     {
-        // Phase E (people): indexes live on `_people` (the view has none).
-        $indexes = $this->db->query("PRAGMA index_list(_people)")->fetchAll(PDO::FETCH_ASSOC);
+        // Phase E (people): indexes live on `people` (the view has none).
+        $indexes = $this->db->query("PRAGMA index_list(people)")->fetchAll(PDO::FETCH_ASSOC);
         $found = false;
         foreach ($indexes as $idx) {
             if ((int)$idx['unique'] !== 1) {
@@ -126,6 +126,6 @@ class PeopleSurrogateIdTest extends TestCase
 
         $row = $this->db->query("SELECT id, IDIR FROM people WHERE id = 100")->fetch();
         $this->assertEquals(100, $row['id']);
-        $this->assertEquals('newidir', $row['IDIR']);
+        $this->assertEquals('newidir', $row['idir']);
     }
 }

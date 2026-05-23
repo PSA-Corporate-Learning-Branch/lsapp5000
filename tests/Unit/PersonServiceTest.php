@@ -31,7 +31,7 @@ class PersonServiceTest extends TestCase
         $this->assertSame('TEST001A', $result['new_idir']);
 
         $person = $this->fetchPerson(1);
-        $this->assertSame('TEST001A', $person['IDIR']);
+        $this->assertSame('TEST001A', $person['idir']);
     }
 
     public function testRenameDoesNotTouchPersonFks(): void
@@ -95,21 +95,21 @@ class PersonServiceTest extends TestCase
         $this->assertSame('danger', $result['type']);
 
         $person = $this->fetchPerson(1);
-        $this->assertSame('TEST001', $person['IDIR'], 'IDIR must not change on validation failure');
+        $this->assertSame('TEST001', $person['idir'], 'IDIR must not change on validation failure');
     }
 
     public function testRenameRejectsEmptyIdir(): void
     {
         $result = renamePersonIdir($this->db, 1, '', 'TEST002');
         $this->assertSame('danger', $result['type']);
-        $this->assertSame('TEST001', $this->fetchPerson(1)['IDIR']);
+        $this->assertSame('TEST001', $this->fetchPerson(1)['idir']);
     }
 
     public function testRenameRejectsInvalidFormat(): void
     {
         $result = renamePersonIdir($this->db, 1, 'has spaces', 'TEST002');
         $this->assertSame('danger', $result['type']);
-        $this->assertSame('TEST001', $this->fetchPerson(1)['IDIR']);
+        $this->assertSame('TEST001', $this->fetchPerson(1)['idir']);
     }
 
     public function testRenameRejectsNoOpSameIdir(): void

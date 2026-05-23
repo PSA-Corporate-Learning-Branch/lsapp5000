@@ -19,7 +19,7 @@ foreach ($teams as $team) {
 // Get all active people with a team role, directors first then alphabetical
 $peopleStmt = $db->query("
     SELECT p.*, t.name AS team_name
-    FROM _people p
+    FROM people p
     INNER JOIN teams t ON p.role = t.id
     WHERE p.status = 'Active'
     AND t.is_branch = 1

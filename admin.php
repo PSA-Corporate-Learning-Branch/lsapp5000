@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
         if ($classId) {
             $stmt = $db->prepare("
                 UPDATE classes
-                   SET assigned_person_id = (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE)
+                   SET assigned_person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
                  WHERE class_id = ?
             ");
             $stmt->execute([$userIdir, $classId]);
@@ -33,7 +33,7 @@ $requestedClasses = $db->query("
     SELECT cl.class_id, cl.course_name, cl.course_id, cl.start_date, cl.venue_city,
            ap.idir AS assigned_idir, ap.name AS assigned_name
     FROM classes cl
-    LEFT JOIN _people ap ON ap.id = cl.assigned_person_id
+    LEFT JOIN people ap ON ap.id = cl.assigned_person_id
     WHERE cl.status = 'Requested'
     ORDER BY cl.start_date ASC
 ")->fetchAll();
@@ -44,7 +44,7 @@ $allPending = $db->query("
     SELECT cc.creqID, cc.class_id, cc.course_name, cc.start_date, cc.city,
            cc.date_requested, rb.idir AS requested_by_idir, cc.request, cc.request_type, cc.scheduled
     FROM classes_changes cc
-    LEFT JOIN _people rb ON rb.id = cc.requested_by_person_id
+    LEFT JOIN people rb ON rb.id = cc.requested_by_person_id
     WHERE cc.status = 'Pending'
     ORDER BY cc.scheduled ASC, cc.date_requested ASC
 ")->fetchAll();
@@ -95,7 +95,7 @@ require_once 'includes/header.php';
             <?php
             $admins = $db->query("
                 SELECT idir, name, preferred_name, last_name, title, role_level, profile_image, contractor_org
-                FROM _people WHERE role_level >= 1 AND status = 'Active'
+                FROM people WHERE role_level >= 1 AND status = 'Active'
                 ORDER BY CASE WHEN contractor_org IS NOT NULL AND contractor_org != '' THEN 0 ELSE 1 END, role_level DESC, name
             ")->fetchAll(PDO::FETCH_ASSOC);
             ?>

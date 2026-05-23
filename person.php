@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
     $record = queryDemographicAPI($idir);
 
     if ($record === null) {
-        $db->prepare("UPDATE _people SET last_audited_at = datetime('now', 'localtime'), audit_flag = 'not_found' WHERE idir = ?")->execute([$idir]);
+        $db->prepare("UPDATE people SET last_audited_at = datetime('now', 'localtime'), audit_flag = 'not_found' WHERE idir = ?")->execute([$idir]);
         $auditMessage = 'No record found in the employee directory for this IDIR.';
         $auditMessageType = 'warning';
     } else {
@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiGuid = $record['GUID'] ?? '';
 
         // Look up current role for sub-team preservation
-        $currentRow = $db->prepare("SELECT role FROM _people WHERE idir = ?");
+        $currentRow = $db->prepare("SELECT role FROM people WHERE idir = ?");
         $currentRow->execute([$idir]);
         $existingRole = $currentRow->fetchColumn();
 
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
         $stmt = $db->prepare("
-            UPDATE _people
+            UPDATE people
             SET name = COALESCE(NULLIF(:name, ''), name),
                 first_name = COALESCE(NULLIF(:first_name, ''), first_name),
                 last_name = COALESCE(NULLIF(:last_name, ''), last_name),
@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $auditMessageType = 'success';
 
         // Also sync GitHub stats if handle is set
-        $personRow = $db->prepare("SELECT github_handle FROM _people WHERE idir = ?");
+        $personRow = $db->prepare("SELECT github_handle FROM people WHERE idir = ?");
         $personRow->execute([$idir]);
         $ghHandle = $personRow->fetchColumn();
         if ($ghHandle) {
@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
 }
 
 // Get person details
-$stmt = $db->prepare("SELECT * FROM _people WHERE idir = ?");
+$stmt = $db->prepare("SELECT * FROM people WHERE idir = ?");
 $stmt->execute([$idir]);
 $person = $stmt->fetch();
 
@@ -135,7 +135,7 @@ $coursesStmt = $db->prepare("
     SELECT c.*, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.course_id = cp.CourseID
-    JOIN _people pp ON pp.id = cp.person_id
+    JOIN people pp ON pp.id = cp.person_id
     WHERE pp.idir = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
     ORDER BY cp.Role, c.course_name
@@ -148,7 +148,7 @@ $currentRolesStmt = $db->prepare("
     SELECT c.course_id, c.course_name, cp.Role, cp.Date
     FROM courses_people cp
     JOIN courses c ON c.course_id = cp.CourseID
-    JOIN _people pp ON pp.id = cp.person_id
+    JOIN people pp ON pp.id = cp.person_id
     WHERE pp.idir = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
     ORDER BY cp.Role, c.course_name
@@ -161,7 +161,7 @@ $classesStmt = $db->prepare("
     SELECT cl.*, c.course_name
     FROM classes cl
     JOIN classes_people cp ON cp.class_id = cl.class_id
-    JOIN _people p ON p.id = cp.person_id
+    JOIN people p ON p.id = cp.person_id
     LEFT JOIN courses c ON cl.course_id = c.course_id
     WHERE p.idir = ? COLLATE NOCASE
       AND cp.role = 'Facilitator'
@@ -254,7 +254,7 @@ $functionsStmt = $db->prepare("
     SELECT f.id, f.name, f.category
     FROM functions_people fp
     JOIN functions f ON fp.function_id = f.id
-    JOIN _people p ON p.id = fp.person_id
+    JOIN people p ON p.id = fp.person_id
     WHERE p.idir = ? COLLATE NOCASE
     ORDER BY f.category, f.name
 ");

@@ -69,7 +69,7 @@ if (!$apiUrl || !$apiToken) {
 $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 $stmt = $db->prepare("
     SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, last_audited_at, audit_flag
-    FROM _people
+    FROM people
     WHERE status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
     ORDER BY
         CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END,
@@ -90,7 +90,7 @@ echo "Found " . count($people) . " people to audit.\n\n";
 
 // ----- Prepare update statements -----
 $updateFields = $db->prepare("
-    UPDATE _people
+    UPDATE people
     SET name = :name, first_name = :first_name, last_name = :last_name,
         email = :email, title = :title, status = :status,
         level1_program = :l1_program, level2_division = :l2_division,
@@ -101,7 +101,7 @@ $updateFields = $db->prepare("
 ");
 
 $updateAuditOnly = $db->prepare("
-    UPDATE _people
+    UPDATE people
     SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag
     WHERE idir = :idir
 ");
@@ -268,9 +268,9 @@ if ($dryRun) {
 }
 
 // Report overall audit coverage
-$totalPeople = $db->query("SELECT COUNT(*) FROM _people")->fetchColumn();
-$auditedPeople = $db->query("SELECT COUNT(*) FROM _people WHERE last_audited_at IS NOT NULL")->fetchColumn();
-$flaggedPeople = $db->query("SELECT COUNT(*) FROM _people WHERE audit_flag IS NOT NULL")->fetchColumn();
+$totalPeople = $db->query("SELECT COUNT(*) FROM people")->fetchColumn();
+$auditedPeople = $db->query("SELECT COUNT(*) FROM people WHERE last_audited_at IS NOT NULL")->fetchColumn();
+$flaggedPeople = $db->query("SELECT COUNT(*) FROM people WHERE audit_flag IS NOT NULL")->fetchColumn();
 echo "\n  Coverage: $auditedPeople / $totalPeople people audited";
 if ($flaggedPeople > 0) {
     echo " ($flaggedPeople flagged)";
@@ -279,12 +279,12 @@ echo "\n";
 
 // Report inactive access (6+ months since last app access)
 $inactiveAccess = $db->query("
-    SELECT COUNT(*) FROM _people
+    SELECT COUNT(*) FROM people
     WHERE status = 'Active'
     AND (last_accessed_at IS NULL OR last_accessed_at < datetime('now', '-6 months'))
 ")->fetchColumn();
 $neverAccessed = $db->query("
-    SELECT COUNT(*) FROM _people
+    SELECT COUNT(*) FROM people
     WHERE status = 'Active' AND last_accessed_at IS NULL
 ")->fetchColumn();
 if ($inactiveAccess > 0) {
@@ -298,7 +298,7 @@ if ($inactiveAccess > 0) {
     if (!$dryRun) {
         // List the inactive users for review
         $inactiveStmt = $db->query("
-            SELECT idir, name, last_accessed_at FROM _people
+            SELECT idir, name, last_accessed_at FROM people
             WHERE status = 'Active'
             AND (last_accessed_at IS NULL OR last_accessed_at < datetime('now', '-6 months'))
             ORDER BY last_accessed_at ASC NULLS FIRST

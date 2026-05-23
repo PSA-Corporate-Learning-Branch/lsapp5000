@@ -103,7 +103,7 @@ class ExportsAndAuditTest extends TestCase
         $stmt->execute([
             'All People Export',
             'CSV export',
-            'SELECT IDIR, Name FROM people ORDER BY IDIR',
+            'SELECT idir, name FROM people ORDER BY idir',
             json_encode([]),
             'TESTSUPER',
             'TESTSUPER',
@@ -126,7 +126,7 @@ class ExportsAndAuditTest extends TestCase
         ")->fetch();
 
         $this->assertSame(200, $response['status']);
-        $this->assertStringContainsString('IDIR,Name', $response['body']);
+        $this->assertStringContainsString('idir,name', $response['body']);
         $this->assertStringContainsString('TEST001,"Test User 1"', $response['body']);
         $this->assertSame('export_csv', $audit['action'] ?? null);
         $this->assertSame('TESTSUPER', $audit['actor'] ?? null);

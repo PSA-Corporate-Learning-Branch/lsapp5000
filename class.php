@@ -107,7 +107,7 @@ $classStmt = $db->prepare("
         v.zip_postal,
         v.email AS venue_email_live,
         (SELECT GROUP_CONCAT(p.idir, ',')
-           FROM classes_people cp JOIN _people p ON p.id = cp.person_id
+           FROM classes_people cp JOIN people p ON p.id = cp.person_id
            WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
     FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
@@ -129,14 +129,14 @@ if (!empty($class['facilitating'])) {
     $facilIdirs = array_filter($facilIdirs);
     if (!empty($facilIdirs)) {
         $fpPlaceholders = implode(',', array_fill(0, count($facilIdirs), '?'));
-        $fpStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, email, profile_image FROM _people WHERE idir IN ($fpPlaceholders)");
+        $fpStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, email, profile_image FROM people WHERE idir IN ($fpPlaceholders)");
         $fpStmt->execute($facilIdirs);
         $facilitatorPeople = $fpStmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
 $assignedPeople = [];
 if (!empty($class['assigned_person_id'])) {
-    $apStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, email, profile_image FROM _people WHERE id = ?");
+    $apStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, email, profile_image FROM people WHERE id = ?");
     $apStmt->execute([$class['assigned_person_id']]);
     $row = $apStmt->fetch(PDO::FETCH_ASSOC);
     if ($row) {
@@ -147,13 +147,13 @@ if (!empty($class['assigned_person_id'])) {
 // Look up requested by and modified by via FK
 $requestedByPerson = null;
 if (!empty($class['requested_by_person_id'])) {
-    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE id = ?");
+    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
     $rbStmt->execute([$class['requested_by_person_id']]);
     $requestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
 }
 $modifiedByPerson = null;
 if (!empty($class['modified_by_person_id'])) {
-    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE id = ?");
+    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
     $mbStmt->execute([$class['modified_by_person_id']]);
     $modifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
 }
@@ -176,8 +176,8 @@ if (!empty($class['item_code'])) {
 $changesStmt = $db->prepare("
     SELECT cc.*, rb.idir AS requested_by_idir, cb.idir AS completed_by_idir
     FROM classes_changes cc
-    LEFT JOIN _people rb ON rb.id = cc.requested_by_person_id
-    LEFT JOIN _people cb ON cb.id = cc.completed_by_person_id
+    LEFT JOIN people rb ON rb.id = cc.requested_by_person_id
+    LEFT JOIN people cb ON cb.id = cc.completed_by_person_id
     WHERE cc.class_id = :classId
     ORDER BY cc.date_requested DESC
 ");
@@ -187,7 +187,7 @@ $changes = $changesStmt->fetchAll();
 $notesStmt = $db->prepare("
     SELECT cn.*, nb.idir AS noted_by_idir, nb.name AS noted_by_name, nb.preferred_name AS noted_by_preferred_name, nb.last_name AS noted_by_last_name
     FROM classes_notes cn
-    LEFT JOIN _people nb ON nb.id = cn.noted_by_person_id
+    LEFT JOIN people nb ON nb.id = cn.noted_by_person_id
     WHERE cn.class_id = :classId
     ORDER BY cn.date DESC
 ");
@@ -633,7 +633,7 @@ Edit Class
                 // Load people list for add dropdowns (only if admin)
                 $peopleList = [];
                 if (isAdmin()) {
-                    $peopleList = $db->query("SELECT idir, name, preferred_name, last_name FROM _people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+                    $peopleList = $db->query("SELECT idir, name, preferred_name, last_name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
                 }
                 ?>
                 <div class="row g-3 mb-4">

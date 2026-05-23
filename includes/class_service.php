@@ -31,7 +31,7 @@ function setClassFacilitators(PDO $db, string $classId, string $facilitatorsText
         return;
     }
 
-    $lookup = $db->prepare("SELECT id FROM _people WHERE idir = ? COLLATE NOCASE");
+    $lookup = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $insert = $db->prepare(
         "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
     );
@@ -81,7 +81,7 @@ function createServiceRequest(
              requested_by_person_id, status, completed_by_person_id, completed_date,
              request, request_type, response, scheduled)
         VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'),
-                (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), 'Pending', NULL, '',
+                (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), 'Pending', NULL, '',
                 ?, ?, '', ?)
     ");
     $stmt->execute([
@@ -111,7 +111,7 @@ function createClassNote(PDO $db, string $classId, string $text, string $userId)
     $stmt = $db->prepare("
         INSERT INTO classes_notes (creqID, class_id, date, noted_by_person_id, note)
         VALUES (?, ?, datetime('now', 'localtime'),
-                (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), ?)
+                (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?)
     ");
     $stmt->execute([$noteId, $classId, $userId, $text]);
     return ['message' => 'Note added.', 'type' => 'success'];
@@ -142,7 +142,7 @@ function completeServiceRequest(PDO $db, string $classId, string $reqId, string 
     $stmt = $db->prepare("
         UPDATE classes_changes
         SET status = 'Completed',
-            completed_by_person_id = (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE),
+            completed_by_person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE),
             completed_date = datetime('now', 'localtime'),
             response = ?
         WHERE creqID = ? AND class_id = ?
@@ -180,7 +180,7 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $id
         return ['message' => '', 'type' => ''];
     }
 
-    $personStmt = $db->prepare("SELECT id FROM _people WHERE idir = ? COLLATE NOCASE");
+    $personStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $personStmt->execute([$idir]);
     $personId = $personStmt->fetchColumn();
     if ($personId === false) {

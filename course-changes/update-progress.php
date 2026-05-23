@@ -105,7 +105,7 @@ try {
         // Gather stakeholder emails (creator + assignee)
         $stakeholders = [];
         if ($changeData['created_by']) {
-            $creatorStmt = $db->prepare("SELECT email FROM _people WHERE name = ? OR idir = ?");
+            $creatorStmt = $db->prepare("SELECT email FROM people WHERE name = ? OR idir = ?");
             $creatorStmt->execute([$changeData['created_by'], $changeData['created_by']]);
             $creatorEmail = $creatorStmt->fetchColumn();
             if ($creatorEmail) {
@@ -113,7 +113,7 @@ try {
             }
         }
         if ($changeData['assign_to']) {
-            $assignStmt = $db->prepare("SELECT email FROM _people WHERE name = ? OR idir = ?");
+            $assignStmt = $db->prepare("SELECT email FROM people WHERE name = ? OR idir = ?");
             $assignStmt->execute([$changeData['assign_to'], $changeData['assign_to']]);
             $assignEmail = $assignStmt->fetchColumn();
             if ($assignEmail) {

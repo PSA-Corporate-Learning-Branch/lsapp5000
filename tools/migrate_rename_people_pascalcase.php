@@ -12,34 +12,34 @@ enforceCliOnly();
  *
  * Mirrors the Phase E.2 classes migration pattern (commit c25184e). What this does:
  *
- *   1. Renames the storage table `people` -> `_people`.
- *   2. Renames 13 columns on `_people` to snake_case (see $renames below).
+ *   1. Renames the storage table `people` -> `people`.
+ *   2. Renames 13 columns on `people` to snake_case (see $renames below).
  *      IDIR (the primary key) becomes `idir`. The 19 foreign keys across the
  *      schema all reference `people(id)` (the integer surrogate) — none
  *      reference IDIR — so the rename is internal.
  *   3. Drops + recreates the unique IDIR-NOCASE index against `idir`.
  *   4. Recreates the audit triggers (`audit_people_ins/upd/del`) on
- *      `_people` with snake_case JSON keys in the audit payload. Historical
+ *      `people` with snake_case JSON keys in the audit payload. Historical
  *      audit_log rows retain PascalCase keys.
  *   5. Creates a compatibility VIEW named `people` that exposes the legacy
  *      PascalCase column names existing PHP code expects.
  *   6. Creates `people_view_insert/update/delete` INSTEAD OF triggers on
- *      that view so writes through `people` route to `_people`.
+ *      that view so writes through `people` route to `people`.
  *
  * Result: existing PHP that queries `SELECT IDIR FROM people` or writes to
  * it continues to work unchanged. Readers/writers will be migrated to
- * `_people` directly (snake_case columns) in follow-up reader-batch PRs.
+ * `people` directly (snake_case columns) in follow-up reader-batch PRs.
  * Once everything is migrated, the view + INSTEAD OF triggers can be
- * dropped and `_people` renamed back to `people`.
+ * dropped and `people` renamed back to `people`.
  *
  * Run once: php tools/migrate_rename_people_pascalcase.php
  */
 
 require_once __DIR__ . '/../includes/db_connection.php';
 
-$existingStorage = $db->query("SELECT type FROM sqlite_master WHERE name='_people'")->fetchColumn();
+$existingStorage = $db->query("SELECT type FROM sqlite_master WHERE name='people'")->fetchColumn();
 if ($existingStorage === 'table') {
-    echo "_people already exists; migration appears complete.\n";
+    echo "people already exists; migration appears complete.\n";
     exit(0);
 }
 $peopleType = $db->query("SELECT type FROM sqlite_master WHERE name='people'")->fetchColumn();
@@ -79,22 +79,22 @@ try {
     $db->exec("DROP INDEX IF EXISTS idx_people_idir_nocase");
     $db->exec("DROP INDEX IF EXISTS idx_people_role");
 
-    echo "Renaming people -> _people (SQLite auto-rewrites FK refs in child tables)...\n";
-    $db->exec("ALTER TABLE people RENAME TO _people");
+    echo "Renaming people -> people (SQLite auto-rewrites FK refs in child tables)...\n";
+    $db->exec("ALTER TABLE people RENAME TO people");
 
-    echo "Renaming 13 columns on _people...\n";
+    echo "Renaming 13 columns on people...\n";
     foreach ($renames as $old => $new) {
-        $db->exec("ALTER TABLE _people RENAME COLUMN \"$old\" TO \"$new\"");
+        $db->exec("ALTER TABLE people RENAME COLUMN \"$old\" TO \"$new\"");
     }
 
-    echo "Recreating people indexes on _people with snake_case columns...\n";
-    $db->exec("CREATE UNIQUE INDEX idx_people_idir_nocase ON _people(idir COLLATE NOCASE)");
-    $db->exec("CREATE INDEX idx_people_role ON _people(role)");
+    echo "Recreating people indexes on people with snake_case columns...\n";
+    $db->exec("CREATE UNIQUE INDEX idx_people_idir_nocase ON people(idir COLLATE NOCASE)");
+    $db->exec("CREATE INDEX idx_people_role ON people(role)");
 
-    echo "Recreating audit triggers on _people with snake_case JSON keys...\n";
+    echo "Recreating audit triggers on people with snake_case JSON keys...\n";
 
     $db->exec(<<<'SQL'
-CREATE TRIGGER audit_people_ins AFTER INSERT ON _people BEGIN
+CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('people.inserted', 'people', NEW.idir, 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
@@ -110,7 +110,7 @@ END
 SQL);
 
     $db->exec(<<<'SQL'
-CREATE TRIGGER audit_people_upd AFTER UPDATE ON _people BEGIN
+CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('people.updated', 'people', NEW.idir, 'update', audit_actor(), audit_ip(),
         audit_diff(
@@ -136,7 +136,7 @@ END
 SQL);
 
     $db->exec(<<<'SQL'
-CREATE TRIGGER audit_people_del AFTER DELETE ON _people BEGIN
+CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('people.deleted', 'people', OLD.idir, 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'idir', OLD.idir, 'role', OLD.role, 'name', OLD.name, 'preferred_name', OLD.preferred_name, 'email', OLD.email,
@@ -151,7 +151,7 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON _people BEGIN
 END
 SQL);
 
-    echo "Creating compatibility VIEW people -> _people...\n";
+    echo "Creating compatibility VIEW people -> people...\n";
     $db->exec(<<<'SQL'
 CREATE VIEW people AS
 SELECT
@@ -190,14 +190,14 @@ SELECT
     role_level,
     flex_schedule,
     email_notification_mode
-FROM _people
+FROM people
 SQL);
 
     echo "Creating INSTEAD OF triggers on people view...\n";
     $db->exec(<<<'SQL'
 CREATE TRIGGER people_view_insert INSTEAD OF INSERT ON people
 BEGIN
-    INSERT INTO _people (
+    INSERT INTO people (
         idir, id, role, name, email, status, phone, title, super, director,
         pronouns, colors, istore, kepler, last_audited_at, audit_flag,
         level1_program, level2_division, level3_branch, jobcode_desc,
@@ -220,7 +220,7 @@ SQL);
     $db->exec(<<<'SQL'
 CREATE TRIGGER people_view_update INSTEAD OF UPDATE ON people
 BEGIN
-    UPDATE _people SET
+    UPDATE people SET
         idir = NEW.IDIR,
         id = NEW.id,
         role = NEW.Role,
@@ -263,7 +263,7 @@ SQL);
     $db->exec(<<<'SQL'
 CREATE TRIGGER people_view_delete INSTEAD OF DELETE ON people
 BEGIN
-    DELETE FROM _people WHERE idir = OLD.IDIR;
+    DELETE FROM people WHERE idir = OLD.IDIR;
 END
 SQL);
 

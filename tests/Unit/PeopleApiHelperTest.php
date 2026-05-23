@@ -27,9 +27,9 @@ class PeopleApiHelperTest extends TestCase
         require_once __DIR__ . '/../../includes/auth.php';
         require_once __DIR__ . '/../../includes/people_api_helpers.php';
 
-        $this->db->exec("UPDATE _people SET role_level = 1, super = '0' WHERE idir = 'TEST002'");
+        $this->db->exec("UPDATE people SET role_level = 1, super = '0' WHERE idir = 'TEST002'");
         $this->db->exec("
-            INSERT INTO _people (idir, role, name, email, status, super, title, role_level)
+            INSERT INTO people (idir, role, name, email, status, super, title, role_level)
             VALUES ('TESTSUPER', 'Admin', 'Super User', 'super@example.com', 'Active', '1', 'Superadmin', 2)
         ");
     }

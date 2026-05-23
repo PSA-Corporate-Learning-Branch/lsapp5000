@@ -136,7 +136,7 @@ include __DIR__ . '/../includes/header.php';
                         Click table and column names in the schema browser to insert snippets.
                     </p>
                     <textarea class="form-control font-monospace" id="sql_text" name="sql_text" rows="15" required
-                              placeholder="SELECT name, email, role&#10;FROM _people&#10;WHERE status = {status}"><?= htmlspecialchars($sqlText) ?></textarea>
+                              placeholder="SELECT name, email, role&#10;FROM people&#10;WHERE status = {status}"><?= htmlspecialchars($sqlText) ?></textarea>
                 </div>
 
                 <?php if (!empty($paramDefs)) : ?>

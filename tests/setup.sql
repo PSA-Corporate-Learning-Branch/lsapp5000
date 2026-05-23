@@ -4,10 +4,8 @@
 -- Enable foreign keys
 PRAGMA foreign_keys = ON;
 
--- People storage table (snake_case). Phase E #83: legacy PascalCase names
--- live on the `people` compatibility VIEW + INSTEAD OF triggers at the end
--- of this file.
-CREATE TABLE _people (
+-- People table (snake_case post-Phase-E #83).
+CREATE TABLE people (
     idir TEXT PRIMARY KEY,
     id INTEGER UNIQUE,
     role TEXT,
@@ -44,7 +42,7 @@ CREATE TABLE _people (
     flex_schedule TEXT,
     email_notification_mode TEXT NOT NULL DEFAULT 'instant'
 );
-CREATE UNIQUE INDEX idx_people_idir_nocase ON _people(idir COLLATE NOCASE);
+CREATE UNIQUE INDEX idx_people_idir_nocase ON people(idir COLLATE NOCASE);
 
 -- Venues table
 CREATE TABLE venues (
@@ -145,7 +143,7 @@ CREATE TABLE courses (
     min_max TEXT,
     course_notes TEXT,
     requested TEXT,
-    requested_by_person_id INTEGER REFERENCES _people(id),
+    requested_by_person_id INTEGER REFERENCES people(id),
     effective_date TEXT,
     course_description TEXT,
     course_abstract TEXT,
@@ -176,7 +174,7 @@ CREATE TABLE courses (
     is_moodle INTEGER NOT NULL DEFAULT 0 CHECK(is_moodle IN (0, 1)),
     elm_course_id TEXT,
     modified_at TEXT,
-    modified_by_person_id INTEGER REFERENCES _people(id),
+    modified_by_person_id INTEGER REFERENCES people(id),
     platform TEXT,
     hub_published INTEGER NOT NULL DEFAULT 0 CHECK(hub_published IN (0, 1)),
     registration_link TEXT,
@@ -205,7 +203,7 @@ CREATE TABLE classes (
     class_id TEXT PRIMARY KEY,
     status TEXT CHECK(status IN ('Active', 'Inactive', 'Closed', 'Cancelled', 'Deleted', 'Pending', 'Requested', 'Concluded')),
     requested TEXT,
-    requested_by_person_id INTEGER REFERENCES _people(id),
+    requested_by_person_id INTEGER REFERENCES people(id),
     dedicated TEXT,
     course_id TEXT,
     course_name TEXT,
@@ -243,8 +241,8 @@ CREATE TABLE classes (
     evaluations_returned TEXT,
     venue_notified TEXT,
     modified TEXT,
-    modified_by_person_id INTEGER REFERENCES _people(id),
-    assigned_person_id INTEGER REFERENCES _people(id),
+    modified_by_person_id INTEGER REFERENCES people(id),
+    assigned_person_id INTEGER REFERENCES people(id),
     delivery_method TEXT,
     course_category TEXT,
     region TEXT CHECK(region IN ('LM', 'NBC', 'SBC', 'VI')),
@@ -269,9 +267,9 @@ CREATE TABLE classes_changes (
     start_date TEXT,
     city TEXT,
     date_requested TEXT,
-    requested_by_person_id INTEGER REFERENCES _people(id),
+    requested_by_person_id INTEGER REFERENCES people(id),
     status TEXT,
-    completed_by_person_id INTEGER REFERENCES _people(id),
+    completed_by_person_id INTEGER REFERENCES people(id),
     completed_date TEXT,
     request TEXT,
     request_type TEXT,
@@ -285,7 +283,7 @@ CREATE TABLE classes_notes (
     creqID TEXT PRIMARY KEY,
     class_id TEXT,
     date TEXT,
-    noted_by_person_id INTEGER REFERENCES _people(id),
+    noted_by_person_id INTEGER REFERENCES people(id),
     note TEXT,
     FOREIGN KEY (class_id) REFERENCES classes(class_id)
 );
@@ -310,7 +308,7 @@ CREATE TABLE courses_notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     CourseID TEXT NOT NULL,
     Note TEXT NOT NULL,
-    created_by_id INTEGER NOT NULL REFERENCES _people(id),
+    created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(course_id)
@@ -322,7 +320,7 @@ CREATE INDEX idx_courses_notes_created_by_id ON courses_notes(created_by_id);
 CREATE TABLE courses_people (
     CourseID TEXT,
     Role TEXT,
-    person_id INTEGER NOT NULL REFERENCES _people(id),
+    person_id INTEGER NOT NULL REFERENCES people(id),
     Date TEXT,
     ended_at TEXT,
     PRIMARY KEY (CourseID, person_id, Role, Date),
@@ -335,7 +333,7 @@ CREATE INDEX idx_courses_people_person_id ON courses_people(person_id);
 CREATE TABLE classes_people (
     class_id TEXT,
     role TEXT,
-    person_id INTEGER NOT NULL REFERENCES _people(id),
+    person_id INTEGER NOT NULL REFERENCES people(id),
     date TEXT,
     ended_at TEXT,
     PRIMARY KEY (class_id, person_id, role, date),
@@ -372,7 +370,7 @@ CREATE TABLE partner_contacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     partner_id INTEGER,
     idir TEXT,
-    person_id INTEGER REFERENCES _people(id),
+    person_id INTEGER REFERENCES people(id),
     email TEXT,
     name TEXT,
     title TEXT,
@@ -415,7 +413,7 @@ CREATE TABLE functions (
 -- Functions-People junction table
 CREATE TABLE functions_people (
     function_id INTEGER NOT NULL,
-    person_id INTEGER NOT NULL REFERENCES _people(id),
+    person_id INTEGER NOT NULL REFERENCES people(id),
     PRIMARY KEY (function_id, person_id),
     FOREIGN KEY (function_id) REFERENCES functions(id) ON DELETE CASCADE
 );
@@ -508,7 +506,7 @@ CREATE INDEX idx_partner_contacts_partner_id ON partner_contacts(partner_id);
 CREATE INDEX idx_topics_name ON topics(name);
 CREATE INDEX idx_audiences_name ON audiences(name);
 CREATE INDEX idx_delivery_methods_name ON delivery_methods(name);
-CREATE INDEX idx_people_role ON _people(role);
+CREATE INDEX idx_people_role ON people(role);
 CREATE INDEX idx_courses_devpartners_course ON courses_development_partners(course_id);
 CREATE INDEX idx_courses_devpartners_partner ON courses_development_partners(development_partner_id);
 CREATE INDEX idx_functions_people_function ON functions_people(function_id);
@@ -857,7 +855,7 @@ CREATE INDEX IF NOT EXISTS idx_email_queue_created ON email_queue(created_at);
 
 CREATE TABLE IF NOT EXISTS notification_digest_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    person_id INTEGER NOT NULL REFERENCES _people(id),
+    person_id INTEGER NOT NULL REFERENCES people(id),
     recipient_email TEXT NOT NULL,
     template_id INTEGER,
     template_slug TEXT NOT NULL,
@@ -1165,8 +1163,8 @@ CREATE TRIGGER audit_delivery_methods_del AFTER DELETE ON delivery_methods BEGIN
         json_object('id', OLD.id, 'name', OLD.name));
 END;
 
--- people (fires on the storage table `_people`; snake_case JSON payload)
-CREATE TRIGGER audit_people_ins AFTER INSERT ON _people BEGIN
+-- people (snake_case JSON payload)
+CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('people.inserted', 'people', NEW.idir, 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
@@ -1179,7 +1177,7 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON _people BEGIN
             'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
             'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode));
 END;
-CREATE TRIGGER audit_people_upd AFTER UPDATE ON _people BEGIN
+CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('people.updated', 'people', NEW.idir, 'update', audit_actor(), audit_ip(),
         audit_diff(
@@ -1202,7 +1200,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON _people BEGIN
                 'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
                 'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode)));
 END;
-CREATE TRIGGER audit_people_del AFTER DELETE ON _people BEGIN
+CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('people.deleted', 'people', OLD.idir, 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'idir', OLD.idir, 'role', OLD.role, 'name', OLD.name, 'preferred_name', OLD.preferred_name, 'email', OLD.email,
@@ -2922,7 +2920,7 @@ CREATE TABLE IF NOT EXISTS course_scheduling_notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     CourseID TEXT NOT NULL,
     Note TEXT NOT NULL,
-    created_by_id INTEGER NOT NULL REFERENCES _people(id),
+    created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (CourseID) REFERENCES courses(course_id)
@@ -3014,7 +3012,7 @@ CREATE TABLE IF NOT EXISTS scheduling_terms (
     end_date TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft', 'open', 'finalized', 'submitted')),
     notes TEXT,
-    created_by_id INTEGER NOT NULL REFERENCES _people(id),
+    created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT
 );
@@ -3050,7 +3048,7 @@ CREATE INDEX IF NOT EXISTS idx_scheduling_classes_series ON scheduling_classes(s
 CREATE TABLE IF NOT EXISTS scheduling_assignments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     scheduling_class_id INTEGER NOT NULL,
-    person_id INTEGER NOT NULL REFERENCES _people(id),
+    person_id INTEGER NOT NULL REFERENCES people(id),
     role TEXT NOT NULL DEFAULT 'facilitator' CHECK(role IN ('facilitator', 'tech', 'onboard')),
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'confirmed', 'declined')),
     responded_at TEXT,
@@ -3172,7 +3170,7 @@ INSERT INTO leave_types (code, name, color, counts_against_vacation, display_ord
 
 CREATE TABLE IF NOT EXISTS leave_entries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    person_id INTEGER NOT NULL REFERENCES _people(id),
+    person_id INTEGER NOT NULL REFERENCES people(id),
     leave_type_id INTEGER NOT NULL,
     start_date TEXT NOT NULL,
     end_date TEXT NOT NULL,
@@ -3183,7 +3181,7 @@ CREATE TABLE IF NOT EXISTS leave_entries (
     notes TEXT,
     source TEXT NOT NULL DEFAULT 'manual'
         CHECK(source IN ('manual', 'import')),
-    created_by_id INTEGER REFERENCES _people(id),
+    created_by_id INTEGER REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (leave_type_id) REFERENCES leave_types(id)
@@ -3296,110 +3294,3 @@ CREATE TRIGGER audit_github_docs_del AFTER DELETE ON github_docs BEGIN
             'title', OLD.title, 'sha', OLD.sha, 'size', OLD.size));
 END;
 
--- ----------------------------------------------------------------------------
--- People compatibility view (Phase E #83)
-CREATE VIEW people AS
-SELECT
-    idir AS IDIR,
-    id,
-    role AS Role,
-    name AS Name,
-    email AS Email,
-    status AS Status,
-    phone AS Phone,
-    title AS Title,
-    super AS Super,
-    director AS Director,
-    pronouns AS Pronouns,
-    colors AS Colors,
-    istore AS iStore,
-    kepler,
-    last_audited_at,
-    audit_flag,
-    level1_program,
-    level2_division,
-    level3_branch,
-    jobcode_desc,
-    preferred_name,
-    first_name,
-    last_name,
-    guid AS GUID,
-    profile_image,
-    github_handle,
-    github_commits,
-    github_prs,
-    github_issues,
-    github_last_synced,
-    last_accessed_at,
-    contractor_org,
-    role_level,
-    flex_schedule,
-    email_notification_mode
-FROM _people;
-
-CREATE TRIGGER people_view_insert INSTEAD OF INSERT ON people
-BEGIN
-    INSERT INTO _people (
-        idir, id, role, name, email, status, phone, title, super, director,
-        pronouns, colors, istore, kepler, last_audited_at, audit_flag,
-        level1_program, level2_division, level3_branch, jobcode_desc,
-        preferred_name, first_name, last_name, guid, profile_image,
-        github_handle, github_commits, github_prs, github_issues,
-        github_last_synced, last_accessed_at, contractor_org, role_level,
-        flex_schedule, email_notification_mode
-    ) VALUES (
-        NEW.IDIR, NEW.id, NEW.Role, NEW.Name, NEW.Email, NEW.Status, NEW.Phone, NEW.Title, NEW.Super, NEW.Director,
-        NEW.Pronouns, NEW.Colors, NEW.iStore, NEW.kepler, NEW.last_audited_at, NEW.audit_flag,
-        NEW.level1_program, NEW.level2_division, NEW.level3_branch, NEW.jobcode_desc,
-        NEW.preferred_name, NEW.first_name, NEW.last_name, NEW.GUID, NEW.profile_image,
-        NEW.github_handle, COALESCE(NEW.github_commits, 0), COALESCE(NEW.github_prs, 0), COALESCE(NEW.github_issues, 0),
-        NEW.github_last_synced, NEW.last_accessed_at, NEW.contractor_org, COALESCE(NEW.role_level, 0),
-        NEW.flex_schedule, COALESCE(NEW.email_notification_mode, 'instant')
-    );
-END;
-
-CREATE TRIGGER people_view_update INSTEAD OF UPDATE ON people
-BEGIN
-    UPDATE _people SET
-        idir = NEW.IDIR,
-        id = NEW.id,
-        role = NEW.Role,
-        name = NEW.Name,
-        email = NEW.Email,
-        status = NEW.Status,
-        phone = NEW.Phone,
-        title = NEW.Title,
-        super = NEW.Super,
-        director = NEW.Director,
-        pronouns = NEW.Pronouns,
-        colors = NEW.Colors,
-        istore = NEW.iStore,
-        kepler = NEW.kepler,
-        last_audited_at = NEW.last_audited_at,
-        audit_flag = NEW.audit_flag,
-        level1_program = NEW.level1_program,
-        level2_division = NEW.level2_division,
-        level3_branch = NEW.level3_branch,
-        jobcode_desc = NEW.jobcode_desc,
-        preferred_name = NEW.preferred_name,
-        first_name = NEW.first_name,
-        last_name = NEW.last_name,
-        guid = NEW.GUID,
-        profile_image = NEW.profile_image,
-        github_handle = NEW.github_handle,
-        github_commits = NEW.github_commits,
-        github_prs = NEW.github_prs,
-        github_issues = NEW.github_issues,
-        github_last_synced = NEW.github_last_synced,
-        last_accessed_at = NEW.last_accessed_at,
-        contractor_org = NEW.contractor_org,
-        role_level = NEW.role_level,
-        flex_schedule = NEW.flex_schedule,
-        email_notification_mode = NEW.email_notification_mode
-    WHERE idir = OLD.IDIR;
-END;
-
-CREATE TRIGGER people_view_delete INSTEAD OF DELETE ON people
-BEGIN
-    DELETE FROM _people WHERE idir = OLD.IDIR;
-END;

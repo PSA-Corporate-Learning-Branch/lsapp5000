@@ -68,13 +68,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_once __DIR__ . '/includes/email_service.php';
                 if (function_exists('triggerEmailEvent')) {
                     $currentUser = getAuthenticatedUser();
-                    $editorStmt = $db->prepare("SELECT email, name FROM _people WHERE idir = ?");
+                    $editorStmt = $db->prepare("SELECT email, name FROM people WHERE idir = ?");
                     $editorStmt->execute([$currentUser]);
                     $editor = $editorStmt->fetch(PDO::FETCH_ASSOC);
 
                     $teamStmt = $db->prepare("
                         SELECT DISTINCT p.email FROM courses_people cp
-                        JOIN _people p ON p.id = cp.person_id
+                        JOIN people p ON p.id = cp.person_id
                         WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'Developer')
                           AND cp.ended_at IS NULL
                           AND p.email IS NOT NULL AND p.email != ''

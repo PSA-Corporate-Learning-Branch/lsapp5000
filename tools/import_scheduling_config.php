@@ -120,9 +120,9 @@ $configStmt = $db->prepare("
 // Resolve an actor person_id for imported notes. Phase 4 made created_by_id
 // NOT NULL, so we bind the first super-user at script start. If none exists,
 // bail rather than violate the FK.
-$importerId = (int)$db->query("SELECT id FROM _people WHERE role_level = 2 ORDER BY id LIMIT 1")->fetchColumn();
+$importerId = (int)$db->query("SELECT id FROM people WHERE role_level = 2 ORDER BY id LIMIT 1")->fetchColumn();
 if (!$importerId) {
-    fwrite(STDERR, "No super-user (role_level=2) found in _people; cannot attribute imported notes.\n");
+    fwrite(STDERR, "No super-user (role_level=2) found in people; cannot attribute imported notes.\n");
     exit(1);
 }
 // Idempotent: skip seeding if the course already has any scheduling note.

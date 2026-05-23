@@ -9,16 +9,16 @@ class DatabaseConnectionTest extends TestCase
 {
     public function testDatabaseIsWritable(): void
     {
-        $stmt = $this->db->prepare('INSERT INTO people (IDIR, Name) VALUES (?, ?)');
+        $stmt = $this->db->prepare('INSERT INTO people (idir, name) VALUES (?, ?)');
         $result = $stmt->execute(['TEST999', 'Test User']);
 
         $this->assertTrue($result);
 
-        $stmt = $this->db->query("SELECT * FROM people WHERE IDIR = 'TEST999'");
+        $stmt = $this->db->query("SELECT * FROM people WHERE idir = 'TEST999'");
         $person = $stmt->fetch();
 
-        $this->assertEquals('TEST999', $person['IDIR']);
-        $this->assertEquals('Test User', $person['Name']);
+        $this->assertEquals('TEST999', $person['idir']);
+        $this->assertEquals('Test User', $person['name']);
     }
 
     public function testForeignKeysEnabled(): void
@@ -32,10 +32,7 @@ class DatabaseConnectionTest extends TestCase
     public function testTablesExist(): void
     {
         $expectedTables = [
-            // Phase E (people): `people` is intentionally absent — it's a
-            // compatibility view over `_people` during the reader-migration
-            // sequence (see PeoplePascalCaseCompatibilityViewTest).
-            '_people', 'venues', 'courses', 'classes',
+            'people', 'venues', 'courses', 'classes',
             'topics', 'audiences', 'delivery_methods',
             'partners', 'platforms', 'courses_people',
             'classes_changes', 'classes_notes',
@@ -65,6 +62,6 @@ class DatabaseConnectionTest extends TestCase
         $this->assertSame('table', $stmt->fetchColumn(), 'Post-Phase-E.2: `classes` should be a plain table (no compatibility view)');
 
         $stmt = $this->db->query("SELECT type FROM sqlite_master WHERE name='people'");
-        $this->assertSame('view', $stmt->fetchColumn(), 'Phase E (people, in flight): `people` is a compatibility view over `_people`');
+        $this->assertSame('table', $stmt->fetchColumn(), 'Post-Phase-E (people): `people` is a plain table (no compatibility view)');
     }
 }

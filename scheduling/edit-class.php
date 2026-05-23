@@ -55,7 +55,7 @@ $assignments = getClassAssignments($db, $classId);
 
 // Load people for facilitator picker
 $people = $db->query(
-    "SELECT idir, name FROM _people WHERE status = 'Active' ORDER BY name"
+    "SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name"
 )->fetchAll();
 
 // Load courses for selector (webinar/classroom/blended only)

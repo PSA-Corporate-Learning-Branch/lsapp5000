@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $batchStmt = $db->prepare("
             SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, audit_flag
-            FROM _people
+            FROM people
             WHERE status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
             ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
             LIMIT :limit
@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $updatedNames = [];
 
         $updateFieldsStmt = $db->prepare("
-            UPDATE _people
+            UPDATE people
             SET name = COALESCE(NULLIF(:name, ''), name),
                 first_name = COALESCE(NULLIF(:first_name, ''), first_name),
                 last_name = COALESCE(NULLIF(:last_name, ''), last_name),
@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             WHERE idir = :idir
         ");
         $updateAuditOnlyStmt = $db->prepare("
-            UPDATE _people SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag WHERE idir = :idir
+            UPDATE people SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag WHERE idir = :idir
         ");
 
         foreach ($batch as $idx => $p) {
@@ -194,7 +194,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     // Create the person
                     $insStmt = $db->prepare("
-                        INSERT INTO _people (idir, name, email, title, status, super, role)
+                        INSERT INTO people (idir, name, email, title, status, super, role)
                         VALUES (:idir, :name, :email, :title, 'Active', '0', NULL)
                     ");
                     $insStmt->execute([
@@ -251,7 +251,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Last audit timestamp
-$lastAuditRow = $db->query("SELECT MAX(last_audited_at) as last_audit FROM _people WHERE last_audited_at IS NOT NULL")->fetch(PDO::FETCH_ASSOC);
+$lastAuditRow = $db->query("SELECT MAX(last_audited_at) as last_audit FROM people WHERE last_audited_at IS NOT NULL")->fetch(PDO::FETCH_ASSOC);
 $lastAuditAt = $lastAuditRow['last_audit'] ?? null;
 
 // Load pending access requests
@@ -316,7 +316,7 @@ $orderBy = match ($sortOrder) {
 };
 
 $query = "SELECT p.*, t.name AS team_name, t.is_branch AS team_is_branch
-          FROM _people p
+          FROM people p
           LEFT JOIN teams t ON t.id = p.role
           $whereClause
           ORDER BY $orderBy";
@@ -348,7 +348,7 @@ include 'includes/header.php';
                         <div class="mb-4">
                             <label class="form-label">Status</label>
                             <?php
-                            $statusOptions = $db->query("SELECT DISTINCT status FROM _people WHERE status IS NOT NULL ORDER BY status")->fetchAll(PDO::FETCH_COLUMN);
+                            $statusOptions = $db->query("SELECT DISTINCT status FROM people WHERE status IS NOT NULL ORDER BY status")->fetchAll(PDO::FETCH_COLUMN);
                             foreach ($statusOptions as $statusOption) :
                                 ?>
                             <div class="form-check">
