@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
     if ($action === 'create') {
         $courseName = sanitizeText($_POST['CourseName'] ?? '');
         $newStatus = $_POST['Status'] ?? 'Draft';
-        if (!in_array($newStatus, ['Draft', 'Request'])) {
+        if (!in_array($newStatus, ['Draft', 'Requested'])) {
             $newStatus = 'Draft';
         }
 
@@ -118,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
             ]);
 
             // If submitting for review, send email notifications
-            if ($newStatus === 'Request') {
+            if ($newStatus === 'Requested') {
                 require_once hubIncludesDir() . '/email_service.php';
                 $submitterContact = null;
                 foreach ($contacts as $c) {
@@ -199,7 +199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
 
                 // If status changed to Request, send email notifications
                 $wasRequest = in_array($existingCourse['status'], ['Request', 'Requested']);
-                if ($newStatus === 'Request' && !$wasRequest) {
+                if ($newStatus === 'Requested' && !$wasRequest) {
                     require_once hubIncludesDir() . '/email_service.php';
                     $submitterContact = null;
                     foreach ($contacts as $c) {
@@ -582,7 +582,7 @@ include __DIR__ . '/../includes/header.php';
                                                     </label>
                                                 </div>
                                                 <div class="form-check form-check-inline">
-                                                    <input class="form-check-input" type="radio" name="Status" id="newStatusRequest" value="Request">
+                                                    <input class="form-check-input" type="radio" name="Status" id="newStatusRequest" value="Requested">
                                                     <label class="form-check-label" for="newStatusRequest">
                                                         <strong>Request</strong>
                                                         <small class="d-block text-body-secondary">Submit for review and approval</small>
@@ -699,7 +699,7 @@ include __DIR__ . '/../includes/header.php';
                                                         </label>
                                                     </div>
                                                     <div class="form-check form-check-inline">
-                                                        <input class="form-check-input" type="radio" name="Status" id="statusRequest" value="Request"
+                                                        <input class="form-check-input" type="radio" name="Status" id="statusRequest" value="Requested"
                                                             <?= in_array($editCourse['status'], ['Request', 'Requested']) ? 'checked' : '' ?>>
                                                         <label class="form-check-label" for="statusRequest">
                                                             <strong>Request</strong>
