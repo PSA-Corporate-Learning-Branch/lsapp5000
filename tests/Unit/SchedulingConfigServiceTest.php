@@ -112,7 +112,7 @@ class SchedulingConfigServiceTest extends TestCase
     public function testGetCourseSchedulersReturnsPeopleWithSchedulerRole(): void
     {
         $this->db->exec(
-            "INSERT INTO courses_people (CourseID, person_id, Role, Date) VALUES ('COURSE001', 3, 'Scheduler', '2026-01-01')"
+            "INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 3, 'Scheduler', '2026-01-01')"
         );
         $schedulers = getCourseSchedulers($this->db, 'COURSE001');
         $this->assertCount(1, $schedulers);
@@ -358,7 +358,7 @@ class SchedulingConfigServiceTest extends TestCase
 
         // Add a Facilitator on the course team
         $this->db->exec(
-            "INSERT INTO courses_people (CourseID, person_id, Role, Date) VALUES ('COURSE003', 1, 'Facilitator', '2026-01-01')"
+            "INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE003', 1, 'Facilitator', '2026-01-01')"
         );
 
         // Course times

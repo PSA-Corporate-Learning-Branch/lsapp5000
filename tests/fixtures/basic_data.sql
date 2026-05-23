@@ -19,7 +19,7 @@ INSERT INTO classes (class_id, course_id, start_date, end_date, venue_id, status
 ('CLASS002', 'COURSE002', '2025-11-15', '2025-11-15', 2, 'Active', 20, 25),
 ('CLASS003', 'COURSE001', '2025-10-01', '2025-10-03', 1, 'Active', 10, 20);
 
-INSERT INTO courses_people (CourseID, Role, person_id, Date) VALUES
+INSERT INTO courses_people (course_id, role, person_id, date) VALUES
 ('COURSE001', 'Instructor', 1, '2025-01-01'),
 ('COURSE001', 'Developer', 2, '2025-01-01'),
 ('COURSE002', 'Instructor', 1, '2025-02-01');

@@ -71,7 +71,7 @@ if ($before === 0) {
         echo "  classes orphans deleted: $n\n";
 
         // 4. Delete orphan courses_people (parent course already gone).
-        $n = $db->exec("DELETE FROM courses_people WHERE CourseID NOT IN (SELECT course_id FROM courses)");
+        $n = $db->exec("DELETE FROM courses_people WHERE course_id NOT IN (SELECT course_id FROM courses)");
         echo "  courses_people orphans deleted: $n\n";
 
         $db->commit();

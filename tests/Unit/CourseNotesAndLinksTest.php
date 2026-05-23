@@ -24,35 +24,35 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testInsertAndRetrieveNote(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Test note content', 1)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Test note content', 1)");
 
-        $stmt = $this->db->prepare("SELECT * FROM courses_notes WHERE CourseID = ?");
+        $stmt = $this->db->prepare("SELECT * FROM courses_notes WHERE course_id = ?");
         $stmt->execute(['COURSE001']);
         $note = $stmt->fetch();
 
-        $this->assertEquals('Test note content', $note['Note']);
+        $this->assertEquals('Test note content', $note['note']);
         $this->assertEquals(1, (int)$note['created_by_id']);
         $this->assertNotEmpty($note['created_at']);
     }
 
     public function testUpdateNote(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Original', 1)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Original', 1)");
         $id = $this->db->lastInsertId();
 
-        $this->db->prepare("UPDATE courses_notes SET Note = ?, updated_at = datetime('now') WHERE id = ?")->execute(['Updated', $id]);
+        $this->db->prepare("UPDATE courses_notes SET note = ?, updated_at = datetime('now') WHERE id = ?")->execute(['Updated', $id]);
 
-        $stmt = $this->db->prepare("SELECT Note, updated_at FROM courses_notes WHERE id = ?");
+        $stmt = $this->db->prepare("SELECT note, updated_at FROM courses_notes WHERE id = ?");
         $stmt->execute([$id]);
         $note = $stmt->fetch();
 
-        $this->assertEquals('Updated', $note['Note']);
+        $this->assertEquals('Updated', $note['note']);
         $this->assertNotNull($note['updated_at']);
     }
 
     public function testDeleteNote(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'To delete', 1)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'To delete', 1)");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("DELETE FROM courses_notes WHERE id = ?")->execute([$id]);
@@ -64,34 +64,34 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testNoteAuditTriggerOnInsert(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Audited note', 1)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Audited note', 1)");
 
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_notes' AND action = 'insert' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
 
-        $this->assertEquals('Audited note', $context['Note']);
-        $this->assertEquals('COURSE001', $context['CourseID']);
+        $this->assertEquals('Audited note', $context['note']);
+        $this->assertEquals('COURSE001', $context['course_id']);
     }
 
     public function testNoteAuditTriggerOnDelete(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Will delete', 1)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Will delete', 1)");
         $id = $this->db->lastInsertId();
         $this->db->prepare("DELETE FROM courses_notes WHERE id = ?")->execute([$id]);
 
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_notes' AND action = 'delete' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
 
-        $this->assertEquals('Will delete', $context['Note']);
+        $this->assertEquals('Will delete', $context['note']);
     }
 
     public function testMultipleNotesPerCourse(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Note 1', 1)");
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Note 2', 2)");
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE002', 'Note 3', 1)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Note 1', 1)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Note 2', 2)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE002', 'Note 3', 1)");
 
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM courses_notes WHERE CourseID = ?");
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM courses_notes WHERE course_id = ?");
         $stmt->execute(['COURSE001']);
         $this->assertEquals(2, $stmt->fetchColumn());
     }
@@ -106,9 +106,9 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testInsertAndRetrieveLink(): void
     {
-        $this->db->exec("INSERT INTO courses_links (CourseID, url, title, description, created_by) VALUES ('COURSE001', 'https://example.com', 'Example Link', 'A test link', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, description, created_by) VALUES ('COURSE001', 'https://example.com', 'Example Link', 'A test link', 'testuser')");
 
-        $stmt = $this->db->prepare("SELECT * FROM courses_links WHERE CourseID = ?");
+        $stmt = $this->db->prepare("SELECT * FROM courses_links WHERE course_id = ?");
         $stmt->execute(['COURSE001']);
         $link = $stmt->fetch();
 
@@ -120,7 +120,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testUpdateLink(): void
     {
-        $this->db->exec("INSERT INTO courses_links (CourseID, url, title, created_by) VALUES ('COURSE001', 'https://old.com', 'Old Title', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by) VALUES ('COURSE001', 'https://old.com', 'Old Title', 'testuser')");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("UPDATE courses_links SET url = ?, title = ?, updated_at = datetime('now') WHERE id = ?")->execute(['https://new.com', 'New Title', $id]);
@@ -136,7 +136,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testDeleteLink(): void
     {
-        $this->db->exec("INSERT INTO courses_links (CourseID, url, title, created_by) VALUES ('COURSE001', 'https://delete.me', 'Delete Me', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by) VALUES ('COURSE001', 'https://delete.me', 'Delete Me', 'testuser')");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("DELETE FROM courses_links WHERE id = ?")->execute([$id]);
@@ -148,7 +148,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testLinkAuditTriggerOnInsert(): void
     {
-        $this->db->exec("INSERT INTO courses_links (CourseID, url, title, created_by) VALUES ('COURSE001', 'https://audit.test', 'Audit Test', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by) VALUES ('COURSE001', 'https://audit.test', 'Audit Test', 'testuser')");
 
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_links' AND action = 'insert' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
@@ -159,7 +159,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testLinkAuditTriggerOnUpdate(): void
     {
-        $this->db->exec("INSERT INTO courses_links (CourseID, url, title, created_by) VALUES ('COURSE001', 'https://old.com', 'Old', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by) VALUES ('COURSE001', 'https://old.com', 'Old', 'testuser')");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("UPDATE courses_links SET title = ? WHERE id = ?")->execute(['New', $id]);
@@ -174,10 +174,10 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testLinkSortOrder(): void
     {
-        $this->db->exec("INSERT INTO courses_links (CourseID, url, title, sort_order) VALUES ('COURSE001', 'https://b.com', 'B Link', 20)");
-        $this->db->exec("INSERT INTO courses_links (CourseID, url, title, sort_order) VALUES ('COURSE001', 'https://a.com', 'A Link', 10)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, sort_order) VALUES ('COURSE001', 'https://b.com', 'B Link', 20)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, sort_order) VALUES ('COURSE001', 'https://a.com', 'A Link', 10)");
 
-        $stmt = $this->db->prepare("SELECT title FROM courses_links WHERE CourseID = ? ORDER BY sort_order, title");
+        $stmt = $this->db->prepare("SELECT title FROM courses_links WHERE course_id = ? ORDER BY sort_order, title");
         $stmt->execute(['COURSE001']);
         $links = $stmt->fetchAll();
 
@@ -187,7 +187,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testLinkDescriptionOptional(): void
     {
-        $this->db->exec("INSERT INTO courses_links (CourseID, url, title) VALUES ('COURSE001', 'https://nodesc.com', 'No Description')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title) VALUES ('COURSE001', 'https://nodesc.com', 'No Description')");
 
         $stmt = $this->db->prepare("SELECT description FROM courses_links WHERE url = ?");
         $stmt->execute(['https://nodesc.com']);
@@ -208,7 +208,7 @@ class CourseNotesAndLinksTest extends TestCase
         $stmt = $this->db->prepare("
             SELECT title, url, created_by
             FROM courses_links
-            WHERE CourseID = ?
+            WHERE course_id = ?
             ORDER BY sort_order, title
         ");
         $stmt->execute(['COURSE001']);
@@ -243,7 +243,7 @@ class CourseNotesAndLinksTest extends TestCase
         // `people` — views don't expose rowid.
         $this->db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
         $stmt = $this->db->prepare(
-            "INSERT INTO courses_people (CourseID, person_id, Role, Date)
+            "INSERT INTO courses_people (course_id, person_id, role, date)
              SELECT ?, id, ?, ? FROM people WHERE IDIR = ? COLLATE NOCASE"
         );
         $stmt->execute([$courseId, $role, $date, $idir]);
@@ -257,13 +257,13 @@ class CourseNotesAndLinksTest extends TestCase
         $stmt = $this->db->prepare("
             SELECT cp.*, p.idir FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = ? AND cp.Role = 'Facilitator'
+            WHERE cp.course_id = ? AND cp.role = 'Facilitator'
         ");
         $stmt->execute(['COURSE001']);
         $member = $stmt->fetch();
 
         $this->assertEquals('facilitator1', $member['idir']);
-        $this->assertEquals('Facilitator', $member['Role']);
+        $this->assertEquals('Facilitator', $member['role']);
     }
 
     public function testMultipleRolesPerCourse(): void
@@ -276,7 +276,7 @@ class CourseNotesAndLinksTest extends TestCase
         $this->insertCoursePerson('COURSE001', 'person_b', 'Developer', '2026-01-01');
         $this->insertCoursePerson('COURSE001', 'person_c', 'Facilitator', '2026-01-01');
 
-        $stmt = $this->db->prepare("SELECT COUNT(DISTINCT Role) FROM courses_people WHERE CourseID = ?");
+        $stmt = $this->db->prepare("SELECT COUNT(DISTINCT role) FROM courses_people WHERE course_id = ?");
         $stmt->execute(['COURSE001']);
         $this->assertGreaterThanOrEqual(3, $stmt->fetchColumn());
     }
@@ -290,9 +290,9 @@ class CourseNotesAndLinksTest extends TestCase
         $this->insertCoursePerson('COURSE001', 'dev_new', 'Developer', '2026-03-01');
 
         $stmt = $this->db->prepare("
-            SELECT p.IDIR, cp.Date FROM courses_people cp
+            SELECT p.IDIR, cp.date FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = ? AND cp.Role = 'Developer' ORDER BY cp.Date DESC
+            WHERE cp.course_id = ? AND cp.role = 'Developer' ORDER BY cp.date DESC
         ");
         $stmt->execute(['COURSE001']);
         $developers = $stmt->fetchAll();
@@ -308,15 +308,15 @@ class CourseNotesAndLinksTest extends TestCase
 
         $this->db->prepare("
             DELETE FROM courses_people
-            WHERE CourseID = ?
+            WHERE course_id = ?
               AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
-              AND Role = ? AND Date = ?
+              AND role = ? AND date = ?
         ")->execute(['COURSE001', 'to_remove', 'Facilitator', '2026-03-01']);
 
         $stmt = $this->db->prepare("
             SELECT COUNT(*) FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = ? AND p.IDIR = 'to_remove'
+            WHERE cp.course_id = ? AND p.IDIR = 'to_remove'
         ");
         $stmt->execute(['COURSE001']);
         $this->assertEquals(0, $stmt->fetchColumn());
@@ -330,7 +330,7 @@ class CourseNotesAndLinksTest extends TestCase
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_people' AND action = 'insert' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
 
-        $this->assertEquals('Subject Matter Expert', $context['Role']);
+        $this->assertEquals('Subject Matter Expert', $context['role']);
         $expectedId = (int)$this->db->query("SELECT id FROM people WHERE IDIR = 'audit_member'")->fetchColumn();
         $this->assertEquals($expectedId, $context['person_id']);
     }
@@ -342,13 +342,13 @@ class CourseNotesAndLinksTest extends TestCase
         $delMemberId = (int)$this->db->query("SELECT id FROM people WHERE IDIR = 'del_member'")->fetchColumn();
         $this->db->prepare("
             DELETE FROM courses_people
-            WHERE CourseID = 'COURSE001' AND person_id = ? AND Role = 'Facilitator'
+            WHERE course_id = 'COURSE001' AND person_id = ? AND role = 'Facilitator'
         ")->execute([$delMemberId]);
 
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_people' AND action = 'delete' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
 
-        $this->assertEquals('Facilitator', $context['Role']);
+        $this->assertEquals('Facilitator', $context['role']);
         $this->assertEquals($delMemberId, $context['person_id']);
     }
 
@@ -363,7 +363,7 @@ class CourseNotesAndLinksTest extends TestCase
         $stmt = $this->db->prepare("
             SELECT p.email FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
+            WHERE cp.course_id = ? AND cp.role IN ('Course Steward', 'steward')
               AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
         ");
 

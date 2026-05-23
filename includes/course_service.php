@@ -23,7 +23,7 @@ function addCourseNote(PDO $db, int|string $courseId, string $text, string $user
     if ($personId === false) {
         return ['message' => 'Author not found.', 'type' => 'danger'];
     }
-    $stmt = $db->prepare("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES (?, ?, ?)");
+    $stmt = $db->prepare("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES (?, ?, ?)");
     $stmt->execute([$courseId, $text, (int)$personId]);
     return ['message' => 'Note added.', 'type' => 'success'];
 }
@@ -46,7 +46,7 @@ function editCourseNote(PDO $db, int $noteId, string $text, string $userId): arr
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
         $stmt = $db->prepare(
-            "UPDATE courses_notes SET Note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
+            "UPDATE courses_notes SET note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
         );
         $stmt->execute([$text, $noteId]);
         return ['message' => 'Note updated.', 'type' => 'success'];
@@ -95,7 +95,7 @@ function addCourseLink(
         return ['message' => '', 'type' => ''];
     }
     $stmt = $db->prepare(
-        "INSERT INTO courses_links (CourseID, url, title, description, created_by) VALUES (?, ?, ?, ?, ?)"
+        "INSERT INTO courses_links (course_id, url, title, description, created_by) VALUES (?, ?, ?, ?, ?)"
     );
     $stmt->execute([$courseId, $url, $title, $description ?: null, $userId]);
     return ['message' => 'Link added.', 'type' => 'success'];
@@ -160,7 +160,7 @@ function addCourseTeamMember(PDO $db, int|string $courseId, string $idir, string
     $personPkValue = $personCheck->fetchColumn();
     if ($personPkValue !== false) {
         $stmt = $db->prepare(
-            "INSERT OR IGNORE INTO courses_people (CourseID, person_id, Role, Date) VALUES (?, ?, ?, date('now'))"
+            "INSERT OR IGNORE INTO courses_people (course_id, person_id, role, date) VALUES (?, ?, ?, date('now'))"
         );
         $stmt->execute([$courseId, (int)$personPkValue, $role]);
         return ['message' => $role . ' added.', 'type' => 'success'];
@@ -185,9 +185,9 @@ function retireCourseTeamMember(PDO $db, int|string $courseId, string $idir, str
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = datetime('now', 'localtime')
-        WHERE CourseID = ?
+        WHERE course_id = ?
           AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
-          AND Role = ? AND Date = ? AND ended_at IS NULL
+          AND role = ? AND date = ? AND ended_at IS NULL
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
     if ($stmt->rowCount() > 0) {
@@ -212,9 +212,9 @@ function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $idir, 
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = NULL
-        WHERE CourseID = ?
+        WHERE course_id = ?
           AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
-          AND Role = ? AND Date = ?
+          AND role = ? AND date = ?
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
     if ($stmt->rowCount() > 0) {
@@ -241,9 +241,9 @@ function deleteCourseTeamHistory(PDO $db, int|string $courseId, string $idir, st
     }
     $stmt = $db->prepare("
         DELETE FROM courses_people
-        WHERE CourseID = ?
+        WHERE course_id = ?
           AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
-          AND Role = ? AND Date = ?
+          AND role = ? AND date = ?
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
     return ['message' => 'Team entry permanently deleted.', 'type' => 'danger'];

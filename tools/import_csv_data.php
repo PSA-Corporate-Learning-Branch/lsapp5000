@@ -108,6 +108,10 @@ $csvAliases = [
         'ClassID' => 'class_id',
         // NotedBy intentionally omitted — resolved to noted_by_person_id below.
     ],
+    'courses_people' => [
+        'CourseID' => 'course_id',
+        // IDIR intentionally omitted — resolved to person_id below.
+    ],
     'courses' => [
         'CourseID' => 'course_id',
         'CourseName' => 'course_name',
@@ -993,7 +997,7 @@ try {
     // Normalize course team role names from CSV shorthand
     $roleNormalizations = ['dev' => 'Developer', 'steward' => 'Course Steward'];
     foreach ($roleNormalizations as $old => $new) {
-        $db->prepare("UPDATE courses_people SET Role = ? WHERE Role = ?")->execute([$new, $old]);
+        $db->prepare("UPDATE courses_people SET role = ? WHERE role = ?")->execute([$new, $old]);
     }
     echo "✓ Normalized course team role names (dev→Developer, steward→Course Steward)\n";
 

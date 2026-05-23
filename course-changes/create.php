@@ -362,7 +362,7 @@ if ($step === 8) {
     $teamStmt = $db->prepare("
         SELECT DISTINCT p.email FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        WHERE cp.CourseID = ?
+        WHERE cp.course_id = ?
           AND cp.ended_at IS NULL
           AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
     ");
@@ -448,15 +448,15 @@ if ($step === 8) {
         // Look up course-people roles for this course
         $rolePlaceholders = implode(',', array_fill(0, count($notificationRecipients), '?'));
         $roleStmt = $db->prepare("
-            SELECT p.email, cp.Role
+            SELECT p.email, cp.role
             FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = ? AND cp.ended_at IS NULL
+            WHERE cp.course_id = ? AND cp.ended_at IS NULL
               AND p.email IN ($rolePlaceholders)
         ");
         $roleStmt->execute(array_merge([$courseid], $notificationRecipients));
         foreach ($roleStmt->fetchAll() as $row) {
-            $courseRolesByEmail[$row['email']][] = ucfirst($row['Role']);
+            $courseRolesByEmail[$row['email']][] = ucfirst($row['role']);
         }
     }
 

@@ -132,26 +132,26 @@ $canEdit = isAdmin() || getAuthenticatedUser() === $idir;
 
 // Get courses this person is currently a team member of (not retired)
 $coursesStmt = $db->prepare("
-    SELECT c.*, cp.Role, cp.Date
+    SELECT c.*, cp.role, cp.date
     FROM courses_people cp
-    JOIN courses c ON c.course_id = cp.CourseID
+    JOIN courses c ON c.course_id = cp.course_id
     JOIN people pp ON pp.id = cp.person_id
     WHERE pp.idir = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
-    ORDER BY cp.Role, c.course_name
+    ORDER BY cp.role, c.course_name
 ");
 $coursesStmt->execute([$idir]);
 $courses = $coursesStmt->fetchAll();
 
 // Get only CURRENT role assignments (ended_at IS NULL means still on the team)
 $currentRolesStmt = $db->prepare("
-    SELECT c.course_id, c.course_name, cp.Role, cp.Date
+    SELECT c.course_id, c.course_name, cp.role, cp.date
     FROM courses_people cp
-    JOIN courses c ON c.course_id = cp.CourseID
+    JOIN courses c ON c.course_id = cp.course_id
     JOIN people pp ON pp.id = cp.person_id
     WHERE pp.idir = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
-    ORDER BY cp.Role, c.course_name
+    ORDER BY cp.role, c.course_name
 ");
 $currentRolesStmt->execute([$idir]);
 $currentRoles = $currentRolesStmt->fetchAll();
@@ -360,7 +360,7 @@ if (!empty($person['role'])) {
             <?php if (!empty($currentRoles)) :
                 $roleGroups = [];
                 foreach ($currentRoles as $c) {
-                    $roleGroups[$c['Role']][] = $c;
+                    $roleGroups[$c['role']][] = $c;
                 }
                 ?>
             <div data-pf-anchor="person-course-team-roles">
@@ -707,7 +707,7 @@ if (!empty($person['role'])) {
                         <?php if (!empty($courses)) :
                             $coursesByRole = [];
                             foreach ($courses as $c) {
-                                $coursesByRole[$c['Role'] ?: 'Unassigned'][] = $c;
+                                $coursesByRole[$c['role'] ?: 'Unassigned'][] = $c;
                             }
                             ?>
                             <?php foreach ($coursesByRole as $roleName => $roleCourses) :

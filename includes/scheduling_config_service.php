@@ -41,12 +41,12 @@ function getCourseSchedulingConfig(PDO $db, string $courseId): ?array
 function getCourseSchedulers(PDO $db, string $courseId): array
 {
     $stmt = $db->prepare("
-        SELECT DISTINCT p.idir, cp.Date,
+        SELECT DISTINCT p.idir, cp.date,
                p.name, p.preferred_name, p.last_name,
                p.title, p.profile_image
         FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        WHERE cp.CourseID = ? AND cp.Role = 'Scheduler'
+        WHERE cp.course_id = ? AND cp.role = 'Scheduler'
           AND cp.ended_at IS NULL
         ORDER BY p.last_name, p.name
     ");
@@ -535,7 +535,7 @@ function createCourseSeriesInTerm(
         $facStmt = $db->prepare(
             "SELECT DISTINCT p.idir FROM courses_people cp
              JOIN people p ON p.id = cp.person_id
-             WHERE cp.CourseID = ? AND cp.Role = 'Facilitator'
+             WHERE cp.course_id = ? AND cp.role = 'Facilitator'
                AND cp.ended_at IS NULL"
         );
         $facStmt->execute([$courseId]);

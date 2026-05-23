@@ -30,12 +30,12 @@ function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): arr
     $skipValues = ['yes', 'no', '0', '1', 'testing', 'test', 'n/a', 'na', 'none', 'tbd'];
 
     $insertStmt = $db->prepare("
-        INSERT INTO courses_links (CourseID, url, title, description, created_by, sort_order)
+        INSERT INTO courses_links (course_id, url, title, description, created_by, sort_order)
         VALUES (:course, :url, :title, :description, :created_by, :sort_order)
     ");
 
     $checkStmt = $db->prepare("
-        SELECT COUNT(*) FROM courses_links WHERE CourseID = ? AND url = ?
+        SELECT COUNT(*) FROM courses_links WHERE course_id = ? AND url = ?
     ");
 
     $stats = [
