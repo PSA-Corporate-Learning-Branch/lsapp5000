@@ -40,12 +40,12 @@ class PersonEditRequestTest extends TestCase
 
         $this->assertSame('Profile updated.', $response['session']['_flash']['message'] ?? null);
         $this->assertSame('success', $response['session']['_flash']['type'] ?? null);
-        $this->assertSame('Test User 1', $person['Name']);
-        $this->assertSame('test1@example.com', $person['Email']);
-        $this->assertSame('Facilitator', $person['Title']);
+        $this->assertSame('Test User 1', $person['name']);
+        $this->assertSame('test1@example.com', $person['email']);
+        $this->assertSame('Facilitator', $person['title']);
         $this->assertSame('Tester', $person['preferred_name']);
-        $this->assertSame('250-555-0101', $person['Phone']);
-        $this->assertSame('they/them', $person['Pronouns']);
+        $this->assertSame('250-555-0101', $person['phone']);
+        $this->assertSame('they/them', $person['pronouns']);
         $this->assertSame('tester', $person['github_handle']);
     }
 
@@ -100,16 +100,16 @@ class PersonEditRequestTest extends TestCase
 
         $this->assertSame('Profile updated.', $response['session']['_flash']['message'] ?? null);
         $this->assertSame('success', $response['session']['_flash']['type'] ?? null);
-        $this->assertSame('Admin Updated User', $person['Name']);
-        $this->assertSame('admin.updated@example.com', $person['Email']);
-        $this->assertSame('Program Lead', $person['Title']);
+        $this->assertSame('Admin Updated User', $person['name']);
+        $this->assertSame('admin.updated@example.com', $person['email']);
+        $this->assertSame('Program Lead', $person['title']);
         $this->assertSame('AdminSet', $person['preferred_name']);
-        $this->assertSame('250-555-0102', $person['Phone']);
-        $this->assertSame('she/her', $person['Pronouns']);
+        $this->assertSame('250-555-0102', $person['phone']);
+        $this->assertSame('she/her', $person['pronouns']);
         $this->assertSame('adminedit', $person['github_handle']);
-        $this->assertSame('On Hold', $person['Status']);
-        $this->assertSame('Operations', $person['Role']);
-        $this->assertSame('TEST002', $person['Director']);
+        $this->assertSame('On Hold', $person['status']);
+        $this->assertSame('Operations', $person['role']);
+        $this->assertSame('TEST002', $person['director']);
         $this->assertSame('Vendor Inc', $person['contractor_org']);
     }
 }

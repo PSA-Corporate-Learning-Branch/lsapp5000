@@ -39,7 +39,7 @@ function findActivePersonByEmail(PDO $db, string $email): ?array
 
     $stmt = $db->prepare("
         SELECT *
-        FROM _people
+        FROM people
         WHERE email = ?
           AND status = 'Active'
         LIMIT 2
@@ -185,7 +185,7 @@ function processDailyDigests(PDO $db, string $digestDate, bool $dryRun = false):
     $personsStmt = $db->prepare("
         SELECT DISTINCT ndi.person_id, p.idir
         FROM notification_digest_items ndi
-        JOIN _people p ON p.id = ndi.person_id
+        JOIN people p ON p.id = ndi.person_id
         WHERE ndi.digest_date = ? AND ndi.status = 'pending'
         ORDER BY p.idir
     ");

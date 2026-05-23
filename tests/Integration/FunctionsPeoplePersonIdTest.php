@@ -109,7 +109,7 @@ class FunctionsPeoplePersonIdTest extends TestCase
 
         $this->assertNotEmpty($rows);
         foreach ($rows as $r) {
-            $this->assertNotEmpty($r['IDIR']);
+            $this->assertNotEmpty($r['idir']);
         }
     }
 }

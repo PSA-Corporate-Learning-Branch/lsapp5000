@@ -336,7 +336,7 @@ if ($step === 8) {
     $assigneeEmail = '';
     $assigneeName = $draft['assign_to'] ?? '';
     if ($assigneeName) {
-        $aStmt = $db->prepare("SELECT name, email FROM _people WHERE idir = ? OR name = ?");
+        $aStmt = $db->prepare("SELECT name, email FROM people WHERE idir = ? OR name = ?");
         $aStmt->execute([$assigneeName, $assigneeName]);
         $assigneeRow = $aStmt->fetch();
         if ($assigneeRow) {
@@ -361,7 +361,7 @@ if ($step === 8) {
     // Current course team members (ended_at IS NULL means still on the team)
     $teamStmt = $db->prepare("
         SELECT DISTINCT p.email FROM courses_people cp
-        JOIN _people p ON p.id = cp.person_id
+        JOIN people p ON p.id = cp.person_id
         WHERE cp.CourseID = ?
           AND cp.ended_at IS NULL
           AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
@@ -374,7 +374,7 @@ if ($step === 8) {
     $urgentDirectorEmails = [];
     if (!empty($draft['urgent'])) {
         $dirStmt = $db->prepare("
-            SELECT email FROM _people
+            SELECT email FROM people
             WHERE role IN ('Employees', 'Leaders')
               AND director = 'Director'
               AND email IS NOT NULL AND email <> ''
@@ -450,7 +450,7 @@ if ($step === 8) {
         $roleStmt = $db->prepare("
             SELECT p.email, cp.Role
             FROM courses_people cp
-            JOIN _people p ON p.id = cp.person_id
+            JOIN people p ON p.id = cp.person_id
             WHERE cp.CourseID = ? AND cp.ended_at IS NULL
               AND p.email IN ($rolePlaceholders)
         ");
@@ -532,7 +532,7 @@ if ($step === 8) {
     // Look up display names
     if ($allRecipients) {
         $placeholders = implode(',', array_fill(0, count($allRecipients), '?'));
-        $nameStmt = $db->prepare("SELECT email, name, preferred_name, last_name FROM _people WHERE email IN ($placeholders)");
+        $nameStmt = $db->prepare("SELECT email, name, preferred_name, last_name FROM people WHERE email IN ($placeholders)");
         $nameStmt->execute($allRecipients);
         foreach ($nameStmt->fetchAll() as $p) {
             $recipientNames[$p['email']] = displayName($p);

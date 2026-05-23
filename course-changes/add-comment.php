@@ -64,7 +64,7 @@ try {
         $stakeholders = [];
         foreach (['created_by', 'assign_to'] as $field) {
             if ($changeData[$field]) {
-                $emailStmt = $db->prepare("SELECT email FROM _people WHERE name = ? OR idir = ?");
+                $emailStmt = $db->prepare("SELECT email FROM people WHERE name = ? OR idir = ?");
                 $emailStmt->execute([$changeData[$field], $changeData[$field]]);
                 $email = $emailStmt->fetchColumn();
                 if ($email) {
@@ -75,7 +75,7 @@ try {
         // Include current course team members (steward, dev, etc.)
         $teamStmt = $db->prepare("
             SELECT p.email, cp.Role FROM courses_people cp
-            JOIN _people p ON p.id = cp.person_id
+            JOIN people p ON p.id = cp.person_id
             WHERE cp.CourseID = ? AND cp.ended_at IS NULL
               AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
             ORDER BY cp.Role, cp.Date DESC

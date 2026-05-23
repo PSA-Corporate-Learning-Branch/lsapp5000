@@ -160,7 +160,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <?php
                     // Get a few sample users for testing
-                    $sampleUsers = $db->query("SELECT idir, name, super FROM _people LIMIT 5")->fetchAll();
+                    $sampleUsers = $db->query("SELECT idir, name, super FROM people LIMIT 5")->fetchAll();
                     ?>
                     <table class="table table-sm">
                         <thead>

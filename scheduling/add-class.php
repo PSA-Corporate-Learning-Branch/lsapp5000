@@ -69,7 +69,7 @@ $selectedCourse = $courseMap[$selectedCourseId] ?? null;
 
 // Load people for datalist
 $people = $db->query(
-    "SELECT idir, name FROM _people WHERE status = 'Active' ORDER BY name"
+    "SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name"
 )->fetchAll();
 
 $errors = [];
@@ -171,7 +171,7 @@ $autoFacilitators = '';
 if ($selectedCourse) {
     $facStmt = $db->prepare(
         "SELECT DISTINCT p.idir FROM courses_people cp"
-        . " JOIN _people p ON p.id = cp.person_id"
+        . " JOIN people p ON p.id = cp.person_id"
         . " WHERE cp.CourseID = ? AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL"
     );
     $facStmt->execute([$selectedCourseId]);

@@ -20,7 +20,7 @@ function getCourseStewardEmails(string $courseId): array
     global $db;
     $stmt = $db->prepare("
         SELECT p.email FROM courses_people cp
-        JOIN _people p ON p.id = cp.person_id
+        JOIN people p ON p.id = cp.person_id
         WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
           AND cp.ended_at IS NULL
           AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
@@ -37,7 +37,7 @@ function getCourseTeamEmails(string $courseId): array
     global $db;
     $stmt = $db->prepare("
         SELECT DISTINCT p.email FROM courses_people cp
-        JOIN _people p ON p.id = cp.person_id
+        JOIN people p ON p.id = cp.person_id
         WHERE cp.CourseID = ?
           AND cp.ended_at IS NULL
           AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
@@ -294,7 +294,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $creatorEmail = $userData['email'] ?? '';
                     $assigneeEmail = '';
                     if ($assignTo) {
-                        $assigneeStmt = $db->prepare("SELECT email, name FROM _people WHERE idir = ??");
+                        $assigneeStmt = $db->prepare("SELECT email, name FROM people WHERE idir = ??");
                         $assigneeStmt->execute([$assignTo]);
                         $assigneeData = $assigneeStmt->fetch();
                         $assigneeEmail = $assigneeData['email'] ?? '';
@@ -328,7 +328,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     // Urgent requests always notify directors of Employees and Leaders teams
                     if ($urgent) {
                         $dirStmt = $db->prepare("
-                            SELECT email FROM _people
+                            SELECT email FROM people
                             WHERE role IN ('Employees', 'Leaders')
                               AND director = 'Director'
                               AND email IS NOT NULL AND email <> ''

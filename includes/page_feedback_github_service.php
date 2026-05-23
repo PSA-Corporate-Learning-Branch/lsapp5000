@@ -175,7 +175,7 @@ function attributePageFeedbackAuthor(PDO $db, string $idir): string
     }
 
     try {
-        $stmt = $db->prepare("SELECT name, github_handle FROM _people WHERE idir = :idir LIMIT 1");
+        $stmt = $db->prepare("SELECT name, github_handle FROM people WHERE idir = :idir LIMIT 1");
         $stmt->execute([':idir' => $idir]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
     } catch (PDOException $e) {

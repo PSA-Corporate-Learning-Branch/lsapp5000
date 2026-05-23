@@ -83,7 +83,7 @@ class CoursesPeoplePersonIdTest extends TestCase
 
         $this->assertCount(3, $rows, 'Fixture should yield 3 joinable rows via person_id');
         foreach ($rows as $r) {
-            $this->assertNotEmpty($r['IDIR']);
+            $this->assertNotEmpty($r['idir']);
         }
     }
 }

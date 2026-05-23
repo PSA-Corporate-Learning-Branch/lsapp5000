@@ -58,7 +58,7 @@ function createLeaveEntry(PDO $db, array $data, string $userId): array
         return ['message' => 'This overlaps with an existing leave entry (' . $overlap . ').', 'type' => 'danger'];
     }
 
-    $idLookup = $db->prepare("SELECT id FROM _people WHERE idir = :idir COLLATE NOCASE");
+    $idLookup = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
     $idLookup->execute([':idir' => $personIdir]);
     $personPkValue = $idLookup->fetchColumn();
     if ($personPkValue === false) {
@@ -178,7 +178,7 @@ function getLeaveEntry(PDO $db, int $id): ?array
         "SELECT le.*, p.idir AS person_idir,"
         . " lt.code AS leave_code, lt.name AS leave_name, lt.color AS leave_color"
         . " FROM leave_entries le"
-        . " JOIN _people p ON p.id = le.person_id"
+        . " JOIN people p ON p.id = le.person_id"
         . " JOIN leave_types lt ON lt.id = le.leave_type_id"
         . " WHERE le.id = ?"
     );
@@ -191,7 +191,7 @@ function getMyLeaveEntries(PDO $db, string $idir, ?int $year = null): array
     $sql = "SELECT le.*, p.idir AS person_idir,"
         . " lt.code AS leave_code, lt.name AS leave_name, lt.color AS leave_color"
         . " FROM leave_entries le"
-        . " JOIN _people p ON p.id = le.person_id"
+        . " JOIN people p ON p.id = le.person_id"
         . " JOIN leave_types lt ON lt.id = le.leave_type_id"
         . " WHERE p.idir = ? COLLATE NOCASE";
     $params = [$idir];
@@ -219,7 +219,7 @@ function getTeamLeaveEntries(PDO $db, string $startDate, string $endDate, ?strin
         . " p.name AS person_name, p.role AS person_team, p.preferred_name"
         . " FROM leave_entries le"
         . " JOIN leave_types lt ON lt.id = le.leave_type_id"
-        . " JOIN _people p ON p.id = le.person_id"
+        . " JOIN people p ON p.id = le.person_id"
         . " JOIN teams t ON t.id = p.role AND t.is_branch = 1"
         . " WHERE le.start_date <= ? AND le.end_date >= ?"
         . " AND p.status = 'Active'";
@@ -243,7 +243,7 @@ function getTeamLeaveEntries(PDO $db, string $startDate, string $endDate, ?strin
 function getCalendarPeople(PDO $db, ?string $teamId = null): array
 {
     $sql = "SELECT p.idir, p.name, p.preferred_name, p.last_name, p.role, p.flex_schedule, p.email"
-        . " FROM _people p"
+        . " FROM people p"
         . " JOIN teams t ON t.id = p.role AND t.is_branch = 1"
         . " WHERE p.status = 'Active'";
     $params = [];
@@ -264,7 +264,7 @@ function canViewTeamCalendar(PDO $db, string $idir): bool
 {
     $stmt = $db->prepare(
         "SELECT 1"
-        . " FROM _people p"
+        . " FROM people p"
         . " JOIN teams t ON t.id = p.role"
         . " WHERE p.idir = ? AND p.status = 'Active' AND t.is_branch = 1"
         . " LIMIT 1"
@@ -405,7 +405,7 @@ function checkLeaveOverlap(PDO $db, string $idir, string $startDate, string $end
 {
     $sql = "SELECT le.start_date, le.end_date, lt.name AS leave_name"
         . " FROM leave_entries le"
-        . " JOIN _people p ON p.id = le.person_id"
+        . " JOIN people p ON p.id = le.person_id"
         . " JOIN leave_types lt ON lt.id = le.leave_type_id"
         . " WHERE p.idir = ? COLLATE NOCASE AND le.start_date <= ? AND le.end_date >= ?";
     $params = [$idir, $endDate, $startDate];
@@ -526,7 +526,7 @@ function getTeamsWithActivePeople(PDO $db): array
 {
     $stmt = $db->query(
         "SELECT DISTINCT t.id, t.name FROM teams t"
-        . " JOIN _people p ON p.role = t.id"
+        . " JOIN people p ON p.role = t.id"
         . " WHERE p.status = 'Active' AND t.is_branch = 1"
         . " ORDER BY t.sort_order, t.name"
     );
@@ -776,10 +776,10 @@ function updateFlexSchedule(PDO $db, string $idir, ?string $flexSchedule): array
     }
 
     $flexSchedule = $flexSchedule ?: null;
-    // Target `_people` directly: PDO::rowCount() returns 0 for UPDATEs routed
+    // Target `people` directly: PDO::rowCount() returns 0 for UPDATEs routed
     // through the `people` compatibility view's INSTEAD OF trigger, which
     // would mis-report "Person not found." (Phase E #83).
-    $stmt = $db->prepare("UPDATE _people SET flex_schedule = ? WHERE idir = ?");
+    $stmt = $db->prepare("UPDATE people SET flex_schedule = ? WHERE idir = ?");
     $stmt->execute([$flexSchedule, $idir]);
 
     if ($stmt->rowCount() === 0) {
@@ -795,7 +795,7 @@ function getPeopleFlexSchedules(PDO $db): array
 {
     $stmt = $db->query(
         "SELECT p.idir, p.name, p.preferred_name, p.last_name, p.role, p.flex_schedule, t.name AS team_name"
-        . " FROM _people p"
+        . " FROM people p"
         . " JOIN teams t ON t.id = p.role AND t.is_branch = 1"
         . " WHERE p.status = 'Active'"
         . " ORDER BY t.sort_order, p.name"

@@ -97,6 +97,6 @@ class NotificationDigestItemsPersonIdTest extends TestCase
             ORDER BY ndi.id DESC LIMIT 1
         ")->fetch();
 
-        $this->assertSame('NDPILOT_RENAMED', $row['IDIR']);
+        $this->assertSame('NDPILOT_RENAMED', $row['idir']);
     }
 }

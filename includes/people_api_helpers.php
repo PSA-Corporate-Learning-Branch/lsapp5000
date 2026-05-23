@@ -5,7 +5,7 @@
  *
  * Phase E (issue #83): both DB columns and the JSON response keys are
  * snake_case. The `$person` input is expected to already be snake_case
- * (e.g., from `SELECT * FROM _people`); a PascalCase fallback is kept
+ * (e.g., from `SELECT * FROM people`); a PascalCase fallback is kept
  * for any caller still going through the compatibility view.
  */
 

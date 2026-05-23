@@ -178,7 +178,7 @@ function queryDemographicAPIByEmailWithFallback(string $email, ?PDO $db = null):
 
     // Find people whose last name matches and whose email differs from the subscription
     $stmt = $db->prepare("
-        SELECT email FROM _people
+        SELECT email FROM people
         WHERE lower(email) <> :sub_email
           AND lower(name) LIKE :last_pattern
           AND email LIKE '%@gov.bc.ca'

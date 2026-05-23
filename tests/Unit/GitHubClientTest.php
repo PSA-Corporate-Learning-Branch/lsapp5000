@@ -240,9 +240,9 @@ class GitHubClientTest extends TestCase
         ")->fetchAll();
 
         $this->assertCount(3, $top);
-        $this->assertEquals('dev3', $top[0]['IDIR']);
+        $this->assertEquals('dev3', $top[0]['idir']);
         $this->assertEquals(240, $top[0]['total_activity']);
-        $this->assertEquals('dev1', $top[1]['IDIR']);
-        $this->assertEquals('dev2', $top[2]['IDIR']);
+        $this->assertEquals('dev1', $top[1]['idir']);
+        $this->assertEquals('dev2', $top[2]['idir']);
     }
 }

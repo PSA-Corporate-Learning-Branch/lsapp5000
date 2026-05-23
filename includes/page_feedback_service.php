@@ -685,7 +685,7 @@ function linkifyPageFeedbackMentions(PDO $db, string $html): string
     $tokens = array_unique(array_map('strtolower', $m[1]));
     $placeholders = implode(',', array_fill(0, count($tokens), '?'));
     $stmt = $db->prepare(
-        "SELECT idir, name FROM _people WHERE lower(idir) IN ($placeholders)"
+        "SELECT idir, name FROM people WHERE lower(idir) IN ($placeholders)"
     );
     $stmt->execute($tokens);
     $resolved = [];
@@ -750,7 +750,7 @@ function notifyPageFeedbackMentions(PDO $db, array $thread, array $comment): voi
     // match because `IN (...) COLLATE NOCASE` is ignored with bound params.
     $placeholders = implode(',', array_fill(0, count($tokens), '?'));
     $stmt = $db->prepare(
-        "SELECT idir, name, email FROM _people WHERE lower(idir) IN ($placeholders)"
+        "SELECT idir, name, email FROM people WHERE lower(idir) IN ($placeholders)"
     );
     $stmt->execute($tokens);
     $byLower = [];
@@ -847,7 +847,7 @@ function pageFeedbackMentionContextBase(PDO $db, array $thread, array $comment):
     $commenterIdir = (string)($comment['created_by'] ?? '');
     $commenterName = $commenterIdir;
     if ($commenterIdir !== '') {
-        $lookup = $db->prepare("SELECT name FROM _people WHERE idir = ? COLLATE NOCASE LIMIT 1");
+        $lookup = $db->prepare("SELECT name FROM people WHERE idir = ? COLLATE NOCASE LIMIT 1");
         $lookup->execute([$commenterIdir]);
         $commenterName = (string)($lookup->fetchColumn() ?: $commenterIdir);
     }
@@ -981,7 +981,7 @@ function notifyPageFeedbackClosed(PDO $db, array $thread, string $closedBy): voi
         return;
     }
 
-    $stmt = $db->prepare("SELECT idir, name, email FROM _people WHERE idir = ? COLLATE NOCASE LIMIT 1");
+    $stmt = $db->prepare("SELECT idir, name, email FROM people WHERE idir = ? COLLATE NOCASE LIMIT 1");
     $stmt->execute([$submitterIdir]);
     $submitter = $stmt->fetch();
     $submitterEmail = is_array($submitter) ? trim((string)($submitter['email'] ?? '')) : '';
@@ -991,7 +991,7 @@ function notifyPageFeedbackClosed(PDO $db, array $thread, string $closedBy): voi
 
     $closerName = $closedBy;
     if ($closedBy !== '' && $closedBy !== 'github-sync') {
-        $closerStmt = $db->prepare("SELECT name FROM _people WHERE idir = ? COLLATE NOCASE LIMIT 1");
+        $closerStmt = $db->prepare("SELECT name FROM people WHERE idir = ? COLLATE NOCASE LIMIT 1");
         $closerStmt->execute([$closedBy]);
         $closerName = (string)($closerStmt->fetchColumn() ?: $closedBy);
     } elseif ($closedBy === 'github-sync') {

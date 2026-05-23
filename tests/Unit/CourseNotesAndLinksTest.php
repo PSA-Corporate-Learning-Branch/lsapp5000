@@ -240,8 +240,8 @@ class CourseNotesAndLinksTest extends TestCase
     private function insertCoursePerson(string $courseId, string $idir, string $role, string $date): void
     {
         // Phase E (people): backfill ids against the snake_case storage table
-        // `_people` — views don't expose rowid.
-        $this->db->exec("UPDATE _people SET id = rowid WHERE id IS NULL");
+        // `people` — views don't expose rowid.
+        $this->db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
         $stmt = $this->db->prepare(
             "INSERT INTO courses_people (CourseID, person_id, Role, Date)
              SELECT ?, id, ?, ? FROM people WHERE IDIR = ? COLLATE NOCASE"
@@ -255,14 +255,14 @@ class CourseNotesAndLinksTest extends TestCase
         $this->insertCoursePerson('COURSE001', 'facilitator1', 'Facilitator', '2026-03-27');
 
         $stmt = $this->db->prepare("
-            SELECT cp.*, p.IDIR FROM courses_people cp
+            SELECT cp.*, p.idir FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
             WHERE cp.CourseID = ? AND cp.Role = 'Facilitator'
         ");
         $stmt->execute(['COURSE001']);
         $member = $stmt->fetch();
 
-        $this->assertEquals('facilitator1', $member['IDIR']);
+        $this->assertEquals('facilitator1', $member['idir']);
         $this->assertEquals('Facilitator', $member['Role']);
     }
 
@@ -297,7 +297,7 @@ class CourseNotesAndLinksTest extends TestCase
         $stmt->execute(['COURSE001']);
         $developers = $stmt->fetchAll();
 
-        $this->assertEquals('dev_new', $developers[0]['IDIR']);
+        $this->assertEquals('dev_new', $developers[0]['idir']);
         $this->assertGreaterThanOrEqual(2, count($developers));
     }
 
@@ -361,18 +361,18 @@ class CourseNotesAndLinksTest extends TestCase
         $this->insertCoursePerson('COURSE002', 'new_steward', 'Course Steward', '2026-01-01');
 
         $stmt = $this->db->prepare("
-            SELECT p.Email FROM courses_people cp
+            SELECT p.email FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
             WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
-              AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
+              AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
         ");
 
         $stmt->execute(['COURSE001']);
-        $emails = array_column($stmt->fetchAll(), 'Email');
+        $emails = array_column($stmt->fetchAll(), 'email');
         $this->assertContains('old@test.com', $emails);
 
         $stmt->execute(['COURSE002']);
-        $emails = array_column($stmt->fetchAll(), 'Email');
+        $emails = array_column($stmt->fetchAll(), 'email');
         $this->assertContains('new@test.com', $emails);
     }
 }

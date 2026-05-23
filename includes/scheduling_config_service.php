@@ -45,7 +45,7 @@ function getCourseSchedulers(PDO $db, string $courseId): array
                p.name, p.preferred_name, p.last_name,
                p.title, p.profile_image
         FROM courses_people cp
-        JOIN _people p ON p.id = cp.person_id
+        JOIN people p ON p.id = cp.person_id
         WHERE cp.CourseID = ? AND cp.Role = 'Scheduler'
           AND cp.ended_at IS NULL
         ORDER BY p.last_name, p.name
@@ -534,7 +534,7 @@ function createCourseSeriesInTerm(
     if ($placedIds) {
         $facStmt = $db->prepare(
             "SELECT DISTINCT p.idir FROM courses_people cp
-             JOIN _people p ON p.id = cp.person_id
+             JOIN people p ON p.id = cp.person_id
              WHERE cp.CourseID = ? AND cp.Role = 'Facilitator'
                AND cp.ended_at IS NULL"
         );
@@ -594,7 +594,7 @@ function listCourseSchedulingNotes(PDO $db, string $courseId): array
         SELECT n.*, p.name AS author_name, p.preferred_name AS author_preferred_name,
                p.last_name AS author_last_name, p.profile_image AS author_profile_image
         FROM course_scheduling_notes n
-        LEFT JOIN _people p ON p.id = n.created_by_id
+        LEFT JOIN people p ON p.id = n.created_by_id
         WHERE n.CourseID = ?
         ORDER BY n.created_at DESC, n.id DESC
     ");
@@ -611,7 +611,7 @@ function addCourseSchedulingNote(PDO $db, string $courseId, string $text, string
     if (!$text) {
         return ['message' => '', 'type' => ''];
     }
-    $personIdStmt = $db->prepare("SELECT id FROM _people WHERE idir = ? COLLATE NOCASE");
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $personIdStmt->execute([$userId]);
     $personId = $personIdStmt->fetchColumn();
     if ($personId === false) {
@@ -635,7 +635,7 @@ function editCourseSchedulingNote(PDO $db, int $noteId, string $text, string $us
     }
     $stmt = $db->prepare("
         SELECT p.idir FROM course_scheduling_notes n
-        LEFT JOIN _people p ON p.id = n.created_by_id
+        LEFT JOIN people p ON p.id = n.created_by_id
         WHERE n.id = ?
     ");
     $stmt->execute([$noteId]);
@@ -660,7 +660,7 @@ function deleteCourseSchedulingNote(PDO $db, int $noteId, string $userId): array
     }
     $stmt = $db->prepare("
         SELECT p.idir FROM course_scheduling_notes n
-        LEFT JOIN _people p ON p.id = n.created_by_id
+        LEFT JOIN people p ON p.id = n.created_by_id
         WHERE n.id = ?
     ");
     $stmt->execute([$noteId]);

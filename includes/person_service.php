@@ -27,7 +27,7 @@ function renamePersonIdir(PDO $db, int $personId, string $newIdir, string $actor
         return ['message' => 'IDIR may only contain letters, digits, dot, underscore, or hyphen.', 'type' => 'danger'];
     }
 
-    $stmt = $db->prepare("SELECT idir FROM _people WHERE id = ?");
+    $stmt = $db->prepare("SELECT idir FROM people WHERE id = ?");
     $stmt->execute([$personId]);
     $oldIdir = $stmt->fetchColumn();
     if ($oldIdir === false) {
@@ -38,7 +38,7 @@ function renamePersonIdir(PDO $db, int $personId, string $newIdir, string $actor
         return ['message' => 'New IDIR is the same as the current one.', 'type' => 'danger'];
     }
 
-    $dupStmt = $db->prepare("SELECT id FROM _people WHERE idir = ? COLLATE NOCASE AND id <> ?");
+    $dupStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE AND id <> ?");
     $dupStmt->execute([$newIdir, $personId]);
     if ($dupStmt->fetchColumn() !== false) {
         return ['message' => 'That IDIR is already in use.', 'type' => 'danger'];
@@ -46,7 +46,7 @@ function renamePersonIdir(PDO $db, int $personId, string $newIdir, string $actor
 
     $db->beginTransaction();
     try {
-        $update = $db->prepare("UPDATE _people SET idir = ? WHERE id = ?");
+        $update = $db->prepare("UPDATE people SET idir = ? WHERE id = ?");
         $update->execute([$newIdir, $personId]);
 
         // All courses/classes person columns are now *_person_id FKs (rename-immune

@@ -167,7 +167,7 @@ function getActiveSuperuserEmails(?PDO $db = null): array
 
     $stmt = $db->query("
         SELECT email
-        FROM _people
+        FROM people
         WHERE role_level >= 2
           AND status = 'Active'
           AND email IS NOT NULL
@@ -317,7 +317,7 @@ function resolveRecipients(array $template, array $context, array $dynamicRecipi
             $stmt = $db->prepare("
                 SELECT p.email
                 FROM functions_people fp
-                JOIN _people p ON p.id = fp.person_id
+                JOIN people p ON p.id = fp.person_id
                 WHERE fp.function_id = ?
                   AND p.email IS NOT NULL
                   AND p.email != ''

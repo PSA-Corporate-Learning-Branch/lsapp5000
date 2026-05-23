@@ -76,7 +76,7 @@ if (!empty($request['courseid'])) {
     $teamStmt = $db->prepare("
         SELECT cp.Role, p.idir, cp.Date, p.name, p.email, p.preferred_name, p.last_name
         FROM courses_people cp
-        JOIN _people p ON p.id = cp.person_id
+        JOIN people p ON p.id = cp.person_id
         WHERE cp.CourseID = ? AND cp.ended_at IS NULL
         ORDER BY cp.Role, cp.Date DESC
     ");

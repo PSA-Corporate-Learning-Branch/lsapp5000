@@ -17,7 +17,7 @@ function addCourseNote(PDO $db, int|string $courseId, string $text, string $user
     if (!$text) {
         return ['message' => '', 'type' => ''];
     }
-    $personIdStmt = $db->prepare("SELECT id FROM _people WHERE idir = ? COLLATE NOCASE");
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $personIdStmt->execute([$userId]);
     $personId = $personIdStmt->fetchColumn();
     if ($personId === false) {
@@ -39,7 +39,7 @@ function editCourseNote(PDO $db, int $noteId, string $text, string $userId): arr
     }
     $ownerStmt = $db->prepare("
         SELECT p.idir FROM courses_notes cn
-        LEFT JOIN _people p ON p.id = cn.created_by_id
+        LEFT JOIN people p ON p.id = cn.created_by_id
         WHERE cn.id = ?
     ");
     $ownerStmt->execute([$noteId]);
@@ -64,7 +64,7 @@ function deleteCourseNote(PDO $db, int $noteId, string $userId): array
     }
     $ownerStmt = $db->prepare("
         SELECT p.idir FROM courses_notes cn
-        LEFT JOIN _people p ON p.id = cn.created_by_id
+        LEFT JOIN people p ON p.id = cn.created_by_id
         WHERE cn.id = ?
     ");
     $ownerStmt->execute([$noteId]);
@@ -155,7 +155,7 @@ function addCourseTeamMember(PDO $db, int|string $courseId, string $idir, string
     if (!$idir || !$role) {
         return ['message' => '', 'type' => ''];
     }
-    $personCheck = $db->prepare("SELECT id FROM _people WHERE idir = ? COLLATE NOCASE");
+    $personCheck = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $personCheck->execute([$idir]);
     $personPkValue = $personCheck->fetchColumn();
     if ($personPkValue !== false) {
@@ -186,7 +186,7 @@ function retireCourseTeamMember(PDO $db, int|string $courseId, string $idir, str
         UPDATE courses_people
         SET ended_at = datetime('now', 'localtime')
         WHERE CourseID = ?
-          AND person_id = (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE)
+          AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
           AND Role = ? AND Date = ? AND ended_at IS NULL
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
@@ -213,7 +213,7 @@ function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $idir, 
         UPDATE courses_people
         SET ended_at = NULL
         WHERE CourseID = ?
-          AND person_id = (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE)
+          AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
           AND Role = ? AND Date = ?
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
@@ -242,7 +242,7 @@ function deleteCourseTeamHistory(PDO $db, int|string $courseId, string $idir, st
     $stmt = $db->prepare("
         DELETE FROM courses_people
         WHERE CourseID = ?
-          AND person_id = (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE)
+          AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
           AND Role = ? AND Date = ?
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);

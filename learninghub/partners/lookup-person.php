@@ -41,14 +41,14 @@ if ($existing) {
     $prefill['title'] = $existing['title'] ?? '';
 } else {
     // Try the people table
-    $pStmt = $db->prepare("SELECT Name, preferred_name, last_name, Email, Title FROM people WHERE LOWER(IDIR) = LOWER(?) LIMIT 1");
+    $pStmt = $db->prepare("SELECT name, preferred_name, last_name, email, title FROM people WHERE LOWER(idir) = LOWER(?) LIMIT 1");
     $pStmt->execute([$idir]);
     $person = $pStmt->fetch(PDO::FETCH_ASSOC);
 
     if ($person) {
         $prefill['name'] = displayName($person);
-        $prefill['email'] = $person['Email'] ?? '';
-        $prefill['title'] = $person['Title'] ?? '';
+        $prefill['email'] = $person['email'] ?? '';
+        $prefill['title'] = $person['title'] ?? '';
     } else {
         // Fall back to demographic API
         require_once hubIncludesDir() . '/demographic_client.php';

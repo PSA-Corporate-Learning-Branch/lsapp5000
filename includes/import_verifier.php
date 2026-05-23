@@ -1005,7 +1005,7 @@ function runForeignKeyChecks(PDO $db, string $table): array
     // refColumn names must match the current canonical schema. courses
     // was renamed in Phase E.1 (CourseID -> course_id), venues in Phase E.2
     // (VenueID -> venue_id), and the classes table itself + its
-    // junction/audit tables (classes_changes/_notes/_people) in Phase E.3
+    // junction/audit tables (classes_changes/_notes/people) in Phase E.3
     // (ClassID -> class_id). When other tables get renamed in later
     // phases, update the refColumn entries here too.
     $checks = [

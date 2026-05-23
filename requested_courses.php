@@ -48,7 +48,7 @@ $sql = "
     LEFT JOIN topics t ON c.topic_id = t.id
     LEFT JOIN audiences a ON c.audience_id = a.id
     LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
-    LEFT JOIN _people rb ON c.requested_by_person_id = rb.id
+    LEFT JOIN people rb ON c.requested_by_person_id = rb.id
     WHERE {$whereClause}
     ORDER BY {$orderBy}
 ";

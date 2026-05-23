@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'delete') {
         $id = $_POST['id'] ?? '';
         // Check for members
-        $countStmt = $db->prepare("SELECT COUNT(*) FROM _people WHERE role = :id AND status = 'Active'");
+        $countStmt = $db->prepare("SELECT COUNT(*) FROM people WHERE role = :id AND status = 'Active'");
         $countStmt->execute([':id' => $id]);
         $memberCount = $countStmt->fetchColumn();
 
@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $idir = $_POST['idir'] ?? '';
         $newTeam = $_POST['new_team'] ?? '';
         if ($idir && $newTeam) {
-            $stmt = $db->prepare("UPDATE _people SET role = :role WHERE idir = :idir");
+            $stmt = $db->prepare("UPDATE people SET role = :role WHERE idir = :idir");
             $stmt->execute([':role' => $newTeam, ':idir' => $idir]);
             $message = 'Person reassigned.';
             $messageType = 'success';
@@ -93,7 +93,7 @@ $teams = $teamsStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Count members per team
 $memberCounts = [];
-$countStmt = $db->query("SELECT role, COUNT(*) as cnt FROM _people WHERE status = 'Active' AND role IS NOT NULL GROUP BY role");
+$countStmt = $db->query("SELECT role, COUNT(*) as cnt FROM people WHERE status = 'Active' AND role IS NOT NULL GROUP BY role");
 foreach ($countStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
     $memberCounts[$row['role']] = $row['cnt'];
 }
@@ -116,7 +116,7 @@ if ($viewId) {
     $viewStmt->execute([':id' => $viewId]);
     $viewTeam = $viewStmt->fetch(PDO::FETCH_ASSOC);
     if ($viewTeam) {
-        $membersStmt = $db->prepare("SELECT * FROM _people WHERE role = :role AND status = 'Active' ORDER BY name");
+        $membersStmt = $db->prepare("SELECT * FROM people WHERE role = :role AND status = 'Active' ORDER BY name");
         $membersStmt->execute([':role' => $viewId]);
         $viewMembers = $membersStmt->fetchAll(PDO::FETCH_ASSOC);
     }

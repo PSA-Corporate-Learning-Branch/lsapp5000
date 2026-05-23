@@ -90,8 +90,8 @@ class AccessRequestsTest extends TestCase
         // Verify person was created
         $person = $this->db->query("SELECT * FROM people WHERE IDIR = 'approvetest'")->fetch();
         $this->assertNotFalse($person);
-        $this->assertEquals('Active', $person['Status']);
-        $this->assertEquals('0', $person['Super']);
+        $this->assertEquals('Active', $person['status']);
+        $this->assertEquals('0', $person['super']);
 
         // Verify request was updated
         $request = $this->db->query("SELECT * FROM access_requests WHERE idir = 'approvetest'")->fetch();
@@ -139,7 +139,7 @@ class AccessRequestsTest extends TestCase
         $this->db->commit();
 
         $person = $this->db->query("SELECT * FROM people WHERE IDIR = 'cluser'")->fetch();
-        $this->assertEquals('Active', $person['Status']);
+        $this->assertEquals('Active', $person['status']);
 
         $request = $this->db->query("SELECT * FROM access_requests WHERE idir = 'cluser'")->fetch();
         $this->assertEquals('Approved', $request['status']);

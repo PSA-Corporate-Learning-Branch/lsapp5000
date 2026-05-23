@@ -34,14 +34,14 @@ $upcomingClasses30 = $db->query("
 ")->fetchColumn();
 
 // People / instructors
-$peopleCount = $db->query("SELECT COUNT(*) FROM _people WHERE status = 'Active'")->fetchColumn();
+$peopleCount = $db->query("SELECT COUNT(*) FROM people WHERE status = 'Active'")->fetchColumn();
 $instructorsCount = $db->query("SELECT COUNT(DISTINCT person_id) FROM courses_people")->fetchColumn();
 
 // Teams with member counts and descriptions
 $teamsList = $db->query("
     SELECT t.id, t.name, t.description, t.parent_team_id, COUNT(p.idir) as member_count
     FROM teams t
-    LEFT JOIN _people p ON p.role = t.id AND p.status = 'Active'
+    LEFT JOIN people p ON p.role = t.id AND p.status = 'Active'
     WHERE t.is_branch = 1
     GROUP BY t.id
     ORDER BY t.sort_order
@@ -52,7 +52,7 @@ $teamDirectorsMap = [];
 $executiveDirector = null;
 $dirStmt = $db->query("
     SELECT p.idir, p.name, p.preferred_name, p.last_name, p.title, p.profile_image, p.role, p.director
-    FROM _people p
+    FROM people p
     INNER JOIN teams t ON p.role = t.id AND t.is_branch = 1
     WHERE p.status = 'Active'
       AND (p.director IN ('Director', 'Executive Director') OR p.director LIKE 'Expanded Leadership%')
@@ -263,7 +263,7 @@ $topContributors = $db->query("
     SELECT idir, name, preferred_name, last_name, title, profile_image, github_handle,
            github_commits, github_prs, github_issues,
            (github_commits + github_prs + github_issues) as total_activity
-    FROM _people
+    FROM people
     WHERE github_handle IS NOT NULL AND github_handle != ''
     AND github_commits + github_prs + github_issues > 0
     AND status = 'Active'
@@ -282,7 +282,7 @@ $topByRoleStmt = $db->prepare("
     SELECT p.idir, p.name, p.preferred_name, p.last_name, p.title, p.profile_image,
            COUNT(*) as course_count
     FROM courses_people cp
-    JOIN _people p ON p.id = cp.person_id
+    JOIN people p ON p.id = cp.person_id
     JOIN courses c ON cp.CourseID = c.course_id
     WHERE cp.Role = ? AND p.status = 'Active' AND c.status = 'Active'
     AND cp.ended_at IS NULL
@@ -511,7 +511,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
 
     // Count collaborators (active people not on a branch team)
     $collaboratorCount = (int)$db->query("
-        SELECT COUNT(*) FROM _people
+        SELECT COUNT(*) FROM people
         WHERE status = 'Active'
         AND (role IS NULL OR role = '' OR role NOT IN (SELECT id FROM teams WHERE is_branch = 1))
     ")->fetchColumn();
@@ -886,7 +886,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     $topFacilitators = $db->query("
         SELECT p.idir, COUNT(DISTINCT cp.class_id) AS class_count
         FROM classes_people cp
-        JOIN _people p ON p.id = cp.person_id
+        JOIN people p ON p.id = cp.person_id
         JOIN classes c ON c.class_id = cp.class_id
         WHERE cp.role = 'Facilitator'
           AND cp.ended_at IS NULL
@@ -906,7 +906,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     if (!empty($topFacil)) {
         $idirList = array_keys($topFacil);
         $ph = implode(',', array_fill(0, count($idirList), '?'));
-        $pfStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE idir IN ($ph)");
+        $pfStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE idir IN ($ph)");
         $pfStmt->execute($idirList);
         foreach ($pfStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
             $topFacilPeople[$p['idir']] = $p;
@@ -917,7 +917,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     $topAdmins = $db->query("
         SELECT p.idir AS completed_by_idir, COUNT(*) as request_count
         FROM classes_changes cc
-        JOIN _people p ON p.id = cc.completed_by_person_id
+        JOIN people p ON p.id = cc.completed_by_person_id
         WHERE cc.completed_by_person_id IS NOT NULL
         AND cc.date_requested >= date('now', '-12 months')
         GROUP BY p.idir
@@ -929,7 +929,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     if (!empty($topAdmins)) {
         $adminIdirs = array_column($topAdmins, 'completed_by_idir');
         $ph = implode(',', array_fill(0, count($adminIdirs), '?'));
-        $paStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM _people WHERE idir IN ($ph)");
+        $paStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE idir IN ($ph)");
         $paStmt->execute($adminIdirs);
         foreach ($paStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
             $topAdminPeople[$p['idir']] = $p;
