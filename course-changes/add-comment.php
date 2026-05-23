@@ -31,7 +31,7 @@ try {
     // Get the authenticated user
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
-    $changedBy = $userData ? $userData['Name'] : ($authenticatedUser ?: 'System');
+    $changedBy = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
     // Add comment to timeline
     $stmt = $db->prepare("
@@ -74,11 +74,11 @@ try {
         }
         // Include current course team members (steward, dev, etc.)
         $teamStmt = $db->prepare("
-            SELECT p.email, cp.role FROM courses_people cp
+            SELECT p.email, cp.Role FROM courses_people cp
             JOIN _people p ON p.id = cp.person_id
             WHERE cp.CourseID = ? AND cp.ended_at IS NULL
               AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
-            ORDER BY cp.role, cp.Date DESC
+            ORDER BY cp.Role, cp.Date DESC
         ");
         $teamStmt->execute([$changeData['courseid']]);
         $seenRoles = [];

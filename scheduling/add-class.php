@@ -175,7 +175,7 @@ if ($selectedCourse) {
         . " WHERE cp.CourseID = ? AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL"
     );
     $facStmt->execute([$selectedCourseId]);
-    $autoFacilitators = implode(' ', array_column($facStmt->fetchAll(), 'IDIR'));
+    $autoFacilitators = implode(' ', array_column($facStmt->fetchAll(), 'idir'));
 }
 
 // On save error, use POST values; otherwise use defaults

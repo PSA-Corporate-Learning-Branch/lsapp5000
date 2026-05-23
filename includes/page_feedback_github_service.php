@@ -175,14 +175,14 @@ function attributePageFeedbackAuthor(PDO $db, string $idir): string
     }
 
     try {
-        $stmt = $db->prepare("SELECT Name, github_handle FROM people WHERE IDIR = :idir LIMIT 1");
+        $stmt = $db->prepare("SELECT name, github_handle FROM _people WHERE idir = :idir LIMIT 1");
         $stmt->execute([':idir' => $idir]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
     } catch (PDOException $e) {
         $row = false;
     }
 
-    $name = is_array($row) ? trim((string)($row['Name'] ?? '')) : '';
+    $name = is_array($row) ? trim((string)($row['name'] ?? '')) : '';
     $handle = is_array($row) ? trim((string)($row['github_handle'] ?? '')) : '';
     // Strip any leading '@' the user may have stored.
     $handle = ltrim($handle, '@');

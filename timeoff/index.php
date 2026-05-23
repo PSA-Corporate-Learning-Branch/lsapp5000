@@ -249,7 +249,7 @@ if (!$isHtmx) {
                             </thead>
                             <tbody>
                                 <?php foreach ($people as $person) :
-                                    $idir = $person['IDIR'];
+                                    $idir = $person['idir'];
                                     $name = displayName($person);
                                     $personLeave = $calendarData[$idir] ?? [];
                                     ?>

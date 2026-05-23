@@ -87,7 +87,7 @@ include __DIR__ . '/../includes/header.php';
                         // Get the authenticated user for the form
                         $authenticatedUser = getAuthenticatedUser();
                         $userData = getUserData($authenticatedUser);
-                        $currentUser = $userData ? $userData['Name'] : ($authenticatedUser ?: 'System');
+                        $currentUser = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
                         ?>
                         <input type="hidden" name="changed_by" value="<?= htmlspecialchars($currentUser) ?>">
 

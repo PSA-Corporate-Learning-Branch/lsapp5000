@@ -166,15 +166,15 @@ function getActiveSuperuserEmails(?PDO $db = null): array
     }
 
     $stmt = $db->query("
-        SELECT Email
-        FROM people
+        SELECT email
+        FROM _people
         WHERE role_level >= 2
-          AND Status = 'Active'
-          AND Email IS NOT NULL
-          AND Email != ''
+          AND status = 'Active'
+          AND email IS NOT NULL
+          AND email != ''
     ");
 
-    return array_column($stmt->fetchAll(), 'Email');
+    return array_column($stmt->fetchAll(), 'email');
 }
 
 /**
@@ -315,15 +315,15 @@ function resolveRecipients(array $template, array $context, array $dynamicRecipi
                 return [];
             }
             $stmt = $db->prepare("
-                SELECT p.Email
+                SELECT p.email
                 FROM functions_people fp
-                JOIN people p ON p.id = fp.person_id
+                JOIN _people p ON p.id = fp.person_id
                 WHERE fp.function_id = ?
-                  AND p.Email IS NOT NULL
-                  AND p.Email != ''
+                  AND p.email IS NOT NULL
+                  AND p.email != ''
             ");
             $stmt->execute([$template['recipient_function_id']]);
-            return array_column($stmt->fetchAll(), 'Email');
+            return array_column($stmt->fetchAll(), 'email');
 
         case 'submitter':
             $email = $context['submitter_email'] ?? '';

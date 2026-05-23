@@ -427,8 +427,8 @@ function syncGitHubUserStats(PDO $db, string $idir, string $handle): ?array
 
     // Write to database
     $stmt = $db->prepare("
-        UPDATE people SET github_commits = ?, github_prs = ?, github_issues = ?, github_last_synced = ?
-        WHERE IDIR = ?
+        UPDATE _people SET github_commits = ?, github_prs = ?, github_issues = ?, github_last_synced = ?
+        WHERE idir = ?
     ");
     $stmt->execute([$commitCount, $prCount, $issueCount, $now, $idir]);
 

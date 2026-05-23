@@ -40,7 +40,7 @@ try {
     // Get the authenticated user
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
-    $currentUser = $userData ? $userData['Name'] : ($authenticatedUser ?: 'System');
+    $currentUser = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
     $db->beginTransaction();
 
@@ -73,7 +73,7 @@ try {
     $changeStmt->execute([$changeid]);
     $changeData = $changeStmt->fetch();
     if ($changeData) {
-        $assigneeEmail = $userData['Email'] ?? '';
+        $assigneeEmail = $userData['email'] ?? '';
         triggerEmailEvent('course.change.assigned', [
             'changeid' => $changeid,
             'course_name' => $changeData['course_name'] ?? $changeData['courseid'],

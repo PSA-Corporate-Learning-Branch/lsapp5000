@@ -134,7 +134,7 @@ function getUserData($idir)
     }
 
     try {
-        $stmt = $db->prepare("SELECT * FROM people WHERE LOWER(IDIR) = :idir LIMIT 1");
+        $stmt = $db->prepare("SELECT * FROM _people WHERE LOWER(idir) = :idir LIMIT 1");
         $stmt->execute([':idir' => $normalizedIdir]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -181,14 +181,14 @@ function isAuthenticated()
         }
         // Cache authentication in session
         $_SESSION['authenticated'] = true;
-        $_SESSION['user_idir'] = $userData['IDIR'];
+        $_SESSION['user_idir'] = $userData['idir'];
         $_SESSION['user_data'] = $userData;
 
         // Record last access (once per session, not every page load)
         if (empty($_SESSION['last_access_recorded'])) {
             try {
                 global $db;
-                $db->prepare("UPDATE people SET last_accessed_at = datetime('now', 'localtime') WHERE LOWER(IDIR) = ?")->execute([normalizeIdir($userData['IDIR'])]);
+                $db->prepare("UPDATE _people SET last_accessed_at = datetime('now', 'localtime') WHERE LOWER(idir) = ?")->execute([normalizeIdir($userData['idir'])]);
                 $_SESSION['last_access_recorded'] = true;
             } catch (PDOException $e) {
                 // Column may not exist yet — silently skip
@@ -423,9 +423,7 @@ function displayName(array $person): string
 {
     $preferred = $person['preferred_name'] ?? '';
     $lastName = $person['last_name'] ?? '';
-    // Accept both snake_case (Phase E reader-migrated callers) and legacy
-    // PascalCase keys (callers still going through the `people` compat view).
-    $fullName = $person['name'] ?? $person['Name'] ?? '';
+    $fullName = $person['name'] ?? '';
 
     // If last_name isn't populated, extract it from the full name
     if (!$lastName && $fullName && str_contains($fullName, ' ')) {
@@ -437,7 +435,7 @@ function displayName(array $person): string
         return $preferred . ' ' . $lastName;
     }
 
-    return $fullName ?: $person['idir'] ?? $person['IDIR'] ?? '';
+    return $fullName ?: $person['idir'] ?? '';
 }
 
 

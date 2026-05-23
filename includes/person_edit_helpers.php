@@ -28,11 +28,9 @@ function resolveEditablePersonFields(array $postData, array $currentPerson, bool
     ];
 
     if (!$isAdmin) {
-        // Read snake_case (Phase E migrated callers) with PascalCase fallback
-        // for any straggler that still passes view-shaped rows.
-        $resolved['name'] = $currentPerson['name'] ?? $currentPerson['Name'] ?? $resolved['name'];
-        $resolved['email'] = $currentPerson['email'] ?? $currentPerson['Email'] ?? $resolved['email'];
-        $resolved['title'] = $currentPerson['title'] ?? $currentPerson['Title'] ?? $resolved['title'];
+        $resolved['name'] = $currentPerson['name'] ?? $resolved['name'];
+        $resolved['email'] = $currentPerson['email'] ?? $resolved['email'];
+        $resolved['title'] = $currentPerson['title'] ?? $resolved['title'];
         $resolved['status'] = null;
         $resolved['role'] = null;
         $resolved['director'] = null;

@@ -21,7 +21,7 @@ function getCourseStewardEmails(string $courseId): array
     $stmt = $db->prepare("
         SELECT p.email FROM courses_people cp
         JOIN _people p ON p.id = cp.person_id
-        WHERE cp.CourseID = ? AND cp.role IN ('Course Steward', 'steward')
+        WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
           AND cp.ended_at IS NULL
           AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
     ");
@@ -202,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Get the authenticated user
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
-    $changedBy = $userData ? $userData['Name'] : ($authenticatedUser ?: 'System');
+    $changedBy = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
     switch ($action) {
         case 'create':

@@ -792,7 +792,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                   hx-confirm="Reinstate <?= htmlspecialchars(displayName($person)) ?> as <?= htmlspecialchars($prev['Role']) ?>?">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="reinstate_team_member">
-                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev['IDIR']) ?>">
+                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev["idir"]) ?>">
                                 <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
                                 <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
                                 <button type="submit" class="btn btn-sm text-success py-0 px-1 border-0" aria-label="Reinstate" title="Reinstate"><i class="bi bi-arrow-counterclockwise"></i></button>
@@ -802,7 +802,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                   hx-confirm="Permanently delete this historical entry? (Use only to undo a mistaken add — retiring preserves the record.)">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete_team_history">
-                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev['IDIR']) ?>">
+                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev["idir"]) ?>">
                                 <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
                                 <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
                                 <button type="submit" class="btn btn-sm text-danger py-0 px-1 border-0" aria-label="Permanently delete" title="Permanently delete"><i class="bi bi-trash3"></i></button>

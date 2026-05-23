@@ -56,7 +56,7 @@ try {
     // Get the authenticated user
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
-    $changedBy = $userData ? $userData['Name'] : ($authenticatedUser ?: 'System');
+    $changedBy = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
     $timelineStmt->execute([
         $changeid,

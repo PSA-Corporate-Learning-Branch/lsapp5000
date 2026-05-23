@@ -6,7 +6,7 @@ requireAuth();
 
 $base = APP_BASE_PATH;
 $authUser = getCurrentUser();
-$userIdir = $authUser['IDIR'] ?? 'your-idir';
+$userIdir = $authUser['idir'] ?? 'your-idir';
 
 // Build the base URL for iCal feeds
 $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';

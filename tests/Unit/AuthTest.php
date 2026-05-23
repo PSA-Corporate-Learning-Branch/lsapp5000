@@ -85,9 +85,9 @@ class AuthTest extends TestCase
     {
         $userData = getUserData('TEST001');
         $this->assertIsArray($userData);
-        $this->assertEquals('TEST001', $userData['IDIR']);
-        $this->assertEquals('Test User 1', $userData['Name']);
-        $this->assertEquals('Instructor', $userData['Role']);
+        $this->assertEquals('TEST001', $userData['idir']);
+        $this->assertEquals('Test User 1', $userData['name']);
+        $this->assertEquals('Instructor', $userData['role']);
     }
 
     public function testGetUserDataReturnsFalseForNonExistentUser(): void
@@ -100,7 +100,7 @@ class AuthTest extends TestCase
     {
         $userData = getUserData('idir\\test001');
         $this->assertIsArray($userData);
-        $this->assertSame('TEST001', $userData['IDIR']);
+        $this->assertSame('TEST001', $userData['idir']);
     }
 
     public function testGetUserDataReturnsFalseForEmptyInput(): void
