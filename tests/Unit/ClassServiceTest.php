@@ -51,13 +51,13 @@ class ClassServiceTest extends TestCase
     public function testCompleteServiceRequest(): void
     {
         createServiceRequest($this->db, 'CLASS001', 'Other', 'Help needed', 'TEST001', '');
-        $sr = $this->db->query("SELECT creqID FROM classes_changes WHERE class_id = 'CLASS001'")->fetch();
+        $sr = $this->db->query("SELECT id FROM classes_changes WHERE class_id = 'CLASS001'")->fetch();
 
-        $result = completeServiceRequest($this->db, 'CLASS001', $sr['creqID'], 'Done', 'TEST002');
+        $result = completeServiceRequest($this->db, 'CLASS001', $sr['id'], 'Done', 'TEST002');
         $this->assertSame('Service request marked complete.', $result['message']);
 
-        $updated = $this->db->prepare("SELECT status, completed_by_person_id FROM classes_changes WHERE creqID = ?");
-        $updated->execute([$sr['creqID']]);
+        $updated = $this->db->prepare("SELECT status, completed_by_person_id FROM classes_changes WHERE id = ?");
+        $updated->execute([$sr['id']]);
         $row = $updated->fetch();
         $this->assertSame('Completed', $row['status']);
         $this->assertSame(2, (int)$row['completed_by_person_id']);
@@ -66,9 +66,9 @@ class ClassServiceTest extends TestCase
     public function testDeleteServiceRequest(): void
     {
         createServiceRequest($this->db, 'CLASS001', 'Venue', 'Wrong room', 'TEST001', '');
-        $sr = $this->db->query("SELECT creqID FROM classes_changes WHERE class_id = 'CLASS001'")->fetch();
+        $sr = $this->db->query("SELECT id FROM classes_changes WHERE class_id = 'CLASS001'")->fetch();
 
-        $result = deleteServiceRequest($this->db, 'CLASS001', $sr['creqID']);
+        $result = deleteServiceRequest($this->db, 'CLASS001', $sr['id']);
         $this->assertSame('Service request deleted.', $result['message']);
 
         $count = $this->db->query("SELECT COUNT(*) FROM classes_changes WHERE class_id = 'CLASS001'")->fetchColumn();
@@ -96,9 +96,9 @@ class ClassServiceTest extends TestCase
     public function testDeleteClassNote(): void
     {
         createClassNote($this->db, 'CLASS001', 'To delete', 'TEST001');
-        $note = $this->db->query("SELECT creqID FROM classes_notes WHERE class_id = 'CLASS001'")->fetch();
+        $note = $this->db->query("SELECT id FROM classes_notes WHERE class_id = 'CLASS001'")->fetch();
 
-        $result = deleteClassNote($this->db, 'CLASS001', $note['creqID']);
+        $result = deleteClassNote($this->db, 'CLASS001', $note['id']);
         $this->assertSame('Note deleted.', $result['message']);
     }
 

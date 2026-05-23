@@ -41,7 +41,7 @@ $requestedClasses = $db->query("
 // Pending Class Changes — service requests with status = 'Pending'
 $upcomingDays = 7;
 $allPending = $db->query("
-    SELECT cc.creqID, cc.class_id, cc.course_name, cc.start_date, cc.city,
+    SELECT cc.id, cc.class_id, cc.course_name, cc.start_date, cc.city,
            cc.date_requested, rb.idir AS requested_by_idir, cc.request, cc.request_type, cc.scheduled
     FROM classes_changes cc
     LEFT JOIN people rb ON rb.id = cc.requested_by_person_id

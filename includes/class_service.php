@@ -77,7 +77,7 @@ function createServiceRequest(
     $creqId = date('Ymd-His');
     $stmt = $db->prepare("
         INSERT INTO classes_changes
-            (creqID, class_id, course_name, start_date, city, date_requested,
+            (id, class_id, course_name, start_date, city, date_requested,
              requested_by_person_id, status, completed_by_person_id, completed_date,
              request, request_type, response, scheduled)
         VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'),
@@ -109,7 +109,7 @@ function createClassNote(PDO $db, string $classId, string $text, string $userId)
     }
     $noteId = $userId . '-' . date('Ymd-His');
     $stmt = $db->prepare("
-        INSERT INTO classes_notes (creqID, class_id, date, noted_by_person_id, note)
+        INSERT INTO classes_notes (id, class_id, date, noted_by_person_id, note)
         VALUES (?, ?, datetime('now', 'localtime'),
                 (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?)
     ");
@@ -125,7 +125,7 @@ function deleteServiceRequest(PDO $db, string $classId, string $reqId): array
     if (!$reqId) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("DELETE FROM classes_changes WHERE creqID = ? AND class_id = ?");
+    $stmt = $db->prepare("DELETE FROM classes_changes WHERE id = ? AND class_id = ?");
     $stmt->execute([$reqId, $classId]);
     return ['message' => 'Service request deleted.', 'type' => 'warning'];
 }
@@ -145,7 +145,7 @@ function completeServiceRequest(PDO $db, string $classId, string $reqId, string 
             completed_by_person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE),
             completed_date = datetime('now', 'localtime'),
             response = ?
-        WHERE creqID = ? AND class_id = ?
+        WHERE id = ? AND class_id = ?
     ");
     $stmt->execute([$userId, $response, $reqId, $classId]);
     return ['message' => 'Service request marked complete.', 'type' => 'success'];
@@ -159,7 +159,7 @@ function deleteClassNote(PDO $db, string $classId, string $noteId): array
     if (!$noteId) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("DELETE FROM classes_notes WHERE creqID = ? AND class_id = ?");
+    $stmt = $db->prepare("DELETE FROM classes_notes WHERE id = ? AND class_id = ?");
     $stmt->execute([$noteId, $classId]);
     return ['message' => 'Note deleted.', 'type' => 'warning'];
 }

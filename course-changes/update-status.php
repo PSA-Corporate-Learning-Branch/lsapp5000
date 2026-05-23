@@ -44,7 +44,7 @@ try {
     $stmt = $db->prepare("
         UPDATE classes_changes
         SET " . implode(', ', $updateFields) . "
-        WHERE creqID = ?
+        WHERE id = ?
     ");
 
     $result = $stmt->execute($updateValues);

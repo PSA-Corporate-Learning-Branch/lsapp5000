@@ -94,6 +94,7 @@ $csvAliases = [
         'Union' => 'union_status',
     ],
     'classes_changes' => [
+        'creqID' => 'id',
         'ClassID' => 'class_id',
         'CourseName' => 'course_name',
         'StartDate' => 'start_date',
@@ -105,6 +106,7 @@ $csvAliases = [
         // in the classes_changes block below (mirrors the classes pattern).
     ],
     'classes_notes' => [
+        'creqID' => 'id',
         'ClassID' => 'class_id',
         // NotedBy intentionally omitted — resolved to noted_by_person_id below.
     ],
