@@ -1074,6 +1074,18 @@ try {
     }
     echo "✓ Normalized course team role names (dev→Developer, steward→Course Steward)\n";
 
+    // Backfill partner_contacts.person_id from idir. The partners JSON import
+    // (line ~498) runs before people.csv, so the subquery in that INSERT
+    // resolves to NULL for every contact. Most partner contacts are external
+    // and won't resolve, but the few who are also staff need their FK linked.
+    $db->exec("
+        UPDATE partner_contacts
+        SET person_id = (SELECT p.id FROM people p WHERE LOWER(p.idir) = LOWER(partner_contacts.idir))
+        WHERE person_id IS NULL AND idir IS NOT NULL AND idir != ''
+    ");
+    $linkedContacts = (int)$db->query("SELECT COUNT(*) FROM partner_contacts WHERE person_id IS NOT NULL")->fetchColumn();
+    echo "✓ Backfilled partner_contacts.person_id ($linkedContacts contacts linked to staff)\n";
+
     $linkStats = migrateLegacyCourseLinks($db);
     echo "✓ Backfilled courses_links from legacy course URL fields ({$linkStats['migrated']} migrated, {$linkStats['skipped_exists']} duplicates skipped, {$linkStats['skipped_flag']} flag values skipped)\n";
 
