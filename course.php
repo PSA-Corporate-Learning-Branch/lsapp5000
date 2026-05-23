@@ -803,8 +803,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete_team_history">
                                 <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev["idir"]) ?>">
-                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
-                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
+                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['role']) ?>">
+                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['date']) ?>">
                                 <button type="submit" class="btn btn-sm text-danger py-0 px-1 border-0" aria-label="Permanently delete" title="Permanently delete"><i class="bi bi-trash3"></i></button>
                             </form>
                             <?php endif; ?>
@@ -2137,21 +2137,21 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                         <?php foreach ($courseSchedulers as $sc) :
                                             $scName = trim(($sc['preferred_name'] ?? '') . ' ' . ($sc['last_name'] ?? ''));
                                             if (!$scName) {
-                                                $scName = $sc['Name'] ?? $sc['IDIR'];
+                                                $scName = $sc['name'] ?? $sc['idir'];
                                             }
                                             ?>
-                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($sc['IDIR']) ?>"
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($sc['idir']) ?>"
                                                class="d-inline-flex align-items-center gap-1 text-decoration-none">
                                                 <?php if (!empty($sc['profile_image'])) : ?>
-                                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($sc['IDIR']) ?>"
+                                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($sc['idir']) ?>"
                                                          alt="" class="rounded-circle" width="24" height="24"
                                                          style="object-fit: cover;">
                                                 <?php else : ?>
                                                     <?= profilePlaceholder($scName, 24) ?>
                                                 <?php endif; ?>
                                                 <span class="fw-semibold small"><?= htmlspecialchars($scName) ?></span>
-                                                <?php if (!empty($sc['Title'])) : ?>
-                                                    <span class="small text-body-secondary">· <?= htmlspecialchars($sc['Title']) ?></span>
+                                                <?php if (!empty($sc['title'])) : ?>
+                                                    <span class="small text-body-secondary">· <?= htmlspecialchars($sc['title']) ?></span>
                                                 <?php endif; ?>
                                             </a>
                                         <?php endforeach; ?>

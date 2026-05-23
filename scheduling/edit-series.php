@@ -137,7 +137,7 @@ $messageType = $flash['type'] ?? 'info';
 
 $dayNames = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-$page_title = 'Edit Series — ' . ($first['CourseName'] ?? 'Unknown');
+$page_title = 'Edit Series — ' . ($first['course_name'] ?? 'Unknown');
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -161,7 +161,7 @@ include __DIR__ . '/../includes/header.php';
 
         <div class="col-md-9 p-4">
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                <h1 class="mb-2">Edit Series: <?= htmlspecialchars($first['CourseName'] ?? '') ?></h1>
+                <h1 class="mb-2">Edit Series: <?= htmlspecialchars($first['course_name'] ?? '') ?></h1>
                 <p class="text-body-secondary mb-0">
                     <?= (int)count($classes) /* nosemgrep: echoed-request */ ?> classes &middot;
                     <?= htmlspecialchars($first['start_time']) ?>&ndash;<?= htmlspecialchars($first['end_time']) ?> &middot;
@@ -224,7 +224,7 @@ include __DIR__ . '/../includes/header.php';
                                     <?= csrfField() ?>
                                     <input type="hidden" name="series" value="<?= htmlspecialchars($seriesId) ?>">
                                     <input type="hidden" name="action" value="remove_facilitator">
-                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($sf['IDIR']) ?>">
+                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($sf['idir']) ?>">
                                     <input type="hidden" name="facilitator_role" value="<?= htmlspecialchars($sf['role']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove from all classes">
                                         <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove</span>

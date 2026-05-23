@@ -492,7 +492,7 @@ function logEmailSend(
         $sentBy = '';
         if (function_exists('getCurrentUser')) {
             $user = getCurrentUser();
-            $sentBy = $user['IDIR'] ?? '';
+            $sentBy = $user['idir'] ?? '';
         }
 
         $stmt = $db->prepare("

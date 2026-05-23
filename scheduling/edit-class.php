@@ -265,7 +265,7 @@ include __DIR__ . '/../includes/header.php';
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="remove_facilitator">
                                     <input type="hidden" name="id" value="<?= $classId ?>">
-                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($a['IDIR']) ?>">
+                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($a['idir']) ?>">
                                     <input type="hidden" name="facilitator_role" value="<?= htmlspecialchars($a['role']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove">
                                         <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove</span>
