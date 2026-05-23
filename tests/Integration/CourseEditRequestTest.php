@@ -73,7 +73,7 @@ class CourseEditRequestTest extends TestCase
             SELECT p.IDIR
             FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = 'COURSE001' AND cp.Role = 'Developer'
+            WHERE cp.course_id = 'COURSE001' AND cp.role = 'Developer'
         ")->fetchColumn();
 
         $this->assertSame(200, $response['status']);

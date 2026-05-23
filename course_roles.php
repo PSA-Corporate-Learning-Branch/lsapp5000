@@ -24,17 +24,17 @@ $sort = $_GET['sort'] ?? 'name';
 
 // All distinct roles
 $rolesStmt = $db->query("
-    SELECT cp.Role,
+    SELECT cp.role,
            COUNT(DISTINCT cp.person_id) AS people_count,
-           COUNT(DISTINCT cp.CourseID) AS course_count,
-           COUNT(DISTINCT CASE WHEN c.status = 'Active' THEN cp.CourseID END) AS active_count,
-           COUNT(DISTINCT CASE WHEN c.status != 'Active' THEN cp.CourseID END) AS inactive_count
+           COUNT(DISTINCT cp.course_id) AS course_count,
+           COUNT(DISTINCT CASE WHEN c.status = 'Active' THEN cp.course_id END) AS active_count,
+           COUNT(DISTINCT CASE WHEN c.status != 'Active' THEN cp.course_id END) AS inactive_count
     FROM courses_people cp
     JOIN people p ON p.id = cp.person_id
-    JOIN courses c ON c.course_id = cp.CourseID
+    JOIN courses c ON c.course_id = cp.course_id
     WHERE cp.ended_at IS NULL
-    GROUP BY cp.Role
-    ORDER BY cp.Role
+    GROUP BY cp.role
+    ORDER BY cp.role
 ");
 $allRoles = $rolesStmt->fetchAll();
 
@@ -45,11 +45,11 @@ foreach ($allRoles as $r) {
         SELECT COUNT(CASE WHEN c.status = 'Active' THEN 1 END) AS active,
                COUNT(CASE WHEN c.status != 'Active' THEN 1 END) AS inactive
         FROM courses c
-        LEFT JOIN courses_people cp ON cp.CourseID = c.course_id AND cp.Role = ?
-        WHERE cp.CourseID IS NULL
+        LEFT JOIN courses_people cp ON cp.course_id = c.course_id AND cp.role = ?
+        WHERE cp.course_id IS NULL
     ");
-    $uStmt->execute([$r['Role']]);
-    $unassignedByRole[$r['Role']] = $uStmt->fetch();
+    $uStmt->execute([$r['role']]);
+    $unassignedByRole[$r['role']] = $uStmt->fetch();
 }
 
 // ── Unassigned courses for a role ─────────────────────────────────────
@@ -60,8 +60,8 @@ if ($showUnassigned && $selectedRole) {
     $ucStmt = $db->prepare("
         SELECT c.course_id, c.course_name, c.status
         FROM courses c
-        LEFT JOIN courses_people cp ON cp.CourseID = c.course_id AND cp.Role = ?
-        WHERE cp.CourseID IS NULL AND c.status = ?
+        LEFT JOIN courses_people cp ON cp.course_id = c.course_id AND cp.role = ?
+        WHERE cp.course_id IS NULL AND c.status = ?
         ORDER BY c.course_name
     ");
     $ucStmt->execute([$selectedRole, $statusFilter]);
@@ -79,13 +79,13 @@ if ($selectedPerson && $selectedRole) {
     $personName = $personRow ? displayName($personRow) : $selectedPerson;
 
     $pcStmt = $db->prepare("
-        SELECT cp.CourseID, c.course_name, c.status AS course_status, cp.Date, cp.Role
+        SELECT cp.course_id, c.course_name, c.status AS course_status, cp.date, cp.role
         FROM courses_people cp
-        JOIN courses c ON c.course_id = cp.CourseID
+        JOIN courses c ON c.course_id = cp.course_id
         JOIN people pp ON pp.id = cp.person_id
-        WHERE pp.idir = ? COLLATE NOCASE AND cp.Role = ?
+        WHERE pp.idir = ? COLLATE NOCASE AND cp.role = ?
           AND cp.ended_at IS NULL
-        ORDER BY cp.Date DESC, c.course_name
+        ORDER BY cp.date DESC, c.course_name
     ");
     $pcStmt->execute([$selectedPerson, $selectedRole]);
     $personCourses = $pcStmt->fetchAll();
@@ -95,7 +95,7 @@ if ($selectedPerson && $selectedRole) {
 
 $rolePeople = [];
 if ($selectedRole && !$selectedPerson) {
-    $conditions = ["cp.Role = :role"];
+    $conditions = ["cp.role = :role"];
     $params = [':role' => $selectedRole];
 
     if ($search) {
@@ -112,12 +112,12 @@ if ($selectedRole && !$selectedPerson) {
 
     $rpStmt = $db->prepare("
         SELECT p.idir, p.name, p.preferred_name, p.last_name, p.email, p.title, p.status,
-               COUNT(DISTINCT cp.CourseID) AS course_count,
+               COUNT(DISTINCT cp.course_id) AS course_count,
                SUM(CASE WHEN c.status = 'Active' THEN 1 ELSE 0 END) AS active_courses,
                SUM(CASE WHEN c.status != 'Active' OR c.status IS NULL THEN 1 ELSE 0 END) AS inactive_courses
         FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        JOIN courses c ON c.course_id = cp.CourseID
+        JOIN courses c ON c.course_id = cp.course_id
         WHERE $whereClause
           AND cp.ended_at IS NULL
         GROUP BY p.id
@@ -138,10 +138,10 @@ include 'includes/header.php';
             <h2 class="h5 mb-4">Roles</h2>
 
             <?php foreach ($allRoles as $r) : ?>
-                <a href="?role=<?= urlencode($r['Role']) ?>"
-                   class="d-block text-decoration-none mb-2 p-2 rounded <?= $selectedRole === $r['Role'] ? 'bg-primary-subtle fw-semibold' : '' ?>">
+                <a href="?role=<?= urlencode($r['role']) ?>"
+                   class="d-block text-decoration-none mb-2 p-2 rounded <?= $selectedRole === $r['role'] ? 'bg-primary-subtle fw-semibold' : '' ?>">
                     <span class="badge bg-secondary-subtle text-secondary-emphasis me-1"><?= (int)$r['people_count'] ?></span>
-                    <?= htmlspecialchars(ucfirst($r['Role'])) ?>
+                    <?= htmlspecialchars(ucfirst($r['role'])) ?>
                     <span class="text-body-secondary small">(<?= (int)$r['course_count'] ?> courses)</span>
                 </a>
             <?php endforeach; ?>
@@ -265,7 +265,7 @@ include 'includes/header.php';
                             <?php foreach ($personCourses as $pc) : ?>
                                 <tr>
                                     <td>
-                                        <a href="course.php?id=<?= urlencode($pc['CourseID']) ?>">
+                                        <a href="course.php?id=<?= urlencode($pc['course_id']) ?>">
                                             <?= htmlspecialchars($pc['course_name']) ?>
                                         </a>
                                     </td>
@@ -279,7 +279,7 @@ include 'includes/header.php';
     ?>
                                         <span class="badge <?= $csClass ?>"><?= htmlspecialchars($pc['course_status']) ?></span>
                                     </td>
-                                    <td class="text-body-secondary"><?= $pc['Date'] ? date('M j, Y', strtotime($pc['Date'])) : '' ?></td>
+                                    <td class="text-body-secondary"><?= $pc['date'] ? date('M j, Y', strtotime($pc['date'])) : '' ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -365,7 +365,7 @@ include 'includes/header.php';
                     <div class="col-md-4 mb-3">
                         <div class="card h-100">
                             <div class="card-body">
-                                <h2 class="h5 mb-2"><a href="?role=<?= urlencode($r['Role']) ?>" class="text-decoration-none"><?= htmlspecialchars(ucfirst($r['Role'])) ?></a></h2>
+                                <h2 class="h5 mb-2"><a href="?role=<?= urlencode($r['role']) ?>" class="text-decoration-none"><?= htmlspecialchars(ucfirst($r['role'])) ?></a></h2>
                                 <div class="d-flex gap-4">
                                     <div>
                                         <span class="fs-3 fw-bold"><?= (int)$r['people_count'] ?></span>
@@ -383,13 +383,13 @@ include 'includes/header.php';
                                     <?php endif; ?>
                                 </div>
                                 <?php
-                                $unassigned = $unassignedByRole[$r['Role']] ?? null;
+                                $unassigned = $unassignedByRole[$r['role']] ?? null;
                                 $unassignedActive = (int)($unassigned['active'] ?? 0);
                                 if ($unassignedActive > 0) : ?>
                                 <p class="mt-2 mb-0 small">
-                                    <a href="?role=<?= urlencode($r['Role']) ?>&unassigned=1" class="text-warning-emphasis text-decoration-none">
+                                    <a href="?role=<?= urlencode($r['role']) ?>&unassigned=1" class="text-warning-emphasis text-decoration-none">
                                         <i class="bi bi-exclamation-triangle"></i>
-                                        <?= $unassignedActive ?> active course<?= $unassignedActive !== 1 ? 's' : '' ?> without a <?= htmlspecialchars($r['Role']) ?>
+                                        <?= $unassignedActive ?> active course<?= $unassignedActive !== 1 ? 's' : '' ?> without a <?= htmlspecialchars($r['role']) ?>
                                     </a>
                                 </p>
                                 <?php endif; ?>

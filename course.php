@@ -301,7 +301,7 @@ $activityStmt->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $
 $activityTimeline = $activityStmt->fetchAll();
 
 // Get course links
-$linksStmt = $db->prepare("SELECT * FROM courses_links WHERE CourseID = ? ORDER BY sort_order, title");
+$linksStmt = $db->prepare("SELECT * FROM courses_links WHERE course_id = ? ORDER BY sort_order, title");
 $linksStmt->execute([$courseId]);
 $courseLinks = $linksStmt->fetchAll();
 
@@ -310,7 +310,7 @@ $notesStmt = $db->prepare("
     SELECT cn.*, p.name AS author_name, p.preferred_name, p.last_name
     FROM courses_notes cn
     LEFT JOIN people p ON p.id = cn.created_by_id
-    WHERE cn.CourseID = ?
+    WHERE cn.course_id = ?
     ORDER BY cn.created_at DESC
 ");
 $notesStmt->execute([$courseId]);
@@ -338,7 +338,7 @@ if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) {
 } elseif ($course['registration_link']) {
     $launchUrl = $course['registration_link'];
 } else {
-    $eLearningLinkStmt = $db->prepare("SELECT url FROM courses_links WHERE CourseID = :id AND title = 'eLearning / Webinar Link' ORDER BY sort_order, id LIMIT 1");
+    $eLearningLinkStmt = $db->prepare("SELECT url FROM courses_links WHERE course_id = :id AND title = 'eLearning / Webinar Link' ORDER BY sort_order, id LIMIT 1");
     $eLearningLinkStmt->execute([':id' => $courseId]);
     $eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
     if ($eLearningLinkUrl) {
@@ -635,12 +635,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             // Get ALL people for this course (active and retired).
             // ended_at IS NULL means the member is still on the team.
                 $allTeamStmt = $db->prepare("
-                SELECT cp.Role, p.idir, cp.Date, cp.ended_at,
+                SELECT cp.role, p.idir, cp.date, cp.ended_at,
                        p.name, p.email, p.preferred_name, p.last_name, p.title, p.profile_image
                 FROM courses_people cp
                 JOIN people p ON p.id = cp.person_id
-                WHERE cp.CourseID = ?
-                ORDER BY cp.Role, cp.Date DESC
+                WHERE cp.course_id = ?
+                ORDER BY cp.role, cp.date DESC
             ");
                 $allTeamStmt->execute([$courseId]);
                 $allTeamMembers = $allTeamStmt->fetchAll();
@@ -649,7 +649,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $teamByRole = [];
                 foreach ($allTeamMembers as $m) {
                     if ($m['ended_at'] === null) {
-                        $teamByRole[$m['Role']][] = $m;
+                        $teamByRole[$m['role']][] = $m;
                     }
                 }
 
@@ -675,7 +675,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         ];
                     }
                     if ($m['ended_at'] === null) {
-                        $personMap[$idir]['roles'][$m['Role']] = $m['Date'];
+                        $personMap[$idir]['roles'][$m['role']] = $m['date'];
                     } else {
                         $personMap[$idir]['history'][] = $m;
                     }
@@ -782,19 +782,19 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="text-decoration-none text-truncate" style="min-width: 0; flex: 1;">
                                 <?= htmlspecialchars(displayName($person)) ?>
                             </a>
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.65rem;"><?= htmlspecialchars($prev['Role']) ?></span>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.65rem;"><?= htmlspecialchars($prev['role']) ?></span>
                             <span class="text-body-tertiary" style="font-size: 0.7rem;">
-                                <?= htmlspecialchars(substr($prev['Date'], 0, 10)) ?>–<?= htmlspecialchars(substr((string)$prev['ended_at'], 0, 10)) ?>
+                                <?= htmlspecialchars(substr($prev['date'], 0, 10)) ?>–<?= htmlspecialchars(substr((string)$prev['ended_at'], 0, 10)) ?>
                             </span>
                             <?php if (isAdmin()) : ?>
                             <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
                                   hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
-                                  hx-confirm="Reinstate <?= htmlspecialchars(displayName($person)) ?> as <?= htmlspecialchars($prev['Role']) ?>?">
+                                  hx-confirm="Reinstate <?= htmlspecialchars(displayName($person)) ?> as <?= htmlspecialchars($prev['role']) ?>?">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="reinstate_team_member">
                                 <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev["idir"]) ?>">
-                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
-                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
+                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['role']) ?>">
+                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['date']) ?>">
                                 <button type="submit" class="btn btn-sm text-success py-0 px-1 border-0" aria-label="Reinstate" title="Reinstate"><i class="bi bi-arrow-counterclockwise"></i></button>
                             </form>
                             <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
@@ -1362,7 +1362,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                    <div class="text-body-secondary"><?= $parsedown->text($note['Note']) ?></div>
+                                    <div class="text-body-secondary"><?= $parsedown->text($note['note']) ?></div>
 
                                     <?php if ($isOwner || isAdmin()) : ?>
                                         <div id="<?= $editId ?>" class="d-none mt-2">
@@ -1371,7 +1371,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="edit_note">
                                                 <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
-                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit course note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($note['Note']) ?></textarea>
+                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit course note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($note['note']) ?></textarea>
                                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                             </form>
                                         </div>
@@ -2076,7 +2076,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
     if ($event['type'] === 'team_change' && $detail && $detail[0] === '{') {
         $ctx = json_decode($detail, true);
         if ($ctx) {
-            $detail = ($ctx['Role'] ?? 'Role') . ': ' . ($ctx['IDIR'] ?? '');
+            // New rows: snake_case ('role'); historical rows: PascalCase ('Role').
+            $detail = ($ctx['role'] ?? $ctx['Role'] ?? 'Role') . ': ' . ($ctx['IDIR'] ?? '');
         }
     }
     ?>

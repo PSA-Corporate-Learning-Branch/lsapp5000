@@ -74,17 +74,17 @@ try {
         }
         // Include current course team members (steward, dev, etc.)
         $teamStmt = $db->prepare("
-            SELECT p.email, cp.Role FROM courses_people cp
+            SELECT p.email, cp.role FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = ? AND cp.ended_at IS NULL
+            WHERE cp.course_id = ? AND cp.ended_at IS NULL
               AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
-            ORDER BY cp.Role, cp.Date DESC
+            ORDER BY cp.role, cp.date DESC
         ");
         $teamStmt->execute([$changeData['courseid']]);
         $seenRoles = [];
         foreach ($teamStmt->fetchAll() as $row) {
-            if (!isset($seenRoles[$row['Role']])) {
-                $seenRoles[$row['Role']] = true;
+            if (!isset($seenRoles[$row['role']])) {
+                $seenRoles[$row['role']] = true;
                 $stakeholders[] = $row['email'];
             }
         }

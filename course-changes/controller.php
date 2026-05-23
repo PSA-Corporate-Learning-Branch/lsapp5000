@@ -21,7 +21,7 @@ function getCourseStewardEmails(string $courseId): array
     $stmt = $db->prepare("
         SELECT p.email FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'steward')
+        WHERE cp.course_id = ? AND cp.role IN ('Course Steward', 'steward')
           AND cp.ended_at IS NULL
           AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
     ");
@@ -38,7 +38,7 @@ function getCourseTeamEmails(string $courseId): array
     $stmt = $db->prepare("
         SELECT DISTINCT p.email FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        WHERE cp.CourseID = ?
+        WHERE cp.course_id = ?
           AND cp.ended_at IS NULL
           AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
     ");

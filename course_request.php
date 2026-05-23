@@ -207,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
 
                 // Team members
-                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (CourseID, Role, person_id, Date) SELECT ?, ?, id, date('now') FROM people WHERE idir = ? COLLATE NOCASE");
+                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (course_id, role, person_id, date) SELECT ?, ?, id, date('now') FROM people WHERE idir = ? COLLATE NOCASE");
                 foreach ($draft['team_members'] ?? [] as $i => $idir) {
                     $role = $draft['team_roles'][$i] ?? '';
                     if ($idir && $role) {
@@ -218,7 +218,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Additional links
                 if (!empty($draft['links'])) {
                     $linkStmt = $db->prepare("
-                        INSERT INTO courses_links (CourseID, url, title, created_by)
+                        INSERT INTO courses_links (course_id, url, title, created_by)
                         VALUES (?, ?, ?, ?)
                     ");
                     foreach ($draft['links'] as $lnk) {

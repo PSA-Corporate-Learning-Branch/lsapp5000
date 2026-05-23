@@ -136,7 +136,7 @@ $courseTeamRoles = $db->query("
     SELECT ctr.name, ctr.description, ctr.importance, ctr.sort_order,
            COUNT(DISTINCT cp.person_id) as people_count
     FROM course_team_roles ctr
-    LEFT JOIN courses_people cp ON cp.Role = ctr.name
+    LEFT JOIN courses_people cp ON cp.role = ctr.name
     GROUP BY ctr.id
     HAVING people_count > 0
     ORDER BY ctr.sort_order
@@ -283,8 +283,8 @@ $topByRoleStmt = $db->prepare("
            COUNT(*) as course_count
     FROM courses_people cp
     JOIN people p ON p.id = cp.person_id
-    JOIN courses c ON cp.CourseID = c.course_id
-    WHERE cp.Role = ? AND p.status = 'Active' AND c.status = 'Active'
+    JOIN courses c ON cp.course_id = c.course_id
+    WHERE cp.role = ? AND p.status = 'Active' AND c.status = 'Active'
     AND cp.ended_at IS NULL
     GROUP BY cp.person_id
     ORDER BY course_count DESC

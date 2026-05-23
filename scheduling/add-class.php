@@ -172,7 +172,7 @@ if ($selectedCourse) {
     $facStmt = $db->prepare(
         "SELECT DISTINCT p.idir FROM courses_people cp"
         . " JOIN people p ON p.id = cp.person_id"
-        . " WHERE cp.CourseID = ? AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL"
+        . " WHERE cp.course_id = ? AND cp.role = 'Facilitator' AND cp.ended_at IS NULL"
     );
     $facStmt->execute([$selectedCourseId]);
     $autoFacilitators = implode(' ', array_column($facStmt->fetchAll(), 'idir'));

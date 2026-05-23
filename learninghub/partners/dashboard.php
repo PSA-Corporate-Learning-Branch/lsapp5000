@@ -229,9 +229,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
             $checkStmt = $db->prepare("SELECT course_id FROM courses WHERE course_id = ? AND learninghub_partner_id = ? AND status = 'Draft'");
             $checkStmt->execute([$courseId, $partnerId]);
             if ($checkStmt->fetch()) {
-                $db->prepare("DELETE FROM courses_people WHERE CourseID = ?")->execute([$courseId]);
-                $db->prepare("DELETE FROM courses_notes WHERE CourseID = ?")->execute([$courseId]);
-                $db->prepare("DELETE FROM courses_links WHERE CourseID = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses_people WHERE course_id = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses_notes WHERE course_id = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses_links WHERE course_id = ?")->execute([$courseId]);
                 $db->prepare("DELETE FROM courses WHERE course_id = ?")->execute([$courseId]);
                 header('Location: ' . $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId . '&message=CourseDeleted');
                 exit;
