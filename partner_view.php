@@ -31,7 +31,7 @@ if (!isAdmin() && ($partner['status'] ?? '') !== 'active') {
 $contactStmt = $db->prepare("
     SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
     FROM partner_contacts pc
-    LEFT JOIN people p ON LOWER(pc.idir) = LOWER(p.idir)
+    LEFT JOIN people p ON p.id = pc.person_id
     WHERE pc.partner_id = ?
     ORDER BY pc.name
 ");
