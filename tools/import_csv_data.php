@@ -93,6 +93,54 @@ $csvAliases = [
         'CancellationPolicy' => 'cancellation_policy',
         'Union' => 'union_status',
     ],
+    'classes' => [
+        // CSV-header => DB-column for the classes Phase E.2 rename
+        // (PRs #126–#134). Plain-PascalCase columns whose snake_case
+        // form has no underscore (Status, Requested, Times, Enrolled,
+        // Modified, Region, …) match via the case-insensitive fallback
+        // in the generic loop, so they're not aliased here. RequestedBy
+        // / ModifiedBy / Assigned IDIRs and the dropped Facilitating
+        // column are handled by the classes-specific block below.
+        // CheckedBy / Shipper / avAssigned have no DB column.
+        'ClassID' => 'class_id',
+        'CourseID' => 'course_id',
+        'CourseName' => 'course_name',
+        'ItemCode' => 'item_code',
+        'StartDate' => 'start_date',
+        'EndDate' => 'end_date',
+        'MinEnroll' => 'min_enroll',
+        'MaxEnroll' => 'max_enroll',
+        'ShipDate' => 'ship_date',
+        'WebinarLink' => 'webinar_link',
+        'WebinarDate' => 'webinar_date',
+        'CourseDays' => 'course_days',
+        'ReservedSeats' => 'reserved_seats',
+        'PendingApproval' => 'pending_approval',
+        'VenueID' => 'venue_id',
+        'VenueName' => 'venue_name',
+        'VenueCity' => 'venue_city',
+        'VenueAddress' => 'venue_address',
+        'VenuePostalCode' => 'venue_postal_code',
+        'VenueContactName' => 'venue_contact_name',
+        'VenuePhone' => 'venue_phone',
+        'VenueEmail' => 'venue_email',
+        'VenueAttention' => 'venue_attention',
+        'RequestNotes' => 'request_notes',
+        'TrackingOut' => 'tracking_out',
+        'TrackingIn' => 'tracking_in',
+        'AttendanceReturned' => 'attendance_returned',
+        'EvaluationsReturned' => 'evaluations_returned',
+        'VenueNotified' => 'venue_notified',
+        'DeliveryMethod' => 'delivery_method',
+        'CourseCategory' => 'course_category',
+        'ShippingStatus' => 'shipping_status',
+        'PickupIn' => 'pickup_in',
+        'venueCost' => 'venue_cost',
+        'venueBEO' => 'venue_beo',
+        'StartTime' => 'start_time',
+        'EndTime' => 'end_time',
+        'CourseColor' => 'course_color',
+    ],
     'classes_changes' => [
         'creqID' => 'id',
         'ClassID' => 'class_id',
@@ -158,6 +206,17 @@ $csvAliases = [
         'RegistrationLink' => 'registration_link',
         'CourseNameSlug' => 'course_name_slug',
         'OpenAccessOptin' => 'open_access_optin',
+        // Hub fields renamed by tools/migrate_rename_hubinclude_to_hub_published.php
+        // and the Phase D HUB consolidation. HUBInclude/HubIncludePersist ship
+        // Yes/No text; the bool coercion in the generic loop maps them to 1/0
+        // because the DB columns are INTEGER. hub_persist_state has a CHECK
+        // constraint that rejects the legacy "moallen" value — that's cleaned
+        // up in the courses-specific block below.
+        'HUBInclude' => 'hub_published',
+        'HubExpirationDate' => 'hub_expires_at',
+        'HubIncludePersist' => 'hub_persistent',
+        'HubPersistMessage' => 'hub_persist_message',
+        'HubIncludePersistState' => 'hub_persist_state',
         'HubIncludeSync' => 'hub_include_sync',
         'CHEFSFormID' => 'chefs_form_id',
     ],
@@ -667,6 +726,18 @@ try {
                 }
                 if (!empty($row['modifiedby'])) {
                     $row['modified_by_person_id'] = $resolveIdir($row['modifiedby']);
+                }
+                // Phase D HUB consolidation: corrupted "moallen" maps to
+                // "active". hub_persist_state's CHECK constraint only allows
+                // active/inactive, so unrecognized values must be cleared to
+                // NULL or the row insert is rejected.
+                if (array_key_exists('HubIncludePersistState', $row)) {
+                    $state = strtolower(trim((string)$row['HubIncludePersistState']));
+                    if ($state === 'moallen') {
+                        $row['HubIncludePersistState'] = 'active';
+                    } elseif ($state !== '' && $state !== 'active' && $state !== 'inactive') {
+                        $row['HubIncludePersistState'] = '';
+                    }
                 }
                 foreach ($taxMap as $csvCol => $info) {
                     if (!array_key_exists($csvCol, $row)) {
