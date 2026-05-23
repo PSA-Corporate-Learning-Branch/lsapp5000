@@ -261,7 +261,7 @@ CREATE TABLE classes (
 
 -- Classes Changes table (service request log)
 CREATE TABLE classes_changes (
-    creqID TEXT PRIMARY KEY,
+    id TEXT PRIMARY KEY,
     class_id TEXT,
     course_name TEXT,
     start_date TEXT,
@@ -280,7 +280,7 @@ CREATE TABLE classes_changes (
 
 -- Classes Notes table
 CREATE TABLE classes_notes (
-    creqID TEXT PRIMARY KEY,
+    id TEXT PRIMARY KEY,
     class_id TEXT,
     date TEXT,
     noted_by_person_id INTEGER REFERENCES people(id),
@@ -1498,8 +1498,8 @@ END;
 -- classes_changes
 CREATE TRIGGER audit_classes_changes_ins AFTER INSERT ON classes_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_changes.inserted', 'classes_changes', NEW.creqID, 'insert', audit_actor(), audit_ip(),
-        json_object('creqID', NEW.creqID, 'class_id', NEW.class_id, 'course_name', NEW.course_name,
+    VALUES ('classes_changes.inserted', 'classes_changes', NEW.id, 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'class_id', NEW.class_id, 'course_name', NEW.course_name,
             'start_date', NEW.start_date, 'city', NEW.city, 'date_requested', NEW.date_requested,
             'requested_by_person_id', NEW.requested_by_person_id, 'status', NEW.status,
             'completed_by_person_id', NEW.completed_by_person_id, 'completed_date', NEW.completed_date,
@@ -1508,15 +1508,15 @@ CREATE TRIGGER audit_classes_changes_ins AFTER INSERT ON classes_changes BEGIN
 END;
 CREATE TRIGGER audit_classes_changes_upd AFTER UPDATE ON classes_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('classes_changes.updated', 'classes_changes', NEW.creqID, 'update', audit_actor(), audit_ip(),
+    VALUES ('classes_changes.updated', 'classes_changes', NEW.id, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('creqID', OLD.creqID, 'class_id', OLD.class_id, 'course_name', OLD.course_name,
+            json_object('id', OLD.id, 'class_id', OLD.class_id, 'course_name', OLD.course_name,
                 'start_date', OLD.start_date, 'city', OLD.city, 'date_requested', OLD.date_requested,
                 'requested_by_person_id', OLD.requested_by_person_id, 'status', OLD.status,
                 'completed_by_person_id', OLD.completed_by_person_id, 'completed_date', OLD.completed_date,
                 'request', OLD.request, 'request_type', OLD.request_type, 'response', OLD.response,
                 'scheduled', OLD.scheduled),
-            json_object('creqID', NEW.creqID, 'class_id', NEW.class_id, 'course_name', NEW.course_name,
+            json_object('id', NEW.id, 'class_id', NEW.class_id, 'course_name', NEW.course_name,
                 'start_date', NEW.start_date, 'city', NEW.city, 'date_requested', NEW.date_requested,
                 'requested_by_person_id', NEW.requested_by_person_id, 'status', NEW.status,
                 'completed_by_person_id', NEW.completed_by_person_id, 'completed_date', NEW.completed_date,
@@ -1525,8 +1525,8 @@ CREATE TRIGGER audit_classes_changes_upd AFTER UPDATE ON classes_changes BEGIN
 END;
 CREATE TRIGGER audit_classes_changes_del AFTER DELETE ON classes_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_changes.deleted', 'classes_changes', OLD.creqID, 'delete', audit_actor(), audit_ip(),
-        json_object('creqID', OLD.creqID, 'class_id', OLD.class_id, 'course_name', OLD.course_name,
+    VALUES ('classes_changes.deleted', 'classes_changes', OLD.id, 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'class_id', OLD.class_id, 'course_name', OLD.course_name,
             'start_date', OLD.start_date, 'city', OLD.city, 'date_requested', OLD.date_requested,
             'requested_by_person_id', OLD.requested_by_person_id, 'status', OLD.status,
             'completed_by_person_id', OLD.completed_by_person_id, 'completed_date', OLD.completed_date,
@@ -1537,23 +1537,23 @@ END;
 -- classes_notes
 CREATE TRIGGER audit_classes_notes_ins AFTER INSERT ON classes_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_notes.inserted', 'classes_notes', NEW.creqID, 'insert', audit_actor(), audit_ip(),
-        json_object('creqID', NEW.creqID, 'class_id', NEW.class_id, 'date', NEW.date,
+    VALUES ('classes_notes.inserted', 'classes_notes', NEW.id, 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'class_id', NEW.class_id, 'date', NEW.date,
             'noted_by_person_id', NEW.noted_by_person_id, 'note', NEW.note));
 END;
 CREATE TRIGGER audit_classes_notes_upd AFTER UPDATE ON classes_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('classes_notes.updated', 'classes_notes', NEW.creqID, 'update', audit_actor(), audit_ip(),
+    VALUES ('classes_notes.updated', 'classes_notes', NEW.id, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('creqID', OLD.creqID, 'class_id', OLD.class_id, 'date', OLD.date,
+            json_object('id', OLD.id, 'class_id', OLD.class_id, 'date', OLD.date,
                 'noted_by_person_id', OLD.noted_by_person_id, 'note', OLD.note),
-            json_object('creqID', NEW.creqID, 'class_id', NEW.class_id, 'date', NEW.date,
+            json_object('id', NEW.id, 'class_id', NEW.class_id, 'date', NEW.date,
                 'noted_by_person_id', NEW.noted_by_person_id, 'note', NEW.note)));
 END;
 CREATE TRIGGER audit_classes_notes_del AFTER DELETE ON classes_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_notes.deleted', 'classes_notes', OLD.creqID, 'delete', audit_actor(), audit_ip(),
-        json_object('creqID', OLD.creqID, 'class_id', OLD.class_id, 'date', OLD.date,
+    VALUES ('classes_notes.deleted', 'classes_notes', OLD.id, 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'class_id', OLD.class_id, 'date', OLD.date,
             'noted_by_person_id', OLD.noted_by_person_id, 'note', OLD.note));
 END;
 

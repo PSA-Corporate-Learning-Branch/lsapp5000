@@ -463,16 +463,16 @@ include 'includes/header.php';
                             <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <input type="hidden" name="action" value="complete_sr">
-                                <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
-                                <label for="response-<?= htmlspecialchars($change['creqID']) ?>" class="visually-hidden">Response</label>
-                                <textarea name="Response" id="response-<?= htmlspecialchars($change['creqID']) ?>" class="form-control form-control-sm mb-1" rows="2" placeholder="Response (optional)"></textarea>
+                                <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                <label for="response-<?= htmlspecialchars($change['id']) ?>" class="visually-hidden">Response</label>
+                                <textarea name="Response" id="response-<?= htmlspecialchars($change['id']) ?>" class="form-control form-control-sm mb-1" rows="2" placeholder="Response (optional)"></textarea>
                                 <button type="submit" class="btn btn-sm btn-success w-100 py-0">Done</button>
                             </form>
                         </details>
                         <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                             <input type="hidden" name="action" value="delete_sr">
-                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
+                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
                             <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
                                 <i class="bi bi-trash"></i>
                             </button>
@@ -507,7 +507,7 @@ include 'includes/header.php';
                         <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                             <input type="hidden" name="action" value="delete_sr">
-                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
+                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
                             <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
                                 <i class="bi bi-trash"></i>
                             </button>
@@ -837,7 +837,7 @@ Edit Class
                                 <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                     <input type="hidden" name="action" value="delete_note">
-                                    <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['creqID']) ?>">
+                                    <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['id']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete note">
                                         <i class="bi bi-trash"></i>
                                     </button>

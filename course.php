@@ -278,7 +278,7 @@ $activityStmt = $db->prepare("
     JOIN courses_changes cc ON ct.changeid = cc.changeid
     WHERE cc.courseid = :cid1 AND ct.field = 'comment'
     UNION ALL
-    SELECT 'class_note' AS type, cn.creqID AS timestamp, '' AS actor,
+    SELECT 'class_note' AS type, cn.id AS timestamp, '' AS actor,
            cn.note AS detail, cn.class_id AS ref_id, 'Class Note' AS ref_label
     FROM classes_notes cn
     JOIN classes cl ON cn.class_id = cl.class_id

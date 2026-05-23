@@ -65,8 +65,9 @@ function getImportMappings(): array
             'source'       => 'changes-class.csv',
             'type'         => 'csv',
             'table'        => 'classes_changes',
-            'pk'           => ['creqID'],
+            'pk'           => ['id'],
             'aliases'      => [
+                'creqID' => 'id',
                 'ClassID' => 'class_id',
                 'CourseName' => 'course_name',
                 'StartDate' => 'start_date',
@@ -82,8 +83,9 @@ function getImportMappings(): array
             'source'       => 'notes.csv',
             'type'         => 'csv',
             'table'        => 'classes_notes',
-            'pk'           => ['creqID'],
+            'pk'           => ['id'],
             'aliases'      => [
+                'creqID' => 'id',
                 'ClassID' => 'class_id',
                 'NotedBy' => 'noted_by_person_id',
             ],
