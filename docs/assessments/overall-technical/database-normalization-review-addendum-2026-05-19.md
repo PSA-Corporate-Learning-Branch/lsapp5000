@@ -88,3 +88,77 @@ Suggested updates to the umbrella issue:
 - Carve out the remaining Phase C person-FK columns as a discrete sub-task (small, mechanical, can be one PR per table).
 - Add a Phase E sub-task that explicitly references b-novak's comment and the Postgres rationale, so the naming-convention work isn't accidentally dropped as "cosmetic."
 - Keep the issue open until Phase E is at least scheduled — closing it now would lose the through-line back to the original report.
+
+---
+
+## Phase E completion update — 2026-05-22
+
+Phase E is fully landed. All sub-phases shipped today behind shadow+view migrations (large-blast-radius tables) or direct RENAME COLUMN (narrow-caller tables).
+
+### Phase E completion timeline
+
+| Sub-phase | Status | PRs |
+|---|---|---|
+| E.1 `courses` snake_case | Done (2026-05-21) | #109–#122 |
+| E.2 `venues` snake_case | Done (pre-this-session) | commit a97aee6 |
+| E.2 `classes` snake_case | Done (2026-05-22) | #126–#134 (7 reader batches + closeout) |
+| E.3 classes junction tables (`classes_changes`, `classes_notes`, `classes_people`) — snake_case + person-FK conversion | Done (2026-05-22) | #135 |
+| E people | Done (2026-05-22) | #136–#143 (8 PRs — schema + 6 reader batches + closeout) |
+| E courses junction tables (`courses_people`, `courses_notes`, `courses_links`) | Done (2026-05-22) | #144 (bundled — narrow caller set) |
+| E `creqID` PK rename on classes_changes/notes | Done (2026-05-22) | #145 |
+| E `courses_links.created_by` → `created_by_id` INTEGER FK | Done (2026-05-22) | #146 |
+
+### Column renames shipped in Phase E
+
+- `people` (13 columns): IDIR→idir, Role→role, Name→name, Email→email, Status→status, Phone→phone, Title→title, Super→super, Director→director, Pronouns→pronouns, Colors→colors, iStore→istore, GUID→guid
+- `courses` — 50+ columns renamed in E.1 (CourseID→course_id, etc.)
+- `classes` — 52 columns renamed in E.2
+- `venues` — full snake_case pass
+- `classes_changes`: PascalCase columns + creqID→id; RequestedBy/CompletedBy TEXT → `requested_by_person_id`/`completed_by_person_id` INTEGER FKs
+- `classes_notes`: creqID→id, NotedBy→`noted_by_person_id`
+- `courses_people`: CourseID→course_id, Role→role, Date→date
+- `courses_notes`: CourseID→course_id, Note→note
+- `courses_links`: CourseID→course_id; `created_by` TEXT → `created_by_id` INTEGER FK
+
+Migration pattern that proved out:
+
+- **Tables with broad caller sets** (`courses`, `classes`, `people`): shadow-table + compatibility-view + INSTEAD OF triggers. Readers migrated in incremental PRs grouped by surface area; closeout PR drops the view and renames `_table` → `table`. Allowed bisecting and easy revert per batch.
+- **Tables with narrow caller sets** (junction tables, `venues`): direct `ALTER TABLE … RENAME COLUMN`. SQLite ≥3.25 auto-rewrites references in PKs, indexes (including partial-index expressions), FK clauses, and trigger bodies — no manual rebuild needed except for audit triggers whose JSON keys must change to snake_case.
+- **Audit triggers**: always recreated with snake_case JSON keys. Historical `audit_log` rows retain PascalCase keys indefinitely; templates that render them (e.g. `course.php` team-change timeline) read both keys for backward compat: `$ctx['role'] ?? $ctx['Role']`.
+
+### Saved-query rewrite — closed as moot
+
+Both dev and prod have **0 rows** in `saved_queries`. Nothing to rewrite. SQLite is case-insensitive for column lookups so even PascalCase-style writes like `SELECT Name FROM people` still resolve to snake_case columns — the actual risk was only on names with underscores added (`CourseID` → `course_id`), and there are no saved queries against the affected tables.
+
+### Issues uncovered while validating Phase E (all fixed)
+
+A `./scripts/setup.sh` from scratch surfaced several latent issues that hadn't been Phase E specifically but had been broken or inconsistent across all backup DBs going back months:
+
+- **`tools/import_csv_data.php` gaps** (PR #147): `classes` table had no `csvAliases` entry, so all 38 PascalCase CSV headers (`ClassID`, `CourseID`, `StartDate`, …) were silently dropped after the Phase E.2 classes rename. Five `courses.hub_*` aliases (`HUBInclude`, `HubExpirationDate`, etc.) were also missing. `hub_persist_state` CHECK constraint rejected the 23 legacy `moallen` values — added a courses-block preprocessor that maps moallen → active (consistent with the Phase D consolidation).
+- **`partner_contacts.person_id` never backfilled on fresh imports** (PR #148): partners JSON imported before people CSV, so the `(SELECT id FROM people WHERE idir = …)` subquery resolved to NULL for every contact. Pre-existing #78 phase 2b bug, not Phase E. Added a post-CSV backfill UPDATE at the same point where other normalizations run (role_level, course team role names).
+- **Setup.sh migrations clobbering Phase-E triggers** (PR #149 — critical): `setup.sh` loaded `schema.sql` (which defines snake_case audit triggers) and then ran three legacy migrations (`migrate_class_evaluations_columns`, `migrate_courses_people_ended_at`, `migrate_people_id_surrogate`) that unconditionally dropped and recreated those triggers with stale PascalCase references — `NEW.ClassID`, `NEW.CourseID`, `NEW.IDIR`. Every insert/update/delete on those tables threw `no such column: NEW.ClassID`. Surfaced via `class-bulk-insert.php`. Each migration now short-circuits when it detects the post-Phase-E canonical schema.
+- **Stale PascalCase `$row['X']` reads across 10 templates** (PR #150): PHP arrays are case-sensitive, so `$row['CourseName']` returns null when the query returns `course_name`. Affected `requests.php` (the request-kind picker), `learninghub/partners/dashboard.php` (entire edit-course form), `course.php` (delete-team-history form + scheduler card), `course-changes/view.php`, `scheduling/{edit-class,edit-series,my-schedule}.php`, `includes/email_service.php`, `includes/auth.php`. All silent — rendered as empty fields, broken links, or empty filters.
+- **LearningHUB Status form: `'Request'` vs `'Requested'` CHECK constraint** (PR #151 — pre-dates Phase E): radio buttons submitted `value="Request"` but `courses.status` CHECK only accepts `Requested`. Surfaced when PR #150 fixed the read side of the form (making it actually editable). Both radio buttons now `value="Requested"` and the two strict `=== 'Request'` comparisons updated.
+
+### Remaining work on issue #83
+
+Phase E is done. The remaining items, all called out in the original review and the addendum above:
+
+**Phase B tail — drop `partner_contacts.idir`** (not as cheap as originally framed). The column has 53 of 56 rows non-empty, but only 3 rows resolve to a `person_id`. The other ~50 are external contacts (placeholders like `'unknown'` or stale staff IDIRs). Multi-step migration:
+1. ~~Migrate JOINs in `partner_view.php` and `course.php`~~ — **DONE (PR #152, 2026-05-22).** Both `LEFT JOIN people p ON LOWER(pc.idir) = LOWER(p.idir)` swaps converted to `LEFT JOIN people p ON p.id = pc.person_id`. Semantics preserved because PR #148 backfilled person_id for the same staff rows the LOWER-idir join used to find.
+2. Migrate the remaining IDIR-only lookups (`learninghub/partners/lookup-person.php`, `learninghub/partners/new-partner-form.php`) to person_id (these are by-current-user searches, not JOINs).
+3. Decide on a replacement for the `'unknown'` placeholders — keep a thinner `display_idir` text column? Drop entirely and rely on `name`?
+4. Migrate INSERT paths in `partners/index.php` (3 places), `learninghub/partners/new-partner-form.php`, `tools/import_csv_data.php`.
+5. Retire `includes/person_service.php`'s `partner_contacts.idir` rename-cascade.
+
+**Phase D tail — smaller drift items:**
+- Remaining TEXT flags scattered through `courses`/`classes`.
+- Inconsistent date/timestamp column types (`Modified`, `EffectiveDate`, etc.).
+
+**Out-of-scope items from the original review, still open:**
+- `classes.ItemCode` outliers — 2× `TEM-2004-24` missing the `I`, 2× `ITEM-2446-x` on a course coded `ITEM-2366`. Trivial data fix.
+- `classes.Times` vs `start_time`/`end_time` dual-populated on 3,569 rows — pick one and derive the other.
+- `courses.MinMax` string column alongside `min_enroll`/`max_enroll` integers — drop.
+- Remaining `path_*` columns (`path_lan`, `path_staging`, `path_live`, `path_nik`) — usage check + drop unused.
+- `venue_contacts` table (if/when venues need more than one contact).
+- Snapshot-intent comment in `schema.sql` above the `classes` definition — codify the "do not sync from courses" rule.
