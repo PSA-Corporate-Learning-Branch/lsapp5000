@@ -129,7 +129,7 @@ include __DIR__ . '/../includes/header.php';
                     ?>
                 <div class="mb-2 p-2 bg-body-secondary rounded">
                     <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($current['idir']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
                     <div class="small text-body-secondary">
                         <?php if ($current['email']) : ?>
                             <a href="mailto:<?= htmlspecialchars($current['email']) ?>" class="text-decoration-none d-inline-block py-1"><?= htmlspecialchars($current['email']) ?></a>
@@ -140,7 +140,7 @@ include __DIR__ . '/../includes/header.php';
                         <summary class="text-body-secondary small">Previous (<?= count($previous) ?>)</summary>
                         <?php foreach ($previous as $prev) : ?>
                         <div class="small text-body-secondary ms-3">
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
                         </div>
                         <?php endforeach; ?>
                     </details>

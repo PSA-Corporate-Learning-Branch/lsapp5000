@@ -673,7 +673,7 @@ include __DIR__ . '/../includes/header.php';
                         <?php elseif ($editCourse) : ?>
                             <!-- Edit Course Form -->
                             <?php
-                            $isDraft = in_array($editCourse['Status'], ['Draft', 'Request', 'Requested']);
+                            $isDraft = in_array($editCourse['status'], ['Draft', 'Request', 'Requested']);
                             ?>
                             <div class="card bg-body-tertiary-subtle mb-4">
                                 <div class="card-header d-flex justify-content-between align-items-center">
@@ -684,7 +684,7 @@ include __DIR__ . '/../includes/header.php';
                                     <form method="post" action="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>">
                                         <?= hubCSRFField() ?>
                                         <input type="hidden" name="action" value="update">
-                                        <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['CourseID']) ?>">
+                                        <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['course_id']) ?>">
 
                                         <?php if ($isDraft) : ?>
                                             <div class="mb-3 p-3 bg-body-secondary-subtle rounded">
@@ -692,7 +692,7 @@ include __DIR__ . '/../includes/header.php';
                                                 <div>
                                                     <div class="form-check form-check-inline">
                                                         <input class="form-check-input" type="radio" name="Status" id="statusDraft" value="Draft"
-                                                            <?= $editCourse['Status'] === 'Draft' ? 'checked' : '' ?>>
+                                                            <?= $editCourse['status'] === 'Draft' ? 'checked' : '' ?>>
                                                         <label class="form-check-label" for="statusDraft">
                                                             <strong>Draft</strong>
                                                             <small class="d-block text-body-secondary">Keep working on this course</small>
@@ -700,7 +700,7 @@ include __DIR__ . '/../includes/header.php';
                                                     </div>
                                                     <div class="form-check form-check-inline">
                                                         <input class="form-check-input" type="radio" name="Status" id="statusRequest" value="Request"
-                                                            <?= in_array($editCourse['Status'], ['Request', 'Requested']) ? 'checked' : '' ?>>
+                                                            <?= in_array($editCourse['status'], ['Request', 'Requested']) ? 'checked' : '' ?>>
                                                         <label class="form-check-label" for="statusRequest">
                                                             <strong>Request</strong>
                                                             <small class="d-block text-body-secondary">Submit for review and approval</small>
@@ -709,20 +709,20 @@ include __DIR__ . '/../includes/header.php';
                                                 </div>
                                             </div>
                                         <?php else : ?>
-                                            <input type="hidden" name="Status" value="<?= htmlspecialchars($editCourse['Status']) ?>">
+                                            <input type="hidden" name="Status" value="<?= htmlspecialchars($editCourse['status']) ?>">
                                         <?php endif; ?>
 
                                         <div class="mb-3">
                                             <label for="CourseName" class="form-label fw-semibold">Course Name</label>
                                             <input type="text" class="form-control" id="CourseName" name="CourseName"
-                                                   value="<?= htmlspecialchars($editCourse['CourseName'] ?? '') ?>" required>
+                                                   value="<?= htmlspecialchars($editCourse['course_name'] ?? '') ?>" required>
                                         </div>
 
                                         <div class="mb-3">
                                             <label for="CourseDescription" class="form-label fw-semibold">Course Description</label>
                                             <p class="text-body-secondary small mb-2">Use <a href="https://www.markdownguide.org/" target="_blank" rel="noopener">Markdown</a> formatting for rich text.</p>
                                             <textarea class="form-control" id="CourseDescription" name="CourseDescription"
-                                                      rows="6" data-easymde><?= htmlspecialchars($editCourse['CourseDescription'] ?? '') ?></textarea>
+                                                      rows="6" data-easymde><?= htmlspecialchars($editCourse['course_description'] ?? '') ?></textarea>
                                         </div>
 
                                         <div class="row">
@@ -732,7 +732,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <option value="">-- Select --</option>
                                                     <?php foreach ($deliveryMethods as $dm) : ?>
                                                         <option value="<?= htmlspecialchars($dm) ?>"
-                                                            <?= ($editCourse['Method'] ?? '') === $dm ? 'selected' : '' ?>>
+                                                            <?= ($editCourse['method'] ?? '') === $dm ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($dm) ?>
                                                         </option>
                                                     <?php endforeach; ?>
@@ -744,7 +744,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <option value="">-- Select --</option>
                                                     <?php foreach ($platforms as $pl) : ?>
                                                         <option value="<?= htmlspecialchars($pl['name']) ?>"
-                                                            <?= ($editCourse['Platform'] ?? '') === $pl['name'] ? 'selected' : '' ?>>
+                                                            <?= ($editCourse['platform'] ?? '') === $pl['name'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($pl['name']) ?>
                                                         </option>
                                                     <?php endforeach; ?>
@@ -757,7 +757,7 @@ include __DIR__ . '/../includes/header.php';
                                             <p class="text-body-secondary small mb-2">Where the "Launch" button goes to.</p>
                                             <input type="url" class="form-control" id="RegistrationLink" name="RegistrationLink"
                                                    placeholder="https://..."
-                                                   value="<?= htmlspecialchars($editCourse['RegistrationLink'] ?? '') ?>">
+                                                   value="<?= htmlspecialchars($editCourse['registration_link'] ?? '') ?>">
                                         </div>
 
                                         <div class="row">
@@ -767,7 +767,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <option value="">-- Select --</option>
                                                     <?php foreach ($audiences as $a) : ?>
                                                         <option value="<?= htmlspecialchars($a) ?>"
-                                                            <?= ($editCourse['Audience'] ?? '') === $a ? 'selected' : '' ?>>
+                                                            <?= ($editCourse['audience'] ?? '') === $a ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($a) ?>
                                                         </option>
                                                     <?php endforeach; ?>
@@ -779,7 +779,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <option value="">-- Select --</option>
                                                     <?php foreach ($topics as $t) : ?>
                                                         <option value="<?= htmlspecialchars($t) ?>"
-                                                            <?= ($editCourse['Topics'] ?? '') === $t ? 'selected' : '' ?>>
+                                                            <?= ($editCourse['topic'] ?? '') === $t ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($t) ?>
                                                         </option>
                                                     <?php endforeach; ?>
@@ -792,7 +792,7 @@ include __DIR__ . '/../includes/header.php';
                                             <p class="text-body-secondary small mb-2">Comma-separated words learners might search for. Not displayed publicly.</p>
                                             <input type="text" class="form-control" id="Keywords" name="Keywords"
                                                    placeholder="keyword1, keyword2, ..."
-                                                   value="<?= htmlspecialchars($editCourse['Keywords'] ?? '') ?>">
+                                                   value="<?= htmlspecialchars($editCourse['keywords'] ?? '') ?>">
                                         </div>
 
                                         <div class="mb-3">
@@ -807,11 +807,11 @@ include __DIR__ . '/../includes/header.php';
                                             <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="btn btn-outline-secondary">Cancel</a>
                                         </div>
                                     </form>
-                                    <?php if ($editCourse['Status'] === 'Draft') : ?>
+                                    <?php if ($editCourse['status'] === 'Draft') : ?>
                                         <form method="post" action="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="mt-3 text-end">
                                             <?= hubCSRFField() ?>
                                             <input type="hidden" name="action" value="delete">
-                                            <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['CourseID']) ?>">
+                                            <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['course_id']) ?>">
                                             <button type="submit" class="btn btn-outline-danger btn-sm">Delete Draft</button>
                                         </form>
                                     <?php endif; ?>

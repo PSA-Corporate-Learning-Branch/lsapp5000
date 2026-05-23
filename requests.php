@@ -111,8 +111,8 @@ include 'includes/header.php';
                                 <option value="" selected>Choose a course&hellip;</option>
                                 <?php foreach ($courses as $c) : ?>
                                 <option value="<?= htmlspecialchars($c['course_id']) ?>"
-                                        data-method="<?= htmlspecialchars($c['Method'] ?? '') ?>"
-                                        data-platform="<?= htmlspecialchars($c['Platform'] ?? '') ?>">
+                                        data-method="<?= htmlspecialchars($c['method'] ?? '') ?>"
+                                        data-platform="<?= htmlspecialchars($c['platform'] ?? '') ?>">
                                     <?= htmlspecialchars($c['course_name']) ?>
                                 </option>
                                 <?php endforeach; ?>

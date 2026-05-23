@@ -401,7 +401,7 @@ function getAuthStatus()
     return [
         'authenticated' => isAuthenticated(),
         'username' => $_SESSION['user_idir'] ?? null,
-        'name' => $_SESSION['user_data']['Name'] ?? null,
+        'name' => $_SESSION['user_data']['name'] ?? null,
         'role_level' => getUserRoleLevel(),
         'admin' => isAdmin(),
         'super_user' => isSuperUser(),

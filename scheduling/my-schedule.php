@@ -90,7 +90,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card bg-body-tertiary-subtle mb-3">
                     <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
                         <div>
-                            <strong><?= htmlspecialchars($first['CourseShort'] ?: $first['CourseName']) ?></strong>
+                            <strong><?= htmlspecialchars($first['course_short'] ?: $first['course_name']) ?></strong>
                             <span class="text-body-secondary small ms-2">
                                 Series &middot; <?= $total ?> classes &middot;
                                 <?= htmlspecialchars($first['start_time']) ?>&ndash;<?= htmlspecialchars($first['end_time']) ?>
@@ -192,7 +192,7 @@ include __DIR__ . '/../includes/header.php';
                                     <tr>
                                         <td><?= date('D M j', strtotime($a['start_date'])) ?></td>
                                         <td>
-                                            <strong><?= htmlspecialchars($a['CourseShort'] ?: $a['CourseName']) ?></strong>
+                                            <strong><?= htmlspecialchars($a['course_short'] ?: $a['course_name']) ?></strong>
                                             <?php if ($a['platform']) : ?>
                                                 <br><small class="text-body-secondary"><?= htmlspecialchars($a['platform']) ?></small>
                                             <?php endif; ?>
