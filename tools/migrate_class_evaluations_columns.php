@@ -23,6 +23,17 @@ echo "=== Class Evaluations Columns Migration ===\n\n";
 $columns = $db->query("PRAGMA table_info(classes)")->fetchAll(PDO::FETCH_ASSOC);
 $existing = array_column($columns, 'name');
 
+// Post-Phase-E.2 short-circuit: schema.sql already defines snake_case
+// columns (evaluations_sent / evaluations_link) and the canonical
+// audit_classes_* triggers reference snake_case columns. Recreating the
+// legacy PascalCase triggers from this script would clobber them and
+// every classes insert/update/delete would throw "no such column".
+if (in_array('evaluations_sent', $existing, true)) {
+    echo "Post-Phase-E schema detected (evaluations_sent column present). "
+       . "Schema.sql already provides the canonical triggers — skipping rebuild.\n";
+    exit(0);
+}
+
 $added = 0;
 if (!in_array('EvaluationsSent', $existing, true)) {
     $db->exec("ALTER TABLE classes ADD COLUMN EvaluationsSent TEXT");
