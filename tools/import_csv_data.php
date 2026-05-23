@@ -1003,7 +1003,7 @@ try {
     }
     echo "✓ Normalized course team role names (dev→Developer, steward→Course Steward)\n";
 
-    $linkStats = migrateLegacyCourseLinks($db, 'csv-import');
+    $linkStats = migrateLegacyCourseLinks($db);
     echo "✓ Backfilled courses_links from legacy course URL fields ({$linkStats['migrated']} migrated, {$linkStats['skipped_exists']} duplicates skipped, {$linkStats['skipped_flag']} flag values skipped)\n";
 
     // Seed course team roles if empty

@@ -106,7 +106,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testInsertAndRetrieveLink(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, description, created_by) VALUES ('COURSE001', 'https://example.com', 'Example Link', 'A test link', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, description, created_by_id) VALUES ('COURSE001', 'https://example.com', 'Example Link', 'A test link', 1)");
 
         $stmt = $this->db->prepare("SELECT * FROM courses_links WHERE course_id = ?");
         $stmt->execute(['COURSE001']);
@@ -115,12 +115,12 @@ class CourseNotesAndLinksTest extends TestCase
         $this->assertEquals('https://example.com', $link['url']);
         $this->assertEquals('Example Link', $link['title']);
         $this->assertEquals('A test link', $link['description']);
-        $this->assertEquals('testuser', $link['created_by']);
+        $this->assertEquals(1, (int)$link['created_by_id']);
     }
 
     public function testUpdateLink(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by) VALUES ('COURSE001', 'https://old.com', 'Old Title', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://old.com', 'Old Title', 1)");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("UPDATE courses_links SET url = ?, title = ?, updated_at = datetime('now') WHERE id = ?")->execute(['https://new.com', 'New Title', $id]);
@@ -136,7 +136,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testDeleteLink(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by) VALUES ('COURSE001', 'https://delete.me', 'Delete Me', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://delete.me', 'Delete Me', 1)");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("DELETE FROM courses_links WHERE id = ?")->execute([$id]);
@@ -148,7 +148,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testLinkAuditTriggerOnInsert(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by) VALUES ('COURSE001', 'https://audit.test', 'Audit Test', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://audit.test', 'Audit Test', 1)");
 
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_links' AND action = 'insert' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
@@ -159,7 +159,7 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testLinkAuditTriggerOnUpdate(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by) VALUES ('COURSE001', 'https://old.com', 'Old', 'testuser')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://old.com', 'Old', 1)");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("UPDATE courses_links SET title = ? WHERE id = ?")->execute(['New', $id]);
@@ -203,10 +203,10 @@ class CourseNotesAndLinksTest extends TestCase
             WHERE course_id = 'COURSE001'
         ");
 
-        $stats = migrateLegacyCourseLinks($this->db, 'test-import');
+        $stats = migrateLegacyCourseLinks($this->db);
 
         $stmt = $this->db->prepare("
-            SELECT title, url, created_by
+            SELECT title, url, created_by_id
             FROM courses_links
             WHERE course_id = ?
             ORDER BY sort_order, title
@@ -219,9 +219,9 @@ class CourseNotesAndLinksTest extends TestCase
         $this->assertSame('https://example.com/register', $links[0]['url']);
         $this->assertSame('Repository', $links[1]['title']);
         $this->assertSame('https://github.com/example/repo', $links[1]['url']);
-        $this->assertSame('test-import', $links[1]['created_by']);
+        $this->assertNull($links[1]['created_by_id'], 'Migration-sourced rows have no created_by_id');
 
-        $rerun = migrateLegacyCourseLinks($this->db, 'test-import');
+        $rerun = migrateLegacyCourseLinks($this->db);
         $this->assertSame(0, $rerun['migrated']);
         $this->assertGreaterThanOrEqual(2, $rerun['skipped_exists']);
     }

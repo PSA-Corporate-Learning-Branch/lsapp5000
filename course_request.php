@@ -217,12 +217,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Additional links
                 if (!empty($draft['links'])) {
+                    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
+                    $personIdStmt->execute([$currentUserIdir]);
+                    $personIdResult = $personIdStmt->fetchColumn();
+                    $createdById = $personIdResult !== false ? (int)$personIdResult : null;
                     $linkStmt = $db->prepare("
-                        INSERT INTO courses_links (course_id, url, title, created_by)
+                        INSERT INTO courses_links (course_id, url, title, created_by_id)
                         VALUES (?, ?, ?, ?)
                     ");
                     foreach ($draft['links'] as $lnk) {
-                        $linkStmt->execute([$courseId, $lnk['url'], $lnk['title'], $currentUserIdir]);
+                        $linkStmt->execute([$courseId, $lnk['url'], $lnk['title'], $createdById]);
                     }
                 }
 

@@ -24,14 +24,17 @@ function getLegacyCourseLinkFieldMap(): array
  *
  * @return array{migrated:int,skipped_flag:int,skipped_exists:int,per_field:array<string,int>}
  */
-function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): array
+function migrateLegacyCourseLinks(PDO $db): array
 {
     $fieldMap = getLegacyCourseLinkFieldMap();
     $skipValues = ['yes', 'no', '0', '1', 'testing', 'test', 'n/a', 'na', 'none', 'tbd'];
 
+    // created_by_id is NULL for migration-sourced rows — there's no real
+    // person to attribute them to. The originating column lives in the
+    // description ("Migrated from $column field").
     $insertStmt = $db->prepare("
-        INSERT INTO courses_links (course_id, url, title, description, created_by, sort_order)
-        VALUES (:course, :url, :title, :description, :created_by, :sort_order)
+        INSERT INTO courses_links (course_id, url, title, description, sort_order)
+        VALUES (:course, :url, :title, :description, :sort_order)
     ");
 
     $checkStmt = $db->prepare("
@@ -78,7 +81,6 @@ function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): arr
                 ':url' => $value,
                 ':title' => $title,
                 ':description' => "Migrated from $column field",
-                ':created_by' => $createdBy,
                 ':sort_order' => $sortOrder,
             ]);
 

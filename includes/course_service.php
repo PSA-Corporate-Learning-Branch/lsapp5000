@@ -94,10 +94,14 @@ function addCourseLink(
     if (!$url || !$title) {
         return ['message' => '', 'type' => ''];
     }
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
+    $personIdStmt->execute([$userId]);
+    $personId = $personIdStmt->fetchColumn();
+    $createdById = $personId !== false ? (int)$personId : null;
     $stmt = $db->prepare(
-        "INSERT INTO courses_links (course_id, url, title, description, created_by) VALUES (?, ?, ?, ?, ?)"
+        "INSERT INTO courses_links (course_id, url, title, description, created_by_id) VALUES (?, ?, ?, ?, ?)"
     );
-    $stmt->execute([$courseId, $url, $title, $description ?: null, $userId]);
+    $stmt->execute([$courseId, $url, $title, $description ?: null, $createdById]);
     return ['message' => 'Link added.', 'type' => 'success'];
 }
 
@@ -112,7 +116,11 @@ function editCourseLink(PDO $db, int $linkId, string $url, string $title, string
     if (!$linkId || !$url || !$title) {
         return ['message' => '', 'type' => ''];
     }
-    $ownerStmt = $db->prepare("SELECT created_by FROM courses_links WHERE id = ?");
+    $ownerStmt = $db->prepare("
+        SELECT p.idir FROM courses_links cl
+        LEFT JOIN people p ON p.id = cl.created_by_id
+        WHERE cl.id = ?
+    ");
     $ownerStmt->execute([$linkId]);
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
@@ -134,7 +142,11 @@ function deleteCourseLink(PDO $db, int $linkId, string $userId): array
     if (!$linkId) {
         return ['message' => '', 'type' => ''];
     }
-    $ownerStmt = $db->prepare("SELECT created_by FROM courses_links WHERE id = ?");
+    $ownerStmt = $db->prepare("
+        SELECT p.idir FROM courses_links cl
+        LEFT JOIN people p ON p.id = cl.created_by_id
+        WHERE cl.id = ?
+    ");
     $ownerStmt->execute([$linkId]);
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
