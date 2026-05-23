@@ -629,7 +629,7 @@ class SchedulingServiceTest extends TestCase
 
         $assignments = getClassAssignments($this->db, 2);
         $this->assertCount(1, $assignments);
-        $this->assertSame('TEST001', $assignments[0]['IDIR']);
+        $this->assertSame('TEST001', $assignments[0]['idir']);
         $this->assertSame('pending', $assignments[0]['status']);
     }
 

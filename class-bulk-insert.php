@@ -29,7 +29,7 @@ if (!$course) {
 }
 
 $authUser = getCurrentUser();
-$userIdir = $authUser['IDIR'] ?? '';
+$userIdir = $authUser['idir'] ?? '';
 $flashMessage = '';
 $flashType = '';
 
@@ -323,7 +323,7 @@ include 'includes/header.php';
                                     </div>
                                     <datalist id="people-list">
                                         <?php foreach ($allPeople as $p) : ?>
-                                        <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars($p['Name']) ?></option>
+                                        <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?></option>
                                         <?php endforeach; ?>
                                     </datalist>
                                     <input type="hidden" id="Facilitating-1" name="Facilitating[]" value="">

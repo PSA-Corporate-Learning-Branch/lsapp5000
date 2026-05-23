@@ -65,7 +65,7 @@ function createSchedulingTerm(PDO $db, array $data, string $userId): array
         return ['message' => implode(' ', $errors), 'type' => 'danger', 'id' => null];
     }
 
-    $personPk = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+    $personPk = $db->prepare("SELECT id FROM _people WHERE idir = :idir COLLATE NOCASE");
     $personPk->execute([':idir' => $userId]);
     $personPkValue = $personPk->fetchColumn();
     if ($personPkValue === false) {
@@ -132,9 +132,9 @@ function getSchedulingTerm(PDO $db, int $termId): ?array
     $stmt = $db->prepare("
         SELECT t.id, t.name, t.start_date, t.end_date, t.status, t.notes,
                t.created_by_id, t.created_at, t.updated_at,
-               p.IDIR AS created_by
+               p.idir AS created_by
         FROM scheduling_terms t
-        LEFT JOIN people p ON p.id = t.created_by_id
+        LEFT JOIN _people p ON p.id = t.created_by_id
         WHERE t.id = ?
     ");
     $stmt->execute([$termId]);
@@ -191,14 +191,14 @@ function openTerm(PDO $db, int $termId): array
 function notifyTermFacilitators(PDO $db, int $termId, string $termName): int
 {
     $stmt = $db->prepare(
-        "SELECT DISTINCT p.Email"
+        "SELECT DISTINCT p.email"
         . " FROM scheduling_assignments sa"
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
-        . " JOIN people p ON p.id = sa.person_id"
-        . " WHERE sc.term_id = ? AND p.Email IS NOT NULL AND p.Email != ''"
+        . " JOIN _people p ON p.id = sa.person_id"
+        . " WHERE sc.term_id = ? AND p.email IS NOT NULL AND p.email != ''"
     );
     $stmt->execute([$termId]);
-    $emails = array_column($stmt->fetchAll(), 'Email');
+    $emails = array_column($stmt->fetchAll(), 'email');
 
     if (empty($emails)) {
         return 0;
@@ -278,13 +278,13 @@ function submitTerm(PDO $db, int $termId, string $userId): array
         . "  venue_address, venue_postal_code, venue_contact_name, venue_phone, venue_email,"
         . "  venue_attention, request_notes, modified, modified_by_person_id, delivery_method,"
         . "  course_category, shipping_status, start_time, end_time)"
-        . " VALUES (?, 'Requested', ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE),"
+        . " VALUES (?, 'Requested', ?, (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE),"
         . "         ?, ?, ?,"
         . "         '', ?, ?, ?, ?, ?, ?,"
         . "         ?, ?, ?, 0, 0,"
         . "         0, 0, 0, NULL, '', ?,"
         . "         '', '', '', '', '',"
-        . "         '', ?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), ?,"
+        . "         '', ?, ?, (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE), ?,"
         . "         ?, ?, ?, ?)"
     );
 
@@ -295,13 +295,13 @@ function submitTerm(PDO $db, int $termId, string $userId): array
             // Collect confirmed facilitator IDIRs (via the FK to people.id, not the
             // legacy IDIR column — phase 4 will drop the legacy column).
             $facStmt = $db->prepare(
-                "SELECT p.IDIR FROM scheduling_assignments sa"
-                . " JOIN people p ON p.id = sa.person_id"
+                "SELECT p.idir FROM scheduling_assignments sa"
+                . " JOIN _people p ON p.id = sa.person_id"
                 . " WHERE sa.scheduling_class_id = ? AND sa.role = 'facilitator'"
                 . " AND sa.status = 'confirmed'"
             );
             $facStmt->execute([$sc['id']]);
-            $facilitators = implode(' ', array_column($facStmt->fetchAll(), 'IDIR'));
+            $facilitators = implode(' ', array_column($facStmt->fetchAll(), 'idir'));
 
             $classId = $now . '-' . $count;
             $times = ($sc['start_time'] ?? '09:00') . ' - ' . ($sc['end_time'] ?? '12:00');
@@ -881,7 +881,7 @@ function assignFacilitator(
         $techHours = null;
     }
 
-    $personPk = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+    $personPk = $db->prepare("SELECT id FROM _people WHERE idir = :idir COLLATE NOCASE");
     $personPk->execute([':idir' => $idir]);
     $personPkValue = $personPk->fetchColumn();
     if ($personPkValue === false) {
@@ -909,7 +909,7 @@ function removeFacilitator(PDO $db, int $classId, string $idir, string $role): a
     $db->prepare(
         "DELETE FROM scheduling_assignments"
         . " WHERE scheduling_class_id = ?"
-        . "   AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)"
+        . "   AND person_id = (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE)"
         . "   AND role = ?"
     )->execute([$classId, $idir, $role]);
     return ['message' => 'Assignment removed.', 'type' => 'success'];
@@ -924,8 +924,8 @@ function respondToAssignment(PDO $db, int $assignmentId, string $status, string 
     // Verify the assignment belongs to this user (resolve owner via the FK to
     // people.id rather than the legacy IDIR string).
     $stmt = $db->prepare(
-        "SELECT p.IDIR FROM scheduling_assignments sa"
-        . " JOIN people p ON p.id = sa.person_id"
+        "SELECT p.idir FROM scheduling_assignments sa"
+        . " JOIN _people p ON p.id = sa.person_id"
         . " WHERE sa.id = ?"
     );
     $stmt->execute([$assignmentId]);
@@ -961,7 +961,7 @@ function respondToSeriesAssignments(
     $stmt = $db->prepare(
         "UPDATE scheduling_assignments SET status = ?,"
         . " responded_at = datetime('now', 'localtime')"
-        . " WHERE person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)"
+        . " WHERE person_id = (SELECT id FROM _people WHERE idir = ? COLLATE NOCASE)"
         . "   AND scheduling_class_id IN"
         . " (SELECT id FROM scheduling_classes WHERE series_id = ?)"
     );
@@ -990,11 +990,11 @@ function getMyAssignments(PDO $db, string $idir): array
         "SELECT sa.*, sc.start_date, sc.start_time, sc.end_time, sc.platform, sc.series_id,"
         . " c.course_name, c.course_short, t.name AS term_name, t.id AS term_id, t.status AS term_status"
         . " FROM scheduling_assignments sa"
-        . " JOIN people p ON p.id = sa.person_id"
+        . " JOIN _people p ON p.id = sa.person_id"
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
         . " JOIN courses c ON sc.CourseID = c.course_id"
         . " JOIN scheduling_terms t ON sc.term_id = t.id"
-        . " WHERE p.IDIR = ? COLLATE NOCASE AND t.status IN ('open', 'finalized')"
+        . " WHERE p.idir = ? COLLATE NOCASE AND t.status IN ('open', 'finalized')"
         . " ORDER BY sc.start_date, sc.time_slot"
     );
     $stmt->execute([$idir]);
@@ -1007,11 +1007,11 @@ function getMyAssignments(PDO $db, string $idir): array
 function getClassAssignments(PDO $db, int $classId): array
 {
     $stmt = $db->prepare(
-        "SELECT sa.*, p.IDIR, p.Name AS person_name, p.preferred_name"
+        "SELECT sa.*, p.idir, p.name AS person_name, p.preferred_name"
         . " FROM scheduling_assignments sa"
-        . " JOIN people p ON p.id = sa.person_id"
+        . " JOIN _people p ON p.id = sa.person_id"
         . " WHERE sa.scheduling_class_id = ?"
-        . " ORDER BY sa.role, p.Name"
+        . " ORDER BY sa.role, p.name"
     );
     $stmt->execute([$classId]);
     return $stmt->fetchAll();
@@ -1043,15 +1043,15 @@ function getTermAssignmentSummary(PDO $db, int $termId): array
 function getTermTechSummary(PDO $db, int $termId): array
 {
     $stmt = $db->prepare(
-        "SELECT p.IDIR, p.Name AS person_name,"
+        "SELECT p.idir, p.name AS person_name,"
         . " COALESCE(SUM(sa.tech_hours), 0) AS total_hours,"
         . " COUNT(*) AS class_count"
         . " FROM scheduling_assignments sa"
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
-        . " JOIN people p ON p.id = sa.person_id"
+        . " JOIN _people p ON p.id = sa.person_id"
         . " WHERE sc.term_id = ? AND sa.role = 'tech'"
         . " GROUP BY sa.person_id"
-        . " ORDER BY total_hours DESC, p.Name"
+        . " ORDER BY total_hours DESC, p.name"
     );
     $stmt->execute([$termId]);
     return $stmt->fetchAll();

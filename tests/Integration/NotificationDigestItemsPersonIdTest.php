@@ -37,9 +37,9 @@ class NotificationDigestItemsPersonIdTest extends TestCase
     public function testStageDigestItemWritesPersonIdOnly(): void
     {
         $person = [
-            'IDIR' => 'TEST001',
+            'idir' => 'TEST001',
             'id' => 1,
-            'Email' => 'test1@example.com',
+            'email' => 'test1@example.com',
             'email_notification_mode' => 'daily_digest',
         ];
         $template = [
@@ -75,9 +75,9 @@ class NotificationDigestItemsPersonIdTest extends TestCase
         ");
 
         $person = [
-            'IDIR' => 'NDPILOT',
+            'idir' => 'NDPILOT',
             'id' => 777,
-            'Email' => 'pilot@example.com',
+            'email' => 'pilot@example.com',
             'email_notification_mode' => 'daily_digest',
         ];
         $template = [

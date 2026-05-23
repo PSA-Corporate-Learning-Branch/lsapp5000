@@ -116,8 +116,8 @@ class SchedulingConfigServiceTest extends TestCase
         );
         $schedulers = getCourseSchedulers($this->db, 'COURSE001');
         $this->assertCount(1, $schedulers);
-        $this->assertSame('TEST003', $schedulers[0]['IDIR']);
-        $this->assertSame('Test User 3', $schedulers[0]['Name']);
+        $this->assertSame('TEST003', $schedulers[0]['idir']);
+        $this->assertSame('Test User 3', $schedulers[0]['name']);
     }
 
     public function testGetCourseSchedulersReturnsEmptyWhenNone(): void

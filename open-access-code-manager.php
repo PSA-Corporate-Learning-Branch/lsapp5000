@@ -9,7 +9,7 @@ requireCSRFToken();
 
 $base = APP_BASE_PATH;
 $authUser = getCurrentUser();
-$authIdir = $authUser['IDIR'] ?? 'unknown';
+$authIdir = $authUser['idir'] ?? 'unknown';
 
 /**
  * Re-publish the static .php files and translate the result into a flash.

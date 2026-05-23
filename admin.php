@@ -6,7 +6,7 @@ requireAuth(1);
 
 $base = APP_BASE_PATH;
 $authUser = getCurrentUser();
-$userIdir = $authUser['IDIR'] ?? '';
+$userIdir = $authUser['idir'] ?? '';
 
 // Handle claim action
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'] ?? '')) {

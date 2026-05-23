@@ -15,7 +15,7 @@ if (!$classId) {
 }
 
 $authUser = getCurrentUser();
-$userIdir = $authUser['IDIR'] ?? '';
+$userIdir = $authUser['idir'] ?? '';
 $flashMessage = '';
 $flashType = '';
 

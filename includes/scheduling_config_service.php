@@ -41,14 +41,14 @@ function getCourseSchedulingConfig(PDO $db, string $courseId): ?array
 function getCourseSchedulers(PDO $db, string $courseId): array
 {
     $stmt = $db->prepare("
-        SELECT DISTINCT p.IDIR, cp.Date,
-               p.Name, p.preferred_name, p.last_name,
-               p.Title, p.profile_image
+        SELECT DISTINCT p.idir, cp.Date,
+               p.name, p.preferred_name, p.last_name,
+               p.title, p.profile_image
         FROM courses_people cp
-        JOIN people p ON p.id = cp.person_id
+        JOIN _people p ON p.id = cp.person_id
         WHERE cp.CourseID = ? AND cp.Role = 'Scheduler'
           AND cp.ended_at IS NULL
-        ORDER BY p.last_name, p.Name
+        ORDER BY p.last_name, p.name
     ");
     $stmt->execute([$courseId]);
     return $stmt->fetchAll();
@@ -533,8 +533,8 @@ function createCourseSeriesInTerm(
     // Auto-assign facilitators from the course team to every placed class.
     if ($placedIds) {
         $facStmt = $db->prepare(
-            "SELECT DISTINCT p.IDIR FROM courses_people cp
-             JOIN people p ON p.id = cp.person_id
+            "SELECT DISTINCT p.idir FROM courses_people cp
+             JOIN _people p ON p.id = cp.person_id
              WHERE cp.CourseID = ? AND cp.Role = 'Facilitator'
                AND cp.ended_at IS NULL"
         );
@@ -591,10 +591,10 @@ function createCourseSeriesInTerm(
 function listCourseSchedulingNotes(PDO $db, string $courseId): array
 {
     $stmt = $db->prepare("
-        SELECT n.*, p.Name AS author_name, p.preferred_name AS author_preferred_name,
+        SELECT n.*, p.name AS author_name, p.preferred_name AS author_preferred_name,
                p.last_name AS author_last_name, p.profile_image AS author_profile_image
         FROM course_scheduling_notes n
-        LEFT JOIN people p ON p.id = n.created_by_id
+        LEFT JOIN _people p ON p.id = n.created_by_id
         WHERE n.CourseID = ?
         ORDER BY n.created_at DESC, n.id DESC
     ");
@@ -611,7 +611,7 @@ function addCourseSchedulingNote(PDO $db, string $courseId, string $text, string
     if (!$text) {
         return ['message' => '', 'type' => ''];
     }
-    $personIdStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+    $personIdStmt = $db->prepare("SELECT id FROM _people WHERE idir = ? COLLATE NOCASE");
     $personIdStmt->execute([$userId]);
     $personId = $personIdStmt->fetchColumn();
     if ($personId === false) {
@@ -634,8 +634,8 @@ function editCourseSchedulingNote(PDO $db, int $noteId, string $text, string $us
         return ['message' => '', 'type' => ''];
     }
     $stmt = $db->prepare("
-        SELECT p.IDIR FROM course_scheduling_notes n
-        LEFT JOIN people p ON p.id = n.created_by_id
+        SELECT p.idir FROM course_scheduling_notes n
+        LEFT JOIN _people p ON p.id = n.created_by_id
         WHERE n.id = ?
     ");
     $stmt->execute([$noteId]);
@@ -659,8 +659,8 @@ function deleteCourseSchedulingNote(PDO $db, int $noteId, string $userId): array
         return ['message' => '', 'type' => ''];
     }
     $stmt = $db->prepare("
-        SELECT p.IDIR FROM course_scheduling_notes n
-        LEFT JOIN people p ON p.id = n.created_by_id
+        SELECT p.idir FROM course_scheduling_notes n
+        LEFT JOIN _people p ON p.id = n.created_by_id
         WHERE n.id = ?
     ");
     $stmt->execute([$noteId]);

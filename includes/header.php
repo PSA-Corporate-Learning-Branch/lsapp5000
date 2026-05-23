@@ -232,9 +232,9 @@ $base = APP_BASE_PATH;
                 <ul class="navbar-nav ms-auto align-items-center gap-3">
                     <?php if ($authUser) : ?>
                     <li class="nav-item">
-                        <a class="nav-link py-0" href="<?= $base ?>/person.php?id=<?= urlencode($authUser['IDIR']) ?>">
+                        <a class="nav-link py-0" href="<?= $base ?>/person.php?id=<?= urlencode($authUser['idir']) ?>">
                             <?php if (!empty($authUser['profile_image'])) : ?>
-                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($authUser['IDIR']) ?>"
+                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($authUser['idir']) ?>"
                                      alt="" class="rounded-circle me-1" width="24" height="24"
                                      style="object-fit: cover; vertical-align: text-bottom;">
                             <?php else : ?>

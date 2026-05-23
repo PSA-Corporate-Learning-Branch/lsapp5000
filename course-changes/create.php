@@ -448,7 +448,7 @@ if ($step === 8) {
         // Look up course-people roles for this course
         $rolePlaceholders = implode(',', array_fill(0, count($notificationRecipients), '?'));
         $roleStmt = $db->prepare("
-            SELECT p.email, cp.role
+            SELECT p.email, cp.Role
             FROM courses_people cp
             JOIN _people p ON p.id = cp.person_id
             WHERE cp.CourseID = ? AND cp.ended_at IS NULL
@@ -560,7 +560,7 @@ if (!empty($draft['category'])) {
 // Current user for hidden fields
 $authenticatedUser = $authenticatedUser ?? getAuthenticatedUser();
 $userData = $userData ?? getUserData($authenticatedUser);
-$currentUser = $userData ? ($userData['Name'] ?? '') : ($authenticatedUser ?: 'System');
+$currentUser = $userData ? ($userData['name'] ?? '') : ($authenticatedUser ?: 'System');
 
 $page_title = 'Create Change Request — Step ' . (int)$step; // nosemgrep: tainted-sql-string
 include __DIR__ . '/../includes/header.php';

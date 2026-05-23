@@ -91,19 +91,19 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <dl class="row mb-0">
                         <dt class="col-sm-5">IDIR:</dt>
-                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['IDIR']) ?></dd>
+                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['idir']) ?></dd>
 
                         <dt class="col-sm-5">Name:</dt>
-                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['Name']) ?></dd>
+                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['name']) ?></dd>
 
                         <dt class="col-sm-5">Email:</dt>
-                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['Email'] ?? 'N/A') ?></dd>
+                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['email'] ?? 'N/A') ?></dd>
 
                         <dt class="col-sm-5">Title:</dt>
-                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['Title'] ?? 'N/A') ?></dd>
+                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['title'] ?? 'N/A') ?></dd>
 
                         <dt class="col-sm-5">Super Flag:</dt>
-                        <dd class="col-sm-7"><?= $currentUser['Super'] == 1 ? 'Yes' : 'No' ?></dd>
+                        <dd class="col-sm-7"><?= $currentUser['super'] == 1 ? 'Yes' : 'No' ?></dd>
                     </dl>
                 </div>
             </div>

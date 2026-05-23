@@ -179,7 +179,7 @@ foreach ($calClassRows as $c) {
 $calHolidays = getHolidays($db, $calWeekStart, $calWeekEnd);
 
 $currentUser = getCurrentUser();
-$calShowTimeOff = canViewTeamCalendar($db, $currentUser['IDIR']);
+$calShowTimeOff = canViewTeamCalendar($db, $currentUser['idir']);
 $calLeaveByPerson = [];
 $calFlexByPerson = [];
 $calPeople = [];
@@ -195,7 +195,7 @@ if ($calShowTimeOff) {
         if (!empty($p['flex_schedule'])) {
             foreach ($calWeekDays as $wd) {
                 if (isFlexDay($wd, $p['flex_schedule'])) {
-                    $calFlexByPerson[$p['IDIR']][$wd] = true;
+                    $calFlexByPerson[$p['idir']][$wd] = true;
                 }
             }
         }
@@ -335,8 +335,8 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         foreach ($calWeekDays as $wd) {
             $awayCount = 0;
             foreach ($calPeople as $p) {
-                $hasLeave = !empty($calLeaveByPerson[$p['IDIR']][$wd]);
-                $hasFlex = !empty($calFlexByPerson[$p['IDIR']][$wd]);
+                $hasLeave = !empty($calLeaveByPerson[$p['idir']][$wd]);
+                $hasFlex = !empty($calFlexByPerson[$p['idir']][$wd]);
                 if ($hasLeave || $hasFlex) {
                     $awayCount++;
                 }
@@ -456,8 +456,8 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                             $holiday = $calHolidays[$wd] ?? null;
                             $dayAwayPeople = [];
                             foreach ($calPeople as $p) {
-                                $hasLeave = !empty($calLeaveByPerson[$p['IDIR']][$wd]);
-                                $hasFlex = !empty($calFlexByPerson[$p['IDIR']][$wd]);
+                                $hasLeave = !empty($calLeaveByPerson[$p['idir']][$wd]);
+                                $hasFlex = !empty($calFlexByPerson[$p['idir']][$wd]);
                                 if ($hasLeave || $hasFlex) {
                                     $dayAwayPeople[] = $p;
                                 }
@@ -471,7 +471,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                 <?php else : ?>
                                     <?php foreach ($dayAwayPeople as $awayPerson) : ?>
                                         <div class="text-truncate" style="font-size: 0.7rem;">
-                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($awayPerson['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(shortName($awayPerson)) ?></a>
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($awayPerson['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(shortName($awayPerson)) ?></a>
                                         </div>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
