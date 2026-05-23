@@ -306,13 +306,14 @@ CREATE TABLE courses_links (
     url TEXT NOT NULL,
     title TEXT NOT NULL,
     description TEXT,
-    created_by TEXT,
+    created_by_id INTEGER REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     sort_order INTEGER DEFAULT 0,
     FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 CREATE INDEX idx_courses_links_courseid ON courses_links(course_id);
+CREATE INDEX idx_courses_links_created_by_id ON courses_links(created_by_id);
 
 -- Course notes
 CREATE TABLE courses_notes (
@@ -1856,22 +1857,24 @@ CREATE TRIGGER audit_courses_links_ins AFTER INSERT ON courses_links BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_links.inserted', 'courses_links', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'course_id', NEW.course_id, 'url', NEW.url, 'title', NEW.title,
-            'description', NEW.description, 'created_by', NEW.created_by));
+            'description', NEW.description, 'created_by_id', NEW.created_by_id));
 END;
 CREATE TRIGGER audit_courses_links_upd AFTER UPDATE ON courses_links BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('courses_links.updated', 'courses_links', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
             json_object('id', OLD.id, 'course_id', OLD.course_id, 'url', OLD.url, 'title', OLD.title,
-                'description', OLD.description, 'sort_order', OLD.sort_order),
+                'description', OLD.description, 'sort_order', OLD.sort_order,
+                'created_by_id', OLD.created_by_id),
             json_object('id', NEW.id, 'course_id', NEW.course_id, 'url', NEW.url, 'title', NEW.title,
-                'description', NEW.description, 'sort_order', NEW.sort_order)));
+                'description', NEW.description, 'sort_order', NEW.sort_order,
+                'created_by_id', NEW.created_by_id)));
 END;
 CREATE TRIGGER audit_courses_links_del AFTER DELETE ON courses_links BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_links.deleted', 'courses_links', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'course_id', OLD.course_id, 'url', OLD.url, 'title', OLD.title,
-            'description', OLD.description, 'created_by', OLD.created_by));
+            'description', OLD.description, 'created_by_id', OLD.created_by_id));
 END;
 
 -- courses_notes

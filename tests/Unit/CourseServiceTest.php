@@ -98,7 +98,7 @@ class CourseServiceTest extends TestCase
 
     public function testDeleteCourseLinkByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by) VALUES ('COURSE001', 'https://x.com', 'X', 'TEST001')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://x.com', 'X', 1)");
         $linkId = (int)$this->db->lastInsertId();
 
         $result = deleteCourseLink($this->db, $linkId, 'TEST001');
