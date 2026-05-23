@@ -113,6 +113,31 @@ if (!in_array('idx_people_idir_nocase', $existingIndexNames, true)) {
     echo "Case-insensitive IDIR index already exists.\n";
 }
 
+// Post-Phase-E short-circuit: if the people table is already in
+// snake_case state (idir column present in lowercase), schema.sql has
+// already defined the canonical audit_people_* triggers referencing
+// snake_case columns. The PascalCase trigger DDL below would clobber
+// them and break every people write.
+$hasLowercaseIdir = false;
+foreach ($columns as $c) {
+    if ($c['name'] === 'idir') {
+        $hasLowercaseIdir = true;
+        break;
+    }
+}
+if ($hasLowercaseIdir) {
+    echo "Post-Phase-E people schema detected (idir column is lowercase). "
+       . "Schema.sql already provides the canonical triggers — skipping rebuild.\n";
+    echo "\nMigration complete (id backfill only).\n";
+    $total = (int)$db->query("SELECT COUNT(*) FROM people")->fetchColumn();
+    $withId = (int)$db->query("SELECT COUNT(*) FROM people WHERE id IS NOT NULL")->fetchColumn();
+    $maxId = (int)$db->query("SELECT COALESCE(MAX(id), 0) FROM people")->fetchColumn();
+    echo "  people rows total : $total\n";
+    echo "  people rows with id : $withId\n";
+    echo "  next available id : " . ($maxId + 1) . "\n";
+    exit(0);
+}
+
 echo "Updating people audit triggers to include id...\n";
 
 $db->exec("DROP TRIGGER IF EXISTS audit_people_ins");
