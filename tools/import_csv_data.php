@@ -500,15 +500,8 @@ try {
             $stmt = $db->prepare("INSERT INTO partners (id, name, slug, description, link, employee_facing_contact, status)
                                  VALUES (:id, :name, :slug, :description, :link, :employee_facing_contact, :status)");
 
-            $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, person_id, email, name, title, role, added_at)
-                                        VALUES (:partner_id, :idir, (SELECT id FROM people WHERE idir = :idir_lookup COLLATE NOCASE), :email, :name, :title, :role, :added_at)");
-
-            // Clear contacts table too
-            $db->exec("DELETE FROM partner_contacts");
-
             $rowCount = 0;
             foreach ($data as $partner) {
-                // Insert partner
                 $stmt->execute([
                     ':id' => $partner['id'],
                     ':name' => cleanString($partner['name']),
@@ -519,25 +512,38 @@ try {
                     ':status' => $partner['status'] ?? 'active'
                 ]);
                 $rowCount++;
-
-                // Insert current contacts
-                if (isset($partner['contacts']) && is_array($partner['contacts'])) {
-                    foreach ($partner['contacts'] as $contact) {
-                        $contactIdirClean = cleanString($contact['idir'] ?? null);
-                        $contactStmt->execute([
-                            ':partner_id' => $partner['id'],
-                            ':idir' => $contactIdirClean,
-                            ':idir_lookup' => $contactIdirClean,
-                            ':email' => cleanString($contact['email'] ?? null),
-                            ':name' => cleanString($contact['name'] ?? null),
-                            ':title' => cleanString($contact['title'] ?? null),
-                            ':role' => cleanString($contact['role'] ?? null),
-                            ':added_at' => $contact['added_at'] ?? null
-                        ]);
-                    }
-                }
             }
             echo "✓ Imported $rowCount partners\n";
+
+            // Import partner contacts from standalone CSV (canonical data from audit)
+            $contactsCsvPath = $dataDir . 'partner-contacts.csv';
+            if (file_exists($contactsCsvPath)) {
+                $db->exec("DELETE FROM partner_contacts");
+                $contactStmt = $db->prepare("INSERT INTO partner_contacts (id, partner_id, idir, person_id, email, name, title, role, added_at)
+                                             VALUES (:id, :partner_id, :idir, :person_id, :email, :name, :title, :role, :added_at)");
+                $contactHandle = fopen($contactsCsvPath, 'r');
+                $contactHeaders = fgetcsv($contactHandle);
+                $contactCount = 0;
+                while (($row = fgetcsv($contactHandle)) !== false) {
+                    $record = array_combine($contactHeaders, $row);
+                    $contactStmt->execute([
+                        ':id' => $record['id'],
+                        ':partner_id' => $record['partner_id'],
+                        ':idir' => $record['idir'] ?: null,
+                        ':person_id' => $record['person_id'] ?: null,
+                        ':email' => $record['email'] ?: null,
+                        ':name' => cleanString($record['name'] ?: null),
+                        ':title' => cleanString($record['title'] ?: null),
+                        ':role' => cleanString($record['role'] ?: null),
+                        ':added_at' => $record['added_at'] ?: null,
+                    ]);
+                    $contactCount++;
+                }
+                fclose($contactHandle);
+                echo "✓ Imported $contactCount partner contacts from CSV\n";
+            } else {
+                echo "  Warning: partner-contacts.csv not found, skipping contacts import\n";
+            }
         } elseif ($tableName === 'platforms') {
             // Import platforms data
             $stmt = $db->prepare("INSERT INTO platforms (id, name, description, link) 
