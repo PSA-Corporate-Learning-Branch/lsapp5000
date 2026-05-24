@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'legacy_content_folder' => trim($_POST['legacy_content_folder'] ?? ''),
         'legacy_content_source' => trim($_POST['legacy_content_source'] ?? 'learning'),
         'hub_expiration_date' => trim($_POST['hub_expiration_date'] ?? ''),
-        'open_access_optin' => $_POST['open_access_optin'] ?? '',
+        'open_access_optin' => isset($_POST['open_access_optin']) ? 1 : 0,
         'course_name_slug' => trim($_POST['course_name_slug'] ?? ''),
         'chefs_form_id' => trim($_POST['chefs_form_id'] ?? ''),
         'learning_hub_partner' => $_POST['learning_hub_partner'] ?? '',
@@ -248,8 +248,8 @@ include 'includes/header.php';
                     </div>
                 </div>
                 <div class="form-check mb-3">
-                    <input type="checkbox" class="form-check-input" id="open_access_optin" name="open_access_optin" value="Yes" form="course-form"
-                           <?= in_array(strtolower($course['open_access_optin'] ?? ''), ['yes', 'on', '1', 'true']) ? 'checked' : '' ?>>
+                    <input type="checkbox" class="form-check-input" id="open_access_optin" name="open_access_optin" value="1" form="course-form"
+                           <?= !empty($course['open_access_optin']) ? 'checked' : '' ?>>
                     <label for="open_access_optin" class="form-check-label small">Open Access</label>
                 </div>
                 <div class="mb-3">

@@ -26,7 +26,7 @@ INSERT INTO courses_people (course_id, role, person_id, date) VALUES
 
 INSERT INTO development_partners (id, status, type, name, description, url, contact_name, contact_email) VALUES
 (1, 'active', 'development', 'Test Dev Partner', 'A test development partner.', 'https://example.com', 'Jane Contact', 'jane@example.com'),
-(2, 'inactive', 'consulting', 'Inactive Partner', 'An inactive partner.', NULL, NULL, NULL);
+(2, 'inactive', 'external', 'Inactive Partner', 'An inactive partner.', NULL, NULL, NULL);
 
 INSERT INTO courses_development_partners (course_id, development_partner_id) VALUES
 ('COURSE001', 1);

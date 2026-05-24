@@ -43,7 +43,7 @@ class CourseEditRequestTest extends TestCase
                 'legacy_content_folder' => 'BRIW/Module1',
                 'legacy_content_source' => 'not-a-real-source',
                 'hub_expiration_date' => '2026-12-31',
-                'open_access_optin' => 'Yes',
+                'open_access_optin' => '1',
                 'course_name_slug' => 'updated-test-course-1',
                 'chefs_form_id' => 'CHEFS-22',
                 'learning_hub_partner' => '1',
@@ -99,7 +99,7 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('BRIW/Module1', $course['legacy_content_folder']);
         $this->assertSame('learning', $course['legacy_content_source']);
         $this->assertSame('2026-12-31', $course['hub_expires_at']);
-        $this->assertSame('Yes', $course['open_access_optin']);
+        $this->assertSame(1, (int) $course['open_access_optin']);
         $this->assertSame('updated-test-course-1', $course['course_name_slug']);
         $this->assertSame('CHEFS-22', $course['chefs_form_id']);
         $this->assertSame('1', (string) $course['learninghub_partner_id']);

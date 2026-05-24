@@ -32,7 +32,7 @@ class FeedPublishTest extends TestCase
         $defaults = [
             'status' => 'Active',
             'hub_published' => 1,
-            'hub_include_sync' => 'Yes',
+            'hub_include_sync' => 1,
             'learninghub_partner_id' => $partner,
             'course_name' => $name,
             'course_description' => 'Test description',
@@ -157,7 +157,7 @@ class FeedPublishTest extends TestCase
     {
         $course = [
             'platform' => 'PSA Learning System',
-            'hub_include_sync' => 'Yes',
+            'hub_include_sync' => 1,
             'elm_course_id' => '99999',
         ];
 
@@ -170,7 +170,7 @@ class FeedPublishTest extends TestCase
     {
         $course = [
             'platform' => 'Moodle',
-            'hub_include_sync' => 'no',
+            'hub_include_sync' => 0,
             'registration_link' => 'https://example.com/register',
         ];
 

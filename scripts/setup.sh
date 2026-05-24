@@ -242,6 +242,9 @@ if [ $? -eq 0 ]; then
     echo "Backfilling people.id surrogate..."
     php tools/migrate_people_id_surrogate.php
 
+    echo "Adding CHECK constraints..."
+    php tools/migrate_check_constraints.php
+
     echo
     echo "✓ Setup completed successfully!"
     echo

@@ -60,7 +60,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         ':legacy_content_folder' => $data['legacy_content_folder'] ?: null,
         ':legacy_content_source' => $data['legacy_content_source'] ?? 'learning',
         ':hub_expires_at' => $data['hub_expiration_date'] ?: null,
-        ':open_access_optin' => $data['open_access_optin'] ?: null,
+        ':open_access_optin' => !empty($data['open_access_optin']) ? 1 : 0,
         ':course_name_slug' => $data['course_name_slug'] ?: null,
         ':chefs_form_id' => $data['chefs_form_id'] ?: null,
         ':learning_hub_partner' => $data['learning_hub_partner'] ?: null,

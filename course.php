@@ -902,7 +902,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php
             $hubInclude = (int)($course['hub_published'] ?? 0) === 1;
             $hubPersist = (int)($course['hub_persistent'] ?? 0) === 1;
-            $hubSync = strtolower($course['hub_include_sync'] ?? '') === 'yes';
+            $hubSync = !empty($course['hub_include_sync']);
             ?>
             <?php if (isAdmin()) : ?>
             <div class="mt-4 p-2 bg-body-secondary rounded" data-pf-anchor="course-learninghub">
@@ -946,7 +946,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <!-- Open Access -->
                 <?php
-                $openAccess = in_array(strtolower($course['open_access_optin'] ?? ''), ['yes', 'on', '1', 'true'], true);
+                $openAccess = !empty($course['open_access_optin']);
                 ?>
             <div class="mt-2 p-2 bg-body-secondary rounded" data-pf-anchor="course-open-access">
                 <div class="d-flex justify-content-between align-items-center">
