@@ -11,9 +11,9 @@ A material amount of the work proposed in the 2026-05-10 review has now shipped.
 | Phase | Status | Notes |
 |---|---|---|
 | A — Cheap wins (FKs + empty columns) | **Done** | FK enforcement on; orphans reconciled; empty Path columns dropped |
-| B — Collapse dual representations | **Mostly done** | Text columns dropped for Topics/Audience/Method; `partner_contacts.idir` still parked behind issue #78 phase 5 |
+| B — Collapse dual representations | **Done** | Text columns dropped for Topics/Audience/Method; `partner_contacts.idir` resolved — kept as optional (PR #153) |
 | C — People-as-FK on courses/classes | **Done** | All single-IDIR columns converted to FKs (#103, #104) and CSV import populates them (#107) |
-| D — Type the enums + booleans | **Partial** | Major flags normalized; HUB state consolidated; several smaller TEXT columns remain |
+| D — Type the enums + booleans | **Done** | CHECK constraints on 13 tables; `open_access_optin`/`hub_include_sync` TEXT→INTEGER (PR #154). Remaining drift items documented as deliberately deferred. |
 | E — Naming convention pass | **E.1 done** | `courses` columns all renamed to snake_case; compatibility view dropped; `api/` folder retired as part of closeout. See b-novak's comment on #83. E.2 (classes/venues/people) still to come. |
 
 ## What's shipped since the original review
@@ -151,14 +151,66 @@ Phase E is done. The remaining items, all called out in the original review and 
 4. Migrate INSERT paths in `partners/index.php` (3 places), `learninghub/partners/new-partner-form.php`, `tools/import_csv_data.php`.
 5. Retire `includes/person_service.php`'s `partner_contacts.idir` rename-cascade.
 
-**Phase D tail — smaller drift items:**
-- Remaining TEXT flags scattered through `courses`/`classes`.
-- Inconsistent date/timestamp column types (`Modified`, `EffectiveDate`, etc.).
+**Phase D tail — DONE (PR #154, 2026-05-23).** See section below.
+
+**Phase B tail — `partner_contacts.idir` — RESOLVED (2026-05-23).** Decision: keep the column as-is, optional (nullable, no rename). Contacts that ARE people link via `person_id`; contacts that aren't (service accounts, department inboxes) have `person_id = NULL` and are identified by name/email/role. The `tools/partner-contacts-audit.php` CLI tool (PR #153) resolves unlinked contacts against the demographic API. Import switched from nested JSON to standalone CSV seed (`import-data/partner-contacts.csv`).
 
 **Out-of-scope items from the original review, still open:**
-- `classes.ItemCode` outliers — 2× `TEM-2004-24` missing the `I`, 2× `ITEM-2446-x` on a course coded `ITEM-2366`. Trivial data fix.
+- `classes.ItemCode` outliers — 2x `TEM-2004-24` missing the `I`, 2x `ITEM-2446-x` on a course coded `ITEM-2366`. Trivial data fix.
 - `classes.Times` vs `start_time`/`end_time` dual-populated on 3,569 rows — pick one and derive the other.
 - `courses.MinMax` string column alongside `min_enroll`/`max_enroll` integers — drop.
 - Remaining `path_*` columns (`path_lan`, `path_staging`, `path_live`, `path_nik`) — usage check + drop unused.
 - `venue_contacts` table (if/when venues need more than one contact).
 - Snapshot-intent comment in `schema.sql` above the `classes` definition — codify the "do not sync from courses" rule.
+
+---
+
+## Phase D tail completion — 2026-05-23
+
+Phase D is now complete. PR #154 adds CHECK constraints to 13 tables and converts two TEXT boolean columns to INTEGER.
+
+### What shipped
+
+**Enum TEXT CHECK constraints added:**
+
+| Table | Column | Allowed values |
+|---|---|---|
+| `people` | `status` | Active, Inactive, On Hold |
+| `people` | `email_notification_mode` | instant, daily_digest |
+| `partners` | `status` | active, inactive |
+| `development_partners` | `status` | active, inactive |
+| `development_partners` | `type` | development, external, government |
+| `course_team_roles` | `importance` | required, recommended, optional |
+| `courses_changes` | `progress` | Not Started, In Progress, Ready to Publish, Closed |
+| `courses_changes` | `approval_status` | Pending, Approved, On Hold, Not Required, (empty string) |
+
+**Boolean INTEGER CHECK(x IN (0, 1)) added:**
+
+`teams.is_branch`, `scheduled_tasks.enabled`, `email_templates.is_active`, `email_templates.allow_daily_digest`, `courses_changes_categories.active`, `courses.revoke_access_on_completion`, `completions.posted_to_elm`, `cohort_completions.posted_to_elm`, `cohorts.auto_complete`, `cohorts.excused_counts`, `cohorts.active`, `page_feedback_relationships.github_synced`.
+
+**TEXT booleans converted to INTEGER:**
+
+| Column | Old values | New type |
+|---|---|---|
+| `courses.open_access_optin` | 'Yes', 'No', 'on', '0', '' | INTEGER DEFAULT 0 CHECK(IN (0,1)) |
+| `courses.hub_include_sync` | 'yes', 'no', '' | INTEGER DEFAULT 0 CHECK(IN (0,1)) |
+
+All read/write sites updated: `course.php`, `course_edit.php`, `open-access-code-manager.php`, `includes/course_edit_service.php`, `includes/open_access_publish_service.php`, `sync/elm-course-sync.php`.
+
+### Migration
+
+`tools/migrate_check_constraints.php` — generic shadow-table-rebuild migration. For each table, reads current schema from `sqlite_master`, checks if constraint already present, rebuilds if not. Disables FK checks during migration, re-enables and runs `PRAGMA foreign_key_check` at the end. Idempotent. Registered in `scripts/setup.sh`.
+
+### Deliberately left alone
+
+These items were audited and explicitly deferred as low-value or intentional design:
+
+| Item | Reason to leave |
+|---|---|
+| Unix timestamps in `courses_changes` v2 tables (`date_created`, `date_modified`, `courses_changes_comments.created_at`, etc.) | Intentional design for the course-changes sub-app. Consistent within its own module. Converting would break the sub-app for no user-facing benefit. |
+| `DATETIME` vs `TEXT` type declarations on timestamp columns | Cosmetic in SQLite — both are TEXT affinity, no runtime difference. Not worth the rebuild churn. |
+| NULL vs empty string semantics across ~30 columns | Codebase-wide pattern. The PHP layer handles both. Enforcing one convention at the schema level would require touching every INSERT/UPDATE across the app. |
+| Timestamp columns without `DEFAULT` (e.g., `people.last_audited_at`, `classes.modified`) | App sets these explicitly. Adding defaults could mask bugs where the app forgets to set them. |
+| `courses.min_max` TEXT column | Listed in out-of-scope items above; separate discussion about whether to drop or keep for display. |
+| Missing CHECK constraints on several TEXT columns (`people.role`, `venues.union_status`, `courses_people.role`, `classes_people.role`, `partner_contacts.role`) | These are free-form or user-defined values, not true enums. Adding CHECK constraints would prevent legitimate new values without a schema migration. |
+| TEXT columns used as loose booleans (`courses.requested`, `people.flex_schedule`) | These store dates, patterns (e.g., `fri-odd`), or mixed content — not true yes/no. Converting to INTEGER would lose information. |
