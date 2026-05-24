@@ -108,9 +108,9 @@ echo "Importing " . count($data) . " records...\n";
 
 $configStmt = $db->prepare("
     INSERT INTO course_scheduling_config
-        (CourseID, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+        (course_id, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
     VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
-    ON CONFLICT(CourseID) DO UPDATE SET
+    ON CONFLICT(course_id) DO UPDATE SET
         frequency_id       = excluded.frequency_id,
         webinar_platform   = excluded.webinar_platform,
         tech_support       = excluded.tech_support,
@@ -126,8 +126,8 @@ if (!$importerId) {
     exit(1);
 }
 // Idempotent: skip seeding if the course already has any scheduling note.
-$noteExistsStmt = $db->prepare("SELECT 1 FROM course_scheduling_notes WHERE CourseID = ? LIMIT 1");
-$noteInsertStmt = $db->prepare("INSERT INTO course_scheduling_notes (CourseID, Note, created_by_id) VALUES (?, ?, ?)");
+$noteExistsStmt = $db->prepare("SELECT 1 FROM course_scheduling_notes WHERE course_id = ? LIMIT 1");
+$noteInsertStmt = $db->prepare("INSERT INTO course_scheduling_notes (course_id, note, created_by_id) VALUES (?, ?, ?)");
 $courseExistsStmt = $db->prepare("SELECT 1 FROM courses WHERE course_id = ?");
 
 $imported = 0;

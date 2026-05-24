@@ -2,8 +2,8 @@
 
 **Date:** 2026-05-23
 **Issue:** [#83 Database normalization cleanup](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/83)
-**Status:** Complete (phases A–E shipped; 6 minor out-of-scope items remain)
-**Detailed history:** [Normalization Review (2026-05-10)](database-normalization-review-2026-05-10.md) and [Addendum (2026-05-19)](database-normalization-review-addendum-2026-05-19.md)
+**Status:** Complete (phases A–J shipped)
+**Detailed history:** [Normalization Review (2026-05-10)](database-normalization-review-2026-05-10.md), [Addendum (2026-05-19)](database-normalization-review-addendum-2026-05-19.md), and [Codex Local DB Assessment (2026-05-23)](database-normalization-local-db-assessment-2026-05-23.md)
 
 ## What is database normalization?
 
@@ -54,21 +54,34 @@ Renamed all columns to `snake_case` across every major table: `courses` (50+ col
 
 The database now has:
 
-- **Enforced foreign keys** — orphaned records are rejected at write time
-- **Consistent snake_case naming** — no more guessing which convention a column uses
+- **Enforced foreign keys** — orphaned records are rejected at write time; `classes_changes` and `classes_notes` use ON DELETE CASCADE
+- **Zero FK violations** — 3,567 orphaned rows cleaned up (Phase F)
+- **Consistent snake_case naming** — all tables including scheduling subsystem use snake_case (Phase H completed the last 3 tables)
+- **Canonical timestamps** — all `classes.modified` and `classes.requested` values normalized to `YYYY-MM-DD HH:MM:SS` (Phase G)
 - **Type-safe constraints** — status fields, boolean flags, and enum columns all validate at the schema level
+- **No dead columns** — 6 legacy columns dropped: `classes.course_category`, `courses.min_max`, `courses.class_times`, `courses.path_lan`, `courses.path_staging`, `courses.path_nik` (Phase I)
 - **Single source of truth** — no duplicate text/FK columns storing the same relationship
-- **Clean migration path** — the schema is PostgreSQL-compatible without case-folding workarounds
+- **Documented snapshot semantics** — class snapshot columns and `partner_contacts` dual-identity design documented in `schema.sql` (Phase J)
+
+### Phases F–J (Codex review remediation)
+
+A [Codex review of the live database](database-normalization-local-db-assessment-2026-05-23.md) identified gaps between the executive summary claims and reality. Phases F–J addressed those findings:
+
+| Phase | Description |
+|---|---|
+| F | Eliminated 3,567 FK orphans (ran cleanup script) and added ON DELETE CASCADE to `classes_changes`/`classes_notes` |
+| G | Fixed compact timestamp write paths in `class-bulk-insert.php` and `scheduling_service.php`; migrated ~3,700 non-canonical timestamps to ISO format |
+| H | Renamed `CourseID`/`Note` to `course_id`/`note` in 3 scheduling tables (~100 PHP references updated) |
+| I | Dropped 6 dead columns from `classes` and `courses` (audit triggers updated) |
+| J | Documented snapshot semantics, `partner_contacts` dual-identity, and updated this summary |
 
 ### Remaining items (low priority, optional)
-
-These are minor data quality items from the original review that don't affect application correctness:
 
 | Item | Description |
 |---|---|
 | `classes` ItemCode outliers | 4 rows with typos in item codes |
-| `classes.times` dual population | `times` text field and `start_time`/`end_time` both populated; pick one |
-| `courses.min_max` | Legacy text field alongside proper `min_enroll`/`max_enroll` integer columns |
-| `path_*` columns | 4 legacy file path columns — audit usage and drop if unused |
+| `classes.times` dual population | `times` text field and `start_time`/`end_time` both populated; actively used, keep both for now |
+| `courses.path_live` | Single remaining `path_*` column; still read by `course.php` for launch URL |
 | `venue_contacts` | Future table if venues need multiple contacts |
-| Classes snapshot comment | Document the "do not sync from courses" rule in `schema.sql` |
+| `people` dual-key | `idir` as PK, `id` as relational key — tracked separately in issue #78 |
+| PostgreSQL migration doc | Assessment at `docs/assessments/migration-and-platform/postgresql-migration.md` needs re-baselining (17→83 tables, 3→182 triggers) |

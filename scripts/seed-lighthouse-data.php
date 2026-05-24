@@ -283,9 +283,8 @@ $teamAssignments = [
     ['DIGITAL-101',  'Course Steward',       'tkessler',  '2024-03-01'],
     ['DIGITAL-101',  'Developer',            'jmoreau',   '2024-03-01'],
 ];
-$insertTeam = $db->prepare("INSERT INTO courses_people (CourseID, Role, person_id, Date) SELECT ?, ?, id, ? FROM people WHERE IDIR = ? COLLATE NOCASE");
+$insertTeam = $db->prepare("INSERT INTO courses_people (course_id, role, person_id, date) SELECT ?, ?, id, ? FROM people WHERE IDIR = ? COLLATE NOCASE");
 foreach ($teamAssignments as $t) {
-    // Reorder: (CourseID, Role, IDIR, Date) → (CourseID, Role, Date, IDIR)
     $insertTeam->execute([$t[0], $t[1], $t[3], $t[2]]);
 }
 echo "  Created " . count($teamAssignments) . " course team assignments\n";
@@ -414,7 +413,7 @@ $monthlyId = (int)$db->query("SELECT id FROM scheduling_frequencies WHERE slug='
 if ($monthlyId > 0) {
     $cscStmt = $db->prepare("
         INSERT INTO course_scheduling_config
-            (CourseID, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+            (course_id, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
         VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
     ");
     $cscStmt->execute([
@@ -426,12 +425,12 @@ if ($monthlyId > 0) {
     ]);
 
     $db->prepare("
-        INSERT OR IGNORE INTO courses_people (CourseID, person_id, Role, Date)
+        INSERT OR IGNORE INTO courses_people (course_id, person_id, role, date)
         SELECT 'FCON', id, 'Scheduler', date('now') FROM people WHERE IDIR = 'mhoskins' COLLATE NOCASE
     ")->execute();
 
     $db->prepare("
-        INSERT INTO course_scheduling_notes (CourseID, Note, created_by_id)
+        INSERT INTO course_scheduling_notes (course_id, note, created_by_id)
         SELECT 'FCON', 'Seed data: FCON runs monthly out of PSA Corporate Learning.', id FROM people WHERE IDIR = 'mhoskins' COLLATE NOCASE
     ")->execute();
 }

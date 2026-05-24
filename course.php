@@ -430,10 +430,10 @@ if ($mainTab === 'scheduling') {
     //  - plus any term of any status that already has classes for this course
     $stStmt = $db->prepare(
         "SELECT t.id, t.name, t.status, t.start_date, t.end_date,"
-        . " (SELECT COUNT(*) FROM scheduling_classes WHERE term_id = t.id AND CourseID = ?) AS class_count"
+        . " (SELECT COUNT(*) FROM scheduling_classes WHERE term_id = t.id AND course_id = ?) AS class_count"
         . " FROM scheduling_terms t"
         . " WHERE t.status IN ('draft', 'open')"
-        . "    OR EXISTS (SELECT 1 FROM scheduling_classes sc WHERE sc.term_id = t.id AND sc.CourseID = ?)"
+        . "    OR EXISTS (SELECT 1 FROM scheduling_classes sc WHERE sc.term_id = t.id AND sc.course_id = ?)"
         . " ORDER BY t.start_date DESC"
     );
     $stStmt->execute([$courseId, $courseId]);
@@ -524,14 +524,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php if ($course['start_time'] || $course['end_time']) : ?>
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Times</span><span><?= htmlspecialchars($course['start_time'] ?? '') ?> &ndash; <?= htmlspecialchars($course['end_time'] ?? '') ?></span></div>
                 <?php endif; ?>
-                <?php if ($course['class_times'] && $course['class_times'] !== ($course['start_time'] . ' - ' . $course['end_time'])) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Class Times</span><span><?= htmlspecialchars($course['class_times']) ?></span></div>
-                <?php endif; ?>
                 <?php if ($course['min_enroll'] || $course['max_enroll']) : ?>
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Enrollment</span><span><?= (int)($course['min_enroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['max_enroll'] ?? 0) ?: '?' ?></span></div>
-                <?php endif; ?>
-                <?php if ($course['min_max'] && $course['min_max'] !== ($course['min_enroll'] . '/' . $course['max_enroll'])) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Min/Max</span><span><?= htmlspecialchars($course['min_max']) ?></span></div>
                 <?php endif; ?>
             </div>
             <?php endif; ?>
@@ -2353,7 +2347,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                    <div class="text-body-secondary"><?= $parsedown->text($snote['Note']) ?></div>
+                                    <div class="text-body-secondary"><?= $parsedown->text($snote['note']) ?></div>
 
                                     <?php if ($sIsOwner || isAdmin()) : ?>
                                         <div id="<?= $sEditId ?>" class="d-none mt-2">
@@ -2363,7 +2357,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="edit_scheduling_note">
                                                 <input type="hidden" name="note_id" value="<?= $snote['id'] ?>">
-                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit scheduling note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($snote['Note']) ?></textarea>
+                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit scheduling note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($snote['note']) ?></textarea>
                                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                             </form>
                                         </div>

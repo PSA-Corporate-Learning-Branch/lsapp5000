@@ -254,7 +254,7 @@ function submitTerm(PDO $db, int $termId, string $userId): array
     $classes = $db->prepare(
         "SELECT sc.*, c.course_name, c.class_days, dm.name AS method"
         . " FROM scheduling_classes sc"
-        . " JOIN courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.course_id = c.course_id"
         . " LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id"
         . " WHERE sc.term_id = ?"
         . " ORDER BY sc.start_date, sc.time_slot"
@@ -268,7 +268,8 @@ function submitTerm(PDO $db, int $termId, string $userId): array
 
     require_once __DIR__ . '/class_service.php';
 
-    $now = date('YmdHis');
+    $idPrefix = date('YmdHis');
+    $timestamp = date('Y-m-d H:i:s');
     $insertStmt = $db->prepare(
         "INSERT INTO classes"
         . " (class_id, status, requested, requested_by_person_id, dedicated, course_id, course_name,"
@@ -277,7 +278,7 @@ function submitTerm(PDO $db, int $termId, string $userId): array
         . "  pending_approval, waitlisted, dropped, venue_id, venue_name, venue_city,"
         . "  venue_address, venue_postal_code, venue_contact_name, venue_phone, venue_email,"
         . "  venue_attention, request_notes, modified, modified_by_person_id, delivery_method,"
-        . "  course_category, shipping_status, start_time, end_time)"
+        . "  shipping_status, start_time, end_time)"
         . " VALUES (?, 'Requested', ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE),"
         . "         ?, ?, ?,"
         . "         '', ?, ?, ?, ?, ?, ?,"
@@ -285,7 +286,7 @@ function submitTerm(PDO $db, int $termId, string $userId): array
         . "         0, 0, 0, NULL, '', ?,"
         . "         '', '', '', '', '',"
         . "         '', ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?,"
-        . "         ?, ?, ?, ?)"
+        . "         ?, ?, ?)"
     );
 
     $db->beginTransaction();
@@ -303,7 +304,7 @@ function submitTerm(PDO $db, int $termId, string $userId): array
             $facStmt->execute([$sc['id']]);
             $facilitators = implode(' ', array_column($facStmt->fetchAll(), 'idir'));
 
-            $classId = $now . '-' . $count;
+            $classId = $idPrefix . '-' . $count;
             $times = ($sc['start_time'] ?? '09:00') . ' - ' . ($sc['end_time'] ?? '12:00');
             $deliveryMethod = $sc['delivery_method'] ?: ($sc['method'] ?? '');
             $shipDate = '';
@@ -312,15 +313,15 @@ function submitTerm(PDO $db, int $termId, string $userId): array
             $endDate = schedulingEndDate($sc['start_date'], (string)($sc['class_days'] ?? ''));
 
             $insertStmt->execute([
-                $classId, $now, $userId, $sc['dedicated'] ?? 'ELM',
-                $sc['CourseID'], $sc['course_name'],
+                $classId, $timestamp, $userId, $sc['dedicated'] ?? 'ELM',
+                $sc['course_id'], $sc['course_name'],
                 $sc['start_date'], $endDate, $times,
                 $sc['min_enroll'] ?? 1, $sc['max_enroll'] ?? 1000, $shipDate,
                 $sc['webinar_link'] ?? '', $sc['start_date'],
                 $sc['class_days'] ?: '1',
                 $sc['venue_city'] ?? '',
-                $sc['notes'] ?? '', $now, $userId, $deliveryMethod,
-                '', $shippingStatus, $sc['start_time'] ?? '09:00', $sc['end_time'] ?? '12:00',
+                $sc['notes'] ?? '', $timestamp, $userId, $deliveryMethod,
+                $shippingStatus, $sc['start_time'] ?? '09:00', $sc['end_time'] ?? '12:00',
             ]);
             setClassFacilitators($db, $classId, $facilitators);
             $count++;
@@ -422,7 +423,7 @@ function findAvailableSlot(PDO $db, int $termId, string $date, int $preferredSlo
     $stmt = $db->prepare(
         "SELECT sc.start_date, sc.time_slot, c.class_days
          FROM scheduling_classes sc
-         JOIN courses c ON sc.CourseID = c.course_id
+         JOIN courses c ON sc.course_id = c.course_id
          WHERE sc.term_id = ?
            AND sc.start_date <= ?"
     );
@@ -465,7 +466,7 @@ function addRecurringSchedulingClasses(
     string $userId
 ): array {
     $preferredSlot = (int)($data['time_slot'] ?? 1);
-    $durationDays = getCourseSchedulingDurationDays($db, (string)($data['CourseID'] ?? ''));
+    $durationDays = getCourseSchedulingDurationDays($db, (string)($data['course_id'] ?? ''));
 
     if ($recurrence === '' || $recurrence === 'none') {
         $slot = findAvailableSlot($db, $termId, (string)($data['start_date'] ?? ''), $preferredSlot, $durationDays);
@@ -559,7 +560,7 @@ function addRecurringSchedulingClasses(
 function addSchedulingClass(PDO $db, int $termId, array $data, string $userId): array
 {
     $errors = requireFields($data, [
-        'CourseID' => 'Course',
+        'course_id' => 'Course',
         'start_date' => 'Date',
     ]);
     if ($errors) {
@@ -568,14 +569,14 @@ function addSchedulingClass(PDO $db, int $termId, array $data, string $userId): 
 
     $stmt = $db->prepare(
         "INSERT INTO scheduling_classes"
-        . " (term_id, CourseID, start_date, start_time, end_time, time_slot,"
+        . " (term_id, course_id, start_date, start_time, end_time, time_slot,"
         . "  delivery_method, dedicated, venue_city, webinar_link, platform,"
         . "  min_enroll, max_enroll, notes, series_id, created_by)"
         . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     $stmt->execute([
         $termId,
-        $data['CourseID'],
+        $data['course_id'],
         $data['start_date'],
         $data['start_time'] ?? '09:00',
         $data['end_time'] ?? '12:00',
@@ -602,14 +603,14 @@ function updateSchedulingClass(PDO $db, int $classId, array $data): array
 {
     $stmt = $db->prepare(
         "UPDATE scheduling_classes SET"
-        . " CourseID = ?, start_date = ?, start_time = ?, end_time = ?, time_slot = ?,"
+        . " course_id = ?, start_date = ?, start_time = ?, end_time = ?, time_slot = ?,"
         . " delivery_method = ?, dedicated = ?, venue_city = ?, webinar_link = ?, platform = ?,"
         . " min_enroll = ?, max_enroll = ?, notes = ?,"
         . " updated_at = datetime('now', 'localtime')"
         . " WHERE id = ?"
     );
     $stmt->execute([
-        $data['CourseID'] ?? '',
+        $data['course_id'] ?? '',
         $data['start_date'] ?? '',
         $data['start_time'] ?? '09:00',
         $data['end_time'] ?? '12:00',
@@ -643,7 +644,7 @@ function getSeriesClasses(PDO $db, string $seriesId): array
     $stmt = $db->prepare(
         "SELECT sc.*, c.course_name, c.course_short"
         . " FROM scheduling_classes sc"
-        . " JOIN courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.course_id = c.course_id"
         . " WHERE sc.series_id = ?"
         . " ORDER BY sc.start_date"
     );
@@ -825,7 +826,7 @@ function getSchedulingClassesForWeek(PDO $db, int $termId, string $weekStart): a
     $stmt = $db->prepare(
         "SELECT sc.*, c.course_name, c.course_short, c.class_days"
         . " FROM scheduling_classes sc"
-        . " JOIN courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.course_id = c.course_id"
         . " WHERE sc.term_id = ? AND sc.start_date <= ?"
         . " ORDER BY sc.start_date, sc.time_slot"
     );
@@ -848,7 +849,7 @@ function getSchedulingClassesForTerm(PDO $db, int $termId): array
     $stmt = $db->prepare(
         "SELECT sc.*, c.course_name, c.course_short"
         . " FROM scheduling_classes sc"
-        . " JOIN courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.course_id = c.course_id"
         . " WHERE sc.term_id = ?"
         . " ORDER BY sc.start_date, sc.time_slot"
     );
@@ -992,7 +993,7 @@ function getMyAssignments(PDO $db, string $idir): array
         . " FROM scheduling_assignments sa"
         . " JOIN people p ON p.id = sa.person_id"
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
-        . " JOIN courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.course_id = c.course_id"
         . " JOIN scheduling_terms t ON sc.term_id = t.id"
         . " WHERE p.idir = ? COLLATE NOCASE AND t.status IN ('open', 'finalized')"
         . " ORDER BY sc.start_date, sc.time_slot"
