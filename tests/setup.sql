@@ -11,7 +11,7 @@ CREATE TABLE people (
     role TEXT,
     name TEXT,
     email TEXT,
-    status TEXT,
+    status TEXT CHECK(status IN ('Active', 'Inactive', 'On Hold')),
     phone TEXT,
     title TEXT,
     super TEXT,
@@ -40,7 +40,7 @@ CREATE TABLE people (
     contractor_org TEXT,
     role_level INTEGER NOT NULL DEFAULT 0,
     flex_schedule TEXT,
-    email_notification_mode TEXT NOT NULL DEFAULT 'instant'
+    email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest'))
 );
 CREATE UNIQUE INDEX idx_people_idir_nocase ON people(idir COLLATE NOCASE);
 
@@ -179,8 +179,8 @@ CREATE TABLE courses (
     hub_published INTEGER NOT NULL DEFAULT 0 CHECK(hub_published IN (0, 1)),
     registration_link TEXT,
     course_name_slug TEXT,
-    open_access_optin TEXT,
-    hub_include_sync TEXT,
+    open_access_optin INTEGER DEFAULT 0 CHECK(open_access_optin IN (0, 1)),
+    hub_include_sync INTEGER DEFAULT 0 CHECK(hub_include_sync IN (0, 1)),
     hub_persistent INTEGER NOT NULL DEFAULT 0 CHECK(hub_persistent IN (0, 1)),
     hub_persist_state TEXT CHECK(hub_persist_state IN ('active', 'inactive')),
     hub_persist_message TEXT,
@@ -189,7 +189,7 @@ CREATE TABLE courses (
     legacy_content_folder TEXT,
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
     course_model TEXT DEFAULT 'catalog' CHECK(course_model IN ('catalog', 'simple', 'advanced', 'cohort')),
-    revoke_access_on_completion INTEGER DEFAULT 0,
+    revoke_access_on_completion INTEGER DEFAULT 0 CHECK(revoke_access_on_completion IN (0, 1)),
     chefs_form_id TEXT,
     FOREIGN KEY (learninghub_partner_id) REFERENCES partners(id),
     FOREIGN KEY (topic_id) REFERENCES topics(id),
@@ -352,7 +352,7 @@ CREATE TABLE partners (
     description TEXT,
     link TEXT,
     employee_facing_contact TEXT,
-    status TEXT DEFAULT 'active'
+    status TEXT DEFAULT 'active' CHECK(status IN ('active', 'inactive'))
 );
 
 -- Partner Aliases table — maps ELM keyword codes to canonical partner records
@@ -384,8 +384,8 @@ CREATE INDEX idx_partner_contacts_person_id ON partner_contacts(person_id);
 -- Development Partners table
 CREATE TABLE development_partners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    status TEXT DEFAULT 'active',
-    type TEXT DEFAULT 'development',
+    status TEXT DEFAULT 'active' CHECK(status IN ('active', 'inactive')),
+    type TEXT DEFAULT 'development' CHECK(type IN ('development', 'external', 'government')),
     name TEXT NOT NULL,
     description TEXT,
     url TEXT,
@@ -445,7 +445,7 @@ CREATE TABLE teams (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT,
-    is_branch INTEGER DEFAULT 1,
+    is_branch INTEGER DEFAULT 1 CHECK(is_branch IN (0, 1)),
     sort_order INTEGER DEFAULT 0,
     level3_branch TEXT,
     parent_team_id TEXT REFERENCES teams(id)
@@ -678,7 +678,7 @@ CREATE TABLE IF NOT EXISTS page_feedback_relationships (
     type TEXT NOT NULL CHECK(type IN ('parent', 'blocks')),
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-    github_synced INTEGER NOT NULL DEFAULT 0,
+    github_synced INTEGER NOT NULL DEFAULT 0 CHECK(github_synced IN (0, 1)),
     github_last_synced_at TEXT,
     sync_error TEXT,
     UNIQUE(source_id, target_id, type),
@@ -715,8 +715,8 @@ CREATE TABLE IF NOT EXISTS email_templates (
     recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic', 'superusers')),
     recipient_function_id INTEGER,
     from_email TEXT DEFAULT 'Corporate.Learning.NoReply@gov.bc.ca',
-    is_active INTEGER DEFAULT 1,
-    allow_daily_digest INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER DEFAULT 1 CHECK(is_active IN (0, 1)),
+    allow_daily_digest INTEGER NOT NULL DEFAULT 0 CHECK(allow_daily_digest IN (0, 1)),
     created_at DATETIME DEFAULT (datetime('now', 'localtime')),
     updated_at DATETIME DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (recipient_function_id) REFERENCES functions(id)
@@ -753,7 +753,7 @@ CREATE TABLE IF NOT EXISTS scheduled_tasks (
     command TEXT NOT NULL,
     schedule TEXT NOT NULL,
     platform TEXT DEFAULT 'any' CHECK(platform IN ('any', 'linux', 'windows')),
-    enabled INTEGER DEFAULT 1,
+    enabled INTEGER DEFAULT 1 CHECK(enabled IN (0, 1)),
     last_run_at TEXT,
     last_duration_seconds REAL,
     last_exit_code INTEGER,
@@ -945,8 +945,8 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     description TEXT,
     scope TEXT CHECK(scope IN ('Minor', 'Moderate', 'Major', 'Unknown')),
     urgent INTEGER DEFAULT 0,
-    progress TEXT DEFAULT 'Not Started',
-    approval_status TEXT,
+    progress TEXT DEFAULT 'Not Started' CHECK(progress IN ('Not Started', 'In Progress', 'Ready to Publish', 'Closed')),
+    approval_status TEXT CHECK(approval_status IN ('Pending', 'Approved', 'On Hold', 'Not Required', '')),
     assign_to TEXT,
     crm_ticket_reference TEXT,
     date_created INTEGER DEFAULT (strftime('%s', 'now')),
@@ -962,7 +962,7 @@ CREATE TABLE IF NOT EXISTS courses_changes_categories (
     category TEXT NOT NULL UNIQUE,
     summary TEXT,
     guidance TEXT,
-    active INTEGER DEFAULT 1,
+    active INTEGER DEFAULT 1 CHECK(active IN (0, 1)),
     sort_order INTEGER DEFAULT 0
 );
 
@@ -2308,7 +2308,7 @@ CREATE TABLE course_team_roles (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     description TEXT,
-    importance TEXT NOT NULL DEFAULT 'optional',
+    importance TEXT NOT NULL DEFAULT 'optional' CHECK(importance IN ('required', 'recommended', 'optional')),
     sort_order INTEGER DEFAULT 0
 );
 INSERT INTO course_team_roles (name, description, importance, sort_order) VALUES
@@ -2482,7 +2482,7 @@ CREATE TABLE IF NOT EXISTS completions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     enrollment_id INTEGER NOT NULL,
     completed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-    posted_to_elm INTEGER DEFAULT 0,
+    posted_to_elm INTEGER DEFAULT 0 CHECK(posted_to_elm IN (0, 1)),
     posted_at TEXT,
     post_response TEXT,
     FOREIGN KEY (enrollment_id) REFERENCES enrollments(id),
@@ -2497,14 +2497,14 @@ CREATE TABLE IF NOT EXISTS cohorts (
     elm_course_id TEXT,
     completion_mode TEXT DEFAULT 'attendance' CHECK (completion_mode IN ('content', 'attendance', 'hybrid')),
     sessions_required INTEGER,
-    auto_complete INTEGER DEFAULT 1,
-    excused_counts INTEGER DEFAULT 1,
+    auto_complete INTEGER DEFAULT 1 CHECK(auto_complete IN (0, 1)),
+    excused_counts INTEGER DEFAULT 1 CHECK(excused_counts IN (0, 1)),
     facilitator_name TEXT,
     facilitator_email TEXT,
     start_date TEXT,
     end_date TEXT,
     notes TEXT,
-    active INTEGER DEFAULT 1,
+    active INTEGER DEFAULT 1 CHECK(active IN (0, 1)),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (course_id) REFERENCES courses(course_id)
@@ -2578,7 +2578,7 @@ CREATE TABLE IF NOT EXISTS cohort_completions (
     sessions_attended INTEGER,
     sessions_required INTEGER,
     content_completed_at TEXT,
-    posted_to_elm INTEGER DEFAULT 0,
+    posted_to_elm INTEGER DEFAULT 0 CHECK(posted_to_elm IN (0, 1)),
     posted_at TEXT,
     post_response TEXT,
     notes TEXT,

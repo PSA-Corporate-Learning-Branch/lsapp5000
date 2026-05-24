@@ -124,7 +124,7 @@ class AuditServiceTest extends TestCase
 
     public function testPartnerUpdateDiff(): void
     {
-        $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (99, 'Old Name', 'old-slug', 'pending')");
+        $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (99, 'Old Name', 'old-slug', 'inactive')");
         $this->db->exec("DELETE FROM audit_log");
 
         $this->db->prepare("UPDATE partners SET name = ?, status = ? WHERE id = ?")
@@ -135,7 +135,7 @@ class AuditServiceTest extends TestCase
         $changes = json_decode($row['changes_json'], true);
         $this->assertEquals('Old Name', $changes['name']['old']);
         $this->assertEquals('New Name', $changes['name']['new']);
-        $this->assertEquals('pending', $changes['status']['old']);
+        $this->assertEquals('inactive', $changes['status']['old']);
         $this->assertEquals('active', $changes['status']['new']);
         $this->assertArrayNotHasKey('slug', $changes);
     }

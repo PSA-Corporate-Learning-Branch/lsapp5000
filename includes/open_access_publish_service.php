@@ -27,10 +27,9 @@ function openAccessSlug(string $courseShort): string
 /**
  * Whether a value in the OpenAccessOptin column counts as opted in.
  */
-function openAccessIsOptedIn(?string $value): bool
+function openAccessIsOptedIn(mixed $value): bool
 {
-    $v = strtolower(trim((string) $value));
-    return in_array($v, ['yes', 'on', 'true', '1'], true);
+    return !empty($value);
 }
 
 /**
@@ -76,7 +75,7 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
     $courses = $db->query("
         SELECT course_id, course_name, course_short, course_description, pre_work, open_access_optin
         FROM courses
-        WHERE open_access_optin IS NOT NULL
+        WHERE open_access_optin = 1
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     $today = date('Y-m-d');

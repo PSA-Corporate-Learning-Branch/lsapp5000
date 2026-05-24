@@ -272,7 +272,7 @@ try {
                 hub_published = :hubPublished,
                 course_name_slug = :slug,
                 status = 'Active',
-                hub_include_sync = 'Yes'
+                hub_include_sync = 1
             WHERE course_id = :courseId
         ");
 
@@ -317,7 +317,7 @@ try {
                 :courseId, :elmCourseId, 'Active', :courseName, :courseDescription,
                 :deliveryMethodId, :keywords,
                 :audienceId, :topicId, :partner, :modified, 1,
-                :slug, 'Yes', :registrationLink, 'PSA Learning System'
+                :slug, 1, :registrationLink, 'PSA Learning System'
             )
         ");
 
@@ -394,8 +394,8 @@ try {
                 // from hub" state (hub_published=0 AND hub_include_sync='No')
                 // so we don't re-log a no-op transition every sync.
                 $oldHubPublished = (int)($existing['hub_published'] ?? 0);
-                $oldHubIncludeSync = (string)($existing['hub_include_sync'] ?? '');
-                if ($oldHubPublished === 0 && strtolower($oldHubIncludeSync) === 'no') {
+                $oldHubIncludeSync = (int)($existing['hub_include_sync'] ?? 0);
+                if ($oldHubPublished === 0 && $oldHubIncludeSync === 0) {
                     continue;
                 }
 
@@ -403,22 +403,21 @@ try {
                 fwrite($log, "  → elm_course_id: {$elmId}\n");
                 fwrite($log, "  → status: \"{$existing['status']}\" → \"Active\" (unchanged)\n");
                 fwrite($log, "  → hub_published: {$oldHubPublished} → 0\n");
-                fwrite($log, "  → hub_include_sync: \"{$oldHubIncludeSync}\" → \"No\"\n");
+                fwrite($log, "  → hub_include_sync: {$oldHubIncludeSync} → 0\n");
                 fwrite($log, "  → Reason: Course no longer in PSA Learning System feed but kept active\n");
                 fwrite($log, "\n");
 
-                // Only log the columns that actually changed.
                 if ($oldHubPublished !== 0) {
                     logCourseChange($db, $syncId, $existing['course_id'], $elmId, $existing['course_name'], 'removed_from_hub', 'hub_published', (string)$oldHubPublished, '0', 'Course no longer in PSA Learning System feed but kept active');
                 }
-                if (strtolower($oldHubIncludeSync) !== 'no') {
-                    logCourseChange($db, $syncId, $existing['course_id'], $elmId, $existing['course_name'], 'removed_from_hub', 'hub_include_sync', $oldHubIncludeSync, 'No', 'Course no longer in PSA Learning System feed but kept active');
+                if ($oldHubIncludeSync !== 0) {
+                    logCourseChange($db, $syncId, $existing['course_id'], $elmId, $existing['course_name'], 'removed_from_hub', 'hub_include_sync', (string)$oldHubIncludeSync, '0', 'Course no longer in PSA Learning System feed but kept active');
                 }
 
                 $updateStmt = $db->prepare("
                 UPDATE courses SET
                     hub_published = 0,
-                    hub_include_sync = 'No',
+                    hub_include_sync = 0,
                     modified_at = :modified
                 WHERE course_id = :courseId
             ");
