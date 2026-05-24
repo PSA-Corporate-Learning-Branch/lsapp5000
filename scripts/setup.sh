@@ -245,6 +245,12 @@ if [ $? -eq 0 ]; then
     echo "Backfilling people.id surrogate..."
     php tools/migrate_people_id_surrogate.php
 
+    echo "Cleaning up FK orphans from legacy import..."
+    php tools/cleanup_fk_orphans.php
+
+    echo "Adding ON DELETE CASCADE to classes_changes/classes_notes..."
+    php tools/migrate_fk_cascade.php
+
     echo "Adding CHECK constraints..."
     php tools/migrate_check_constraints.php
 

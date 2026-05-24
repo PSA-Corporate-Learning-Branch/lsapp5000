@@ -274,9 +274,14 @@ function normalizeDatetime($dateStr)
 
     $dateStr = trim($dateStr);
 
-    // Already in ISO 8601 format (with or without time)
-    if (preg_match('/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$/', $dateStr)) {
+    // Already in canonical format (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS)
+    if (preg_match('/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$/', $dateStr)) {
         return $dateStr;
+    }
+
+    // ISO 8601 with T separator — normalize to space
+    if (preg_match('/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})$/', $dateStr, $m)) {
+        return "$m[1] $m[2]";
     }
 
     // YYYYMMDDHHMMSS format (14 digits)
@@ -290,7 +295,7 @@ function normalizeDatetime($dateStr)
 
         // Validate the date components
         if (checkdate($month, $day, $year)) {
-            return "$year-$month-{$day}T$hour:$minute:$second";
+            return "$year-$month-$day $hour:$minute:$second";
         }
     }
 
@@ -304,7 +309,7 @@ function normalizeDatetime($dateStr)
             $timePart = $parts[3]; // HH:MM
 
             if (checkdate($month, $day, $year)) {
-                return "$year-$month-{$day}T$timePart:00";
+                return "$year-$month-$day $timePart:00";
             }
         }
     }
@@ -319,7 +324,7 @@ function normalizeDatetime($dateStr)
         $second = $matches[6];
 
         if (checkdate($month, $day, $year)) {
-            return "$year-$month-{$day}T$hour:$minute:$second";
+            return "$year-$month-$day $hour:$minute:$second";
         }
     }
 
@@ -956,7 +961,7 @@ try {
                             // PascalCase values are classes/classes_changes
                             // columns that weren't renamed.
                             if (in_array($dbColumn, [
-                                'requested', 'modified_at', 'effective_date', 'hub_expires_at',
+                                'requested', 'modified', 'modified_at', 'effective_date', 'hub_expires_at',
                                 'date_requested', 'completed_date', 'date',
                                 'start_date', 'end_date', 'ship_date', 'webinar_date',
                                 'venue_notified', 'attendance_returned', 'evaluations_returned',

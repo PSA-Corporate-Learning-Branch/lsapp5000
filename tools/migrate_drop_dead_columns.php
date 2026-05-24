@@ -22,36 +22,43 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/db_connection.php';
 
 // ── Idempotency check ────────────────────────────────────────────────
-// If course_category is already gone from classes, the migration has run.
-$cols = $db->query("PRAGMA table_info(classes)")->fetchAll(PDO::FETCH_ASSOC);
-$classesColNames = array_column($cols, 'name');
+// Check courses.path_lan — this is the last dead column still in schema.sql
+// (kept there so migrate_existing_links.php can read it during fresh setup).
+$courseCols = $db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_ASSOC);
+$courseColNames = array_column($courseCols, 'name');
 
-if (!in_array('course_category', $classesColNames, true)) {
-    echo "Already migrated (classes.course_category is gone); nothing to do.\n";
+if (!in_array('path_lan', $courseColNames, true)) {
+    echo "Already migrated (courses.path_lan is gone); nothing to do.\n";
     exit(0);
 }
+
+$cols = $db->query("PRAGMA table_info(classes)")->fetchAll(PDO::FETCH_ASSOC);
+$classesColNames = array_column($cols, 'name');
+$hasClassCourseCategory = in_array('course_category', $classesColNames, true);
 
 $db->exec('PRAGMA foreign_keys = OFF');
 $db->beginTransaction();
 
 try {
     // ═══════════════════════════════════════════════════════════════════
-    // CLASSES — drop course_category
+    // CLASSES — drop course_category (skip on fresh builds where schema
+    // already omits it)
     // ═══════════════════════════════════════════════════════════════════
-    echo "--- classes: dropping course_category ---\n";
+    if ($hasClassCourseCategory) {
+        echo "--- classes: dropping course_category ---\n";
 
-    echo "  Dropping audit triggers on classes...\n";
-    $db->exec("DROP TRIGGER IF EXISTS audit_classes_ins");
-    $db->exec("DROP TRIGGER IF EXISTS audit_classes_upd");
-    $db->exec("DROP TRIGGER IF EXISTS audit_classes_del");
+        echo "  Dropping audit triggers on classes...\n";
+        $db->exec("DROP TRIGGER IF EXISTS audit_classes_ins");
+        $db->exec("DROP TRIGGER IF EXISTS audit_classes_upd");
+        $db->exec("DROP TRIGGER IF EXISTS audit_classes_del");
 
-    echo "  ALTER TABLE classes DROP COLUMN course_category\n";
-    $db->exec("ALTER TABLE classes DROP COLUMN course_category");
+        echo "  ALTER TABLE classes DROP COLUMN course_category\n";
+        $db->exec("ALTER TABLE classes DROP COLUMN course_category");
 
-    echo "  Recreating audit triggers on classes (without course_category)...\n";
+        echo "  Recreating audit triggers on classes (without course_category)...\n";
 
-    // ── audit_classes_ins ─────────────────────────────────────────────
-    $db->exec(<<<'SQL'
+        // ── audit_classes_ins ─────────────────────────────────────────────
+        $db->exec(<<<'SQL'
 CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('classes.inserted', 'classes', NEW.class_id, 'insert', audit_actor(), audit_ip(),
@@ -83,8 +90,8 @@ CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
 END
 SQL);
 
-    // ── audit_classes_upd ─────────────────────────────────────────────
-    $db->exec(<<<'SQL'
+        // ── audit_classes_upd ─────────────────────────────────────────────
+        $db->exec(<<<'SQL'
 CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('classes.updated', 'classes', NEW.class_id, 'update', audit_actor(), audit_ip(),
@@ -142,8 +149,8 @@ CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
 END
 SQL);
 
-    // ── audit_classes_del ─────────────────────────────────────────────
-    $db->exec(<<<'SQL'
+        // ── audit_classes_del ─────────────────────────────────────────────
+        $db->exec(<<<'SQL'
 CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('classes.deleted', 'classes', OLD.class_id, 'delete', audit_actor(), audit_ip(),
@@ -174,21 +181,27 @@ CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
                 'evaluations_sent', OLD.evaluations_sent, 'evaluations_link', OLD.evaluations_link)));
 END
 SQL);
+    } else {
+        echo "--- classes: course_category already absent (fresh schema), skipping ---\n";
+    }
 
     // ═══════════════════════════════════════════════════════════════════
-    // COURSES — drop min_max, class_times, path_lan, path_staging, path_nik
+    // COURSES — drop path_lan, path_staging, path_nik (and min_max,
+    // class_times if still present on legacy databases)
     // ═══════════════════════════════════════════════════════════════════
-    echo "\n--- courses: dropping min_max, class_times, path_lan, path_staging, path_nik ---\n";
+    echo "\n--- courses: dropping dead columns ---\n";
 
     echo "  Dropping audit triggers on courses...\n";
     $db->exec("DROP TRIGGER IF EXISTS audit_courses_ins");
     $db->exec("DROP TRIGGER IF EXISTS audit_courses_upd");
     $db->exec("DROP TRIGGER IF EXISTS audit_courses_del");
 
-    $courseCols = ['min_max', 'class_times', 'path_lan', 'path_staging', 'path_nik'];
-    foreach ($courseCols as $col) {
-        echo "  ALTER TABLE courses DROP COLUMN $col\n";
-        $db->exec("ALTER TABLE courses DROP COLUMN $col");
+    $deadCols = ['min_max', 'class_times', 'path_lan', 'path_staging', 'path_nik'];
+    foreach ($deadCols as $col) {
+        if (in_array($col, $courseColNames, true)) {
+            echo "  ALTER TABLE courses DROP COLUMN $col\n";
+            $db->exec("ALTER TABLE courses DROP COLUMN $col");
+        }
     }
 
     echo "  Recreating audit triggers on courses (without dropped columns)...\n";
@@ -376,13 +389,16 @@ if (!empty($problems)) {
 // ── Verify triggers exist ────────────────────────────────────────────
 echo "Verifying triggers recreated...\n";
 $triggers = $db->query(
-    "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'audit_classes_%' OR name LIKE 'audit_courses_%' ORDER BY name"
+    "SELECT name FROM sqlite_master WHERE type='trigger' AND (name LIKE 'audit_classes_%' OR name LIKE 'audit_courses_%') ORDER BY name"
 )->fetchAll(PDO::FETCH_COLUMN);
 
-$expected = [
-    'audit_classes_del', 'audit_classes_ins', 'audit_classes_upd',
-    'audit_courses_del', 'audit_courses_ins', 'audit_courses_upd',
-];
+$expected = ['audit_courses_del', 'audit_courses_ins', 'audit_courses_upd'];
+if ($hasClassCourseCategory) {
+    $expected = array_merge(
+        ['audit_classes_del', 'audit_classes_ins', 'audit_classes_upd'],
+        $expected
+    );
+}
 $missing = array_diff($expected, $triggers);
 if (!empty($missing)) {
     fwrite(STDERR, "Verification FAILED — missing triggers: " . implode(', ', $missing) . "\n");
