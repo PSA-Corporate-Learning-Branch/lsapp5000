@@ -18,7 +18,7 @@ $stmt = $db->prepare(
     . " dm.name AS course_delivery_method, p.name AS course_platform,"
     . " t.name AS term_name, t.id AS term_id, t.status AS term_status"
     . " FROM scheduling_classes sc"
-    . " JOIN courses c ON sc.CourseID = c.course_id"
+    . " JOIN courses c ON sc.course_id = c.course_id"
     . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"
     . " LEFT JOIN platforms p ON c.platform = p.id"
     . " JOIN scheduling_terms t ON sc.term_id = t.id"
@@ -41,7 +41,7 @@ $dayClasses = [];
 $dayStmt = $db->prepare(
     "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.course_short, c.course_name"
     . " FROM scheduling_classes sc"
-    . " JOIN courses c ON sc.CourseID = c.course_id"
+    . " JOIN courses c ON sc.course_id = c.course_id"
     . " WHERE sc.term_id = ? AND sc.start_date = ?"
     . " ORDER BY sc.time_slot"
 );
@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isReadOnly) {
 
     if ($action === 'update') {
         $data = [
-            'CourseID' => $_POST['CourseID'] ?? $cls['CourseID'],
+            'course_id' => $_POST['course_id'] ?? $cls['course_id'],
             'start_date' => $_POST['start_date'] ?? $cls['start_date'],
             'start_time' => $_POST['start_time'] ?? '09:00',
             'end_time' => $_POST['end_time'] ?? '12:00',
@@ -330,11 +330,11 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="row mb-3">
                             <div class="col-md-8">
-                                <label for="CourseID" class="form-label">Course</label>
-                                <select class="form-select" id="CourseID" name="CourseID" required>
+                                <label for="course_id" class="form-label">Course</label>
+                                <select class="form-select" id="course_id" name="course_id" required>
                                     <?php foreach ($courses as $c) : ?>
                                     <option value="<?= htmlspecialchars($c['course_id']) ?>"
-                                            <?= $cls['CourseID'] === $c['course_id'] ? 'selected' : '' ?>>
+                                            <?= $cls['course_id'] === $c['course_id'] ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($c['course_name']) ?>
                                         <?php if ($c['course_short']) : ?>
                                             (<?= htmlspecialchars($c['course_short']) ?>)

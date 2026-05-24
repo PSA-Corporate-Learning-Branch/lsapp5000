@@ -34,7 +34,7 @@ if ($prefillDate) {
     $dayStmt = $db->prepare(
         "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.course_short, c.course_name"
         . " FROM scheduling_classes sc"
-        . " JOIN courses c ON sc.CourseID = c.course_id"
+        . " JOIN courses c ON sc.course_id = c.course_id"
         . " WHERE sc.term_id = ? AND sc.start_date = ?"
         . " ORDER BY sc.time_slot"
     );
@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     requireCSRFToken();
 
     $data = [
-        'CourseID' => $selectedCourseId,
+        'course_id' => $selectedCourseId,
         'start_date' => $_POST['start_date'] ?? '',
         'start_time' => $_POST['start_time'] ?? '09:00',
         'end_time' => $_POST['end_time'] ?? '12:00',
@@ -295,8 +295,8 @@ include __DIR__ . '/../includes/header.php';
 
                         <!-- Course selector -->
                         <div class="mb-3">
-                            <label for="CourseID" class="form-label">Course</label>
-                            <select class="form-select" id="CourseID" name="course" required
+                            <label for="course_id" class="form-label">Course</label>
+                            <select class="form-select" id="course_id" name="course" required
                                     hx-get="<?= $base ?>/scheduling/add-class.php?term_id=<?= htmlspecialchars((string)(int)$termId) ?>"
                                     hx-target="#course-defaults"
                                     hx-swap="outerHTML"
@@ -499,7 +499,7 @@ function renderCourseDefaults(
     </div>
     <?php endif; ?>
 
-    <input type="hidden" name="CourseID" value="<?= htmlspecialchars($selectedCourse['course_id'] ?? '') ?>">
+    <input type="hidden" name="course_id" value="<?= htmlspecialchars($selectedCourse['course_id'] ?? '') ?>">
     <input type="hidden" name="delivery_method" value="<?= htmlspecialchars($d['delivery_method']) ?>">
     <input type="hidden" name="platform" value="<?= htmlspecialchars($d['platform']) ?>">
     <!-- Auto-populated facilitators from course team (read by JS after swap) -->

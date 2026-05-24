@@ -53,7 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     $insertedCount = 0;
 
     if (is_array($dates)) {
-        $now = date('YmdHis');
+        $idPrefix = date('YmdHis');
+        $timestamp = date('Y-m-d H:i:s');
 
         foreach ($dates as $i => $startDate) {
             $startDate = trim($startDate);
@@ -81,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                 $facilitatorsClean = trim($facilitatorsClean . ' ' . str_replace(',', ' ', strip_tags($facilitatorsInput)));
             }
 
-            $classIdNew = $now . '-' . $i;
+            $classIdNew = $idPrefix . '-' . $i;
             $combinedTimes = $startTime . ' - ' . $endTime;
 
             $shipDate = '';
@@ -95,22 +96,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                      pending_approval, waitlisted, dropped, venue_id, venue_name, venue_city,
                      venue_address, venue_postal_code, venue_contact_name, venue_phone, venue_email,
                      venue_attention, request_notes, modified, modified_by_person_id, delivery_method,
-                     course_category, shipping_status, start_time, end_time)
+                     shipping_status, start_time, end_time)
                 VALUES (?, 'Requested', ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?, ?, ?,
                         '', ?, ?, ?, ?, ?, ?,
                         ?, ?, ?, 0, 0,
                         0, 0, 0, NULL, '', ?,
                         '', '', '', '', '',
                         '', ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?,
-                        ?, ?, ?, ?)
+                        ?, ?, ?)
             ");
             $stmt->execute([
-                $classIdNew, $now, $userIdir, $dedicated, $courseId, $course['course_name'],
+                $classIdNew, $timestamp, $userIdir, $dedicated, $courseId, $course['course_name'],
                 $startDate, $startDate, $combinedTimes, $minEnroll, $maxEnroll, $shipDate,
                 $webinarLink, $startDate, $course['class_days'] ?: '1',
                 $venueCity,
-                $requestNotes, $now, $userIdir, $deliveryMethod,
-                '', $shippingStatus, $startTime, $endTime,
+                $requestNotes, $timestamp, $userIdir, $deliveryMethod,
+                $shippingStatus, $startTime, $endTime,
             ]);
             setClassFacilitators($db, $classIdNew, $facilitatorsClean);
             $insertedCount++;

@@ -168,6 +168,9 @@ if [ $? -eq 0 ]; then
     echo "Migrating course links to normalized table..."
     php tools/migrate_existing_links.php
 
+    echo "Dropping legacy columns (post-link-migration cleanup)..."
+    php tools/migrate_drop_dead_columns.php
+
     echo "Importing resource reviews from legacy JSON..."
     php tools/migrate_resource_reviews.php
 

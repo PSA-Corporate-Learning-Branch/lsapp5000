@@ -28,7 +28,7 @@ function getCourseSchedulingConfig(PDO $db, string $courseId): ?array
                f.recurrence_pattern
         FROM course_scheduling_config csc
         LEFT JOIN scheduling_frequencies f ON f.id = csc.frequency_id
-        WHERE csc.CourseID = ?
+        WHERE csc.course_id = ?
     ");
     $stmt->execute([$courseId]);
     $row = $stmt->fetch();
@@ -90,9 +90,9 @@ function saveCourseSchedulingConfig(PDO $db, string $courseId, array $input): ar
 
     $stmt = $db->prepare("
         INSERT INTO course_scheduling_config
-            (CourseID, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+            (course_id, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
         VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
-        ON CONFLICT(CourseID) DO UPDATE SET
+        ON CONFLICT(course_id) DO UPDATE SET
             frequency_id       = excluded.frequency_id,
             webinar_platform   = excluded.webinar_platform,
             tech_support       = excluded.tech_support,
@@ -450,7 +450,7 @@ function createCourseSeriesInTerm(
     }
 
     $baseData = [
-        'CourseID' => $courseId,
+        'course_id' => $courseId,
         'start_time' => $course['start_time'] ?: '09:00',
         'end_time' => $course['end_time'] ?: '12:00',
         'delivery_method' => $course['delivery_method_name'] ?? '',
@@ -595,7 +595,7 @@ function listCourseSchedulingNotes(PDO $db, string $courseId): array
                p.last_name AS author_last_name, p.profile_image AS author_profile_image
         FROM course_scheduling_notes n
         LEFT JOIN people p ON p.id = n.created_by_id
-        WHERE n.CourseID = ?
+        WHERE n.course_id = ?
         ORDER BY n.created_at DESC, n.id DESC
     ");
     $stmt->execute([$courseId]);
@@ -618,7 +618,7 @@ function addCourseSchedulingNote(PDO $db, string $courseId, string $text, string
         return ['message' => 'Author not found.', 'type' => 'danger'];
     }
     $stmt = $db->prepare(
-        "INSERT INTO course_scheduling_notes (CourseID, Note, created_by_id) VALUES (?, ?, ?)"
+        "INSERT INTO course_scheduling_notes (course_id, note, created_by_id) VALUES (?, ?, ?)"
     );
     $stmt->execute([$courseId, $text, (int)$personId]);
     return ['message' => 'Scheduling note added.', 'type' => 'success'];
@@ -642,7 +642,7 @@ function editCourseSchedulingNote(PDO $db, int $noteId, string $text, string $us
     $owner = $stmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
         $upd = $db->prepare(
-            "UPDATE course_scheduling_notes SET Note = ?, updated_at = datetime('now','localtime') WHERE id = ?"
+            "UPDATE course_scheduling_notes SET note = ?, updated_at = datetime('now','localtime') WHERE id = ?"
         );
         $upd->execute([$text, $noteId]);
         return ['message' => 'Scheduling note updated.', 'type' => 'success'];
