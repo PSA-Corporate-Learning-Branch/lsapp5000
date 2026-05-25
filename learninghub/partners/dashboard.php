@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 
 $hubBase = LEARNINGHUB_BASE_PATH;
-$currentUser = hubGetCurrentUser();
+$currentUser = hubGetAuthenticatedIdir();
 
 // Require a partner ID
 $partnerId = (int)($_GET['partnerid'] ?? 0);

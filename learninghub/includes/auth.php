@@ -80,9 +80,11 @@ function hubIncludesDir(): string
 }
 
 /**
- * Get the current IDIR username (delegates to main auth).
+ * Get the IDIR from the server environment (REMOTE_USER).
+ * Returns the IDIR if the web server authenticated the user, null otherwise.
+ * Does NOT require the user to exist in the people table.
  */
-function hubGetCurrentUser(): ?string
+function hubGetAuthenticatedIdir(): ?string
 {
     return getAuthenticatedUser() ?: null;
 }
@@ -103,7 +105,7 @@ function hubIsAdmin(): bool
 function hubGetUserPartners(): array
 {
     global $db;
-    $idir = hubGetCurrentUser();
+    $idir = hubGetAuthenticatedIdir();
     if (!$idir) {
         return [];
     }
@@ -133,7 +135,7 @@ function hubCanManagePartner(int $partnerId): bool
     }
 
     global $db;
-    $idir = hubGetCurrentUser();
+    $idir = hubGetAuthenticatedIdir();
     if (!$idir) {
         return false;
     }

@@ -12,7 +12,8 @@
  *   classes-ical.php?team=Operations — classes for courses with team members in a team
  *
  * The feed is public (no auth required) so calendar apps can poll it.
- * No sensitive data is exposed — just course names, dates, and venues.
+ * Only Active classes are included. No enrollment counts, item codes, or
+ * street addresses are exposed — just course names, dates, and venue/city.
  */
 
 require_once __DIR__ . '/includes/config.php';
@@ -48,16 +49,16 @@ if ($courseId) {
 }
 
 // Only include classes with Active or Pending status, from the last 30 days onward
-$conditions[] = "cl.status IN ('Active', 'Pending', 'Requested')";
+$conditions[] = "cl.status = 'Active'";
 $conditions[] = "cl.start_date >= date('now', '-30 days')";
 
 $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 
 $stmt = $db->prepare("
-    SELECT cl.class_id, cl.item_code, cl.start_date, cl.end_date, cl.status,
-           cl.delivery_method, cl.enrolled, cl.max_enroll,
-           c.course_id, c.course_name, c.course_description,
-           v.venue_name, v.address, v.city, v.state_province
+    SELECT cl.class_id, cl.start_date, cl.end_date, cl.status,
+           cl.delivery_method,
+           c.course_id, c.course_name,
+           v.venue_name, v.city
     FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
     LEFT JOIN venues v ON cl.venue_id = v.venue_id
@@ -103,7 +104,7 @@ foreach ($classes as $cls) {
     if ($cls['delivery_method'] && stripos($cls['delivery_method'], 'webinar') !== false) {
         $location = 'Online (Webinar)';
     } elseif ($cls['venue_name']) {
-        $parts = array_filter([$cls['venue_name'], $cls['address'], $cls['city'], $cls['state_province']]);
+        $parts = array_filter([$cls['venue_name'], $cls['city']]);
         $location = implode(', ', $parts);
     }
 
@@ -114,13 +115,6 @@ foreach ($classes as $cls) {
     }
     if ($cls['delivery_method']) {
         $descParts[] = 'Delivery: ' . $cls['delivery_method'];
-    }
-    if ($cls['enrolled'] !== null) {
-        $enrolled = $cls['enrolled'] . ($cls['max_enroll'] ? '/' . $cls['max_enroll'] : '');
-        $descParts[] = 'Enrolled: ' . $enrolled;
-    }
-    if ($cls['item_code']) {
-        $descParts[] = 'Item Code: ' . $cls['item_code'];
     }
     $descParts[] = $appUrl . '/class.php?id=' . urlencode($cls['class_id']);
     $description = implode('\n', $descParts);

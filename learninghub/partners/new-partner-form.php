@@ -2,13 +2,23 @@
 require_once __DIR__ . '/../includes/auth.php';
 
 $hubBase = LEARNINGHUB_BASE_PATH;
-$currentUser = hubGetCurrentUser();
+$currentUser = hubGetAuthenticatedIdir();
 $message = '';
 $messageType = '';
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     hubRequireCSRF();
+
+    // Rate limit: max 3 submissions per session per hour
+    $now = time();
+    $submissions = $_SESSION['partner_form_submissions'] ?? [];
+    $submissions = array_filter($submissions, fn($t) => $t > $now - 3600);
+    if (count($submissions) >= 3) {
+        $message = 'Too many submissions. Please try again later.';
+        $messageType = 'warning';
+        goto render;
+    }
 
     $name = sanitizeText($_POST['name'] ?? '');
     $description = sanitizeText($_POST['description'] ?? '');
@@ -85,6 +95,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'admin_url' => APP_BASE_PATH . '/partners/?view=' . $newPartnerId,
             ]);
 
+            $submissions[] = $now;
+            $_SESSION['partner_form_submissions'] = $submissions;
+
             $message = 'Thank you for your partnership request. We will review it and get back to you as soon as possible.';
             $messageType = 'success';
         } catch (PDOException $e) {
@@ -99,6 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+render:
 // Pre-fill contact info for current user (unless POST data exists)
 $contactPrefill = null;
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $currentUser) {

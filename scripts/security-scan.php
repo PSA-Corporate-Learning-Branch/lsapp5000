@@ -99,42 +99,45 @@ $dangerousFunctions = [
     'assert' => 'Code injection risk (with string argument)',
 ];
 
-// Admin/setup scripts where exec() is expected
-$adminScripts = ['setup', 'wipe', 'import', 'clean_and_import', 'security-scan'];
+// Directories and files where exec-family functions are expected (CLI tools, backend infra, super-admin pages)
+$execAllowedPrefixes = ['tools/', 'scripts/', 'includes/scheduler.php', 'includes/db_connection.php', 'includes/secondary_db.php', 'sync/', 'settings/'];
 
 $dangerousFound = [];
 
 foreach ($phpFiles as $file) {
-    $content = file_get_contents($file);
+    $rawContent = file_get_contents($file);
     $relativePath = str_replace($projectRoot . DIRECTORY_SEPARATOR, '', $file);
-    $basename = basename($file, '.php');
 
-    // Skip admin/setup scripts for exec-family functions
-    $isAdminScript = false;
-    foreach ($adminScripts as $admin) {
-        if (stripos($basename, $admin) !== false) {
-            $isAdminScript = true;
+    // Extract only PHP code blocks to avoid false positives from HTML text
+    preg_match_all('/<\?(?:php|=)(.*?)(?:\?>|\z)/si', $rawContent, $phpMatches);
+    $content = implode("\n", $phpMatches[1]);
+
+    $isBackendScript = false;
+    foreach ($execAllowedPrefixes as $prefix) {
+        if (str_starts_with($relativePath, $prefix)) {
+            $isBackendScript = true;
             break;
         }
     }
 
     foreach ($dangerousFunctions as $func => $risk) {
-        // Skip exec-family in admin scripts
-        if ($isAdminScript && in_array($func, ['exec', 'shell_exec', 'system', 'passthru', 'proc_open', 'popen'])) {
+        if ($isBackendScript && in_array($func, ['exec', 'shell_exec', 'system', 'passthru', 'proc_open', 'popen'])) {
             continue;
         }
-        if (preg_match('/\b' . $func . '\s*\(/i', $content)) {
+        // Negative lookbehind for -> excludes PDO method calls ($db->exec)
+        // Negative lookbehind for \w excludes matches inside words/HTML text
+        if (preg_match('/(?<!->)(?<!\w)' . $func . '\s*\(/i', $content)) {
             $dangerousFound[] = "$relativePath: $func() - $risk";
         }
     }
 }
 
 if (!empty($dangerousFound)) {
-    echo "!! Dangerous functions found (review for proper input validation):\n";
+    echo "FAIL - Dangerous functions found (review for proper input validation):\n";
     foreach ($dangerousFound as $finding) {
         echo "   - $finding\n";
     }
-    // Warning only, not an error
+    $exitCode = 1;
 } else {
     echo "OK - No dangerous PHP functions detected\n";
 }

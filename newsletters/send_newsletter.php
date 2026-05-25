@@ -11,7 +11,7 @@ require_once __DIR__ . '/../includes/newsletter_db.php';
 require_once __DIR__ . '/includes/template_renderer.php';
 require_once __DIR__ . '/includes/reconfirmation.php';
 
-requireAuth();
+requireAuth(1);
 
 $base = APP_BASE_PATH;
 $nlDb = getNewsletterDb();

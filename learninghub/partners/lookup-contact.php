@@ -12,7 +12,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once hubIncludesDir() . '/demographic_client.php';
 
 $hubBase = LEARNINGHUB_BASE_PATH;
-$currentUser = hubGetCurrentUser();
+$currentUser = hubGetAuthenticatedIdir();
 $partnerId = (int)($_GET['partnerid'] ?? 0);
 
 if (!$partnerId || !$currentUser) {
