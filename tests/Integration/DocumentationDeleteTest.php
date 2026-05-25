@@ -70,7 +70,7 @@ class DocumentationDeleteTest extends TestCase
             $env
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Delete this page', $response['body']);
         $this->assertStringContainsString('action="/lsapp/documentation/delete.php"', $response['body']);
         $this->assertStringContainsString('name="confirmed" value="1"', $response['body']);

@@ -76,7 +76,7 @@ class CourseEditRequestTest extends TestCase
             WHERE cp.course_id = 'COURSE001' AND cp.role = 'Developer'
         ")->fetchColumn();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringNotContainsString('Error updating course:', $response['body']);
         $this->assertSame('Updated Test Course 1', $course['course_name']);
         $this->assertSame('UTC1', $course['course_short']);

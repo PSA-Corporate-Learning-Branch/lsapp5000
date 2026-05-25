@@ -22,7 +22,7 @@ class TimeoffAccessTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST001']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Leave Calendar', $response['body']);
     }
 

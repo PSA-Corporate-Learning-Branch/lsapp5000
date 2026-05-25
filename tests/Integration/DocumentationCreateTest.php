@@ -59,7 +59,7 @@ class DocumentationCreateTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST002']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('docs/guides', $response['body']);
         $this->assertStringContainsString('value="__new__"', $response['body']);
         $this->assertStringContainsString('data-easymde', $response['body']);
@@ -240,7 +240,7 @@ class DocumentationCreateTest extends TestCase
             $env
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('A page already exists at that path.', $response['body']);
         // User's input preserved
         $this->assertStringContainsString('value="Override"', $response['body']);

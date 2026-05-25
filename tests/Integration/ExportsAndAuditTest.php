@@ -125,7 +125,7 @@ class ExportsAndAuditTest extends TestCase
             LIMIT 1
         ")->fetch();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('idir,name', $response['body']);
         $this->assertStringContainsString('TEST001,"Test User 1"', $response['body']);
         $this->assertSame('export_csv', $audit['action'] ?? null);
@@ -172,7 +172,7 @@ class ExportsAndAuditTest extends TestCase
         $audit->execute([$storedName]);
         $auditRow = $audit->fetch();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('downloaded test content', $response['body']);
         $this->assertSame('download', $auditRow['action'] ?? null);
         $this->assertSame('TEST001', $auditRow['actor'] ?? null);
@@ -200,7 +200,7 @@ class ExportsAndAuditTest extends TestCase
             LIMIT 1
         ")->fetch();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('"Full Path",Directory,Name,Extension,"Size (bytes)"', $response['body']);
         $this->assertStringContainsString('guide.pdf', $response['body']);
         $this->assertSame('export_csv', $audit['action'] ?? null);

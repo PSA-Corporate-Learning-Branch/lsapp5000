@@ -56,7 +56,7 @@ class DocumentationEditTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST001']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Leave Calendar', $response['body']);
         $this->assertStringNotContainsString('?path=docs/guides/leave-calendar.md&amp;edit=1', $response['body']);
     }
@@ -71,7 +71,7 @@ class DocumentationEditTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST002']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringNotContainsString('?path=docs/guides/leave-calendar.md&amp;edit=1', $response['body']);
     }
 
@@ -85,7 +85,7 @@ class DocumentationEditTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST002']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('edit=1', $response['body']);
         $this->assertStringContainsString('History', $response['body']);
     }
@@ -123,7 +123,7 @@ class DocumentationEditTest extends TestCase
         );
 
         // Falls through to viewer (not the edit form).
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringNotContainsString('data-easymde', $response['body']);
         $this->assertStringNotContainsString('expected_sha', $response['body']);
     }
@@ -149,7 +149,7 @@ class DocumentationEditTest extends TestCase
             $env
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('data-easymde', $response['body']);
         $this->assertStringContainsString('value="upstreamsha999"', $response['body']);
         $this->assertStringContainsString('Fresh content from GitHub.', $response['body']);
@@ -292,7 +292,7 @@ class DocumentationEditTest extends TestCase
             $env
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Latest on GitHub', $response['body']);
         $this->assertStringContainsString('Your attempted save', $response['body']);
         $this->assertStringContainsString('Newer content.', $response['body']);

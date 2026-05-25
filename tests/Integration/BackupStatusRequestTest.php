@@ -84,7 +84,7 @@ class BackupStatusRequestTest extends TestCase
             ['BACKUPS_DIR' => $this->backupRoot . '/']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Backup Status', $response['body']);
         $this->assertStringContainsString('Verified SQLite backup health', $response['body']);
         $this->assertStringContainsString('Main Application Database', $response['body']);

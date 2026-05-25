@@ -77,14 +77,14 @@ class PermissionBoundaryTest extends TestCase
     public function testAdminCanAccessCourseEdit(): void
     {
         $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Test Course 1', $response['body']);
     }
 
     public function testAdminCanAccessTaxonomy(): void
     {
         $response = $this->requestPage('taxonomy.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Topics', $response['body']);
     }
 
@@ -93,7 +93,7 @@ class PermissionBoundaryTest extends TestCase
     public function testSuperCanAccessSavedQueries(): void
     {
         $response = $this->requestPage('queries/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST003']);
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Saved Queries', $response['body']);
     }
 
@@ -102,14 +102,14 @@ class PermissionBoundaryTest extends TestCase
     public function testOrdinaryUserCanAccessCoursesPage(): void
     {
         $response = $this->requestPage('courses.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Test Course 1', $response['body']);
     }
 
     public function testOrdinaryUserCanAccessPeoplePage(): void
     {
         $response = $this->requestPage('people.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
     }
 
     // ── Person edit self vs others ───────────────────────────────────────
@@ -117,7 +117,7 @@ class PermissionBoundaryTest extends TestCase
     public function testOrdinaryUserCanEditOwnProfile(): void
     {
         $response = $this->requestPage('person_edit.php', ['id' => 'TEST001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Test User 1', $response['body']);
     }
 
@@ -130,6 +130,6 @@ class PermissionBoundaryTest extends TestCase
     public function testAdminCanEditOtherProfile(): void
     {
         $response = $this->requestPage('person_edit.php', ['id' => 'TEST001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
     }
 }

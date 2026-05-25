@@ -65,7 +65,7 @@ class PageFeedbackRelationshipsApiTest extends TestCase
         );
         $body = json_decode($response['body'], true);
 
-        $this->assertSame(201, $response['status']);
+        $this->assertPageRenders($response, 201);
         $this->assertTrue($body['ok'] ?? false);
         $this->assertSame('blocks', $body['relationship']['type'] ?? null);
         $this->assertSame($a, (int)$body['relationship']['source_id']);
@@ -139,7 +139,7 @@ class PageFeedbackRelationshipsApiTest extends TestCase
             json_encode(['relationship_id' => $relId])
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $count = (int)$this->db->query("SELECT COUNT(*) FROM page_feedback_relationships WHERE id = $relId")->fetchColumn();
         $this->assertSame(0, $count);
     }
@@ -165,7 +165,7 @@ class PageFeedbackRelationshipsApiTest extends TestCase
         ]);
         $body = json_decode($response['body'], true);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertTrue($body['ok'] ?? false);
         $this->assertSame($parent, (int)$body['relationships']['parent']['related_thread_id']);
         $this->assertCount(1, $body['relationships']['sub_issues']);
@@ -189,7 +189,7 @@ class PageFeedbackRelationshipsApiTest extends TestCase
             'q' => 'Header',
         ]);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         // Headers can't be inspected from CLI (`headers_list()` returns []),
         // so the substantive check is that the body is HTML rather than JSON.
         $this->assertStringStartsWith('<', trim($response['body']));
@@ -216,7 +216,7 @@ class PageFeedbackRelationshipsApiTest extends TestCase
             'q' => 'Related',
         ]);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         // The already-linked thread shouldn't appear as a pickable option;
         // the exclusion check guards against duplicate relationship attempts.
         $this->assertStringNotContainsString('value="' . $relatedId . '"', $response['body']);
@@ -233,7 +233,7 @@ class PageFeedbackRelationshipsApiTest extends TestCase
             'q' => 'Picker',
         ]);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringNotContainsString('value="' . $source . '"', $response['body']);
     }
 }
