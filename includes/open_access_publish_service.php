@@ -213,6 +213,14 @@ if (!hash_equals({$codeLiteral}, \$code)) {
 }
 \$title = {$titleLiteral};
 \$body  = {$bodyLiteral};
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+header("Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://www2.gov.bc.ca; style-src 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; connect-src https://spt.apps.gov.bc.ca; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+if (!empty(\$_SERVER['HTTPS']) && \$_SERVER['HTTPS'] !== 'off') {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">

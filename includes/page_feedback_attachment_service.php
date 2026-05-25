@@ -60,7 +60,8 @@ function attachPageFeedbackFile(PDO $db, int $threadId, array $file, string $use
         );
     }
 
-    $mime = strtolower(trim((string)($file['type'] ?? '')));
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = strtolower(trim((string)$finfo->file($tmpName)));
     if (!in_array($mime, pageFeedbackAttachmentAllowedMimes(), true)) {
         throw new InvalidArgumentException('File type "' . $mime . '" is not allowed.');
     }

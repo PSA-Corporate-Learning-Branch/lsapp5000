@@ -64,8 +64,21 @@ class PageFeedbackAttachmentTest extends TestCase
         ], 'TEST001');
     }
 
-    private function fakeUpload(string $name, string $content, string $mime): array
+    private static function minimalContent(string $mime): string
     {
+        return match ($mime) {
+            'image/png' => base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwADhQGAWjR9awAAAABJRU5ErkJggg=='),
+            'image/jpeg' => "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00",
+            'image/gif' => "GIF89a\x01\x00\x01\x00\x80\x00\x00\xFF\xFF\xFF\x00\x00\x00!\xF9\x04\x00\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;",
+            'image/webp' => "RIFF\x24\x00\x00\x00WEBPVP8 \x18\x00\x00\x000\x01\x00\x9D\x01\x2A\x01\x00\x01\x00\x01\x40\x25\xA4\x00\x03\x70\x00\xFE\xFB\x94\x00\x00",
+            'application/pdf' => "%PDF-1.0\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n%%EOF",
+            default => 'arbitrary content',
+        };
+    }
+
+    private function fakeUpload(string $name, ?string $content, string $mime): array
+    {
+        $content ??= self::minimalContent($mime);
         $tmp = tempnam(sys_get_temp_dir(), 'pf-upload-');
         file_put_contents($tmp, $content);
         return [
@@ -80,7 +93,7 @@ class PageFeedbackAttachmentTest extends TestCase
     public function testAttachPersistsMetadataAndStoresFile(): void
     {
         $thread = $this->makeThread();
-        $bytes = "fake-png-bytes\nfor testing";
+        $bytes = self::minimalContent('image/png');
         $upload = $this->fakeUpload('screenshot.png', $bytes, 'image/png');
 
         $attachment = attachPageFeedbackFile($this->db, (int)$thread['id'], $upload, 'TEST002');
@@ -97,7 +110,7 @@ class PageFeedbackAttachmentTest extends TestCase
     public function testAttachStoresFilesUnderThreadFolder(): void
     {
         $thread = $this->makeThread();
-        $upload = $this->fakeUpload('shot.png', 'data', 'image/png');
+        $upload = $this->fakeUpload('shot.png', null, 'image/png');
 
         $attachment = attachPageFeedbackFile($this->db, (int)$thread['id'], $upload, 'TEST002');
 
@@ -108,16 +121,26 @@ class PageFeedbackAttachmentTest extends TestCase
     public function testAttachRejectsDisallowedMime(): void
     {
         $thread = $this->makeThread();
-        $upload = $this->fakeUpload('virus.exe', 'MZ...', 'application/x-msdownload');
+        $upload = $this->fakeUpload('virus.exe', "MZ\x90\x00", 'application/x-msdownload');
 
         $this->expectException(\InvalidArgumentException::class);
+        attachPageFeedbackFile($this->db, (int)$thread['id'], $upload, 'TEST002');
+    }
+
+    public function testAttachRejectsContentMismatchingClaimedMime(): void
+    {
+        $thread = $this->makeThread();
+        $upload = $this->fakeUpload('fake.png', 'this is plain text not a PNG', 'image/png');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('not allowed');
         attachPageFeedbackFile($this->db, (int)$thread['id'], $upload, 'TEST002');
     }
 
     public function testAttachRejectsOversizedFile(): void
     {
         $thread = $this->makeThread();
-        $upload = $this->fakeUpload('huge.png', str_repeat('x', 16), 'image/png');
+        $upload = $this->fakeUpload('huge.png', null, 'image/png');
         $upload['size'] = pageFeedbackAttachmentMaxBytes() + 1;
 
         $this->expectException(\InvalidArgumentException::class);
@@ -127,7 +150,7 @@ class PageFeedbackAttachmentTest extends TestCase
     public function testAttachRejectsUploadError(): void
     {
         $thread = $this->makeThread();
-        $upload = $this->fakeUpload('shot.png', 'data', 'image/png');
+        $upload = $this->fakeUpload('shot.png', null, 'image/png');
         $upload['error'] = UPLOAD_ERR_PARTIAL;
 
         $this->expectException(\InvalidArgumentException::class);
@@ -136,7 +159,7 @@ class PageFeedbackAttachmentTest extends TestCase
 
     public function testAttachRejectsMissingThread(): void
     {
-        $upload = $this->fakeUpload('shot.png', 'data', 'image/png');
+        $upload = $this->fakeUpload('shot.png', null, 'image/png');
         $this->expectException(\InvalidArgumentException::class);
         attachPageFeedbackFile($this->db, 999999, $upload, 'TEST002');
     }
@@ -144,8 +167,8 @@ class PageFeedbackAttachmentTest extends TestCase
     public function testListAttachmentsReturnsRowsForThread(): void
     {
         $thread = $this->makeThread();
-        attachPageFeedbackFile($this->db, (int)$thread['id'], $this->fakeUpload('a.png', 'A', 'image/png'), 'TEST002');
-        attachPageFeedbackFile($this->db, (int)$thread['id'], $this->fakeUpload('b.png', 'BB', 'image/png'), 'TEST002');
+        attachPageFeedbackFile($this->db, (int)$thread['id'], $this->fakeUpload('a.png', null, 'image/png'), 'TEST002');
+        attachPageFeedbackFile($this->db, (int)$thread['id'], $this->fakeUpload('b.png', null, 'image/jpeg'), 'TEST002');
 
         $rows = listPageFeedbackAttachments($this->db, (int)$thread['id']);
 
@@ -171,7 +194,7 @@ class PageFeedbackAttachmentTest extends TestCase
     public function testDeleteAttachmentRemovesRowAndFile(): void
     {
         $thread = $this->makeThread();
-        $attachment = attachPageFeedbackFile($this->db, (int)$thread['id'], $this->fakeUpload('a.png', 'A', 'image/png'), 'TEST002');
+        $attachment = attachPageFeedbackFile($this->db, (int)$thread['id'], $this->fakeUpload('a.png', null, 'image/png'), 'TEST002');
         $absolute = $this->storageDir . $attachment['storage_path'];
         $this->assertFileExists($absolute);
 
