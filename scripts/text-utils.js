@@ -8,9 +8,11 @@
  * Optionally, you can provide the max height to use in px.
  */
 export function applyShowHide() {
-    
     // find all elements with the data-show attribute
     const parentElements = document.querySelectorAll('[data-show]');
+
+    // check for prefers reduced motion
+    let prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches === true || window.matchMedia(`(prefers-reduced-motion: reduce)`) === true;
 
     for (const parentElement of parentElements) {
         
@@ -34,8 +36,13 @@ export function applyShowHide() {
             } 
         }
 
-        const transitionSpeed = (((fullHeight - setMaxHeight) / 225) + 0.3).toPrecision(2);
-
+        // set the transition speed a base amount plus an amount based on the height change
+        let transitionSpeed = (((fullHeight - setMaxHeight) / 1000) + 0.3).toPrecision(2);
+        
+        if (prefersReducedMotion) {
+            transitionSpeed = 0;
+        }
+        
         // create a container for the content
         const content = document.createElement('div');
         content.className = 'container m-0 p-0';
