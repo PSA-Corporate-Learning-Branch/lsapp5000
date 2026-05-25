@@ -99,6 +99,21 @@ class OpenAccessTest extends TestCase
         $this->assertStringContainsString('Open Access', $allowed);
     }
 
+    public function testGeneratedFileIncludesSecurityHeaders(): void
+    {
+        $this->db->exec("UPDATE courses SET open_access_optin = 1, course_short = 'Test Course 1' WHERE course_id = 'COURSE001'");
+
+        publishOpenAccessPages($this->db, $this->publishDir);
+
+        $source = file_get_contents($this->publishDir . 'test-course-1.php');
+        $this->assertStringContainsString("X-Content-Type-Options: nosniff", $source);
+        $this->assertStringContainsString("X-Frame-Options: DENY", $source);
+        $this->assertStringContainsString("Referrer-Policy:", $source);
+        $this->assertStringContainsString("Content-Security-Policy:", $source);
+        $this->assertStringContainsString("Permissions-Policy:", $source);
+        $this->assertStringContainsString("Strict-Transport-Security:", $source);
+    }
+
     public function testGeneratedFileShowsOnlyFutureActiveClassesAndTodayJoinLinks(): void
     {
         $today = date('Y-m-d');
