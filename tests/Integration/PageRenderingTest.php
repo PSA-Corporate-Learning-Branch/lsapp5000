@@ -17,9 +17,12 @@ class PageRenderingTest extends TestCase
         $html = $this->renderPage('courses.php');
 
         $this->assertStringContainsString('<title>Courses', $html);
+        $this->assertStringContainsString('Browse and manage course catalog', $html);
+        $this->assertStringContainsString('name="search"', $html);
+        $this->assertStringContainsString('<table', $html);
         $this->assertStringContainsString('Test Course 1', $html);
         $this->assertStringContainsString('Test Course 2', $html);
-        $this->assertStringContainsString('Browse and manage course catalog', $html);
+        $this->assertStringContainsString('export=csv', $html);
     }
 
     public function testCoursesPageSearchRendersFilteredResults(): void
@@ -29,6 +32,16 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('Test Course 1', $html);
         $this->assertStringNotContainsString('Pagination Course', $html);
         $this->assertStringContainsString('name="search"', $html);
+        $this->assertStringContainsString('value="Test Course 1"', $html);
+    }
+
+    public function testCoursesPageStatusFilterShowsOnlyMatchingStatuses(): void
+    {
+        $html = $this->renderPage('courses.php', ['status' => ['Active']]);
+
+        $this->assertStringContainsString('Test Course 1', $html);
+        $this->assertStringContainsString('Test Course 2', $html);
+        $this->assertStringNotContainsString('Test Course 3', $html);
     }
 
     public function testSearchPageRendersPeopleAndCourseMatches(): void
@@ -55,15 +68,27 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('/course-changes/index.php?categories%5B%5D=Content', $html);
     }
 
+    public function testSearchPageRendersNoResultsForUnmatchedQuery(): void
+    {
+        $html = $this->renderPage('search.php', ['q' => 'xyznonexistent']);
+
+        $this->assertStringContainsString('<title>Search: xyznonexistent', $html);
+        $this->assertStringNotContainsString('Test Course 1', $html);
+        $this->assertStringNotContainsString('COURSE001', $html);
+    }
+
     public function testCoursePageRendersCourseDetailsAndRelatedSections(): void
     {
         $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
 
         $this->assertStringContainsString('<title>Test Course 1', $html);
-        $this->assertStringContainsString('Test Course 1', $html);
         $this->assertStringContainsString('test course 1 description about leadership', strtolower($html));
+        $this->assertStringContainsString('id="course-main-tabs"', $html);
+        $this->assertStringContainsString('id="course-team-section"', $html);
+        $this->assertStringContainsString('id="course-classes-tabs"', $html);
         $this->assertStringContainsString('Course Team', $html);
         $this->assertStringContainsString('Classes', $html);
+        $this->assertStringContainsString('Test User 1', $html);
     }
 
     public function testCoursePageShowsSchedulingTabForLiveCourseRegardlessOfPartner(): void
@@ -84,14 +109,39 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('Scheduling', $html);
     }
 
+    public function testCoursePageRedirectsForMissingCourse(): void
+    {
+        $response = $this->requestPage('course.php', ['id' => 'NONEXISTENT']);
+
+        $this->assertSame(302, $response['status']);
+        $this->assertEmpty($response['body']);
+    }
+
+    public function testCoursePageRedirectsForMissingId(): void
+    {
+        $response = $this->requestPage('course.php');
+
+        $this->assertSame(302, $response['status']);
+        $this->assertEmpty($response['body']);
+    }
+
     public function testClassPageRendersClassAndVenueDetails(): void
     {
         $html = $this->renderPage('class.php', ['id' => 'CLASS001']);
 
         $this->assertStringContainsString('CLASS001', $html);
         $this->assertStringContainsString('Test Course 1', $html);
-        $this->assertStringContainsString('Venue 1', $html);
+        $this->assertStringContainsString('Test Venue 1', $html);
         $this->assertStringContainsString('Service Requests', $html);
+        $this->assertStringContainsString('breadcrumb', $html);
+    }
+
+    public function testClassPageRedirectsForMissingClass(): void
+    {
+        $response = $this->requestPage('class.php', ['id' => 'NONEXISTENT']);
+
+        $this->assertSame(302, $response['status']);
+        $this->assertEmpty($response['body']);
     }
 
     public function testClassesViewsRenderMultiDayClassAcrossAllDays(): void

@@ -52,7 +52,7 @@ class AdminPageAccessTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST002']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Audit Log', $response['body']);
         $this->assertStringContainsString('append-only', $response['body']);
         $this->assertStringContainsString('people.updated', $response['body']);
@@ -67,7 +67,7 @@ class AdminPageAccessTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST002']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('id,timestamp,event_type,entity_type,entity_id,action,actor,ip_address,changes,context', $response['body']);
         $this->assertStringContainsString('people.updated,people,TEST001,update,TEST002,127.0.0.1', $response['body']);
     }

@@ -44,7 +44,7 @@ class PageFeedbackApiTest extends TestCase
         $body = json_decode($response['body'], true);
         $row = $this->db->query("SELECT note_title, page_path, priority FROM page_feedback_threads ORDER BY id DESC LIMIT 1")->fetch();
 
-        $this->assertSame(201, $response['status']);
+        $this->assertPageRenders($response, 201);
         $this->assertTrue($body['ok'] ?? false);
         $this->assertSame('Calendar collision', $row['note_title'] ?? null);
         $this->assertSame('/index.php', $row['page_path'] ?? null);
@@ -66,7 +66,7 @@ class PageFeedbackApiTest extends TestCase
         ]);
         $body = json_decode($response['body'], true);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertCount(1, $body['threads'] ?? []);
         $this->assertSame('/index.php', $body['threads'][0]['page_path'] ?? null);
     }
@@ -99,7 +99,7 @@ class PageFeedbackApiTest extends TestCase
         $body = json_decode($response['body'], true);
         $count = $this->db->query("SELECT COUNT(*) FROM page_feedback_comments WHERE thread_id = {$threadId}")->fetchColumn();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertTrue($body['ok'] ?? false);
         $this->assertSame('1', (string)$count);
     }
@@ -154,7 +154,7 @@ class PageFeedbackApiTest extends TestCase
         );
         $body = json_decode($response['body'], true);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertTrue($body['ok'] ?? false);
         $preview = $body['preview'] ?? [];
         $this->assertSame($threadId, (int)$preview['id']);
@@ -231,7 +231,7 @@ class PageFeedbackApiTest extends TestCase
         );
         $body = json_decode($response['body'], true);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertTrue($body['ok'] ?? false);
         $this->assertSame($threadId, (int)$body['deleted_thread_id']);
         $remaining = (int)$this->db->query("SELECT COUNT(*) FROM page_feedback_threads WHERE id = $threadId")->fetchColumn();
@@ -322,7 +322,7 @@ class PageFeedbackApiTest extends TestCase
         $body = json_decode($response['body'], true);
         $row = $this->db->query("SELECT status, resolved_by FROM page_feedback_threads WHERE id = {$threadId}")->fetch();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertTrue($body['ok'] ?? false);
         $this->assertSame('archived', $row['status'] ?? null);
         $this->assertSame('TEST002', $row['resolved_by'] ?? null);

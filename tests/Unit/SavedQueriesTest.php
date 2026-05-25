@@ -184,9 +184,8 @@ class SavedQueriesTest extends TestCase
         $this->assertEquals(['team_name'], $params);
     }
 
-    public function testExtractParametersIgnoresBraceInStrings(): void
+    public function testExtractParametersMatchesAllBracedIdentifiers(): void
     {
-        // Only extracts valid identifiers
         $params = extractParameters('SELECT * FROM people WHERE Name = {name} AND json_extract(data, \'$.{key}\')');
         $this->assertContains('name', $params);
         $this->assertContains('key', $params);
@@ -287,6 +286,20 @@ class SavedQueriesTest extends TestCase
         $this->assertStringContainsString('idir', $csv);
         $this->assertStringContainsString('name', $csv);
         $this->assertStringContainsString('email', $csv);
+    }
+
+    // ----- Read-Only Execution Tests -----
+
+    public function testReadOnlyConnectionRejectsWrite(): void
+    {
+        $this->loadFixture('basic_data.sql');
+
+        $roDb = new \PDO('sqlite:' . $this->dbPath);
+        $roDb->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $roDb->exec('PRAGMA query_only = ON');
+
+        $this->expectException(\PDOException::class);
+        $roDb->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('HACK', 'Hacker', 'Active')");
     }
 
     // ----- Parameters JSON Storage Tests -----
