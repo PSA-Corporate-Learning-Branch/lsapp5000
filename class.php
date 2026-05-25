@@ -815,6 +815,17 @@ Edit Class
                             </div>
                         </details>
                         <hr>
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h2 class="h6 mb-0">Request Notes</h2>
+                                <div class="text-body-secondary small">Notes from initial submission.</div>
+                            </div>
+                            <div class="card-body small" data-show="120">
+                                <div id="request-notes">
+                                    <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
+                                </div>
+                            </div>
+                        </div>
                         <?php endif; ?>
 
                         <!-- Notes -->
@@ -915,6 +926,10 @@ document.querySelectorAll('.copy-btn').forEach(function (btn) {
         });
     });
 });
+</script>
+<script type="module">
+    import { applyShowHide } from './scripts/text-utils.js';
+    applyShowHide();
 </script>
 <?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>

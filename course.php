@@ -2538,7 +2538,6 @@ document.querySelectorAll('.copy-btn').forEach(function (btn) {
 </script>
 <script type="module">
     import { applyShowHide } from './scripts/text-utils.js';
-
     applyShowHide();
 </script>
 
