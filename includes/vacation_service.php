@@ -794,7 +794,7 @@ function updateFlexSchedule(PDO $db, string $idir, ?string $flexSchedule): array
 function getPeopleFlexSchedules(PDO $db): array
 {
     $stmt = $db->query(
-        "SELECT p.idir, p.name, p.preferred_name, p.last_name, p.role, p.flex_schedule, t.name AS team_name"
+        "SELECT p.idir AS IDIR, p.name, p.preferred_name, p.last_name, p.role, p.flex_schedule, t.name AS team_name"
         . " FROM people p"
         . " JOIN teams t ON t.id = p.role AND t.is_branch = 1"
         . " WHERE p.status = 'Active'"
