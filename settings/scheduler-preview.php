@@ -46,7 +46,7 @@ $schedule = trim((string)($_GET['schedule'] ?? ''));
         <strong class="me-2"><?= htmlspecialchars($description) ?></strong>
         <?php if ($runsPerDay >= 1) : ?>
             <span class="badge <?= $runsPerDay > 24 ? 'bg-warning-subtle text-warning-emphasis' : 'bg-secondary-subtle text-body-emphasis' ?>">
-                <?= $runsPerDay ?>x/day
+                <?= (int)$runsPerDay ?>x/day
             </span>
         <?php else : ?>
             <span class="badge bg-secondary-subtle text-body-emphasis">Less than daily</span>
