@@ -134,8 +134,8 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=upcoming">Upcoming</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=past">Past</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=calendar">Calendar</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a></li>
+                            <!-- <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a></li> -->
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
@@ -146,9 +146,9 @@ $base = APP_BASE_PATH;
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="<?= $base ?>/courses.php">Catalog</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/surveys/">Surveys</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course_roles.php">Team Roles</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/">Changes</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/guidance.php">Change Guidance</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course_roles.php">Course Team Roles</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/">Change Requests</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/guidance.php">Change Request Guidance</a></li>
                         </ul>
                     </li>
                     <?php
@@ -176,8 +176,8 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/teams.php">CLB Teams</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners/">Corporate Partners</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners-development/">Development Partners</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/timeoff/">Leave Calendar</a></li>
+                            <!-- <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/timeoff/">Leave Calendar</a></li> -->
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
