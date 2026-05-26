@@ -2,6 +2,7 @@
 
 /**
  * Legacy course columns that should be normalized into courses_links.
+ * Maps column name → link_types.name.
  */
 function getLegacyCourseLinkFieldMap(): array
 {
@@ -29,12 +30,14 @@ function migrateLegacyCourseLinks(PDO $db): array
     $fieldMap = getLegacyCourseLinkFieldMap();
     $skipValues = ['yes', 'no', '0', '1', 'testing', 'test', 'n/a', 'na', 'none', 'tbd'];
 
-    // created_by_id is NULL for migration-sourced rows — there's no real
-    // person to attribute them to. The originating column lives in the
-    // description ("Migrated from $column field").
+    $typeIdMap = [];
+    foreach ($db->query("SELECT id, name FROM link_types")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $typeIdMap[$row['name']] = (int)$row['id'];
+    }
+
     $insertStmt = $db->prepare("
-        INSERT INTO courses_links (course_id, url, title, description, sort_order)
-        VALUES (:course, :url, :title, :description, :sort_order)
+        INSERT INTO courses_links (course_id, url, link_type_id, description, sort_order)
+        VALUES (:course, :url, :link_type_id, :description, :sort_order)
     ");
 
     $checkStmt = $db->prepare("
@@ -55,9 +58,13 @@ function migrateLegacyCourseLinks(PDO $db): array
 
     $sortOrder = 0;
 
-    foreach ($fieldMap as $column => $title) {
+    foreach ($fieldMap as $column => $typeName) {
         $sortOrder += 10;
         if (!in_array($column, $existingCols, true)) {
+            continue;
+        }
+        $linkTypeId = $typeIdMap[$typeName] ?? null;
+        if ($linkTypeId === null) {
             continue;
         }
         $rows = $db->query("
@@ -87,7 +94,7 @@ function migrateLegacyCourseLinks(PDO $db): array
             $insertStmt->execute([
                 ':course' => $row['course_id'],
                 ':url' => $value,
-                ':title' => $title,
+                ':link_type_id' => $linkTypeId,
                 ':description' => "Migrated from $column field",
                 ':sort_order' => $sortOrder,
             ]);

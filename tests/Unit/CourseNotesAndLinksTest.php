@@ -106,37 +106,37 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testInsertAndRetrieveLink(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, description, created_by_id) VALUES ('COURSE001', 'https://example.com', 'Example Link', 'A test link', 1)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id) VALUES ('COURSE001', 'https://example.com', 1, 'A test link', 1)");
 
         $stmt = $this->db->prepare("SELECT * FROM courses_links WHERE course_id = ?");
         $stmt->execute(['COURSE001']);
         $link = $stmt->fetch();
 
         $this->assertEquals('https://example.com', $link['url']);
-        $this->assertEquals('Example Link', $link['title']);
+        $this->assertEquals(1, (int)$link['link_type_id']);
         $this->assertEquals('A test link', $link['description']);
         $this->assertEquals(1, (int)$link['created_by_id']);
     }
 
     public function testUpdateLink(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://old.com', 'Old Title', 1)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES ('COURSE001', 'https://old.com', 1, 1)");
         $id = $this->db->lastInsertId();
 
-        $this->db->prepare("UPDATE courses_links SET url = ?, title = ?, updated_at = datetime('now') WHERE id = ?")->execute(['https://new.com', 'New Title', $id]);
+        $this->db->prepare("UPDATE courses_links SET url = ?, link_type_id = ?, updated_at = datetime('now') WHERE id = ?")->execute(['https://new.com', 2, $id]);
 
-        $stmt = $this->db->prepare("SELECT url, title, updated_at FROM courses_links WHERE id = ?");
+        $stmt = $this->db->prepare("SELECT url, link_type_id, updated_at FROM courses_links WHERE id = ?");
         $stmt->execute([$id]);
         $link = $stmt->fetch();
 
         $this->assertEquals('https://new.com', $link['url']);
-        $this->assertEquals('New Title', $link['title']);
+        $this->assertEquals(2, (int)$link['link_type_id']);
         $this->assertNotNull($link['updated_at']);
     }
 
     public function testDeleteLink(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://delete.me', 'Delete Me', 1)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES ('COURSE001', 'https://delete.me', 1, 1)");
         $id = $this->db->lastInsertId();
 
         $this->db->prepare("DELETE FROM courses_links WHERE id = ?")->execute([$id]);
@@ -148,46 +148,46 @@ class CourseNotesAndLinksTest extends TestCase
 
     public function testLinkAuditTriggerOnInsert(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://audit.test', 'Audit Test', 1)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES ('COURSE001', 'https://audit.test', 1, 1)");
 
         $stmt = $this->db->query("SELECT context_json FROM audit_log WHERE entity_type = 'courses_links' AND action = 'insert' ORDER BY id DESC LIMIT 1");
         $context = json_decode($stmt->fetchColumn(), true);
 
         $this->assertEquals('https://audit.test', $context['url']);
-        $this->assertEquals('Audit Test', $context['title']);
+        $this->assertEquals(1, $context['link_type_id']);
     }
 
     public function testLinkAuditTriggerOnUpdate(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://old.com', 'Old', 1)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES ('COURSE001', 'https://old.com', 1, 1)");
         $id = $this->db->lastInsertId();
 
-        $this->db->prepare("UPDATE courses_links SET title = ? WHERE id = ?")->execute(['New', $id]);
+        $this->db->prepare("UPDATE courses_links SET link_type_id = ? WHERE id = ?")->execute([2, $id]);
 
         $stmt = $this->db->query("SELECT changes_json FROM audit_log WHERE entity_type = 'courses_links' AND action = 'update' ORDER BY id DESC LIMIT 1");
         $changes = json_decode($stmt->fetchColumn(), true);
 
-        $this->assertArrayHasKey('title', $changes);
-        $this->assertEquals('Old', $changes['title']['old']);
-        $this->assertEquals('New', $changes['title']['new']);
+        $this->assertArrayHasKey('link_type_id', $changes);
+        $this->assertEquals(1, $changes['link_type_id']['old']);
+        $this->assertEquals(2, $changes['link_type_id']['new']);
     }
 
     public function testLinkSortOrder(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, sort_order) VALUES ('COURSE001', 'https://b.com', 'B Link', 20)");
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, sort_order) VALUES ('COURSE001', 'https://a.com', 'A Link', 10)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, sort_order) VALUES ('COURSE001', 'https://b.com', 2, 20)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, sort_order) VALUES ('COURSE001', 'https://a.com', 1, 10)");
 
-        $stmt = $this->db->prepare("SELECT title FROM courses_links WHERE course_id = ? ORDER BY sort_order, title");
+        $stmt = $this->db->prepare("SELECT url FROM courses_links WHERE course_id = ? ORDER BY sort_order");
         $stmt->execute(['COURSE001']);
         $links = $stmt->fetchAll();
 
-        $this->assertEquals('A Link', $links[0]['title']);
-        $this->assertEquals('B Link', $links[1]['title']);
+        $this->assertEquals('https://a.com', $links[0]['url']);
+        $this->assertEquals('https://b.com', $links[1]['url']);
     }
 
     public function testLinkDescriptionOptional(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title) VALUES ('COURSE001', 'https://nodesc.com', 'No Description')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id) VALUES ('COURSE001', 'https://nodesc.com', 1)");
 
         $stmt = $this->db->prepare("SELECT description FROM courses_links WHERE url = ?");
         $stmt->execute(['https://nodesc.com']);
@@ -206,18 +206,18 @@ class CourseNotesAndLinksTest extends TestCase
         $stats = migrateLegacyCourseLinks($this->db);
 
         $stmt = $this->db->prepare("
-            SELECT title, url, created_by_id
+            SELECT link_type_id, url, created_by_id
             FROM courses_links
             WHERE course_id = ?
-            ORDER BY sort_order, title
+            ORDER BY sort_order
         ");
         $stmt->execute(['COURSE001']);
         $links = $stmt->fetchAll();
 
         $this->assertSame(2, $stats['migrated']);
-        $this->assertSame('Registration Link', $links[0]['title']);
+        $this->assertSame(2, (int)$links[0]['link_type_id']);
         $this->assertSame('https://example.com/register', $links[0]['url']);
-        $this->assertSame('Repository', $links[1]['title']);
+        $this->assertSame(9, (int)$links[1]['link_type_id']);
         $this->assertSame('https://github.com/example/repo', $links[1]['url']);
         $this->assertNull($links[1]['created_by_id'], 'Migration-sourced rows have no created_by_id');
 

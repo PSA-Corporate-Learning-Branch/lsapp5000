@@ -53,10 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = deleteCourseNote($db, (int)($_POST['note_id'] ?? 0), $currentUser);
             break;
         case 'add_link':
-            $result = addCourseLink($db, $courseId, $_POST['url'] ?? '', $_POST['title'] ?? '', $_POST['description'] ?? '', $currentUser);
+            $result = addCourseLink($db, $courseId, $_POST['url'] ?? '', (int)($_POST['link_type_id'] ?? 0), $_POST['description'] ?? '', $currentUser);
             break;
         case 'edit_link':
-            $result = editCourseLink($db, (int)($_POST['link_id'] ?? 0), $_POST['url'] ?? '', $_POST['title'] ?? '', $_POST['description'] ?? '', $currentUser);
+            $result = editCourseLink($db, (int)($_POST['link_id'] ?? 0), $_POST['url'] ?? '', (int)($_POST['link_type_id'] ?? 0), $_POST['description'] ?? '', $currentUser);
             break;
         case 'delete_link':
             $result = deleteCourseLink($db, (int)($_POST['link_id'] ?? 0), $currentUser);
@@ -301,9 +301,17 @@ $activityStmt->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $
 $activityTimeline = $activityStmt->fetchAll();
 
 // Get course links
-$linksStmt = $db->prepare("SELECT * FROM courses_links WHERE course_id = ? ORDER BY sort_order, title");
+$linksStmt = $db->prepare("
+    SELECT cl.*, lt.name AS link_type_name, lt.url_type, p.idir AS created_by
+    FROM courses_links cl
+    LEFT JOIN link_types lt ON lt.id = cl.link_type_id
+    LEFT JOIN people p ON p.id = cl.created_by_id
+    WHERE cl.course_id = ?
+    ORDER BY cl.sort_order, lt.display_order, lt.name
+");
 $linksStmt->execute([$courseId]);
 $courseLinks = $linksStmt->fetchAll();
+$linkTypes = $db->query("SELECT id, name, url_type FROM link_types ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Get course notes
 $notesStmt = $db->prepare("
@@ -338,7 +346,7 @@ if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) {
 } elseif ($course['registration_link']) {
     $launchUrl = $course['registration_link'];
 } else {
-    $eLearningLinkStmt = $db->prepare("SELECT url FROM courses_links WHERE course_id = :id AND title = 'eLearning / Webinar Link' ORDER BY sort_order, id LIMIT 1");
+    $eLearningLinkStmt = $db->prepare("SELECT cl.url FROM courses_links cl JOIN link_types lt ON lt.id = cl.link_type_id WHERE cl.course_id = :id AND lt.slug = 'elearning-webinar-link' ORDER BY cl.sort_order, cl.id LIMIT 1");
     $eLearningLinkStmt->execute([':id' => $courseId]);
     $eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
     if ($eLearningLinkUrl) {
@@ -972,7 +980,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <div class="mb-2 p-2 bg-body-secondary rounded">
                     <div class="d-flex justify-content-between align-items-start">
                         <div class="text-truncate">
-                            <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold small"><?= htmlspecialchars($link['title']) ?></a>
+                            <?php if (($link['url_type'] ?? 'url') === 'path') : ?>
+                                <span class="fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Path') ?></span>
+                                <code class="small ms-1"><?= htmlspecialchars($link['url']) ?></code>
+                            <?php else : ?>
+                                <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Link') ?></a>
+                            <?php endif; ?>
                             <?php if ($link['description']) : ?>
                                 <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($link['description']) ?></div>
                             <?php endif; ?>
@@ -999,8 +1012,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="edit_link">
                                 <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
-                                <input type="text" name="title" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['title']) ?>" required>
-                                <input type="url" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" required>
+                                <select name="link_type_id" class="form-select form-select-sm mb-1" required>
+                                    <?php foreach ($linkTypes as $lt) : ?>
+                                        <option value="<?= $lt['id'] ?>" <?= (int)$link['link_type_id'] === (int)$lt['id'] ? 'selected' : '' ?>><?= htmlspecialchars($lt['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <input type="text" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" placeholder="https://... or \\server\path" required>
                                 <input type="text" name="description" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['description'] ?? '') ?>" placeholder="Description (optional)">
                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                             </form>
@@ -1020,8 +1037,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                           hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_link">
-                        <input type="text" name="title" class="form-control form-control-sm mb-1" placeholder="Title" required>
-                        <input type="url" name="url" class="form-control form-control-sm mb-1" placeholder="https://..." required>
+                        <select name="link_type_id" class="form-select form-select-sm mb-1" required>
+                            <option value="">-- Select Type --</option>
+                            <?php foreach ($linkTypes as $lt) : ?>
+                                <option value="<?= $lt['id'] ?>"><?= htmlspecialchars($lt['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <input type="text" name="url" class="form-control form-control-sm mb-1" placeholder="https://... or \\server\path" required>
                         <input type="text" name="description" class="form-control form-control-sm mb-1" placeholder="Description (optional)">
                         <button type="submit" class="btn btn-sm btn-success w-100">Add Link</button>
                     </form>

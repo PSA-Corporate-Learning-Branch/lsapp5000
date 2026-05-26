@@ -9,7 +9,7 @@ $base = APP_BASE_PATH;
 
 // Which taxonomy are we managing? Default to topics
 $activeTab = $_GET['tab'] ?? 'topics';
-if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods', 'platforms'], true)) {
+if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods', 'platforms', 'link_types'], true)) {
     $activeTab = 'topics';
 }
 
@@ -18,6 +18,7 @@ $tableConfig = [
     'audiences' => ['label' => 'Audiences', 'singular' => 'Audience'],
     'delivery_methods' => ['label' => 'Delivery Methods', 'singular' => 'Delivery Method'],
     'platforms' => ['label' => 'Platforms', 'singular' => 'Platform'],
+    'link_types' => ['label' => 'Course Link Types', 'singular' => 'Course Link Type'],
 ];
 
 $config = $tableConfig[$activeTab];
@@ -45,6 +46,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $platformId = strtolower(preg_replace('/[^a-z0-9]+/i', '-', trim($name)));
                     $stmt = $db->prepare("INSERT INTO platforms (id, name, description, link, slug, display_order) VALUES (?, ?, ?, ?, ?, ?)");
                     $stmt->execute([$platformId, $name, $description, $link ?: null, $slug, $displayOrder]);
+                } elseif ($activeTab === 'link_types') {
+                    $urlType = in_array($_POST['url_type'] ?? '', ['url', 'path'], true) ? $_POST['url_type'] : 'url';
+                    $stmt = $db->prepare("INSERT INTO link_types (name, description, slug, url_type, display_order) VALUES (?, ?, ?, ?, ?)");
+                    $stmt->execute([$name, $description, $slug, $urlType, $displayOrder]);
                 } else {
                     $stmt = $db->prepare("INSERT INTO {$activeTab} (name, description, slug, display_order) VALUES (?, ?, ?, ?)");
                     $stmt->execute([$name, $description, $slug, $displayOrder]);
@@ -76,6 +81,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 if ($activeTab === 'platforms') {
                     $stmt = $db->prepare("UPDATE platforms SET name = ?, description = ?, link = ?, slug = ?, display_order = ? WHERE id = ?");
                     $stmt->execute([$name, $description, $link ?: null, $slug, $displayOrder, $id]);
+                } elseif ($activeTab === 'link_types') {
+                    $urlType = in_array($_POST['url_type'] ?? '', ['url', 'path'], true) ? $_POST['url_type'] : 'url';
+                    $stmt = $db->prepare("UPDATE link_types SET name = ?, description = ?, slug = ?, url_type = ?, display_order = ? WHERE id = ?");
+                    $stmt->execute([$name, $description, $slug, $urlType, $displayOrder, $id]);
                 } else {
                     $stmt = $db->prepare("UPDATE {$activeTab} SET name = ?, description = ?, slug = ?, display_order = ? WHERE id = ?");
                     $stmt->execute([$name, $description, $slug, $displayOrder, $id]);
@@ -102,6 +111,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $platName = $platformName->fetchColumn();
             $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE platform = ?");
             $usageStmt->execute([$platName ?: '']);
+        } elseif ($activeTab === 'link_types') {
+            $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses_links WHERE link_type_id = ?");
+            $usageStmt->execute([$id]);
         } else {
             $fkColumn = match ($activeTab) {
                 'topics' => 'topic_id',
@@ -151,6 +163,7 @@ $fkColumn = match ($activeTab) {
     'audiences' => 'audience_id',
     'delivery_methods' => 'delivery_method_id',
     'platforms' => 'platform',
+    'link_types' => 'link_type_id',
 };
 
 $orderBy = match ($sortOrder) {
@@ -159,11 +172,14 @@ $orderBy = match ($sortOrder) {
     default => 't.display_order ASC, t.name ASC'
 };
 
-// Count active courses only (matches the default filter on courses.php)
-// Platforms join on name (courses.platform stores the display name), others join on id
-$courseCountExpr = $activeTab === 'platforms'
-    ? "(SELECT COUNT(*) FROM courses c WHERE c.platform = t.name AND c.status = 'Active')"
-    : "(SELECT COUNT(*) FROM courses c WHERE c.{$fkColumn} = t.id AND c.status = 'Active')";
+// Count usage — link_types counts courses_links rows, others count courses
+if ($activeTab === 'link_types') {
+    $courseCountExpr = "(SELECT COUNT(*) FROM courses_links cl WHERE cl.link_type_id = t.id)";
+} elseif ($activeTab === 'platforms') {
+    $courseCountExpr = "(SELECT COUNT(*) FROM courses c WHERE c.platform = t.name AND c.status = 'Active')";
+} else {
+    $courseCountExpr = "(SELECT COUNT(*) FROM courses c WHERE c.{$fkColumn} = t.id AND c.status = 'Active')";
+}
 
 $query = "
     SELECT t.*,
@@ -327,6 +343,15 @@ include 'includes/header.php';
                                    value="<?= htmlspecialchars($editItem['link'] ?? '') ?>" placeholder="https://...">
                         </div>
                         <?php endif; ?>
+                        <?php if ($activeTab === 'link_types') : ?>
+                        <div class="mb-3">
+                            <label for="edit_url_type" class="form-label">Value Type</label>
+                            <select class="form-select" id="edit_url_type" name="url_type">
+                                <option value="url" <?= ($editItem['url_type'] ?? 'url') === 'url' ? 'selected' : '' ?>>URL (https://...)</option>
+                                <option value="path" <?= ($editItem['url_type'] ?? '') === 'path' ? 'selected' : '' ?>>Path (\\server\share)</option>
+                            </select>
+                        </div>
+                        <?php endif; ?>
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Update</button>
                             <a href="?tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-secondary">Cancel</a>
@@ -370,6 +395,15 @@ include 'includes/header.php';
                             <input type="url" class="form-control" id="new_link" name="link" placeholder="https://...">
                         </div>
                         <?php endif; ?>
+                        <?php if ($activeTab === 'link_types') : ?>
+                        <div class="mt-3">
+                            <label for="new_url_type" class="form-label">Value Type</label>
+                            <select class="form-select" id="new_url_type" name="url_type">
+                                <option value="url">URL (https://...)</option>
+                                <option value="path">Path (\\server\share)</option>
+                            </select>
+                        </div>
+                        <?php endif; ?>
                     </form>
                 </div>
             </div>
@@ -389,7 +423,7 @@ include 'includes/header.php';
                                         <th scope="col">Link</th>
                                     <?php endif; ?>
                                     <th scope="col">Order</th>
-                                    <th scope="col" class="text-center">Courses</th>
+                                    <th scope="col" class="text-center"><?= $activeTab === 'link_types' ? 'Links' : 'Courses' ?></th>
                                     <th scope="col">Actions</th>
                                 </tr>
                             </thead>
@@ -410,10 +444,12 @@ include 'includes/header.php';
                                     <?php endif; ?>
                                     <td><?= (int)$item['display_order'] ?></td>
                                     <td class="text-center">
-                                        <?php if ($item['course_count'] > 0) : ?>
+                                        <?php if ($item['course_count'] > 0 && $activeTab !== 'link_types') : ?>
                                             <a href="<?= $base ?>/courses.php?<?= urlencode(strtolower($config['label'])) ?>[]=<?= urlencode($item['name']) ?>">
                                                 <?= $item['course_count'] ?>
                                             </a>
+                                        <?php elseif ($item['course_count'] > 0) : ?>
+                                            <?= $item['course_count'] ?>
                                         <?php else : ?>
                                             <span class="text-body-secondary">0</span>
                                         <?php endif; ?>
