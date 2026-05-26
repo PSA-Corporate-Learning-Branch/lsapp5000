@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/db_connection.php';
 requireAuth(true);
 
 $output = null;
+$exitCode = null;
 $legacyDataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lsapp' . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR;
 $legacyChangeDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lsapp' . DIRECTORY_SEPARATOR . 'course-change' . DIRECTORY_SEPARATOR . 'requests' . DIRECTORY_SEPARATOR;
 $legacyAvailable = is_dir($legacyDataDir) && is_dir($legacyChangeDir);
