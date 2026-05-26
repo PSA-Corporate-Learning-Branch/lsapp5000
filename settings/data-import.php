@@ -62,7 +62,7 @@ $base = APP_BASE_PATH;
                 </div>
 
                 <?php $flash = getFlash(); ?>
-                <?php if ($flash): ?>
+                <?php if ($flash) : ?>
                     <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>" role="alert">
                         <?= htmlspecialchars($flash['message']) ?>
                     </div>
@@ -77,9 +77,9 @@ $base = APP_BASE_PATH;
                                     <td class="text-body-secondary" style="width:200px">Data directory</td>
                                     <td><code><?= htmlspecialchars(realpath($legacyDataDir) ?: $legacyDataDir) ?></code></td>
                                     <td class="text-end">
-                                        <?php if (is_dir($legacyDataDir)): ?>
+                                        <?php if (is_dir($legacyDataDir)) : ?>
                                             <span class="badge bg-success">Found</span>
-                                        <?php else: ?>
+                                        <?php else : ?>
                                             <span class="badge bg-danger">Not found</span>
                                         <?php endif; ?>
                                     </td>
@@ -88,9 +88,9 @@ $base = APP_BASE_PATH;
                                     <td class="text-body-secondary">Change requests</td>
                                     <td><code><?= htmlspecialchars(realpath($legacyChangeDir) ?: $legacyChangeDir) ?></code></td>
                                     <td class="text-end">
-                                        <?php if (is_dir($legacyChangeDir)): ?>
+                                        <?php if (is_dir($legacyChangeDir)) : ?>
                                             <span class="badge bg-success">Found</span>
-                                        <?php else: ?>
+                                        <?php else : ?>
                                             <span class="badge bg-danger">Not found</span>
                                         <?php endif; ?>
                                     </td>
@@ -107,14 +107,14 @@ $base = APP_BASE_PATH;
                             This will <strong>delete and re-import</strong> all legacy-sourced tables (people, venues, courses, classes, partners, etc.)
                             from the live production legacy app. Preserved tables (settings, emails, schedules, leave, etc.) are not touched.
                         </p>
-                        <?php if ($legacyAvailable): ?>
+                        <?php if ($legacyAvailable) : ?>
                             <form method="post">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <button type="submit" class="btn btn-warning">
                                     <i class="bi bi-arrow-repeat"></i> Import from Legacy
                                 </button>
                             </form>
-                        <?php else: ?>
+                        <?php else : ?>
                             <div class="alert alert-danger mb-0">
                                 Legacy data directories are not accessible. This feature requires the legacy app to be available at <code>../lsapp/</code>.
                             </div>
@@ -122,13 +122,13 @@ $base = APP_BASE_PATH;
                     </div>
                 </div>
 
-                <?php if ($output !== null): ?>
+                <?php if ($output !== null) : ?>
                     <div class="card mb-4">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <span>Import Output</span>
-                            <?php if ($exitCode === 0): ?>
+                            <?php if ($exitCode === 0) : ?>
                                 <span class="badge bg-success">Success</span>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <span class="badge bg-danger">Exit code: <?= $exitCode ?></span>
                             <?php endif; ?>
                         </div>
