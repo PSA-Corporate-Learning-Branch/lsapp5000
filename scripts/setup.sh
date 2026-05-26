@@ -254,6 +254,12 @@ if [ $? -eq 0 ]; then
     echo "Adding CHECK constraints..."
     php tools/migrate_check_constraints.php
 
+    echo "Migrating course changes 'In Review' status..."
+    php tools/migrate_course_changes_progress_in_review.php
+
+    echo "Migrating course link types..."
+    php tools/migrate_link_types.php
+
     echo
     echo "✓ Setup completed successfully!"
     echo

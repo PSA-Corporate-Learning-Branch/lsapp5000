@@ -79,26 +79,26 @@ class CourseServiceTest extends TestCase
 
     public function testAddCourseLink(): void
     {
-        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', 'Example', 'A link', 'TEST001');
+        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', 1, 'A link', 'TEST001');
         $this->assertSame('Link added.', $result['message']);
 
-        $link = $this->db->query("SELECT url, title FROM courses_links WHERE course_id = 'COURSE001'")->fetch();
+        $link = $this->db->query("SELECT url, link_type_id FROM courses_links WHERE course_id = 'COURSE001'")->fetch();
         $this->assertSame('https://example.com', $link['url']);
-        $this->assertSame('Example', $link['title']);
+        $this->assertSame(1, (int)$link['link_type_id']);
     }
 
     public function testAddCourseLinkMissingFieldsReturnsEmpty(): void
     {
-        $result = addCourseLink($this->db, 'COURSE001', '', 'No URL', '', 'TEST001');
+        $result = addCourseLink($this->db, 'COURSE001', '', 1, '', 'TEST001');
         $this->assertSame('', $result['message']);
 
-        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', '', '', 'TEST001');
+        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', 0, '', 'TEST001');
         $this->assertSame('', $result['message']);
     }
 
     public function testDeleteCourseLinkByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, title, created_by_id) VALUES ('COURSE001', 'https://x.com', 'X', 1)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES ('COURSE001', 'https://x.com', 1, 1)");
         $linkId = (int)$this->db->lastInsertId();
 
         $result = deleteCourseLink($this->db, $linkId, 'TEST001');

@@ -115,7 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['elm_course_id'] = trim($_POST['elm_course_id'] ?? '');
             $draft['chefs_form_id'] = trim($_POST['chefs_form_id'] ?? '');
             $linkUrls = $_POST['link_url'] ?? [];
-            $linkTitles = $_POST['link_title'] ?? [];
+            $linkTypeIds = $_POST['link_type_id'] ?? [];
             $draft['links'] = [];
             foreach ($linkUrls as $i => $url) {
                 $url = trim($url);
@@ -124,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $draft['links'][] = [
                     'url' => $url,
-                    'title' => sanitizeText($linkTitles[$i] ?? '') ?: $url,
+                    'link_type_id' => (int)($linkTypeIds[$i] ?? 0) ?: null,
                 ];
             }
             break;
@@ -222,11 +222,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $personIdResult = $personIdStmt->fetchColumn();
                     $createdById = $personIdResult !== false ? (int)$personIdResult : null;
                     $linkStmt = $db->prepare("
-                        INSERT INTO courses_links (course_id, url, title, created_by_id)
+                        INSERT INTO courses_links (course_id, url, link_type_id, created_by_id)
                         VALUES (?, ?, ?, ?)
                     ");
                     foreach ($draft['links'] as $lnk) {
-                        $linkStmt->execute([$courseId, $lnk['url'], $lnk['title'], $createdById]);
+                        $linkStmt->execute([$courseId, $lnk['url'], $lnk['link_type_id'], $createdById]);
                     }
                 }
 
@@ -423,10 +423,10 @@ include 'includes/header.php';
                     $selectedMethodName = strtolower(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? ''));
                     $hasScheduling = str_contains($selectedMethodName, 'webinar') || str_contains($selectedMethodName, 'blended') || str_contains($selectedMethodName, 'classroom');
                     $isPsaLearningSystem = ($draft['platform_id'] ?? '') === 'psa-learning-system';
-                    // Render 3 link rows so additional ones can be filled without JS
+                    $linkTypes = $db->query("SELECT id, name FROM link_types ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
                     $linkRows = $draft['links'] ?? [];
                 while (count($linkRows) < 3) {
-                    $linkRows[] = ['url' => '', 'title' => ''];
+                    $linkRows[] = ['url' => '', 'link_type_id' => ''];
                 }
                 ?>
                     <form method="post">
@@ -513,10 +513,15 @@ include 'includes/header.php';
                             <?php foreach ($linkRows as $i => $lnk) : ?>
                             <div class="row g-2 mb-2">
                                 <div class="col-md-7">
-                                    <input type="url" class="form-control form-control-sm" name="link_url[]" value="<?= htmlspecialchars($lnk['url']) ?>" placeholder="https://..." aria-label="Link URL <?= $i + 1 ?>">
+                                    <input type="text" class="form-control form-control-sm" name="link_url[]" value="<?= htmlspecialchars($lnk['url']) ?>" placeholder="https://... or \\server\path" aria-label="Link URL <?= $i + 1 ?>">
                                 </div>
                                 <div class="col-md-5">
-                                    <input type="text" class="form-control form-control-sm" name="link_title[]" value="<?= htmlspecialchars($lnk['title']) ?>" placeholder="Title (optional)" aria-label="Link title <?= $i + 1 ?>">
+                                    <select class="form-select form-select-sm" name="link_type_id[]" aria-label="Link type <?= $i + 1 ?>">
+                                        <option value="">-- Type --</option>
+                                        <?php foreach ($linkTypes as $lt) : ?>
+                                            <option value="<?= $lt['id'] ?>" <?= (int)($lnk['link_type_id'] ?? 0) === (int)$lt['id'] ? 'selected' : '' ?>><?= htmlspecialchars($lt['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
                                 </div>
                             </div>
                             <?php endforeach; ?>

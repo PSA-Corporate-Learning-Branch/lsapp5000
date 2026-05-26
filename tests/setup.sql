@@ -126,6 +126,28 @@ INSERT INTO delivery_methods (id, name, description, slug, display_order) VALUES
 (5, 'Webinar', 'A live presentation that includes interaction with learners via Q & As, polls, or other engagement techniques.', 'webinar', 30),
 (6, 'eLearning', 'Broadly refers to all formal online learning. This includes live sessions and self-paced courses.', 'elearning', 40);
 
+-- Course link types (taxonomy for courses_links)
+CREATE TABLE link_types (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT,
+    slug TEXT,
+    url_type TEXT NOT NULL DEFAULT 'url' CHECK(url_type IN ('url', 'path')),
+    display_order INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
+);
+
+INSERT INTO link_types (id, name, slug, url_type, display_order) VALUES
+(1, 'ELM Direct Link', 'elm-direct-link', 'url', 0),
+(2, 'Registration Link', 'registration-link', 'url', 10),
+(3, 'Evaluations Link', 'evaluations-link', 'url', 20),
+(4, 'Production Path', 'production-path', 'path', 30),
+(5, 'LAN Path', 'lan-path', 'path', 40),
+(6, 'Kepler (NIK) Path', 'kepler-nik-path', 'path', 50),
+(7, 'Staging Path', 'staging-path', 'path', 60),
+(8, 'eLearning / Webinar Link', 'elearning-webinar-link', 'url', 70),
+(9, 'Repository', 'repository', 'url', 80);
+
 -- Courses storage table.
 --
 -- Final post-Phase-E.1 shape: snake_case columns on a plain `courses` table.
@@ -290,7 +312,7 @@ CREATE TABLE courses_links (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     course_id TEXT NOT NULL,
     url TEXT NOT NULL,
-    title TEXT NOT NULL,
+    link_type_id INTEGER REFERENCES link_types(id),
     description TEXT,
     created_by_id INTEGER REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
@@ -299,6 +321,7 @@ CREATE TABLE courses_links (
     FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 CREATE INDEX idx_courses_links_courseid ON courses_links(course_id);
+CREATE INDEX idx_courses_links_link_type_id ON courses_links(link_type_id);
 CREATE INDEX idx_courses_links_created_by_id ON courses_links(created_by_id);
 
 -- Course notes
@@ -1161,6 +1184,25 @@ CREATE TRIGGER audit_delivery_methods_del AFTER DELETE ON delivery_methods BEGIN
         json_object('id', OLD.id, 'name', OLD.name));
 END;
 
+-- link_types
+CREATE TRIGGER audit_link_types_ins AFTER INSERT ON link_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('link_types.inserted', 'link_types', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'url_type', NEW.url_type, 'display_order', NEW.display_order));
+END;
+CREATE TRIGGER audit_link_types_upd AFTER UPDATE ON link_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('link_types.updated', 'link_types', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description, 'slug', OLD.slug, 'url_type', OLD.url_type, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'url_type', NEW.url_type, 'display_order', NEW.display_order)));
+END;
+CREATE TRIGGER audit_link_types_del AFTER DELETE ON link_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('link_types.deleted', 'link_types', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
 -- people (snake_case JSON payload)
 CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1559,24 +1601,24 @@ END;
 CREATE TRIGGER audit_courses_links_ins AFTER INSERT ON courses_links BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_links.inserted', 'courses_links', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'course_id', NEW.course_id, 'url', NEW.url, 'title', NEW.title,
+        json_object('id', NEW.id, 'course_id', NEW.course_id, 'url', NEW.url, 'link_type_id', NEW.link_type_id,
             'description', NEW.description, 'created_by_id', NEW.created_by_id));
 END;
 CREATE TRIGGER audit_courses_links_upd AFTER UPDATE ON courses_links BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('courses_links.updated', 'courses_links', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'course_id', OLD.course_id, 'url', OLD.url, 'title', OLD.title,
+            json_object('id', OLD.id, 'course_id', OLD.course_id, 'url', OLD.url, 'link_type_id', OLD.link_type_id,
                 'description', OLD.description, 'sort_order', OLD.sort_order,
                 'created_by_id', OLD.created_by_id),
-            json_object('id', NEW.id, 'course_id', NEW.course_id, 'url', NEW.url, 'title', NEW.title,
+            json_object('id', NEW.id, 'course_id', NEW.course_id, 'url', NEW.url, 'link_type_id', NEW.link_type_id,
                 'description', NEW.description, 'sort_order', NEW.sort_order,
                 'created_by_id', NEW.created_by_id)));
 END;
 CREATE TRIGGER audit_courses_links_del AFTER DELETE ON courses_links BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_links.deleted', 'courses_links', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'course_id', OLD.course_id, 'url', OLD.url, 'title', OLD.title,
+        json_object('id', OLD.id, 'course_id', OLD.course_id, 'url', OLD.url, 'link_type_id', OLD.link_type_id,
             'description', OLD.description, 'created_by_id', OLD.created_by_id));
 END;
 

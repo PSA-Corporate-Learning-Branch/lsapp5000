@@ -247,7 +247,7 @@ foreach ($courses as $c) {
     $insertCourse->execute($c);
 }
 // Mark OA-TEST for open access
-$db->exec("UPDATE courses SET open_access_optin = 'Yes' WHERE course_id = 'OA-TEST'");
+$db->exec("UPDATE courses SET open_access_optin = 1 WHERE course_id = 'OA-TEST'");
 $db->exec("UPDATE courses SET requested_by_person_id = (SELECT id FROM people WHERE IDIR = 'lighthouse-user' COLLATE NOCASE) WHERE course_id = 'REQ-COURSE'");
 echo "  Created " . count($courses) . " courses\n";
 

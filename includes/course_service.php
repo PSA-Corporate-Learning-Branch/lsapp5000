@@ -84,37 +84,43 @@ function addCourseLink(
     PDO $db,
     int|string $courseId,
     string $url,
-    string $title,
+    int $linkTypeId,
     string $description,
     string $userId
 ): array {
     $url = trim($url);
-    $title = sanitizeText($title);
     $description = sanitizeText($description);
-    if (!$url || !$title) {
+    if (!$url || $linkTypeId < 1) {
         return ['message' => '', 'type' => ''];
+    }
+    $url = validateCourseLinkValue($db, $linkTypeId, $url);
+    if ($url === null) {
+        return ['message' => 'Invalid URL or path for this link type.', 'type' => 'danger'];
     }
     $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $personIdStmt->execute([$userId]);
     $personId = $personIdStmt->fetchColumn();
     $createdById = $personId !== false ? (int)$personId : null;
     $stmt = $db->prepare(
-        "INSERT INTO courses_links (course_id, url, title, description, created_by_id) VALUES (?, ?, ?, ?, ?)"
+        "INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id) VALUES (?, ?, ?, ?, ?)"
     );
-    $stmt->execute([$courseId, $url, $title, $description ?: null, $createdById]);
+    $stmt->execute([$courseId, $url, $linkTypeId, $description ?: null, $createdById]);
     return ['message' => 'Link added.', 'type' => 'success'];
 }
 
 /**
  * @return array{message: string, type: string}
  */
-function editCourseLink(PDO $db, int $linkId, string $url, string $title, string $description, string $userId): array
+function editCourseLink(PDO $db, int $linkId, string $url, int $linkTypeId, string $description, string $userId): array
 {
     $url = trim($url);
-    $title = sanitizeText($title);
     $description = sanitizeText($description);
-    if (!$linkId || !$url || !$title) {
+    if (!$linkId || !$url || $linkTypeId < 1) {
         return ['message' => '', 'type' => ''];
+    }
+    $url = validateCourseLinkValue($db, $linkTypeId, $url);
+    if ($url === null) {
+        return ['message' => 'Invalid URL or path for this link type.', 'type' => 'danger'];
     }
     $ownerStmt = $db->prepare("
         SELECT p.idir FROM courses_links cl
@@ -125,13 +131,40 @@ function editCourseLink(PDO $db, int $linkId, string $url, string $title, string
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
         $stmt = $db->prepare(
-            "UPDATE courses_links SET url = ?, title = ?, description = ?,"
+            "UPDATE courses_links SET url = ?, link_type_id = ?, description = ?,"
             . " updated_at = datetime('now', 'localtime') WHERE id = ?"
         );
-        $stmt->execute([$url, $title, $description ?: null, $linkId]);
+        $stmt->execute([$url, $linkTypeId, $description ?: null, $linkId]);
         return ['message' => 'Link updated.', 'type' => 'success'];
     }
     return ['message' => '', 'type' => ''];
+}
+
+/**
+ * Validate and normalize a course link value based on the link type's url_type.
+ * Returns the normalized value, or null if invalid.
+ */
+function validateCourseLinkValue(PDO $db, int $linkTypeId, string $value): ?string
+{
+    $stmt = $db->prepare("SELECT url_type FROM link_types WHERE id = ?");
+    $stmt->execute([$linkTypeId]);
+    $urlType = $stmt->fetchColumn();
+
+    if ($urlType === 'path') {
+        // Normalize drive letter paths to forward-slash-free UNC where possible,
+        // but accept both UNC (\\server\share) and drive letters (X:\path)
+        $value = str_replace('/', '\\', $value);
+        if (preg_match('/^[A-Za-z]:\\\\/', $value) || str_starts_with($value, '\\\\')) {
+            return $value;
+        }
+        return null;
+    }
+
+    // URL type: must be http or https
+    if (preg_match('#^https?://#i', $value)) {
+        return $value;
+    }
+    return null;
 }
 
 /**
