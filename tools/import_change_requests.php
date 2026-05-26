@@ -13,9 +13,9 @@ enforceCliOnly();
  * locks (SQLITE_BUSY on PRAGMA journal_mode = WAL).
  */
 
-function importChangeRequests($db)
+function importChangeRequests($db, ?string $jsonDirOverride = null)
 {
-    $jsonDir = __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'legacy-data' . DIRECTORY_SEPARATOR . 'course-change-requests' . DIRECTORY_SEPARATOR;
+    $jsonDir = $jsonDirOverride ?? __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'legacy-data' . DIRECTORY_SEPARATOR . 'course-change-requests' . DIRECTORY_SEPARATOR;
     $results = [
         'total_files' => 0,
         'imported' => 0,

@@ -942,7 +942,7 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     description TEXT,
     scope TEXT CHECK(scope IN ('Minor', 'Moderate', 'Major', 'Unknown')),
     urgent INTEGER DEFAULT 0,
-    progress TEXT DEFAULT 'Not Started' CHECK(progress IN ('Not Started', 'In Progress', 'Ready to Publish', 'Closed')),
+    progress TEXT DEFAULT 'Not Started' CHECK(progress IN ('Not Started', 'In Progress', 'In Review', 'Ready to Publish', 'Closed')),
     approval_status TEXT CHECK(approval_status IN ('Pending', 'Approved', 'On Hold', 'Not Required', '')),
     assign_to TEXT,
     crm_ticket_reference TEXT,

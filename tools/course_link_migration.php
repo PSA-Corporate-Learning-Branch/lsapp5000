@@ -48,10 +48,18 @@ function migrateLegacyCourseLinks(PDO $db): array
         'per_field' => [],
     ];
 
+    $existingCols = array_column(
+        $db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_ASSOC),
+        'name'
+    );
+
     $sortOrder = 0;
 
     foreach ($fieldMap as $column => $title) {
         $sortOrder += 10;
+        if (!in_array($column, $existingCols, true)) {
+            continue;
+        }
         $rows = $db->query("
             SELECT course_id, $column AS link_value
             FROM courses

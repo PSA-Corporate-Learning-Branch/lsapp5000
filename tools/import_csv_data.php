@@ -49,7 +49,12 @@ require_once __DIR__ . '/course_link_migration.php';
 $dbFile = DATABASE_PATH;
 
 // Data directory for source files (from config.php — legacy CSVs).
-$dataDir = IMPORT_DATA_DIR;
+// --live-legacy flag: read from the production legacy app's data directory
+// instead of the local legacy-data/ copy. Temporary for cutover window.
+$liveLegacy = in_array('--live-legacy', $argv ?? [], true);
+$dataDir = $liveLegacy
+    ? dirname(__DIR__) . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lsapp' . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR
+    : IMPORT_DATA_DIR;
 
 // Separate directory for JSON files migrated out of legacy-data/ into
 // import-data/ (footer links, functions, functions↔teams). Used alongside
@@ -518,15 +523,15 @@ try {
             echo "✓ Imported $rowCount partners\n";
 
             // Import partner contacts from standalone CSV (canonical data from audit)
-            $contactsCsvPath = $dataDir . 'partner-contacts.csv';
+            $contactsCsvPath = $importDataDir . 'partner-contacts.csv';
             if (file_exists($contactsCsvPath)) {
                 $db->exec("DELETE FROM partner_contacts");
                 $contactStmt = $db->prepare("INSERT INTO partner_contacts (id, partner_id, idir, person_id, email, name, title, role, added_at)
                                              VALUES (:id, :partner_id, :idir, :person_id, :email, :name, :title, :role, :added_at)");
                 $contactHandle = fopen($contactsCsvPath, 'r');
-                $contactHeaders = fgetcsv($contactHandle);
+                $contactHeaders = fgetcsv($contactHandle, 0, ',', '"', '\\');
                 $contactCount = 0;
-                while (($row = fgetcsv($contactHandle)) !== false) {
+                while (($row = fgetcsv($contactHandle, 0, ',', '"', '\\')) !== false) {
                     $record = array_combine($contactHeaders, $row);
                     $contactStmt->execute([
                         ':id' => $record['id'],
@@ -1210,7 +1215,10 @@ try {
     // Import course change requests from JSON files
     echo "\n=== Importing Course Change Requests ===\n";
     require_once __DIR__ . '/import_change_requests.php';
-    $changeResults = importChangeRequests($db);
+    $changeRequestDir = $liveLegacy
+        ? dirname(__DIR__) . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lsapp' . DIRECTORY_SEPARATOR . 'course-change' . DIRECTORY_SEPARATOR . 'requests' . DIRECTORY_SEPARATOR
+        : null;
+    $changeResults = importChangeRequests($db, $changeRequestDir);
     echo "✓ Imported {$changeResults['imported']} change requests from {$changeResults['total_files']} files\n";
     if ($changeResults['timeline_entries'] > 0) {
         echo "  - {$changeResults['timeline_entries']} timeline entries\n";
