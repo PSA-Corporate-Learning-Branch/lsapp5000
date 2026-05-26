@@ -981,8 +981,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <div class="d-flex justify-content-between align-items-start">
                         <div class="text-truncate">
                             <?php if (($link['url_type'] ?? 'url') === 'path') : ?>
-                                <span class="fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Path') ?></span>
-                                <code class="small ms-1"><?= htmlspecialchars($link['url']) ?></code>
+                                <div class="fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Path') ?></div>
+                                <code class="small text-break"><?= htmlspecialchars($link['url']) ?></code>
                             <?php else : ?>
                                 <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Link') ?></a>
                             <?php endif; ?>
