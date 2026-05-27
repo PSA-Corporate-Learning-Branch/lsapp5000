@@ -15,12 +15,12 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Change Requests](guides/change-requests.md) | Course modification workflow, comments, files, timeline |
 | [Data Sync](guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
 | [Auto Email System](guides/auto-email-system.md) | Automatic email notifications — index linking to per-section guides |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Overview](guides/email/overview.md) | How the email system works and the settings panel layout |
-| &nbsp;&nbsp;&nbsp;&nbsp;[CHES Configuration](guides/email/ches-configuration.md) | OAuth2 credentials, encrypted secret storage, connection testing |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Test Redirect](guides/email/test-redirect.md) | Diverting outbound emails to test addresses for dev/staging |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Daily Digest](guides/email/daily-digest.md) | Per-person opt-in daily notification summary |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Email Templates](guides/email/templates.md) | Managing and editing notification templates |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Email Log](guides/email/email-log.md) | Filterable send history, statuses, troubleshooting |
+|     [Overview](guides/email/overview.md) | How the email system works and the settings panel layout |
+|     [CHES Configuration](guides/email/ches-configuration.md) | OAuth2 credentials, encrypted secret storage, connection testing |
+|     [Test Redirect](guides/email/test-redirect.md) | Diverting outbound emails to test addresses for dev/staging |
+|     [Daily Digest](guides/email/daily-digest.md) | Per-person opt-in daily notification summary |
+|     [Email Templates](guides/email/templates.md) | Managing and editing notification templates |
+|     [Email Log](guides/email/email-log.md) | Filterable send history, statuses, troubleshooting |
 | [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
 | [Partners](guides/partners.md) | Corporate partner request approval and partner record management |
 | [Development Partners](guides/development-partners.md) | Development partner directory and course-link management |
@@ -72,12 +72,12 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [API Reference](reference/api.md) | Developers | REST API: 22 endpoints, token auth, rate limiting, pagination, filtering |
 | [Database Schema](reference/schema.md) | Developers | Complete schema: all tables, columns, relationships, and separate databases |
 | [Email Notifications](reference/email-notifications.md) | Developers, admins | Email reference — index linking to per-topic reference pages |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Architecture](reference/email/architecture.md) | Developers | Trigger flow, key files, recipient resolution, delivery modes |
-| &nbsp;&nbsp;&nbsp;&nbsp;[CHES Client](reference/email/ches-client.md) | Developers | OAuth2 client, config options, key functions |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Template Catalog](reference/email/template-catalog.md) | Developers, admins | All 31 templates — slugs, events, recipients, placeholders |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Daily Digest Internals](reference/email/daily-digest-internals.md) | Developers | Routing logic, processor behavior, staging table |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Email Schema](reference/email/schema.md) | Developers | email_templates, email_log, email_queue, notification_digest_items |
-| &nbsp;&nbsp;&nbsp;&nbsp;[Adding New Events](reference/email/adding-events.md) | Developers | Step-by-step checklist for new email event triggers |
+|     [Architecture](reference/email/architecture.md) | Developers | Trigger flow, key files, recipient resolution, delivery modes |
+|     [CHES Client](reference/email/ches-client.md) | Developers | OAuth2 client, config options, key functions |
+|     [Template Catalog](reference/email/template-catalog.md) | Developers, admins | All 31 templates — slugs, events, recipients, placeholders |
+|     [Daily Digest Internals](reference/email/daily-digest-internals.md) | Developers | Routing logic, processor behavior, staging table |
+|     [Email Schema](reference/email/schema.md) | Developers | email_templates, email_log, email_queue, notification_digest_items |
+|     [Adding New Events](reference/email/adding-events.md) | Developers | Step-by-step checklist for new email event triggers |
 | [People Audit & Team Sync](reference/people-audit.md) | Developers, admins | Demographic API audit, automatic team assignment, subscriber verification, cron |
 | [Logging Architecture](development/logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), rationale |
 | [Content Inventory](reference/content-inventory.md) | Developers, admins | Production /Learning folder content inventory, file browser, soft-delete pipeline, scanner |
