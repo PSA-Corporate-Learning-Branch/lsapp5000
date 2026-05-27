@@ -77,7 +77,7 @@ Individual PHP files in root directory. Key patterns:
 - **Teams** (`teams.php`, `teams_admin.php`): Team hierarchy with directors featured, ED pulled out above teams
 - **Functions** (`function-map.php`): Org function mapping
 - **Taxonomy** (`taxonomy.php`): Manage topics, audiences, delivery methods, platforms (admin)
-- **Other**: `course_request.php`, `requested_courses.php`, `class-bulk-insert.php`, `upcoming_classes.php`, `course_roles.php`, `partner_view.php`, `bythenumbers.php`, `onboarding.php`, `admin.php`, `requests.php`, `open-access-code-manager.php`, `classes-ical.php`, `profile-image.php`
+- **Other**: `course_request.php`, `requested_courses.php`, `class-bulk-insert.php`, `upcoming_classes.php`, `course_roles.php`, `course_team_roles_admin.php`, `partner_view.php`, `onboarding.php`, `admin.php`, `requests.php`, `open-access-code-manager.php`, `classes-ical.php`, `profile-image.php`, `verify-import.php`
 
 ### Sub-Applications
 
@@ -85,7 +85,6 @@ Standalone directories with own auth/header/footer:
 - `resource-review/`: Learning resource alignment reviews against BCPS learning principles (standalone sub-app at `/resource-review/`, own auth/header/footer)
 - `learninghub/`: Partner portal for LearningHUB course management. Production-matching template (`style.css`, gov-blue header/footer). Partner dashboard with course CRUD, access request workflow (async demographic API pre-fill via `lookup-contact.php`/`lookup-person.php`, htmx progressive enhancement with no-JS meta-refresh fallback). Contact requests stored in `storage/partner_contact_requests.json`, surfaced on partners admin Requests tab.
 - `course-changes/`: Course change request workflow (categories, comments, files, timeline)
-- `emails/`: Email template management and send log viewer
 - `newsletters/`: Newsletter/campaign management (separate SQLite: `newsletters.db`). Includes scheduled campaigns, subscriber audit, and re-confirmation state machine.
 - `settings/`: Settings hub — demographic API, CHES email, GitHub API, daily digest send time, task scheduler, backup status
 - `partners-development/`: Development partners CRUD (distinct from LearningHUB partners)
@@ -98,26 +97,46 @@ Standalone directories with own auth/header/footer:
 - `openaccess/`: Public course pages gated by shared access codes
 - `partners/`: Partner approval workflow with email notifications
 - `scheduling/`: Tentative class scheduling — term-based planning with facilitator confirmation workflow, series management, and submit-to-operations bridge. See [Class Scheduling Guide](docs/guides/class-scheduling.md).
+- `feedback/`: Page feedback system — pinned-note UI on documentation pages, kanban/table dashboard, thread detail with comments, GitHub Issues two-way sync, file attachments, thread relationships. See [Page Feedback guide](docs/guides/page-feedback.md).
+- `surveys/`: CHEFS survey integration — survey config, API sync, response reports, CSV export (separate SQLite: `surveys.db`). See [Surveys guide](docs/guides/surveys.md).
 - `timeoff/`: Leave calendar — team absence visibility, personal time-off entry, flex schedule (EDO) auto-rendering, stat holiday overlay, spreadsheet import. See [Leave Calendar Guide](docs/guides/leave-calendar.md).
 
 ### Helper Libraries (`includes/`)
 
 - `audit_service.php`: Audit logging service
 - `ches_client.php`: CHES email service client
+- `class_calendar.php`: Class calendar rendering
 - `email_service.php`: Email sending, template rendering, queue helpers (`queueEmail`, `processEmailQueue`, `triggerEmailEvent`). Branches per recipient into `includes/digest_service.php` when the recipient has opted into daily digests.
 - `digest_service.php`: Daily notification digest — recipient resolution (`findActivePersonByEmail`), per-recipient routing (`resolveDeliveryMode`), staging (`stageDigestItem`), and processor (`processDailyDigests`).
+- `documentation_service.php`: Documentation hub — GitHub docs sync, FTS search, page edit/commit workflow, rate limiting
 - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
+- `flash.php`: Flash message helpers — `setFlash()`, `getFlash()`, `redirectWithFlash()`
 - `helpers.php`: Utility functions auto-loaded via config — `classLocation()`, `shortName()`
 - `github_client.php`: GitHub API client for repo stats, docs sync, org info
+- `import_verifier.php`: Data import cross-validation and constraint checking
+- `logger.php`: File-based logging to `storage/logs/`
 - `newsletter_db.php`: Separate PDO connection to newsletter SQLite database
+- `open_access_publish_service.php`: Open access course publishing and access code management
+- `page_feedback_service.php`: Page feedback CRUD — threads, comments, status transitions
+- `page_feedback_github_service.php`: Two-way GitHub Issues sync for feedback threads
+- `page_feedback_attachment_service.php`: Feedback file attachment upload and retrieval
+- `page_feedback_relationship_service.php`: Feedback thread linking — parent, blocks relationships
 - `Parsedown.php`: Markdown parsing library
+- `people_api_helpers.php`: PSA demographic API utility functions
+- `person_edit_helpers.php`: Person edit form pre-fill and validation
 - `person_service.php`: Admin people operations — `renamePersonIdir()` (super-only IDIR rename, cascades to denormalized references in `courses`, `classes`, `partner_contacts`).
 - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
 - `content_inventory_db.php`: Content inventory database connection
+- `secondary_db.php`: Secondary database factory — `getSecondaryDb($name)` for newsletter/content-inventory/surveys databases
+- `session_handler.php`: Session initialization and configuration
+- `sqlite_backup.php`: Database backup utilities
+- `surveys_db.php`: Surveys database connection wrapper
 - `runtime_guard.php`: CLI-only enforcement for backend scripts
 - `text_sanitizer.php`: Normalizes Word/Outlook paste artifacts (smart quotes, em dashes, zero-width chars, non-breaking spaces)
+- `validation.php`: Input validation — `requireFields()`, `validateInt()`, `validateEmail()`, `validateUrl()`, `validateIntRange()`
 - `scheduler.php`: Cron expression matching for the unified task scheduler
 - `scheduling_service.php`: Tentative scheduling business logic — terms, classes, series, assignments, recurrence, submit bridge
+- `scheduling_config_service.php`: Course scheduling configuration — frequency, tech support rules, platform preferences
 - `vacation_service.php`: Leave calendar business logic — leave entries, team calendar queries, flex schedule, holidays, BC holiday calculator
 
 ### Database Schema
@@ -125,8 +144,8 @@ Standalone directories with own auth/header/footer:
 The SQLite database schema is defined in `database/schema.sql`. Main table groups:
 
 - **Core**: `people`, `venues`, `courses`, `classes`, `courses_people`, `courses_notes`, `courses_links`
-- **Taxonomies**: `topics`, `audiences`, `delivery_methods` (each with `description`, `slug`, `display_order`)
-- **Partners/platforms**: `partners`, `partner_contacts`, `platforms`, `development_partners`, `courses_development_partners`
+- **Taxonomies**: `topics`, `audiences`, `delivery_methods`, `link_types` (each with `description`, `slug`, `display_order`)
+- **Partners/platforms**: `partners`, `partner_aliases`, `partner_contacts`, `platforms`, `development_partners`, `courses_development_partners`
 - **Teams/functions**: `teams` (with `level3_branch`, `parent_team_id`), `functions`, `functions_people`, `functions_teams`
 - **Course team roles**: `course_team_roles` (importance: required/recommended/optional)
 - **Change requests**: `courses_changes`, `courses_changes_categories`, `courses_changes_comments`, `courses_changes_timeline`, `courses_changes_links`, `courses_changes_files`, `classes_changes`, `classes_notes`
@@ -134,9 +153,11 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Access/settings/API**: `access_requests`, `app_settings` (encrypted), `api_tokens`, `api_rate_limits`
 - **Sync/audit**: `sync_runs`, `course_changes`, `audit_log` (auto-populated by triggers)
 - **Email**: `email_templates` (31 seeded, `{{placeholder}}` tokens, `allow_daily_digest` flag per template), `email_log` (adds `deferred` status for staged digest items), `email_queue`, `notification_digest_items` (per-person-per-day staging for opt-in daily digests). `people.email_notification_mode` (`instant` | `daily_digest`) selects routing.
-- **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with `series_id` for recurrence), `scheduling_assignments` (facilitator/tech/onboard confirm/decline with `tech_type`, `tech_hours`), `course_scheduling_config` (course-level scheduling preferences: frequency, tech support rules, webinar platform, facilitator signup process)
+- **Page feedback**: `page_feedback_threads` (pinned notes on documentation pages with GitHub Issues sync), `page_feedback_comments` (thread replies, local or from GitHub), `page_feedback_comment_mentions` (@-mention tracking with notification status), `page_feedback_attachments` (file uploads on threads/comments), `page_feedback_relationships` (parent/blocks links between threads), `page_feedback_sync_runs`
+- **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with `series_id` for recurrence), `scheduling_assignments` (facilitator/tech/onboard confirm/decline with `tech_type`, `tech_hours`), `course_scheduling_config` (course-level scheduling preferences: frequency, tech support rules, webinar platform, facilitator signup process), `scheduling_frequencies` (pattern lookup: weekly/biweekly/monthly), `course_scheduling_notes`
 - **Leave calendar**: `leave_types` (canonical leave definitions, 7 seeded), `leave_entries` (date-range records with half-day portions, `source` = manual|import), `holiday_calendar` (stat holidays, 3 years seeded). `people.flex_schedule` stores per-person EDO pattern (e.g., `fri-odd`).
-- **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `scheduled_tasks`
+- **Learner tracking**: `learners` (BCPS employees taking courses, keyed by BC Gov GUID), `enrollments`, `completions`, `cohorts` (completion_mode: content/attendance/hybrid), `cohort_sessions`, `cohort_enrollments`, `session_attendance`, `cohort_completions`, `scorm_data` (SCORM 1.2 runtime), `facilitators`, `sessions`
+- **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `documentation_write_limits`, `scheduled_tasks`
 
 ### Directory Structure
 
@@ -252,6 +273,16 @@ Existing service files and their scope:
 | `includes/profile_image_service.php` | Photo upload, EXIF rotation, crop, resize, deletion |
 | `includes/person_service.php` | Admin people operations — IDIR rename with cascade |
 | `includes/email_service.php` | Email templating, recipient resolution, queue management |
+| `includes/digest_service.php` | Daily notification digest staging and processing |
+| `includes/documentation_service.php` | Documentation hub — GitHub docs sync, FTS, edit/commit |
+| `includes/open_access_publish_service.php` | Open access course publishing and code management |
+| `includes/page_feedback_service.php` | Page feedback threads, comments, status transitions |
+| `includes/page_feedback_github_service.php` | Two-way GitHub Issues sync for feedback |
+| `includes/page_feedback_attachment_service.php` | Feedback file attachment upload and retrieval |
+| `includes/page_feedback_relationship_service.php` | Thread linking — parent/blocks relationships |
+| `includes/scheduling_service.php` | Tentative scheduling — terms, classes, series, assignments |
+| `includes/scheduling_config_service.php` | Course scheduling config — frequency, tech, platform |
+| `includes/vacation_service.php` | Leave calendar — entries, team queries, flex, holidays |
 
 **Pattern for new service functions:**
 ```php

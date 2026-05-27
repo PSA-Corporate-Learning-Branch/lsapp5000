@@ -34,12 +34,12 @@ Managed via the `scheduled_tasks` table and trusted task registry in `includes/s
 
 | Directory / Surface | Access Level | Description |
 |---------------------|--------------|-------------|
-| `api/` | Bearer token + session | REST API endpoints for app data and admin operations |
 | `audit/` | Admin (1) | Audit log viewer with filters by entity, actor, and date |
 | `content-inventory/` | Super (2) | Filesystem inventory, deletion queue, export, and cleanup workflow |
 | `course-changes/` | User (0) | Course change request workflow with comments, files, links, and timeline |
 | `documentation/` | User (0) | Searchable, GitHub-synced internal docs browser |
-| `emails/` | Admin (1) | Event-triggered email template editor and send log |
+| `settings/email-notifications.php` | Super (2) | Event-triggered email template editor, send log, CHES config, daily digest settings |
+| `feedback/` | User (0) | Page feedback system — pinned-note dashboard, thread detail, GitHub Issues two-way sync, attachments |
 | `learninghub/` | Partner auth | Partner-facing LearningHUB portal — production-matching template, course CRUD, contact access requests with async demographic API lookup |
 | `links/` | Admin (1) | Link/category manager used for curated footer and utility links |
 | `newsletters/` | Admin (1) | Newsletter and one-off campaign management with separate DB |
