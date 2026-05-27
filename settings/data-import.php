@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $script = dirname(__DIR__) . '/tools/import_csv_data.php';
-    $cmd = 'php ' . escapeshellarg($script) . ' --live-legacy 2>&1';
+    $cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' --live-legacy 2>&1';
     exec($cmd, $lines, $exitCode);
     $output = implode("\n", $lines);
 }
