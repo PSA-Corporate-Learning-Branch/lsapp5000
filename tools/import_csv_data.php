@@ -467,6 +467,12 @@ try {
 
     echo "Connected to database: $dbFile\n\n";
 
+    // Wrap the entire import in a transaction so a mid-import failure
+    // (e.g. "database is locked") rolls back cleanly instead of leaving
+    // partially-imported data. IMMEDIATE acquires the write lock upfront
+    // so we fail fast if another process is already writing.
+    $db->exec("BEGIN IMMEDIATE");
+
     // Snapshot and drop audit triggers for the duration of the import.
     // Otherwise every DELETE FROM <table> + bulk re-INSERT below floods
     // audit_log with thousands of "cli"-actor entries that aren't real
@@ -1209,9 +1215,6 @@ try {
     }
     echo "\n";
 
-    // Re-enable foreign keys
-    $db->exec("PRAGMA foreign_keys = ON");
-
     // Import course change requests from JSON files
     echo "\n=== Importing Course Change Requests ===\n";
     require_once __DIR__ . '/import_change_requests.php';
@@ -1480,6 +1483,10 @@ try {
     $ftsCount = $db->query("SELECT COUNT(*) FROM courses_fts")->fetchColumn();
     echo "✓ FTS index rebuilt ($ftsCount courses indexed)\n";
 
+    $db->exec("COMMIT");
+    $db->exec("PRAGMA foreign_keys = ON");
+    echo "\n✓ Transaction committed.\n";
+
     // Recover classes_people facilitator rows from the pre-migration backup.
     // The legacy classes.Facilitating column was dropped in the move to the
     // classes_people junction; CSV import doesn't carry that history forward,
@@ -1493,6 +1500,13 @@ try {
 
     echo "\n✓ Import completed successfully!\n";
 } catch (Exception $e) {
+    if (isset($db) && $db !== null) {
+        try {
+            $db->exec("ROLLBACK");
+            echo "Transaction rolled back — database unchanged.\n";
+        } catch (Exception $_) {
+        }
+    }
     echo "Error: " . $e->getMessage() . "\n";
     exit(1);
 }
