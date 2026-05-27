@@ -792,32 +792,69 @@ function handleEnrolmentFileUpload()
     return "Error: Failed to save uploaded file";
 }
 
-function runProcessing()
+function runScript(string $script): array
 {
-    $output = [];
-    $returnCode = 0;
-    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php process.php 2>&1';
-    exec($command, $output, $returnCode);
+    $phpBin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
+    $scriptPath = __DIR__ . DIRECTORY_SEPARATOR . $script;
 
-    if ($returnCode === 0) {
-        return "Stage 1 Processing completed successfully:\n" . implode("\n", $output);
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w'],
+    ];
+
+    $process = proc_open(
+        [$phpBin, $scriptPath],
+        $descriptors,
+        $pipes,
+        __DIR__
+    );
+
+    if (!is_resource($process)) {
+        return ['returnCode' => -1, 'output' => "Failed to execute $script — proc_open returned false"];
     }
 
-    return "Error: Stage 1 Processing failed:\n" . implode("\n", $output);
+    fclose($pipes[0]);
+    $stdout = stream_get_contents($pipes[1]);
+    $stderr = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $returnCode = proc_close($process);
+
+    $combined = trim($stdout);
+    $stderr = trim($stderr);
+    if ($stderr !== '') {
+        $combined .= ($combined ? "\n" : '') . $stderr;
+    }
+
+    if ($combined === '') {
+        $combined = "(no output captured — the script may not have executed)";
+        $returnCode = $returnCode ?: -1;
+    }
+
+    return ['returnCode' => $returnCode, 'output' => $combined];
+}
+
+function runProcessing()
+{
+    $result = runScript('process.php');
+
+    if ($result['returnCode'] === 0) {
+        return "Stage 1 Processing completed successfully:\n" . $result['output'];
+    }
+
+    return "Error: Stage 1 Processing failed:\n" . $result['output'];
 }
 
 function runSynchronization()
 {
-    $output = [];
-    $returnCode = 0;
-    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php elm-course-sync.php 2>&1';
-    exec($command, $output, $returnCode);
+    $result = runScript('elm-course-sync.php');
 
-    if ($returnCode === 0) {
-        return "Stage 2 Synchronization completed successfully:\n" . implode("\n", $output);
+    if ($result['returnCode'] === 0) {
+        return "Stage 2 Synchronization completed successfully:\n" . $result['output'];
     }
 
-    return "Error: Stage 2 Synchronization failed:\n" . implode("\n", $output);
+    return "Error: Stage 2 Synchronization failed:\n" . $result['output'];
 }
 
 function runCompleteWorkflow()
@@ -860,30 +897,24 @@ function runCompleteWorkflow()
 
 function runEnrolmentSync()
 {
-    $output = [];
-    $returnCode = 0;
-    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php elm-enrolment-sync.php 2>&1';
-    exec($command, $output, $returnCode);
+    $result = runScript('elm-enrolment-sync.php');
 
-    if ($returnCode === 0) {
-        return "Enrolment sync completed successfully:\n" . implode("\n", $output);
+    if ($result['returnCode'] === 0) {
+        return "Enrolment sync completed successfully:\n" . $result['output'];
     }
 
-    return "Error: Enrolment sync failed:\n" . implode("\n", $output);
+    return "Error: Enrolment sync failed:\n" . $result['output'];
 }
 
 function runFeedPublish()
 {
-    $output = [];
-    $returnCode = 0;
-    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php feed-publish.php 2>&1';
-    exec($command, $output, $returnCode);
+    $result = runScript('feed-publish.php');
 
-    if ($returnCode === 0) {
-        return "Feed publish completed successfully:\n" . implode("\n", $output);
+    if ($result['returnCode'] === 0) {
+        return "Feed publish completed successfully:\n" . $result['output'];
     }
 
-    return "Error: Feed publish failed:\n" . implode("\n", $output);
+    return "Error: Feed publish failed:\n" . $result['output'];
 }
 
 function formatBytes($size)
