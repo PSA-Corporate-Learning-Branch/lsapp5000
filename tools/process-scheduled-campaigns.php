@@ -83,11 +83,37 @@ foreach ($dueCampaigns as $campaign) {
             if ($aq) {
                 $paramValues = json_decode($campaign['query_params_json'] ?? '{}', true) ?: [];
                 $roDb = getReadOnlyDb();
-                $qStmt = executeQuery($roDb, $aq['sql_text'], $paramValues);
-                $csv = generateCSVString($qStmt);
-                $attachmentBase64 = base64_encode($csv);
-                $attachmentFilename = preg_replace('/[^a-zA-Z0-9_-]/', '_', $aq['name']) . '_' . date('Y-m-d') . '.csv';
-                echo "  Attachment: $attachmentFilename (" . strlen($csv) . " bytes)\n";
+                $baseName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $aq['name']) . '_' . date('Y-m-d');
+                $format = $campaign['attachment_format'] ?? 'csv';
+
+                if ($format === 'xlsx') {
+                    require_once __DIR__ . '/../includes/XlsxWriter.php';
+                    $qStmt = executeQuery($roDb, $aq['sql_text'], $paramValues);
+                    $rows = $qStmt->fetchAll(PDO::FETCH_ASSOC);
+                    $xlsx = new XlsxWriter();
+                    $sheet = $xlsx->addSheet('Results');
+                    $sheet->enableAutoFilter();
+                    if (!empty($rows)) {
+                        $headers = array_keys($rows[0]);
+                        $sheet->forceIdentifierColumns($headers);
+                        $sheet->setHeaders($headers);
+                        foreach ($rows as $row) {
+                            $sheet->addRow(array_values($row));
+                        }
+                    }
+                    $tmp = tempnam(sys_get_temp_dir(), 'xlsx_');
+                    $xlsx->saveTo($tmp);
+                    $data = file_get_contents($tmp);
+                    @unlink($tmp);
+                    $attachmentBase64 = base64_encode($data);
+                    $attachmentFilename = $baseName . '.xlsx';
+                } else {
+                    $qStmt = executeQuery($roDb, $aq['sql_text'], $paramValues);
+                    $csv = generateCSVString($qStmt);
+                    $attachmentBase64 = base64_encode($csv);
+                    $attachmentFilename = $baseName . '.csv';
+                }
+                echo "  Attachment: $attachmentFilename (" . strlen(base64_decode($attachmentBase64)) . " bytes)\n";
             }
         } catch (Exception $e) {
             echo "  WARNING: Query failed: " . $e->getMessage() . "\n";
@@ -173,8 +199,8 @@ foreach ($dueCampaigns as $campaign) {
             );
 
             $nextStmt = $nlDb->prepare("
-                INSERT INTO email_campaigns (newsletter_id, subject, html_body, text_body, from_email, processing_status, status, created_at, query_id, query_params_json, attachment_filename, scheduled_for, schedule_frequency, schedule_day, schedule_time)
-                VALUES (?, ?, ?, ?, ?, 'scheduled', 'queued', ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO email_campaigns (newsletter_id, subject, html_body, text_body, from_email, processing_status, status, created_at, query_id, query_params_json, attachment_filename, attachment_format, scheduled_for, schedule_frequency, schedule_day, schedule_time)
+                VALUES (?, ?, ?, ?, ?, 'scheduled', 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $nextStmt->execute([
                 $campaign['newsletter_id'], $campaign['subject'],
@@ -182,6 +208,7 @@ foreach ($dueCampaigns as $campaign) {
                 $now,
                 $campaign['query_id'], $campaign['query_params_json'],
                 $campaign['attachment_filename'],
+                $campaign['attachment_format'],
                 $nextDate,
                 $campaign['schedule_frequency'], $campaign['schedule_day'], $campaign['schedule_time'],
             ]);

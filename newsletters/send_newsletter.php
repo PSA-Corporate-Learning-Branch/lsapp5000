@@ -171,8 +171,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $now = date('Y-m-d H:i:s');
 
             $campStmt = $nlDb->prepare("
-                INSERT INTO email_campaigns (newsletter_id, subject, html_body, text_body, from_email, sent_to_count, processing_status, status, created_at, query_id, query_params_json, attachment_filename, attachment_csv, scheduled_for, schedule_frequency, schedule_day, schedule_time)
-                VALUES (?, ?, ?, ?, ?, ?, 'scheduled', 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO email_campaigns (newsletter_id, subject, html_body, text_body, from_email, sent_to_count, processing_status, status, created_at, query_id, query_params_json, attachment_filename, attachment_csv, attachment_format, scheduled_for, schedule_frequency, schedule_day, schedule_time)
+                VALUES (?, ?, ?, ?, ?, ?, 'scheduled', 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $campStmt->execute([
                 $newsletterId, $subject, $htmlBody, $textBody, $fromEmail,
@@ -181,6 +181,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $attachQueryId ? json_encode($aqParamValues ?? []) : null,
                 $attachmentFilename,
                 $attachmentCsv,
+                $attachQueryId ? $attachFormat : null,
                 $scheduledFor,
                 $scheduleFrequency,
                 $scheduleDay,
@@ -543,6 +544,7 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="template_id" value="<?= htmlspecialchars((string)(int)$previewData['template_id']) ?>">
                         <?php if ($attachQueryId > 0) : ?>
                         <input type="hidden" name="attach_query_id" value="<?= htmlspecialchars((string)(int)$attachQueryId) ?>">
+                        <input type="hidden" name="attach_format" value="<?= htmlspecialchars($attachFormat ?? 'csv') ?>">
                             <?php
                             $aqParamDefs = [];
                             foreach ($savedQueries as $sq) {
