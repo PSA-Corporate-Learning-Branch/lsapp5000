@@ -794,7 +794,14 @@ function handleEnrolmentFileUpload()
 
 function runScript(string $script): array
 {
-    $phpBin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
+    $phpBin = PHP_BINARY;
+    if (PHP_SAPI !== 'cli') {
+        $dir = dirname($phpBin);
+        $cliBin = $dir . DIRECTORY_SEPARATOR . 'php' . (PHP_OS_FAMILY === 'Windows' ? '.exe' : '');
+        if (file_exists($cliBin)) {
+            $phpBin = $cliBin;
+        }
+    }
     $scriptPath = __DIR__ . DIRECTORY_SEPARATOR . $script;
 
     $descriptors = [
