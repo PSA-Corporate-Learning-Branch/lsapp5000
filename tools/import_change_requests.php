@@ -41,8 +41,8 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
 
     echo "Found {$results['total_files']} change request files to import...\n";
 
-    // Begin transaction for better performance
-    $db->beginTransaction();
+    // Use a savepoint so this works both standalone and inside an outer transaction
+    $db->exec("SAVEPOINT change_requests");
 
     try {
         foreach ($jsonFiles as $jsonFile) {
@@ -244,10 +244,9 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
             }
         }
 
-        // Commit transaction
-        $db->commit();
+        $db->exec("RELEASE SAVEPOINT change_requests");
     } catch (Exception $e) {
-        $db->rollBack();
+        $db->exec("ROLLBACK TO SAVEPOINT change_requests");
         $results['errors'][] = "Database error: " . $e->getMessage();
         throw $e;
     }
