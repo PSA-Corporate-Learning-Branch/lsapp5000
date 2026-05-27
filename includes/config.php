@@ -132,6 +132,18 @@ if (!defined('OPEN_ACCESS_PUBLIC_URL')) {
 }
 
 /**
+ * PHP_CLI: Path to the CLI php binary, used when exec()-ing scripts.
+ *
+ * Defaults to PHP_BINARY, which works when the web server runs php.exe.
+ * On Windows/IIS where the web process is php-cgi.exe, override in
+ * config.local.php:
+ *   define('PHP_CLI', 'E:\\php-8.3.30\\php.exe');
+ */
+if (!defined('PHP_CLI')) {
+    define('PHP_CLI', PHP_BINARY);
+}
+
+/**
  * OPEN_ACCESS_PUBLISH_DIR: Filesystem directory where the per-course static
  * .php files are written by the open access publisher.
  *

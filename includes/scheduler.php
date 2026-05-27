@@ -22,133 +22,133 @@ function scheduledTaskRegistry(): array
     return [
         'email_queue' => [
             'label' => 'Process Email Queue',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/process_email_queue.php', '--batch=30'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/process_email_queue.php', '--batch=30'],
             'schedule' => '* * * * *',
             'platform' => 'any',
             'sort_order' => 1,
         ],
         'newsletter_email_queue' => [
             'label' => 'Process Newsletter Email Queue',
-            'command' => [PHP_BINARY, $projectRoot . 'newsletters/process_email_queue.php'],
+            'command' => [PHP_CLI, $projectRoot . 'newsletters/process_email_queue.php'],
             'schedule' => '* * * * *',
             'platform' => 'any',
             'sort_order' => 2,
         ],
         'scheduled_campaigns' => [
             'label' => 'Process Scheduled Campaigns',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/process-scheduled-campaigns.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/process-scheduled-campaigns.php'],
             'schedule' => '*/15 * * * *',
             'platform' => 'any',
             'sort_order' => 3,
         ],
         'subscriber_audit' => [
             'label' => 'Newsletter Subscriber Audit',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/newsletter-subscriber-audit.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/newsletter-subscriber-audit.php'],
             'schedule' => '0 * * * *',
             'platform' => 'any',
             'sort_order' => 4,
         ],
         'people_audit' => [
             'label' => 'People Audit',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/people-audit.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/people-audit.php'],
             'schedule' => '0 6 * * *',
             'platform' => 'any',
             'sort_order' => 5,
         ],
         'github_docs_sync' => [
             'label' => 'GitHub Docs Sync',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/github-docs-sync.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/github-docs-sync.php'],
             'schedule' => '0 */6 * * *',
             'platform' => 'any',
             'sort_order' => 6,
         ],
         'unassigned_reminder' => [
             'label' => 'Unassigned Changes Reminder',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/unassigned-changes-reminder.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/unassigned-changes-reminder.php'],
             'schedule' => '0 9 * * 1',
             'platform' => 'any',
             'sort_order' => 7,
         ],
         'content_folder_scan' => [
             'label' => 'Content Folder Scan',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/content-folder-scan.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/content-folder-scan.php'],
             'schedule' => '0 2 * * *',
             'platform' => 'windows',
             'sort_order' => 8,
         ],
         'content_inventory_trash' => [
             'label' => 'Content Inventory Trash Mover',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/content-inventory-trash.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/content-inventory-trash.php'],
             'schedule' => '0 3 * * *',
             'platform' => 'windows',
             'sort_order' => 9,
         ],
         'content_inventory_purge' => [
             'label' => 'Content Inventory Purge',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/content-inventory-purge.php', '--days=30'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/content-inventory-purge.php', '--days=30'],
             'schedule' => '0 4 * * 0',
             'platform' => 'windows',
             'sort_order' => 10,
         ],
         'sqlite_backup' => [
             'label' => 'SQLite Backup',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/sqlite-backup.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/sqlite-backup.php'],
             'schedule' => '15 1 * * *',
             'platform' => 'any',
             'sort_order' => 11,
         ],
         'sqlite_backup_health' => [
             'label' => 'SQLite Backup Health Monitor',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/sqlite-backup-health.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/sqlite-backup-health.php'],
             'schedule' => '0 20 * * *',
             'platform' => 'any',
             'sort_order' => 12,
         ],
         'leave_digest' => [
             'label' => 'Weekly Leave Digest',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/send_leave_digest.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/send_leave_digest.php'],
             'schedule' => '0 7 * * 1',
             'platform' => 'any',
             'sort_order' => 13,
         ],
         'daily_notification_digest' => [
             'label' => 'Daily Notification Digest',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/process_daily_notification_digests.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/process_daily_notification_digests.php'],
             'schedule' => '* * * * *',
             'platform' => 'any',
             'sort_order' => 14,
         ],
         'page_feedback_push' => [
             'label' => 'Page Feedback Push',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/page-feedback-push.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/page-feedback-push.php'],
             'schedule' => '*/5 * * * *',
             'platform' => 'any',
             'sort_order' => 15,
         ],
         'page_feedback_pull' => [
             'label' => 'Page Feedback Pull',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/page-feedback-pull.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/page-feedback-pull.php'],
             'schedule' => '*/15 * * * *',
             'platform' => 'any',
             'sort_order' => 16,
         ],
         'page_feedback_repair' => [
             'label' => 'Page Feedback Repair',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/page-feedback-repair.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/page-feedback-repair.php'],
             'schedule' => '0 */2 * * *',
             'platform' => 'any',
             'sort_order' => 17,
         ],
         'page_feedback_auto_close' => [
             'label' => 'Page Feedback Auto-Close',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/page-feedback-auto-close.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/page-feedback-auto-close.php'],
             'schedule' => '* * * * *',
             'platform' => 'any',
             'sort_order' => 18,
         ],
         'open_access_publish' => [
             'label' => 'Open Access Publisher',
-            'command' => [PHP_BINARY, $projectRoot . 'tools/publish_open_access.php'],
+            'command' => [PHP_CLI, $projectRoot . 'tools/publish_open_access.php'],
             'schedule' => '*/30 * * * *',
             'platform' => 'any',
             'sort_order' => 19,
@@ -176,7 +176,7 @@ function scheduledTaskCommandDisplay(array $taskDefinition): string
     $display = [];
 
     foreach ($parts as $index => $part) {
-        if ($index === 0 && $part === PHP_BINARY) {
+        if ($index === 0 && $part === PHP_CLI) {
             $display[] = 'php';
             continue;
         }
@@ -226,7 +226,7 @@ function launchTrustedScheduledTaskInBackground(string $taskKey): void
 {
     $projectRoot = defined('PROJECT_ROOT') ? PROJECT_ROOT : dirname(__DIR__) . DIRECTORY_SEPARATOR;
     $runTaskScript = $projectRoot . 'tools' . DIRECTORY_SEPARATOR . 'run_task.php';
-    $command = PHP_BINARY . ' ' . escapeshellarg($runTaskScript) . ' ' . escapeshellarg($taskKey);
+    $command = escapeshellarg(PHP_CLI) . ' ' . escapeshellarg($runTaskScript) . ' ' . escapeshellarg($taskKey);
 
     if (PHP_OS_FAMILY === 'Windows') {
         $bgCommand = "start /B $command > NUL 2>&1";
