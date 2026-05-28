@@ -809,25 +809,19 @@ Edit Class
                 <div class="col-md-4">
                         
                         <!-- Request Notes -->
-                        <?php if ($class['RequestNotes']) : ?>
-                        <details>
-                            <summary class="h6 text-body-secondary text-uppercase">Request Notes</summary>
-                            <div class="p-2 bg-info-subtle rounded small mt-2">
-                                <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
-                            </div>
-                        </details>
-                        <hr>
-                        <div class="card mb-3">
-                            <div class="card-header">
-                                <h2 class="h6 mb-0">Request Notes</h2>
-                                <div class="text-body-secondary small">Notes from initial submission.</div>
-                            </div>
-                            <div class="card-body small" data-show="120">
-                                <div id="request-notes">
-                                    <?= nl2br(htmlspecialchars($class['RequestNotes'])) ?>
+                        <?php if ($class['request_notes']) : ?>
+                            <div class="card mb-3">
+                                <div class="card-header">
+                                    <h2 class="h6 mb-0">Request Notes</h2>
+                                    <div class="text-body-secondary small">Notes from initial submission.</div>
+                                </div>
+                                <div class="card-body small" data-show="120">
+                                    <div id="request-notes">
+                                        <?= nl2br(htmlspecialchars($class['request_notes'])) ?>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                            <hr>
                         <?php endif; ?>
 
                         <!-- Notes -->
@@ -930,7 +924,7 @@ document.querySelectorAll('.copy-btn').forEach(function (btn) {
 });
 </script>
 <script type="module">
-    import { applyShowHide } from './scripts/text-utils.js';
+    import { applyShowHide } from './assets/js/text-utils.js';
     applyShowHide();
 </script>
 <?php include 'includes/easymde.php'; ?>

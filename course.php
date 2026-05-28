@@ -1274,11 +1274,11 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endif; ?>
 
                     <!-- Abstract -->
-                    <?php if ($course['CourseAbstract'] && $course['CourseAbstract'] !== $course['CourseDescription']) : ?>
+                    <?php if ($course['course_abstract'] && $course['course_abstract'] !== $course['course_description']) : ?>
                     <div class="card mb-3">
                         <div class="card-header"><h2 class="h6 mb-0">Abstract</h2></div>
                         <div class="card-body" data-show>
-                                <?= $parsedown->text($course['CourseAbstract']) ?>
+                                <?= $parsedown->text($course['course_abstract']) ?>
                         </div>
                     </div>
                     <?php endif; ?>
@@ -1317,7 +1317,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     } ?>
                     
                     <!-- Request Notes -->
-                    <?php if ($course['CourseNotes']) : ?>
+                    <?php if ($course['course_notes']) : ?>
                         <div class="card mb-3">
                             <div class="card-header">
                                 <h2 class="h6 mb-0">Request Notes</h2>
@@ -1325,7 +1325,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </div>
                             <div class="card-body small">
                                 <div id="request-notes" data-show>
-                                    <?= $parsedown->text($course['CourseNotes']) ?>
+                                    <?= $parsedown->text($course['course_notes']) ?>
                                 </div>
                             </div>
                         </div>
@@ -2560,7 +2560,7 @@ document.querySelectorAll('.copy-btn').forEach(function (btn) {
 });
 </script>
 <script type="module">
-    import { applyShowHide } from './scripts/text-utils.js';
+    import { applyShowHide } from './assets/js/text-utils.js';
     applyShowHide();
 </script>
 
