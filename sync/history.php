@@ -6,66 +6,80 @@ requireAuth(1);
 
 $base = APP_BASE_PATH;
 
+// Active tab — default to 'courses'
+$activeTab = $_GET['tab'] ?? 'courses';
+if (!in_array($activeTab, ['courses', 'enrolment'], true)) {
+    $activeTab = 'courses';
+}
+
+$syncType = $activeTab === 'enrolment' ? 'enrolment' : 'course';
+
 // Filter parameters
 $courseId = $_GET['course_id'] ?? '';
 $changeType = $_GET['change_type'] ?? '';
 $syncId = $_GET['sync_id'] ?? '';
 
-// Get filter options
-$changeTypes = $db->query("
-    SELECT DISTINCT change_type FROM course_changes ORDER BY change_type
-")->fetchAll(PDO::FETCH_COLUMN);
-
-$syncRuns = $db->query("
+// Get sync runs for the active tab
+$syncRunsStmt = $db->prepare("
     SELECT sync_id, started_at, status,
            new_courses, updated_courses, reactivated_courses,
-           unchanged_courses, removed_from_hub
+           unchanged_courses, removed_from_hub,
+           classes_parsed, classes_updated, log_file_path
     FROM sync_runs
-    WHERE sync_type = 'course'
+    WHERE sync_type = ?
     ORDER BY started_at DESC
     LIMIT 20
-")->fetchAll();
-
-// Build query for course changes
-$conditions = [];
-$params = [];
-
-if ($courseId) {
-    $conditions[] = 'cc.course_id = :course_id';
-    $params[':course_id'] = $courseId;
-}
-if ($changeType) {
-    $conditions[] = 'cc.change_type = :change_type';
-    $params[':change_type'] = $changeType;
-}
-if ($syncId) {
-    $conditions[] = 'cc.sync_id = :sync_id';
-    $params[':sync_id'] = $syncId;
-}
-
-$whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
-
-$changesStmt = $db->prepare("
-    SELECT cc.*, sr.started_at as sync_date
-    FROM course_changes cc
-    JOIN sync_runs sr ON cc.sync_id = sr.sync_id
-    $whereClause
-    ORDER BY cc.created_at DESC, cc.course_id, cc.change_id
-    LIMIT 200
 ");
-$changesStmt->execute($params);
-$changes = $changesStmt->fetchAll();
+$syncRunsStmt->execute([$syncType]);
+$syncRuns = $syncRunsStmt->fetchAll();
 
-// Count results
-$totalChanges = count($changes);
-
-// Get course name for filtered view
+// Course-specific: filter options and change log
+$changeTypes = [];
+$changes = [];
+$totalChanges = 0;
 $filteredCourseName = '';
-if ($courseId) {
-    $stmt = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
-    $stmt->execute([$courseId]);
-    $row = $stmt->fetch();
-    $filteredCourseName = $row['course_name'] ?? $courseId;
+
+if ($activeTab === 'courses') {
+    $changeTypes = $db->query("
+        SELECT DISTINCT change_type FROM course_changes ORDER BY change_type
+    ")->fetchAll(PDO::FETCH_COLUMN);
+
+    $conditions = [];
+    $params = [];
+
+    if ($courseId) {
+        $conditions[] = 'cc.course_id = :course_id';
+        $params[':course_id'] = $courseId;
+    }
+    if ($changeType) {
+        $conditions[] = 'cc.change_type = :change_type';
+        $params[':change_type'] = $changeType;
+    }
+    if ($syncId) {
+        $conditions[] = 'cc.sync_id = :sync_id';
+        $params[':sync_id'] = $syncId;
+    }
+
+    $whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
+
+    $changesStmt = $db->prepare("
+        SELECT cc.*, sr.started_at as sync_date
+        FROM course_changes cc
+        JOIN sync_runs sr ON cc.sync_id = sr.sync_id
+        $whereClause
+        ORDER BY cc.created_at DESC, cc.course_id, cc.change_id
+        LIMIT 200
+    ");
+    $changesStmt->execute($params);
+    $changes = $changesStmt->fetchAll();
+    $totalChanges = count($changes);
+
+    if ($courseId) {
+        $stmt = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
+        $stmt->execute([$courseId]);
+        $row = $stmt->fetch();
+        $filteredCourseName = $row['course_name'] ?? $courseId;
+    }
 }
 
 $page_title = 'Sync History';
@@ -109,14 +123,19 @@ include __DIR__ . '/../includes/header.php';
                 <a href="<?= $base ?>/sync/?tab=enrolment" class="list-group-item list-group-item-action">
                     Enrolment Number Sync
                 </a>
-                <a href="<?= $base ?>/sync/history.php" class="list-group-item list-group-item-action active">
-                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i> Sync History
+                <a href="<?= $base ?>/sync/history.php?tab=courses" class="list-group-item list-group-item-action <?= $activeTab === 'courses' ? 'active' : '' ?>">
+                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i> Course Sync History
+                </a>
+                <a href="<?= $base ?>/sync/history.php?tab=enrolment" class="list-group-item list-group-item-action <?= $activeTab === 'enrolment' ? 'active' : '' ?>">
+                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i> Enrolment Sync History
                 </a>
             </div>
 
+            <?php if ($activeTab === 'courses') : ?>
             <h2 class="h5 mb-4">Filters</h2>
 
             <form method="get" action="">
+                <input type="hidden" name="tab" value="courses">
                 <!-- Course search -->
                 <div class="mb-4">
                     <label for="course_id" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Course ID</label>
@@ -158,8 +177,9 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
 
                 <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                <a href="history.php" class="btn btn-secondary w-100 mb-4">Clear All</a>
+                <a href="history.php?tab=courses" class="btn btn-secondary w-100 mb-4">Clear All</a>
             </form>
+            <?php endif; ?>
 
             <!-- Recent Sync Runs summary -->
             <?php if (!empty($syncRuns)) : ?>
@@ -171,15 +191,22 @@ include __DIR__ . '/../includes/header.php';
                         'running' => 'bg-warning-subtle text-warning-emphasis',
                         default => 'bg-secondary-subtle text-body-emphasis'
                     };
-                $runChanges = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
-                     + ($run['reactivated_courses'] ?? 0) + ($run['removed_from_hub'] ?? 0);
     ?>
             <div class="mb-2 small">
                 <span class="badge <?= $runStatusClass ?>"><?= ucfirst(htmlspecialchars($run['status'])) ?></span>
                 <span class="text-body-secondary"><?= date('M j g:i A', strtotime($run['started_at'])) ?></span>
-                    <?php if ($runChanges > 0) : ?>
-                <br><a href="?sync_id=<?= urlencode($run['sync_id']) ?>" class="text-body-secondary ms-4"><?= $runChanges ?> change<?= $runChanges !== 1 ? 's' : '' ?></a>
-                    <?php endif; ?>
+                    <?php if ($activeTab === 'enrolment') :
+                        $parsed = (int)($run['classes_parsed'] ?? 0);
+                        $updated = (int)($run['classes_updated'] ?? 0);
+                        ?>
+                <br><span class="text-body-secondary ms-4"><?= $parsed ?> parsed, <?= $updated ?> updated</span>
+                    <?php else :
+                        $runChanges = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
+                             + ($run['reactivated_courses'] ?? 0) + ($run['removed_from_hub'] ?? 0);
+                        if ($runChanges > 0) : ?>
+                <br><a href="?tab=courses&sync_id=<?= urlencode($run['sync_id']) ?>" class="text-body-secondary ms-4"><?= $runChanges ?> change<?= $runChanges !== 1 ? 's' : '' ?></a>
+                        <?php endif;
+                    endif; ?>
             </div>
                 <?php endforeach; ?>
             <?php endif; ?>
@@ -198,14 +225,17 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2">Sync History</h1>
+                            <h1 class="mb-2"><?= $activeTab === 'enrolment' ? 'Enrolment' : 'Course' ?> Sync History</h1>
                             <p class="text-body-secondary mb-0">
-                                <?php if ($filteredCourseName) : ?>
+                                <?php if ($activeTab === 'enrolment') : ?>
+                                    ELM enrolment synchronization runs
+                                <?php elseif ($filteredCourseName) : ?>
                                     Changes for <strong><?= htmlspecialchars($filteredCourseName) ?></strong>
+                                    — <?= number_format($totalChanges) ?> result<?= $totalChanges !== 1 ? 's' : '' ?>
                                 <?php else : ?>
                                     Course catalog synchronization changes
+                                    — <?= number_format($totalChanges) ?> result<?= $totalChanges !== 1 ? 's' : '' ?>
                                 <?php endif; ?>
-                                — <?= number_format($totalChanges) ?> result<?= $totalChanges !== 1 ? 's' : '' ?>
                             </p>
                         </div>
                     </div>
@@ -220,6 +250,47 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <?php if (empty($syncRuns)) : ?>
                         <p class="text-body-secondary mb-0">No sync runs recorded yet.</p>
+                    <?php elseif ($activeTab === 'enrolment') : ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Started</th>
+                                    <th>Status</th>
+                                    <th class="text-center">Classes Parsed</th>
+                                    <th class="text-center">Classes Updated</th>
+                                    <th>Log</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($syncRuns as $run) : ?>
+                                <tr>
+                                    <td><?= date('M j, Y g:i A', strtotime($run['started_at'])) ?></td>
+                                    <td>
+                                        <?php
+                                        $badgeClass = match ($run['status']) {
+                                            'completed' => 'bg-success-subtle text-success-emphasis',
+                                            'error' => 'bg-danger-subtle text-danger-emphasis',
+                                            'running' => 'bg-warning-subtle text-warning-emphasis',
+                                            default => 'bg-secondary-subtle text-body-emphasis'
+                                        };
+    ?>
+                                        <span class="badge <?= $badgeClass ?>">
+                                            <?= ucfirst(htmlspecialchars($run['status'])) ?>
+                                        </span>
+                                    </td>
+                                    <td class="text-center"><?= (int)($run['classes_parsed'] ?? 0) ?></td>
+                                    <td class="text-center"><?= (int)($run['classes_updated'] ?? 0) ?></td>
+                                    <td>
+                                        <?php if ($run['log_file_path']) : ?>
+                                            <a href="view_log.php?file=<?= urlencode($run['log_file_path']) ?>" class="btn btn-sm btn-outline-primary" target="_blank">View Log</a>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
                     <?php else : ?>
                     <div class="table-responsive">
                         <table class="table table-sm table-hover align-middle">
@@ -250,7 +321,7 @@ include __DIR__ . '/../includes/header.php';
                                     <td class="text-center"><?= (int)$run['unchanged_courses'] ?></td>
                                     <td class="text-center"><?= (int)$run['removed_from_hub'] ?></td>
                                     <td>
-                                        <a href="?sync_id=<?= urlencode($run['sync_id']) ?>" class="btn btn-sm btn-outline-primary">View Changes</a>
+                                        <a href="?tab=courses&sync_id=<?= urlencode($run['sync_id']) ?>" class="btn btn-sm btn-outline-primary">View Changes</a>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
@@ -261,6 +332,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
+            <?php if ($activeTab === 'courses') : ?>
             <!-- Course Changes Table -->
             <div class="card mt-3">
                 <div class="card-header">
@@ -352,6 +424,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
                 </div>
             </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>
