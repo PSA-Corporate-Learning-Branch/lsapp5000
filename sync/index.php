@@ -251,7 +251,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php if (($run['sync_type'] ?? 'course') === 'enrolment') :
                         $parsed = (int)($run['classes_parsed'] ?? 0);
                         $updated = (int)($run['classes_updated'] ?? 0);
-                    ?>
+                        ?>
                     <br><span class="text-body-secondary ms-4"><?= $parsed ?> parsed, <?= $updated ?> updated</span>
                     <?php else :
                         $changes = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
